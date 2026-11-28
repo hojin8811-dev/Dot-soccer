@@ -19,6 +19,13 @@
   var CAND_COST = 2200;
   var REROLL_COST = 300;
   var EVO_COST = 900;
+  /* v41 — FA컵 라운드 · 개최 게이트(리그 라운드 완료 수) · 통과 상금 */
+  var CUP_ROUNDS = ['32강', '16강', '8강', '4강', '결승'];
+  var CUP_GATES = [6, 12, 18, 24, 30];
+  var CUP_PRIZE = [900, 1500, 2400, 3600, 6000];
+  var CUP_FANS = [40, 60, 90, 130, 220];
+  var CUP_CHAMP = 12000;
+  var CUP_TIERS = ['32강', '16강', '8강', '4강', '결승 진출', '우승'];
 
   var S = null;
   var EXTRA = {};
@@ -391,6 +398,14 @@
       ctacSave: null,
       tut: { done: false, step: 0, runs: 0 },
       form: [],
+      /* v41 — FA컵 · 시즌 기록 · 명예의 전당 · 보드진 목표 · S매치 챌린지 · 라커룸 이벤트 */
+      cup: defaultCup(),
+      stats: { season: 1, by: {} },
+      hof: [],
+      boardGoals: [],
+      boardSeason: 0,
+      sMatch: defaultSMatch(),
+      events: { lastRound: -1, pending: null, log: [], auto: -1 },
       log: []
     };
     S = st;
@@ -578,6 +593,19 @@
       if (!d.tut || typeof d.tut !== 'object') { d.tut = { done: !!(d.totals && d.totals.matches > 0), step: 0, runs: 0 }; }
       if (typeof d.tut.done !== 'boolean') { d.tut.done = !!(d.totals && d.totals.matches > 0); }
       if (!d.form || !d.form.length) { d.form = []; }
+      /* v41 — FA컵 · 시즌 기록 · 명예의 전당 · 보드진 목표 · S매치 · 라커룸 이벤트 기본값 보정 */
+      ensureCupFields(d);
+      if (!d.stats || typeof d.stats !== 'object' || !d.stats.by || d.stats.season !== d.season) {
+        d.stats = { season: d.season, by: {} };
+      }
+      if (!Array.isArray(d.hof)) { d.hof = []; }
+      if (!Array.isArray(d.boardGoals)) { d.boardGoals = []; }
+      if (typeof d.boardSeason !== 'number') { d.boardSeason = 0; }
+      if (!d.sMatch || typeof d.sMatch !== 'object') { d.sMatch = defaultSMatch(); }
+      if (!d.events || typeof d.events !== 'object') { d.events = { lastRound: -1, pending: null, log: [] }; }
+      if (!Array.isArray(d.events.log)) { d.events.log = []; }
+      if (typeof d.events.lastRound !== 'number') { d.events.lastRound = -1; }
+      if (d.events.pending && !eventDef(d.events.pending)) { d.events.pending = null; }
       if (!d.form.length && d.totals && d.totals.matches > 0 && d.tut.done === false) { d.tut.done = true; }
       var i2;
       var potFixed = 0;
@@ -591,6 +619,11 @@
         if (typeof sq0.ft !== 'number' || !isFinite(sq0.ft)) { sq0.ft = 0; }
         if (typeof sq0.fp !== 'number' || !isFinite(sq0.fp)) { sq0.fp = 0; }
         if (typeof sq0.level !== 'number') { sq0.level = 0; }
+        /* v41 — 재임 시즌 수 · 최고 OVR · 입단 시즌 · 수상 이력 */
+        if (typeof sq0.years !== 'number') { sq0.years = 0; }
+        if (typeof sq0.ovrMax !== 'number') { sq0.ovrMax = 0; }
+        if (typeof sq0.fromSeason !== 'number') { sq0.fromSeason = d.season || 1; }
+        if (!Array.isArray(sq0.awardList)) { sq0.awardList = []; }
         if (typeof sq0.pot !== 'number') { DS.fitPot(sq0, Math.min(95, Math.max(60, DS.ratingOf(sq0) + 8))); }
         else if (DS.normalizePot(sq0)) { potFixed = (potFixed || 0) + 1; }
         if (!sq0.lock || !DS.LOCK_FX[sq0.lock]) { sq0.lock = DS.LOCKER[i2 % 4].key; }
@@ -1071,6 +1104,840 @@
     return out;
   }
 
+  /* ═════════════════  v41 — 시즌 콘텐츠 4종  ═════════════════
+     ① FA컵(1·2부 32강 단판) ② 결산 시상식·명예의 전당
+     ③ 보드진 시즌 목표·라커룸 돌발 이벤트 ④ S매치 테마 챌린지·전적 배지
+     리그 38라운드 진행·결산과는 완전히 분리되어 있다(컵 경기는 라운드를 소모하지 않는다). */
+
+  /* ── ① FA컵 ───────────────────────────────────────────── */
+  function defaultCup() {
+    return {
+      season: 0, init: false, rounds: [], r: 0, out: false, best: 0, champion: null,
+      trophies: 0, history: [], last: null, auto: 0
+    };
+  }
+  function ensureCupFields(d) {
+    if (!d.cup || typeof d.cup !== 'object') { d.cup = defaultCup(); }
+    var c = d.cup;
+    if (!Array.isArray(c.rounds)) { c.rounds = []; }
+    if (!Array.isArray(c.history)) { c.history = []; }
+    var nums = ['r', 'best', 'trophies', 'auto'], i;
+    for (i = 0; i < nums.length; i++) { if (typeof c[nums[i]] !== 'number') { c[nums[i]] = 0; } }
+    if (typeof c.out !== 'boolean') { c.out = false; }
+    if (typeof c.init !== 'boolean') { c.init = false; }
+    return c;
+  }
+  function cupStrength(id) { return id === 'me' ? teamPower() : strengthOf(id); }
+  function cupName(id) { return id === 'me' ? S.club.name : opponentTeam(id).name; }
+  function cupShort(id) { return id === 'me' ? S.club.name.split(' ')[0] : opponentTeam(id).short; }
+  function cupMyShort() { return S.club.name.split(' ')[0]; }
+
+  /* 32강 편성 — 1부 상위 16 + 2부 상위 16. 우리 구단은 소속 리그 자리에서
+     가장 약한 한 팀을 대신해 반드시 출전한다(초반 2부 구단도 컵을 즐길 수 있게). */
+  function cupInit() {
+    var c = S.cup = defaultCup();
+    c.season = S.season;
+    c.init = true;
+    function top16(div) {
+      return DS.teamsOf(div).slice().sort(function (a, b) { return b.strength - a.strength; }).slice(0, 16);
+    }
+    var d1 = top16(1), d2 = top16(2), mine = (S.division === 1 ? d1 : d2);
+    mine[mine.length - 1] = { id: 'me', strength: teamPower() };
+    var all = d1.concat(d2), pool = [], i;
+    for (i = 0; i < all.length; i++) {
+      pool.push({ id: all[i].id, pow: all[i].id === 'me' ? teamPower() : all[i].strength });
+    }
+    pool.sort(function (a, b) { return b.pow - a.pow; });
+    /* 우리 구단은 대진표 중간(16번 시드)에 놓는다 — 32강부터 최강팀과 붙지 않게 */
+    var meAt = -1, mid = Math.min(pool.length - 1, Math.floor(pool.length / 2) - 1);
+    for (i = 0; i < pool.length; i++) { if (pool[i].id === 'me') { meAt = i; } }
+    if (meAt >= 0 && mid >= 0 && meAt !== mid) {
+      var tmp = pool[mid];
+      pool[mid] = pool[meAt];
+      pool[meAt] = tmp;
+    }
+    var ties = [];
+    for (i = 0; i < pool.length / 2; i++) {
+      ties.push({ h: pool[i].id, a: pool[pool.length - 1 - i].id, hs: null, as: null, pk: null, win: null });
+    }
+    c.rounds = [ties];
+    /* 옛 세이브를 시즌 중에 이어받으면 이미 지난 게이트의 라운드는 자동 결산한다 */
+    if (S.round > 0) { cupAutoPlay(); }
+    return c;
+  }
+  function cupAutoPlay() {
+    var c = S.cup, guard = 0, before = c ? c.auto : 0;
+    while (c && c.r < CUP_ROUNDS.length && S.round >= CUP_GATES[c.r] && guard++ < 6) {
+      var tie = cupUserTie(c.r);
+      cupResolveRound(c.r);
+      cupAdvance(c.r);
+      cupSyncUser(c.r, tie);
+      c.r++;
+      c.auto++;
+    }
+    if (c && c.auto > before) {
+      S.log.push('FA컵 — 이미 지난 ' + (c.auto - before) + '라운드를 자동 결산했습니다');
+    }
+  }
+  /* 자동 결산(옛 세이브 이전·시즌 말)에서 우리 구단의 탈락·진출을 반영한다 */
+  function cupSyncUser(idx, tie) {
+    var c = S.cup;
+    if (!c || !tie || !tie.win) { return; }
+    if (tie.win === 'me') {
+      c.best = Math.max(c.best || 0, idx + 1);
+      if (idx === CUP_ROUNDS.length - 1) {
+        c.champion = 'me';
+        c.trophies = (c.trophies || 0) + 1;
+      }
+    } else {
+      c.out = true;
+    }
+  }
+  function cupUserTie(idx) {
+    var c = S.cup, ties = (c && c.rounds[idx]) ? c.rounds[idx] : [], i;
+    for (i = 0; i < ties.length; i++) { if (ties[i].h === 'me' || ties[i].a === 'me') { return ties[i]; } }
+    return null;
+  }
+  function pkPair(pa, pb) {
+    var a = 0, b = 0, k, guard = 0;
+    for (k = 0; k < 5; k++) { if (chance(pa)) { a++; } if (chance(pb)) { b++; } }
+    while (a === b && guard++ < 12) { if (chance(pa)) { a++; } if (chance(pb)) { b++; } }
+    if (a === b) { a++; }
+    return [a, b];
+  }
+  function cupSimTie(t) {
+    var sa = cupStrength(t.h) + 2, sb = cupStrength(t.a);
+    var ga = simGoals(sa, sb), gb = simGoals(sb, sa);
+    t.hs = ga; t.as = gb; t.pk = null;
+    if (ga === gb) {
+      var p = pkPair(0.72, 0.72);
+      t.pk = [p[0], p[1]];
+      t.win = p[0] > p[1] ? t.h : t.a;
+    } else {
+      t.win = ga > gb ? t.h : t.a;
+    }
+    return t;
+  }
+  function cupResolveRound(idx) {
+    var c = S.cup, ties = (c && c.rounds[idx]) ? c.rounds[idx] : [], i;
+    for (i = 0; i < ties.length; i++) { if (!ties[i].win) { cupSimTie(ties[i]); } }
+  }
+  function cupAdvance(idx) {
+    var c = S.cup, ties = (c && c.rounds[idx]) ? c.rounds[idx] : [], next = [], i;
+    if (!ties.length) { return; }
+    for (i = 0; i + 1 < ties.length; i += 2) {
+      next.push({ h: ties[i].win, a: ties[i + 1].win, hs: null, as: null, pk: null, win: null });
+    }
+    if (idx + 1 < CUP_ROUNDS.length && next.length) {
+      c.rounds[idx + 1] = next;
+    } else {
+      c.champion = ties[0].win;
+    }
+  }
+  /* 유저의 컵 경기 종료 — 90분 무승부면 승부차기로 승자를 가른다 */
+  function pkSkillOf(p) {
+    var v = (p && p.set && typeof p.set.pk === 'number') ? p.set.pk : 5;
+    return clamp(0.60 + v * 0.022, 0.55, 0.86);
+  }
+  function pkShootout() {
+    var st = starters(), sum = 0, i;
+    for (i = 0; i < st.length; i++) { sum += pkSkillOf(st[i]); }
+    var mine = st.length ? sum / st.length : 0.70;
+    return pkPair(mine, 0.72);
+  }
+  function cupApply(gf, ga) {
+    var c = S.cup;
+    if (!c || !c.init || c.r >= CUP_ROUNDS.length) { return null; }
+    var idx = c.r, tie = cupUserTie(idx);
+    if (!tie) { return null; }
+    var opp = tie.h === 'me' ? tie.a : tie.h, home = tie.h === 'me';
+    var drew = gf === ga, myPk = null, oppPk = null, won = gf > ga;
+    if (drew) {
+      var p = pkShootout();
+      myPk = p[0]; oppPk = p[1];
+      won = myPk > oppPk;
+      tie.pk = home ? [myPk, oppPk] : [oppPk, myPk];
+    }
+    tie.hs = home ? gf : ga;
+    tie.as = home ? ga : gf;
+    tie.win = won ? 'me' : opp;
+    var out = {
+      idx: idx, round: CUP_ROUNDS[idx], opp: cupShort(opp), oppName: cupName(opp), home: home,
+      won: won, gf: gf, ga: ga, pk: drew ? [myPk, oppPk] : null,
+      prize: 0, fans: 0, champion: false, eliminated: false
+    };
+    if (won) {
+      c.best = Math.max(c.best || 0, idx + 1);
+      out.prize = CUP_PRIZE[idx];
+      out.fans = CUP_FANS[idx];
+      S.money += out.prize;
+      S.fans += out.fans;
+    } else {
+      c.out = true;
+      out.eliminated = true;
+    }
+    cupResolveRound(idx);
+    cupAdvance(idx);
+    c.r = idx + 1;
+    if (idx === CUP_ROUNDS.length - 1 && won) {
+      out.champion = true;
+      out.prize += CUP_CHAMP;
+      out.fans += 300;
+      S.money += CUP_CHAMP;
+      S.fans += 300;
+      c.trophies = (c.trophies || 0) + 1;
+    }
+    if (!won) {
+      var guard = 0;
+      while (c.r < CUP_ROUNDS.length && guard++ < 6) { cupResolveRound(c.r); cupAdvance(c.r); c.r++; }
+    }
+    c.last = out;
+    var result = out.champion ? '우승' : (won ? CUP_ROUNDS[idx] + ' 승리' : CUP_ROUNDS[idx] + ' 탈락');
+    var hi = -1, i2;
+    for (i2 = 0; i2 < c.history.length; i2++) { if (c.history[i2].season === S.season) { hi = i2; } }
+    if (hi >= 0) {
+      c.history[hi].result = result;
+      c.history[hi].reached = c.best || 0;
+      c.history[hi].champion = c.champion ? cupName(c.champion) : null;
+      c.history[hi].mine = c.champion === 'me';
+    } else {
+      c.history.push({
+        season: S.season, champion: c.champion ? cupName(c.champion) : null, mine: c.champion === 'me',
+        reached: c.best || 0, result: result
+      });
+    }
+    if (c.history.length > 12) { c.history.shift(); }
+    S.log.push('FA컵 ' + CUP_ROUNDS[idx] + ' ' + out.opp + ' ' + gf + ':' + ga +
+      (out.pk ? ' (PK ' + out.pk[0] + '-' + out.pk[1] + ')' : '') + (won ? ' 승' : ' 패'));
+    return out;
+  }
+  function cupFinishSeason() {
+    var c = S.cup;
+    if (!c || !c.init) { return; }
+    var guard = 0, i, won = 0;
+    while (c.r < CUP_ROUNDS.length && guard++ < 6) { cupResolveRound(c.r); cupAdvance(c.r); c.r++; }
+    for (i = 0; i < c.rounds.length; i++) {
+      var t = cupUserTie(i);
+      if (t && t.win === 'me') { won++; }
+    }
+    c.best = Math.max(c.best || 0, won);
+    if (!c.champion && c.rounds[4] && c.rounds[4][0]) { c.champion = c.rounds[4][0].win; }
+    var lastH = c.history.length ? c.history[c.history.length - 1] : null;
+    if (!lastH || lastH.season !== S.season) {
+      c.history.push({
+        season: S.season, champion: c.champion ? cupName(c.champion) : null, mine: c.champion === 'me',
+        reached: c.best || 0, result: c.champion === 'me' ? '우승' : (c.out ? '탈락' : '자동 결산')
+      });
+    }
+  }
+  function cupNext() {
+    var c = S.cup;
+    if (!c || !c.init || c.out || c.r >= CUP_ROUNDS.length) { return null; }
+    var tie = cupUserTie(c.r);
+    if (!tie) { return null; }
+    var opp = tie.h === 'me' ? tie.a : tie.h;
+    return {
+      r: c.r, round: CUP_ROUNDS[c.r], gate: CUP_GATES[c.r],
+      open: S.round >= CUP_GATES[c.r] && !S.seasonOver,
+      opp: opp, oppName: cupName(opp), oppShort: cupShort(opp), home: tie.h === 'me'
+    };
+  }
+  function cupStatusText() {
+    var c = S.cup;
+    if (!c || !c.init) { return '—'; }
+    if (c.champion === 'me') { return '우승'; }
+    if (c.champion) { return '탈락 · 우승 ' + cupShort(c.champion); }
+    if (c.out) { return '탈락'; }
+    return CUP_TIERS[Math.min(5, c.best || 0)] + ' 진출';
+  }
+  function cupPathHTML() {
+    var c = S.cup, nx = cupNext(), i, html = '';
+    if (!c || !c.init) { return ''; }
+    for (i = 0; i < CUP_ROUNDS.length; i++) {
+      var tie = cupUserTie(i), cls = 'cup-ch', txt = CUP_ROUNDS[i];
+      if (tie && tie.win) {
+        var won = tie.win === 'me';
+        cls += won ? ' w' : ' l';
+        txt = CUP_ROUNDS[i] + ' ' + (tie.pk ? 'PK ' + tie.pk[0] + '-' + tie.pk[1] : tie.hs + ':' + tie.as) + (won ? ' 승' : ' 패');
+      } else if (nx && nx.r === i) {
+        cls += ' now';
+        txt = CUP_ROUNDS[i] + ' vs ' + nx.oppShort;
+      } else {
+        cls += ' idle';
+      }
+      html += '<span class="' + cls + '">' + esc(txt) + '</span>';
+    }
+    return '<div class="cup-path">' + html + '</div>';
+  }
+  function cupHTML() {
+    var c = S.cup;
+    if (!c || !c.init) { return ''; }
+    var nx = cupNext(), body;
+    if (nx) {
+      body = '<div class="cup-next">' +
+        '<div class="b" style="font-size:11px">' + nx.round + ' vs ' + esc(nx.oppShort) +
+        ' <span class="tiny muted">' + (nx.home ? '홈' : '원정') + ' · 전력 ' + opponentTeam(nx.opp).strength + '</span></div>' +
+        '<div class="tiny muted">' + (nx.open ? '지금 치를 수 있습니다 · 무승부는 승부차기' : '리그 ' + nx.gate + 'R 경기 후 열립니다 · 남음 ' + Math.max(0, nx.gate - S.round) + '경기') + '</div>' +
+        (nx.open ? '<button class="btn primary sm wide" style="margin-top:4px" data-act="cupstart">FA컵 킥오프</button>' :
+          '<div style="margin-top:4px"><span class="chip sky">D-' + Math.max(0, nx.gate - S.round) + '</span></div>') + '</div>';
+    } else if (c.champion === 'me') {
+      body = '<div class="cup-done win">🏆 FA컵 우승 — ' + esc(cupMyShort()) + ' · 상금 ' + fmt(CUP_CHAMP) + ' 지급</div>';
+    } else if (c.out) {
+      body = '<div class="cup-done">' + (CUP_TIERS[Math.min(5, c.best || 0)]) + '에서 탈락 · 우승 ' + esc(c.champion ? cupName(c.champion) : '—') + '</div>';
+    } else {
+      body = '<div class="cup-done">시즌 종료 — 다음 시즌 32강부터 다시 시작합니다.</div>';
+    }
+    return '<div class="card cup-card"><div class="card-head"><span class="dot"></span><b>FA컵</b>' +
+      '<span class="meta">1·2부 32강 · 단판 · ' + esc(cupStatusText()) + '</span></div>' +
+      cupPathHTML() + body +
+      '<button class="btn ghost sm wide" style="margin-top:5px" data-act="cupbracket">대진표 보기 · 우승 ' + (c.trophies || 0) + '회</button></div>';
+  }
+  function trophyHTML() {
+    var c = S.cup, i, hist = '';
+    if (!c || !c.init) { return ''; }
+    for (i = c.history.length - 1; i >= 0 && i >= c.history.length - 4; i--) {
+      var h = c.history[i];
+      hist += '<div class="tr-row"><b>S' + h.season + '</b><span>' + esc(h.result || '') + '</span><em>' + esc(h.champion || '—') + '</em></div>';
+    }
+    return '<div class="card trophy-card"><div class="card-head"><span class="dot"></span><b>트로피 캐비닛</b>' +
+      '<span class="meta">FA컵 우승 ' + (c.trophies || 0) + '회</span></div>' +
+      '<div class="tr-hero"><span class="tr-cup">🏆</span><div><b>FA컵 ' + (c.trophies || 0) + '회 우승</b>' +
+      '<em>이번 시즌 ' + esc(cupStatusText()) + ' · 우승 상금 ' + fmt(CUP_CHAMP) + '</em></div></div>' +
+      (hist ? '<div class="tr-list">' + hist + '</div>' :
+        '<div class="tiny muted">아직 우승 기록이 없습니다. FA컵은 32강부터 결승까지 5경기입니다.</div>') +
+      '</div>';
+  }
+  function cupBracketHTML() {
+    var c = S.cup, i, j, html = '', cols = '';
+    if (!c || !c.init) { return '<div class="tiny muted">아직 편성되지 않았습니다.</div>'; }
+    for (i = 0; i < CUP_ROUNDS.length; i++) {
+      var ties = c.rounds[i] || [];
+      cols = '<div class="bk-col"><div class="bk-h">' + CUP_ROUNDS[i] + '<em>' + (ties.length ? ties.length + '경기' : '대기') + '</em></div>';
+      for (j = 0; j < ties.length; j++) {
+        var t = ties[j], mine = t.h === 'me' || t.a === 'me';
+        cols += '<div class="bk-tie' + (mine ? ' me' : '') + '">' +
+          '<span class="bk-t' + (t.win && t.win === t.h ? ' w' : '') + '">' + esc(cupShort(t.h)) + '</span>' +
+          '<b class="bk-s">' + (t.hs === null ? '-' : t.hs) + (t.pk ? '<em>PK' + t.pk[0] + '</em>' : '') + '</b></div>' +
+          '<div class="bk-tie' + (mine ? ' me' : '') + '">' +
+          '<span class="bk-t' + (t.win && t.win === t.a ? ' w' : '') + '">' + esc(cupShort(t.a)) + '</span>' +
+          '<b class="bk-s">' + (t.as === null ? '-' : t.as) + (t.pk ? '<em>PK' + t.pk[1] + '</em>' : '') + '</b></div>';
+      }
+      cols += '</div>';
+      html += cols;
+    }
+    return '<div class="bk-path">' + cupMyPathRows() + '</div><div class="bk-wrap">' + html + '</div>' +
+      '<div class="tiny muted" style="margin-top:5px">· 32강은 1부 상위 16 + 2부 상위 16(우리 구단 포함)입니다.<br>' +
+      '· 무승부는 승부차기로 승자를 가립니다. 라운드 통과마다 상금·팬이 지급됩니다.<br>' +
+      '· 컵 경기는 리그 라운드를 소모하지 않습니다.</div>';
+  }
+  function cupMyPathRows() {
+    var c = S.cup, i, rows = '';
+    for (i = 0; i < CUP_ROUNDS.length; i++) {
+      var tie = cupUserTie(i);
+      if (!tie) { continue; }
+      var opp = tie.h === 'me' ? tie.a : tie.h;
+      var res = tie.win ? (tie.win === 'me' ? '승' : '패') : '예정';
+      var cls = tie.win ? (tie.win === 'me' ? 'w' : 'l') : 'now';
+      rows += '<div class="bk-prow ' + cls + '"><b>' + CUP_ROUNDS[i] + '</b><span>' + esc(cupShort(opp)) + '</span>' +
+        '<em>' + (tie.hs === null ? '—' : tie.hs + ':' + tie.as) + (tie.pk ? ' PK ' + tie.pk[0] + '-' + tie.pk[1] : '') + '</em>' +
+        '<i>' + res + '</i></div>';
+    }
+    return rows || '<div class="tiny muted">아직 대진표가 만들어지지 않았습니다.</div>';
+  }
+
+  /* ── ② 시즌 시상식 · 명예의 전당 ───────────────────────── */
+  var AI_SUR = ['강', '김', '박', '이', '최', '정', '한', '윤', '장', '임', '오', '서', '신', '권', '황', '안', '송', '류', '전', '홍'];
+  var AI_GIVEN = ['도현', '민재', '준서', '우진', '태호', '성민', '지훈', '현우', '재윤', '동하', '시우', '건우', '유찬', '하람', '정우', '승민', '규민', '의준', '찬영', '세훈'];
+  function h32(str) {
+    var h = 2166136261, i;
+    str = String(str || '');
+    for (i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = (h * 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function lcg(seed) {
+    var s = seed >>> 0;
+    return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  }
+  function aiPosName(seed) {
+    return AI_SUR[seed % AI_SUR.length] + AI_GIVEN[Math.floor(seed / 32) % AI_GIVEN.length];
+  }
+  function ensureStats() {
+    if (!S.stats || typeof S.stats !== 'object' || S.stats.season !== S.season || !S.stats.by) {
+      S.stats = { season: S.season, by: {} };
+    }
+    return S.stats;
+  }
+  function statOf(p) {
+    var stx = ensureStats();
+    return stx.by[p.id] || null;
+  }
+  function aiSeasonCandidates(rankMap) {
+    var out = [], both = DS.teamsOf(1).concat(DS.teamsOf(2)), i, j;
+    var POSG = ['GK', 'CB', 'CM', 'ST'];
+    for (i = 0; i < both.length; i++) {
+      var t = both[i], k = t.strength / 64, boost = t.division === 1 ? 1.18 : 1;
+      var seed = h32(t.id + '|' + S.season), rng = lcg(seed);
+      for (j = 0; j < POSG.length; j++) {
+        var pos = POSG[j], r = rng(), g, a;
+        if (pos === 'ST') {
+          g = Math.round(clamp(38 * 0.30 * k * boost * (0.72 + r * 0.70), 2, 30));
+          a = Math.round(clamp(38 * 0.06 * k * (0.5 + r), 0, 8));
+        } else if (pos === 'CM') {
+          g = Math.round(clamp(38 * 0.10 * k * (0.5 + r), 1, 12));
+          a = Math.round(clamp(38 * 0.18 * k * boost * (0.70 + r * 0.70), 2, 20));
+        } else {
+          g = Math.round(clamp(38 * 0.03 * k * r, 0, 4));
+          a = Math.round(clamp(38 * 0.04 * k * r, 0, 6));
+        }
+        out.push({
+          name: aiPosName(seed + j * 7919), team: t.name, teamShort: t.short, teamId: t.id,
+          pos: pos, g: g, a: a, rt: Math.round(clamp(6.15 + (k - 1) * 1.1 + r * 0.5, 5.8, 8.4) * 10) / 10,
+          ovr: Math.round(clamp(t.strength + (pos === 'ST' ? 2 : 0) + r * 3, 45, 94)),
+          mine: false, rank: rankMap[t.id] || 12
+        });
+      }
+    }
+    return out;
+  }
+  function seasonAwards() {
+    var stx = ensureStats(), i, mine = [], rankMap = {};
+    var tb = S.table.slice(), ob = S.otherTable.slice();
+    sortRows(tb); sortRows(ob);
+    for (i = 0; i < tb.length; i++) { rankMap[tb[i].id] = i + 1; }
+    for (i = 0; i < ob.length; i++) { rankMap[ob[i].id] = i + 1; }
+    for (i = 0; i < S.squad.length; i++) {
+      var p = S.squad[i], rec = stx.by[p.id];
+      if (!rec || !rec.n) { continue; }
+      mine.push({
+        name: p.name, pos: p.pos, team: S.club.name, teamShort: cupMyShort(), teamId: 'me', id: p.id,
+        g: rec.g || 0, a: rec.a || 0, rt: Math.round((rec.rt / rec.n) * 10) / 10, ovr: DS.ratingOf(p),
+        mine: true, rank: ourRank(), apps: rec.apps || 0
+      });
+    }
+    var all = mine.concat(aiSeasonCandidates(rankMap));
+    function bestBy(key, tieKey) {
+      var b = null;
+      for (var q = 0; q < all.length; q++) {
+        var c = all[q];
+        if (!b || c[key] > b[key] || (c[key] === b[key] && c[tieKey] > b[tieKey])) { b = c; }
+      }
+      return b;
+    }
+    function mvScore(c) {
+      var rankBonus = c.rank === 1 ? 6 : (c.rank <= 4 ? 3 : (c.rank <= 10 ? 1 : 0));
+      return c.g * 2.4 + c.a * 1.8 + (c.rt - 6) * 10 + (c.ovr - 60) * 0.25 + rankBonus;
+    }
+    var scorer = bestBy('g', 'rt'), assist = bestBy('a', 'rt'), mvp = null, q2;
+    for (q2 = 0; q2 < all.length; q2++) { if (!mvp || mvScore(all[q2]) > mvScore(mvp)) { mvp = all[q2]; } }
+    /* 베스트 11 — GK 1 · DF 4 · MF 3 · FW 3 */
+    var groups = { GK: 1, DF: 4, MF: 3, FW: 3 }, xi = [], used = {};
+    var order = ['GK', 'DF', 'MF', 'FW'];
+    for (i = 0; i < order.length; i++) {
+      var grp = order[i], cand = [], j;
+      for (j = 0; j < all.length; j++) {
+        var c2 = all[j];
+        if (used[c2.name + c2.team]) { continue; }
+        if (DS.posGroup(c2.pos) !== grp) { continue; }
+        cand.push(c2);
+      }
+      cand.sort(function (a, b) { return mvScore(b) - mvScore(a); });
+      for (j = 0; j < cand.length && j < groups[grp]; j++) {
+        used[cand[j].name + cand[j].team] = 1;
+        xi.push({ pos: cand[j].pos, name: cand[j].name, team: cand[j].teamShort, g: cand[j].g, a: cand[j].a, ovr: cand[j].ovr, mine: cand[j].mine, id: cand[j].id });
+      }
+    }
+    var ourWins = [], bonus = { money: 0, fans: 0 };
+    function mark(c, label) {
+      if (!c) { return; }
+      if (c.mine) { ourWins.push({ name: c.name, label: label, id: c.id }); }
+    }
+    mark(scorer, '득점왕');
+    mark(assist, '도움왕');
+    mark(mvp, '시즌 MVP');
+    if (scorer && scorer.mine) { bonus.money += 2500; bonus.fans += 150; }
+    if (assist && assist.mine) { bonus.money += 1800; bonus.fans += 100; }
+    if (mvp && mvp.mine) { bonus.money += 4000; bonus.fans += 250; }
+    for (i = 0; i < xi.length; i++) {
+      if (xi[i].mine) { ourWins.push({ name: xi[i].name, label: '베스트 11', id: xi[i].id }); bonus.money += 600; bonus.fans += 30; }
+    }
+    return {
+      scorer: scorer, assist: assist, mvp: mvp, best11: xi, ourWins: ourWins, bonus: bonus,
+      pool: all.length, mineCount: mine.length
+    };
+  }
+  function awardsOneHTML(label, c, icon) {
+    if (!c) { return ''; }
+    return '<div class="aw-row' + (c.mine ? ' me' : '') + '"><span class="aw-ic">' + icon + '</span>' +
+      '<div style="min-width:0;flex:1 1 auto"><div class="aw-lb">' + label + '</div>' +
+      '<div class="aw-nm">' + esc(c.name) + (c.mine ? ' <span class="chip lime">우리 구단</span>' : ' <span class="tiny muted">' + esc(c.teamShort || c.team) + '</span>') + '</div></div>' +
+      '<div class="aw-v">' + (label === '도움왕' ? c.a + '도움' : (label === '시즌 MVP' ? 'OVR ' + c.ovr : c.g + '골')) + '</div></div>';
+  }
+  function awardsHTML(aw) {
+    if (!aw) { return ''; }
+    var i, xi = '';
+    for (i = 0; i < aw.best11.length; i++) {
+      var c = aw.best11[i];
+      xi += '<span class="aw-pill' + (c.mine ? ' me' : '') + '"><b>' + c.pos + '</b>' + esc(shortName(c.name)) +
+        '<em>' + esc(c.team) + '</em></span>';
+    }
+    return awardsOneHTML('시즌 MVP', aw.mvp, '🏆') +
+      awardsOneHTML('득점왕', aw.scorer, '⚽') +
+      awardsOneHTML('도움왕', aw.assist, '🅰') +
+      '<div class="aw-xi-h">베스트 11</div><div class="aw-xi">' + xi + '</div>' +
+      '<div class="tiny muted" style="margin-top:3px">우리 구단 수상 보너스 ' + fmt(aw.bonus.money) + ' + 팬 ' + aw.bonus.fans + (aw.ourWins.length ? ' · ' + aw.ourWins.length + '관왕' : '') + '</div>';
+  }
+
+  function ensureHof() { if (!Array.isArray(S.hof)) { S.hof = []; } return S.hof; }
+  function hofAdd(p, reason, kind) {
+    if (!p) { return null; }
+    ensureHof();
+    kind = kind || 'award';
+    var apps = p.apps || 0, ovr = Math.max(p.ovrMax || 0, DS.ratingOf(p));
+    if (kind.indexOf('award') !== 0 && apps < 10 && ovr < 70) { return null; }
+    var i;
+    for (i = 0; i < S.hof.length; i++) {
+      if (S.hof[i].id === p.id && S.hof[i].kind === kind && S.hof[i].reason === reason) { return null; }
+    }
+    var e = {
+      id: p.id, name: p.name, pos: p.pos, rarity: p.rarity, pic: p.pic, ovr: ovr,
+      apps: apps, goals: p.goals || 0, assists: p.assists || 0,
+      from: p.fromSeason || S.season, to: S.season, reason: reason, kind: kind,
+      awards: (p.awardList || []).slice(0, 6), at: Date.now()
+    };
+    S.hof.unshift(e);
+    if (S.hof.length > 40) { S.hof.pop(); }
+    S.log.push('명예의 전당 헌액 — ' + p.name + ' (' + reason + ')');
+    return e;
+  }
+  function hofFromAwards(aw) {
+    if (!aw || !aw.ourWins || !aw.ourWins.length) { return; }
+    var map = {}, ids = [], i;
+    for (i = 0; i < aw.ourWins.length; i++) {
+      var w = aw.ourWins[i];
+      if (!map[w.id]) { map[w.id] = []; ids.push(w.id); }
+      if (map[w.id].indexOf(w.label) < 0) { map[w.id].push(w.label); }
+    }
+    for (i = 0; i < ids.length; i++) {
+      var p = byId(ids[i]);
+      if (!p) { continue; }
+      if (!p.awardList) { p.awardList = []; }
+      var tag = 'S' + S.season + ' ' + map[ids[i]].join(' · ');
+      if (p.awardList.indexOf(tag) < 0) { p.awardList.push(tag); }
+      hofAdd(p, tag, 'award:S' + S.season);
+    }
+  }
+  function hofHTML(limit) {
+    ensureHof();
+    var i, rows = '', lim = (typeof limit === 'number' ? limit : 6);
+    var list = S.hof.slice(0, lim || S.hof.length);
+    if (!list.length) {
+      return '<div class="card"><div class="card-head"><span class="dot"></span><b>명예의 전당</b><span class="meta">HALL OF FAME</span></div>' +
+        '<div class="tiny muted">아직 헌액된 선수가 없습니다. 시즌 MVP·득점왕·도움왕 수상, 5시즌 이상 활약, 방출 시 헌액됩니다.</div></div>';
+    }
+    for (i = 0; i < list.length; i++) {
+      var e = list[i];
+      rows += '<div class="hof-row"><span class="hof-nm">' + (e.pic ? '<img src="' + DS.Art.headSrc(e) + '" alt="">' : '') +
+        '<b>' + esc(e.name) + '</b><em>' + e.pos + ' · ' + esc(DS.rarityName ? DS.rarityName(e.rarity) : '') + '</em></span>' +
+        '<span class="hof-st"><b>' + (e.ovr || 0) + '</b>OVR · ' + (e.apps || 0) + '경기 ' + (e.goals || 0) + '골 ' + (e.assists || 0) + '도움</span>' +
+        '<span class="hof-rs">' + esc(e.reason) + '<em>S' + (e.from || 1) + '~S' + (e.to || 1) + '</em></span></div>';
+    }
+    return '<div class="card"><div class="card-head"><span class="dot"></span><b>명예의 전당</b><span class="meta">' + S.hof.length + '명 · HALL OF FAME</span></div>' +
+      rows + (list.length < S.hof.length ? '<button class="btn ghost sm wide" style="margin-top:5px" data-act="hofopen">전체 보기</button>' : '') + '</div>';
+  }
+  function hofAllHTML() { return hofHTML(0); }
+
+  /* ── ③ 보드진 시즌 목표 ──────────────────────────────── */
+  function boardPool(div, power) {
+    var rankT = div === 1 ? (power >= 80 ? 4 : (power >= 72 ? 8 : 14)) : (power >= 70 ? 1 : (power >= 64 ? 3 : 8));
+    var out = [{ k: 'rank', target: rankT, label: divName(div) + ' ' + rankT + '위 이내', reward: { money: 4000, fans: 120 } }];
+    if (div === 2) {
+      out.push(power >= 66
+        ? { k: 'cup', target: 3, label: 'FA컵 8강 진출', reward: { money: 2600, fans: 90 } }
+        : { k: 'goals', target: 48, label: '리그 48골 이상', reward: { money: 2200, fans: 70 } });
+    } else {
+      out.push(power >= 78
+        ? { k: 'cup', target: 3, label: 'FA컵 8강 진출', reward: { money: 3000, fans: 100 } }
+        : { k: 'goals', target: 62, label: '리그 62골 이상', reward: { money: 3000, fans: 100 } });
+    }
+    return out;
+  }
+  function boardValue(g) {
+    if (g.k === 'rank') { return ourRank(); }
+    if (g.k === 'pts') { return tableRow('me') ? tableRow('me').pts : 0; }
+    if (g.k === 'goals') { return tableRow('me') ? tableRow('me').gf : 0; }
+    if (g.k === 'fans') { return S.fans; }
+    if (g.k === 'cup') { return (S.cup && S.cup.best) || 0; }
+    return 0;
+  }
+  function boardPct(g) {
+    var v = boardValue(g);
+    if (g.k === 'rank') { return clamp((21 - v) / Math.max(1, 21 - g.target), 0, 1); }
+    return clamp(v / Math.max(1, g.target), 0, 1);
+  }
+  function boardDone(g) {
+    var v = boardValue(g);
+    return g.k === 'rank' ? v <= g.target : v >= g.target;
+  }
+  function boardValueLabel(g) {
+    var v = boardValue(g);
+    if (g.k === 'rank') { return v + '위'; }
+    if (g.k === 'goals') { return v + '골'; }
+    if (g.k === 'cup') { return CUP_TIERS[Math.min(5, v)]; }
+    if (g.k === 'fans') { return fmt(v) + '명'; }
+    return String(v);
+  }
+  function boardTargetLabel(g) {
+    if (g.k === 'rank') { return g.target + '위 이내'; }
+    if (g.k === 'goals') { return g.target + '골'; }
+    if (g.k === 'cup') { return CUP_TIERS[Math.min(5, g.target)]; }
+    if (g.k === 'fans') { return fmt(g.target) + '명'; }
+    return String(g.target);
+  }
+  function boardHTML() {
+    var list = S.boardGoals || [], i, rows = '';
+    for (i = 0; i < list.length; i++) {
+      var g = list[i], done = boardDone(g), pct = Math.round(boardPct(g) * 100);
+      rows += '<div class="bg-row' + (done ? ' done' : '') + '">' +
+        '<div class="bg-top"><b>' + esc(g.label) + '</b>' +
+        (done ? '<span class="chip lime">달성</span>' : '<span class="tiny muted">' + pct + '%</span>') + '</div>' +
+        '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="tiny muted">현재 ' + esc(boardValueLabel(g)) + ' · 보상 ' + fmt(g.reward.money) + ' + 팬 ' + g.reward.fans + '</div></div>';
+    }
+    return '<div class="card"><div class="card-head"><span class="dot"></span><b>보드진 시즌 목표</b>' +
+      '<span class="meta">S' + S.season + ' · ' + list.length + '개</span></div>' + rows +
+      '<div class="tiny muted" style="margin-top:3px">시즌 말 달성하면 새 시즌 시작 때 자금·팬이 지급됩니다.</div></div>';
+  }
+
+  /* ── ③ 라커룸 돌발 이벤트 ─────────────────────────────── */
+  var EVENT_POOL = [
+    { k: 'fanmeet', ic: '📣', name: '팬 사인회 요청', desc: '구단 사무국이 주말 팬 사인회를 제안합니다. 선수들이 나서면 팬은 늘지만 체력이 소모됩니다.',
+      opts: [{ name: '선수 3명 파견', fx: { fans: 220, cond: -6 }, note: '팬 +220 · 컨디션 -6' },
+        { name: '훈련에 집중', fx: { morale: 2, exp: 260 }, note: '사기 +2 · 전원 훈련 EXP' }] },
+    { k: 'clash', ic: '🔥', name: '라커룸 언쟁', desc: '주전과 신인 사이에 말다툼이 붙었습니다. 감독이 직접 나설까요?',
+      opts: [{ name: '감독이 중재', fx: { morale: 5, cond: -3 }, note: '사기 +5 · 컨디션 -3' },
+        { name: '그냥 두기', fx: { morale: -5, exp: 180 }, note: '사기 -5 · 전원 훈련 EXP' }] },
+    { k: 'sponsor', ic: '🤝', name: '지역 업체 제안', desc: '동네 식당이 구단 후원을 제안했습니다. 경기장 광고판을 내주면 후원금이 들어옵니다.',
+      opts: [{ name: '후원 수락', fx: { money: 2400, fans: 40 }, note: '+2,400 · 팬 +40' },
+        { name: '정중히 거절', fx: { morale: 3 }, note: '사기 +3 (팬 감성)' }] },
+    { k: 'clinic', ic: '🧒', name: '유소년 클리닉', desc: '지역 초등학교가 구단 방문 클리닉을 요청했습니다.',
+      opts: [{ name: '클리닉 진행', fx: { fans: 150, exp: 300 }, note: '팬 +150 · 전원 훈련 EXP' },
+        { name: '훈련 우선', fx: { cond: 4, morale: -2 }, note: '컨디션 +4 · 사기 -2' }] },
+    { k: 'recovery', ic: '🛌', name: '회복 세션 특별 허가', desc: '의무팀이 하루 회복 세션을 추가로 잡을 수 있다고 합니다.',
+      opts: [{ name: '회복 세션 승인', fx: { cond: 10 }, note: '컨디션 +10' },
+        { name: '전술 훈련으로 전환', fx: { exp: 320, cond: -4 }, note: '전원 훈련 EXP · 컨디션 -4' }] },
+    { k: 'media', ic: '📺', name: '방송 인터뷰', desc: '지역 방송이 구단 다큐멘터리를 제안했습니다. 촬영은 훈련 시간을 잡아먹습니다.',
+      opts: [{ name: '촬영 수락', fx: { fans: 280, morale: -3 }, note: '팬 +280 · 사기 -3' },
+        { name: '거절하고 훈련', fx: { morale: 4, exp: 160 }, note: '사기 +4 · 전원 훈련 EXP' }] },
+    { k: 'fine', ic: '💸', name: '규율 위반 벌금', desc: '선수 한 명이 통금을 어겼습니다. 벌금과 훈련 벌칙 중 하나를 골라야 합니다.',
+      opts: [{ name: '벌금 부과', fx: { money: 1200, morale: -4 }, note: '+1,200 · 사기 -4' },
+        { name: '팀 훈련 벌칙', fx: { morale: 2, cond: -8, exp: 220 }, note: '사기 +2 · 컨디션 -8 · 훈련 EXP' }] },
+    { k: 'camp', ic: '⛺', name: '1박 합숙 훈련', desc: '주말 1박 합숙 훈련으로 조직력을 끌어올릴 수 있습니다.',
+      opts: [{ name: '합숙 강행', fx: { exp: 420, cond: -10, morale: 3 }, note: '훈련 EXP · 컨디션 -10 · 사기 +3' },
+        { name: '휴식 우선', fx: { cond: 8, morale: 1 }, note: '컨디션 +8 · 사기 +1' }] },
+    { k: 'refund', ic: '🏟️', name: '관중석 보수 공사', desc: '시의회가 관중석 보수 비용 일부를 지원하겠다고 합니다. 대신 구단도 부담해야 합니다.',
+      opts: [{ name: '공사 착수', fx: { money: -1500, fans: 320 }, note: '-1,500 · 팬 +320' },
+        { name: '다음 시즌에', fx: { money: 600 }, note: '+600 (자재 재판매)' }] }
+  ];
+  function eventDef(k) {
+    for (var i = 0; i < EVENT_POOL.length; i++) { if (EVENT_POOL[i].k === k) { return EVENT_POOL[i]; } }
+    return null;
+  }
+  function ensureEvents() {
+    if (!S.events || typeof S.events !== 'object') { S.events = { lastRound: -1, pending: null, log: [], auto: -1 }; }
+    if (!Array.isArray(S.events.log)) { S.events.log = []; }
+    if (typeof S.events.lastRound !== 'number') { S.events.lastRound = -1; }
+    if (typeof S.events.auto !== 'number') { S.events.auto = -1; }
+    return S.events;
+  }
+  function maybeLockerEvent() {
+    var ev = ensureEvents();
+    if (S.seasonOver || ev.pending) { return false; }
+    if (S.round % 4 !== 0 || S.round <= 0) { return false; }
+    if (ev.lastRound === S.round) { return false; }
+    if (!chance(0.85)) { return false; }
+    var def = EVENT_POOL[Math.floor(Math.random() * EVENT_POOL.length)];
+    ev.lastRound = S.round;
+    ev.pending = def.k;
+    S.log.push('라커룸 이벤트 — ' + def.name);
+    return true;
+  }
+  function applyEventFx(fx) {
+    var i;
+    if (fx.money) { S.money = Math.max(0, S.money + fx.money); }
+    if (fx.fans) { S.fans = Math.max(120, S.fans + fx.fans); }
+    if (fx.morale) { S.morale = clamp(S.morale + fx.morale, 0, 100); }
+    if (fx.cond) { S.condition = clamp(S.condition + fx.cond, 12, 100); }
+    if (fx.exp) {
+      for (i = 0; i < S.squad.length; i++) { DS.addExp(S.squad[i], fx.exp, mgr(), 'first'); }
+    }
+  }
+  function eventHTML() {
+    var ev = ensureEvents(), def = ev.pending ? eventDef(ev.pending) : null;
+    if (!def) { return ''; }
+    return '<div class="card event-card"><div class="card-head"><span class="dot"></span><b>' + def.ic + ' ' + esc(def.name) + '</b>' +
+      '<span class="meta">LOCKER ROOM</span></div>' +
+      '<div class="tiny muted">' + esc(def.desc) + '</div>' +
+      '<button class="btn primary wide" style="margin-top:6px" data-act="eventopen">이벤트 확인 · 선택</button></div>';
+  }
+  function openLockerEvent() {
+    var ev = ensureEvents(), def = ev.pending ? eventDef(ev.pending) : null, i, opts = '';
+    if (!def) { return; }
+    for (i = 0; i < def.opts.length; i++) {
+      opts += '<button class="ev-opt" data-act="eventpick" data-i="' + i + '"><b>' + esc(def.opts[i].name) + '</b><em>' + esc(def.opts[i].note) + '</em></button>';
+    }
+    setSheet(def.ic + ' ' + def.name,
+      '<div class="ev-desc">' + esc(def.desc) + '</div><div class="ev-opts">' + opts + '</div>' +
+      '<div class="tiny muted">선택 하나가 바로 적용됩니다 · 4라운드마다 한 번씩 찾아옵니다</div>', 'ev-sheet');
+  }
+  function pickEventOption(i) {
+    var ev = ensureEvents(), def = ev.pending ? eventDef(ev.pending) : null;
+    if (!def || !def.opts[i]) { return; }
+    var opt = def.opts[i];
+    applyEventFx(opt.fx);
+    ev.log.unshift({ round: S.round, key: def.k, name: def.name, pick: opt.name, note: opt.note });
+    if (ev.log.length > 10) { ev.log.pop(); }
+    ev.pending = null;
+    S.log.push('이벤트 선택 — ' + def.name + ' · ' + opt.name);
+    save();
+    closeModal();
+    renderAll();
+    toast(def.name + ' · ' + opt.name + ' → ' + opt.note);
+  }
+
+  /* ── ④ S매치 테마 챌린지 · 전적 배지 ──────────────────── */
+  var SM_THEMES = [
+    { id: 'sm_rookie', name: '루키 올스타', short: '루키', strength: 60, formation: '4-4-2', emblem: 'star',
+      kit: { shirt: '#7aa832', shorts: '#1b2a20', trim: '#e6ffb8' }, tag: 'EASY', diff: '쉬움',
+      desc: '2부 신인 선발 — 몸싸움은 약하지만 발이 빠릅니다', /* */ },
+    { id: 'sm_iron', name: '강철 수비단', short: '강철', strength: 69, formation: '5-3-2', emblem: 'claw',
+      kit: { shirt: '#34427e', shorts: '#1a1f30', trim: '#c8d0ff' }, tag: 'NORMAL', diff: '보통',
+      desc: '5백 로우블록 — 한 골이 곧 승리입니다' },
+    { id: 'sm_flame', name: '화염 공격진', short: '화염', strength: 77, formation: '4-3-3', emblem: 'flame',
+      kit: { shirt: '#c8432f', shorts: '#241414', trim: '#ffcf9e' }, tag: 'HARD', diff: '어려움',
+      desc: '1부 중위권 공격진 — 슛이 쏟아집니다' },
+    { id: 'sm_legend', name: '레전드 드림팀', short: '레전드', strength: 88, formation: '4-2-3-1', emblem: 'crown',
+      kit: { shirt: '#1f2430', shorts: '#c8a83a', trim: '#ffe08a' }, tag: 'EXPERT', diff: '최상',
+      desc: '1부 최강급 — 전력 차를 실력으로 메워야 합니다' }
+  ];
+  var SM_BADGES = [
+    { k: 'first', name: '첫 승', desc: 'S매치 첫 승리', icon: '⭐' },
+    { k: 'streak3', name: '3연승', desc: 'S매치 3연승', icon: '🔥' },
+    { k: 'streak5', name: '5연승', desc: 'S매치 5연승', icon: '⚡' },
+    { k: 'win10', name: '통산 10승', desc: 'S매치 통산 10승', icon: '🏅' },
+    { k: 'clean', name: '무실점 승', desc: 'S매치 무실점 승리', icon: '🛡' },
+    { k: 'theme', name: '테마 정복', desc: '테마 챌린지 4팀 모두 격파', icon: '🗺' },
+    { k: 'weekly', name: '주간 챌린지', desc: '주간 챌린지 클리어', icon: '📅' }
+  ];
+  function defaultSMatch() {
+    return { w: 0, d: 0, l: 0, games: 0, streak: 0, best: 0, badges: {}, week: '', weekCleared: false, themeWins: {}, history: [] };
+  }
+  function smWeekKey() { return Math.floor((Date.now() + 9 * 3600 * 1000) / (7 * 86400 * 1000)); }
+  function ensureSMatch() {
+    if (!S.sMatch || typeof S.sMatch !== 'object') { S.sMatch = defaultSMatch(); }
+    var m = S.sMatch, nums = ['w', 'd', 'l', 'games', 'streak', 'best'], i;
+    for (i = 0; i < nums.length; i++) { if (typeof m[nums[i]] !== 'number') { m[nums[i]] = 0; } }
+    if (!m.badges || typeof m.badges !== 'object') { m.badges = {}; }
+    if (!m.themeWins || typeof m.themeWins !== 'object') { m.themeWins = {}; }
+    if (!Array.isArray(m.history)) { m.history = []; }
+    var wk = String(smWeekKey());
+    if (m.week !== wk) { m.week = wk; m.weekCleared = false; }
+    return m;
+  }
+  function smWeeklyTheme() { return SM_THEMES[smWeekKey() % SM_THEMES.length]; }
+  function smatchRecord(win, draw, gf, ga, meta) {
+    var m = ensureSMatch(), out = { record: '', streak: 0, badges: [], weekly: false, bonus: 0 };
+    m.games++;
+    if (win) { m.w++; } else if (draw) { m.d++; } else { m.l++; }
+    m.streak = win ? m.streak + 1 : 0;
+    if (m.streak > m.best) { m.best = m.streak; }
+    if (meta && meta.themeId && win) { m.themeWins[meta.themeId] = 1; }
+    if (meta && meta.weekly && win && !m.weekCleared) {
+      m.weekCleared = true;
+      out.weekly = true;
+      S.fans += 80;
+    }
+    function give(k) {
+      if (m.badges[k]) { return; }
+      m.badges[k] = 1;
+      for (var q = 0; q < SM_BADGES.length; q++) { if (SM_BADGES[q].k === k) { out.badges.push(SM_BADGES[q].name); } }
+    }
+    if (win) { give('first'); }
+    if (m.streak >= 3) { give('streak3'); }
+    if (m.streak >= 5) { give('streak5'); }
+    if (m.w >= 10) { give('win10'); }
+    if (win && ga === 0) { give('clean'); }
+    var allTheme = true, i;
+    for (i = 0; i < SM_THEMES.length; i++) { if (!m.themeWins[SM_THEMES[i].id]) { allTheme = false; } }
+    if (allTheme) { give('theme'); }
+    if (m.weekCleared) { give('weekly'); }
+    m.history.unshift({
+      season: S.season, round: S.round, opp: meta && meta.oppShort ? meta.oppShort : 'S매치',
+      res: win ? 'W' : (draw ? 'D' : 'L'), gf: gf, ga: ga, weekly: !!(meta && meta.weekly)
+    });
+    if (m.history.length > 10) { m.history.pop(); }
+    out.record = m.w + '승 ' + m.d + '무 ' + m.l + '패';
+    out.streak = m.streak;
+    out.best = m.best;
+    return out;
+  }
+  function smatchStatsHTML() {
+    var m = ensureSMatch(), i, got = 0, badges = '', wk = smWeeklyTheme();
+    for (i = 0; i < SM_BADGES.length; i++) {
+      var b = SM_BADGES[i], on = !!m.badges[b.k];
+      if (on) { got++; }
+      badges += '<span class="bdg' + (on ? ' on' : '') + '" title="' + esc(b.desc) + '">' + b.icon + ' ' + b.name + '</span>';
+    }
+    return '<div class="card smv"><div class="card-head"><span class="dot"></span><b>S매치 통산 전적</b>' +
+      '<span class="meta">' + m.games + '경기 · 배지 ' + got + '/' + SM_BADGES.length + '</span></div>' +
+      '<div class="kpis" style="margin-bottom:6px">' +
+      '<div class="kpi"><b class="lime">' + m.w + '</b><span>승</span></div>' +
+      '<div class="kpi"><b>' + m.d + '</b><span>무</span></div>' +
+      '<div class="kpi"><b class="coral">' + m.l + '</b><span>패</span></div>' +
+      '<div class="kpi"><b>' + m.streak + '</b><span>연승</span></div>' +
+      '<div class="kpi"><b>' + m.best + '</b><span>최고 연승</span></div>' +
+      '<div class="kpi"><b>' + got + '</b><span>배지</span></div>' +
+      '</div>' +
+      '<div class="bdg-wrap">' + badges + '</div>' +
+      '<div class="tiny muted" style="margin-top:4px">이번 주 챌린지 · <b>' + esc(wk.name) + '</b> (전력 ' + wk.strength + ')' +
+      (m.weekCleared ? ' <span class="chip lime">클리어</span>' : ' <span class="chip sky">도전 가능</span>') + '</div></div>' +
+      themeCardsHTML();
+  }
+  function themeCardsHTML() {
+    var i, out = '', wk = smWeeklyTheme();
+    var m = ensureSMatch();
+    for (i = 0; i < SM_THEMES.length; i++) {
+      var th = SM_THEMES[i], weekly = th.id === wk.id, cleared = !!m.themeWins[th.id];
+      out += '<div class="card theme-card' + (weekly ? ' weekly' : '') + '">' +
+        '<div class="card-head"><b>' + esc(th.name) + '</b><span class="meta">' + th.tag + ' · ' + th.diff + '</span></div>' +
+        '<div class="vs">' +
+        '<div class="vs-team"><canvas data-emblem="' + S.club.emblem + '" data-kit="' + S.club.kit.shirt + '|' + S.club.kit.trim + '" width="30" height="36"></canvas><span class="nm">' + esc(cupMyShort()) + '</span></div>' +
+        '<div class="vs-mid"><b>VS</b><span>전력 ' + th.strength + '</span></div>' +
+        '<div class="vs-team"><canvas data-emblem="' + th.emblem + '" data-kit="' + th.kit.shirt + '|' + th.kit.trim + '" width="30" height="36"></canvas><span class="nm">' + esc(th.short) + '</span></div>' +
+        '</div>' +
+        '<div class="tiny muted" style="margin-bottom:5px">' + esc(th.desc) + '</div>' +
+        (weekly ? '<div class="th-week">📅 이번 주 챌린지 · 첫 클리어 +1,500 + 팬 80</div>' : '') +
+        (cleared ? '<div class="th-clr">✔ 격파 완료</div>' : '') +
+        '<button class="btn ' + (weekly ? 'primary' : '') + ' wide" data-act="smatchchal" data-k="' + th.id + '" ' +
+        (S.smatchTickets <= 0 ? 'disabled' : '') + '>도전 · 이용권 1장 (보유 ' + S.smatchTickets + ')</button></div>';
+    }
+    return out;
+  }
+
+  /* 시즌 부가 상태 일괄 보정(FA컵·시즌 기록·명예의 전당·보드진 목표·S매치·이벤트) */
+  function ensureSeasonExtras() {
+    if (!S) { return; }
+    var c = ensureCupFields(S);
+    if (!c.init || c.season !== S.season) { cupInit(); }
+    ensureStats();
+    ensureHof();
+    if (!Array.isArray(S.boardGoals) || S.boardSeason !== S.season || !S.boardGoals.length) {
+      S.boardGoals = boardPool(S.division, teamPower());
+      S.boardSeason = S.season;
+    }
+    ensureSMatch();
+    ensureEvents();
+  }
+
   function renderHome() {
     var box = document.getElementById('screen-home');
     if (!box) { return; }
@@ -1160,6 +2027,7 @@
 
     box.innerHTML =
       guideHTML() +
+      eventHTML() +
       '<div class="hero">' +
       '<img class="hero-img" src="assets/hero-banner.jpg" alt="">' +
       '<div class="hero-badge"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6l7-3Z"/></svg>' + S.formation + ' · ' + DS.FORMATIONS[S.formation].tag + '</div>' +
@@ -1177,7 +2045,7 @@
       '<div class="rank-badge">' + rank + '<span>RANK</span></div>' +
       '</div></div>' +
 
-      nextHTML + deckHTML +
+      nextHTML + cupHTML() + deckHTML +
       '<div class="card">' +
       '<div class="card-head"><b>' + divName(view) + ' 리그 순위</b>' + divTabs + '</div>' +
       ((function () { for (var q = 0; q < vrows.length; q++) { if (vrows[q].p > 0) { return ''; } } return '<div class="tiny muted tbl-note">0R — 직전 시즌 최종 순위 기준 (승격·강등 팀은 맨 아래)</div>'; })()) +
@@ -1225,6 +2093,8 @@
     return ['19:30', '20:00', '21:00'][S.round % 3];
   }
   function oppFormation(team) {
+    /* v41 — 테마 챌린지 팀은 고유 포메이션을 직접 들고 있다 */
+    if (team && team.formation && DS.FORMATIONS[team.formation]) { return team.formation; }
     return oppManager(team).formation;
   }
   /* v14 — 상대 팀에도 감독이 있다: 팀마다 전술 철학이 다른 감독이 벤치에 선다 */
@@ -1286,7 +2156,7 @@
       '</div>' +
       '<div class="tiny" style="color:rgba(233,244,221,.6)">리그와 별개로 치르는 특별 경기. 실시간 모멘텀 카드가 그대로 적용됩니다.</div>' +
       '<button class="btn dark wide" style="margin-top:7px" data-act="smatchticket" ' + (S.money < 800 ? 'disabled' : '') + '>이용권 충전 · ' + fmt(800) + '</button>' +
-      '</div>' + pvpSectionHTML() + cards +
+      '</div>' + smatchStatsHTML() + cards + pvpSectionHTML() +
       '<div class="card tight"><div class="card-head"><b>S매치 안내</b></div>' +
       '<div class="tiny muted">· 이용권은 시즌마다 3장 지급됩니다.<br>· 하프타임에 선수 교체가 가능합니다.<br>· 3연승부터 보상이 25% 늘어납니다.</div></div>';
 
@@ -1935,6 +2805,9 @@
       youthHTML() +
       reserveHTML() +
       ageNoticeHTML() +
+      boardHTML() +
+      trophyHTML() +
+      hofHTML(5) +
       '<div class="card"><div class="card-head"><b>라커룸 분위기 · 성향</b><span class="meta">사기 · 연승/연패</span></div>' +
       moodHTML() +
       '<div class="tiny muted" style="margin-top:4px">선발 11명 성향: ' + lockSynText() + ' — 같은 성향 3명 이상이면 경기 엔진에 시너지가 붙습니다</div></div>' +
@@ -2164,6 +3037,8 @@
     S.money += fee;
     if (S.transfer) { S.transfer.sold += 1; }
     removeFromSquad(p);
+    /* v41 — 방출도 명예의 전당 기록 대상 */
+    hofAdd(p, 'S' + S.season + ' 방출', 'transfer');
     S.log.push('방출 ' + p.name + ' ' + fmt(fee));
     save();
     renderAll();
@@ -2830,6 +3705,7 @@
      가로 피치·공격축을 화면 x로 투영한다 (월드 y=0 이 화면 왼쪽).
      홈은 왼쪽 골문을, 원정은 오른쪽 골문을 공격하는 실제 경기 화면과 같다. */
   function roundLabelOf(kind) {
+    if (kind === 'cup') { return 'FA컵'; }
     return kind === 'smatch' ? 'S매치' : (kind === 'pvp' ? '유저 대전' : '챌린지');
   }
 
@@ -3326,6 +4202,20 @@
         ' · ' + r.pvp.record + (r.pvp.streak > 1 ? ' · ' + r.pvp.streak + '연승' : '') + '</span></div>' +
         '<div class="card tight" style="margin:0 0 8px"><div class="rline"><span>상대 구단</span><b style="margin-left:auto">' + esc(r.pvp.opp) + '</b></div>' +
         '<div class="rline"><span>내 PvP 전적</span><b style="margin-left:auto">승 ' + r.pvp.w + ' · 무 ' + r.pvp.d + ' · 패 ' + r.pvp.l + '</b></div></div>' : '') +
+      (r.cup ? '<div class="band">FA컵 <span>' + r.cup.round + ' · ' + (r.cup.won ? '승리' : '패배') + '</span></div>' +
+        '<div class="card tight" style="margin:0 0 8px">' +
+        '<div class="rline"><span>대진</span><b style="margin-left:auto">' + esc(r.cup.oppName) + ' (' + (r.cup.home ? '홈' : '원정') + ')</b></div>' +
+        '<div class="rline"><span>스코어</span><b style="margin-left:auto">' + r.cup.gf + ' : ' + r.cup.ga + (r.cup.pk ? ' · PK ' + r.cup.pk[0] + '-' + r.cup.pk[1] : '') + '</b></div>' +
+        '<div class="rline"><span>' + (r.cup.won ? '통과 상금' : '결과') + '</span><b style="margin-left:auto">' +
+        (r.cup.won ? fmt(r.cup.prize) + ' + 팬 ' + r.cup.fans : '탈락') + '</b></div>' +
+        (r.cup.champion ? '<div class="rline"><span>🏆 우승</span><b style="margin-left:auto">FA컵 트로피 획득</b></div>' : '') +
+        '</div>' : '') +
+      (r.sm ? '<div class="band">S매치 <span>' + esc(r.sm.record) + (r.sm.streak > 1 ? ' · ' + r.sm.streak + '연승' : '') + '</span></div>' +
+        '<div class="card tight" style="margin:0 0 8px">' +
+        (r.sm.weekly ? '<div class="rline"><span>📅 주간 챌린지</span><b style="margin-left:auto">클리어 · 보상 2배</b></div>' : '') +
+        (r.sm.badges && r.sm.badges.length ? '<div class="rline"><span>새 배지</span><b style="margin-left:auto">' + esc(r.sm.badges.join(' · ')) + '</b></div>' : '') +
+        '<div class="rline"><span>S매치 통산</span><b style="margin-left:auto">' + esc(r.sm.record) + ' · 최고 연승 ' + (r.sm.best || 0) + '</b></div>' +
+        '</div>' : '') +
       '<div class="card tight" style="margin:0 0 8px"><div class="rline"><span>일시</span><b style="margin-left:auto">' + r.date + '</b></div>' +
       '<div class="rline"><span>장소</span><b style="margin-left:auto">' + esc(r.stadium) + '</b></div>' +
       '<div class="rline"><span>관중</span><b style="margin-left:auto">' + fmt(r.attendance) + '명</b></div>' +
@@ -3624,8 +4514,24 @@
     var out = { kind: kind, team: null, id: null, venueHome: true };
     var i, best, o;
     if (kind === 'smatch') {
-      out.id = opt.teamId;
-      out.team = opponentTeam(out.id);
+      if (opt && opt.team) {
+        /* v41 — 테마 챌린지 팀(합성 팀 객체) */
+        out.team = opt.team;
+        out.id = opt.team.id;
+        out.themeId = opt.themeId || opt.team.id;
+        out.weekly = !!opt.weekly;
+      } else {
+        out.id = opt.teamId;
+        out.team = opponentTeam(out.id);
+      }
+    } else if (kind === 'cup') {
+      /* v41 — FA컵: 지금 열린 라운드의 우리 대진 */
+      var cn = cupNext();
+      if (!cn) { return null; }
+      out.id = cn.opp;
+      out.team = opponentTeam(cn.opp);
+      out.venueHome = !!cn.home;
+      out.cupRound = cn.r;
     } else if (kind === 'challenge') {
       best = DS.TEAMS[0];
       for (i = 0; i < DS.TEAMS.length; i++) { if (DS.TEAMS[i].strength > best.strength) { best = DS.TEAMS[i]; } }
@@ -3659,7 +4565,7 @@
     return out;
   }
   function prepareOpp(kind, opt) {
-    var key = [kind, (opt && opt.teamId) || '', S.round, S.season, S.formation].join('|');
+    var key = [kind, (opt && (opt.teamId || (opt.team && opt.team.id) || opt.prep)) || '', S.round, S.season, S.formation].join('|');
     if (pendingOpp && pendingOpp.key === key) { return pendingOpp; }
     var o = oppFor(kind, opt);
     if (!o) { return null; }
@@ -3777,7 +4683,7 @@
       },
       onHud: function (st) { updateHud(st); },
       onTouch: function (st) { updateTouchHud(st); },
-      onEnd: function (res) { finishMatch(res, prep.team, prep.id, kind, prep.venueHome); }
+      onEnd: function (res) { finishMatch(res, prep.team, prep.id, kind, prep.venueHome, prep); }
     };
   }
 
@@ -3787,6 +4693,12 @@
     if (DS.Match && DS.Match.audioUnlock) { DS.Match.audioUnlock(); }
     if (kind === 'smatch' && S.smatchTickets <= 0) { toast('S매치 이용권이 없습니다.'); return; }
     if (kind === 'challenge' && S.challengeLeft <= 0) { toast('이번 시즌 챌린지를 모두 소진했습니다.'); return; }
+    /* v41 — FA컵은 정해진 라운드·게이트에서만 킥오프할 수 있다 */
+    if (kind === 'cup') {
+      var cg = cupNext();
+      if (!cg) { toast('지금은 치를 FA컵 경기가 없습니다.'); return; }
+      if (!cg.open) { toast('FA컵 ' + cg.round + '은(는) 리그 ' + cg.gate + 'R 경기 후에 열립니다.'); return; }
+    }
     /* v24 — 유저 대전(PvP)은 리그·S매치와 분리된 별도 경기: 준비된 상대 프렙을 그대로 쓴다 */
     var prep;
     if (kind === 'pvp') {
@@ -3825,12 +4737,15 @@
     tutMaybeStart(kind);
   }
 
-  function finishMatch(res, oppTeam, oppId, kind, venueHome) {
+  function finishMatch(res, oppTeam, oppId, kind, venueHome, meta) {
+    meta = meta || {};
     var gf = res.homeScore, ga = res.awayScore;
     var win = gf > ga, draw = gf === ga;
     var base = win ? (420 + gf * 60 + (gf - ga) * 40) : (draw ? 210 : 110 + gf * 30);
     if (kind === 'challenge') { base = Math.round(base * 2); }
     if (kind === 'smatch') { base = Math.round(base * 1.35); }
+    /* v41 — 주간 챌린지(이번 주 테마)는 보상 2배 */
+    if (kind === 'smatch' && meta.weekly) { base = Math.round(base * 2); }
     /* v24 — 유저 대전은 티켓 없이 몇 번이든 치를 수 있으므로, 리그 경기보다 적게 준다(0.9배).
        무한 파밍으로 경제가 틀어지지 않게 하는 장치. */
     if (kind === 'pvp') { base = Math.round(base * 0.9); }
@@ -3865,7 +4780,7 @@
       if (win) { S.totals.wins++; } else if (draw) { S.totals.draws++; } else { S.totals.losses++; }
     }
 
-    var points = null, reserveOut = null, pvpOut = null;
+    var points = null, reserveOut = null, pvpOut = null, cupOut = null, smOut = null;
     if (kind === 'league') {
       playMatchRows(gf, ga, oppId);
       S.round++;
@@ -3873,10 +4788,17 @@
       reserveOut = playReserveRound();
       points = win ? 3 : (draw ? 1 : 0);
       if (S.round >= S.fixtures.length) { S.seasonOver = true; ensureSeasonReview(); }
+      else { maybeLockerEvent(); }
     } else if (kind === 'challenge') {
       S.challengeLeft = Math.max(0, S.challengeLeft - 1);
     } else if (kind === 'smatch') {
       S.smatchStreak = win ? S.smatchStreak + 1 : 0;
+      /* v41 — S매치 전적·배지 기록 */
+      smOut = smatchRecord(win, draw, gf, ga, { weekly: !!meta.weekly, themeId: meta.themeId, oppShort: oppTeam.short });
+    } else if (kind === 'cup') {
+      /* v41 — FA컵: 무승부는 승부차기, 라운드 통과 상금·다음 라운드 대진 */
+      cupOut = cupApply(gf, ga);
+      if (cupOut && cupOut.champion) { S.morale = clamp(S.morale + 8, 0, 100); }
     } else if (kind === 'pvp') {
       pvpOut = recordPvp(oppTeam, gf, ga);
     }
@@ -3887,11 +4809,14 @@
     var expGain = awardMatchExp(res, kind);
     var report = {
       season: S.season,
-      roundLabel: kind === 'league' ? (S.round + '라운드') : (kind === 'smatch' ? 'S매치' : (kind === 'pvp' ? '유저 대전' : '챌린지')),
+      roundLabel: kind === 'league' ? (S.round + '라운드') :
+        (kind === 'cup' ? ('FA컵 ' + (cupOut ? cupOut.round : '')) :
+          (kind === 'smatch' ? 'S매치' : (kind === 'pvp' ? '유저 대전' : '챌린지'))),
       /* v25c (L2) — 라운드 라벨과 겹쳐 '유저 대전 · 유저 대전'으로 두 번 찍히지 않게 */
-      competition: kind === 'league' ? '도트 리그' : (kind === 'smatch' ? 'S매치 스페셜' : (kind === 'pvp' ? '비동기 PvP' : '챌린지 매치')),
+      competition: kind === 'league' ? '도트 리그' : (kind === 'cup' ? 'FA컵' : (kind === 'smatch' ? 'S매치 스페셜' : (kind === 'pvp' ? '비동기 PvP' : '챌린지 매치'))),
       /* v25 — 고정된 2045년 날짜 대신 지금 시즌·라운드로 표기하고, 원정 경기는 상대 구장을 쓴다 */
-      date: '시즌 ' + S.season + ' · ' + (kind === 'league' ? (S.round + '라운드') : roundLabelOf(kind)) +
+      date: '시즌 ' + S.season + ' · ' + (kind === 'league' ? (S.round + '라운드') :
+        (kind === 'cup' ? ('FA컵 ' + (cupOut ? cupOut.round : '')) : roundLabelOf(kind))) +
         ' · ' + ['19:30', '20:00', '21:00'][S.round % 3],
       stadium: (venueHome === false ? (oppTeam.short + ' 경기장') : (S.club.name.split(' ')[0] + ' 파크')),
       attendance: 380 + Math.floor(S.fans / 12),
@@ -3937,6 +4862,9 @@
       expGain: expGain,
       reserve: reserveOut,
       pvp: pvpOut,
+      /* v41 — FA컵·S매치 결과 */
+      cup: cupOut || null,
+      sm: smOut || null,
       kind: kind,
       venueHome: venueHome !== false
     };
@@ -3956,7 +4884,7 @@
 
   /* ─────────────────────────  v21 — 경기 EXP · 자동 레벨업 (v23에서 data.js로 이동)  ───────────────────────── */
   function awardMatchExp(res, kind) {
-    var mult = kind === 'league' ? 1 : (kind === 'challenge' ? 1.3 : (kind === 'pvp' ? 0.8 : 0.9));
+    var mult = kind === 'league' ? 1 : (kind === 'challenge' ? 1.3 : (kind === 'cup' ? 1.2 : (kind === 'pvp' ? 0.8 : 0.9)));
     var goalsBy = {}, assistsBy = {}, i, out = [];
     var gs = (res && res.goals) || [];
     for (i = 0; i < gs.length; i++) {
@@ -3979,6 +4907,15 @@
       p.apps = (p.apps || 0) + 1;
       p.goals = (p.goals || 0) + gl;
       p.assists = (p.assists || 0) + as;
+      /* v41 — 시즌 시상식·명예의 전당용 시즌 단위 기록 */
+      var stx = ensureStats();
+      var rec = stx.by[p.id] || (stx.by[p.id] = { name: p.name, pos: p.pos, g: 0, a: 0, apps: 0, rt: 0, n: 0 });
+      rec.g = (rec.g || 0) + gl;
+      rec.a = (rec.a || 0) + as;
+      rec.apps = (rec.apps || 0) + 1;
+      rec.rt = (rec.rt || 0) + rr.rating;
+      rec.n = (rec.n || 0) + 1;
+      p.ovrMax = Math.max(p.ovrMax || 0, DS.ratingOf(p));
       out.push({
         id: p.id, name: p.name, pos: p.pos,
         exp: exp, levels: ups, level: p.level || 0,
@@ -4107,6 +5044,17 @@
       sponsorFrom: DIV_SPONSOR[S.division] || 1,
       sponsorTo: DIV_SPONSOR[nextDiv] || 1
     };
+    /* v41 — FA컵 결산 · 결산 시상식 · 보드진 목표 결과 */
+    cupFinishSeason();
+    S.seasonReview.cup = {
+      champion: S.cup.champion ? cupName(S.cup.champion) : null,
+      mine: S.cup.champion === 'me',
+      reached: S.cup.best || 0, trophies: S.cup.trophies || 0
+    };
+    S.seasonReview.awards = seasonAwards();
+    S.seasonReview.board = (S.boardGoals || []).map(function (g) {
+      return { k: g.k, label: g.label, target: g.target, value: boardValue(g), done: boardDone(g), reward: g.reward };
+    });
     return S.seasonReview;
   }
 
@@ -4160,6 +5108,27 @@
       p: me.p, w: me.w, d: me.d, l: me.l, gf: me.gf, ga: me.ga, pts: me.pts
     });
     S.money += prize + promoBonus;
+    /* v41 — 보드진 목표 달성 보상 · 시상식 보너스 · 명예의 전당 헌액 */
+    var bList = (rv && rv.board) ? rv.board : [], bMoney = 0, bFans = 0, bHit = 0, bi;
+    for (bi = 0; bi < bList.length; bi++) {
+      if (bList[bi].done) { bMoney += bList[bi].reward.money; bFans += bList[bi].reward.fans; bHit++; }
+    }
+    if (bHit) {
+      S.money += bMoney;
+      S.fans += bFans;
+      S.log.push('S' + S.season + ' 보드진 목표 ' + bHit + '/' + bList.length + '개 달성 — ' + fmt(bMoney) + ' + 팬 ' + bFans);
+    }
+    if (rv && rv.awards) {
+      S.money += rv.awards.bonus.money;
+      S.fans += rv.awards.bonus.fans;
+      hofFromAwards(rv.awards);
+    }
+    for (i = 0; i < S.squad.length; i++) {
+      var hp = S.squad[i];
+      hp.years = (hp.years || 0) + 1;
+      if (!hp.fromSeason) { hp.fromSeason = S.season; }
+      if (hp.years >= 5) { hofAdd(hp, '장기 활약 5시즌+', 'long'); }
+    }
     /* 이적: 2부 승격 3팀 ↔ 1부 강등 3팀 */
     var i;
     if (rv) {
@@ -4202,6 +5171,12 @@
     S.challengeLeft = 1;
     S.smatchTickets = 3;
     S.smatchStreak = 0;
+    /* v41 — 새 시즌 콘텐츠 초기화: FA컵 32강 재편성 · 시즌 기록 · 보드진 목표 */
+    cupInit();
+    S.stats = { season: S.season, by: {} };
+    S.boardGoals = boardPool(S.division, teamPower());
+    S.boardSeason = S.season;
+    if (S.events) { S.events.pending = null; S.events.lastRound = -1; }
     /* v39 — 새 시즌 유소년 아카데미 3명 보충을 명시적으로 보장한다.
        (유저 제보: 유망주를 1군에 올린 뒤 다음 시즌에도 3명이 안 보임)
        클럽 탭을 열지 않아도 시즌 전환 시점에 채워지고, 교체 내역을 로그에 남긴다. */
@@ -4242,6 +5217,14 @@
     for (i = 0; i < rv.promoted.length; i++) { proHTML += '<span class="chip lime">' + esc(rv.promoted[i].name) + '</span>'; }
     for (i = 0; i < rv.relegated.length; i++) { relHTML += '<span class="chip coral">' + esc(rv.relegated[i].name) + '</span>'; }
     var outCls = rv.outcome === '승격' ? 'lime' : (rv.outcome === '강등' ? 'coral' : '');
+    var bHTML = '', bArr = rv.board || [], bi;
+    for (bi = 0; bi < bArr.length; bi++) {
+      var bg = bArr[bi];
+      bHTML += '<div class="rv-row"><span>' + esc(bg.label) + '</span><b class="' + (bg.done ? 'lime' : '') + '">' +
+        (bg.done ? '달성' : '미달') + '</b><em>' + (bg.done ? '+' + fmt(bg.reward.money) : '—') + '</em></div>';
+    }
+    var cupBody = rv.cup ? (rv.cup.mine ? '우승 🏆' : (CUP_TIERS[Math.min(5, rv.cup.reached)] + ' 진출')) : '—';
+    var cupChamp = rv.cup && rv.cup.champion ? '우승 ' + rv.cup.champion : '';
     var body =
       '<div class="rv-hero"><span class="rv-out ' + outCls + '">' + rv.outcome + '</span>' +
       '<div><b>' + divName(rv.division) + ' 최종 ' + rv.rank + '위 · 승점 ' + rv.pts + '</b>' +
@@ -4250,6 +5233,10 @@
       '<div class="tiny muted" style="margin-top:3px">승격 PO 우승 · ' + esc(rv.playoffWinner) + '</div></div>' +
       '<div class="rv-sec"><div class="rv-h">1부 승격 3팀</div><div class="rv-chips">' + proHTML + '</div></div>' +
       '<div class="rv-sec"><div class="rv-h">2부 강등 3팀</div><div class="rv-chips">' + relHTML + '</div></div>' +
+      '<div class="rv-sec aw-sec"><div class="rv-h">시즌 시상식 <span>MVP · 득점왕 · 도움왕 · 베스트 11</span></div>' + awardsHTML(rv.awards) + '</div>' +
+      '<div class="rv-sec"><div class="rv-h">FA컵 <span>1·2부 32강 · 단판</span></div>' +
+      '<div class="rv-rows"><div class="rv-row"><span>우리 구단</span><b class="' + (rv.cup && rv.cup.mine ? 'lime' : '') + '">' + esc(cupBody) + '</b><em>' + esc(cupChamp) + '</em></div></div></div>' +
+      '<div class="rv-sec"><div class="rv-h">보드진 목표 <span>달성 시 새 시즌에 지급</span></div><div class="rv-rows">' + bHTML + '</div></div>' +
       '<div class="rv-sec"><div class="rv-h">시즌 보상 <span>새 시즌 시작 때 지급</span></div>' +
       '<div class="rv-rows">' +
       '<div class="rv-row"><span>리그 상금</span><b>' + fmt(rv.prize || 0) + '</b><em>' + rv.rank + '위</em></div>' +
@@ -4998,6 +5985,7 @@
   }
 
   function renderAll() {
+    ensureSeasonExtras();
     renderHeader();
     if (currentTab === 'home') { renderHome(); }
     else if (currentTab === 'smatch') { renderSmatch(); }
@@ -5165,6 +6153,8 @@
     S.dex.players[cand.name] = 1;
     if (S.roles.cap === outP.id || S.roles.fk === outP.id || S.roles.ck === outP.id || S.roles.pk === outP.id) { autoRoles(); }
     S.scoutCandidates = S.scoutCandidates.filter(function (x) { return x.id !== cand.id; });
+    /* v41 — 오래 활약한 선수를 내보내면 명예의 전당에 남긴다 */
+    hofAdd(outP, 'S' + S.season + ' 방출', 'transfer');
     /* v15 — 천장(마일리지): 스페셜 영입 1회당 +1, 30 도달 시 다음 영입은 레전드 확정 */
     if (cand.guaranteed) {
       S.scoutPity = 0;
@@ -5190,6 +6180,11 @@
         S.seasonReview.seen = 1;
         save();
         global.setTimeout(openSeasonReview, 200);
+      } else if (S.events && S.events.pending && S.events.auto !== S.round) {
+        /* v41 — 결과서를 닫으면 대기 중인 라커룸 이벤트를 이어서 보여준다(한 번만) */
+        S.events.auto = S.round;
+        save();
+        global.setTimeout(openLockerEvent, 180);
       }
       return;
     }
@@ -5558,6 +6553,22 @@
     if (act === 'newseason') { closeModal(); newSeason(); return; }
     if (act === 'report') { if (S.lastReport) { showReport(S.lastReport); } return; }
     if (act === 'seasonreview') { openSeasonReview(); return; }
+    /* ── v41 시즌 콘텐츠 4종 ── */
+    if (act === 'cupstart') { closeModal(); startMatch('cup'); return; }
+    if (act === 'cupbracket') { setSheet('FA컵 대진표 · 1·2부 32강', cupBracketHTML(), 'bk-sheet'); return; }
+    if (act === 'hofopen') { setSheet('명예의 전당', hofAllHTML(), 'hof-sheet'); return; }
+    if (act === 'eventopen') { openLockerEvent(); return; }
+    if (act === 'eventpick') { pickEventOption(parseInt(t.getAttribute('data-i'), 10) || 0); return; }
+    if (act === 'smatchchal') {
+      var thk = t.getAttribute('data-k'), thi;
+      for (thi = 0; thi < SM_THEMES.length; thi++) {
+        if (SM_THEMES[thi].id === thk) {
+          startMatch('smatch', { team: SM_THEMES[thi], themeId: thk, weekly: smWeeklyTheme().id === thk });
+          return;
+        }
+      }
+      return;
+    }
     if (act === 'divview') {
       var dv = parseInt(t.getAttribute('data-v'), 10);
       if (dv === 1 || dv === 2) { S.divView = dv; save(); renderHome(); }
@@ -5993,7 +7004,40 @@
       if (S.round >= S.fixtures.length) { S.seasonOver = true; ensureSeasonReview(); }
       save();
       return { me: g1, opp: g2, round: S.round };
-    }
+    },
+    /* v41 — FA컵·시상식·보드진 목표·라커룸 이벤트·S매치 검증용 */
+    seasonExtras: ensureSeasonExtras,
+    cup: function () { return S.cup; },
+    cupNext: cupNext,
+    cupInit: cupInit,
+    cupApply: cupApply,
+    cupSim: function () {
+      var nx = cupNext();
+      if (!nx) { return null; }
+      if (!nx.open) { return { open: false, round: nx.round, gate: nx.gate }; }
+      var sa = strengthOf(nx.opp);
+      var g1 = simGoals(teamPower(), sa), g2 = simGoals(sa, teamPower());
+      var out = cupApply(g1, g2);
+      save();
+      return { open: true, gf: g1, ga: g2, out: out };
+    },
+    board: function () {
+      return (S.boardGoals || []).map(function (g) {
+        return { label: g.label, value: boardValue(g), target: g.target, pct: Math.round(boardPct(g) * 100), done: boardDone(g) };
+      });
+    },
+    boardPool: boardPool,
+    eventPool: function () { return EVENT_POOL.map(function (e) { return { k: e.k, name: e.name, opts: e.opts.length }; }); },
+    forceEvent: function (k) { var ev = ensureEvents(); ev.pending = k || EVENT_POOL[0].k; save(); return ev.pending; },
+    pickEvent: pickEventOption,
+    smatch: function () { return ensureSMatch(); },
+    smatchRecord: smatchRecord,
+    smThemes: function () {
+      var wk = smWeeklyTheme();
+      return SM_THEMES.map(function (t) { return { id: t.id, name: t.name, strength: t.strength, weekly: t.id === wk.id }; });
+    },
+    hof: function () { return ensureHof().slice(); },
+    stats: function () { return ensureStats(); }
   };
 
   if (document.readyState === 'loading') {
