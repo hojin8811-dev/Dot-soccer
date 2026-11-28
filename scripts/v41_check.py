@@ -71,6 +71,26 @@ try:
           S.tut = { done: true, step: 0, runs: 1 }; S.guide = { done: {}, open: false, hidden: true };
           DS.game.save(); DS.game.renderAll(); }""")
 
+        if MODE == 'live':
+            res['liveCup'] = pg.evaluate("""() => ({
+              cupCard: !!document.querySelector('.cup-card'),
+              path: Array.from(document.querySelectorAll('.cup-ch')).map(x => x.textContent),
+              next: DS.game.cupNext(),
+              boards: DS.game.board().map(b => b.label),
+              themes: DS.game.smThemes().map(t => t.name + '/' + t.strength + (t.weekly ? '*' : '')),
+              events: DS.game.eventPool().length,
+              pw: DS.game.teamPower()
+            })""")
+            pg.evaluate("() => DS.game.act('cupbracket')")
+            pg.wait_for_timeout(400)
+            res['liveBracket'] = pg.evaluate("() => ({ cols: document.querySelectorAll('.bk-col').length, path: document.querySelectorAll('.bk-prow').length })")
+            pg.screenshot(path=f'{OUT}/{TAG}-bracket-844x390.png')
+            pg.evaluate("() => { const x = document.querySelector('#modal .x'); if (x) { x.click(); } }")
+            pg.wait_for_timeout(300)
+            pg.click('.tabbar [data-act=\"tab\"][data-tab=\"club\"]')
+            pg.wait_for_timeout(700)
+            res['liveClub'] = pg.evaluate("() => ({ board: !!document.querySelector('.bg-row'), trophy: !!document.querySelector('.trophy-card'), hof: !!document.querySelector('.card-head b') })")
+            pg.screenshot(path=f'{OUT}/{TAG}-club-844x390.png')
         if MODE in ('all', 'cup'):
             res['cup32'] = pg.evaluate("""() => {
               const c = DS.game.cup(), next = DS.game.cupNext();
@@ -280,7 +300,7 @@ try:
             }""")
             pg.screenshot(path=f'{OUT}/{TAG}-oldsave-home-844x390.png')
 
-        if MODE in ('all', 'match'):
+        if MODE in ('all', 'match', 'live'):
             # 새 세이브로 돌아가 90분 완주
             pg.evaluate("localStorage.clear()")
             pg.goto(URL, wait_until='load')
@@ -310,13 +330,20 @@ try:
               requestAnimationFrame(tick);
             })""")
             pg.wait_for_timeout(1500)
+            # 하프타임 패널이 남아 있으면 걷어낸 뒤 결과서를 찍는다(스크린샷용)
+            pg.evaluate("() => { const el = document.getElementById('m-overlay'); if (el) { el.classList.remove('on'); el.innerHTML = ''; const b = document.getElementById('m-banner'); if (b) { b.className = ''; } } }")
+            pg.wait_for_timeout(300)
             res['report'] = pg.evaluate("""() => {
               const S = DS.game.state();
               const m = document.getElementById('modal');
               return { shown: !!(m && m.className.indexOf('on') >= 0), score: S.lastReport && (S.lastReport.homeScore + ':' + S.lastReport.awayScore),
                 v40: !!(S.lastReport && S.lastReport.v40), cup: S.lastReport && S.lastReport.cup, sm: S.lastReport && S.lastReport.sm };
             }""")
+            # 캡처용: 하프타임 패널이 HUD 틱에 다시 그려질 수 있어 요소를 잠시 숨긴다(게임 상태는 건드리지 않음)
+            pg.evaluate("() => { const el = document.getElementById('m-overlay'); if (el) { el.style.display = 'none'; } }")
+            pg.wait_for_timeout(350)
             pg.screenshot(path=f'{OUT}/{TAG}-match-report-844x390.png')
+            pg.evaluate("() => { const el = document.getElementById('m-overlay'); if (el) { el.style.display = ''; } }")
 
         if MODE in ('cupmatch', 'smmatch'):
             pg.evaluate("localStorage.clear()")
@@ -353,7 +380,7 @@ try:
             }""")
             pg.screenshot(path=f'{OUT}/{TAG}-' + ('cup-report' if MODE == 'cupmatch' else 'smatch-report') + '-844x390.png')
 
-        if MODE in ('all', 'rotate'):
+        if MODE in ('all', 'rotate', 'live'):
             pg.set_viewport_size({'width': 390, 'height': 844})
             pg.wait_for_timeout(900)
             res['rotate'] = pg.evaluate("""() => { const r = document.getElementById('rotate');
