@@ -1,14 +1,15 @@
 # 인수인계 — 《꼬마일레븐 FC》 (`Dot-soccer`)
 
-> 기준 **v40 (`?v=40&b=42`) — 하프타임 팀 토크 · 수석코치 한 줄 · 빠른 역습 · 전술 프리셋 · 초반 난이도** · 2026-11-28
-> 라이브 **`https://hojin8811-dev.github.io/Dot-soccer/?v=40&b=42`**
+> 기준 **v41 (`?v=41&b=43`) — FA컵 · 시즌 시상식/명예의 전당 · 보드진 목표/라커룸 이벤트 · S매치 테마 챌린지** · 2026-11-28
+> 라이브 **`https://hojin8811-dev.github.io/Dot-soccer/?v=41&b=43`**
+> 이전 기준 — **v40 (`?v=40&b=42`)** 하프타임 팀 토크 · 수석코치 한 줄 · 빠른 역습 · 전술 프리셋 · 초반 난이도
 > 이전 기준 — **v39c (`?v=39&b=41`)** 표시 전력 = 경기 전력 · 좌우 균형 · 백패스 억제 · 오프사이드 과다
 > 이전 기준 — **v39b (`?v=39&b=40`)** 유소년 6~7시즌 성장 페이스 · 전술 카드 18종 · 오픈 찬스 슈팅
 > 이전 기준 — **v39 (`?v=39&b=39`)** 전술 카드 18종 · 오픈 찬스 슈팅 · 득점/OVR/전력차 · 성장 페이스
 > 이전 기준 — **v38b (`?v=38&b=38`)** 전술판 화면 맞춤 · 새 축구공 · 무조작 밸런스 대칭화
 > 이전 기능 기준 — **v38 (`?v=38&b=37`)** 2단계 4대 기능(선수 상세창·라커룸 성향·커스텀 전술·초보자 코치마크)
-> v40 변경은 **2-9절** (경기력 업 3종 · 자잘한 정합 4종), v39c는 2-8절, v39b는 2-7절, v39 변경 10건은 2-6절
-> 버전별 상세 이력은 `README.md`(맨 위가 최신 v40), 화면 캡처는 `preview/v40/`에 있습니다.
+> v41 변경은 **2-10절**(시즌 콘텐츠 4종), v40 변경은 **2-9절** (경기력 업 3종 · 자잘한 정합 4종), v39c는 2-8절, v39b는 2-7절, v39 변경 10건은 2-6절
+> 버전별 상세 이력은 `README.md`(맨 위가 최신 v41), 화면 캡처는 `preview/v41/`에 있습니다.
 
 ---
 
@@ -17,12 +18,12 @@
 | 항목 | 내용 |
 | --- | --- |
 | 무엇 | **꼬마일레븐 FC** — **100% 오리지널** 가상 선수·감독으로 즐기는 현대 전술 축구 구단 경영 RPG. 유저는 **전술 카드·교체·터치라인 지시·커스텀 전술**로 개입한다. |
-| 이번 버전의 한 줄 | **후반 한마디가 경기를 바꾼다** — 하프타임에 **팀 토크 3종(격려·전술 다그치기·침착 유지)** 중 하나를 고르면 후반 압박·슈팅·체력·패스 정확도가 실제로 달라지고, 결과서 맨 위에서 **수석코치 한 줄 총평**이 왜 그렇게 끝났는지 짚어 준다. 라인이 올라온 상대에게는 **윙어·ST 동시 침투 빠른 역습**, FK·코너는 **전담 키커의 기본기**가 결과를 가른다. |
+| 이번 버전의 한 줄 | **한 시즌이 다섯 번 잔치가 된다** — 리그 사이에 **1·2부 32강 FA컵**(무승부는 승부차기), 38R 뒤에는 **시즌 시상식(MVP·득점왕·도움왕·베스트 11)**과 **명예의 전당** 헌액, 시즌 초엔 **보드진 목표 1~2개**, 4라운드마다 **라커룸 돌발 이벤트**, S매치엔 **테마 챌린지 4팀·주간 챌린지·전적 배지**. 리그 38R 진행·결산은 그대로입니다. |
 | 화면 | 하단 5탭 — 공식전(리그) / S매치 / 마이팀 / 클럽 / 이적시장. **844×390 가로** 기준 설계(844×360 지원), **완전 가로 전용** — 세로(폭 900 이하)에서는 전체 화면 회전 안내(`#rotate`). |
 | 기술 | **정적 HTML/CSS/JS만**(빌드 없음). Canvas 2D, 60Hz 시뮬레이션 + 서브프레임 보간. 선수는 **500장 초상화의 두상 크롭을 원형으로 클립해 그리는 토큰**(`assets/portraits/head/pNNN.png`). |
 | 저장소·배포 | `https://github.com/hojin8811-dev/Dot-soccer` · 브랜치 `main` = GitHub Pages 루트. push하면 자동 반영, CI 없음 |
 | 라이브 | `https://hojin8811-dev.github.io/Dot-soccer/?v=40&b=42` |
-| 규모 | 선수 초상 **500종 + 두상 500장** · 감독 50명 · 1·2부 리그(2부 20팀 38라운드) · 유소년 아카데미 + 2군 리그 · 비동기 PvP(구단 코드 `?vs=`) · 전술 카드 **18종** · **1군 정원 18명(선발 11+벤치 7)** |
+| 규모 | 선수 초상 **500종 + 두상 500장** · 감독 50명 · 1·2부 리그(2부 20팀 38라운드) · **FA컵 32강 단판(1·2부 통합)** · 유소년 아카데미 + 2군 리그 · 비동기 PvP(구단 코드 `?vs=`) · **S매치 테마 챌린지 4팀** · 전술 카드 **18종** · **1군 정원 18명(선발 11+벤치 7)** |
 
 ---
 
@@ -318,6 +319,55 @@
 
 ---
 
+## 2-10. v41 — 유저 리텐션 콘텐츠 4종 (`?v=41&b=43`)
+
+> 리그 38라운드 진행·결산은 **한 줄도 바꾸지 않았다**. 컵·이벤트 경기는 `kind` 값(`'cup'`, `'smatch'`+테마 팀)으로만 갈리고 `S.round`를 소모하지 않는다.
+
+### ① FA컵 — 1·2부 통합 32강 단판 (`js/game.js` `cup*` · `S.cup`)
+- **편성** `cupInit()`: 1부 상위 16(전력순) + 2부 상위 16에서 소속 리그 가장 약한 한 자리를 **우리 구단**이 대신한다 → 32팀. 전력순으로 정렬한 뒤 **우리 구단을 16번 시드로 옮겨** 32강부터 최강팀과 붙지 않게 했다(현재 2부 시작 구단의 32강 상대는 2부 최강 66). 표준 시드 대진(i vs 31−i).
+- **게이트** `CUP_GATES = [6,12,18,24,30]` — 리그 라운드를 그만큼 치른 뒤 32강/16강/8강/4강/결승이 열린다. `cupNext()` 가 `{r, round, gate, open, opp, home}` 을 돌려주고 `startMatch('cup')` 는 `open` 이 아니면 킥오프를 막는다.
+- **무승부 → 승부차기** `pkShootout()`: 선발 11명의 `set.pk` 평균으로 성공률(0.55~0.86)을 잡고 5킥 + 서든데스. 결과서에 `PK 4-3` 으로 찍히고 대진표에도 남는다(`tie.pk`).
+- **상금·팬** `CUP_PRIZE = [900,1500,2400,3600,6000]` · `CUP_FANS = [40,60,90,130,220]` · 우승 보너스 **12,000 + 팬 300**(`CUP_CHAMP`) → `cupApply()` 가 즉시 지급. `S.cup.trophies` 누적.
+- **AI 대진** `cupSimTie()` — 홈 +2 이점, `simGoals`, 무승부면 `pkPair(0.72,0.72)`. `cupResolveRound()` → `cupAdvance()` 가 다음 라운드 대진을 만든다.
+- **탈락 후**: 우리가 지면 남은 라운드를 자동 결산해 우승 구단을 `S.cup.champion` 에 남긴다. **시즌 종료 시점에 미처 치지 못한 라운드**는 `cupFinishSeason()`(결산 모달에서 호출)이 자동 결산한다.
+- **옛 세이브**를 시즌 중에 이어받으면 `cupInit()` → `cupAutoPlay()` 가 이미 열린 게이트의 라운드를 자동 결산하고 로그를 남긴다(실측: R20 세이브 → 3라운드 자동).
+- **UI**: 공식전 탭 `cupHTML()`(경로 칩 5개 + 다음 상대 + 게이트 D-day + `[FA컵 킥오프]`) · `[대진표 보기]` → `cupBracketHTML()`(내 여정 5행 + 5열 대진표) · 클럽 `trophyHTML()`(우승 횟수·시즌별 기록).
+- **기록**: `S.cup.history` 는 **시즌당 한 건**을 갱신한다(라운드마다 새 행을 만들지 않는다).
+
+### ② 시즌 결산 시상식 · 명예의 전당 (`seasonAwards` · `S.stats` · `S.hof`)
+- **시즌 기록** `S.stats = {season, by:{playerId:{g,a,apps,rt,n}}}` — `awardMatchExp()` 가 경기마다 누적한다(시즌이 바뀌면 `ensureStats()` 가 자동 초기화). `p.ovrMax` 도 같은 곳에서 갱신.
+- **AI 후보** `aiSeasonCandidates()` — 39팀 × 4포지션(GK/CB/CM/ST). 팀 id+시즌 해시 시드(`h32`+`lcg`)로 결정적이라 몇 번 계산해도 같은 값이 나오고, 저장소에 한 번만 기록된다(`rv.awards`). ST 골 = `38×0.30×k×boost×(0.72~1.42)`(k = strength/64, 1부 ×1.18).
+- **수상** 득점왕/도움왕 = 최다 득점·도움(동률은 평점), MVP = `골×2.4 + 도움×1.8 + (평점−6)×10 + (OVR−60)×0.25 + 팀순위 보너스`, 베스트 11 = GK1·DF4·MF3·FW3(`DS.posGroup`).
+- **보너스**: MVP 4,000/팬250 · 득점왕 2,500/150 · 도움왕 1,800/100 · 베스트11 1인당 600/30 → 결산 모달에 표시되고 **새 시즌 시작 때 지급**(`newSeason`).
+- **명예의 전당** `S.hof[]`: `hofAdd(p, reason, kind)` — 시즌 수상(`hofFromAwards`, 수상 묶음 1건), 5시즌 이상 활약(`p.years`), 방출(`doSellNow`/`doScoutConfirm`)이 대상. 일반 방출·장기 활약은 `apps>=10 || ovr>=70` 이상만. 항목: 이름·포지션·등급·최고 OVR·통산 출전/골/도움·사유·재임 시즌. 최대 40명.
+
+### ③ 보드진 시즌 목표 · 라커룸 이벤트 (`boardPool` · `EVENT_POOL` · `S.boardGoals` · `S.events`)
+- **목표** `boardPool(div, power)` — 1번은 순위(2부: 전력 70+ 1위 / 64+ 3위 / 그 외 8위 · 1부: 80+ 4위 / 72+ 8위 / 그 외 14위), 2번은 FA컵 8강 또는 리그 득점(48/62골). 보상 4,000+팬120 / 2,600·2,200·3,000.
+- **진행률** `boardValue/boardPct/boardDone` — 순위는 `(21−현재)/(21−목표)`, 나머지는 `현재/목표`. 클럽 탭 카드에 바 + 달성 배지.
+- **지급** `ensureSeasonReview()` 가 `rv.board[]`(달성/미달·보상)를 확정하고, `newSeason()` 이 달성분만 자금·팬으로 지급 + 로그.
+- **이벤트** 9종 풀, 4라운드마다(`S.round % 4 === 0`, 85% 확률) 결과서를 닫을 때 시트로 뜬다(`maybeLockerEvent` → `closemodal` → `openLockerEvent`). 각 2택, 효과는 `{money,fans,morale,cond,exp}` — `exp` 는 1군 전원 `DS.addExp`. 닫아도 다시 튀어나오지 않고(`S.events.auto === S.round`) 홈 카드에서 나중에 열 수 있다. `S.events.log` 최근 10건.
+
+### ④ S매치 테마 챌린지 · 전적 배지 (`SM_THEMES` · `S.sMatch`)
+- **테마 팀** 4종(합성 팀 객체 — `id/name/short/strength/formation/emblem/kit`): 루키 올스타 60(4-4-2) · 강철 수비단 69(5-3-2) · 화염 공격진 77(4-3-3) · 레전드 드림팀 88(4-2-3-1). `oppFor()` 가 `opt.team` 을 그대로 쓰고, `oppFormation()` 이 팀의 `formation` 을 우선한다. `prepareOpp` 키에도 팀 id 가 들어간다.
+- **주간 챌린지** `smWeekKey()` = epoch 주(7일, KST 보정). 그 주의 테마가 `SM_THEMES[week % 4]` 로 돌아가고, 첫 클리어에 **보상 2배**(`finishMatch` 에서 base ×2) + 팬 80 + `weekly` 배지. `weekCleared` 는 주가 바뀌면 자동 해제.
+- **전적·배지** `S.sMatch = {w,d,l,games,streak,best,badges,week,weekCleared,themeWins,history}` — `smatchRecord()` 가 승/무/패, 연승·최고 연승, 테마 격파, 배지 7종(첫 승·3연승·5연승·통산10승·무실점 승·테마 정복·주간)을 갱신한다. 이용권·보상은 기존 S매치와 같은 경로(1장, ×1.35).
+- **UI**: S매치 탭 맨 위 `smatchStatsHTML()`(6 KPI + 배지 칩 + 이번 주 챌린지) → 테마 카드 4장 → 기존 S1~S3 → PvP 섹션. `?vs=`·`js/pvp.js` 는 손대지 않았다.
+
+### ⑤ 새 필드·보존
+- 새 세이브 필드: `cup`, `stats`, `hof`, `boardGoals`, `boardSeason`, `sMatch`, `events`, 그리고 선수별 `years/ovrMax/fromSeason/awardList`. **로드 시 전부 기본값 보정**(`ensureCupFields` · `ensureSeasonExtras()`), `boot → renderAll` 에서 한 번 더 정리한다.
+- `assets/portraits*`, 세이브 키 `dot-soccer-v3-save`, `?vs=` 코드, 저장소명 `Dot-soccer` 그대로.
+- 손대지 않은 것: v40 팀 토크·수석코치 한 줄·빠른 역습·세트피스 키커, v39c 전력 정합·좌우 균형·백패스·오프사이드, v39b 성장 상수 6개, 경기 엔진(`js/match.js`) 자체 — **v41은 `js/match.js`를 수정하지 않았다.**
+
+### ⑥ 값 조절 지점
+- 컵 일정·상금: `CUP_GATES` · `CUP_PRIZE` · `CUP_FANS` · `CUP_CHAMP` (game.js 상단).
+- 컵 32강 상대 난이도: `cupInit()` 의 `meAt/mid` 스왑(중간 시드).
+- 시상식 난이도: `aiSeasonCandidates()` 의 `38*0.30`(ST 골) · `boost` · MVP 가중치.
+- 보드진 목표: `boardPool()` 한 함수.
+- 이벤트 빈도·풀: `maybeLockerEvent()` 의 `% 4`·`0.85`, `EVENT_POOL`.
+- S매치 난이도·주기: `SM_THEMES` 의 `strength`, `smWeekKey()`.
+
+---
+
 ## 3. 실제로 확인한 값 (2026-11-28, 로컬 `python3 -m http.server` + Playwright Chromium 844×390)
 
 | 항목 | 결과 |
@@ -460,6 +510,31 @@ v40 확인값 (2026-11-28, 로컬 Playwright Chromium 844×390 · `?v=40&b=42`):
 | **라이브** (`?v=40&b=42`, 844×390) | 자산 `js/match.js?v=40&b=42`·`game.js`·`css/style.css` **200**(md5 로컬과 일치, push 후 **~50초** 반영) · `sw.js` 캐시 **`dot-soccer-v40-20261128`** · 초기 선발 평균 **58.8**(은 63/63/65) · 2부 **max 66** · `LIMITS` levelMax **40**/powerMax **95** · 팀 토크 격려 선택 → **dStam +3** · **90분 완주**(clock 90 · `ended` · 1:0 · 슈팅 8:2) · **fps 60.6** · 토큰 **22/22** · 결과서 `.cr1` + `토크 🔥 격려` 칩 · 세로 회전 안내 정상 · **오류 0 · 콘솔 0 · HTTP 4xx 0** · 빠른 역습 2:2(침투 12명) · 공격 레인 L431/C585/R340 |
 | 라이브 배포 | `0271af6`(코드) · `f892088`(문서·하네스·스샷) → `main` 푸시, md5 일치 폴링 5회(~50초) |
 
+v41 확인값 (2026-11-28, 로컬 Playwright Chromium 844×390 · `?v=41&b=43`):
+| 항목 | 결과 |
+| --- | --- |
+| 빌드 자산 | `js/game.js?v=41&b=43`·`data.js`·`css/style.css` **200** · `sw.js` 캐시 **`dot-soccer-v41-20261128`** · 이벤트 풀 **9** · 보드진 목표 **2** · 테마 **4** · `DS.game.cup/board/smatch` 노출 |
+| FA컵 편성 | **32팀 · 32강 16경기** · 2부 시작 구단의 32강 상대 **별빛(전력 66) 홈** · 경로 칩 5개 |
+| FA컵 게이트 | R1~R5 `open:false` → **R6 `open:true`** |
+| 통과 상금 | 32강 3:0 승 → 상금 **900** · 팬 **+40** · `r 1` · 다음 라운드 8경기 생성 |
+| 승부차기 | 16강 1:1 → **PK 5-4 승** · `out.pk [5,4]`(내 기준) · 상금 1,500 · `best 2` |
+| 대진표 시트 | 5열 · `.bk-tie` 62행 · 내 여정 칩 · 가로 614/614(넘침 없음) · 대진 영역만 210px 스크롤 |
+| 실제 컵 경기 | `kind cup` · `FA컵 32강` · **90분 완주 3:0** · `report.cup` · 상금 900 · 잔액 7,200→8,910 · `stats` 11명 기록 |
+| 결산 시상식 | 우리 ST **31골 득점왕·MVP·베스트11** · 보너스 **7,100 + 팬 430** · `.aw-sec`·`.aw-pill 11` |
+| 새 시즌 지급 | 보드진 목표 **달성 1개** + 시상식 보너스 + 리그 상금 → 잔액 8,700→**36,600** · **명예의 전당 1명**(`S1 득점왕 · 시즌 MVP · 베스트 11`) · FA컵 재편성(`season 2 · r 0`) · `stats` 시즌 초기화 |
+| 보드진 목표 | 2부 8위 이내(달성) · 리그 48골(23%) · 클럽 카드에 진행률 바·보상 표기 |
+| 라커룸 이벤트 | **9종×2택** · 선택 즉시 적용(사기 66→69 · 컨디션 88→78) · `pending` 해제 · 로그 기록 · 닫으면 재노출 없음 · 홈 카드 유지 |
+| S매치 테마 | 4팀(60/69/77/88) · 주간 챌린지 카드(강철) · 실제 테마 경기 **90분 완주 1:0** · 전적 1승 · 배지 `first/clean` · 이용권 차감 |
+| S매치 배지 | 4연속 기록 후 **배지 4/7**(첫 승·무실점·3연승·주간) · 테마 격파 3/4 · 최고 연승 3 |
+| PvP 호환 | `DS.Pvp` 프리셋 3 · 내 코드 **312자** · 코드 재임포트 `ok` · `?vs=` 파싱 정상 |
+| 90분 완주 (844×390) | **완주** — clock 90 · `phase ended` · running false · **fps 60.4** · 토큰 **22/22** · 결과서 1:1 |
+| 세로 390×844 | `#rotate` `display:flex` · opacity 1 |
+| 옛 세이브 | 신규 필드 전부 제거한 세이브 로드 → `cup.init true/season 1/r 0` · `stats` · `hof 0` · `boardGoals 2` · `sMatch` · `events` 보정 · **오류 0** |
+| 오류 | `window.__DS_ERRS` **0** · pageerror **0** (콘솔 404는 sparse 체크아웃의 `icons/` 1건) |
+| 하네스 | `scripts/v41_check.py`(cup/club/smatch/season/event/match/cupmatch/smmatch/rotate/oldsave) · `scripts/v41_visual.py`(844×390 카드 캡처·레이아웃 계측) |
+
+스크린샷: `preview/v41/` — `v41-home-cup-card-844x390.png` · `v41-club-top-844x390.png` · `v41-club-trophy-hof-844x390.png` · `v41-cup-bracket-844x390.png` · `v41-cup-ready-844x390.png` · `v41-cup-report-844x390.png` · `v41-season-review-top-844x390.png` · `v41-season-awards-844x390.png` · `v41-season-board-cup-844x390.png` · `v41-locker-event-844x390.png` · `v41-smatch-stats-844x390.png` · `v41-smatch-themes-844x390.png` · `v41-smatch-badges-844x390.png` · `v41-smatch-report-844x390.png` · `v41-match-report-844x390.png` · `v41-oldsave-home-844x390.png` · `v41-rotate-390x844.png`
+
 스크린샷: `preview/v40/` — `v40-live-result-top-844x390.png` · `v40-live-halftime-talk-844x390.png` · `v40-live-second-half-banner-844x390.png` · `v40-live-rotate-390x844.png` · `v40-squad-presets-844x390.png` · `v40-squad-preset-applied-844x390.png` · `v40-halftime-talk-844x390.png` · `v40-halftime-talk-picked-844x390.png` · `v40-second-half-banner-844x390.png` · `v40-result-coachline-844x390.png` · `v40-result-top-844x390.png` · `v40-rotate-390x844.png`
 
 스크린샷: `preview/v39c/` — `v39c-live-result-844x390.png` · `v39c-live-rotate-390x844.png` ·  — `v39c-result-844x390.png` · `v39c-rotate-390x844.png`
@@ -488,6 +563,9 @@ v40 확인값 (2026-11-28, 로컬 Playwright Chromium 844×390 · `?v=40&b=42`):
 10. **초반 난이도 재확인** — v40에서 2부 상한 66 · 초기 은 3명으로 좁혔다. 실제 플레이 체감(1부 승격 난이도, 첫 시즌 승률)은 폰 실기 피드백으로 확인 필요.
 11. ~~**PvP 치팅 상한 재검토**~~ — **v40 완료**(2-9절 ⑦): `levelMax 40` · `powerMax 95` · 전력 계산에 등급별 잠재 상한 적용(`pvpRating`).
 12. **v40 후 폰 실기 확인** — 하프타임 팀 토크 3버튼 위치·글자 크기(844×390에서 80px), 수석코치 한 줄 카드가 결과서 첫 화면에 보이는지, 빠른 역습 배너가 너무 잦지 않은지(현재 경기당 1~4회).
+13. **v41 후 폰 실기 확인** — FA컵 카드의 `[FA컵 킥오프]` 위치, 대진표 시트의 5열 스크롤 감도(32강 32행 → 세로 스크롤), 결산 시상식 2단 배치에서 베스트 11 칩 줄바꿈, 라커룸 이벤트가 결과서 직후에 너무 자주 끼어들지 않는지(4라운드마다·85%).
+14. **v41 밸런스 관찰** — ① FA컵 32강 상대가 2부 시작 구단에겐 항상 2부 최강(66)이다. 더 쉽게 하려면 `cupInit()` 의 `mid` 를 14~15로(더 약한 상대), 더 어렵게 하려면 17~18로. ② AI 득점왕이 20~27골 대인데 우리 선수가 30골을 넣으면 득점왕이 된다 — AI 골 계수(`38*0.30`)로 조절. ③ 보드진 목표 1번(순위)은 0R에도 진행률이 50~60%로 보인다(직전 시즌 시드 순위 기준). 실제 플레이 감각을 보고 `boardPool()` 값을 만지면 된다.
+15. **FA컵 확장 후보** — 홈/원정 2차전, 3·4위전, 컵 득점왕, 2군・유소년 팀 출전. 현재는 단판·1군만.
 
 ---
 
@@ -495,20 +573,25 @@ v40 확인값 (2026-11-28, 로컬 Playwright Chromium 844×390 · `?v=40&b=42`):
 
 | 경로 | 역할 | 크기(줄) |
 | --- | --- | --- |
-| `index.html` | 셸 — 5탭·회전 안내·스크립트 로드(`?v=40&b=42`) | 80 |
-| `js/match.js` | **경기 엔진 전체** — 시뮬레이션 + v30 렌더 + HUD + QA 훅(`M.probe`·`M.v33`·`M.v35`·`M.v38`·`M.v39`·**`M.v40`**·`M.qaTurbo`·`M.setCustomTactics`·**`M.teamTalk`/`M.talkState`**·`M.qaSim`·`M.ballScreen`) · `formOf` 대칭 폼 · `finishBase`/`duelK`/`qualityK` 전력차 · **교체 컷인(`subCutin`)** · **빠른 역습(`fastBreakRun`)** · **세트피스 키커(`spQuality`)** · `drawMatchBall` | ~9,500 |
+| `index.html` | 셸 — 5탭·회전 안내·스크립트 로드(`?v=41&b=43`) | 80 |
+| `js/match.js` | **경기 엔진 전체** — 시뮬레이션 + v30 렌더 + HUD + QA 훅(**v41에서 수정 없음**) · `M.qaSim`·`M.ballScreen` | ~9,500 |
+| `js/data.js` | 선수 500·감독 50·리그(**2부 상한 66**)·전술 카드 **18**·초상화 `DS.Art`·`POT_RANGE`·소수 성장·`LOCK_FX`·**초기 스쿼드 은 3명** (**v41에서 수정 없음**) | ~4,190 |
+| `js/game.js` | 화면·라우팅·상태 — 기존 기능 + **v41 `cupInit/cupApply/cupNext/cupBracketHTML` · `seasonAwards/hofAdd/hofHTML` · `boardPool/boardHTML` · `EVENT_POOL/openLockerEvent` · `SM_THEMES/smatchRecord/smatchStatsHTML` · `ensureSeasonExtras`** | ~6,800 |
 | `js/data.js` | 선수 500·감독 50·리그(**2부 상한 66**)·전술 카드 **18**·초상화 `DS.Art`·`POT_RANGE`/`fitPot`/`DS.rarityName`·소수 성장 `growSoft`/`effStat`·`YOUTH_AGE_MAX`/`youthBonusOn`·`DS.LOCK_FX`/`trainMultOf`/`teamMood`/`potPct`·**초기 스쿼드 은 3명(`INITIAL_EUN`)** | ~4,190 |
 | `js/game.js` | 화면·라우팅 — `playerModal`(상세창) · `ctacHTML`+**`CTAC_PRESETS`/`ctacApply`** · `moodHTML`/`rosterHTML` · `TUT_STEPS`/`tutOpen` · `seasonPrize` · 0R `seed` 정렬 · `ensureYouth` 보충 · v39c `teamPower`↔`powerGap` 정합(`buildMatchCfg`·`squadPower`·`buildAwaySquad` 보정 · `qaCfg`) · **`talkHTML`(하프타임 팀 토크 UI)** · **`coachOneLine`(수석코치 1줄)** · 결과서·세이브 | ~6,050 |
 | `js/pvp.js` · `js/bgm.js` | 비동기 PvP(**`LIMITS.levelMax 40`·`powerMax 95`·`pvpRating` 잠재 상한**) / 테마 BGM | 705 / 675 |
 | `assets/portraits/pNNN.png` | 선수 초상화 **500장**(카드·상세창) | 78MB |
 | `assets/portraits/head/pNNN.png` | 피치 원형 토큰용 두상 **500장** | 24MB |
-| `css/style.css` | HUD·모달·회전 안내 + v38 상세/전술/분위기/코치마크 + **v40 `.cr1`(코치 1줄)·`.tt-box`(팀 토크)·`.ctac-pre`/`.ctac-sv`** | ~2,650 |
-| `sw.js` | 서비스워커 — 캐시 **`dot-soccer-v40-20261128`**, 네트워크 우선(프리캐시 URL도 `?v=40&b=42`) | 44 |
+| `css/style.css` | HUD·모달·회전 안내 + v40 `.cr1`/`.tt-box`/`.ctac-pre` + **v41 `.cup-*`·`.bk-*`(대진표)·`.aw-*`(시상식)·`.hof-*`·`.bg-row`(보드진)·`.trophy-card`·`.ev-opt`·`.bdg`/`.theme-card`(S매치)** | ~2,960 |
+| `sw.js` | 서비스워커 — 캐시 **`dot-soccer-v41-20261128`**, 네트워크 우선(프리캐시 URL도 `?v=41&b=43`) | 44 |
 | `scripts/v38_*.py` · `scripts/v38b_*.py` | v38 검증 하네스 4종 + v38b 5종 | — |
 | `scripts/v39c_check.py` | **v39c 전력 검증** — 표시 전력(teamPower) vs 상대 strength vs 실제 경기 결과. 유저 세이브를 재현(적성 10 · raw 66 → 표시 80)해 `qaCfg` → `qaSim` 20경기 집계. `--before` 로 v39b 방식(raw 평균 gap) 비교 |
 | `scripts/v39c_sim.py` | **v39c 엔진 계측** — 대칭 OVR 스쿼드로 레인 분포(atkLaneSide)·패스 방향(후진 패스)·오프사이드·슈팅 레인을 수정 전/후 비교 |
 | `scripts/v39c_smoke.py` | **v39c UI 스모크** — 844×390 90분 완주·전력 대조·회전 안내·오류/4xx. `URL=` 로 라이브 검증 |
 | `scripts/v40_check.py` | **v40 검증 하네스** — `[출력폴더] [all\|squad\|talk\|match\|rotate\|live]`. 프리셋 4종·내 저장 지속성·마이팀 레이아웃 계측 · 하프타임 팀 토크 선택/후반 배너/체력 +3 · 90분 완주·수석코치 1줄·토큰·fps · 세로 회전 · 오류/4xx |
+| `scripts/v41_check.py` | **v41 검증 하네스** — `[출력폴더] [all\|cup\|club\|smatch\|season\|event\|match\|cupmatch\|smmatch\|rotate\|oldsave\|live]`. FA컵 편성·게이트·상금·승부차기·대진표 · 시상식/명예의 전당 · 보드진 목표 · 이벤트 9종 · S매치 테마/배지 · 옛 세이브 보정 · 90분 완주 |
+| `scripts/v41_visual.py` | **v41 화면 캡처** — 844×390에서 FA컵 카드·트로피/명예의 전당·S매치 테마·시상식·이벤트·대진표를 스크롤해 캡처하고 카드 높이/넘침을 계측 |
+| `preview/v41/` | v41 스크린샷 17장 | — |
 | `scripts/v39b_pace.py` | **v39b 성장 페이스 계측** — 시즌(38R) 단위로 나이·유소년 배율·훈련을 함께 굴려 잠재 도달 라운드/시즌을 잽다. `--cfg` 로 상수 덮어쓰기, `--grid` 로 후보 격자 탐색 | — |
 | `scripts/v39b_check.py` | **v39b 검증** — 상수 · 새 세이브 유소년 6시즌 실제 성장 · 90분 완주 · 상세창 성장 블록 · 특훈 3회 체감 | — |
 | `scripts/v39b_live.py` | **v39b 라이브 검증** — `?v=39&b=40` 상수·90분 완주·상세창·회전·오류/4xx (기본 URL이 라이브) | — |
@@ -525,3 +608,6 @@ v40 확인값 (2026-11-28, 로컬 Playwright Chromium 844×390 · `?v=40&b=42`):
 - **세이브 키(`dot-soccer-v3-save`)·구단 코드(`?vs=`)·저장소 이름(`Dot-soccer`)** 은 바꾸지 않는다. 새 필드(`ctac`/`tut`/`form`/`dev`/`expTotal`)는 **로드 시 기본값 보정**을 반드시 함께 넣는다.
 - **v35 사이드 AI**(`centerCrowd`·`wideOutlet`·컷백/크로스)는 v38 커스텀 전술의 **가산 계수 위에서** 돌아간다. `ctacWing()` 을 곱셈으로 바꾸면 기본 흐름이 죽는다.
 - 버전을 올릴 때 `?v=` 를 `index.html`·`manifest.webmanifest`·`sw.js`·`README.md` 에 맞추고 `sw.js` 캐시 이름도 함께 올린다.
+- **v41 새 필드(`cup`·`stats`·`hof`·`boardGoals`·`boardSeason`·`sMatch`·`events`·선수별 `years/ovrMax/fromSeason/awardList`)는 로드 기본값 보정을 지우지 말 것** — 없으면 옛 세이브에서 시즌 화면이 빈 채로 뜨거나 `renderHome` 이 깨진다. `ensureSeasonExtras()` 가 `renderAll` 마다 한 번 더 잡아 준다.
+- **FA컵은 리그 라운드를 건드리지 않는다.** `finishMatch` 의 `kind === 'league'` 분기에서만 `S.round++`·`playMatchRows` 가 돈다. 컵·이벤트 경기에서 `S.round` 를 옮기면 38R 결산과 충돌한다.
+- `cupInit()` 은 `teamPower()` 를 쓰므로 **`S` 가 준비된 뒤**(boot 이후 `ensureSeasonExtras`)에만 불러야 한다. `load()` 안에서는 `ensureCupFields(d)` 로 필드만 만든다.
