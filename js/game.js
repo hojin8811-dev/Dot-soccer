@@ -68,7 +68,7 @@
     return s;
   }
   function rarityColor(p) { return DS.RARITY[p.rarity].color; }
-  /* v23 — 금·은·동·전설 원형 등급 배지 */
+  /* v23 — 금·은·동·레전드 원형 등급 배지 (최고 등급 표기는 v40에서 레전드로 통일) */
   function tierDot(p) {
     var key = (p && p.rarity && DS.RARITY[p.rarity]) ? p.rarity : 'dong';
     var r = DS.RARITY[key];
@@ -388,6 +388,7 @@
       guide: { done: {}, open: true, hidden: false },
       /* v38 — 커스텀 전술 지시(0~100, 50=표준) · 첫 공식전 코치마크 · 최근 5경기 흐름 */
       ctac: { line: 50, press: 50, wide: 50 },
+      ctacSave: null,
       tut: { done: false, step: 0, runs: 0 },
       form: [],
       log: []
@@ -417,7 +418,6 @@
   function save() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 무시 */ }
   }
-
   /* v27 — 구버전 세이브(16명 = 선발 11 + 벤치 5)를 18명 규격(선발 11 + 벤치 7)으로 보충한다.
      PvP 구단 코드가 16명으로 나가 안내 문구(18명)와 어긋나던 문제의 근본 수정.
      새로 넣는 선수는 OVR 52~55 동 등급 아카데미생이라 기존 전력·선발은 그대로다. */
@@ -566,6 +566,14 @@
       for (ck2 in { line: 1, press: 1, wide: 1 }) {
         if (typeof d.ctac[ck2] !== 'number' || isNaN(d.ctac[ck2])) { d.ctac[ck2] = 50; }
         d.ctac[ck2] = Math.max(0, Math.min(100, Math.round(d.ctac[ck2])));
+      }
+      if (!d.ctacSave || typeof d.ctacSave !== 'object') { d.ctacSave = null; }
+      else {
+        d.ctacSave = {
+          line: Math.max(0, Math.min(100, Math.round(d.ctacSave.line || 0))),
+          press: Math.max(0, Math.min(100, Math.round(d.ctacSave.press || 0))),
+          wide: Math.max(0, Math.min(100, Math.round(d.ctacSave.wide || 0)))
+        };
       }
       if (!d.tut || typeof d.tut !== 'object') { d.tut = { done: !!(d.totals && d.totals.matches > 0), step: 0, runs: 0 }; }
       if (typeof d.tut.done !== 'boolean') { d.tut.done = !!(d.totals && d.totals.matches > 0); }
@@ -2540,8 +2548,26 @@
     return typeof v === 'number' ? clamp(v, 0, 100) : 50;
   }
   function ctacIdx(k) { return Math.round(ctacVal(k) / 25); }
+  /* v40 — 원터치 프리셋 4종 (3축을 한 번에). 값은 5단계(0/25/50/75/100)에 맞춘다. */
+  var CTAC_PRESETS = [
+    { k: 'std', name: '표준', v: { line: 50, press: 50, wide: 50 } },
+    { k: 'high', name: '하이프레스', v: { line: 75, press: 100, wide: 50 } },
+    { k: 'counter', name: '선수비 역습', v: { line: 25, press: 25, wide: 50 } },
+    { k: 'wing', name: '측면 공세', v: { line: 50, press: 50, wide: 100 } }
+  ];
+  function ctacApply(vals, msg) {
+    if (!vals) { return; }
+    if (!S.ctac) { S.ctac = { line: 50, press: 50, wide: 50 }; }
+    S.ctac.line = clamp(Math.round(vals.line), 0, 100);
+    S.ctac.press = clamp(Math.round(vals.press), 0, 100);
+    S.ctac.wide = clamp(Math.round(vals.wide), 0, 100);
+    save();
+    if (DS.Match && DS.Match.setCustomTactics && DS.Match.running) { DS.Match.setCustomTactics(S.ctac); }
+    renderSquad();
+    if (msg) { toast(msg); }
+  }
   function ctacHTML() {
-    var html = '', i, j, r, cur;
+    var html = '', i, j, r, cur, pre = '', sv = S.ctacSave;
     for (i = 0; i < CTAC_ROWS.length; i++) {
       r = CTAC_ROWS[i]; cur = ctacIdx(r.k);
       html += '<div class="ctac-row"><div class="ctac-lb"><span>' + r.name + '</span><b>' + r.opts[cur] + '</b></div>' +
@@ -2552,7 +2578,19 @@
       }
       html += '</div></div>';
     }
-    return html + '<div class="tiny muted" style="margin-top:3px">경기 중에 바꿔도 즉시 반영됩니다 · 세이브에 저장됩니다</div>';
+    for (i = 0; i < CTAC_PRESETS.length; i++) {
+      r = CTAC_PRESETS[i];
+      var isOn = (ctacVal('line') === r.v.line && ctacVal('press') === r.v.press && ctacVal('wide') === r.v.wide);
+      pre += '<button class="ctac-pre-btn' + (isOn ? ' on' : '') + '" data-act="ctacpreset" data-k="' + r.k + '">' + r.name + '</button>';
+    }
+    return html +
+      '<div class="ctac-pre"><span class="ctac-pre-lb">원터치 프리셋</span><div class="ctac-pre-row">' + pre + '</div></div>' +
+      '<div class="ctac-sv">' +
+        '<button class="ctac-sv-btn" data-act="ctacsave">💾 내 저장</button>' +
+        '<button class="ctac-sv-btn' + (sv ? '' : ' off') + '" data-act="ctacload"' + (sv ? '' : ' disabled') + '>↩ 불러오기</button>' +
+        '<em>' + (sv ? '라인 ' + sv.line + ' · 압박 ' + sv.press + ' · 측면 ' + sv.wide : '저장된 전술 없음') + '</em>' +
+      '</div>' +
+      '<div class="tiny muted" style="margin-top:3px">경기 중에 바꿔도 즉시 반영됩니다 · 세이브에 저장됩니다</div>';
   }
   function moodHTML(compact) {
     var m = DS.teamMood(S.morale, S.form), i, f, dots = '';
@@ -3174,9 +3212,77 @@
       '</div>';
   }
 
+  /* ═════════════════  v40 — 수석코치 1줄 총평 ═════════════════
+     결과서 맨 위에서 '왜 이렇게 끝났는지'를 한두 문장으로 짚는다. 랜덤 문구 없이
+     이번 경기의 실측값(점유율·슈팅·xG·70분 이후 득실·좌우 레인 편중·체력·팀 토크)만으로 만든다. */
+  function coachOneLine(r) {
+    var gf = r.homeScore, ga = r.awayScore;
+    var won = gf > ga, drew = gf === ga;
+    var xg = r.xg || [0, 0];
+    var sh = r.shots || { home: 0, away: 0 };
+    var poss = (r.possession && r.possession[0]) || 50;
+    var v40 = r.v40 || null;
+    var i, g, lateGf = 0, lateGa = 0, goals = r.goals || [];
+    for (i = 0; i < goals.length; i++) {
+      g = goals[i];
+      if (g.min < 70) { continue; }
+      if (g.side === 'away') { lateGa += 1; } else { lateGf += 1; }
+    }
+    /* 좌우 레인 편중 — 공격 3분의 1에서 우리 공이 어느 쪽으로 몰렸는지 */
+    var lane = (v40 && v40.lane && v40.lane.home) ? v40.lane.home : null;
+    var laneTxt = '', lanePct = null;
+    if (lane) {
+      var tot = lane.l + lane.c + lane.r;
+      if (tot >= 12) {
+        var lp = Math.round(lane.l / tot * 100), rp = Math.round(lane.r / tot * 100);
+        if (Math.abs(lp - rp) >= 8) {
+          laneTxt = (lp > rp ? '좌 ' + lp + '% / 우 ' + rp + '%' : '우 ' + rp + '% / 좌 ' + lp + '%') + ' 편중';
+          lanePct = Math.max(lp, rp);
+        }
+      }
+    }
+    /* 체력 — 50% 이하가 몇 명인지 */
+    var stam = r.stamina || [], tired = 0, j;
+    for (j = 0; j < stam.length; j++) { if (stam[j].stam <= 50) { tired += 1; } }
+
+    var head, fix;
+    if (xg[0] >= xg[1] + 0.4) {
+      head = 'xG ' + xg[0].toFixed(1) + ':' + xg[1].toFixed(1) + ' · 슈팅 ' + sh.home + ':' + sh.away +
+        (gf <= ga ? '로 앞섰지만 ' + gf + '골' : '로 앞서 ' + gf + '골');
+      fix = gf <= ga ? '박스 안 마무리가 아쉬웠습니다' : '찬스 질 대로 결과를 냈습니다';
+    } else if (xg[1] >= xg[0] + 0.4) {
+      head = '상대에 더 좋은 기회를 내줬습니다(xG ' + xg[0].toFixed(1) + ':' + xg[1].toFixed(1) + ') — 슈팅 ' +
+        sh.home + ':' + sh.away;
+      fix = poss < 45 ? '점유 ' + poss + '%로 중원을 내준 게 뿌리입니다' : '수비 라인 간격을 좁혀야 합니다';
+    } else {
+      head = '기회의 질은 팽팽(xG ' + xg[0].toFixed(1) + ':' + xg[1].toFixed(1) + ' · 점유 ' + poss + '%)';
+      fix = won ? '막판 집중력이 한 골 차를 지켰습니다'
+        : (drew ? '무승부를 깨는 한 번이 모자랐습니다' : '한 번의 실점이 그대로 결과가 됐습니다');
+    }
+    /* 후반 70분 이후 득실은 문장 뒤에 붙여 '언제 갈렸는지'를 보여 준다 */
+    if (lateGa > 0 && lateGf === 0) {
+      fix = '실점 ' + lateGa + '개가 모두 70분 이후 — 막판 집중력이 아쉽습니다';
+    } else if (lateGf > 0) {
+      fix = '70분 이후 ' + lateGf + '골로 승부를 갈랐습니다';
+    }
+    if (laneTxt) { fix += ' · ' + laneTxt + '은 반대편 전환으로 풀어야 합니다'; }
+
+    var chips = '<span class="cr1-ch">xG ' + xg[0].toFixed(1) + ':' + xg[1].toFixed(1) + '</span>' +
+      '<span class="cr1-ch">슈팅 ' + sh.home + ':' + sh.away + '</span>' +
+      '<span class="cr1-ch">점유 ' + poss + '%</span>' +
+      '<span class="cr1-ch">70분 이후 ' + lateGf + ':' + lateGa + '</span>' +
+      (lanePct ? '<span class="cr1-ch">' + laneTxt + '</span>' : '') +
+      (tired ? '<span class="cr1-ch">체력↓ ' + tired + '명</span>' : '') +
+      (v40 && v40.talk ? '<span class="cr1-ch on">토크 ' + esc(v40.talkLabel || '') + '</span>' : '');
+    return '<div class="card tight cr1">' +
+      '<div class="cr1-top"><span class="cr1-ic">🎙</span><b>수석코치 한 줄</b><em>' +
+      (won ? 'WIN' : (drew ? 'DRAW' : 'LOSS')) + '</em></div>' +
+      '<p class="cr1-tx">' + esc(head) + ' — ' + esc(fix) + '.</p>' +
+      '<div class="cr1-chips">' + chips + '</div></div>';
+  }
+
   function reportHTML(r) {
-    var i, goals = '', caut = '', pts = '', car = '';
-    if (!r.goals.length) { goals = '<div class="rline empty">득점 없음</div>'; }
+    var i, goals = '', caut = '', pts = '', car = '';    if (!r.goals.length) { goals = '<div class="rline empty">득점 없음</div>'; }
     for (i = 0; i < r.goals.length; i++) {
       var g = r.goals[i];
       goals += '<div class="rline ' + (g.side === 'away' ? 'away' : '') + '">' +
@@ -3214,6 +3320,7 @@
       '<div class="kpi"><b>' + r.possession[0] + '%</b><span>점유율</span></div>' +
       '<div class="kpi"><b>' + r.cards + '</b><span>전술 카드</span></div>' +
       '</div>' +
+      coachOneLine(r) +
       '<div class="band">SCORE<span>' + esc(r.competition) + ' · ' + r.roundLabel + '</span></div>' +
       (r.pvp ? '<div class="band">유저 대전 <span>' + (r.pvp.res === 'W' ? '승리' : (r.pvp.res === 'D' ? '무승부' : '패배')) +
         ' · ' + r.pvp.record + (r.pvp.streak > 1 ? ' · ' + r.pvp.streak + '연승' : '') + '</span></div>' +
@@ -3815,6 +3922,8 @@
       /* v29 — 수석코치 총평 재료 */
       touch: res.touch || null,
       v29: res.v29 || null,
+      /* v40 — 팀 토크 · 빠른 역습 · 세트피스 키커 계측 (수석코치 한 줄 총평 재료) */
+      v40: res.v40 || null,
       matchup: res.matchup || null,
       opponent: res.opponent || null,
       ours: res.ours || null,
@@ -4604,6 +4713,29 @@
     box.innerHTML = html;
   }
 
+  /* ═════════════════  v40 — 하프타임 팀 토크 ═════════════════
+     하프타임 패널·수석코치 추천서 양쪽에 같은 줄을 넣는다. 고른 한마디는 후반 시작 배너로 다시 알리고,
+     고르지 않으면 엔진이 중립(talk=null)으로 돌아간다. */
+  var TALK_OPTS = [
+    { k: 'encourage', icon: '🔥', name: '격려', desc: '집중력 소폭 + · 후반 체력 +3' },
+    { k: 'press', icon: '⚡', name: '전술 다그치기', desc: '45~65분 압박·슈팅 ↑ · 체력 소모 ↑' },
+    { k: 'calm', icon: '🧊', name: '침착 유지', desc: '패스 정확도 ↑ · 실수 억제' }
+  ];
+  function talkStateNow() {
+    try { return (DS.Match && DS.Match.talkState) ? DS.Match.talkState() : { key: null }; } catch (e) { return { key: null }; }
+  }
+  function talkHTML() {
+    var st = talkStateNow(), html = '', i, o;
+    for (i = 0; i < TALK_OPTS.length; i++) {
+      o = TALK_OPTS[i];
+      html += '<button class="tt-btn' + (st.key === o.k ? ' on' : '') + '" data-act="ttalk" data-k="' + o.k + '">' +
+        '<span class="tt-ic">' + o.icon + '</span><b>' + o.name + '</b><em>' + o.desc + '</em></button>';
+    }
+    return '<div class="tt-box"><div class="tt-head"><b>🎙 후반 한마디</b>' +
+      '<span>' + (st.key ? esc(st.label) + ' 선택 · 후반 시작에 적용' : '1회 선택 · 고르지 않으면 중립') + '</span></div>' +
+      '<div class="tt-row">' + html + '</div></div>';
+  }
+
   /* ═════════════════  교체 ═════════════════ */
   /* v25 — 교체창 포지션 적성: 지금 내보낼 선수의 자리(pos)에 벤치 선수가 얼마나 맞는지 */
   function posFitOf(playerPos, slotPos) {
@@ -4651,6 +4783,7 @@
         return '<b>🔄 ' + s2.min + "' " + esc(s2.out) + ' → ' + esc(s2.inn) + (s2.pos ? ' · ' + s2.pos : '') + '</b>';
       }).join('') + '</div>' : '') +
       '<div class="sub-mood">라커룸 ' + (function () { var m = DS.teamMood(S.morale, S.form); return '<b style="color:' + m.color + '">' + m.label + ' ' + m.score + '</b> · 결정력 ×' + m.mult.toFixed(3) + ' · 시너지 ' + (lockSynText() || '없음'); })() + '</div>' +
+      (halftime ? talkHTML() : '') +
       '<div class="sub-cols"><div><div class="sub-title">OUT · 선발</div><div class="sub-list">' + outHTML + '</div></div>' +
       '<div><div class="sub-title">IN · 벤치</div><div class="sub-list">' + inHTML + '</div></div></div>' +
       '<div class="sub-btns"><button class="btn ghost" data-act="subclose">' + (halftime ? '그대로 후반' : '닫기') + '</button>' +
@@ -4832,6 +4965,7 @@
     if (st.subsLeft <= 0) {
       html += '<div class="adv-warn">교체 횟수를 모두 사용했습니다.</div>';
     }
+    html += talkHTML();
     html += '<div class="adv-foot">' +
       '<button class="btn primary" data-act="advstart">그대로 후반 시작</button>' +
       '<button class="btn ghost" data-act="advsubs">직접 선수 교체 열기</button>' +
@@ -5104,6 +5238,25 @@
         var rowName = ck3 === 'line' ? '수비 라인' : (ck3 === 'press' ? '압박 강도' : '측면 전개');
         toast(rowName + ' 지시 저장 · 경기 엔진에 바로 반영');
       }
+      return;
+    }
+    /* v40 — 원터치 프리셋 · 내 전술 1슬롯 저장/불러오기 */
+    if (act === 'ctacpreset') {
+      var pk = t.getAttribute('data-k'), pr = null, pi;
+      for (pi = 0; pi < CTAC_PRESETS.length; pi++) { if (CTAC_PRESETS[pi].k === pk) { pr = CTAC_PRESETS[pi]; } }
+      if (pr) { ctacApply(pr.v, '[' + pr.name + '] 프리셋 적용 · 경기 엔진에 바로 반영'); }
+      return;
+    }
+    if (act === 'ctacsave') {
+      S.ctacSave = { line: ctacVal('line'), press: ctacVal('press'), wide: ctacVal('wide'), at: Date.now() };
+      save();
+      renderSquad();
+      toast('현재 전술을 [내 저장]에 담았습니다');
+      return;
+    }
+    if (act === 'ctacload') {
+      if (!S.ctacSave) { toast('저장된 전술이 없습니다.'); return; }
+      ctacApply(S.ctacSave, '내 전술 불러오기 · 경기 엔진에 바로 반영');
       return;
     }
     if (act === 'tutnext') { var ts1 = tutState(); if (ts1.step >= TUT_STEPS.length - 1) { tutFinish(true); toast('가이드 완료 · 경기를 시작합니다'); } else { tutOpen(ts1.step + 1); } return; }
@@ -5536,6 +5689,20 @@
       subHalf = false; closeSubs(); return;
     }
     if (act === 'advsubs') { openSubs(true); return; }
+    /* v40 — 하프타임 팀 토크: 고르면 패널을 다시 그리고(선택 표시), 후반 시작 때 배너로 알린다 */
+    if (act === 'ttalk') {
+      var ttK = t.getAttribute('data-k');
+      if (!DS.Match || !DS.Match.teamTalk) { return; }
+      var ttSt = DS.Match.teamTalk(ttK);
+      var ttPicked = ttSt && ttSt.key;
+      var ttName = '';
+      for (var ti = 0; ti < TALK_OPTS.length; ti++) { if (TALK_OPTS[ti].k === ttPicked) { ttName = TALK_OPTS[ti].name; } }
+      if (ttPicked) { toast('후반 팀 토크 · ' + ttName + ' — 후반 시작에 적용됩니다'); }
+      var advNow = DS.Match.adviceState ? DS.Match.adviceState() : null;
+      if (subHalf && advNow && document.querySelector('#m-overlay .adv-panel')) { renderAdvice(advNow); }
+      else if (subHalf) { openSubs(true); }
+      return;
+    }
     if (act === 'advsub') {
       var aOut = t.getAttribute('data-out'), aIn = t.getAttribute('data-in');
       var aSt = DS.Match && DS.Match.adviceState ? DS.Match.adviceState() : null;

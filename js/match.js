@@ -392,6 +392,43 @@
     return 4;
   }
   var v39t = blankV39();
+
+  /* ═════════ v40 — 하프타임 팀 토크 · 빠른 역습 · 세트피스 키커 계측 ═════════
+     talk: 하프타임에 감독이 고른 후반 한마디(1회). null 이면 완전 중립(=지금까지와 같은 경기).
+       encourage(격려) : 사기·집중력 소폭 보너스 + 후반 시작 체력 소량 회복
+       press(전술 다그치기) : 후반 45~65분 압박·슈팅 빈도 상승, 체력 소모 소폭 증가
+       calm(침착 유지) : 패스 정확도·실수 억제 상승
+     qaSim·자동 진행처럼 고르지 않은 경기는 talk=null 로 그대로 돌아간다. */
+  var talk = null;
+  var TALK_KEYS = { encourage: 1, press: 1, calm: 1 };
+  var TALK_LABEL = { encourage: '🔥 격려', press: '⚡ 전술 다그치기', calm: '🧊 침착 유지' };
+  var v40t = {
+    fastBreak: { home: 0, away: 0 },        /* 라인이 올라온 상대에게 연 빠른 역습 */
+    fastBreakRuns: 0,                       /* 역습 동시 침투 인원 */
+    turnovers: { home: 0, away: 0 },        /* 탈취 횟수(모집단) */
+    highLine: { home: 0, away: 0 },         /* 그 중 상대 라인이 하프라인 위였던 횟수 */
+    setFk: { home: 0, away: 0 },            /* 직접 프리킥 시도 */
+    lastFkXg: { home: 0, away: 0 },         /* 마지막 직접 프리킥 xG (QA) */
+    spQ: { home: 0, away: 0, n: 0 },        /* 세트피스 키커 품질 표본 */
+    talkBanner: 0
+  };
+  /* v40 — 팀 토크 효과가 걸리는 구간: 후반 45~65분.
+     halfNo 는 하프타임을 실제로 통과(M.resume)해야 2가 되므로, qaSim 처럼 하프타임을 건너뛰고
+     돌리는 경로에서도 같은 판정이 되도록 halftimeDone 을 기준으로 삼는다. */
+  function talkWindow() { return halftimeDone && minute() >= 45 && minute() <= 65; }
+  function talkOn(side, key) { return side === 'home' && talk === key; }
+  /* v40 — 세트피스 키커의 기본기(s/t)와 전담 능력치(fk/ck)를 −1~+1 한 값으로 모은다.
+     상세창의 '기본기 s/t'와 '세트피스 FK·코너킥'이 실제 프리킥·코너 결과에 반영되게 하는 축이다. */
+  function spQuality(p, kind) {
+    if (!p || !p.player) { return 0; }
+    var pl = p.player, st = pl.set || {};
+    var key = kind === 'ck' ? 'ck' : 'fk';
+    var setV = (typeof st[key] === 'number') ? st[key] : 5;
+    var tV = (typeof pl.t === 'number') ? pl.t : 5;
+    var sV = (typeof pl.s === 'number') ? pl.s : 5;
+    var raw = setV * 0.55 + tV * 0.30 + sV * 0.15;
+    return clamp((raw - 5.5) / 3.5, -1, 1);
+  }
   /* v39c — 좌우 균형 지표: 최근 공격 3분의 1에서 공이 어느 쪽에 있었는지의 EMA (−1 왼쪽 … +1 오른쪽).
      한쪽으로 쏠리면 반대편 넓은 동료를 먼저 보게 해 '우측만 두드리는' 흐름을 끊는다. */
   var laneEma = { home: 0, away: 0 };
@@ -1183,6 +1220,8 @@
       press += TOUCH_PRESSURE[touch.pressing] || 0;
       /* v38 — 유저가 고른 커스텀 압박 지시 */
       press += ctacPress();
+      /* v40 — 하프타임 '전술 다그치기': 후반 45~65분은 한 발 더 나가서 붙는다 */
+      if (talkOn('home', 'press') && talkWindow()) { press += 9; }
     }
     /* v18 ② — 존 디펜스: 공 소유자에게 붙는 인원은 최대 2명(압박 1 + 커버 1).
        v20 — 홈이 '총공세 + 전방 압박'을 직접 지시했을 때만 3명까지 허용한다. */
@@ -1794,8 +1833,14 @@
     v29t = blankV29();
     v35t = blankV35();
     v39t = blankV39();
-    laneEma = { home: 0, away: 0 };              /* v39c — 좌우 균형 EMA 초기화 */
-    subLog = [];
+    /* v40 — 하프타임 팀 토크 · 빠른 역습 계측 초기화 (새 경기는 중립에서 출발) */
+    talk = null;
+    v40t = {
+      fastBreak: { home: 0, away: 0 }, fastBreakRuns: 0,
+      turnovers: { home: 0, away: 0 }, highLine: { home: 0, away: 0 },
+      setFk: { home: 0, away: 0 }, spQ: { home: 0, away: 0, n: 0 }, talkBanner: 0, lastFkXg: { home: 0, away: 0 }
+    };
+    laneEma = { home: 0, away: 0 };              /* v39c — 좌우 균형 EMA 초기화 */    subLog = [];
     matchupEvalT = 0;
     spLayout = null;
     /* v21 — 정체 타이머·보간 계수·계측기 초기화 */
@@ -1970,6 +2015,8 @@
         banner('🔄 SUBSTITUTION', 'OUT ' + lastSub.out + ' ↔ IN ' + lastSub.inn + (lastSub.pos ? ' · ' + lastSub.pos : ''), 'sub');
         subFx(lastSub, lastSub.p);
       }
+      /* v40 — 하프타임 팀 토크: 고른 한마디를 후반 시작 배너·중계로 다시 알리고 효과를 건다 */
+      applyTeamTalk();
       if (!quiet) { say('후반전 시작! 다시 공을 굴립니다.', 'big'); }
       return;
     }
@@ -3359,6 +3406,8 @@
       if (p.side === 'home' && buffOf('press') > 0) { drain *= 1.10; }
       /* v39 — 슈퍼 조커: 후반 교체 자원의 탄력으로 체력 소모가 줄어든다 */
       if (p.side === 'home' && buffOf('jokersub') > 0) { drain *= (minute() >= 60 ? 0.84 : 0.92); }
+      /* v40 — 전술 다그치기: 후반 45~65분은 발이 더 빠져나간다(체력 소모 소폭 증가) */
+      if (talkOn('home', 'press') && talkWindow()) { drain *= 1.07; }
       /* v38 — 헌신형·시너지는 체력 소모가 적다 */
       drain *= (1 - lockVal(p, 'stamina') - synOf(p.side, 'dev') * 0.6);
       p.stam = clamp(p.stam - drain * dt, 3, 100);
@@ -3524,6 +3573,52 @@
     return kickPass(p, best, 'through');
   }
 
+  /* v40 — 빠른 역습 침투: 상대 라인이 올라온 순간, 윙어·ST 가 라인 등짝으로 동시에 출발한다.
+     오프사이드 라인(상대 최후방)에 붙여 달리게 해서, 패스 순간에는 온사이드로 읽힌다.
+     (v19c transitionRuns 는 최대 2명·확률 침투. 여기는 라인이 높을 때 2~3명 확정 침투로 연출을 보강한다) */
+  function fastBreakRun(side, oppLine) {
+    var dir = goalDir(side);
+    var defSide = side === 'home' ? 'away' : 'home';
+    var line = offsideLineY(defSide);
+    var cand = [], i, q, w, prog;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q.side !== side || q.off || isGK(q) || isDefGroup(q)) { continue; }
+      prog = progressOf(side, q.y);
+      w = (q.pos === 'ST' || q.pos === 'CF') ? 34 : (isWingerPos(q) ? 30 : (q.pos === 'AM' ? 14 : 6));
+      w += prog * 20 + Math.random() * 5;
+      cand.push({ p: q, w: w });
+    }
+    cand.sort(function (a, b) { return b.w - a.w; });
+    var want = clamp(Math.round(1 + oppLine * 4), 2, 3);
+    var done = 0, runner = null, sx;
+    for (i = 0; i < cand.length && done < want; i++) {
+      q = cand[i].p;
+      if (q.runT > 0.2) { continue; }
+      if (q.pos === 'ST' || q.pos === 'CF') { sx = 50 + (q.baseX - 50) * 0.35; }
+      else if (isWingerPos(q)) { sx = q.baseX < 50 ? 13 : 87; }
+      else { sx = 50 + (q.baseX - 50) * 0.6; }
+      q.runTo = {
+        x: clamp(sx + range(-3, 3), 6, WORLD_W - 6),
+        /* v40 — 라인보다 살짝 뒤(안전한 쪽)에서 출발해 패스 순간의 오프사이드를 줄인다 */
+        y: clamp(line - dir * range(2.8, 6.8), 4, WORLD_H - 4)
+      };
+      q.runT = 2.0;
+      done += 1;
+      if (!runner) { runner = q; }
+    }
+    if (!done) { return 0; }
+    v40t.fastBreakRuns += done;
+    v19t.transRuns += 1;
+    if (runner) { bubbleUnique(runner, '🏃‍♂️ 빠른 역습!', '#9fd8ff', 1.5); }
+    spawnPart({ kind: 'wave', x: runner ? runner.x : 50, y: runner ? runner.y : 60, t0: 0.5, size: 6, color: '#9fd8ff', a0: 0.5, flat: 0.45 });
+    banner('⚡ 빠른 역습', teamShort(side) + ' 윙어·ST 동시 침투 · ' + done + '명이 라인 뒤로', 'talk');
+    bannerT = 1.9;
+    say('⚡ ' + teamShort(side) + ' 빠른 역습! ' + (runner ? short(runner.name) + ' 등 ' : '') + done + '명이 한꺼번에 상대 라인 뒤로 뛰었습니다.', 'tackle');
+    sayExp('상대가 라인을 올려 섰습니다. 등짝 공간은 이렇게 한 번에 노리는 겁니다.');
+    return done;
+  }
+
   function onTurnover(fromSide, toP) {
     var prog = progressOf(toP.side, toP.y);
     play.recoverSide = fromSide;
@@ -3543,20 +3638,37 @@
       v39t.counterWin = (v39t.counterWin || 0) + 1;
     }
     v19t.trans[toP.side] += 1;
+    /* v40 — 빠른 역습 판정: 탈취 지점이 상대 진영 쪽이고,
+       공을 잃은 팀의 수비 라인이 하프라인 위로 올라와 있으면 등짝 공간이 열려 있다. */
+    var oppLine = progressOf(fromSide, defLineY(fromSide));
+    var fastBreakHere = (prog > 0.10 && oppLine > 0.40);
+    v40t.turnovers[toP.side] += 1;
+    if (oppLine > 0.40) { v40t.highLine[toP.side] += 1; }
+    if (fastBreakHere) {
+      v40t.fastBreak[toP.side] += 1;
+      trans.kind = 'vertical';
+      trans.t = Math.max(trans.t, TRANS_SECONDS * 1.15);
+      trans.t0 = Math.max(trans.t0, trans.t);
+      play.counterSide = toP.side;
+      play.counterT = Math.max(play.counterT, 6.0);
+    }
     if (prog < 0.5 && sty.longBallAfterWin > 0 && chance(sty.longBallAfterWin)) {
       tele.longwin[toP.side] += 1;
       if (counterLongBall(toP)) { return; }
     }
     if (prog < 0.45) {
       play.counterSide = toP.side;
-      play.counterT = 5.5;
+      play.counterT = Math.max(play.counterT, 5.5);
       setSit(toP.side === 'home' ? 'counterAtk' : 'counterDef', '', true);
       say(toP.side === 'home'
         ? '⚡ 볼을 끊고 빠른 역습! 상대 수비가 흐트러졌습니다!'
         : '⚠️ 위험합니다! 상대 역습이 시작됩니다 — 수비 라인 복귀!', 'tackle');
     }
-    /* v19 ① — 역습·직선 롱볼 팀은 전환 창에서 곧바로 세로 스루패스로 한 번에 찌른다 */
-    if (trans.kind === 'vertical' && prog < 0.70 && chance(0.5)) {
+    /* v40 — 빠른 역습 연출: 윙어·ST 가 라인 등짝으로 동시에 출발한다 */
+    if (fastBreakHere) { fastBreakRun(toP.side, oppLine); }
+    /* v19 ① — 역습·직선 롱볼 팀은 전환 창에서 곧바로 세로 스루패스로 한 번에 찌른다
+       v40 — 상대 라인이 올라온 순간의 탈취(빠른 역습)는 확률을 더 높인다 */
+    if (trans.kind === 'vertical' && prog < 0.70 && chance(fastBreakHere ? 0.64 : 0.5)) {
       if (transitionThrough(toP)) { return; }
     }
     /* 전환 창에서는 공격수·미드필더가 수비 라인 뒤 공간으로 동시에 달린다 */
@@ -3833,8 +3945,11 @@
     var best = null, bestScore = -1e9, i, q, d, fwd, open, score;
     /* v39c — 공격 진영 후진 패스는 '전진 옵션이 하나도 없을 때만' 쓰는 예비 후보로 분리한다 */
     var atkHalfNow = progressOf(p.side, p.y) > 0.50, bestBack = null, bestBackScore = -1e9, backPick;
-    /* v39c — 후진 패스를 분리하는 구간: 공격 3분의 1(골문 42 앞). 중원까지 묶으면 빌드업이 죽는다 */
-    var backZoneNow = Math.abs(p.y - attackGoalY(p.side)) < 42;
+    /* v39c — 후진 패스를 분리하는 구간: 공격 3분의 1(골문 42 앞). 중원까지 묶으면 빌드업이 죽는다
+       v40 — 42 → 53. 중원(골문 42~53)에서 뒤로 돌리는 패스가 여전히 '백패스'로 느껴진다는
+         제보를 받아 구간을 하프라인 근처까지 넓혔다. 정상 빌드업 리사이클은 전진 후보가 없을 때만
+         쓰이므로 그대로 남고, 뒤로 빼는 체감만 줄어든다. */
+    var backZoneNow = Math.abs(p.y - attackGoalY(p.side)) < 53;
     for (i = 0; i < players.length; i++) {
       q = players[i];
       if (q === p || q.side !== p.side || q.off) { continue; }
@@ -4001,6 +4116,11 @@
     var err = buffOf('tiki') > 0 ? 1.2 : (buffOf('build') > 0 ? 2.0 : 3.0);
     /* v38 — 냉정형은 패스 오차가 작다 */
     err *= (1 - lockVal(p, 'err'));
+    /* v40 — 하프타임 팀 토크: 침착 유지는 실수를 줄이고, 격려는 집중력을 조금 올린다 */
+    if (p.side === 'home' && talk) {
+      if (talk === 'calm') { err *= 0.80; }
+      else if (talk === 'encourage') { err *= 0.94; }
+    }
     /* 감독 패스율 업·조직력 업: 패스 오차를 줄인다 */
     if (p.side === 'home') { err *= (1 - clamp(mfx('pass') * 0.05 + mfx('org') * 0.015, 0, 0.55)); }
     /* v39 — 전력차: 강팀 패스는 정확해지고 약팀은 흔들린다 (OVR +20 = 오차 ×0.70 / ×1.43) */
@@ -4434,6 +4554,12 @@
          1.5) 원터치·백패스로 새던 찬스를 구조적으로 막는 핵심 분기다. */
       if (p.side === 'home' && buffOf('false9') > 0 && dist < 26) { pShot += 0.06; }
       if (p.side === 'home' && buffOf('target') > 0 && (p.pos === 'ST' || p.pos === 'CF') && pressure < 5) { pShot += 0.08; }
+      /* v40 — 하프타임 팀 토크: 격려는 집중력을, 침착은 마무리 선택을, 다그치기는 후반 초반 슈팅 물량을 민다 */
+      if (p.side === 'home' && talk) {
+        if (talk === 'press' && talkWindow()) { pShot *= 1.10; }
+        else if (talk === 'encourage') { pShot *= 1.03; }
+        else if (talk === 'calm') { pShot *= 1.02; }
+      }
       if (openChance) { pShot = Math.max(pShot, inBox ? 1.0 : 0.92); }
       if (chance(pShot)) {
         if (inBox) { v21t.boxShots += 1; }
@@ -4731,6 +4857,11 @@
       ty = clamp(ty, 5, WORLD_H - 5);
     }
     var xg = (0.13 + (side === 'home' && buffOf('setpiece') > 0 ? 0.05 : 0)) * qualityK(side);
+    /* v40 — 키커의 세트피스 능력(fk/ck · t · s)을 코너·프리킥 크로스의 질로 반영한다.
+       키커가 좋으면 경합 승률과 헤더 정확도가 함께 올라간다( 발사 좌표·대형은 그대로 ). */
+    var spk = spQuality(by, sp.type === 'corner' ? 'ck' : 'fk');
+    xg += spk * 0.035;
+    if (by) { v40t.spQ[side] += Math.round(spk * 100) / 100; v40t.spQ.n += 1; }
     if (side === 'home') { xg += mfx('jump') * 0.006; }
     else { xg -= mfx('def') * 0.003 + mfx('jump') * 0.003; }
     if (sp.type === 'indirect') { xg -= 0.02; }
@@ -4758,7 +4889,7 @@
     ball.vz = BALL_G * dur * 0.42;                       /* v29 — 화면 안에서 읽히는 크로스 포물선 */
     ball.bend = range(6, 11) * (ball.x < 50 ? 1 : -1);   /* v29 — 감기는 곡선 */
     ball.crossKind = 'contest';
-    ball.contest = { side: side, type: sp.type, x: tx, y: ty, xg: xg };
+    ball.contest = { side: side, type: sp.type, x: tx, y: ty, xg: xg, q: spk, taker: by ? by.name : '' };
     lastSpPass = { type: sp.type, side: side, ox: ball.bx0, oy: ball.by0, x: tx, y: ty, bend: ball.bend, dur: dur, t: 0, aim: aimT ? { x: aimT.x, y: aimT.y } : null, at: simTime };
     v29t.arcCross += 1;
     v29t.contestLanding = { x: Math.round(tx * 10) / 10, y: Math.round(ty * 10) / 10, aim: aimT ? aimT.name : null, min: minute() };
@@ -4803,6 +4934,9 @@
       if (np) { giveBall(np); }
       return;
     }
+    /* v40 — 코너·프리킥 키커의 크로스 질이 헤더 경합 승률을 밀어 준다(±12) */
+    var cq = (typeof ct.q === 'number') ? ct.q : 0;
+    aV += cq * 12;
     var aWin = clamp(aV / (aV + Math.abs(dV) + 0.001), 0.24, 0.76);
     /* v33 — 공중볼 경합도 전력차를 따른다 */
     aV *= duelK(side); dV *= duelK(defSide);
@@ -4821,7 +4955,7 @@
       var dist = Math.hypot(atkBest.x - 50, atkBest.y - gy);
       var xg = clamp(0.34 * Math.exp(-dist / 10) + 0.02, 0.04, 0.30) * (ct.type === 'corner' ? 1 : 0.86);
       xg = clamp((xg + ct.xg * 0.35) * qualityK(side), 0.02, 0.40);
-      var onTarget = chance(clamp(0.56 + (atkBest.player.stats.atk - 60) * 0.004, 0.34, 0.80));
+      var onTarget = chance(clamp(0.56 + (atkBest.player.stats.atk - 60) * 0.004 + cq * 0.09, 0.24, 0.86));
       v19t.header += 1;
       if (onTarget) { v29t.headerOnTarget += 1; }
       if (onTarget && ct.type === 'corner') {
@@ -5761,14 +5895,29 @@
       say('⚽ 키커가 달려들어 찹니다!', 'shot');
     } else {
       var direct = dist < 30;
-      xg = (direct ? 0.11 + ((taker && taker.player.set.fk) || 5) / 260 : 0.09) * qualityK(side);
+      /* v40 — 직접 프리킥은 키커의 fk·t·s 를 실제 확률로 반영한다.
+         (v39까지는 fk/260 = 0.13~0.15 로 거의 차이가 없었다) */
+      var fkQ = spQuality(taker, 'fk');
+      var fkSet = (taker && taker.player && taker.player.set && typeof taker.player.set.fk === 'number') ? taker.player.set.fk : 5;
+      var fkT = (taker && taker.player && typeof taker.player.t === 'number') ? taker.player.t : 5;
+      var fkS = (taker && taker.player && typeof taker.player.s === 'number') ? taker.player.s : 5;
+      xg = (direct ? (0.085 + fkSet * 0.009 + fkT * 0.005 + fkS * 0.002) : 0.09) * qualityK(side);
       tx = direct ? clamp(50 + range(-7, 7), 38, 62) : clamp(50 + range(-6, 6), 36, 64);
       ty = direct ? gy : gy - dir * 10;
       dur = direct ? 0.7 : 1.0;
       by = taker || scorer;
+      if (direct) {
+        v40t.setFk[side] += 1;
+        v40t.lastFkXg[side] = Math.round(xg * 1000) / 1000;
+        v40t.spQ[side] += Math.round(fkQ * 100) / 100; v40t.spQ.n += 1;
+      }
       bubble(taker || scorer, direct ? '🔥 직접 슛!' : '🎯 세트피스 크로스!', '#ffb066', 1.3);
       if (side === 'home' && buffOf('setpiece') > 0) { xg += 0.05; }
       say(direct ? '프리킥 — 직접 골문을 노립니다!' : '프리킥 크로스가 박스로 올라갑니다!', 'shot');
+      if (direct && Math.abs(fkQ) > 0.35) {
+        sayExp(fkQ > 0 ? '이 각도면 ' + (taker ? short(taker.name) : '키커') + ' 직접 노릴 만합니다. 발이 좋습니다.'
+          : '거리는 괜찮은데 키커의 발이 아쉽습니다. 박스로 올리는 편이 나을 수 있습니다.');
+      }
     }
 
     speed = clamp(Math.hypot(tx - ball.x, ty - ball.y) / dur, 16, 140);
@@ -5780,6 +5929,8 @@
     kickBall(by, tx, ty, speed, 'shot', null, 1);
     ball.dur = dur;
     var onT = 0.55 + (side === 'home' ? mfx('jump') * 0.01 : 0) - (side === 'away' ? mfx('def') * 0.006 : 0);
+    /* v40 — 프리킥·코너 키커의 발이 좋으면 유효타율이 올라간다 (PK 는 고정) */
+    onT += spQuality(by, sp.type === 'corner' ? 'ck' : 'fk') * 0.10;
     if (sp.type === 'pk') { onT = 0.90; }
     ball.shot = {
       by: by, xg: xg, onTarget: chance(clamp(onT, 0.2, 0.94)), isGoal: chance(clamp(xg, 0.02, 0.8)),
@@ -6550,7 +6701,9 @@
       })(),
       /* v19 ④ — 상세 결과서용 원자료 (슈팅 로그 · 평균 포지션 · 패스 연결망) */
       tele: reportData(),
-      v19: v19Summary()
+      v19: v19Summary(),
+      /* v40 — 팀 토크 · 빠른 역습 · 세트피스 키커 계측 (수석코치 한 줄 총평 재료) */
+      v40: M.v40()
     };
     if (cfg.onEnd) { cfg.onEnd(res); }
   }
@@ -9411,6 +9564,47 @@
     if (typeof v.wide === 'number') { ctac.wide = clamp(v.wide, 0, 100); }
     return ctacState();
   };
+
+  /* ═════════ v40 — 하프타임 팀 토크 ═════════
+     하프타임 패널에서 감독이 후반 한마디를 1회 고르면 후반 시작과 함께 효과가 걸린다.
+     · encourage(격려)        : 후반 시작 체력 +3 · 슈팅 정확도 소폭 · 패스 오차 −6%
+     · press(전술 다그치기) : 후반 45~65분 압박 +9 · 슈팅 빈도 ×1.10 · 체력 소모 ×1.07
+     · calm(침착 유지)       : 패스 오차 ×0.80 · 마무리 선택 ×1.02
+     고르지 않으면 talk=null 로 지금까지와 완전히 같은 경기가 된다(QA·자동 진행 경로). */
+  function applyTeamTalk() {
+    if (!talk) { return null; }
+    var i, q;
+    if (talk === 'encourage') {
+      for (i = 0; i < players.length; i++) {
+        q = players[i];
+        if (q.side === 'home' && !q.off) { q.stam = clamp(q.stam + 3, 3, 100); }
+      }
+    }
+    var sub = talk === 'encourage' ? '집중력 소폭 보너스 · 후반 시작 체력 +3'
+      : (talk === 'press' ? '후반 45~65분 압박·슈팅 상승 · 체력 소모 소폭 증가'
+        : '패스 정확도 상승 · 실수 억제');
+    banner(TALK_LABEL[talk], sub, 'talk');
+    bannerT = 2.6;
+    v40t.talkBanner += 1;
+    say('📣 하프타임 팀 토크 — ' + TALK_LABEL[talk] + '. ' + sub + '.', 'tactic');
+    hudDirty = true;
+    return { key: talk, sub: sub };
+  }
+  M.teamTalk = function (key) {
+    if (key === null || key === undefined || key === 'none' || key === '') {
+      talk = null;
+      return M.talkState();
+    }
+    if (!TALK_KEYS[key]) { return M.talkState(); }
+    talk = key;
+    return M.talkState();
+  };
+  M.talkState = function () {
+    return {
+      key: talk, label: talk ? TALK_LABEL[talk] : '중립(선택 없음)', keyLabel: talk ? TALK_LABEL[talk] : '',
+      window: talkWindow(), half: halftimeDone ? 2 : 1, minute: Math.round(minute())
+    };
+  };
   M.ctacState = ctacState;
   function ctacState() {
     return {
@@ -9456,6 +9650,20 @@
       cardTotal: DS.CARDS ? DS.CARDS.length : 0,
       activeBuffs: (function () { var o = [], b2; for (b2 in buffs) { if (buffs.hasOwnProperty(b2) && buffs[b2] > 0) { o.push(b2 + ':' + Math.round(buffs[b2])); } } return o; })(),
       overlays: v25t.overlays
+    };
+  };
+
+  /* v40 — 계측: 팀 토크 선택 · 빠른 역습 · 세트피스 키커 · 공격 레인 */
+  M.v40 = function () {
+    var lane = v39t.atkLaneSide;
+    return {
+      talk: talk, talkLabel: talk ? TALK_LABEL[talk] : null, talkBanner: v40t.talkBanner,
+      fastBreak: v40t.fastBreak, fastBreakRuns: v40t.fastBreakRuns,
+      turnovers: v40t.turnovers, highLine: v40t.highLine,
+      setFk: v40t.setFk, lastFkXg: v40t.lastFkXg,
+      spQ: v40t.spQ.n ? Math.round(v40t.spQ.home / v40t.spQ.n * 100) / 100 : 0,
+      lane: { home: { l: lane.home.l, c: lane.home.c, r: lane.home.r }, away: { l: lane.away.l, c: lane.away.c, r: lane.away.r } },
+      backZone: 53
     };
   };
 

@@ -46,8 +46,14 @@
    */
   var LIMITS = {
     statMin: 1, statMax: 10,
-    levelMax: 15,
-    powerMax: 91,
+    /* v40 — v39b 성장 곡선(요구 EXP ×4.6)에 맞춰 검증 상한을 올렸다.
+       · levelMax 15 → 40 : 옛 v38 곡선으로 레벨 10+ 를 키운 정상 세이브가 내보내기에서
+         조용히 레벨 15로 깎이지 않게 한다(레벨은 잠재 상한(pot)에서 막히므로 치팅 이익이 없다).
+         코드 비트는 6bit(최대 63)라 40은 안전하게 들어간다.
+       · powerMax 91 → 95 : ratingOf 상한이 잠재 94(레전드 구간 상한)라, 91은 94까지 키운
+         정상 구단을 잘라내고 있었다. 95는 실제 상한 바로 위 — 비정상 코드는 그대로 걸러진다. */
+    levelMax: 40,
+    powerMax: 95,
     playersMin: 11, playersMax: 18,
     /* v27 — 엔트리 규격은 선발 11 + 벤치 7 = 18명 하나로 고정한다 */
     squadSize: 18, benchSize: 7, starterSize: 11,
@@ -294,12 +300,27 @@
     return snap;
   };
 
-  /* 전력 — 코드에 실어 보내지 않고 읽는 쪽에서 다시 계산한다(치팅 무효화) */
+  /* 전력 — 코드에 실어 보내지 않고 읽는 쪽에서 다시 계산한다(치팅 무효화)
+     v40 — 계산할 때 등급별 잠재 상한(DS.POT_RANGE 상단: 동 78 · 은 84 · 금 88 · 레전드 94)을 썩운다.
+     실제 게임의 ratingOf 도 잠재에서 멈추므로, 코드에는 잠재가 실리지 않아도 화면 전력과 같은
+     값이 나온다. (v39까지는 pot 이 없어 10/10/10 레전드가 OVR 98 로 계산돼 정상 만렙 구단이
+     powerMax 에 걸려 조용이 깎이는 일이 있었다) */
+  function pvpPot(p) {
+    var r = (DS.potRangeOf && DS.potRangeOf({ rarity: p && p.rarity })) || [68, 94];
+    return r[1];
+  }
+  function pvpRating(p) {
+    return DS.ratingOf({
+      pos: p.pos, rarity: p.rarity, s: p.s, t: p.t, p: p.p,
+      level: p.level || 0, pot: pvpPot(p)
+    });
+  }
+  P.pvpRating = pvpRating;
   function powerOf(players) {
     var n = 0, sum = 0, i, p;
     for (i = 0; i < players.length && i < 11; i++) {
       p = players[i];
-      sum += DS.ratingOf({ pos: p.pos, rarity: p.rarity, s: p.s, t: p.t, p: p.p, level: p.level || 0 });
+      sum += pvpRating(p);
       n++;
     }
     return n ? Math.round(sum / n) : 40;
@@ -316,7 +337,7 @@
       var bi = -1, br = -1, i;
       for (i = 0; i < topN; i++) {
         var q0 = players[i];
-        var r0 = DS.ratingOf({ pos: q0.pos, rarity: q0.rarity, s: q0.s, t: q0.t, p: q0.p, level: q0.level || 0 });
+        var r0 = pvpRating(q0);
         if (r0 > br) { br = r0; bi = i; }
       }
       if (bi < 0) { break; }

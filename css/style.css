@@ -2055,7 +2055,7 @@ body.rot { overflow: hidden; }
 .rl-log .rlg { font-size: 7px; font-weight: 800; color: var(--ink3); background: rgba(20,33,28,.06); border-radius: 5px; padding: 1px 4px; }
 .rl-log .rlg b { color: var(--ink); }
 
-/* ═════════════════ v23 — 금·은·동·전설 원형 등급 배지 ═════════════════ */
+/* ═════════════════ v23 — 금·은·동·레전드 원형 등급 배지 ═════════════════ */
 .tier {
   display: inline-flex; align-items: center; justify-content: center;
   width: 14px; height: 14px; border-radius: 50%; flex: 0 0 auto;
@@ -2471,6 +2471,59 @@ body.rot { overflow: hidden; }
 .cr-good { color: #1f5d2a; }
 .cr-bad { color: #98341f; }
 .cr-note { font-size: 9px; font-weight: 700; color: #6b6a5a; }
+
+/* v40 — 수석코치 1줄 총평 (결과서 맨 위) */
+.cr1 { display: flex; flex-direction: column; gap: 4px; border-left: 3px solid #8cbe3c; }
+.cr1-top { display: flex; align-items: center; gap: 5px; }
+.cr1-ic { font-size: 12px; line-height: 1; }
+.cr1-top b { font-size: 10px; font-weight: 900; color: #3d5a2e; letter-spacing: -.2px; }
+.cr1-top em {
+  margin-left: auto; font-style: normal; font-size: 8px; font-weight: 900;
+  color: #3f6b12; background: rgba(200, 241, 105, .42); border: 1px solid rgba(140, 190, 60, .55);
+  border-radius: 5px; padding: 0 5px;
+}
+.cr1-tx { margin: 0; font-size: 10.5px; font-weight: 800; line-height: 1.45; color: #22331a; word-break: keep-all; }
+.cr1-chips { display: flex; flex-wrap: wrap; gap: 3px; }
+.cr1-ch {
+  font-size: 8px; font-weight: 800; color: #3d5a2e; padding: 1px 5px; border-radius: 5px;
+  background: rgba(140, 190, 60, .14); border: 1px solid rgba(140, 190, 60, .32); white-space: nowrap;
+}
+.cr1-ch.on { background: rgba(193, 145, 27, .18); border-color: rgba(193, 145, 27, .45); color: #6b4a12; }
+
+/* v40 — 하프타임 팀 토크 */
+.tt-box { margin: 6px 0 3px; padding: 6px 7px; border-radius: 10px; background: rgba(200, 241, 105, .10); border: 1px solid rgba(140, 190, 60, .34); }
+.tt-head { display: flex; align-items: baseline; gap: 6px; margin-bottom: 4px; }
+.tt-head b { font-size: 10px; font-weight: 900; color: #24401a; }
+.tt-head span { margin-left: auto; font-size: 8px; font-weight: 800; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.tt-btn {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0;
+  padding: 4px 6px 5px; border-radius: 8px; border: 1px solid var(--line); background: var(--card2);
+  text-align: left;
+}
+.tt-btn .tt-ic { font-size: 11px; line-height: 1.1; }
+.tt-btn b { font-size: 9.5px; font-weight: 900; color: var(--ink); white-space: nowrap; }
+.tt-btn em { font-style: normal; font-size: 7.5px; font-weight: 700; color: var(--ink3); line-height: 1.25; word-break: keep-all; }
+.tt-btn.on { background: rgba(200, 241, 105, .3); border-color: var(--lime2); box-shadow: inset 0 0 0 1px rgba(140, 190, 60, .4); }
+.tt-btn.on b { color: #24401a; }
+
+/* v40 — 커스텀 전술 원터치 프리셋 · 내 저장 1슬롯 */
+.ctac-pre { margin-top: 5px; }
+.ctac-pre-lb { display: block; font-size: 8px; font-weight: 900; letter-spacing: .4px; color: var(--ink3); margin-bottom: 3px; }
+.ctac-pre-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+.ctac-pre-btn {
+  height: 19px; border-radius: 6px; border: 1px solid var(--line); background: #f1efe2;
+  font-size: 8px; font-weight: 900; color: #24401a; padding: 0 2px; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.ctac-pre-btn.on { background: #24401a; border-color: #24401a; color: #c8f169; }
+.ctac-sv { display: flex; align-items: center; gap: 3px; margin-top: 4px; }
+.ctac-sv-btn {
+  height: 18px; border-radius: 6px; border: 1px solid rgba(140, 190, 60, .5); background: rgba(200, 241, 105, .24);
+  font-size: 8px; font-weight: 900; color: #24401a; padding: 0 6px; white-space: nowrap;
+}
+.ctac-sv-btn.off { opacity: .45; border-color: var(--line); background: #f1efe2; color: var(--ink3); }
+.ctac-sv em { font-style: normal; font-size: 8px; font-weight: 800; color: var(--ink3); margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* v29 — 모바일 세로(≤560px): 결과서 2단 흐름을 1단으로 접어 수석코치 총평이 잘리지 않게 */
 @media (max-width: 560px) {

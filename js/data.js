@@ -658,7 +658,7 @@
     var rar = { dong: 0, eun: 1, geum: 2, legend: 3 }[p.rarity];
     if (typeof rar !== 'number') { rar = 0; }
     var age = p.age || 24;
-    /* 상위 롤을 달 확률: 전설 90% · 금 70% · 은 45% · 동 20% (30세 이상은 +15%p) */
+    /* 상위 롤을 달 확률: 레전드 90% · 금 70% · 은 45% · 동 20% (30세 이상은 +15%p) */
     var pHi = (rar >= 3 ? 0.9 : (rar === 2 ? 0.7 : (rar === 1 ? 0.45 : 0.2))) + (age >= 30 ? 0.15 : 0);
     for (i = 0; i < list.length; i++) {
       if (list[i].need >= 4) { hi.push(list[i]); } else { lo.push(list[i]); }
@@ -1084,7 +1084,7 @@
   DS.managerTrait = function (key) { return MANAGER_TRAITS[key] || MANAGER_TRAITS.org; };
 
   /* ─────────────────────────  감독 50명 (100% 가상 창작)  ───────────────────────── */
-  /* rarity: 동/은/금/전설 · formation: 고유 포메이션 · alt: 두 번째 포메이션
+  /* rarity: 동/은/금/레전드 · formation: 고유 포메이션 · alt: 두 번째 포메이션
      tacticStyle: 전술 철학(경기 엔진이 실제 좌표·패스·압박을 바꾼다) · tacticLine: 1줄 전술 특징 · traits: 특기 1~2종 */
   var MANAGERS = [
     /* ── 동급 8명 ── */
@@ -1198,7 +1198,7 @@
       tacticLine: '전반 15분에 끝내는 3명 최전방 압박 — 미친 압박',
       style: '미친 압박', story: '전반 15분에 경기를 끝내는 압박 축구. 후반 체력은 그의 유일한 약점이다.',
       traits: [{ k: 'press', v: 6 }, { k: 'speed', v: 5 }] },
-    /* ── 전설 5명 ── */
+    /* ── 레전드 5명 ── */
     { id: 'm28', name: '조영광',  age: 63, rarity: 'legend', formation: '4-3-3', alt: '3-2-4-1', tacticStyle: 'tikitaka',
       tacticLine: '패스 성공률 20년 1위 — 공이 발에 붙어 도는 점유',
       style: '패스의 신', story: '리그 통산 패스 성공률 1위를 20년째 지키는 전설. 그의 팀은 공이 발에 붙어 다닌다.',
@@ -1219,7 +1219,7 @@
       tacticLine: '무패 우승 두 번 — 화려함 없이 이기는 균형',
       style: '무패의 설계자', story: '한 시즌 무패 우승을 두 번 달성한 원로. 화려함 없이도 이기는 법을 안다.',
       traits: [{ k: 'org', v: 8 }, { k: 'jump', v: 7 }] },
-    /* ── v21 — 50명으로 확장 (동 5 · 은 6 · 금 5 · 전설 2) ── */
+    /* ── v21 — 50명으로 확장 (동 5 · 은 6 · 금 5 · 레전드 2) ── */
     { id: 'm33', name: '구본재',  age: 51, rarity: 'dong', formation: '4-4-2', alt: '4-2-3-1', tacticStyle: 'balanced',
       tacticLine: '두 줄 간격만 지켜도 절반은 이긴다',
       style: '간격의 신앙', story: '지방 구단에서 20년을 버틴 베테랑. 화려한 전술보다 줄 간격 하나를 끝까지 다듬는다.',
@@ -1330,7 +1330,7 @@
     m19: ['allround', 1.18], m20: ['attack', 1.20], m21: ['youth', 1.16, 1.36], m22: ['defense', 1.20],
     m23: ['attack', 1.18], m24: ['defense', 1.16], m25: ['allround', 1.20], m26: ['attack', 1.20],
     m27: ['defense', 1.18],
-    /* 전설 */
+    /* 레전드 */
     m28: ['technique', 1.30], m29: ['defense', 1.30], m30: ['attack', 1.30], m31: ['attack', 1.28],
     m32: ['allround', 1.30],
     /* v21 확장 18명 */
@@ -1402,7 +1402,7 @@
     for (i = 0; i < MANAGERS.length; i++) { if (MANAGERS[i].id === id) { return i; } }
     return -1;
   };
-  /* 영입 가격 (동/은/금/전설) */
+  /* 영입 가격 (동/은/금/레전드) */
   var MANAGER_PRICE = { dong: 1200, eun: 3200, geum: 6800, legend: 14000 };
   DS.MANAGER_PRICE = MANAGER_PRICE;
   DS.managerPrice = function (mgr) { return mgr ? (MANAGER_PRICE[mgr.rarity] || 3200) : 0; };
@@ -1504,14 +1504,14 @@
     { id: 'changwon', name: '창원 기계',      short: '창원', division: 1, kit: { shirt: '#4a4f7a', shorts: '#1a1c2c', trim: '#c8ccf0' }, emblem: 'ball', strength: 78 },
     { id: 'ilsan',    name: '일산 호수',      short: '일산', division: 1, kit: { shirt: '#2f8f62', shorts: '#12241c', trim: '#b6f0cf' }, emblem: 'star', strength: 84 },
     /* ── 2부 리그 (19팀 · 우리 구단 'me'를 더해 20팀 = 38라운드) ── */
-    { id: 'hangang',  name: '한강 FC',        short: '한강', division: 2, kit: { shirt: '#2a7a45', shorts: '#20301f', trim: '#c8ecc0' }, emblem: 'wave', strength: 69 },
-    { id: 'cheongchun', name: '청춘 FC',      short: '청춘', division: 2, kit: { shirt: '#c85a1e', shorts: '#2b2622', trim: '#ffd8a8' }, emblem: 'flame', strength: 66 },
-    { id: 'byeolbit', name: '별빛 레인저스',  short: '별빛', division: 2, kit: { shirt: '#6a34c0', shorts: '#241634', trim: '#dcc8f8' }, emblem: 'star', strength: 71 },
-    { id: 'baekho',   name: '백호 유나이티드', short: '백호', division: 2, kit: { shirt: '#1b7f88', shorts: '#f2e8d2', trim: '#b0eef2' }, emblem: 'moon', strength: 68 },
-    { id: 'seorak',   name: '설악 FC',        short: '설악', division: 2, kit: { shirt: '#2c6fa8', shorts: '#14202c', trim: '#bfe0ff' }, emblem: 'claw', strength: 70 },
-    { id: 'haeundae', name: '해운대 웨이브',  short: '해운대', division: 2, kit: { shirt: '#197f8c', shorts: '#f2e8d2', trim: '#b6f0f4' }, emblem: 'wave', strength: 67 },
+    { id: 'hangang',  name: '한강 FC',        short: '한강', division: 2, kit: { shirt: '#2a7a45', shorts: '#20301f', trim: '#c8ecc0' }, emblem: 'wave', strength: 65 },
+    { id: 'cheongchun', name: '청춘 FC',      short: '청춘', division: 2, kit: { shirt: '#c85a1e', shorts: '#2b2622', trim: '#ffd8a8' }, emblem: 'flame', strength: 65 },
+    { id: 'byeolbit', name: '별빛 레인저스',  short: '별빛', division: 2, kit: { shirt: '#6a34c0', shorts: '#241634', trim: '#dcc8f8' }, emblem: 'star', strength: 66 },
+    { id: 'baekho',   name: '백호 유나이티드', short: '백호', division: 2, kit: { shirt: '#1b7f88', shorts: '#f2e8d2', trim: '#b0eef2' }, emblem: 'moon', strength: 65 },
+    { id: 'seorak',   name: '설악 FC',        short: '설악', division: 2, kit: { shirt: '#2c6fa8', shorts: '#14202c', trim: '#bfe0ff' }, emblem: 'claw', strength: 66 },
+    { id: 'haeundae', name: '해운대 웨이브',  short: '해운대', division: 2, kit: { shirt: '#197f8c', shorts: '#f2e8d2', trim: '#b6f0f4' }, emblem: 'wave', strength: 64 },
     { id: 'mudeung',  name: '무등 산악',      short: '무등', division: 2, kit: { shirt: '#b8461e', shorts: '#241a14', trim: '#ffcf9e' }, emblem: 'flame', strength: 65 },
-    { id: 'daegu',    name: '대구 열매',      short: '대구', division: 2, kit: { shirt: '#c07a12', shorts: '#241a10', trim: '#ffe0a8' }, emblem: 'ball', strength: 70 },
+    { id: 'daegu',    name: '대구 열매',      short: '대구', division: 2, kit: { shirt: '#c07a12', shorts: '#241a10', trim: '#ffe0a8' }, emblem: 'ball', strength: 66 },
     { id: 'taebaek',  name: '태백 정상',      short: '태백', division: 2, kit: { shirt: '#5c6b3a', shorts: '#1d2418', trim: '#e6f0bc' }, emblem: 'claw', strength: 66 },
     { id: 'gimpo',    name: '김포 바람개비',  short: '김포', division: 2, kit: { shirt: '#c8a83a', shorts: '#1d2418', trim: '#fff0b8' }, emblem: 'star', strength: 63 },
     { id: 'paju',     name: '파주 헤이리',    short: '파주', division: 2, kit: { shirt: '#7a5cc0', shorts: '#1e1830', trim: '#d8c8ff' }, emblem: 'ball', strength: 61 },
@@ -1805,9 +1805,14 @@
      v33까지는 등급과 잠재를 따로 굴려(이적시장 영입 시 rating+6 → 은 62가 잠재 68)
      등급과 잠재가 어긋났다. 이제 등급별 구간을 정해 두고 **생성·영입·세이브 보정 모두** 맞춘다.
        동 68~78 · 은 75~84 · 금 82~88 · 레전드 88~94
-     유소년(v26c 70~92) 구간은 이 범위 안에 그대로 들어온다(동 70~78 · 은 79~84 · 금 85~88 · 전설 89~92). */
+     유소년(v26c 70~92) 구간은 이 범위 안에 그대로 들어온다(동 70~78 · 은 79~84 · 금 85~88 · 레전드 89~92). */
   var POT_RANGE = { dong: [68, 78], eun: [75, 84], geum: [82, 88], legend: [88, 94] };
   DS.POT_RANGE = POT_RANGE;
+  /* v40 — 최고 등급 표기 통일: 화면·문서 어디서든 '레전드' 한 가지로 읽히게 이름 조회를 한 곳으로 모은다.
+     (v26c까지 '전설'과 '레전드'가 섞여 있었다 — 등급 라벨은 이제 전부 레전드다) */
+  DS.rarityName = function (key) {
+    return (RARITY[key] && RARITY[key].name) || RARITY.dong.name;
+  };
   function potRangeOf(p) { return (p && POT_RANGE[p.rarity]) || POT_RANGE.dong; }
   function potFloorFor(p) { return potRangeOf(p)[0]; }
   DS.potRangeOf = potRangeOf;
@@ -1947,6 +1952,12 @@
     [5, 6, 4], [6, 5, 4], [6, 6, 5], [6, 4, 4],
     [4, 4, 5], [4, 4, 5], [5, 4, 4], [4, 5, 4], [4, 5, 4], [5, 5, 4], [5, 4, 5]
   ];
+  /* v40 — 새 세이브 초기 스쿼드 보강
+     2부 상위 팀 strength 상한을 66 수준으로 완만하게 낮추고(아래 TEAMS), 선발 핵심 3명
+     (CB·AM·ST)을 은 등급 OVR 62~64 로 올렸다. 유저 선발 평균 58~61 vs 상대 65~71 이던
+     초반 격차가 62 vs 66 수준으로 좁아져 첫 시즌 이탈이 줄어든다.
+     ▸ 기존 세이브는 makeInitialSquad 를 타지 않으므로 진행 중인 구단에는 영향이 없다. */
+  var INITIAL_EUN = { 1: [5, 5, 6], 7: [5, 6, 5], 9: [6, 6, 5] };
   function makeInitialSquad() {
     var squad = [], i, st, p;
     for (i = 0; i < INITIAL_ROLES.length; i++) {
@@ -1954,8 +1965,21 @@
       p.rarity = 'dong';
       st = INITIAL_STATS[i] || [5, 5, 5];
       p.s = st[0]; p.t = st[1]; p.p = st[2];
-      /* v39 — 잠재 하한 70 보장 (초기 동 등급이 OVR 62~68에서 금방 막히지 않게) */
-      DS.fitPot(p, Math.min(78, ratingOf(p) + 10));
+      /* v40 — 핵심 3명은 은 등급(62~64선)으로 보강. 세트피스 능력치도 기본기에서 다시 잡는다. */
+      var eunSt = INITIAL_EUN[i];
+      if (eunSt) {
+        p.rarity = 'eun';
+        p.s = eunSt[0]; p.t = eunSt[1]; p.p = eunSt[2];
+        p.set = {
+          pk: clamp(Math.round(p.t * 0.6 + p.p * 0.3), 1, 10),
+          fk: clamp(Math.round(p.t * 0.8), 1, 10),
+          ck: clamp(Math.round((p.t + p.s) / 2), 1, 10),
+          cap: clamp(Math.round((p.t + p.p) / 2 * 0.7), 1, 10)
+        };
+      }
+      /* v39 — 잠재 하한 보장 (초기 동 등급이 OVR 62~68에서 금방 막히지 않게)
+         v40 — 보강한 3명은 은 등급 구간(75~84) 안에서 75~79 로 잡아 성장 여지를 남긴다. */
+      DS.fitPot(p, eunSt ? 79 : Math.min(78, ratingOf(p) + 10));
       if (i === 9) {
         p.name = '차도훈'; p.trait = 'clutch'; p.nickname = '마지막 한 방';
       }
@@ -2382,7 +2406,7 @@
   };
   /* v26c — 잠재 구간과 등급을 1:1로 묶는다.
        70~78 일반 유망주 → 동 · 79~84 준수한 유망주 → 은
-       85~88 특급 유망주 → 금 · 89~92 초특급 원더키드 → 전설
+       85~88 특급 유망주 → 금 · 89~92 초특급 원더키드 → 레전드
      예전에는 등급(동/은)과 잠재(70~92)를 따로 굴려 '동인데 잠재 84' 같은
      불일치가 나왔다. 이제 잠재를 먼저 뽑고 그 구간에서 등급을 정한다. */
   DS.YOUTH_RARITY = { normal: 'dong', good: 'eun', elite: 'geum', wonderkid: 'legend' };
