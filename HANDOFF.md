@@ -457,9 +457,10 @@ v40 확인값 (2026-11-28, 로컬 Playwright Chromium 844×390 · `?v=40&b=42`):
 | 밸런스 80v60 (16경기) | **100%** · 4.00:0.06 · 슈팅 11.4:1.4 · xG 4.29:0.11 · 점유 60.3% |
 | v39c 회귀 (`v39c_check.py 20 3-4-1-2`) | **19승 1무 0패** · 2.70:0.05 · 슈팅 7.7:1.5 · xG 2.43:0.05 · gap **23.2** · 오프사이드 **0.65/0.1** |
 | v39c 회귀 (`v39c_sim.py 24 62 62 4-4-2`) | 12승 7무 5패 · 1.4:0.9 · 레인 **L11.0/C75.2/R13.8** · 후진 패스 11.0/11.5 · 오프사이드 6:8 (직전 8승 10무 6패 · L10.1/R13.6 · 후진 12.8/12.6) |
-| **라이브** (`?v=40&b=42`, 844×390) | 아래 라이브 절 참고 |
+| **라이브** (`?v=40&b=42`, 844×390) | 자산 `js/match.js?v=40&b=42`·`game.js`·`css/style.css` **200**(md5 로컬과 일치, push 후 **~50초** 반영) · `sw.js` 캐시 **`dot-soccer-v40-20261128`** · 초기 선발 평균 **58.8**(은 63/63/65) · 2부 **max 66** · `LIMITS` levelMax **40**/powerMax **95** · 팀 토크 격려 선택 → **dStam +3** · **90분 완주**(clock 90 · `ended` · 1:0 · 슈팅 8:2) · **fps 60.6** · 토큰 **22/22** · 결과서 `.cr1` + `토크 🔥 격려` 칩 · 세로 회전 안내 정상 · **오류 0 · 콘솔 0 · HTTP 4xx 0** · 빠른 역습 2:2(침투 12명) · 공격 레인 L431/C585/R340 |
+| 라이브 배포 | `0271af6`(코드) · `f892088`(문서·하네스·스샷) → `main` 푸시, md5 일치 폴링 5회(~50초) |
 
-스크린샷: `preview/v40/` — `v40-squad-presets-844x390.png` · `v40-squad-preset-applied-844x390.png` · `v40-halftime-talk-844x390.png` · `v40-halftime-talk-picked-844x390.png` · `v40-second-half-banner-844x390.png` · `v40-result-coachline-844x390.png` · `v40-result-top-844x390.png` · `v40-rotate-390x844.png`
+스크린샷: `preview/v40/` — `v40-live-result-top-844x390.png` · `v40-live-halftime-talk-844x390.png` · `v40-live-second-half-banner-844x390.png` · `v40-live-rotate-390x844.png` · `v40-squad-presets-844x390.png` · `v40-squad-preset-applied-844x390.png` · `v40-halftime-talk-844x390.png` · `v40-halftime-talk-picked-844x390.png` · `v40-second-half-banner-844x390.png` · `v40-result-coachline-844x390.png` · `v40-result-top-844x390.png` · `v40-rotate-390x844.png`
 
 스크린샷: `preview/v39c/` — `v39c-live-result-844x390.png` · `v39c-live-rotate-390x844.png` ·  — `v39c-result-844x390.png` · `v39c-rotate-390x844.png`
 스크린샷: `preview/v39b/` — `v39b-result-844x390.png` · `v39b-detail-growth-844x390.png` · `v39b-train-844x390.png` · `v39b-live-result-844x390.png` · `v39b-live-detail-844x390.png`
