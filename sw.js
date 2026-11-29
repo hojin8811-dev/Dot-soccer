@@ -1,11 +1,11 @@
-/*! 꼬마일레븐 FC v41 — FA컵·시상식·명예의 전당·보드진 목표·S매치 챌린지 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v41-20261128';
+/*! 꼬마일레븐 FC v42 — 한계 돌파·대륙 챔피언스·감독 스킬트리·레전드 코치·챌린지 타워·클럽하우스 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v42-20261129';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=41&b=43', './js/data.js?v=41&b=43', './js/pvp.js?v=41&b=43', './js/match.js?v=41&b=43', './js/bgm.js?v=41&b=43', './js/game.js?v=41&b=43',
+        './css/style.css?v=42&b=44', './js/data.js?v=42&b=44', './js/pvp.js?v=42&b=44', './js/match.js?v=42&b=44', './js/bgm.js?v=42&b=44', './js/game.js?v=42&b=44',
         './assets/hero-banner.jpg'
       ]).catch(function () {});
     }).then(function () { return self.skipWaiting(); })

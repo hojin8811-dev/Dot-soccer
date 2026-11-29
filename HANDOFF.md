@@ -1,15 +1,13 @@
 # 인수인계 — 《꼬마일레븐 FC》 (`Dot-soccer`)
 
-> 기준 **v41 (`?v=41&b=43`) — FA컵 · 시즌 시상식/명예의 전당 · 보드진 목표/라커룸 이벤트 · S매치 테마 챌린지** · 2026-11-28
-> 라이브 **`https://hojin8811-dev.github.io/Dot-soccer/?v=41&b=43`**
-> 이전 기준 — **v40 (`?v=40&b=42`)** 하프타임 팀 토크 · 수석코치 한 줄 · 빠른 역습 · 전술 프리셋 · 초반 난이도
+> 기준 **v42 (`?v=42&b=44`) — RPG 장기 성장 5대 시스템 · 클럽하우스 확장(Lv.10 · 연구소 · 스폰서 · 멘토링 · 오디션)** · 2026-11-29
+> 라이브 **`https://hojin8811-dev.github.io/Dot-soccer/?v=42&b=44`**
+> 이전 기준 — **v41 (`?v=41&b=43`)** FA컵 · 시즌 시상식/명예의 전당 · 보드진 목표/라커룸 이벤트 · S매치 테마 챌린지
+> 이전 기준 — **v40 (`?v=40&b=42`)** 하프타임 팀 토크 · 수석코치 한 줄 · 빠른 역습 · 전술 카드 프리셋
 > 이전 기준 — **v39c (`?v=39&b=41`)** 표시 전력 = 경기 전력 · 좌우 균형 · 백패스 억제 · 오프사이드 과다
-> 이전 기준 — **v39b (`?v=39&b=40`)** 유소년 6~7시즌 성장 페이스 · 전술 카드 18종 · 오픈 찬스 슈팅
-> 이전 기준 — **v39 (`?v=39&b=39`)** 전술 카드 18종 · 오픈 찬스 슈팅 · 득점/OVR/전력차 · 성장 페이스
-> 이전 기준 — **v38b (`?v=38&b=38`)** 전술판 화면 맞춤 · 새 축구공 · 무조작 밸런스 대칭화
-> 이전 기능 기준 — **v38 (`?v=38&b=37`)** 2단계 4대 기능(선수 상세창·라커룸 성향·커스텀 전술·초보자 코치마크)
-> v41 변경은 **2-10절**(시즌 콘텐츠 4종), v40 변경은 **2-9절** (경기력 업 3종 · 자잘한 정합 4종), v39c는 2-8절, v39b는 2-7절, v39 변경 10건은 2-6절
-> 버전별 상세 이력은 `README.md`(맨 위가 최신 v41), 화면 캡처는 `preview/v41/`에 있습니다.
+> 이전 기능 기준 — **v39b (`?v=39&b=40`)** 유소년 6~7시즌 성장 페이스
+> v42 변경은 **2-11절**, v41 변경은 2-10절, v40은 2-9절, v39c는 2-8절, v39b는 2-7절, v39 변경 10건은 2-6절
+> 버전별 상세 이력은 `README.md`(맨 위가 최신 v42), 화면 캡처는 `preview/v42/`에 있습니다.
 
 ---
 
@@ -18,12 +16,12 @@
 | 항목 | 내용 |
 | --- | --- |
 | 무엇 | **꼬마일레븐 FC** — **100% 오리지널** 가상 선수·감독으로 즐기는 현대 전술 축구 구단 경영 RPG. 유저는 **전술 카드·교체·터치라인 지시·커스텀 전술**로 개입한다. |
-| 이번 버전의 한 줄 | **한 시즌이 다섯 번 잔치가 된다** — 리그 사이에 **1·2부 32강 FA컵**(무승부는 승부차기), 38R 뒤에는 **시즌 시상식(MVP·득점왕·도움왕·베스트 11)**과 **명예의 전당** 헌액, 시즌 초엔 **보드진 목표 1~2개**, 4라운드마다 **라커룸 돌발 이벤트**, S매치엔 **테마 챌린지 4팀·주간 챌린지·전적 배지**. 리그 38R 진행·결산은 그대로입니다. |
+| 이번 버전의 한 줄 | **끝없이 자라는 구단** — 잠재 상한을 넘는 **한계 돌파(각성 +5)**와 **선수 전용 패시브 2칸**, 1부 1~4위가 다음 시즌 나가는 **대륙 챔피언스 16강**, **구단 명성 티어**로 열리는 **클럽하우스 Lv.6~10**, **감독 스킬트리 16노드·포메이션 숙련도**, **은퇴식 → 레전드 코치·1:1 멘토링**, **10층 챌린지 타워**, 그리고 **전술 연구소·스폰서 계약·홈 매치데이·유소년 오디션**. 리그 38R 진행·결산은 그대로입니다. |
 | 화면 | 하단 5탭 — 공식전(리그) / S매치 / 마이팀 / 클럽 / 이적시장. **844×390 가로** 기준 설계(844×360 지원), **완전 가로 전용** — 세로(폭 900 이하)에서는 전체 화면 회전 안내(`#rotate`). |
 | 기술 | **정적 HTML/CSS/JS만**(빌드 없음). Canvas 2D, 60Hz 시뮬레이션 + 서브프레임 보간. 선수는 **500장 초상화의 두상 크롭을 원형으로 클립해 그리는 토큰**(`assets/portraits/head/pNNN.png`). |
 | 저장소·배포 | `https://github.com/hojin8811-dev/Dot-soccer` · 브랜치 `main` = GitHub Pages 루트. push하면 자동 반영, CI 없음 |
-| 라이브 | `https://hojin8811-dev.github.io/Dot-soccer/?v=40&b=42` |
-| 규모 | 선수 초상 **500종 + 두상 500장** · 감독 50명 · 1·2부 리그(2부 20팀 38라운드) · **FA컵 32강 단판(1·2부 통합)** · 유소년 아카데미 + 2군 리그 · 비동기 PvP(구단 코드 `?vs=`) · **S매치 테마 챌린지 4팀** · 전술 카드 **18종** · **1군 정원 18명(선발 11+벤치 7)** |
+| 라이브 | `https://hojin8811-dev.github.io/Dot-soccer/?v=42&b=44` |
+| 규모 | 선수 초상 **500종 + 두상 500장** · 감독 50명 · 1·2부 리그(2부 20팀 38라운드) · **FA컵 32강 단판(1·2부 통합)** · **대륙 챔피언스 16강(오리지널 대륙 구단 8)** · **챌린지 타워 10층** · 유소년 아카데미 + 2군 리그 + **스카우트 오디션** · 비동기 PvP(구단 코드 `?vs=`) · **S매치 테마 챌린지 4팀** · 전술 카드 **18종** · **패시브 8종 × 2슬롯** · **감독 스킬 16노드** · **시설 6종 Lv.10** · **1군 정원 18명(선발 11+벤치 7)** |
 
 ---
 
@@ -368,6 +366,97 @@
 
 ---
 
+## 2-11. v42 — RPG 장기 성장 5대 시스템 · 클럽하우스 확장 (`?v=42&b=44`)
+
+> **리그 38라운드 진행·결산, `js/pvp.js`, `?vs=` 코드, 세이브 키(`dot-soccer-v3-save`), 자산 경로는 한 줄도 바꾸지 않았다.**
+> 새 경기 종류 2개(`cont` 대륙 챔피언스 · `tower` 챌린지 타워)는 **`kind` 값으로만 갈리고 `S.round`를 절대 소모하지 않는다**(`finishMatch`의 `kind === 'league'` 분기 유지).
+
+### ① 대륙 챔피언스 토너먼트 · 구단 명성(티어) — `js/game.js` `cont*` · `rep*`
+- **출전권**: `newSeason()`에서 **직전 시즌 1부 1~4위**면 `S.v42.contQ = true` → 다음 시즌 **16강 자동 진출**. 2부에서는 출전권이 없다.
+- **편성** `contInit()`: 1부 상위 7팀 + **오리지널 대륙 구단 8팀**(`DS.CONT_CLUBS` — 실크로드 유나이티드 74 · 오로라 SC 76 · 화이트 타이거즈 78 · 사하라 스콜 80 · 북방 철인단 82 · 남십자 유나이티드 84 · 알파 웨이브 86 · 크라운 레전즈 90) + 우리 구단 = **16팀**. 전력순 정렬 후 우리를 중간 시드로 옮겨 16강부터 최강과 붙지 않게 한다.
+- **게이트** `DS.CONT_GATES = [7, 14, 21, 28]` — 16강/8강/4강/결승. `contNext()`가 `{r, round, gate, open, opp, home}`을 돌려주고 `startMatch('cont')`는 `open`이 아니면 킥오프를 막는다. 리그 라운드를 소모하지 않는다.
+- **무승부 → 승부차기** `pkShootout()` 재사용(선발 11명 `set.pk` 평균). 결과서에 `PK 4-3`.
+- **상금·팬·명성** `DS.CONT_PRIZE = [2200, 3800, 6500, 12000]` · `DS.CONT_FANS = [90,140,220,400]` · `DS.CONT_REP = [10,16,24,40]` · 우승 **+20,000 / 팬 600 / 명성 70**. `S.v42.cont.trophies` 누적.
+- **명성** `S.v42.rep`(숫자) → **`DS.REP_TIERS`**: 동네 구단 0 → 지역 강호 60 → 전국구 160 → 아시아 명문 320 → 세계 챔피언 560. `repAdd()`가 티어 상승을 토스트·로그로 알린다.
+  - 적립: 리그 승 +2 / 무 +1 · FA컵 라운드 통과 +6 · 대륙 +10~70 · 타워 층 +4~24 · 시즌 결산 +5~25 · 승격 +20 · 시상식 +15.
+- **해금**: 명성 티어가 **시설 Lv.6~10**(아래), **관중 수익형 스폰서**(지역 강호), **이적시장 특급 매물** 안내에 연결된다.
+- **UI**: 공식전 탭 `contHTML()`(경로 칩 + 다음 상대 + `[대륙 챔피언스 킥오프]` + `[대진표]`) · 클럽 > 기록 `repHTML()`(티어 진행 바·해금 칩) · `contBracketHTML()`(4열 대진표 + 시즌 기록).
+
+### ② 한계 돌파(각성) · 전용 패시브 슬롯 2칸 — `js/data.js` `DS.PASSIVES` · `js/match.js`
+- **각성** `p.awaken` 0~5. `potOf(p) = pot + awaken` → **각성 1단계마다 잠재 상한 +1**(레전드 90도 95까지).
+  - 조건 `awakenInfo(p)`: 잠재 상한 도달(`rawRating >= potOf`) **또는** 시즌 수상 이력 · `누적 출전 12×(n+1)` · **각성 코어 2+2n개**(연구소 `awaken` 연구 시 −1) · 금화 1,500+1,500n.
+  - `doAwaken()`는 상세창에서 실행하고 결과를 토스트·로그에 남긴다.
+- **패시브 8종**(`DS.PASSIVES`, 각 Lv.1~3): 후반 승부사(70분+ 슛 정확도·xG) · 중거리 장인(19m+ 슛 시도·정확도·xG) · 철벽 수비(태클 +, 상대 돌파 −) · 무한 체력(체력 소모 −) · 프리킥 스페셜리스트(직접 FK xG +) · 패스 마에스트로(패스 오차 −) · 골문 앞 여우(박스 안 슛) · 주장의 품격(팀 압박·패스 안정).
+- **강화 상한** `DS.PASS_LV_CAP(awaken)` = **1 → (각성2) 2 → (각성4) 3**. 슬롯은 **선수당 2칸**(같은 패시브 중복 불가), 장착/강화는 상세창 `playerModal` → `passiveHTML()`·`passPickModal()`.
+- **엔진 반영(`js/match.js`)** — `pbOf(p)`가 `player.pass`를 읽어 경기 시작 시 한 번 계산(`p.pbv` 캐시, 교체 투입 선수는 첫 호출에 계산):
+  - `shoot()` — 70분+ `acc += lateAcc`, `xg += lateXg` · 장거리 `acc/xg += longAcc/longXg` · 18m 안 `acc/xg += boxAcc/boxXg`
+  - `decide()` — 19m+ `pShot += longProb`, 70분+ `+= lateAcc*0.6`
+  - 태클 `defSkill += pb.def` · 돌파 `soloChance *= (1 - 상대 pb.dribStop)`
+  - `kickPass()` — `err *= (1 - pb.err)` · 체력 `drain *= (1 - pb.stam)`
+  - 직접 FK `xg += pb.fk` · 팀 전체 `v42t.captainPress/captainErr`(우리 팀 최댓값)
+- **계측** `DS.Match.v42()` → `{cfg, captain, passives[], handicap, rule, formLv, score, momentum}`.
+
+### ③ 감독 스킬트리 · 포메이션 숙련도 — `S.v42.skills` · `S.v42.formExp`
+- **MP(감독 포인트)**: 리그 승 +2 / 무 +1 · FA컵 승 +3 · 대륙 승 +4 · 타워 첫 클리어 +2~8 · 시즌 결산 +6~10.
+- **스킬트리** `DS.MGR_SKILLS` — **4계열 × 4노드 = 16노드**(비용 3/5/8/12 MP, 선행 노드 필요).
+  - 공격: 사격 코치(슛 정확도 +2.5%p) · 공격 전개(슛 빈도 +6%) · 세트피스 설계(FK/코너 xG +0.05) · 결정력 훈련(박스 xG +0.05)
+  - 수비: 수비 조직(태클 +5) · 압박 트리거(+8) · 라인 컨트롤(상대 결정력 −4%) · 골문 잠금(상대 정확도 −2.5%p)
+  - 유망주 육성: 아카데미 커리큘럼(유소년 EXP +12%) · 스카우트 네트워크(유소년 잠재 +2) · 트레이너 팀(특훈비 −20%) · 조기 데뷔(유소년 배율 +2세)
+  - 모멘텀: 라커룸 스피커(사기 +4) · 카드 연구(코스트 −2) · 회복 프로토콜(휴식 +6) · 빅매치 준비(시작 모멘텀 +12)
+  - UI: 클럽 > 구단 감독실 `[감독 스킬트리]` → `skillTreeHTML()`(2×2 계열 카드).
+- **포메이션 숙련도** `S.v42.formExp[포메이션]` → Lv.1~5(`DS.FORM_LV_XP = [0,8,20,40,68]`). 리그 경기마다 `10 (+승리 10) × (1+훈련시설 Lv×0.03) × (연구소 formxp 1.5)`.
+  - 엔진: `kickPass` 오차 `×(1 − 0.012×(Lv−1))`. UI: 클럽 > 구단 감독실 `formationLvHTML()`(진행 바·다음 레벨 xp).
+
+### ④ 세대교체 — 은퇴식 → 레전드 코치 / 1:1 멘토링 — `S.v42.coaches` · `S.v42.mentor`
+- **대상** 32세 이상 또는 (5시즌 이상 + 30세 이상). 클럽 > 기록 `[은퇴식]` → `retireModal()` → `doRetire()`.
+- **효과**: 명예의 전당 **무조건 헌액**(`hofAdd(p, ..., 'retire')` — 기록 필터 예외) · 선수단에서 제외 · `S.v42.coaches`에 **전담 코치** 등록.
+  - 코치 효과: `youthPotBonus()` **유소년 잠재 +2~5**(OVR 기반) · `coachTrainMult(p)` **같은 포지션 그룹 훈련 ×1.20**(다른 포지션 ×1.10) → `doTrain`·`doYouthCoach` EXP에 적용.
+- **코치 슬롯** `DS.coachSlots(academyLv)` = **1 → (아카데미 Lv.6) 2 → (Lv.8) 3**.
+- **1:1 멘토링** `S.v42.mentor = {mId, pId, start, rounds:4, transferKind}` — 레전드 코치 또는 30세+ 베테랑을 유망주·21세 이하와 짝지으면 **4라운드 뒤** 멘토의 **패시브(없으면 라커룸 성향)**를 전수(`mentorTick()`은 리그 경기 종료 시 호출).
+
+### ⑤ S매치 챌린지 타워 — `S.v42.tower` · `DS.TOWER`
+- **10층 계단식**. 층마다 고유 강팀(전력 58→90) + **특수 룰**: `handicap`(전반 0:1 시작) · `drain`(체력 소모 +18~30%) · `awayPress`(상대 압박 +16~22) · `passErr`(패스 오차 +22~28%) · `xg`(결정력 ×0.86~0.92).
+- **첫 클리어 보상**: 금화 1,200~6,000 · MP 2~8 · 훈련 교본 2~8 · 전술 조각 1~8 · 각성 코어 0~5. `S.v42.tower.{best, cleared, floor}`로 최고 층·진행 표시.
+- **이용권**: S매치 이용권 **1장**(`startMatch`에서 `kind === 'tower'`도 차감). 리그 라운드 미소모.
+- UI: S매치 탭 `towerHTML()`(층별 개념·룰·★·`[도전]`) · 결과서 `타워 N층 · 첫 클리어` 카드.
+
+### ⑥ 클럽하우스 확장 — 시설 Lv.10 · 명성 연동 — `DS.FAC_LV_MAX` · `DS.FAC_MASTER_TIER`
+- **Lv.1~5**는 기존처럼 금화. **Lv.6~10(마스터)**은 **명성 티어**가 함께 열린다: Lv.6·7 → 지역 강호(2) · Lv.8·9 → 전국구(3) · Lv.10 → 아시아 명문(4).
+- 비용 `DS.facilityCost`: 5레벨까지 지수 곡선, 마스터 구간은 선형(예: 미니 연습장 Lv.6 26,300).
+- **유소년 아카데미 신설**(`academy` 시설, Lv.10): 유소년 성장 +4%/Lv · **코치 슬롯** · 유소년 잠재 보정. 시설 일러스트 `Art.facilityFig('academy')` + **10칸 레벨 핍**(5칸 황금 / 6~10 파랑).
+- **v42 축과의 시너지**: 훈련 시설 → 숙련도 XP·각성 비용 완화 · 의료 시설 → 경기 중 체력 소모 경감(`v42cfg.medical = medicalLv×0.006`, 최대 8%) + 라운드 회복 · 상업(굿즈샵/팬클럽) → 매치데이·스폰서 수익 배율.
+
+### ⑦ 클럽하우스 4대 콘텐츠
+1. **전술 연구소** `S.v42.research` · `DS.RESEARCH` — 리그/FA컵/타워에서 모은 **훈련 교본·전술 조각**으로 **패시브 5종 해금**(clutch·engine·wall은 기본 지급) + **상위 전술 효과**: `cardboost`(전술 카드 효과 +12%, `cardK`에 반영) · `formxp`(숙련도 +50%) · `awaken`(각성 코어 −1).
+2. **스폰서 계약 3종** `S.v42.deal` — 시즌마다 1곳: **승리 수당형**(승리 시 900+명성·시설) · **관중 수익형**(홈 경기 1,400+시설·명성, 지역 강호부터) · **유망주 지원형**(유소년 성장 +15%·잠재 +2·매 경기 교본 +1). 새 시즌에 계약이 갱신된다.
+3. **홈구장 매치데이** `S.v42.mday` — 홈 경기마다 관중 수익(기본 1,100 + 굿즈샵×130 + 명성×260, 팬클럽 배율). `v42Income()`이 `finishMatch` 보상에 합산하고 결과서에 `매치데이 · 스폰서` 행으로 표시.
+4. **유소년 스카우트 오디션** `S.v42.audition` — **5라운드마다** 특수 유망주 3명(잠재 +2~3, 숨은 잠재력 힌트, 고유 성향·주발) 중 1명 지명 → 아카데미(정원 5명).
+
+### ⑧ UI 정리 — 클럽 탭 서브탭 4개
+- `clubSub` = **구단 / 클럽하우스 / 유소년 / 기록·성장**. 서브탭 바는 다단 그리드 전체 폭(`grid-column: 1/-1`), 요약 칩(명성·MP·재료).
+  - 구단: 라커룸·1군 명부·컨디션·특훈·롤 진화·감독실(스킬트리·숙련도)
+  - 클럽하우스: 시설 Lv.10 · 전술 연구소 · 스폰서 계약/매치데이 · 기본 스폰서 · 1:1 멘토링
+  - 유소년: 아카데미 · 오디션(가로 2칸 카드) · 2군 리그
+  - 기록·성장: 명성 카드 · 보드진 목표 · 전담 코치 · 트로피 · 명예의 전당 · 세대교체(은퇴식) · 구단 꾸미기 · 초기화
+- 844×390 실측 높이(카드 열 기준): **구단 609 · 클럽하우스 837 · 유소년 609 · 기록 837**px (v41 클럽 단일 스크롤 약 2,500px → 서브탭으로 분리). 가로 넘침 0.
+
+### ⑨ 새 필드·보존
+- 새 세이브 필드: `S.v42 = {rep, mp, skills, formExp, items{book,shard,core}, research, cont, tower, coaches, retired, mentor, audition, deal, mday, sub, log}`, `S.facilities.academy`, 선수별 `awaken`·`pass[2]`.
+- **로드 보정** `ensureV42(d)` — v23~v41 세이브의 새 필드를 전부 기본값으로 채우고, 선수 `awaken=0`·`pass=[null,null]`, 아카데미 Lv.0으로 맞춘다. `ensureSeasonExtras()`가 `renderAll`마다 한 번 더 잡는다.
+- `assets/portraits*`, 세이브 키, `?vs=`, 저장소명 `Dot-soccer` 그대로.
+
+### ⑩ 값 조절 지점
+- 명성 속도: `repAdd()` 호출부의 가산값 / `DS.REP_TIERS` need.
+- 각성 난이도: `awakenInfo()`의 `needApps`·`core`·`money`.
+- 패시브 세기: `DS.PASSIVES[].fx` 배열(레벨별).
+- 감독 스킬: `DS.MGR_SKILLS` 노드 `cost`·`fx`.
+- 숙련도 곡선: `DS.FORM_LV_XP`.
+- 타워 난이도·보상: `DS.TOWER` 각 층 `strength`·`rule`·`reward`.
+- 대륙 난이도·보상: `DS.CONT_CLUBS` strength · `DS.CONT_PRIZE/FANS/REP`.
+- 시설 마스터 문턱: `DS.FAC_MASTER_TIER` · 비용 `DS.facilityCost`의 0.55 계수.
+- 스폰서 수익: `v42Income()`의 900/1,100·계수.
+
+
 ## 3. 실제로 확인한 값 (2026-11-28, 로컬 `python3 -m http.server` + Playwright Chromium 844×390)
 
 | 항목 | 결과 |
@@ -535,6 +624,35 @@ v41 확인값 (2026-11-28, 로컬 Playwright Chromium 844×390 · `?v=41&b=43`):
 | 라이브 배포 | `b19265d`(코드) · `7976739`(문서·하네스·스샷) → `main` 푸시, md5 일치 폴링 ~40초 |
 | 하네스 | `scripts/v41_check.py`(cup/club/smatch/season/event/match/cupmatch/smmatch/rotate/oldsave/live) · `scripts/v41_visual.py`(844×390 카드 캡처·레이아웃 계측) |
 
+v42 확인값 (2026-11-29, 로컬 Playwright Chromium 844×390 · `?v=42&b=44`):
+| 항목 | 결과 |
+| --- | --- |
+| 빌드 자산 | `index.html`·`js/data.js`·`game.js`·`match.js`·`css/style.css` 전부 **`?v=42&b=44`** · `sw.js` 캐시 **`dot-soccer-v42-20261129`** · `manifest` v=42 |
+| DS 데이터 | 패시브 **8종** · 명성 **5티어** · 대륙 구단 **8** · 감독 스킬 **16노드** · 타워 **10층** · 연구 **8항목** · 시설 **6종(아카데미 포함)·상한 Lv.10** |
+| 클럽 서브탭 | **4탭**(구단/클럽하우스/유소년/기록·성장) · 가로 넘침 **0** · 높이(카드 열) 구단 **609** / 하우스 **837** / 유소년 **609** / 기록 **837**px |
+| 시설 마스터 게이트 | Lv.5에서 Lv.6 시도 → **차단**(명성 동네 구단) · 명성 80(지역 강호) → **Lv.6 개통** |
+| 명성 카드 | 티어 5개 칩 · 진행 바 · 해금 칩(시설 Lv.6/8/10·이동시장 특급·고액 스폰서) |
+| 각성·패시브 | 잠재 62 → 각성 +1 → **잠재 63** · 패시브 상한 Lv.1 · 슬롯 2칸 장착 · 선택 모달 **8종** · 상세창 `각성 +1/5 · 잠재 상한 63 · 기본 62` |
+| 엔진 패시브 | `M.v42().passives` 3명 인식(`lateAcc 0.03 · stam 0.07`) · 90분 경기에서 실제 적용(코드 경로 6곳) |
+| 감독 스킬 | `a1` 습득 → `skillFx().acc 0.025` · MP 40→37 · 트리 모달 **16행**(습득 1) |
+| 숙련도 | 3라운드 후 **Lv.3 · xp 30** · 실경기 1경기 +1~2.4xp · `cfg.formLv` 5(장기 세이브) |
+| 은퇴·코치 | 33세 은퇴식 → 코치 1명 · **명예의 전당 1명** · 슬롯 **1/2/3**(아카데미 Lv.0/6/8) · 유소년 잠재 +3 |
+| 멘토링 | 코치→유소년 4라운드 후 **패시브/성향 전수**(`후반 승부사 전수`·`헌신 성향 전수`) |
+| 대륙 챔피언스 | **16강 8경기 편성**(우리 포함) · 게이트 7R 전 잠금 → 7R 개통 · 4라운드 연속 승 → **우승 · 트로피 1 · 명성 160(전국구)** · 대진표 **4열** |
+| 시즌 전환 | 38R 결산 → 새 시즌 · 1부 1위 → **contQ true · 16강 8경기** · 스폰서 계약 갱신(null) · 명성 +45 · MP +10 |
+| 챌린지 타워 | 10행 렌더 · 2층 `handicap 1` cfg 반영 · 1층 실제 경기 완주 → **첫 클리어**(금화 1,200 · MP 2 · 📘2 · 🧩1) · `report.tower` |
+| 전술 연구소 | `pass_longshot`·`cardboost`·`pass_freekick` 연구 · 재료 차감(🧩20→3 · 📘20→11) · **미해금 장착 차단 / 해금 후 장착** |
+| 스폰서·매치데이 | 관중 수익형 명성 잠금 → 지역 강호에서 계약 · 승리 수당형 경기 **후원 1,500 + 관중 1,620** 합산(보상 4,244) |
+| 유소년 오디션 | 5R에 **3명 생성**(힌트·성향·주발) → 1명 지명 → 아카데미 입단 |
+| 문자열/레이아웃 | 844×360 4탭(홈·클럽·S매치·마이팀) **가로 넘침 0** · 세로 390×844 `#rotate` display flex·opacity 1 |
+| 90분 완주 (844×390) | **완주** — clock 90 · `phase ended` · running false · 토큰 **22/22** · fps 60+ |
+| 옛 세이브(v41) | `v42`·`academy`·`awaken`·`pass` 제거 후 로드 → 전부 기본값 보정(`awaken 0`·`pass [null,null]`·`academy 0`)· 시설 Lv.1~5 유지 · **오류 0** |
+| 오류 | `window.__DS_ERRS` **0** · pageerror **0** · HTTP 4xx/5xx **0** |
+| 하네스 | **`scripts/v42_check.py`** `[출력폴더] [all\|club\|awaken\|skill\|retire\|cont\|tower\|house\|season\|match\|oldsave\|rotate\|live]` **58/58 PASS** · `scripts/v42_visual.py`(캡처·계측) · `scripts/v42_smoke.py` |
+| v41 회귀 | `scripts/v42_regress.py`(= v41_check 이식) — FA컵 32팀·게이트·PK·시상식·보드진·이벤트 9종·S매치 테마/배지·PvP 코드 정상 · 90분 완주 fps **60.7** · 토큰 22/22 · 오류 0 |
+
+스크린샷: `preview/v42/` — `v42-home-top-844x390.png` · `v42-home-cont-844x390.png` · `v42-club-team-844x390.png` · `v42-club-house-844x390.png` · `v42-club-youth-844x390.png` · `v42-club-record-844x390.png` · `v42-club-house-844x360.png` · `v42-detail-awaken-844x390.png` · `v42-passive-pick-844x390.png` · `v42-skilltree-844x390.png` · `v42-smatch-tower-844x390.png` · `v42-cont-bracket-844x390.png` · `v42-audition-844x390.png` · `v42-report-top-844x390.png` · `v42-report-v42-844x390.png` · `v42-match-report-844x390.png` · `v42-oldsave-club-844x390.png` · `v42-rotate-390x844.png`
+
 스크린샷: `preview/v41/` — `v41-home-cup-card-844x390.png` · `v41-club-top-844x390.png` · `v41-club-trophy-hof-844x390.png` · `v41-cup-bracket-844x390.png` · `v41-cup-ready-844x390.png` · `v41-cup-report-844x390.png` · `v41-season-review-top-844x390.png` · `v41-season-awards-844x390.png` · `v41-season-board-cup-844x390.png` · `v41-locker-event-844x390.png` · `v41-smatch-stats-844x390.png` · `v41-smatch-themes-844x390.png` · `v41-smatch-badges-844x390.png` · `v41-smatch-report-844x390.png` · `v41-match-report-844x390.png` · `v41-oldsave-home-844x390.png` · `v41-rotate-390x844.png` · 라이브: `v41-live-bracket-844x390.png` · `v41-live-club-844x390.png` · `v41-live-result-844x390.png` · `v41-live-rotate-390x844.png`
 
 스크린샷: `preview/v40/` — `v40-live-result-top-844x390.png` · `v40-live-halftime-talk-844x390.png` · `v40-live-second-half-banner-844x390.png` · `v40-live-rotate-390x844.png` · `v40-squad-presets-844x390.png` · `v40-squad-preset-applied-844x390.png` · `v40-halftime-talk-844x390.png` · `v40-halftime-talk-picked-844x390.png` · `v40-second-half-banner-844x390.png` · `v40-result-coachline-844x390.png` · `v40-result-top-844x390.png` · `v40-rotate-390x844.png`
@@ -551,6 +669,7 @@ v41 확인값 (2026-11-28, 로컬 Playwright Chromium 844×390 · `?v=41&b=43`):
 ## 4. 다음 작업 대기 목록
 
 > **2단계 4대 기능(① 선수 상세창 ② 라커룸 성향 ③ 커스텀 전술 ④ 초보자 코치마크)은 v38에서 완료.**
+> **v42 RPG 장기 성장 5대 시스템 + 클럽하우스 확장(시설 Lv.10/연구소/스폰서/멘토링/오디션)도 완료.**
 
 1. **폰 실기 피드백** — v38b로 전술판·공을 고친 뒤 실제 폰(844×390·915×412)에서 확인 필요. 상세창 스크롤 길이(현재 시트 본문 1,142px), 코치마크 카드 위치.
 1b. ~~**초기 난이도**~~ — **v40 완료**(2-9절 ④): 2부 상한 66 · 새 세이브 핵심 3명 은 등급(선발 평균 58.8 · 화면 전력 62). 더 쉽게/어렵게 하려면 `buildAwaySquad` 의 `want`(현재 `team.strength`)에 ±1~2, 또는 `INITIAL_EUN` 에 한 명 더 넣으면 된다.
@@ -568,6 +687,9 @@ v41 확인값 (2026-11-28, 로컬 Playwright Chromium 844×390 · `?v=41&b=43`):
 13. **v41 후 폰 실기 확인** — FA컵 카드의 `[FA컵 킥오프]` 위치, 대진표 시트의 5열 스크롤 감도(32강 32행 → 세로 스크롤), 결산 시상식 2단 배치에서 베스트 11 칩 줄바꿈, 라커룸 이벤트가 결과서 직후에 너무 자주 끼어들지 않는지(4라운드마다·85%).
 14. **v41 밸런스 관찰** — ① FA컵 32강 상대가 2부 시작 구단에겐 항상 2부 최강(66)이다. 더 쉽게 하려면 `cupInit()` 의 `mid` 를 14~15로(더 약한 상대), 더 어렵게 하려면 17~18로. ② AI 득점왕이 20~27골 대인데 우리 선수가 30골을 넣으면 득점왕이 된다 — AI 골 계수(`38*0.30`)로 조절. ③ 보드진 목표 1번(순위)은 0R에도 진행률이 50~60%로 보인다(직전 시즌 시드 순위 기준). 실제 플레이 감각을 보고 `boardPool()` 값을 만지면 된다.
 15. **FA컵 확장 후보** — 홈/원정 2차전, 3·4위전, 컵 득점왕, 2군・유소년 팀 출전. 현재는 단판·1군만.
+16. **v42 밸런스 관찰 (폰 실기)** — ① 명성 속도: 실제 1시즌 상위권 구단이 **명성 60~90**(지역 강호)에 닿는지. 느리면 `repAdd` 가산값(리그 승 +2 → +3)과 `DS.REP_TIERS` need를 함께 조정. ② **각성 체감**: 잠재 상한 도달까지가 길어(설계상 4~7시즌) 첫 각성이 늦게 느껴질 수 있다 — `awakenInfo()`의 `needApps`(12×n)를 8×n으로 낮추면 이른 각성이 가능. ③ **타워 이용권**: 10층을 3장으로 시작하면 초반에 막힌다 — 이용권 가격(800) 또는 층당 보상 조정, 혹은 층 클리어 시 이용권 +1 지급 후보. ④ **연구소 재료 수급**: 리그 승 +1 교본뿐이라 연구 8항목을 다 열려면 여러 시즌이 걸린다(의도). 더 풀려면 `v42After`의 `out.items` 가산.
+17. **v42 후속 후보** — ① 대륙 챔피언스 홈/원정 2차전·조별리그 ② 세대교체 뒤 코치 **은퇴·코치→감독 승진** ③ 멘토링 다중 슬롯(코치 슬롯과 별개) ④ 각성 전용 연출(컷인) ⑤ 타워 시즌 랭킹/주간 초기화 ⑥ 스폰서 계약 위약금·중도 변경 ⑦ 클럽하우스 시설별 **전용 일러스트 마스터 버전**(Lv.6+ 파란 핍만 현재 반영).
+18. **클럽 탭 정보 위치** — 보드진 목표·트로피·명예의 전당이 **클럽 > 기록·성장** 서브탭으로 이동했다(구단 탭 높이 962 → 609px). 첫 화면에서 보이지 않는다는 피드백이 오면 서브탭 라벨에 알림 점을 붙이거나 구단 탭 상단에 보드진 목표 1줄 요약을 추가한다.
 
 ---
 
@@ -575,17 +697,17 @@ v41 확인값 (2026-11-28, 로컬 Playwright Chromium 844×390 · `?v=41&b=43`):
 
 | 경로 | 역할 | 크기(줄) |
 | --- | --- | --- |
-| `index.html` | 셸 — 5탭·회전 안내·스크립트 로드(`?v=41&b=43`) | 80 |
-| `js/match.js` | **경기 엔진 전체** — 시뮬레이션 + v30 렌더 + HUD + QA 훅(**v41에서 수정 없음**) · `M.qaSim`·`M.ballScreen` | ~9,500 |
+| `index.html` | 셸 — 5탭·회전 안내·스크립트 로드(`?v=42&b=44`) | 80 |
+| `js/match.js` | **경기 엔진 전체** — 시뮬레이션 + v30 렌더 + HUD + QA 훅 · **v42: `pbOf()`(패시브 캐시) · 감독 스킬/숙련도/타워 룰 반영(슛·슛빈도·태클·돌파·패스오차·체력·FK·카드코스트·핸디캡·시작 모멘텀) · `M.v42()`** | ~9,770 |
 | `js/data.js` | 선수 500·감독 50·리그(**2부 상한 66**)·전술 카드 **18**·초상화 `DS.Art`·`POT_RANGE`·소수 성장·`LOCK_FX`·**초기 스쿼드 은 3명** (**v41에서 수정 없음**) | ~4,190 |
 | `js/game.js` | 화면·라우팅·상태 — 기존 기능 + **v41 `cupInit/cupApply/cupNext/cupBracketHTML` · `seasonAwards/hofAdd/hofHTML` · `boardPool/boardHTML` · `EVENT_POOL/openLockerEvent` · `SM_THEMES/smatchRecord/smatchStatsHTML` · `ensureSeasonExtras`** | ~6,800 |
-| `js/data.js` | 선수 500·감독 50·리그(**2부 상한 66**)·전술 카드 **18**·초상화 `DS.Art`·`POT_RANGE`/`fitPot`/`DS.rarityName`·소수 성장 `growSoft`/`effStat`·`YOUTH_AGE_MAX`/`youthBonusOn`·`DS.LOCK_FX`/`trainMultOf`/`teamMood`/`potPct`·**초기 스쿼드 은 3명(`INITIAL_EUN`)** | ~4,190 |
-| `js/game.js` | 화면·라우팅 — `playerModal`(상세창) · `ctacHTML`+**`CTAC_PRESETS`/`ctacApply`** · `moodHTML`/`rosterHTML` · `TUT_STEPS`/`tutOpen` · `seasonPrize` · 0R `seed` 정렬 · `ensureYouth` 보충 · v39c `teamPower`↔`powerGap` 정합(`buildMatchCfg`·`squadPower`·`buildAwaySquad` 보정 · `qaCfg`) · **`talkHTML`(하프타임 팀 토크 UI)** · **`coachOneLine`(수석코치 1줄)** · 결과서·세이브 | ~6,050 |
+| `js/data.js` | 선수 500·감독 50·리그(**2부 상한 66**)·전술 카드 **18**·초상화 `DS.Art`·`POT_RANGE`/`fitPot`·소수 성장·`LOCK_FX`/`teamMood`/`potPct`·`INITIAL_EUN` + **v42 `PASSIVES`·`REP_TIERS`·`CONT_CLUBS`·`MGR_SKILLS`·`FORM_LV_XP`·`TOWER`·`RESEARCH`·`SPONSOR_DEALS`·`FACILITIES`(아카데미)·`FAC_LV_MAX`/`FAC_MASTER_TIER`/`coachSlots`·`potOf` 각성 보너스·아카데미 시설 일러스트** | ~4,480 |
+| `js/game.js` | 화면·라우팅 — `playerModal`(상세창) · `ctacHTML` · `moodHTML`/`rosterHTML` · `TUT_STEPS` · `seasonPrize` · `buildMatchCfg`/`qaCfg` · `talkHTML` · `coachOneLine` · 결과서·세이브 + **v42 `ensureV42`/`repAdd`/`repHTML` · `v42Action`(액션 라우터) · `passiveHTML`/`awakenInfo`/`doAwaken`/`passPickModal` · `skillTreeHTML`/`skillFx`/`formationLvHTML` · `retireModal`/`doRetire`/`coachListHTML`/`mentorTick` · `contInit`/`contApply`/`contBracketHTML`/`contHTML` · `towerHTML`/`towerClear` · `facilityCardHTML`/`researchHTML`/`dealHTML`/`auditionHTML` · `renderClub` 서브탭 4개 · `v42Income`/`v42After`/`v42MatchPayload`** | ~8,570 |
 | `js/pvp.js` · `js/bgm.js` | 비동기 PvP(**`LIMITS.levelMax 40`·`powerMax 95`·`pvpRating` 잠재 상한**) / 테마 BGM | 705 / 675 |
 | `assets/portraits/pNNN.png` | 선수 초상화 **500장**(카드·상세창) | 78MB |
 | `assets/portraits/head/pNNN.png` | 피치 원형 토큰용 두상 **500장** | 24MB |
-| `css/style.css` | HUD·모달·회전 안내 + v40 `.cr1`/`.tt-box`/`.ctac-pre` + **v41 `.cup-*`·`.bk-*`(대진표)·`.aw-*`(시상식)·`.hof-*`·`.bg-row`(보드진)·`.trophy-card`·`.ev-opt`·`.bdg`/`.theme-card`(S매치)** | ~2,960 |
-| `sw.js` | 서비스워커 — 캐시 **`dot-soccer-v41-20261128`**, 네트워크 우선(프리캐시 URL도 `?v=41&b=43`) | 44 |
+| `css/style.css` | HUD·모달·회전 안내 + v41 `.cup-*`/`.bk-*`/`.aw-*`/`.hof-*`/`.bg-row`/`.trophy-card` + **v42 `.club-sub`/`.club-sum` · `.rep-*` · `.fac-mst` · `.aw-box`/`.aw-bar` · `.pslot`/`.passrow` · `.sk-grid`/`.sk-branch` · `.form-lv` · `.tw-row`/`.tw-*` · `.rs-row` · `.deal-card`/`.dc-*` · `.mday-row` · `.coach-row`/`.ret-row`/`.retire-hero` · `.aud-row`/`.aud-id`** | ~2,910 |
+| `sw.js` | 서비스워커 — 캐시 **`dot-soccer-v42-20261129`**, 네트워크 우선(프리캐시 URL도 `?v=42&b=44`) | 44 |
 | `scripts/v38_*.py` · `scripts/v38b_*.py` | v38 검증 하네스 4종 + v38b 5종 | — |
 | `scripts/v39c_check.py` | **v39c 전력 검증** — 표시 전력(teamPower) vs 상대 strength vs 실제 경기 결과. 유저 세이브를 재현(적성 10 · raw 66 → 표시 80)해 `qaCfg` → `qaSim` 20경기 집계. `--before` 로 v39b 방식(raw 평균 gap) 비교 |
 | `scripts/v39c_sim.py` | **v39c 엔진 계측** — 대칭 OVR 스쿼드로 레인 분포(atkLaneSide)·패스 방향(후진 패스)·오프사이드·슈팅 레인을 수정 전/후 비교 |
@@ -593,7 +715,10 @@ v41 확인값 (2026-11-28, 로컬 Playwright Chromium 844×390 · `?v=41&b=43`):
 | `scripts/v40_check.py` | **v40 검증 하네스** — `[출력폴더] [all\|squad\|talk\|match\|rotate\|live]`. 프리셋 4종·내 저장 지속성·마이팀 레이아웃 계측 · 하프타임 팀 토크 선택/후반 배너/체력 +3 · 90분 완주·수석코치 1줄·토큰·fps · 세로 회전 · 오류/4xx |
 | `scripts/v41_check.py` | **v41 검증 하네스** — `[출력폴더] [all\|cup\|club\|smatch\|season\|event\|match\|cupmatch\|smmatch\|rotate\|oldsave\|live]`. FA컵 편성·게이트·상금·승부차기·대진표 · 시상식/명예의 전당 · 보드진 목표 · 이벤트 9종 · S매치 테마/배지 · 옛 세이브 보정 · 90분 완주 |
 | `scripts/v41_visual.py` | **v41 화면 캡처** — 844×390에서 FA컵 카드·트로피/명예의 전당·S매치 테마·시상식·이벤트·대진표를 스크롤해 캡처하고 카드 높이/넘침을 계측 |
-| `preview/v41/` | v41 스크린샷 17장 | — |
+| `scripts/v42_check.py` | **v42 검증 하네스** — `[출력폴더] [all\|club\|awaken\|skill\|retire\|cont\|tower\|house\|season\|match\|oldsave\|rotate\|live]`. 클럽 서브탭·시설 마스터 게이트 · 각성/패시브 엔진 반영 · 감독 스킬/숙련도 · 은퇴·코치·멘토링 · 대륙 16강·게이트·우승 · 타워 룰/첫 클리어 · 연구소·스폰서·오디션 · 시즌 전환 · 90분 완주 · 옛 세이브 · 844×360/390×844 | — |
+| `scripts/v42_visual.py` | **v42 화면 캡처·계측** — 홈/클럽 4탭/상세 각성/패시브 선택/스킬트리/타워/대진표/오디션/결과서 v42 블록 | — |
+| `scripts/v42_regress.py` | **v41 회귀 하네스 이식** — v41 기능(FA컵·시상식·보드진·이벤트·S매치)을 v42 빌드에서 재검증 | — |
+| `preview/v42/` | v42 스크린샷 18장 | — |
 | `scripts/v39b_pace.py` | **v39b 성장 페이스 계측** — 시즌(38R) 단위로 나이·유소년 배율·훈련을 함께 굴려 잠재 도달 라운드/시즌을 잽다. `--cfg` 로 상수 덮어쓰기, `--grid` 로 후보 격자 탐색 | — |
 | `scripts/v39b_check.py` | **v39b 검증** — 상수 · 새 세이브 유소년 6시즌 실제 성장 · 90분 완주 · 상세창 성장 블록 · 특훈 3회 체감 | — |
 | `scripts/v39b_live.py` | **v39b 라이브 검증** — `?v=39&b=40` 상수·90분 완주·상세창·회전·오류/4xx (기본 URL이 라이브) | — |
@@ -611,5 +736,10 @@ v41 확인값 (2026-11-28, 로컬 Playwright Chromium 844×390 · `?v=41&b=43`):
 - **v35 사이드 AI**(`centerCrowd`·`wideOutlet`·컷백/크로스)는 v38 커스텀 전술의 **가산 계수 위에서** 돌아간다. `ctacWing()` 을 곱셈으로 바꾸면 기본 흐름이 죽는다.
 - 버전을 올릴 때 `?v=` 를 `index.html`·`manifest.webmanifest`·`sw.js`·`README.md` 에 맞추고 `sw.js` 캐시 이름도 함께 올린다.
 - **v41 새 필드(`cup`·`stats`·`hof`·`boardGoals`·`boardSeason`·`sMatch`·`events`·선수별 `years/ovrMax/fromSeason/awardList`)는 로드 기본값 보정을 지우지 말 것** — 없으면 옛 세이브에서 시즌 화면이 빈 채로 뜨거나 `renderHome` 이 깨진다. `ensureSeasonExtras()` 가 `renderAll` 마다 한 번 더 잡아 준다.
+- **v42 새 필드(`S.v42.*`·`S.facilities.academy`·선수별 `awaken`/`pass[2]`)도 로드 보정 필수** — `ensureV42(d)`가 전부 채운다. `load()` 안에서 `ensureV42(d)`를 지우면 옛 세이브에서 클럽 탭·상세창이 깨진다.
+- **`potOf(p)`는 `p.pot + p.awaken`** — 각성 보너스를 빼면 잠재 상한 돌파가 사라지고, 각성 상한(0~5) 클램프를 풀면 무한 성장이 된다.
+- **새 경기 종류(`cont`·`tower`)는 `S.round`를 절대 올리지 않는다** — `finishMatch`의 `kind === 'league'` 분기만 라운드를 진행한다. `startMatch`의 게이트(`contNext()`의 `open`)와 타워 이용권 차감도 지우지 말 것.
+- **클럽 탭은 서브탭(`clubSub`) 구조** — 카드를 추가할 때는 해당 서브탭 분기에 넣는다. 서브탭 바(`.club-sub`)와 요약 칩(`.club-sum`)은 `.screen.on` 그리드에서 `grid-column: 1 / -1`을 유지해야 3열 그리드에 끼어들지 않는다.
+- **매치 엔진의 v42 훅은 `pbOf(p)` 캐시 경유** — `p.pbv`를 경기 시작(`M.start`)에서 비우고 첫 호출에 계산한다. 선수 객체에 직접 패시브 계산을 매 프레임 돌리면 60fps가 떨어진다.
 - **FA컵은 리그 라운드를 건드리지 않는다.** `finishMatch` 의 `kind === 'league'` 분기에서만 `S.round++`·`playMatchRows` 가 돈다. 컵·이벤트 경기에서 `S.round` 를 옮기면 38R 결산과 충돌한다.
 - `cupInit()` 은 `teamPower()` 를 쓰므로 **`S` 가 준비된 뒤**(boot 이후 `ensureSeasonExtras`)에만 불러야 한다. `load()` 안에서는 `ensureCupFields(d)` 로 필드만 만든다.

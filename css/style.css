@@ -2788,3 +2788,131 @@ body.rot { overflow: hidden; }
   .bk-wrap { max-height: 210px; overflow-y: auto; }
   .aw-xi { gap: 3px; }
 }
+/* ═══════════════ v42 — RPG 장기 성장 · 클럽하우스 ═══════════════ */
+/* 클럽 서브탭 */
+.club-sub { display: flex; gap: 3px; background: #f1f5ea; border: 1px solid var(--line);
+  border-radius: 11px; padding: 3px; margin-bottom: 6px; }
+.club-sub button:hover { background: rgba(47,143,98,.10); }
+.club-sub button.on:hover { background: linear-gradient(180deg, #2f8f62, #1d6a48); }
+.club-sub button { flex: 1 1 0; height: 30px; border-radius: 8px; font-size: 10px; font-weight: 800; color: var(--ink2);
+  background: transparent; border: none; letter-spacing: -.2px; }
+.club-sub button.on { background: linear-gradient(180deg, #2f8f62, #1d6a48); color: #f2fae6; box-shadow: 0 1px 3px rgba(20,40,30,.25); }
+.club-sum { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 6px; }
+/* 명성 */
+.rep-lv { font-size: 17px; font-weight: 900; letter-spacing: -.6px; }
+.rep-pts { text-align: right; }
+.rep-pts b { display: block; font-size: 20px; font-weight: 900; color: var(--lime); line-height: 1; }
+.rep-pts span { font-size: 8px; font-weight: 800; color: rgba(233,244,221,.5); letter-spacing: .4px; }
+.rep-tiers { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 6px; }
+.rep-tier { font-size: 8px; font-weight: 800; padding: 2px 6px; border-radius: 7px;
+  background: rgba(255,255,255,.06); color: rgba(233,244,221,.45); border: 1px solid rgba(255,255,255,.08); }
+.rep-tier.on { background: color-mix(in srgb, var(--rc) 30%, transparent); color: #f2fae6; border-color: var(--rc); }
+/* 시설 마스터 */
+.fac-mst { font-style: normal; font-size: 7px; font-weight: 900; color: #2a6b97; background: rgba(87,169,224,.25);
+  border-radius: 4px; padding: 0 3px; }
+.bar > i.mst { background: linear-gradient(90deg, #57a9e0, #a6e0f6); }
+/* 각성 · 패시브 */
+.aw-box { background: linear-gradient(160deg, rgba(240,193,90,.14), rgba(255,255,255,.4)); border: 1px solid rgba(240,193,90,.4);
+  border-radius: 11px; padding: 7px 8px; margin-bottom: 5px; }
+.aw-head { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-bottom: 5px; }
+.aw-head b { font-size: 12px; font-weight: 900; color: #7a5410; }
+.aw-bar { height: 5px; border-radius: 3px; background: rgba(20,33,28,.12); overflow: hidden; }
+.aw-bar > i { display: block; height: 100%; background: linear-gradient(90deg, #f0b429, #c8f169); }
+.pslot { display: flex; align-items: center; gap: 5px; background: var(--card2); border: 1px solid var(--line);
+  border-radius: 10px; padding: 4px 5px; margin-bottom: 4px; }
+.pslot.on { border-color: rgba(47,143,98,.45); background: rgba(47,143,98,.08); }
+.ps-main { flex: 1 1 auto; display: flex; align-items: center; gap: 6px; text-align: left; background: transparent; border: none; min-width: 0; }
+.ps-ico { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  font-size: 13px; background: rgba(47,143,98,.12); }
+.ps-txt { min-width: 0; }
+.ps-txt b { display: block; font-size: 10px; font-weight: 900; color: var(--ink); }
+.ps-txt b i { font-style: normal; font-size: 8px; color: #2f6a12; font-weight: 900; }
+.ps-txt span { display: block; font-size: 8px; color: var(--ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.passrow { display: flex; align-items: center; gap: 7px; width: 100%; text-align: left; background: var(--card2);
+  border: 1px solid var(--line); border-radius: 10px; padding: 6px 7px; margin-bottom: 4px; }
+.passrow.locked { opacity: .48; }
+.pr-ico { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+.pr-txt { flex: 1 1 auto; min-width: 0; }
+.pr-txt b { display: block; font-size: 10.5px; font-weight: 900; color: var(--ink); }
+.pr-txt span { display: block; font-size: 8.5px; color: var(--ink3); }
+.pr-fit { font-style: normal; font-size: 7.5px; font-weight: 900; color: #2f6a12; background: rgba(200,241,105,.5);
+  border-radius: 5px; padding: 0 3px; }
+.pr-state { flex: 0 0 auto; font-size: 8.5px; font-weight: 900; color: var(--ink3); }
+/* 감독 스킬트리 */
+.sk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.sk-branch { border: 1px solid var(--line); border-left: 3px solid var(--bc); border-radius: 10px; padding: 5px 6px; background: var(--card2); }
+.sk-h { font-size: 10px; font-weight: 900; color: var(--ink); margin-bottom: 4px; }
+.sk-row { display: flex; align-items: center; gap: 5px; padding: 3px 0; border-top: 1px dashed var(--line); }
+.sk-row:first-of-type { border-top: none; }
+.sk-row.own { background: rgba(200,241,105,.16); border-radius: 6px; padding-left: 3px; }
+.sk-txt { flex: 1 1 auto; min-width: 0; }
+.sk-txt b { display: block; font-size: 9.5px; font-weight: 900; color: var(--ink); }
+.sk-txt span { display: block; font-size: 8px; color: var(--ink3); line-height: 1.3; }
+.form-lv { margin-top: 7px; padding: 6px 7px; border-radius: 10px; background: rgba(47,143,98,.08); border: 1px solid rgba(47,143,98,.25); }
+/* 챌린지 타워 */
+.tw-row { display: flex; align-items: center; gap: 6px; padding: 5px 4px; border-radius: 9px; border-top: 1px solid rgba(255,255,255,.07); }
+.tw-row:first-of-type { border-top: none; }
+.tw-row.next { background: rgba(200,241,105,.12); }
+.tw-row.done { opacity: .9; }
+.tw-row.lock { opacity: .55; }
+.tw-n { flex: 0 0 auto; width: 20px; height: 20px; border-radius: 7px; background: rgba(255,255,255,.1); color: #eaf6dd;
+  font-size: 10px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+.tw-row.done .tw-n { background: rgba(200,241,105,.3); color: #1d3b07; }
+.tw-id { flex: 1 1 auto; min-width: 0; }
+.tw-id b { display: block; font-size: 10px; font-weight: 900; color: #eaf6dd; }
+.tw-id span { display: block; font-size: 8px; color: rgba(233,244,221,.55); }
+.tw-id em { display: block; font-style: normal; font-size: 8px; color: #ffd98a; font-weight: 800; }
+.tw-star { flex: 0 0 auto; font-size: 11px; color: #f0c15a; }
+/* 전술 연구소 */
+.rs-row { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-top: 1px dashed var(--line); }
+.rs-row:first-of-type { border-top: none; }
+.rs-row.done { opacity: .62; }
+.rs-ico { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 8px; background: rgba(87,169,224,.14);
+  display: flex; align-items: center; justify-content: center; font-size: 13px; }
+.rs-txt { flex: 1 1 auto; min-width: 0; }
+.rs-txt b { display: block; font-size: 10px; font-weight: 900; color: var(--ink); }
+.rs-txt span { display: block; font-size: 8px; color: var(--ink3); line-height: 1.3; }
+/* 스폰서 계약 */
+.deal-card { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; background: var(--card2);
+  border: 1px solid var(--line); border-radius: 10px; padding: 6px; margin-bottom: 4px; }
+.deal-card.on { border-color: rgba(47,143,98,.55); background: rgba(47,143,98,.1); }
+.deal-card.locked { opacity: .5; }
+.dc-ico { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 9px; background: rgba(0,0,0,.05);
+  display: flex; align-items: center; justify-content: center; font-size: 14px; }
+.dc-txt { flex: 1 1 auto; min-width: 0; }
+.dc-txt b { display: block; font-size: 10.5px; font-weight: 900; color: var(--ink); }
+.dc-txt span { display: block; font-size: 8.5px; color: var(--ink3); line-height: 1.3; }
+.dc-state { flex: 0 0 auto; font-size: 8.5px; font-weight: 900; color: #2f6a12; }
+.mday-row { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin-top: 5px;
+  padding-top: 5px; border-top: 1px dashed var(--line); font-size: 9px; font-weight: 800; color: var(--ink2); }
+.mday-row b { font-size: 10.5px; color: #24401a; }
+/* 은퇴식 · 코치 */
+.ret-row, .coach-row { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-top: 1px dashed var(--line); }
+.ret-row:first-of-type, .coach-row:first-of-type { border-top: none; }
+.ret-row b, .coach-row b { font-size: 10.5px; font-weight: 900; color: var(--ink); }
+.retire-hero { display: flex; align-items: center; gap: 8px; }
+.retire-hero img { width: 62px; height: 72px; border-radius: 10px; object-fit: cover; object-position: 50% 26%; background: var(--card3); }
+/* 오디션 */
+.aud-row { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-top: 1px dashed var(--line); }
+.aud-row:first-of-type { border-top: none; }
+.aud-id { flex: 1 1 auto; min-width: 0; }
+.aud-id b { display: block; font-size: 10.5px; font-weight: 900; color: var(--ink); }
+.aud-id b .chip { font-size: 7.5px; font-weight: 900; vertical-align: middle; }
+.aud-id span { display: block; font-size: 8.5px; color: var(--ink2); }
+.aud-id em { display: block; font-style: normal; font-size: 8.5px; font-weight: 800; color: #a5571f; }
+.aud-row .btn { flex: 0 0 auto; }
+/* 멘토링 선택 */
+.pick-row { display: flex; align-items: center; gap: 5px; width: 100%; text-align: left; background: var(--card2);
+  border: 1px solid var(--line); border-radius: 9px; padding: 5px 6px; margin-bottom: 3px; }
+.pick-row b { flex: 1 1 auto; font-size: 10px; font-weight: 900; color: var(--ink); }
+.pick-row em { font-style: normal; font-size: 8px; color: var(--ink3); font-weight: 800; }
+@media (orientation: portrait) { .sk-grid, .aud-grid { grid-template-columns: 1fr; } }
+/* v42 — 클럽 서브탭·요약 칩은 다단 그리드 전체 폭을 쓴다 */
+.screen.on > .club-sub, .screen.on > .club-sum { grid-column: 1 / -1; }
+.club-sub { position: relative; top: auto; }
+/* v42 — 좁은 카드 안에서도 버튼 글자가 세로로 쪼개지지 않게 */
+.btn { white-space: nowrap; }
+.coach-row .btn, .ret-row .btn, .rs-row .btn { flex: 0 0 auto; }
+/* v42 — 오디션 카드는 가로에서 2칸을 써서 이름·힌트가 한 줄에 읽히게 */
+.screen.on > .card.aud-wide { grid-column: span 2; }
+@media (max-width: 620px) { .screen.on > .card.aud-wide { grid-column: span 1; } }

@@ -1799,6 +1799,9 @@
      실제 능력치 합산값은 rawRating()으로 따로 본다(성장 캡 판정용). */
   function potOf(p) {
     var v = p && typeof p.pot === 'number' ? p.pot : 99;
+    /* v42 — 한계 돌파(각성): 각성 1단계마다 잠재 상한이 +1 열린다(최대 +5).
+       잠재 90 레전드도 각성 5단계면 95까지 자랄 수 있다 — 끝없는 육성의 축. */
+    if (p && typeof p.awaken === 'number' && p.awaken > 0) { v += clamp(p.awaken, 0, 5); }
     return clamp(v, 20, 99);
   }
   /* v39 — 등급별 잠재 구간. 유저 제보: "잠재력 상한이 이상함, 은인데 70을 못넘김".
@@ -2483,16 +2486,34 @@
       base: 1100, grow: 1.48,
       effect: function (lv) { return lv * 3; },
       unit: ''
+    },
+    /* v42 — 유소년 아카데미(구단 시설로 승격). 레전드 코치 배치 슬롯과 유망주 잠재 보정을 맡는다. */
+    {
+      key: 'academy', name: '유소년 아카데미', icon: 'academy',
+      desc: '유소년 성장 +{v}% · 코치 슬롯', target: '유소년 성장',
+      base: 1800, grow: 1.58,
+      effect: function (lv) { return lv * 4; },
+      unit: '%'
     }
   ];
   DS.FACILITIES = FACILITIES;
+  /* v42 — 클럽하우스 시설 레벨 상한 Lv.5 → Lv.10.
+     Lv.1~5는 금화만으로, Lv.6~10(마스터 구간)은 구단 명성 티어가 함께 열려야 한다.
+     (한 번의 금화 올인으로 시설이 끝나지 않고, 명성이라는 장기 목표와 묶인다) */
+  DS.FAC_LV_MAX = 10;
+  DS.FAC_MASTER_TIER = { 6: 2, 7: 2, 8: 3, 9: 3, 10: 4 };   /* 목표 레벨 → 필요한 명성 티어 Lv */
   DS.facilityOf = function (key) {
     var i;
     for (i = 0; i < FACILITIES.length; i++) { if (FACILITIES[i].key === key) { return FACILITIES[i]; } }
     return null;
   };
   DS.facilityCost = function (fac, lv) {
-    return Math.round(fac.base * Math.pow(fac.grow, lv) / 10) * 10;
+    /* v42 — 5레벨까지는 기존 곡선, 마스터 구간(6~10)은 지수 대신 완만한 선형 증가.
+       (1.55^9 배는 도달 불가능한 숫자라 마스터 구간을 별도 곡선으로 이어 붙였다) */
+    var raw;
+    if (lv >= 5) { raw = fac.base * Math.pow(fac.grow, 5) * (1 + (lv - 4) * 0.55); }
+    else { raw = fac.base * Math.pow(fac.grow, lv); }
+    return Math.round(raw / 10) * 10;
   };
 
   /* ─────────────────────────  스폰서  ───────────────────────── */
@@ -3195,6 +3216,26 @@
       for (i = 0; i < 3; i++) { sdBox(g, 59 + i * 6, 29.5, 4.4, 2, 1, '#3d6b48', false); }
       g.fillStyle = '#3d6b48';
       for (i = 0; i < 3; i++) { sdBox(g, 59 + i * 6, 32.5, 4.4, 1.6, 0.8, 'rgba(60,110,70,0.5)', false); }
+    } else if (kind === 'academy') {
+      /* v42 — 유소년 아카데미: 본관 + 미니 그라운드 + 깃발 */
+      sdBox(g, 14, 54, 96, 34, 8, sdGrad(g, 0, 54, 0, 88, '#93d06a', '#4b8c3f'));
+      sdBox(g, 22, 30, 54, 32, 6, sdGrad(g, 0, 30, 0, 62, '#fdfbf1', '#e3dcc6'));
+      sdBox(g, 26, 34, 46, 6, 2, '#d8d0b6', false);
+      for (i = 0; i < 4; i++) {
+        sdBox(g, 27 + i * 11, 44, 7, 8, 2, sdGrad(g, 0, 44, 0, 52, '#bfe2ef', '#8dbccd'));
+      }
+      sdBox(g, 20, 24, 58, 8, 4, sdGrad(g, 0, 24, 0, 32, '#3f7050', '#2a4f38'));
+      /* 미니 골대 */
+      g.strokeStyle = '#f7f4e8'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(80, 78); g.lineTo(80, 62); g.lineTo(104, 62); g.lineTo(104, 78); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = 0.7;
+      for (i = 1; i < 5; i++) { g.beginPath(); g.moveTo(80 + i * 4.8, 62); g.lineTo(80 + i * 4.8, 78); g.stroke(); }
+      /* 공 */
+      Art.drawBall(g, 68, 82, 4.2);
+      /* 현수막 */
+      sdBox(g, 84, 20, 30, 9, 3, '#f7f2e0', '#cfc5a8', 1.1);
+      g.fillStyle = '#c8432f';
+      for (i = 0; i < 3; i++) { sdBox(g, 88 + i * 7, 23, 5, 2.4, 1, '#c8432f', false); }
     } else {
       /* 카페 */
       sdBox(g, 20, 44, 84, 44, 8, sdGrad(g, 0, 44, 0, 88, '#fbf1dd', '#e5d3b2'));
@@ -3227,13 +3268,13 @@
       sdBox(g, 112, 75, 2.6, 9, 1.2, '#6b4529', false);
     }
 
-    /* 레벨 핍 (5칸) */
+    /* 레벨 핍 (v42 — Lv.10까지 10칸) */
     var lv = level || 0;
-    for (i = 0; i < 5; i++) {
-      sdRR(g, 82 + i * 8, 91.5, 5.4, 4.2, 2);
-      g.fillStyle = i < lv ? '#f0b429' : 'rgba(28,42,35,0.18)';
+    for (i = 0; i < 10; i++) {
+      sdRR(g, 78 + i * 4.4, 91.5, 3.2, 4.2, 1.6);
+      g.fillStyle = i < lv ? (i >= 5 ? '#57a9e0' : '#f0b429') : 'rgba(28,42,35,0.18)';
       g.fill();
-      if (i < lv) { g.strokeStyle = '#a87513'; g.lineWidth = 0.8; g.stroke(); }
+      if (i < lv) { g.strokeStyle = i >= 5 ? '#2a6b97' : '#a87513'; g.lineWidth = 0.7; g.stroke(); }
     }
     return c;
   };
@@ -4184,6 +4225,256 @@
   };
   Art.SD_SIZE = { w: SD_W, h: SD_H };
   Art.clearSdCache = function () { sdCache = {}; };
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     v42 — RPG 장기 성장 · 클럽하우스 확장 데이터 한곳
+     ① 대륙 챔피언스 · 구단 명성   ② 한계 돌파(각성) · 전용 패시브
+     ③ 감독 스킬트리 · 포메이션 숙련도   ④ 세대교체(레전드 코치)
+     ⑤ S매치 챌린지 타워 · 클럽하우스 콘텐츠(전술 연구소·스폰서·멘토링·오디션)
+     모든 이름·구단은 100% 오리지널(실존 인물·구단명 없음).
+     ═══════════════════════════════════════════════════════════════════════ */
+
+  /* ─────────── ② 전용 패시브 스킬 ─────────── */
+  var PASSIVES = [
+    {
+      k: 'clutch', name: '후반 승부사', icon: '⏱', tag: '결정력', color: '#e0633f',
+      desc: '70분 이후 슛 정확도·결정력이 오른다', want: ['ST', 'CF', 'AM', 'LWF', 'RWF'],
+      fx: { lateAcc: [0.03, 0.05, 0.08], lateXg: [0.02, 0.035, 0.055] }
+    },
+    {
+      k: 'longshot', name: '중거리 장인', icon: '🎯', tag: '슈팅', color: '#c1911b',
+      desc: '19m 밖 슛 확률·정확도·xG 상승',
+      fx: { longProb: [0.05, 0.09, 0.14], longAcc: [0.03, 0.05, 0.075], longXg: [0.02, 0.035, 0.05] }
+    },
+    {
+      k: 'wall', name: '철벽 수비', icon: '🛡', tag: '수비', color: '#2a6b97',
+      desc: '태클 성공률 상승 · 상대 개인기 돌파 억제', want: ['CB', 'LB', 'RB', 'LWB', 'RWB', 'DM', 'CM'],
+      fx: { def: [4, 7, 11], dribStop: [0.04, 0.07, 0.11] }
+    },
+    {
+      k: 'engine', name: '무한 체력', icon: '🫁', tag: '체력', color: '#3d8f5c',
+      desc: '경기 중 체력 소모 감소',
+      fx: { stam: [0.07, 0.12, 0.18] }
+    },
+    {
+      k: 'freekick', name: '프리킥 스페셜리스트', icon: '🌀', tag: '세트피스', color: '#7a4fbf',
+      desc: '직접 프리킥·코너 키커 능력 상승',
+      fx: { fk: [0.03, 0.055, 0.085], ck: [0.04, 0.07, 0.10] }
+    },
+    {
+      k: 'maestro', name: '패스 마에스트로', icon: '🧠', tag: '패스', color: '#2f8f62',
+      desc: '패스 오차 감소 · 스루패스 증가', want: ['CM', 'DM', 'AM', 'LB', 'RB', 'LWB', 'RWB'],
+      fx: { err: [0.06, 0.10, 0.15], through: [0.03, 0.05, 0.08] }
+    },
+    {
+      k: 'poacher', name: '골문 앞 여우', icon: '🦊', tag: '결정력', color: '#d9791f',
+      desc: '박스 안 슛 정확도·xG 상승', want: ['ST', 'CF', 'AM', 'LWF', 'RWF'],
+      fx: { boxAcc: [0.04, 0.07, 0.11], boxXg: [0.03, 0.05, 0.08] }
+    },
+    {
+      k: 'captain', name: '주장의 품격', icon: '👑', tag: '팀', color: '#a87513',
+      desc: '팀 전체 압박·패스 안정 소폭 상승',
+      fx: { teamPress: [3, 5, 8], teamErr: [0.02, 0.035, 0.05] }
+    }
+  ];
+  DS.PASSIVES = PASSIVES;
+  DS.passiveOf = function (k) {
+    var i;
+    for (i = 0; i < PASSIVES.length; i++) { if (PASSIVES[i].k === k) { return PASSIVES[i]; } }
+    return null;
+  };
+  /* 슬롯 2칸은 처음부터 열려 있고, 각성 단계가 패시브 '강화 상한'을 연다 (1 → 2 → 3) */
+  DS.PASS_LV_CAP = function (awaken) {
+    var a = awaken || 0;
+    return 1 + (a >= 2 ? 1 : 0) + (a >= 4 ? 1 : 0);
+  };
+  DS.PASSIVE_COST = function (lv) {
+    return { book: 2 + lv * 2, money: 600 + lv * 900 };
+  };
+  /* 게임 시작부터 연구된 기본 패시브 3종 — 나머지는 전술 연구소에서 해금한다 */
+  DS.PASS_STARTER = ['clutch', 'engine', 'wall'];
+
+  /* ─────────── ① 구단 명성 · 티어 ─────────── */
+  var REP_TIERS = [
+    { lv: 1, key: 'village', name: '동네 구단', need: 0, color: '#7f8f7a', desc: '동네 리그에서 이름을 알리는 중' },
+    { lv: 2, key: 'region', name: '지역 강호', need: 60, color: '#2f8f62', desc: '지역 대회를 휩쓰는 강호' },
+    { lv: 3, key: 'national', name: '전국구', need: 160, color: '#2a6b97', desc: '전국 방송에 나오는 구단' },
+    { lv: 4, key: 'asia', name: '아시아 명문', need: 320, color: '#7a4fbf', desc: '대륙 무대에서도 통하는 명문' },
+    { lv: 5, key: 'world', name: '세계 챔피언', need: 560, color: '#c1911b', desc: '세계가 인정한 최정상 구단' }
+  ];
+  DS.REP_TIERS = REP_TIERS;
+  DS.repTierOf = function (pts) {
+    var p = typeof pts === 'number' ? pts : 0, i, out = REP_TIERS[0];
+    for (i = 0; i < REP_TIERS.length; i++) { if (p >= REP_TIERS[i].need) { out = REP_TIERS[i]; } }
+    return out;
+  };
+  DS.repNext = function (pts) {
+    var t = DS.repTierOf(pts), i;
+    for (i = 0; i < REP_TIERS.length; i++) {
+      if (REP_TIERS[i].lv === t.lv + 1) { return REP_TIERS[i]; }
+    }
+    return null;
+  };
+
+  /* ─────────── ① 대륙 챔피언스 토너먼트 — 오리지널 대륙 구단 ─────────── */
+  var CONT_CLUBS = [
+    { id: 'ct_silk', name: '실크로드 유나이티드', short: '실크로드', strength: 74, formation: '4-2-3-1', emblem: 'bolt', kit: { shirt: '#b8452f', shorts: '#20262a', trim: '#f3e2bd' } },
+    { id: 'ct_aurora', name: '오로라 SC', short: '오로라', strength: 76, formation: '4-3-3', emblem: 'star', kit: { shirt: '#2f6fbf', shorts: '#12203a', trim: '#dff0d8' } },
+    { id: 'ct_tiger', name: '화이트 타이거즈', short: '타이거즈', strength: 78, formation: '5-3-2', emblem: 'shield', kit: { shirt: '#f4f1e4', shorts: '#2a3350', trim: '#c8432f' } },
+    { id: 'ct_sahar', name: '사하라 스콜', short: '스콜', strength: 80, formation: '4-4-2', emblem: 'sun', kit: { shirt: '#e0a020', shorts: '#4a3316', trim: '#fdf3d8' } },
+    { id: 'ct_north', name: '북방 철인단', short: '철인단', strength: 82, formation: '3-4-1-2', emblem: 'iron', kit: { shirt: '#40546a', shorts: '#1b2430', trim: '#cfe4f2' } },
+    { id: 'ct_cross', name: '남십자 유나이티드', short: '남십자', strength: 84, formation: '4-2-3-1', emblem: 'cross', kit: { shirt: '#2f8f62', shorts: '#152a20', trim: '#e9f6d5' } },
+    { id: 'ct_alpha', name: '알파 웨이브', short: '알파', strength: 86, formation: '4-3-3', emblem: 'wave', kit: { shirt: '#1c7a8c', shorts: '#0e2f38', trim: '#d8f6ff' } },
+    { id: 'ct_crown', name: '크라운 레전즈', short: '크라운', strength: 90, formation: '4-2-3-1', emblem: 'crown', kit: { shirt: '#6b2f8c', shorts: '#22102c', trim: '#f0d8ff' } }
+  ];
+  DS.CONT_CLUBS = CONT_CLUBS;
+  DS.contClubOf = function (id) {
+    var i;
+    for (i = 0; i < CONT_CLUBS.length; i++) { if (CONT_CLUBS[i].id === id) { return CONT_CLUBS[i]; } }
+    return null;
+  };
+  DS.CONT_ROUNDS = ['16강', '8강', '4강', '결승'];
+  DS.CONT_GATES = [7, 14, 21, 28];
+  DS.CONT_PRIZE = [2200, 3800, 6500, 12000];
+  DS.CONT_FANS = [90, 140, 220, 400];
+  DS.CONT_CHAMP = 20000;
+  DS.CONT_REP = [10, 16, 24, 40];
+  DS.CONT_CHAMP_REP = 70;
+
+  /* ─────────── ③ 감독 스킬트리 ─────────── */
+  var MGR_SKILLS = [
+    { key: 'atk', name: '공격', icon: '⚔️', color: '#c8432f', nodes: [
+      { k: 'a1', name: '사격 코치', cost: 3, desc: '우리 팀 슛 정확도 +2.5%p', fx: { acc: 0.025 } },
+      { k: 'a2', name: '공격 전개', cost: 5, desc: '슛 시도 빈도 +6%', fx: { shotProb: 0.06 }, req: 'a1' },
+      { k: 'a3', name: '세트피스 설계', cost: 8, desc: 'FK·코너 xG 상승', fx: { setpiece: 0.05 }, req: 'a2' },
+      { k: 'a4', name: '결정력 훈련', cost: 12, desc: '박스 안 xG +0.05', fx: { boxXg: 0.05 }, req: 'a3' }
+    ] },
+    { key: 'def', name: '수비', icon: '🛡️', color: '#2a6b97', nodes: [
+      { k: 'd1', name: '수비 조직', cost: 3, desc: '태클 능력 +5', fx: { def: 5 } },
+      { k: 'd2', name: '압박 트리거', cost: 5, desc: '압박 수치 +8', fx: { press: 8 }, req: 'd1' },
+      { k: 'd3', name: '라인 컨트롤', cost: 8, desc: '상대 결정력 −4%', fx: { oppXg: 0.04 }, req: 'd2' },
+      { k: 'd4', name: '골문 잠금', cost: 12, desc: '상대 슛 정확도 −2.5%p', fx: { oppAcc: 0.025 }, req: 'd3' }
+    ] },
+    { key: 'youth', name: '유망주 육성', icon: '🌱', color: '#3d8f5c', nodes: [
+      { k: 'y1', name: '아카데미 커리큘럼', cost: 3, desc: '유소년 경기 EXP +12%', fx: { youthExp: 0.12 } },
+      { k: 'y2', name: '스카우트 네트워크', cost: 5, desc: '유소년 잠재 하한 +2', fx: { youthPot: 2 }, req: 'y1' },
+      { k: 'y3', name: '트레이너 팀', cost: 8, desc: '특훈 비용 −20%', fx: { trainCost: 0.20 }, req: 'y2' },
+      { k: 'y4', name: '조기 데뷔', cost: 12, desc: '유소년 배율 적용 나이 +2세', fx: { youthAge: 2 }, req: 'y3' }
+    ] },
+    { key: 'momentum', name: '모멘텀', icon: '⚡', color: '#a87513', nodes: [
+      { k: 'p1', name: '라커룸 스피커', cost: 3, desc: '경기 시작 팀 사기 +4', fx: { morale: 4 } },
+      { k: 'p2', name: '카드 연구', cost: 5, desc: '전술 카드 코스트 −2', fx: { cardCost: 2 }, req: 'p1' },
+      { k: 'p3', name: '회복 프로토콜', cost: 8, desc: '라운드 휴식 회복 +6', fx: { recover: 6 }, req: 'p2' },
+      { k: 'p4', name: '빅매치 준비', cost: 12, desc: '경기 시작 모멘텀 +12', fx: { momStart: 12 }, req: 'p3' }
+    ] }
+  ];
+  DS.MGR_SKILLS = MGR_SKILLS;
+  DS.mgrNodeOf = function (k) {
+    var i, j, n;
+    for (i = 0; i < MGR_SKILLS.length; i++) {
+      for (j = 0; j < MGR_SKILLS[i].nodes.length; j++) {
+        n = MGR_SKILLS[i].nodes[j];
+        if (n.k === k) { return { branch: MGR_SKILLS[i].key, node: n }; }
+      }
+    }
+    return null;
+  };
+  /* 숙련도 Lv.1~5 — 그 포메이션으로 리그 경기를 치를수록 쌓인다 */
+  DS.FORM_LV_XP = [0, 8, 20, 40, 68];
+  DS.formLvOf = function (xp) {
+    var x = xp || 0, lv = 1, i;
+    for (i = 0; i < DS.FORM_LV_XP.length; i++) { if (x >= DS.FORM_LV_XP[i]) { lv = i + 1; } }
+    return lv;
+  };
+  DS.formXpNeed = function (lv) {
+    return DS.FORM_LV_XP[Math.min(DS.FORM_LV_XP.length - 1, Math.max(0, lv))] || 0;
+  };
+
+  /* ─────────── ⑤ S매치 챌린지 타워 ─────────── */
+  /* rule: handicap(우리 팀 0:N 시작) · drain(체력 소모 배율) · awayPress(상대 압박 +) ·
+     passErr(패스 오차 배율) · xg(우리 xG 배율) · oppXg(상대 xG 배율) */
+  var TOWER = [
+    { n: 1, name: '잔디 입문', team: 's1', strength: 58, formation: '4-4-2', concept: '동네 구단의 첫 계단', rule: {}, ruleText: '특별 룰 없음', reward: { money: 1200, mp: 2, book: 2, shard: 1, core: 0 } },
+    { n: 2, name: '한 골 핸디캡', team: 's2', strength: 62, formation: '4-4-2', concept: '0:1에서 시작하는 승부', rule: { handicap: 1 }, ruleText: '전반 시작 0:1 핸디캡', reward: { money: 1500, mp: 2, book: 2, shard: 2, core: 0 } },
+    { n: 3, name: '지옥의 체력전', team: 's3', strength: 66, formation: '4-3-3', concept: '체력이 먼저 무너지는 경기', rule: { drain: 1.30 }, ruleText: '체력 소모 +30%', reward: { money: 1800, mp: 3, book: 3, shard: 2, core: 1 } },
+    { n: 4, name: '압박의 벽', team: 's2', strength: 70, formation: '3-4-1-2', concept: '사방에서 달려드는 압박', rule: { awayPress: 16 }, ruleText: '상대 압박 극대화 (+16)', reward: { money: 2100, mp: 3, book: 3, shard: 3, core: 1 } },
+    { n: 5, name: '중간 보스', team: 's3', strength: 74, formation: '4-2-3-1', concept: '핸디캡 + 체력 소모', rule: { handicap: 1, drain: 1.18 }, ruleText: '0:1 핸디캡 · 체력 소모 +18%', reward: { money: 2600, mp: 4, book: 4, shard: 4, core: 2 } },
+    { n: 6, name: '젖은 잔디', team: 's2', strength: 77, formation: '4-4-2', concept: '패스가 미끄러지는 잔디', rule: { passErr: 1.28 }, ruleText: '패스 오차 +28%', reward: { money: 3000, mp: 4, book: 4, shard: 4, core: 2 } },
+    { n: 7, name: '철벽 골키퍼', team: 's3', strength: 80, formation: '5-3-2', concept: '골문이 닫혀 있다', rule: { xg: 0.86 }, ruleText: '우리 결정력 ×0.86', reward: { money: 3400, mp: 5, book: 5, shard: 5, core: 2 } },
+    { n: 8, name: '폭풍 압박', team: 's2', strength: 83, formation: '4-3-3', concept: '압박 + 체력 동시 공격', rule: { awayPress: 20, drain: 1.20 }, ruleText: '상대 압박 +20 · 체력 소모 +20%', reward: { money: 3800, mp: 5, book: 5, shard: 6, core: 3 } },
+    { n: 9, name: '준결승의 문', team: 's3', strength: 86, formation: '3-4-1-2', concept: '핸디캡 + 잔디 악조건', rule: { handicap: 1, passErr: 1.22 }, ruleText: '0:1 핸디캡 · 패스 오차 +22%', reward: { money: 4300, mp: 6, book: 6, shard: 6, core: 3 } },
+    { n: 10, name: '타워의 정점', team: 's3', strength: 90, formation: '4-2-3-1', concept: '모든 룰이 겹치는 최종전', rule: { handicap: 1, drain: 1.28, awayPress: 22, xg: 0.92 }, ruleText: '0:1 핸디캡 · 체력 +28% · 압박 +22 · 결정력 ×0.92', reward: { money: 6000, mp: 8, book: 8, shard: 8, core: 5 } }
+  ];
+  DS.TOWER = TOWER;
+  DS.towerOf = function (n) {
+    var i;
+    for (i = 0; i < TOWER.length; i++) { if (TOWER[i].n === n) { return TOWER[i]; } }
+    return null;
+  };
+
+  /* ─────────── 클럽하우스 콘텐츠 ① 전술 연구소 ─────────── */
+  var RESEARCH = [
+    { k: 'pass_longshot', kind: 'passive', name: '중거리 장인 해금', icon: '🎯', cost: { shard: 4, book: 2 }, desc: '선수 패시브 [중거리 장인]을 장착할 수 있게 됩니다' },
+    { k: 'pass_freekick', kind: 'passive', name: '프리킥 스페셜리스트 해금', icon: '🌀', cost: { shard: 5, book: 3 }, desc: '선수 패시브 [프리킥 스페셜리스트] 장착 해금' },
+    { k: 'pass_maestro', kind: 'passive', name: '패스 마에스트로 해금', icon: '🧠', cost: { shard: 5, book: 3 }, desc: '선수 패시브 [패스 마에스트로] 장착 해금' },
+    { k: 'pass_poacher', kind: 'passive', name: '골문 앞 여우 해금', icon: '🦊', cost: { shard: 6, book: 4 }, desc: '선수 패시브 [골문 앞 여우] 장착 해금' },
+    { k: 'pass_captain', kind: 'passive', name: '주장의 품격 해금', icon: '👑', cost: { shard: 7, book: 5 }, desc: '선수 패시브 [주장의 품격] 장착 해금' },
+    { k: 'cardboost', kind: 'tactic', name: '전술 카드 정밀화', icon: '🃏', cost: { shard: 8, book: 4 }, desc: '전술 카드 효과 +12% (경기 엔진 반영)' },
+    { k: 'formxp', kind: 'tactic', name: '숙련도 훈련법', icon: '🧭', cost: { shard: 6, book: 6 }, desc: '포메이션 숙련도 획득 +50%' },
+    { k: 'awaken', kind: 'tactic', name: '각성 프로토콜', icon: '💠', cost: { shard: 10, book: 6 }, desc: '한계 돌파 비용 −1 각성 코어 (최소 1)' }
+  ];
+  DS.RESEARCH = RESEARCH;
+  DS.researchOf = function (k) {
+    var i;
+    for (i = 0; i < RESEARCH.length; i++) { if (RESEARCH[i].k === k) { return RESEARCH[i]; } }
+    return null;
+  };
+
+  /* ─────────── 클럽하우스 콘텐츠 ② 스폰서 계약 3종 ─────────── */
+  var SPONSOR_DEALS = [
+    {
+      k: 'win', name: '승리 수당형', icon: '🏆', color: '#c8432f',
+      desc: '이기는 경기마다 후원금이 들어옵니다',
+      fx: '승리 시 후원금 (기본 900 + 명성·시설 보정)'
+    },
+    {
+      k: 'gate', name: '관중 수익형', icon: '🎟️', color: '#2a6b97',
+      desc: '홈 경기 매치데이 관중 수익이 커집니다',
+      fx: '홈 경기마다 관중 수익 (기본 1,400 + 시설·명성 보정)'
+    },
+    {
+      k: 'youth', name: '유망주 지원형', icon: '🌱', color: '#3d8f5c',
+      desc: '유소년 성장과 잠재력에 투자합니다',
+      fx: '유소년 성장 +15% · 잠재 하한 +2 · 매 경기 훈련 교본 +1'
+    }
+  ];
+  DS.SPONSOR_DEALS = SPONSOR_DEALS;
+  DS.sponsorDealOf = function (k) {
+    var i;
+    for (i = 0; i < SPONSOR_DEALS.length; i++) { if (SPONSOR_DEALS[i].k === k) { return SPONSOR_DEALS[i]; } }
+    return null;
+  };
+
+  /* ─────────── ④ 세대교체 — 레전드 코치 전직 ─────────── */
+  /* 유소년 잠재 +N · 포지션 훈련 배율 · 코치 슬롯은 아카데미 Lv.6/Lv.8에서 늘어난다 */
+  DS.coachSlots = function (academyLv) {
+    var lv = academyLv || 0;
+    if (lv >= 8) { return 3; }
+    if (lv >= 6) { return 2; }
+    return 1;
+  };
+  DS.COACH_POS_FX = {
+    GK: 'GK 훈련 ×1.20', CB: '수비 훈련 ×1.20', LB: '측면 수비 훈련 ×1.20', RB: '측면 수비 훈련 ×1.20',
+    LWB: '측면 수비 훈련 ×1.20', RWB: '측면 수비 훈련 ×1.20', DM: '중원 훈련 ×1.18', CM: '중원 훈련 ×1.18',
+    AM: '공격형 중원 훈련 ×1.18', LWF: '측면 공격 훈련 ×1.18', RWF: '측면 공격 훈련 ×1.18',
+    ST: '공격수 훈련 ×1.20', CF: '공격수 훈련 ×1.20'
+  };
+  DS.coachPosGroup = function (pos) {
+    if (pos === 'GK') { return 'GK'; }
+    if (pos === 'CB' || pos === 'LB' || pos === 'RB' || pos === 'LWB' || pos === 'RWB') { return 'DF'; }
+    if (pos === 'DM' || pos === 'CM' || pos === 'AM') { return 'MF'; }
+    return 'FW';
+  };
 
   DS.Art = Art;
 

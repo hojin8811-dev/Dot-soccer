@@ -179,6 +179,44 @@
   var halfScore = [[0, 0], [0, 0]];
   var formFactor = 1;            /* v38b — 홈(우리 팀) 폼 계수 */
   var formFactorAway = 1;        /* v38b — 원정(AI) 폼 계수 · 같은 곡선을 대칭으로 쓴다 */
+
+  /* ── v42 — 한계 돌파(각성)·전용 패시브 · 감독 스킬 · 포메이션 숙련도 · 타워 룰 ──
+     선수별 패시브는 cfg.lineup 안의 player.pass([{k,lv},…] 최대 2칸)를 그대로 읽는다.
+     계산은 M.start 에서 한 번만 하고(변경 시 재계산), 판정 지점에서는 숫자만 더한다. */
+  var v42cfg = {};
+  var v42t = { captainPress: 0, captainErr: 0 };
+  var PB_ZERO = {
+    lateAcc: 0, lateXg: 0, longProb: 0, longAcc: 0, longXg: 0, def: 0, dribStop: 0,
+    stam: 0, fk: 0, ck: 0, err: 0, through: 0, boxAcc: 0, boxXg: 0, teamPress: 0, teamErr: 0
+  };
+  function pbOf(p) {
+    if (!p) { return PB_ZERO; }
+    if (p.pbv) { return p.pbv; }
+    var out = {}, k, i, s, def, lv, f;
+    for (k in PB_ZERO) { if (PB_ZERO.hasOwnProperty(k)) { out[k] = 0; } }
+    var pp = p && p.player;
+    var pass = pp && pp.pass;
+    if (!pass || !pass.length || !DS.passiveOf) { p.pbv = out; return out; }
+    for (i = 0; i < pass.length; i++) {
+      s = pass[i];
+      if (!s || !s.k) { continue; }
+      def = DS.passiveOf(s.k);
+      if (!def || !def.fx) { continue; }
+      lv = Math.max(1, Math.min(3, s.lv || 1));
+      f = def.fx;
+      for (k in f) {
+        if (f.hasOwnProperty(k) && typeof out[k] === 'number' && f[k] && typeof f[k][lv - 1] === 'number') {
+          out[k] += f[k][lv - 1];
+        }
+      }
+    }
+    p.pbv = out;
+    return out;
+  }
+  function cardCostOf(def) {
+    var c = (def && def.cost) ? def.cost : 0;
+    return Math.max(1, c - (v42cfg.cardCost || 0));
+  }
   var qaTurbo = false;             /* v33 QA — 검증 하네스에서만 참 */
   /* v33 — 두 팀 선발 평균 OVR 차이(홈 − 원정). 경합·차단·슛 확률과 전술 카드 무게에 반영한다. */
   var powerGap = 0;
@@ -195,9 +233,11 @@
   /* 전술 카드·감독 보정의 무게 — 크게 열세인 팀은 카드로 판을 쉽게 뒤집지 못한다 */
   function cardK(side) {
     var g = gapOf(side);
-    if (g <= -10) { return 0.68; }
-    if (g <= -6) { return 0.85; }
-    return 1;
+    var k = 1;
+    if (g <= -10) { k = 0.68; }
+    else if (g <= -6) { k = 0.85; }
+    /* v42 — 전술 연구소 [전술 카드 정밀화]: 카드 효과 +12% */
+    return k * (1 + (v42cfg.cardBoost || 0));
   }
   /* v33 — 슛 결정력의 상대 수준: 같은 위치의 슛도 상대 수비·GK가 강하면 xG가 낮다.
      (v32는 슈터 스탯만 보고 상대 전력을 전혀 반영하지 않았다)
@@ -1222,6 +1262,11 @@
       press += ctacPress();
       /* v40 — 하프타임 '전술 다그치기': 후반 45~65분은 한 발 더 나가서 붙는다 */
       if (talkOn('home', 'press') && talkWindow()) { press += 9; }
+      /* v42 — 감독 스킬 [압박 트리거] · 주장의 품격 */
+      press += (v42cfg.mgrPress || 0) + v42t.captainPress;
+    } else if (side === 'away') {
+      /* v42 — 챌린지 타워 [상대 압박 극대화] */
+      if (v42cfg.rule && v42cfg.rule.awayPress) { press += v42cfg.rule.awayPress; }
     }
     /* v18 ② — 존 디펜스: 공 소유자에게 붙는 인원은 최대 2명(압박 1 + 커버 1).
        v20 — 홈이 '총공세 + 전방 압박'을 직접 지시했을 때만 3명까지 허용한다. */
@@ -1438,7 +1483,7 @@
       var ace = aceFor(def.fx);
       out.hand.push({
         key: def.key, name: def.name, cost: def.cost, tag: def.tag, color: def.color,
-        icon: def.icon, ready: hand[i].readyAt <= 0 && momentum >= def.cost && cardUses < CARD_LIMIT,
+        icon: def.icon, ready: hand[i].readyAt <= 0 && momentum >= cardCostOf(def) && cardUses < CARD_LIMIT,
         cooldown: Math.max(0, Math.ceil(hand[i].readyAt)),
         face: ace ? DS.Art.headSrc(ace.player) : '',
         ace: ace ? ace.name : '',
@@ -1554,9 +1599,9 @@
     if (!def) { return false; }
     if (cardUses >= CARD_LIMIT) { return false; }
     if (hand[idx].readyAt > 0) { return false; }
-    if (momentum < def.cost) { return false; }
+    if (momentum < cardCostOf(def)) { return false; }
 
-    momentum = clamp(momentum - def.cost, 0, 100);
+    momentum = clamp(momentum - cardCostOf(def), 0, 100);
     cardUses++;
     applyCard(def);
     hand.splice(idx, 1);
@@ -1820,6 +1865,11 @@
     possession = { home: 0.001, away: 0.001 };
     halfScore = [[0, 0], [0, 0]];
     halftimeDone = false;
+    /* v42 — 챌린지 타워 특수 룰: 전반 시작 핸디캡(0:1 등) */
+    if (v42cfg.handicap) {
+      M.awayScore = v42cfg.handicap;
+      halfScore[0][1] = v42cfg.handicap;
+    }
     tactic = cfg.tactics || 'balanced';
     /* v20 ① — 새 경기는 저장된 전술(S.tactics)에서 출발하고, 나머지 지시는 기본값 */
     touch = {
@@ -1849,6 +1899,19 @@
     ownHalfSide = null;
     renderAlpha = 1;
     mgrFx = cfg.managerFx || {};
+    /* v42 — 감독 스킬·숙련도·타워 룰 · 우리 팀 주장(팀 전체 패시브) 집계 */
+    v42cfg = (cfg && cfg.v42) ? cfg.v42 : {};
+    v42t = { captainPress: 0, captainErr: 0 };
+    (function () {
+      var i2, b2;
+      for (i2 = 0; i2 < players.length; i2++) {
+        players[i2].pbv = null;                 /* v42 — 패시브 캐시는 경기마다 새로 계산 */
+        if (players[i2].side !== 'home') { continue; }
+        b2 = pbOf(players[i2]);
+        if (b2.teamPress > v42t.captainPress) { v42t.captainPress = b2.teamPress; }
+        if (b2.teamErr > v42t.captainErr) { v42t.captainErr = b2.teamErr; }
+      }
+    })();
     buildHomeMetrics(cfg.homeFormation);
     /* v38b — 폼 계수는 **양 팀 대칭**이다. 예전엔 홈에만 0.94~1.12가 붙어
        컨디션 100이면 정확도 +5%, 컨디션이 바닥이면 -10%까지 벌어졌지만 AI는 항상 1.0이라
@@ -1887,6 +1950,8 @@
     cmtQ = []; cmtT = 0;
     hideCutin();
     setupDeck(cfg.deck);
+    /* v42 — 감독 스킬 [빅매치 준비]: 경기 시작 모멘텀 */
+    if (v42cfg.momStart) { momentum = clamp(momentum + v42cfg.momStart, 0, 100); }
     cutinHold = 0;
     play = {
       phase: 'kickoff', timer: 1.0, atkSide: 'home',
@@ -2032,8 +2097,8 @@
     var best = null, i, def;
     for (i = 0; i < hand.length; i++) {
       def = DS.cardOf(hand[i].key);
-      if (!def || hand[i].readyAt > 0 || momentum < def.cost) { continue; }
-      if (!best || def.cost < best.cost) { best = def; }
+      if (!def || hand[i].readyAt > 0 || momentum < cardCostOf(def)) { continue; }
+      if (!best || cardCostOf(def) < cardCostOf(best)) { best = def; }
     }
     if (!best) { return false; }
     return M.playCard(best.key);
@@ -3410,6 +3475,11 @@
       if (talkOn('home', 'press') && talkWindow()) { drain *= 1.07; }
       /* v38 — 헌신형·시너지는 체력 소모가 적다 */
       drain *= (1 - lockVal(p, 'stamina') - synOf(p.side, 'dev') * 0.6);
+      /* v42 — 무한 체력 · 메디컬룸(경기 중 체력 소모 경감) · 타워 [체력전] + [상대 압박] */
+      drain *= (1 - pbOf(p).stam);
+      if (p.side === 'home') { drain *= (1 - (v42cfg.medical || 0)); }
+      else if (v42cfg.rule && v42cfg.rule.awayPress) { drain *= 1.06; }
+      if (v42cfg.rule && v42cfg.rule.drain) { drain *= v42cfg.rule.drain; }
       p.stam = clamp(p.stam - drain * dt, 3, 100);
     }
   }
@@ -4116,6 +4186,13 @@
     var err = buffOf('tiki') > 0 ? 1.2 : (buffOf('build') > 0 ? 2.0 : 3.0);
     /* v38 — 냉정형은 패스 오차가 작다 */
     err *= (1 - lockVal(p, 'err'));
+    /* v42 — 패스 마에스트로 · 주장의 품격 · 포메이션 숙련도 · 타워 [젖은 잔디] */
+    err *= (1 - pbOf(p).err);
+    if (p.side === 'home') {
+      err *= (1 - v42t.captainErr);
+      if (v42cfg.formLv > 1) { err *= (1 - 0.012 * (v42cfg.formLv - 1)); }
+    }
+    if (v42cfg.rule && v42cfg.rule.passErr) { err *= v42cfg.rule.passErr; }
     /* v40 — 하프타임 팀 토크: 침착 유지는 실수를 줄이고, 격려는 집중력을 조금 올린다 */
     if (p.side === 'home' && talk) {
       if (talk === 'calm') { err *= 0.80; }
@@ -4546,6 +4623,11 @@
       })();
       /* v38 — 라커룸 성향: 승부욕형은 더 과감하게 때리고, 같은 성향 시너지도 슈팅을 민다 */
       pShot *= (1 + lockVal(p, 'shoot') + synOf(p.side, 'fight'));
+      /* v42 — 중거리 장인(먼 거리 슛 시도) · 후반 승부사 · 감독 [공격 전개] */
+      var pbD = pbOf(p);
+      if (dist > 19) { pShot += pbD.longProb; }
+      if (minute() >= 70) { pShot += pbD.lateAcc * 0.6; }
+      if (p.side === 'home') { pShot += (v42cfg.mgrShotProb || 0); }
       if (pressure < 2.2 && !inBox && dist > 15) { pShot *= 0.7; }
       if (inBox && pressure > 3) { pShot += 0.10; }        /* 골문 앞에서 마크가 비었을 때 */
       if (p.side === 'home' && (buffOf('atk') > 0 || buffOf('longshot') > 0)) { pShot += 0.12; }
@@ -4584,6 +4666,8 @@
       /* 붙어 있으면(5.2 이내) 정면 승부, 조금 떨어져 있으면(5.2~14) 파고들어 제치기 */
       var soloChance = dribbleSkill(p) * (pressure < 5.2 ? 1 : 0.72);
       if (buffOf('counter') > 0 && trans.side === p.side) { soloChance += 0.10; }
+      /* v42 — 마주친 수비의 [철벽 수비] 패시브는 돌파 확률을 깎는다 */
+      if (opp && opp.player) { soloChance *= (1 - pbOf(opp).dribStop); }
       if (chance(soloChance)) { beatMan(p, opp.player); actionTimer = 0.2; return; }
     }
 
@@ -4685,6 +4769,13 @@
     if (p.side === 'home' && (buffOf('atk') > 0 || buffOf('longshot') > 0)) { acc += 0.09 * cardK(p.side); }
     if (p.side === 'home') { acc += mfx('shoot') * 0.008 + mfx('atk') * 0.004; }
     acc -= dist * 0.005;
+    /* v42 — 전용 패시브(후반 승부사·중거리 장인·골문 앞 여우) · 감독 사격 코치 · 상대 골문 잠금 */
+    var pb = pbOf(p);
+    if (minute() >= 70) { acc += pb.lateAcc; }
+    if (longshot) { acc += pb.longAcc; }
+    if (dist < 18) { acc += pb.boxAcc; }
+    if (p.side === 'home') { acc += (v42cfg.mgrAcc || 0); }
+    else { acc -= (v42cfg.oppAccCut || 0); }
     /* v25c (B1) — 박스 안 결정력: 가까운 슛은 골문으로 향할 확률을 조금 더 준다 */
     if (dist < 11.5) { acc += 0.05; }
     /* v39 — 득점 상향: 경기당 0.96골 · 0:0 48.6%을 1.9~2.5골 · 0:0 15% 이하로 끌어올린다.
@@ -4696,6 +4787,12 @@
     if (dist < 11.5) { xg += 0.075; }
     if (fit === 'strong') { xg += 0.015; }
     else if (fit === 'curl') { xg += 0.005; }
+    /* v42 — 패시브/감독 스킬/타워 룰의 결정력 보정 */
+    if (minute() >= 70) { xg += pb.lateXg; }
+    if (longshot) { xg += pb.longXg; }
+    if (dist < 18) { xg += pb.boxXg + (p.side === 'home' ? (v42cfg.mgrBoxXg || 0) : 0); }
+    if (p.side === 'away') { xg -= (v42cfg.oppXgCut || 0) * 0.30; }
+    if (p.side === 'home' && v42cfg.rule && v42cfg.rule.xg) { xg *= v42cfg.rule.xg; }
     v20t.shots[fit] += 1;
     if (p.side === 'home' && buffOf('atk') > 0) { xg += 0.05 * cardK(p.side); }
     if (p.side === 'home' && buffOf('longshot') > 0 && dist > 19) { xg += 0.035 * cardK(p.side); }
@@ -5262,6 +5359,8 @@
     var defSkill = defender.player.stats.def + 8 + (defender.side === 'home' && buffOf('press') > 0 ? 9 * cardK(defender.side) : 0);
     /* v38 — 라커룸 성향: 헌신·승부욕·냉정형 수비수의 태클 성공률 */
     defSkill += lockVal(defender, 'tackle') * 30 + synOf(defender.side, 'dev') * 40;
+    /* v42 — 철벽 수비 패시브 · 감독 [수비 조직] */
+    defSkill += pbOf(defender).def + (defender.side === 'home' ? (v42cfg.mgrDef || 0) : 0);
     if (defender.side === 'home') { defSkill += mfx('def') * 1.2 + mfx('press') * 1.0; }
     var atkSkill = carrier.player.stats.spd * 0.7 + carrier.player.stats.atk * 0.3 + 12;
     /* v33 — 팀 전력차: 압박·탈취 성공률에 그대로 반영 */
@@ -5902,6 +6001,11 @@
       var fkT = (taker && taker.player && typeof taker.player.t === 'number') ? taker.player.t : 5;
       var fkS = (taker && taker.player && typeof taker.player.s === 'number') ? taker.player.s : 5;
       xg = (direct ? (0.085 + fkSet * 0.009 + fkT * 0.005 + fkS * 0.002) : 0.09) * qualityK(side);
+      /* v42 — 프리킥 스페셜리스트 · 감독 [세트피스 설계] */
+      if (direct && taker) {
+        xg += pbOf(taker).fk;
+        if (side === 'home') { xg += (v42cfg.mgrSetpiece || 0); }
+      }
       tx = direct ? clamp(50 + range(-7, 7), 38, 62) : clamp(50 + range(-6, 6), 36, 64);
       ty = direct ? gy : gy - dir * 10;
       dur = direct ? 0.7 : 1.0;
@@ -9664,6 +9768,25 @@
       spQ: v40t.spQ.n ? Math.round(v40t.spQ.home / v40t.spQ.n * 100) / 100 : 0,
       lane: { home: { l: lane.home.l, c: lane.home.c, r: lane.home.r }, away: { l: lane.away.l, c: lane.away.c, r: lane.away.r } },
       backZone: 53
+    };
+  };
+
+  /* v42 — 각성·패시브 · 감독 스킬 · 숙련도 · 타워 룰 계측 (QA 전용) */
+  M.v42 = function () {
+    var i, pb = [], home = 0, away = 0;
+    for (i = 0; i < players.length; i++) {
+      var b = pbOf(players[i]);
+      if (players[i].side === 'home') { home += 1; }
+      else { away += 1; }
+      if (b.lateAcc || b.stam || b.def || b.err || b.longAcc) {
+        pb.push({ name: players[i].player ? players[i].player.name : '', side: players[i].side, lateAcc: b.lateAcc, stam: b.stam, def: b.def, err: b.err, longAcc: b.longAcc });
+      }
+    }
+    return {
+      cfg: v42cfg, captain: v42t, passives: pb, homeCount: home, awayCount: away,
+      handicap: v42cfg.handicap || 0, rule: v42cfg.rule || null, formLv: v42cfg.formLv || 1,
+      cardCostCut: v42cfg.cardCost || 0, cardBoost: v42cfg.cardBoost || 0,
+      score: [M.homeScore, M.awayScore], momentum: Math.round(momentum)
     };
   };
 
