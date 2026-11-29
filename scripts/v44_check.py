@@ -101,6 +101,10 @@ try:
         pg.on('console', lambda m: ERRS.append('console:' + m.text) if m.type == 'error' else None)
         pg.on('response', lambda r: BAD.append(str(r.status) + ' ' + r.url) if r.status >= 400 else None)
 
+        # 라이브/단일 모드도 페이지를 먼저 연다
+        if MODE not in ('all',):
+            goto(pg)
+
         # ── 0. 버전 문자열 ─────────────────────────────────────────
         if MODE in ('all', 'bug'):
             goto(pg)
