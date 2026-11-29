@@ -267,6 +267,26 @@ try:
             time.sleep(0.35)
             bk = pg.evaluate("() => ({cols: document.querySelectorAll('#modal .bk-col').length, ties: document.querySelectorAll('#modal .bk-tie').length})")
             ok('대진표 4열', bk['cols'] == 4 and bk['ties'] >= 16, bk)
+            # 실제 경로(startMatch → 결과서)로 대륙 경기: cfg·라벨·S.round 불변
+            r3 = pg.evaluate("""() => {
+              const g = DS.game.state();
+              g.division = 1; g.round = 0; g.v42.contQ = true; g.v42.cont = null;
+              DS.game.contInit(); g.round = 7;
+              const q = DS.game.qaCfg('cont');
+              const before = g.round;
+              DS.game.finishMatch({homeScore: 3, awayScore: 1, goals: [], cautions: [], ratings: [],
+                shots: {home: 8, away: 5}, passes: 90, tackles: 14, saves: {home: 3, away: 5},
+                possession: [55, 45], xg: [2, 1], half: [2, 0], cards: 1, mvp: {name: '한지호'}, mvpRating: 8},
+                {name: '크라운 레전즈', short: '크라운', emblem: 'crown', kit: {shirt: '#6b2f8c', shorts: '#22102c', trim: '#f0d8ff'}},
+                'ct_crown', 'cont', true, {venueHome: true});
+              const rep = g.lastReport || {};
+              return {cfgOpp: q && q.oppName, kind: rep.kind, label: rep.roundLabel, comp: rep.competition,
+                      contRound: rep.cont && rep.cont.round, won: rep.cont && rep.cont.won,
+                      roundSame: g.round === before};
+            }""")
+            ok('대륙 경기 cfg·결과서 라벨', r3['cfgOpp'] and r3['label'].startswith('대륙 챔피언스') and r3['comp'] == '대륙 챔피언스', r3)
+            ok('대륙 경기는 리그 라운드 미소모', r3['roundSame'], r3)
+
             shot(pg, f'{TAG}-cont-bracket-844x390')
 
         if MODE in ('all', 'tower'):
@@ -291,8 +311,9 @@ try:
               const g = DS.game.state();
               DS.TOWER[0].strength = 40;      /* 1층은 확실히 이기는 상대로 고정(검증 결정성) */
               g.condition = 95;
+              const tk = g.smatchTickets;
               DS.game.towerStart(1);
-              return {tickets: g.smatchTickets};
+              return {tickets: g.smatchTickets, ticketsBefore: tk};
             }""")
             time.sleep(0.8)
             run0 = pg.evaluate("() => ({run: !!DS.Match.running, phase: DS.Match.phase})")
@@ -309,10 +330,12 @@ try:
               const tower = st.v42.tower;
               return {cleared: Object.keys(tower.cleared), best: tower.best, core: st.v42.items.core, mp: st.v42.mp,
                       phase: DS.Match.phase, clock: DS.Match.clock, report: st.lastReport ? st.lastReport.kind : null,
-                      towerReport: st.lastReport ? st.lastReport.tower : null};
+                      towerReport: st.lastReport ? st.lastReport.tower : null, tickets: st.smatchTickets,
+                      roundAfter: st.round, roundBefore: 0};
             }""")
             ok('타워 1층 클리어 기록', '1' in fin['cleared'] or fin['best'] >= 1, fin)
             ok('타워 경기 결과서 kind', fin['report'] == 'tower', fin)
+            ok('타워는 이용권 1장 · 리그 라운드 미소모', fin['tickets'] == r2['ticketsBefore'] - 1 and fin['roundAfter'] == fin['roundBefore'], fin)
 
         if MODE in ('all', 'house'):
             goto(pg)
