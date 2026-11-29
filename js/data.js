@@ -1483,19 +1483,19 @@
      division 필드로 소속을 들고 다니고, 시즌 종료 승격·강등은 game.js가 이 값을 옮긴다. */
   var TEAMS = [
     /* ── 1부 리그 (20팀) ── */
-    { id: 'byeoksan', name: '벽산 유나이티드', short: '벽산', division: 1, kit: { shirt: '#2f5fa8', shorts: '#f0e6cc', trim: '#a8c4f0' }, emblem: 'bolt', strength: 72 },
+    { id: 'byeoksan', name: '벽산 유나이티드', short: '벽산', division: 1, kit: { shirt: '#2f5fa8', shorts: '#f0e6cc', trim: '#a8c4f0' }, emblem: 'bolt', strength: 69 },
     { id: 'dokdo',    name: '독도 웨일즈',    short: '독도', division: 1, kit: { shirt: '#41368a', shorts: '#221e3d', trim: '#cfd0f5' }, emblem: 'wave', strength: 76 },
     { id: 'cheolma',  name: '철마 SC',        short: '철마', division: 1, kit: { shirt: '#a82020', shorts: '#f2e8d2', trim: '#f0a8a8' }, emblem: 'claw', strength: 74 },
-    { id: 'jeonju',   name: '전주 청솔',      short: '전주', division: 1, kit: { shirt: '#2f7a55', shorts: '#1b2a20', trim: '#c9f0cf' }, emblem: 'moon', strength: 73 },
+    { id: 'jeonju',   name: '전주 청솔',      short: '전주', division: 1, kit: { shirt: '#2f7a55', shorts: '#1b2a20', trim: '#c9f0cf' }, emblem: 'moon', strength: 70 },
     { id: 'ulsan',    name: '울산 강철',      short: '울산', division: 1, kit: { shirt: '#34427e', shorts: '#1a1f30', trim: '#c8d0ff' }, emblem: 'bolt', strength: 77 },
     { id: 'suwon',    name: '수원 성곽',      short: '수원', division: 1, kit: { shirt: '#8a2f3f', shorts: '#f2e8d2', trim: '#ffc8cf' }, emblem: 'crown', strength: 75 },
-    { id: 'incheon',  name: '인천 항로',      short: '인천', division: 1, kit: { shirt: '#1f6f9e', shorts: '#0e1e28', trim: '#a8e2ff' }, emblem: 'wave', strength: 72 },
+    { id: 'incheon',  name: '인천 항로',      short: '인천', division: 1, kit: { shirt: '#1f6f9e', shorts: '#0e1e28', trim: '#a8e2ff' }, emblem: 'wave', strength: 69 },
     { id: 'jeju',     name: '제주 바람',      short: '제주', division: 1, kit: { shirt: '#3b8a3f', shorts: '#f2e8d2', trim: '#cff5c0' }, emblem: 'star', strength: 78 },
     { id: 'busan',    name: '부산 갈매기',    short: '부산', division: 1, kit: { shirt: '#2a5f9e', shorts: '#f2e8d2', trim: '#ffe9a8' }, emblem: 'wave', strength: 79 },
     { id: 'hanseong', name: '한성 레전드',    short: '한성', division: 1, kit: { shirt: '#1f2430', shorts: '#c8a83a', trim: '#ffd34d' }, emblem: 'crown', strength: 92 },
     { id: 'hwangto',  name: '황토 유나이티드', short: '황토', division: 1, kit: { shirt: '#7a4b2a', shorts: '#f2e8d2', trim: '#e8c9a0' }, emblem: 'claw', strength: 80 },
     { id: 'sejong',   name: '세종 하모니',    short: '세종', division: 1, kit: { shirt: '#2a4f8a', shorts: '#f0e6cc', trim: '#b8d0ff' }, emblem: 'crown', strength: 74 },
-    { id: 'gwangju',  name: '광주 빛고을',    short: '광주', division: 1, kit: { shirt: '#d08a1e', shorts: '#1b2a20', trim: '#ffe3a8' }, emblem: 'flame', strength: 73 },
+    { id: 'gwangju',  name: '광주 빛고을',    short: '광주', division: 1, kit: { shirt: '#d08a1e', shorts: '#1b2a20', trim: '#ffe3a8' }, emblem: 'flame', strength: 70 },
     { id: 'namhae',   name: '남해 청람',      short: '남해', division: 1, kit: { shirt: '#1f7a7a', shorts: '#f2e8d2', trim: '#a8f0e8' }, emblem: 'wave', strength: 76 },
     { id: 'yangyang', name: '양양 서핑',      short: '양양', division: 1, kit: { shirt: '#0f6f9e', shorts: '#12222c', trim: '#b0e8ff' }, emblem: 'wave', strength: 75 },
     { id: 'chungju',  name: '충주 호수',      short: '충주', division: 1, kit: { shirt: '#3a5fbf', shorts: '#f2e8d2', trim: '#c8d8ff' }, emblem: 'moon', strength: 77 },
@@ -4344,28 +4344,28 @@
   /* ─────────── ③ 감독 스킬트리 ─────────── */
   var MGR_SKILLS = [
     { key: 'atk', name: '공격', icon: '⚔️', color: '#c8432f', nodes: [
-      { k: 'a1', name: '사격 코치', cost: 3, desc: '우리 팀 슛 정확도 +2.5%p', fx: { acc: 0.025 } },
-      { k: 'a2', name: '공격 전개', cost: 5, desc: '슛 시도 빈도 +6%', fx: { shotProb: 0.06 }, req: 'a1' },
-      { k: 'a3', name: '세트피스 설계', cost: 8, desc: 'FK·코너 xG 상승', fx: { setpiece: 0.05 }, req: 'a2' },
-      { k: 'a4', name: '결정력 훈련', cost: 12, desc: '박스 안 xG +0.05', fx: { boxXg: 0.05 }, req: 'a3' }
+      { k: 'a1', name: '사격 코치', cost: 4, desc: '우리 팀 슛 정확도 +2.5%p', fx: { acc: 0.025 } },
+      { k: 'a2', name: '공격 전개', cost: 7, desc: '슛 시도 빈도 +6%', fx: { shotProb: 0.06 }, req: 'a1' },
+      { k: 'a3', name: '세트피스 설계', cost: 11, desc: 'FK·코너 xG 상승', fx: { setpiece: 0.05 }, req: 'a2' },
+      { k: 'a4', name: '결정력 훈련', cost: 16, desc: '박스 안 xG +0.05', fx: { boxXg: 0.05 }, req: 'a3' }
     ] },
     { key: 'def', name: '수비', icon: '🛡️', color: '#2a6b97', nodes: [
-      { k: 'd1', name: '수비 조직', cost: 3, desc: '태클 능력 +5', fx: { def: 5 } },
-      { k: 'd2', name: '압박 트리거', cost: 5, desc: '압박 수치 +8', fx: { press: 8 }, req: 'd1' },
-      { k: 'd3', name: '라인 컨트롤', cost: 8, desc: '상대 결정력 −4%', fx: { oppXg: 0.04 }, req: 'd2' },
-      { k: 'd4', name: '골문 잠금', cost: 12, desc: '상대 슛 정확도 −2.5%p', fx: { oppAcc: 0.025 }, req: 'd3' }
+      { k: 'd1', name: '수비 조직', cost: 4, desc: '태클 능력 +5', fx: { def: 5 } },
+      { k: 'd2', name: '압박 트리거', cost: 7, desc: '압박 수치 +8', fx: { press: 8 }, req: 'd1' },
+      { k: 'd3', name: '라인 컨트롤', cost: 11, desc: '상대 결정력 −4%', fx: { oppXg: 0.04 }, req: 'd2' },
+      { k: 'd4', name: '골문 잠금', cost: 16, desc: '상대 슛 정확도 −2.5%p', fx: { oppAcc: 0.025 }, req: 'd3' }
     ] },
     { key: 'youth', name: '유망주 육성', icon: '🌱', color: '#3d8f5c', nodes: [
-      { k: 'y1', name: '아카데미 커리큘럼', cost: 3, desc: '유소년 경기 EXP +12%', fx: { youthExp: 0.12 } },
-      { k: 'y2', name: '스카우트 네트워크', cost: 5, desc: '유소년 잠재 하한 +2', fx: { youthPot: 2 }, req: 'y1' },
-      { k: 'y3', name: '트레이너 팀', cost: 8, desc: '특훈 비용 −20%', fx: { trainCost: 0.20 }, req: 'y2' },
-      { k: 'y4', name: '조기 데뷔', cost: 12, desc: '유소년 배율 적용 나이 +2세', fx: { youthAge: 2 }, req: 'y3' }
+      { k: 'y1', name: '아카데미 커리큘럼', cost: 4, desc: '유소년 경기 EXP +12%', fx: { youthExp: 0.12 } },
+      { k: 'y2', name: '스카우트 네트워크', cost: 7, desc: '유소년 잠재 하한 +2', fx: { youthPot: 2 }, req: 'y1' },
+      { k: 'y3', name: '트레이너 팀', cost: 11, desc: '특훈 비용 −20%', fx: { trainCost: 0.20 }, req: 'y2' },
+      { k: 'y4', name: '조기 데뷔', cost: 16, desc: '유소년 배율 적용 나이 +2세', fx: { youthAge: 2 }, req: 'y3' }
     ] },
     { key: 'momentum', name: '모멘텀', icon: '⚡', color: '#a87513', nodes: [
-      { k: 'p1', name: '라커룸 스피커', cost: 3, desc: '경기 시작 팀 사기 +4', fx: { morale: 4 } },
-      { k: 'p2', name: '카드 연구', cost: 5, desc: '전술 카드 코스트 −2', fx: { cardCost: 2 }, req: 'p1' },
-      { k: 'p3', name: '회복 프로토콜', cost: 8, desc: '라운드 휴식 회복 +6', fx: { recover: 6 }, req: 'p2' },
-      { k: 'p4', name: '빅매치 준비', cost: 12, desc: '경기 시작 모멘텀 +12', fx: { momStart: 12 }, req: 'p3' }
+      { k: 'p1', name: '라커룸 스피커', cost: 4, desc: '경기 시작 팀 사기 +4', fx: { morale: 4 } },
+      { k: 'p2', name: '카드 연구', cost: 7, desc: '전술 카드 코스트 −2', fx: { cardCost: 2 }, req: 'p1' },
+      { k: 'p3', name: '회복 프로토콜', cost: 11, desc: '라운드 휴식 회복 +6', fx: { recover: 6 }, req: 'p2' },
+      { k: 'p4', name: '빅매치 준비', cost: 16, desc: '경기 시작 모멘텀 +12', fx: { momStart: 12 }, req: 'p3' }
     ] }
   ];
   DS.MGR_SKILLS = MGR_SKILLS;

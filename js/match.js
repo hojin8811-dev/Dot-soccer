@@ -474,8 +474,10 @@
   var laneEma = { home: 0, away: 0 };
   function laneBalance(side) { return clamp(laneEma[side] || 0, -1, 1); }
   /* v39 — 마무리 계수 (튜닝 지점). 박스 안 확률·xG에 같은 계수를 건다. */
-  var V39_ACC = 0.085;
-  var V39_XG = 1.80;
+  /* v43 — 0:0 편중 완화. 4시즌 실측(v43 시뮬)에서 2부 0:0 18~24% · 경기당 1.0골이었다.
+     슛 정확도 +1.3%p · 결정력 계수 1.80 → 1.90 (양 팀 대칭이라 전력차는 그대로). */
+  var V39_ACC = 0.098;
+  var V39_XG = 1.90;
   /* 공 위치의 좌/중/우 레인 비율 — '가운데만 공격'인지 한눈에 보는 계측 */
   function laneOf(x) { return x < 33.3 ? 'l' : (x > 66.6 ? 'r' : 'c'); }
   function tickLanes() {

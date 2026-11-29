@@ -5227,7 +5227,7 @@
     var rank = ourRank();
     var prevDiv = S.division;          /* v42 — 직전 시즌 소속 리그(대륙 출전권 판정) */
     var prize = seasonPrize(S.division, rank);
-    var promoBonus = rv && rv.outcome === '승격' ? 6000 : 0;   /* v39 — 승격 보너스 2,500 → 6,000 */
+    var promoBonus = rv && rv.outcome === '승격' ? 12000 : 0;   /* v39 — 2,500 → 6,000 · v43 — 12,000 (승격 직후 1부 하위권 영입 1명분) */
     var me = tableRow('me');
     S.career.push({
       season: S.season, division: S.division, rank: rank, outcome: rv ? rv.outcome : '',
@@ -5309,6 +5309,8 @@
     if (rv && rv.outcome === '승격') { repS += 20; }
     if (rv && rv.awards) { repS += 15; }
     repAdd(repS, '시즌 결산');
+    /* v43 — 시즌 결산 재료: 전술 조각은 FA컵·대륙·타위 승리에서만 나와 연구 8항목(조각 51)에 비해 너무 적었다 */
+    addItems({ shard: 2 }, '시즌 결산');
     v42s.mp += 6 + (rank <= 4 ? 4 : (rank <= 10 ? 2 : 0));
     if (v42s.deal && v42s.deal.key) { S.log.push('S' + S.season + ' 스폰서 계약 만료 — 새 계약을 선택하세요'); }
     v42s.deal = { season: 0, key: null };
@@ -6226,6 +6228,34 @@
   }
 
   function mpNow() { var v = ensureV42(); return v ? (v.mp || 0) : 0; }
+  /* v43 — 감독 포인트(MP) 교환소.
+     스킬트리 16노드를 다 찍으면 MP가 쌓이기만 했고(4시즌째 90~100 MP 잔류),
+     정작 전술 조각·각성 코어는 0에 묶였다. 남는 MP를 재료로 바꾸는 창구를 만든다. */
+  var MP_EX = [
+    { k: 'book', name: '훈련 교본 3', cost: 10, fx: { book: 3 } },
+    { k: 'shard', name: '전술 조각 1', cost: 12, fx: { shard: 1 } },
+    { k: 'core', name: '각성 코어 1', cost: 20, fx: { core: 1 } }
+  ];
+  function mpExchange(k) {
+    var v = ensureV42(), row = null, i;
+    for (i = 0; i < MP_EX.length; i++) { if (MP_EX[i].k === k) { row = MP_EX[i]; } }
+    if (!row) { return; }
+    if (v.mp < row.cost) { toast('MP가 부족합니다. (필요 ' + row.cost + ')'); return; }
+    v.mp -= row.cost;
+    addItems(row.fx, 'MP 교환 · ' + row.name);
+    save();
+    renderClub();
+    toast('MP ' + row.cost + ' → ' + row.name);
+  }
+  function mpExchangeHTML() {
+    var i, rows = '';
+    for (i = 0; i < MP_EX.length; i++) {
+      var r = MP_EX[i], can = mpNow() >= r.cost;
+      rows += '<button class="btn sm wide' + (can ? ' primary' : ' ghost') + '" style="margin-top:4px" data-act="mpex" data-k="' + r.k + '"' +
+        (can ? '' : ' disabled') + '>' + r.name + ' · MP ' + r.cost + '</button>';
+    }
+    return rows;
+  }
   function addItems(obj, why) {
     var v = ensureV42(), k;
     if (!v || !obj) { return; }
@@ -6411,7 +6441,7 @@
     var atCap = raw >= cap;
     var needApps = 12 * (a + 1);
     var award = (p.awardList && p.awardList.length > 0) ? p.awardList[0] : null;
-    var core = Math.max(1, 2 + a * 2 - (S.v42.research.awaken ? 1 : 0));
+    var core = Math.max(1, 2 + a - (S.v42.research.awaken ? 1 : 0));
     var money = 1500 + a * 1500;
     /* v42 — 훈련 시설이 각성 요구치·비용을 완화한다(연구소 [각성 프로토콜]과 중첩) */
     var trLv = facLv('training');
@@ -7190,7 +7220,7 @@
   }
 
   function towerClear(n, win) {
-    var v = ensureV42(), out = { floor: n, cleared: false, first: false, reward: null };
+    var v = ensureV42(), out = { floor: n, cleared: false, first: false, reward: null, repeat: null };
     var fl = DS.towerOf(n);
     if (!fl) { return out; }
     v.tower.tries += 1;
@@ -7207,6 +7237,14 @@
       v.tower.best = Math.max(v.tower.best || 0, n);
       v.tower.floor = Math.min(DS.TOWER.length, n + 1);
       S.log.push('S' + S.season + ' 챌린지 타워 ' + n + '층 첫 클리어 — ' + fmt(fl.reward.money) + ' · MP ' + fl.reward.mp);
+    } else {
+      /* v43 — 반복 클리어 보상. 첫 클리어 뒤에는 재료가 끊겨 각성 코어가 0에 묶였다.
+         5층부터 각성 코어 1개, 그 아래는 전술 조각 1개 + 금화 300을 준다(이용권 1장 소모). */
+      var rw = { money: 300, shard: 1, core: n >= 5 ? 1 : 0 };
+      out.repeat = rw;
+      S.money += rw.money;
+      addItems({ shard: rw.shard, core: rw.core }, '');
+      S.log.push('S' + S.season + ' 챌린지 타워 ' + n + '층 반복 클리어 — 조각 ' + rw.shard + (rw.core ? ' · 코어 ' + rw.core : ''));
     }
     return out;
   }
@@ -7230,13 +7268,17 @@
     } else if (kind === 'cup') {
       out.mp = win ? 3 : 1;
       if (win) { out.items.shard = 1; }
+      /* v43 — FA컵 4강·결승 승리는 각성 코어 1 */
+      if (win && S.cup && S.cup.last && S.cup.last.idx >= 3) { out.items.core = (out.items.core || 0) + 1; }
     } else if (kind === 'cont') {
       out.mp = win ? 4 : 2;
       if (win) { out.items.shard = 2; }
+      /* v43 — 대륙 4강·결승 승리는 각성 코어 1 */
+      if (win && S.v42.cont && S.v42.cont.last && S.v42.cont.last.idx >= 2) { out.items.core = (out.items.core || 0) + 1; }
     } else if (kind === 'tower') {
       out.tower = towerClear((meta && (meta.floor || meta.towerFloor)) || 0, win);
     } else if (kind === 'smatch') {
-      if (win) { out.rep = 1; }
+      if (win) { out.rep = 1; out.items.shard = 1; }
       out.mp = win ? 1 : 0;
     }
     if (out.rep) { repAdd(out.rep, V42_KIND_NAME[kind] || kind); }
@@ -7347,7 +7389,9 @@
         '<button class="btn sm primary" data-act="skilltree">감독 스킬트리</button>' +
         '<button class="btn sm ' + (mgrSync() ? 'ghost' : 'primary') + '" data-act="mgrform" ' + (mgrSync() ? 'disabled' : '') + '>' +
         (mgrSync() ? '고유 포메이션 적용중' : '고유 포메이션 적용') + '</button>' +
-        '<button class="btn sm" data-act="mgrmodal">감독 교체</button></div></div>';
+        '<button class="btn sm" data-act="mgrmodal">감독 교체</button></div>' +
+        '<div class="tiny muted" style="margin-top:6px">감독 포인트 교환 — 스킬트리를 다 찍은 뒤 남는 MP를 재료로</div>' +
+        mpExchangeHTML() + '</div>';
     } else if (clubSub === 'house') {
       out += facilityCardHTML() + researchHTML() + dealHTML() + clubBasicSponsorHTML(spHTML) + mentorPairsHTML();
     } else if (clubSub === 'youth') {
@@ -7451,6 +7495,7 @@
       return true;
     }
     if (act === 'skilltree') { skillTreeHTML(); return true; }
+    if (act === 'mpex') { mpExchange(t.getAttribute('data-k')); return true; }
     if (act === 'skillbuy') { buySkill(t.getAttribute('data-k')); return true; }
     if (act === 'retire') { retireModal(byId(t.getAttribute('data-id'))); return true; }
     if (act === 'retirego') { doRetire(t.getAttribute('data-id')); return true; }
