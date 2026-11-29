@@ -185,6 +185,18 @@
      계산은 M.start 에서 한 번만 하고(변경 시 재계산), 판정 지점에서는 숫자만 더한다. */
   var v42cfg = {};
   var v42t = { captainPress: 0, captainErr: 0 };
+  /* ── v44 — 경기 중 미션 카드(모멘텀 챌린지) · 숙적전 ──
+     기존 계측기(코너·유효슈팅·사이드 전환·실점 시각)를 그대로 재사용한다.
+     미션은 킥오프에 1개 정해지고, 달성하면 즉시 모멘텀 +25 와 재료 1개를 준다. */
+  var v44cfg = {};
+  var mission = null;            /* {key,label,hint,target,done,doneMin,reward} */
+  var missionT = { cornerFirst: 0, switch: 0 };
+  var MISSION_POOL = [
+    { key: 'corner3', label: '전반 코너 3개', hint: '전반 안에 코너킥 3개를 얻으세요', target: 3, reward: { book: 1 } },
+    { key: 'clean60', label: '60분까지 무실점', hint: '60분까지 상대 득점을 막으세요', target: 1, reward: { book: 1 } },
+    { key: 'switch6', label: '사이드 전환 6회', hint: '반대편 폭으로 전환 패스를 6번 성공하세요', target: 6, reward: { shard: 1 } },
+    { key: 'sot4', label: '유효슈팅 4회', hint: '골문으로 향하는 슈팅 4개를 만드세요', target: 4, reward: { shard: 1 } }
+  ];
   var PB_ZERO = {
     lateAcc: 0, lateXg: 0, longProb: 0, longAcc: 0, longXg: 0, def: 0, dribStop: 0,
     stam: 0, fk: 0, ck: 0, err: 0, through: 0, boxAcc: 0, boxXg: 0, teamPress: 0, teamErr: 0
@@ -239,6 +251,20 @@
     /* v42 — 전술 연구소 [전술 카드 정밀화]: 카드 효과 +12% */
     return k * (1 + (v42cfg.cardBoost || 0));
   }
+  /* v44 — 전력 우위의 '점유·슈팅 체감'. duelK/qualityK 는 경합·결정력만 봐서
+     +5~+10 전력차에서도 점유율이 50% 근처에 머물렀다(유저 제보: 62 vs 57 인데 점유 40%대, 슈팅 4개).
+     여기서는 '공을 더 오래 갖는' 쪽을 완만하게 기울인다 — 강팀 패스 유지율·탈취 저항·탈취 성공을
+     묶어서 보정한다. +5 → +5%, +10 → +10%, +20 → +18%(클램프) 로 폭주하지 않게 상한을 둔다. */
+  function possK(side) {
+    return clamp(1 + gapOf(side) * 0.020, 0.82, 1.20);
+  }
+  /* 슈팅 빈도: 우위 팀만 올린다(동급 경기는 그대로라 0:0 비율을 건드리지 않는다) */
+  function shotFreqK(side) {
+    var g = gapOf(side);
+    if (g <= 0) { return 1; }
+    return clamp(1 + g * 0.012, 1, 1.15);
+  }
+
   /* v33 — 슛 결정력의 상대 수준: 같은 위치의 슛도 상대 수비·GK가 강하면 xG가 낮다.
      (v32는 슈터 스탯만 보고 상대 전력을 전혀 반영하지 않았다)
      v39 — OVR 1당 3% → 5%, 상한 1.45 → 2.0 (OVR +20이면 xG가 2배). */
@@ -1429,6 +1455,53 @@
     while (hand.length < HAND_SIZE && drawQueue.length) { hand.push({ key: drawQueue.shift(), readyAt: 0 }); }
   }
 
+  /* v44 — 미션 진행도. 기존 계측기(코너·유효슈팅·사이드 전환·실점 시각)를 그대로 읽는다. */
+  function missionValue(key, onT) {
+    if (!mission) { return 0; }
+    if (key === 'corner3') { return missionT.cornerFirst; }
+    if (key === 'switch6') { return missionT.switch; }
+    if (key === 'sot4') { return onT ? onT[0] : 0; }
+    if (key === 'clean60') {
+      var mn = minute(), i2, awayBefore = 0;
+      for (i2 = 0; i2 < goals.length; i2++) {
+        if (goals[i2].side !== 'home' && goals[i2].min <= 60) { awayBefore += 1; }
+      }
+      if (mn >= 60 && awayBefore === 0) { return 1; }
+      return 0;
+    }
+    return 0;
+  }
+  function missionState(onT) {
+    if (!mission) { return null; }
+    var onTarget = onT;
+    if (!onTarget) {
+      onTarget = [0, 0];
+      for (var i2 = 0; i2 < shotLog.length; i2++) {
+        if (shotLog[i2].onTarget) { onTarget[shotLog[i2].side === 'home' ? 0 : 1] += 1; }
+      }
+    }
+    var v = missionValue(mission.key, onTarget);
+    /* 60분 무실점은 그 전에 실점하면 실패 — 진행도만 0으로 두고 실패 표시를 따로 한다 */
+    var failed = false;
+    if (mission.key === 'clean60') {
+      for (var i3 = 0; i3 < goals.length; i3++) {
+        if (goals[i3].side !== 'home' && goals[i3].min <= 60) { failed = true; }
+      }
+    }
+    if (!mission.done && v >= mission.target) {
+      mission.done = true;
+      mission.doneMin = Math.min(90, Math.floor(simTime / MATCH_SECONDS * 90));
+      charge(25);
+      say('🎯 미션 달성! ' + mission.label + ' — 모멘텀 +25 · 경기 후 재료 지급', 'tactic');
+      banner('MISSION', '🎯 ' + mission.label + ' 완료 · 모멘텀 +25', 'missionnote');
+      SND.cheer(0.5, 1.2);
+    }
+    return {
+      key: mission.key, label: mission.label, hint: mission.hint, target: mission.target,
+      value: Math.min(v, mission.target), done: !!mission.done, doneMin: mission.doneMin,
+      failed: failed, reward: mission.reward
+    };
+  }
   function hudState() {
     var out = {
       momentum: Math.round(momentum), hand: [], buffs: [], uses: cardUses,
@@ -1448,6 +1521,9 @@
       if (shotLog[sj].onTarget) { onT[shotLog[sj].side === 'home' ? 0 : 1] += 1; }
     }
     out.onTarget = onT;
+    out.mission = missionState(onT);
+    out.handicap = v42cfg.handicap || 0;
+    out.rival = !!v44cfg.rival;
     var rts = [], ri;
     for (ri = 0; ri < ratings.length; ri++) {
       var rr0 = ratings[ri];
@@ -1782,6 +1858,11 @@
 
   M.start = function (config) {
     cfg = config;
+    /* v44 (B1) — cfg.v42 를 스코어/핸디캡 초기화보다 **앞에서** 확정한다.
+       예전에는 아래(감독 스킬 집계)에서야 v42cfg 를 채워, 타워 2·5·9·10층의 0:1 핸디캡이
+       그 경기에는 적용되지 않고 **다음 경기로 새어 나갔다**(리그가 0:1로 시작). */
+    v42cfg = (config && config.v42) ? config.v42 : {};
+    v44cfg = (config && config.v44) ? config.v44 : {};
     canvas = document.getElementById('m-pitch');
     if (!canvas) { return; }
     ctx = canvas.getContext('2d');
@@ -1952,8 +2033,18 @@
     cmtQ = []; cmtT = 0;
     hideCutin();
     setupDeck(cfg.deck);
+    /* v44 — 초반 모멘텀 개입: 경기 시작 기본 모멘텀 18(감독 스킬 보너스와 합산).
+       v43까지는 0에서 시작해 전반 60분 가까이 지나야 첫 카드가 열렸다(전반은 카드 없이 방치). */
+    momentum = clamp(momentum + (typeof v44cfg.baseMomentum === 'number' ? v44cfg.baseMomentum : 18), 0, 100);
     /* v42 — 감독 스킬 [빅매치 준비]: 경기 시작 모멘텀 */
     if (v42cfg.momStart) { momentum = clamp(momentum + v42cfg.momStart, 0, 100); }
+    /* v44 — 경기 중 미션 1개 배정 (cfg.v44.mission === false 면 생략) */
+    mission = null;
+    missionT = { cornerFirst: 0, switch: 0 };
+    if (v44cfg.mission !== false) {
+      var mp = MISSION_POOL[Math.floor(Math.random() * MISSION_POOL.length)];
+      mission = { key: mp.key, label: mp.label, hint: mp.hint, target: mp.target, done: false, doneMin: 0, reward: mp.reward };
+    }
     cutinHold = 0;
     play = {
       phase: 'kickoff', timer: 1.0, atkSide: 'home',
@@ -1992,6 +2083,12 @@
     M.phase = 'play';
     lastT = 0;
     say('휘슬이 울립니다! ' + cfg.homeName + ' 대 ' + cfg.awayName + ', 경기 시작!', 'big');
+    if (v44cfg.rival) {
+      momentum = clamp(momentum + 10, 0, 100);
+      say('🔥 숙적전 — ' + (v44cfg.rivalName || cfg.awayName) + ' 과의 자존심 대결입니다. 선수들이 달아오릅니다 (모멘텀 +10).', 'tactic');
+      banner('RIVAL', '🔥 숙적전 · ' + (v44cfg.rivalName || cfg.awayName) + ' · 설전 승리 모멘텀 +10', 'rivalnote');
+    }
+    if (mission) { say('🎯 경기 미션 — ' + mission.label + ' · ' + mission.hint + ' (달성 시 모멘텀 +25)', 'tactic'); }
     say('피치 위 상황 배너를 보고 전술 카드를 타이밍에 맞춰 쓰세요.', 'normal');
     pushHud();
     /* 선수단 입장 연출 — 2.5등신 일러스트가 준비되면 킥오프 */
@@ -4205,6 +4302,8 @@
     /* v39 — 전력차: 강팀 패스는 정확해지고 약팀은 흔들린다 (OVR +20 = 오차 ×0.70 / ×1.43) */
     var gE = gapOf(p.side), aE = Math.abs(gE);
     err *= clamp(1 - (gE >= 0 ? 1 : -1) * (0.008 * aE + 0.0012 * aE * aE), 0.62, 1.45);
+    /* v44 — 전력 우위 팀의 패스 유지(점유 체감) */
+    err /= possK(p.side);
     if (type === 'through') {
       tx = clamp(q.x + (q.baseX < 50 ? 2 : -2) + range(-err, err), q.zone.xMin, q.zone.xMax);
       ty = clamp(q.y + dir * 11, q.zone.yMin, q.zone.yMax);
@@ -4622,6 +4721,8 @@
         pShot *= clamp(1 + (gS >= 0 ? 1 : -1) * (0.008 * aS + 0.0009 * aS * aS), 0.6, 1.7);
         /* v39c — 확실히 강한 팀은 블록 앞에서도 과감히 때린다 (찬스 물량) */
         if (gS >= 12) { pShot += Math.min(0.14, (gS - 12) * 0.012); }
+        /* v44 — 전력 우위 팀의 슈팅 빈도(+5 → +6%, +10 → +12%, +20 → +24% 상한) */
+        pShot *= shotFreqK(p.side);
       })();
       /* v38 — 라커룸 성향: 승부욕형은 더 과감하게 때리고, 같은 성향 시너지도 슈팅을 민다 */
       pShot *= (1 + lockVal(p, 'shoot') + synOf(p.side, 'fight'));
@@ -5369,6 +5470,8 @@
     defSkill *= duelK(defender.side);
     atkSkill *= duelK(carrier.side);
     var pT = clamp(0.85 * (defSkill / (defSkill + atkSkill)) * dt * 1.9 * near * 0.30, 0, 0.5);
+    /* v44 — 전력 우위 팀의 탈취 성공↑ · 탈취당함↓ (점유 체감) */
+    pT *= possK(defender.side) / possK(carrier.side);
     /* v38 — 승부욕·창의형 캐리어는 탈취당하지 않으려는 집념(돌파)이 강하다 */
     pT *= (1 - lockVal(carrier, 'dribble') * 0.5 - synOf(carrier.side, 'fight') * 0.4);
     if (buffOf('press') > 0 && defender.side === 'home') { pT *= 1 + 0.45 * cardK(defender.side); }
@@ -5786,6 +5889,7 @@
     /* v29 ② — 코너 전용 대형: 장신 CB 니어/파포스트 + 후방 커버 2명, 수비는 1대1 + 존 */
     var ly = setpieceBox(side, 'corner', { taker: taker });
     v29t.sp.corner += 1;
+    if (side === 'home' && minute() < 45) { missionT.cornerFirst += 1; }
     beginSetpiece('corner', side, 2.9);
     play.stage = 'final';
     setSit('corner', teamShort(side) + ' 코너킥', true);
@@ -6809,7 +6913,10 @@
       tele: reportData(),
       v19: v19Summary(),
       /* v40 — 팀 토크 · 빠른 역습 · 세트피스 키커 계측 (수석코치 한 줄 총평 재료) */
-      v40: M.v40()
+      v40: M.v40(),
+      /* v44 — 경기 중 미션 결과 · 숙적전 */
+      mission: mission ? missionState() : null,
+      v44: { rival: !!v44cfg.rival, rivalName: v44cfg.rivalName || '', baseMomentum: typeof v44cfg.baseMomentum === 'number' ? v44cfg.baseMomentum : 18 }
     };
     if (cfg.onEnd) { cfg.onEnd(res); }
   }
@@ -9391,6 +9498,7 @@
       sw.done = true; sw.ok = !!ok;
       if (ok) { v29t.switchDone += 1; } else { v29t.switchFail += 1; }
     }
+    if (ok && rv && rv.side === 'home') { missionT.switch += 1; }
     if (ok && rv) {
       matchupHit('switch-ok', '⚡ 사이드 전환 적중!',
         U.josa(short(rv.name), '이/가') + ' 반대편 폭에서 공을 잡았습니다 — 압박을 통째로 벗겨냈습니다');
@@ -9771,6 +9879,32 @@
       lane: { home: { l: lane.home.l, c: lane.home.c, r: lane.home.r }, away: { l: lane.away.l, c: lane.away.c, r: lane.away.r } },
       backZone: 53
     };
+  };
+
+  /* v44 — 미션 계측 (QA 전용) */
+  M.v44 = function () {
+    return {
+      mission: mission ? missionState() : null,
+      pool: MISSION_POOL.map(function (m) { return m.key; }),
+      cornersFirst: missionT.cornerFirst, switches: missionT.switch,
+      baseMomentum: typeof v44cfg.baseMomentum === 'number' ? v44cfg.baseMomentum : 18,
+      rival: !!v44cfg.rival, handicap: v42cfg.handicap || 0
+    };
+  };
+  M.mission = function () { return mission ? missionState() : null; };
+  /* v44 — 현재 HUD 상태(모멘텀·미션) 읽기 (QA/검증용) */
+  M.hudNow = function () { return hudState(); };
+  /* 검증 하네스 전용 — 미션을 고정해 달성/미달 분기를 확인한다 */
+  M.setMissionForQA = function (key) {
+    for (var i = 0; i < MISSION_POOL.length; i++) {
+      if (MISSION_POOL[i].key === key) {
+        var mp = MISSION_POOL[i];
+        mission = { key: mp.key, label: mp.label, hint: mp.hint, target: mp.target, done: false, doneMin: 0, reward: mp.reward };
+        missionT = { cornerFirst: 0, switch: 0 };
+        return M.mission();
+      }
+    }
+    return null;
   };
 
   /* v42 — 각성·패시브 · 감독 스킬 · 숙련도 · 타워 룰 계측 (QA 전용) */

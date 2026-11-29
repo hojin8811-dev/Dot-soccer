@@ -1425,9 +1425,17 @@ body.rot { overflow: hidden; }
 .scout-grid .scout .mt { font-size: 7.5px; gap: 3px; margin-top: 1px; }
 .scout-grid .scout .ov { font-size: 15px; }
 
-/* 상점: 스페셜 스카우트 카드가 2칼럼을 차지해 후보 2×2가 잘리지 않는다 */
-#screen-shop > .card.dark { grid-column: span 2; }
-@media (max-width: 700px) { #screen-shop > .card.dark { grid-column: auto; } .scout-grid { grid-template-columns: 1fr; } }
+/* 상점: 스페셜 스카우트 카드가 2칼럼을 차지해 후보 2×2가 잘리지 않는다
+   v44 (B4) — 이적시장은 2열 대시보드: 머리 카드는 전체 폭, 매물 카드는 오른쪽에 세로로 길게 */
+#screen-shop > .card.dark { grid-column: 1 / -1; }
+#screen-shop.on { grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr); }
+#screen-shop.on > .mkt-card { grid-column: 2; grid-row: 2 / span 3; }
+@media (max-width: 700px) {
+  #screen-shop > .card.dark { grid-column: auto; }
+  .scout-grid { grid-template-columns: 1fr; }
+  #screen-shop.on { grid-template-columns: 1fr; }
+  #screen-shop.on > .mkt-card { grid-column: auto; grid-row: auto; }
+}
 
 /* v15 — 스카우트 확률 · 천장 표기 (구글 플레이 심사 대응) */
 .scout-odds { margin-top: 7px; padding: 6px 8px; border-radius: 10px; background: rgba(0,0,0,.24); border: 1px solid rgba(255,255,255,.10); }
@@ -2640,18 +2648,27 @@ body.rot { overflow: hidden; }
 .tut-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(36,64,26,.2); }
 .tut-dots i.on { background: #3d6b12; transform: scale(1.25); }
 .tut-foot .btn { padding: 0 8px; height: 24px; font-size: 9.5px; border-radius: 7px; }
-/* v38 — 클럽 1군 선수단 명부 */
-.rs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; }
+/* v38 — 클럽 1군 선수단 명부
+   v44 (B3) — 2열 그리드에서 이름이 말줄임으로 사라져, 1열 · 2행(이름 / 잠재·성향)으로 바꿨다 */
+.rs-grid { display: grid; grid-template-columns: 1fr; gap: 3px; }
 .rs-row { display: flex; align-items: center; gap: 5px; padding: 2px 4px; border-radius: 8px; background: #f6f3e6; min-width: 0; }
+.rs-grid > .rs-row { gap: 6px; padding: 3px 5px; border-top: none; }
 .rs-row:hover { background: #eef6d9; }
 .rs-ph { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; overflow: hidden; background: #e6e1d1; }
 .rs-ph img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 34%; }
+.rs-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .rs-nm { flex: 1 1 auto; min-width: 0; font-size: 9.5px; font-weight: 800; color: #24301c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rs-grid .rs-nm { font-size: 10.5px; }
 .rs-nm em { font-style: normal; font-size: 8px; font-weight: 700; color: #7a8168; margin-left: 3px; }
+.rs-grid .rs-nm em { font-size: 9px; }
 .rs-ov { flex: 0 0 auto; font-size: 10.5px; font-weight: 900; color: #24401a; }
+.rs-grid .rs-ov { font-size: 13px; }
+.rs-sub { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .rs-pot { flex: 0 0 auto; font-size: 8px; font-weight: 800; color: #7a8168; }
+.rs-grid .rs-pot { font-size: 9.5px; }
 .rs-cap { color: #b8621f; }
 .rs-lk { flex: 0 0 auto; font-size: 8px; font-weight: 900; }
+.rs-grid .rs-lk { font-size: 9.5px; }
 /* v38 — 하프타임 교체창 라커룸 분위기 줄 */
 .sub-mood { font-size: 9.5px; font-weight: 700; color: rgba(233,244,221,.72); margin: -2px 0 5px; }
 .sub-mood b { font-weight: 900; }
@@ -2921,3 +2938,102 @@ body.rot { overflow: hidden; }
 .sp-badge { font-size: 8.5px; font-weight: 900; color: #7a5410; background: rgba(240,193,90,.28);
   border-radius: 7px; padding: 2px 5px; margin: 2px 0; }
 .sp-badge s { color: #a08c60; font-weight: 700; margin-left: 3px; }
+
+/* ══════════════ v44 — 숙적 · 경기 미션 · U-18 리그 · 개인상 레이스 ══════════════ */
+/* 숙적 구단 카드 */
+.rival-card.hot { border-color: rgba(239,106,82,.65); box-shadow: 0 0 0 1px rgba(239,106,82,.28) inset; }
+.rvl-head { display: flex; align-items: center; gap: 6px; }
+.rvl-id { flex: 1 1 auto; min-width: 0; }
+.rvl-id b { display: block; font-size: 11.5px; font-weight: 900; color: var(--ink); }
+.rvl-id span { display: block; font-size: 9.5px; font-weight: 700; color: var(--ink3); }
+.rvl-quote { margin-top: 5px; padding: 5px 7px; border-radius: 9px; background: rgba(239,106,82,.10);
+  font-size: 9.5px; line-height: 1.45; color: #7c3a24; font-weight: 700; }
+/* 경기 중 미션 */
+.m-mission { margin: 0 0 5px; padding: 4px 6px; border-radius: 9px; background: rgba(200,241,105,.14);
+  border: 1px solid rgba(200,241,105,.32); }
+.m-mission .mm-top { display: flex; align-items: center; gap: 5px; }
+.m-mission .mm-top b { font-size: 9.5px; font-weight: 900; color: #d7f79a; letter-spacing: .2px; }
+.m-mission .mm-top span { margin-left: auto; font-size: 9.5px; font-weight: 900; color: #eaf6dd; }
+.m-mission .mm-bar { height: 3px; border-radius: 2px; background: rgba(255,255,255,.14); margin-top: 3px; overflow: hidden; }
+.m-mission .mm-bar i { display: block; height: 100%; background: linear-gradient(90deg, #a8da4e, #d6fb8a); }
+.m-mission.done { background: rgba(200,241,105,.26); border-color: rgba(200,241,105,.7); }
+.m-mission .mm-hint { font-size: 8.5px; color: rgba(233,244,221,.62); margin-top: 2px; }
+.goal-banner.missionnote { background: linear-gradient(96deg, rgba(41,72,18,.94), rgba(24,52,14,.9)); }
+.goal-banner.rivalnote { background: linear-gradient(96deg, rgba(92,28,18,.94), rgba(52,18,12,.9)); }
+/* S매치 구분 헤더 */
+.sm-group { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; margin: 3px 1px -1px; }
+.sm-group .smg-line { width: 3px; height: 13px; border-radius: 2px; background: var(--lime2); }
+.sm-group b { font-size: 11px; font-weight: 900; color: rgba(233,244,221,.92); letter-spacing: -.2px; }
+.sm-group em { font-style: normal; font-size: 8px; font-weight: 800; color: rgba(233,244,221,.45); letter-spacing: .6px; }
+.sm-group .smg-sub { margin-left: auto; font-size: 8.5px; color: rgba(233,244,221,.45); }
+.sm-group.tower .smg-line { background: #f0c15a; }
+.sm-group.practice .smg-line { background: #57a9e0; }
+.sm-group.pvp .smg-line { background: #ef6a52; }
+/* 개인상 레이스 */
+.race-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+.rc-h { font-size: 9px; font-weight: 900; color: var(--ink3); margin-bottom: 2px; }
+.race-row { display: flex; align-items: baseline; gap: 4px; padding: 1.5px 0; border-top: 1px dashed var(--line); min-width: 0; }
+.race-row:first-of-type { border-top: none; }
+.race-row .rc-r { width: 11px; font-size: 9px; font-weight: 900; color: var(--ink3); }
+.race-row b { font-size: 9.5px; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.race-row em { font-style: normal; font-size: 8.5px; color: var(--ink3); font-weight: 700; }
+.race-row .rc-v { margin-left: auto; font-size: 9.5px; font-weight: 900; color: #24401a; }
+.race-row.me { background: rgba(200,241,105,.16); border-radius: 5px; }
+.race-row.me b { color: #2f5a10; }
+/* U-18 아카데미 리그 */
+.acs-head { margin-top: 5px; font-size: 9px; font-weight: 900; color: var(--ink3); }
+.acs-row { display: flex; align-items: baseline; gap: 4px; padding: 1.5px 0; border-top: 1px dashed var(--line); }
+.acs-row .acs-r { width: 11px; font-size: 9px; font-weight: 900; color: var(--ink3); }
+.acs-row b { font-size: 9.5px; font-weight: 800; color: var(--ink); }
+.acs-row em { font-style: normal; font-size: 8.5px; color: var(--ink3); font-weight: 700; }
+.acs-row .acs-g { margin-left: auto; font-size: 9.5px; font-weight: 900; color: #24401a; }
+.tiny-tbl td, .tiny-tbl th { font-size: 9px; }
+.tiny-tbl td.tm { font-weight: 800; }
+.rl-hl { margin: 3px 0 2px; padding: 4px 6px; border-radius: 8px; background: rgba(240,193,90,.16);
+  font-size: 9.5px; font-weight: 800; color: #7a5410; }
+/* 정원 초과 동선 */
+.sf-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; border-top: 1px dashed var(--line); }
+.sf-row:first-of-type { border-top: none; }
+.sf-row .ph { width: 24px; height: 24px; border-radius: 50%; overflow: hidden; background: var(--card3); flex: 0 0 auto; }
+.sf-row .ph img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 34%; }
+.sf-row .nm { flex: 1 1 auto; min-width: 0; font-size: 10px; font-weight: 800; color: var(--ink); }
+.sf-row .nm em { display: block; font-style: normal; font-size: 8.5px; color: var(--ink3); font-weight: 700; }
+.sf-row .val { font-size: 9.5px; font-weight: 900; color: #b8492f; }
+/* 유소년 MVP 승격식 */
+.cer-hero { text-align: center; padding: 6px 0 2px; }
+.cer-badge { display: inline-block; font-size: 9px; font-weight: 900; letter-spacing: 1px; color: #7a5410;
+  background: rgba(240,193,90,.3); border-radius: 8px; padding: 2px 8px; }
+.cer-art { width: 84px; height: 96px; margin: 6px auto 3px; border-radius: 12px; overflow: hidden; background: var(--card3); }
+.cer-art img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
+.cer-nm { font-size: 15px; font-weight: 900; color: var(--ink); letter-spacing: -.4px; }
+.cer-line { font-size: 10px; font-weight: 800; color: var(--ink2); }
+
+/* ══════════════ v44 — 하프타임 교체창 잘림 · 시설명 · 터치 타깃 ══════════════ */
+/* ① 하프타임 직접 교체 모달: 390px 높이에서 하단 버튼까지 한 화면에 */
+.sub-panel { max-height: calc(100% - 14px); }
+.sub-halfbtns .btn { height: 30px; font-size: 10px; padding: 0 6px; }
+@media (max-height: 420px) {
+  .sub-panel { padding: 8px 10px; }
+  .sub-head b { font-size: 12px; }
+  .sub-min { margin-bottom: 4px; }
+  .sub-mood { margin: -1px 0 3px; }
+  .sub-list { max-height: 104px; }
+  .sub-item { min-height: 26px; padding: 3px 5px; }
+  .sub-btns .btn, .sub-halfbtns .btn { height: 28px; }
+  .sub-halfbtns { margin-top: 4px !important; }
+}
+/* ② 클럽하우스 시설 이름: 말줄임 대신 두 줄까지 보이게 */
+.fac-name { white-space: normal; overflow: visible; text-overflow: clip; word-break: keep-all; line-height: 1.15; }
+.fac-tt { flex: 1 1 auto; min-width: 0; }
+.fac .fac-top { align-items: flex-start; }
+.fac-art { flex: 0 0 auto; }
+/* ③ 작은 터치 타깃 확대 — (i) 안내 버튼 · 전술 세그먼트 */
+.pinfo { width: 18px; height: 18px; line-height: 18px; font-size: 10px; }
+.pinfo::after { content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; transform: translate(-50%, -50%); border-radius: 50%; }
+.ctac-seg { gap: 4px; }
+.ctac-seg button { height: 26px; min-height: 26px; border-radius: 7px; }
+.ctac-seg button i { height: 5px; }
+.ctac-seg-wrap .ctac-row { margin-bottom: 5px; }
+/* 경기 중 터치라인 지시 세그먼트도 같은 기준 */
+.m-touch .seg button, .m-tac .seg button { min-height: 28px; }
+.tl-strip { min-height: 30px; }

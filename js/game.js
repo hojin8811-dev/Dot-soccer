@@ -610,6 +610,8 @@
       if (d.events.pending && !eventDef(d.events.pending)) { d.events.pending = null; }
       /* v42 — 명성·각성·패시브·감독 스킬·숙련도·코치·타워·연구소·스폰서·멘토링·오디션 기본값 보정 */
       ensureV42(d);
+      /* v44 — 숙적·U-18 리그·미션·레이스 기본값 (없으면 채우기만, 진행은 그대로) */
+      ensureV44(d);
       if (!d.form.length && d.totals && d.totals.matches > 0 && d.tut.done === false) { d.tut.done = true; }
       var i2;
       var potFixed = 0;
@@ -1676,20 +1678,30 @@
   }
   function boardPct(g) {
     var v = boardValue(g);
-    if (g.k === 'rank') { return clamp((21 - v) / Math.max(1, 21 - g.target), 0, 1); }
+    if (g.k === 'rank') {
+      /* v44 (B6) — 0라운드에는 순위가 아직 없다. 54%처럼 확정된 것처럼 보이지 않게 0%로 둔다 */
+      if (!leagueStarted()) { return 0; }
+      return clamp((21 - v) / Math.max(1, 21 - g.target), 0, 1);
+    }
     return clamp(v / Math.max(1, g.target), 0, 1);
   }
   function boardDone(g) {
     var v = boardValue(g);
-    return g.k === 'rank' ? v <= g.target : v >= g.target;
+    if (g.k === 'rank') { return leagueStarted() && v <= g.target; }
+    return v >= g.target;
   }
   function boardValueLabel(g) {
     var v = boardValue(g);
-    if (g.k === 'rank') { return v + '위'; }
+    if (g.k === 'rank') { return leagueStarted() ? v + '위' : '—'; }
     if (g.k === 'goals') { return v + '골'; }
     if (g.k === 'cup') { return CUP_TIERS[Math.min(5, v)]; }
     if (g.k === 'fans') { return fmt(v) + '명'; }
     return String(v);
+  }
+  /* v44 — 이번 시즌 리그 경기를 한 번이라도 치렀는가 */
+  function leagueStarted() {
+    var me = tableRow('me');
+    return !!(me && me.p > 0);
   }
   function boardTargetLabel(g) {
     if (g.k === 'rank') { return g.target + '위 이내'; }
@@ -1704,7 +1716,7 @@
       var g = list[i], done = boardDone(g), pct = Math.round(boardPct(g) * 100);
       rows += '<div class="bg-row' + (done ? ' done' : '') + '">' +
         '<div class="bg-top"><b>' + esc(g.label) + '</b>' +
-        (done ? '<span class="chip lime">달성</span>' : '<span class="tiny muted">' + pct + '%</span>') + '</div>' +
+        (done ? '<span class="chip lime">달성</span>' : (g.k === 'rank' && !leagueStarted() ? '<span class="tiny muted">시즌 시작 전</span>' : '<span class="tiny muted">' + pct + '%</span>')) + '</div>' +
         '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
         '<div class="tiny muted">현재 ' + esc(boardValueLabel(g)) + ' · 보상 ' + fmt(g.reward.money) + ' + 팬 ' + g.reward.fans + '</div></div>';
     }
@@ -1885,6 +1897,10 @@
     out.best = m.best;
     return out;
   }
+  function smatchGroupHead(key, title, en, sub) {
+    return '<div class="sm-group ' + key + '"><span class="smg-line"></span>' +
+      '<b>' + esc(title) + '</b><em>' + esc(en) + '</em><span class="smg-sub">' + esc(sub) + '</span></div>';
+  }
   function smatchStatsHTML() {
     var m = ensureSMatch(), i, got = 0, badges = '', wk = smWeeklyTheme();
     for (i = 0; i < SM_BADGES.length; i++) {
@@ -1905,6 +1921,7 @@
       '<div class="bdg-wrap">' + badges + '</div>' +
       '<div class="tiny muted" style="margin-top:4px">이번 주 챌린지 · <b>' + esc(wk.name) + '</b> (전력 ' + wk.strength + ')' +
       (m.weekCleared ? ' <span class="chip lime">클리어</span>' : ' <span class="chip sky">도전 가능</span>') + '</div></div>' +
+      smatchGroupHead('theme', '테마 챌린지', 'THEME CHALLENGE', '4팀 · 이번 주 챌린지 포함') +
       themeCardsHTML();
   }
   function themeCardsHTML() {
@@ -1990,6 +2007,7 @@
         '<div class="row between"><div><div class="b" style="font-size:12.5px">우승 · ' + esc(w.id === 'me' ? S.club.name : w.name) + ' · <b class="' + outCls + '">' + outcome + '</b></div>' +
         '<div class="tiny muted">최종 ' + rank + '위 · 승점 ' + tableRow('me').pts + (rv && rv.playoffText ? ' · ' + rv.playoffText : '') + '</div></div>' +
         '<div class="row" style="gap:4px"><button class="btn sm" data-act="seasonreview">결산 보기</button>' +
+        (youthCeremonyReady() ? '<button class="btn sm" data-act="youthceremony">유소년 MVP 승격식</button>' : '') +
         '<button class="btn primary sm" data-act="newseason">새 시즌</button></div></div></div>';
     } else if (next) {
       var opp = opponentTeam(next.id);
@@ -2058,7 +2076,7 @@
       '<div class="rank-badge">' + rank + '<span>RANK</span></div>' +
       '</div></div>' +
 
-      nextHTML + contHTML() + cupHTML() + deckHTML +
+      nextHTML + (next ? rivalCardHTML(opp) : '') + contHTML() + cupHTML() + deckHTML +
       '<div class="card">' +
       '<div class="card-head"><b>' + divName(view) + ' 리그 순위</b>' + divTabs + '</div>' +
       ((function () { for (var q = 0; q < vrows.length; q++) { if (vrows[q].p > 0) { return ''; } } return '<div class="tiny muted tbl-note">0R — 직전 시즌 최종 순위 기준 (승격·강등 팀은 맨 아래)</div>'; })()) +
@@ -2066,9 +2084,11 @@
       '<div class="zlegend">' + legendInner + '</div>' +
       '<div class="tiny muted" style="margin-top:3px">' + (view === S.division ? '우리 리그' : '관전용 · ' + divName(view) + ' 다른 리그') + ' · ' + totalTeams + '팀 · ' + roundInfo().total + '라운드 · ' + roundLabel() + '</div>' +
       '</div>' +
+      raceCardHTML() +
       lastHTML +
       '<div class="card">' +
       '<div class="card-head"><b>시즌 기록</b><span class="meta">시즌 ' + S.season + ' · ' + divName(S.division) + ' 리그</span></div>' +
+      (raceBadgeHTML() ? '<div class="row" style="gap:4px;margin-bottom:5px">' + raceBadgeHTML() + '</div>' : '') +
       '<div class="kpis">' +
       '<div class="kpi"><b>' + tableRow('me').p + '</b><span>경기</span></div>' +
       '<div class="kpi"><b class="lime">' + tableRow('me').w + '</b><span>승</span></div>' +
@@ -2169,7 +2189,12 @@
       '</div>' +
       '<div class="tiny" style="color:rgba(233,244,221,.6)">리그와 별개로 치르는 특별 경기. 실시간 모멘텀 카드가 그대로 적용됩니다.</div>' +
       '<button class="btn dark wide" style="margin-top:7px" data-act="smatchticket" ' + (S.money < 800 ? 'disabled' : '') + '>이용권 충전 · ' + fmt(800) + '</button>' +
-      '</div>' + smatchStatsHTML() + towerHTML() + cards + pvpSectionHTML() +
+      '</div>' +
+      /* v44 (UX) — S매치 탭을 테마 · 타워 · 연습 · PvP 로 명확히 나눈 구분 헤더 */
+      smatchStatsHTML() +
+      smatchGroupHead('tower', '챌린지 타워', 'CHALLENGE TOWER', '10층 · 층마다 다른 룰') + towerHTML() +
+      smatchGroupHead('practice', 'S1~S3 연습 경기', 'PRACTICE', '전력대별 3단계 · 승리 시 기본 ' + fmt(smatchWinBase())) +
+      cards + smatchGroupHead('pvp', '유저 대전 · 비동기 PvP', 'ASYNC PVP', '구단 코드로 친구와 1:1') + pvpSectionHTML() +
       '<div class="card tight"><div class="card-head"><b>S매치 안내</b></div>' +
       '<div class="tiny muted">· 이용권은 시즌마다 3장 지급됩니다.<br>· 하프타임에 선수 교체가 가능합니다.<br>· 3연승부터 보상이 25% 늘어납니다.</div></div>';
 
@@ -2515,7 +2540,8 @@
   function doYouthPromote(id) {
     var y = ensureYouth(), p = youthById(id || youthSel.id);
     if (!p) { return; }
-    if (squadFull()) { toast(SQUAD_FULL_MSG); return; }
+    /* v44 — 정원 18/18 이면 바로 방출 대상을 고르는 화면으로 (승격까지 한 번에) */
+    if (squadFull()) { openSquadFullSheet({ kind: 'youth', id: p.id }); return; }
     p.youth = false;
     /* v23 — 유소년 출신 표식을 남긴다. 1군에서도 경기 EXP ×2.2를 계속 받는다. */
     p.originYouth = true;
@@ -2583,16 +2609,16 @@
     toast(p.name + (on ? ' 2군 출전 등록 — 리그 라운드마다 함께 뛰어요.' : ' 2군 대기로 돌렸습니다.'));
   }
 
-  /* 상대 2군 — 같은 리그 구단의 전력에서 12를뺐은 수준. 라운드마다 다른 구단 */
+  /* 상대 2군 — v44부터는 U-18 아카데미 리그의 다음 상대와 붙는다(순위표·득점 순위가 한 리그로 묶임) */
   function reserveOpponent() {
-    var pool = divTeams(S.division), i, t, idx;
-    if (!pool.length) { pool = DS.TEAMS.slice(0, 4); }
-    idx = (S.round + ensureReserve().played) % pool.length;
-    t = pool[idx] || pool[0];
-    return {
-      id: t.id, name: t.name, short: t.short || t.name,
-      strength: Math.max(38, Math.round((t.strength || 60) - 12))
-    };
+    var L = reserveLeague(), r = ensureReserve(), others = [], i;
+    for (i = 0; i < L.teams.length; i++) { if (!L.teams[i].me) { others.push(L.teams[i]); } }
+    if (!others.length) {
+      var pool = divTeams(S.division), t0 = pool[0];
+      return { id: t0 ? t0.id : 'ac', name: t0 ? t0.name : '아카데미', short: t0 ? t0.short : 'AC', strength: 50 };
+    }
+    var t = others[(S.round + r.played) % others.length];
+    return { id: t.id, name: t.name, short: t.short, strength: t.strength };
   }
 
   function playReserveRound() {
@@ -2614,6 +2640,17 @@
     r.last = entry;
     r.log.unshift(entry);
     if (r.log.length > 8) { r.log.pop(); }
+    /* v44 — U-18 순위표·득점 순위 반영 */
+    var L = reserveLeague(), meRow = reserveRowOf(L, 'me'), i;
+    if (meRow) {
+      meRow.p++; meRow.gf += entry.gf; meRow.ga += entry.ga;
+      if (entry.gf > entry.ga) { meRow.w++; meRow.pts += 3; }
+      else if (entry.gf < entry.ga) { meRow.l++; }
+      else { meRow.d++; meRow.pts++; }
+    }
+    for (i = 0; i < entry.rows.length; i++) { addReserveScorer(L, entry.rows[i]); }
+    simAcademyRound(L);
+    entry.spot = reserveSpotText();
     return entry;
   }
 
@@ -2656,12 +2693,28 @@
       shown++;
       log += '<span class="rlg">S' + L.season + ' ' + L.round + 'R · ' + esc(L.oppName) + ' <b>' + L.gf + ':' + L.ga + '</b></span>';
     }
+    /* v44 — 지난 U-18 경기의 유망주 활약 하이라이트(최고 평점) */
+    var hl = '';
+    if (last && last.rows && last.rows.length) {
+      var top = null;
+      for (i = 0; i < last.rows.length; i++) {
+        var rr = last.rows[i];
+        if (!rr || !rr.name) { continue; }
+        if (!top || (rr.rating || 0) > (top.rating || 0)) { top = rr; }
+      }
+      if (top) {
+        hl = '<div class="rl-hl">⭐ ' + esc(shortName(top.name)) + ' 평점 ' + (top.rating || 0).toFixed(1) +
+          (top.goals ? ' · ' + top.goals + '골' : '') + (top.assists ? ' · ' + top.assists + '도움' : '') +
+          (top.levels ? ' · Lv.+' + top.levels : '') + ' — 이번 라운드 최고 활약</div>';
+      }
+    }
     return '<div class="card">' +
-      '<div class="card-head"><b>2군 리그</b><span class="meta">리그 라운드마다 1경기 · 출전 ' + r.ids.length + '명</span></div>' +
+      '<div class="card-head"><b>U-18 2군 리그</b><span class="meta">리그 라운드마다 1경기 · 출전 ' + r.ids.length + '명</span></div>' +
       '<div class="rvp-wrap">' + chips + '</div>' +
-      (last ? '<div class="rl-head"><span>최근 2군 경기</span><b>vs ' + esc(last.oppName) + '</b>' +
+      (last ? '<div class="rl-head"><span>최근 U-18 경기</span><b>vs ' + esc(last.oppName) + '</b>' +
         '<span class="rl-sc">' + last.gf + ' : ' + last.ga + '</span>' +
         '<em>' + last.round + 'R</em></div>' : '') +
+      hl +
       '<div class="rl-rows">' + rows + '</div>' +
       (log ? '<div class="rl-log">' + log + '</div>' : '') +
       '</div>';
@@ -3019,7 +3072,8 @@
     var t = ensureMarket(), i, L = null;
     for (i = 0; i < t.listings.length; i++) { if (t.listings[i].id === id) { L = t.listings[i]; } }
     if (!L) { toast('이미 마감된 매물입니다.'); return; }
-    if (squadFull()) { toast('선수단이 가득 찼습니다. 한 명을 내놓은 뒤 영입하세요.'); return; }
+    /* v44 — 거절 토스트만 띄우지 않고, 바로 방출할 선수를 고르는 화면을 열어 영입까지 잇는다 */
+    if (squadFull()) { openSquadFullSheet({ kind: 'sign', id: id }); return; }
     if (S.money < L.fee) { toast('이적료가 부족합니다 (' + fmt(L.fee) + ')'); return; }
     var p = listingPlayer(L);
     S.money -= L.fee;
@@ -3053,7 +3107,7 @@
       L.negotiated = 1;
       toast('협상 성공! 이적료가 ' + fmt(L.fee) + ' 로 내려갔습니다.');
     } else {
-      toast('상대 구단이 거절했습니다. 이적료는 그대로입니다 (재시도 ' + (2 - tries) + '회)');
+      toast('상대 구단이 거절했습니다. 이적료는 그대로입니다 · 남은 협상 ' + (3 - L.negoTries) + '회');
     }
     save();
     renderShop();
@@ -3132,7 +3186,7 @@
         '<div class="fee"><b>' + fmt(L.fee) + '</b><span>주급 ' + fmt(L.wage) + '</span></div>' +
         '<div class="row mkt-btns">' +
         '<button class="btn primary sm" data-act="sign" data-id="' + L.id + '" ' + (S.money < L.fee ? 'disabled' : '') + '>영입</button>' +
-        '<button class="btn ghost sm" data-act="nego" data-id="' + L.id + '" ' + (L.negotiated || (L.negoTries || 0) >= 3 ? 'disabled' : '') + '>' + (L.negotiated ? '협상됨' : '협상 ' + (3 - (L.negoTries || 0)) + '회') + '</button>' +
+        '<button class="btn ghost sm" data-act="nego" data-id="' + L.id + '" ' + (L.negotiated || (L.negoTries || 0) >= 3 ? 'disabled' : '') + '>' + (L.negotiated ? '협상 완료' : ((L.negoTries || 0) >= 3 ? '협상 소진' : '협상 ' + (3 - (L.negoTries || 0)) + '회')) + '</button>' +
         '</div></div></div>';
     }
     if (!cards) { cards = '<div class="mkt-empty">이번 라운드 매물이 모두 마감됐습니다. 다음 라운드에 새 매물이 올라옵니다.</div>'; }
@@ -3173,10 +3227,10 @@
       '<div class="row between" style="margin-top:6px"><span class="tiny" style="color:rgba(233,244,221,.55)">선수단 ' + S.squad.length + '/' + MAX_SQUAD + '</span>' +
       '<button class="btn ghost sm" data-act="mktrefresh" ' + (S.money < MKT_REROLL ? 'disabled' : '') + '>지금 갱신 · ' + fmt(MKT_REROLL) + '</button></div>' +
       '</div>' +
-      '<div class="card"><div class="card-head"><b>영입 가능 매물</b><span class="meta">이번 라운드 ' + t.listings.length + '/' + MKT_SIZE + '명</span></div>' +
+      '<div class="card mkt-card"><div class="card-head"><b>영입 가능 매물</b><span class="meta">이번 라운드 ' + t.listings.length + '/' + MKT_SIZE + '명</span></div>' +
       '<div class="mkt-grid">' + cards + '</div></div>' +
-      '<div class="card"><div class="card-head"><b>내 매물</b><span class="meta">라운드 종료마다 55% 확률 매각</span></div>' + mine + '</div>' +
-      '<div class="card"><div class="card-head"><b>선수 방출 · 내놓기</b><span class="meta">이적료 = OVR·나이·등급</span></div>' +
+      '<div class="card mkt-mine"><div class="card-head"><b>내 매물</b><span class="meta">라운드 종료마다 55% 확률 매각</span></div>' + mine + '</div>' +
+      '<div class="card mkt-sell"><div class="card-head"><b>선수 방출 · 내놓기</b><span class="meta">이적료 = OVR·나이·등급</span></div>' +
       '<div class="sl-list">' + sellRows + '</div></div>' +
       '<div class="card tight"><div class="card-head"><b>아이템</b></div>' +
       '<div class="row between" style="margin-bottom:5px"><span class="tiny muted">컨디션 드링크 · 컨디션 +20</span><button class="btn sm" data-act="item" data-k="drink" ' + (S.money < 600 ? 'disabled' : '') + '>600</button></div>' +
@@ -3546,10 +3600,12 @@
       p = list[i]; L = DS.lockOf(p.lock);
       html += '<div class="rs-row pclick" data-act="player" data-id="' + p.id + '" role="button" tabindex="0">' +
         '<span class="rs-ph"><img src="' + DS.Art.headSrc(p) + '" alt=""></span>' +
+        /* v44 (B3) — 1열·2행: 이름이 말제임으로 사라지지 않게 이름은 첫 행, 잠재·성향은 둘째 행 */
+        '<span class="rs-body">' +
         '<span class="rs-nm">' + tierDot(p) + ' ' + esc(shortName(p.name)) + '<em>' + p.pos + ' · Lv.' + (p.level || 0) + '</em></span>' +
-        '<span class="rs-ov">' + DS.ratingOf(p) + '</span>' +
-        '<span class="rs-pot">잠재 ' + DS.potOf(p) + (DS.atPotCap(p) ? ' <b class="rs-cap">MAX</b>' : '') + '</span>' +
-        '<span class="rs-lk" style="color:' + L.color + '">' + L.name + '</span></div>';
+        '<span class="rs-sub"><span class="rs-pot">잠재 ' + DS.potOf(p) + (DS.atPotCap(p) ? ' <b class="rs-cap">MAX</b>' : '') + '</span>' +
+        '<span class="rs-lk" style="color:' + L.color + '">' + L.name + '</span></span></span>' +
+        '<span class="rs-ov">' + DS.ratingOf(p) + '</span></div>';
     }
     return '<div class="card"><div class="card-head"><b>1군 선수단 ' + list.length + '명</b><span class="meta">눌러서 상세 · 잠재 · 성향</span></div>' +
       '<div class="rs-grid">' + html + '</div></div>';
@@ -4290,8 +4346,9 @@
         (r.v42.formXp ? '<div class="rline"><span>포메이션 숙련도</span><b style="margin-left:auto">' + S.formation + ' +' + r.v42.formXp + 'xp</b></div>' : '') +
         (r.v42.items && (r.v42.items.book || r.v42.items.shard) ? '<div class="rline"><span>연구 재료</span><b style="margin-left:auto">' +
           (r.v42.items.book ? '📘 +' + r.v42.items.book + ' ' : '') + (r.v42.items.shard ? '🧩 +' + r.v42.items.shard : '') + '</b></div>' : '') +
-        (r.v42.income && (r.v42.income.mday || r.v42.income.sponsor) ? '<div class="rline"><span>매치데이 · 스폰서</span><b style="margin-left:auto">' +
-          (r.v42.income.mday ? '관중 ' + fmt(r.v42.income.mday) + ' ' : '') + (r.v42.income.sponsor ? '· 후원 ' + fmt(r.v42.income.sponsor) : '') + '</b></div>' : '') +
+        (r.v42.income && (r.v42.income.mday || r.v42.income.sponsor) ?
+          (r.v42.income.mday ? '<div class="rline"><span>매치데이 수익</span><b style="margin-left:auto">' + fmt(r.v42.income.mday) + '</b></div>' : '') +
+          (r.v42.income.sponsor ? '<div class="rline"><span>스폰서 수당</span><b style="margin-left:auto">' + fmt(r.v42.income.sponsor) + '</b></div>' : '') : '') +
         (r.v42.mentor ? '<div class="rline"><span>멘토링 완료</span><b style="margin-left:auto">' + esc(r.v42.mentor.pupil) + ' · ' + esc(r.v42.mentor.msg) + '</b></div>' : '') +
         (r.v42.audition ? '<div class="rline"><span>유소년 오디션</span><b style="margin-left:auto">클럽 &gt; 유소년에서 1명 지명</b></div>' : '') +
         '</div>' : '') +
@@ -4311,8 +4368,16 @@
       '<div class="band">CAUTIONS</div><div class="card tight" style="margin:0 0 8px">' + caut + '</div>' +
       '<div class="band">PLAYER RATING</div><div class="card tight" style="margin:0 0 8px">' + pts + '</div>' +
       expHTML(r) +
+      (r.v44 && r.v44.rival ? '<div class="band">🔥 숙적전 <span>' + esc(r.v44.rival.name) + ' · ' + (r.v44.rival.result === 'W' ? '승리' : (r.v44.rival.result === 'D' ? '무승부' : '패배')) + '</span></div>' +
+        '<div class="card tight" style="margin:0 0 8px">' +
+        '<div class="rline"><span>맞대결 전적</span><b style="margin-left:auto">' + esc(r.v44.rival.record) + '</b></div>' +
+        (r.v44.rival.bonus ? '<div class="rline"><span>숙적전 승리 보상</span><b style="margin-left:auto">명성 +' + r.v44.rival.bonus.rep + ' · 팬 +' + r.v44.rival.bonus.fans + ' · 사기 +' + r.v44.rival.bonus.morale + ' · 📘 +' + r.v44.rival.bonus.book + '</b></div>' : '') +
+        '</div>' : '') +
+      (r.v44 && r.v44.mission ? '<div class="card tight" style="margin:0 0 8px"><div class="rline"><span>🎯 경기 미션 · ' + esc(r.v44.mission.label) + '</span><b style="margin-left:auto">' +
+        (r.v44.mission.done ? '달성 · 모멘텀 +25 · ' + (r.v44.mission.granted && r.v44.mission.granted.mp ? 'MP +' + r.v44.mission.granted.mp : (r.v44.mission.granted && r.v44.mission.granted.book ? '📘 +1' : '🧩 +1')) : '미달 ' + r.v44.mission.value + '/' + r.v44.mission.target) + '</b></div></div>' : '') +
       (r.reserve ? '<div class="band">2군 리그 <span>vs ' + esc(r.reserve.oppName) + ' ' + r.reserve.gf + ':' + r.reserve.ga + '</span></div>' +
         '<div class="card tight" style="margin:0 0 8px">' +
+        (r.reserve.spot ? '<div class="rline"><span>U-18 순위</span><b style="margin-left:auto">' + esc(r.reserve.spot) + '</b></div>' : '') +
         r.reserve.rows.map(function (x) {
           return '<div class="rl-row' + (x.levels ? ' up' : '') + '"><span class="rl-nm">' + esc(shortName(x.name)) + '<em>' + x.pos + '</em></span>' +
             '<span class="rl-rt">' + x.rating.toFixed(1) + '</span>' +
@@ -4666,6 +4731,7 @@
     var o = oppFor(kind, opt);
     if (!o) { return null; }
     o.key = key;
+    o.isRival = rivalIs(o.team) && kind === 'league';
     o.squad = buildAwaySquad(o.team, o.formation);
     /* v39c — 경기 powerGap의 원정 기준값 = 실제 평균 OVR(≈ 표시 strength) */
     o.power = Math.round(squadRawAvg(o.squad) * 10) / 10;
@@ -4732,6 +4798,8 @@
     var oppTeam = prep.team;
     var awayFormation = prep.formation;
     var oppMgr = prep.mgr;
+    /* v44 — 숙적전 여부는 경기 cfg 를 만드는 이 시점에 확정한다(상대 캐시 재사용 시에도 정확) */
+    prep.isRival = rivalIs(oppTeam) && kind === 'league';
 
     return {
       homeName: S.club.name,
@@ -4773,6 +4841,13 @@
       awayPower: (typeof prep.power === 'number' && isFinite(prep.power)) ? prep.power : Math.round(squadRawAvg(prep.squad) * 10) / 10,
       /* v42 — 각성·패시브(선수별) · 감독 스킬 · 포메이션 숙련도 · 챌린지 타워 룰 · 클럽하우스 보정 */
       v42: v42MatchPayload(kind, prep),
+      /* v44 — 경기 미션 · 숙적전 · 초반 모멘텀 */
+      v44: {
+        baseMomentum: v44BaseMomentum(),
+        mission: kind !== 'pvp' && !(global.__V44_NOMISSION),
+        rival: !!(prep && prep.isRival),
+        rivalName: (prep && prep.isRival) ? prep.team.name : ''
+      },
       onHalftime: function () {
         /* v28 — 하프타임엔 먼저 수석코치 교체 추천서를 띄우고, 교체 횟수가 없으면 기존 교체창으로 */
         var adv = DS.Match && DS.Match.adviceState ? DS.Match.adviceState() : null;
@@ -4921,6 +4996,8 @@
     /* v42 — 명성·감독 포인트·재료·숙련도·타워·멘토링·오디션·대륙 보상 */
     var v42Out = v42After(kind, gf, ga, win, draw, meta);
     if (v42Out) { v42Out.income = v42in; }
+    /* v44 — 미션 보상 · 숙적전 전적/보상 */
+    var v44Out = v44After(kind, gf, ga, win, draw, meta, res);
     var stadiums = ['도트 파크', '에메랄드 아레나', '한강 경기장', '벽산 스타디움'];
     /* v21 — 경기 EXP: 출전(선발·교체)한 모든 선수에게 평점·득점·도움으로 EXP를 주고
        임계치를 넘으면 자동 레벨업 + 능력치 성장. 결과서에 그대로 보인다. */
@@ -4933,7 +5010,7 @@
             (kind === 'tower' ? ('타워 ' + (meta.floor || '') + '층') :
               (kind === 'smatch' ? 'S매치' : (kind === 'pvp' ? '유저 대전' : '챌린지'))))),
       /* v25c (L2) — 라운드 라벨과 겹쳐 '유저 대전 · 유저 대전'으로 두 번 찍히지 않게 */
-      competition: kind === 'league' ? '도트 리그' : (kind === 'cup' ? 'FA컵' :
+      competition: kind === 'league' ? divName(S.division) + ' 리그' : (kind === 'cup' ? 'FA컵' :
         (kind === 'cont' ? '대륙 챔피언스' : (kind === 'tower' ? '챌린지 타워' :
           (kind === 'smatch' ? 'S매치 스페셜' : (kind === 'pvp' ? '비동기 PvP' : '챌린지 매치'))))),
       /* v25 — 고정된 2045년 날짜 대신 지금 시즌·라운드로 표기하고, 원정 경기는 상대 구장을 쓴다 */
@@ -4989,6 +5066,7 @@
       cont: contOut || null,
       tower: (v42Out && v42Out.tower) || null,
       v42: v42Out || null,
+      v44: v44Out || null,
       sm: smOut || null,
       kind: kind,
       venueHome: venueHome !== false
@@ -5180,6 +5258,8 @@
     S.seasonReview.board = (S.boardGoals || []).map(function (g) {
       return { k: g.k, label: g.label, target: g.target, value: boardValue(g), done: boardDone(g), reward: g.reward };
     });
+    /* v44 — 시즌 말 U-18 MVP 를 뽑아 두면 승격식 버튼이 열린다 */
+    youthCeremonyReady();
     return S.seasonReview;
   }
 
@@ -5319,6 +5399,12 @@
     S.stats = { season: S.season, by: {} };
     S.boardGoals = boardPool(S.division, teamPower());
     S.boardSeason = S.season;
+    /* v44 — 새 시즌 숙적 재지정 · U-18 리그 개막 · 승격식 초기화 */
+    var v44s = ensureV44();
+    v44s.rival = pickRival();
+    v44s.reserve = initReserveLeague();
+    v44s.ceremony = null;
+    v44s.race = { top: null };
     if (S.events) { S.events.pending = null; S.events.lastRound = -1; }
     /* v39 — 새 시즌 유소년 아카데미 3명 보충을 명시적으로 보장한다.
        (유저 제보: 유망주를 1군에 올린 뒤 다음 시즌에도 3명이 안 보임)
@@ -5542,6 +5628,7 @@
       '<div class="mom-hint" id="m-mom-hint">모멘텀을 모으면 카드가 열립니다</div>' +
       '<div class="mom-buffs" id="m-buffs"></div>' +
       '</div>' +
+      '<div class="m-mission" id="m-mission" style="display:none"></div>' +
       '<div class="hand v7" id="m-hand"></div>' +
       '<div class="m-live" id="m-live">' +
       '<div class="lv-row"><span class="lv-lbl">점유</span><span class="lv-bar"><i id="m-poss"></i></span><b id="m-poss-v">50%</b></div>' +
@@ -5618,6 +5705,24 @@
         }
         strip.className = 'tac-strip on';
       }
+    }
+    /* v44 — 경기 미션 진행도 */
+    var mbox = document.getElementById('m-mission');
+    if (mbox) {
+      if (st.mission) {
+        var ms = st.mission;
+        var pct2 = Math.min(100, Math.round(ms.value / Math.max(1, ms.target) * 100));
+        var sig = ms.key + '|' + ms.value + '|' + (ms.done ? 1 : 0) + '|' + (ms.failed ? 1 : 0);
+        if (mbox.getAttribute('data-sig') !== sig) {
+          mbox.setAttribute('data-sig', sig);
+          mbox.className = 'm-mission' + (ms.done ? ' done' : '');
+          mbox.innerHTML = '<div class="mm-top"><b>🎯 ' + esc(ms.label) + '</b><span>' +
+            (ms.done ? '달성 · 모멘텀 +25' : (ms.failed ? '실패' : ms.value + ' / ' + ms.target)) + '</span></div>' +
+            '<div class="mm-bar"><i style="width:' + (ms.done ? 100 : pct2) + '%"></i></div>' +
+            '<div class="mm-hint">' + (ms.done ? '경기 후 교본·전술 조각 지급' : esc(ms.hint)) + '</div>';
+        }
+        mbox.style.display = '';
+      } else { mbox.style.display = 'none'; }
     }
     /* v29 ③ — 전술 상성 피드백 칩: 적중 순간 4초간 피치 위에 떠 있다 */
     var mchip = document.getElementById('m-matchup');
@@ -5918,8 +6023,10 @@
       '<div><div class="sub-title">IN · 벤치</div><div class="sub-list">' + inHTML + '</div></div></div>' +
       '<div class="sub-btns"><button class="btn ghost" data-act="subclose">' + (halftime ? '그대로 후반' : '닫기') + '</button>' +
       '<button class="btn primary" data-act="subconfirm" ' + (!subState.inId || !subState.outId ? 'disabled' : '') + '>투입</button></div>' +
-      (halftime ? '<button class="btn ghost wide" style="margin-top:5px" data-act="advopen">📋 수석코치 교체 추천서 보기</button>' : '') +
-      (halftime ? '<button class="btn dark wide" style="margin-top:5px" data-act="halftime2">후반 시작</button>' : '') +
+      /* v44 — 하프타임 두 버튼을 한 줄로 묶어 390px 화면에서도 잘리지 않게 */
+      (halftime ? '<div class="row sub-halfbtns" style="gap:5px;margin-top:5px">' +
+        '<button class="btn ghost grow" data-act="advopen">📋 수석코치 추천서</button>' +
+        '<button class="btn dark grow" data-act="halftime2">후반 시작</button></div>' : '') +
       '</div>';
     ov.classList.add('on');
   }
@@ -5939,6 +6046,7 @@
     formRank: 2,        /* 팀 하위 2명 — 팀 평균보다 낮으면 부진으로 함께 본다 */
     aptGap: 2,          /* 슬롯 적성이 자기 최고 적성보다 2 이상 낮으면 전술 부적응 */
     stam: 62,           /* 체력 62% 이하 → 고갈 위험 (하프타임 +11 회복 뒤 값) */
+    stamProj: 55,       /* v44 (B8) — 전반 소모 속도로 경기 종료 체력을 예상해 55% 이하면 위험군 */
     dropForm: 2,        /* 부진 교체는 OVR -2까지 (더 약한 선수로 바꿔 팀을 약화시키지 않는다) */
     dropUrgent: 5,      /* 체력·경고처럼 어쩔 수 없는 교체는 OVR -5까지 */
     maxRows: 3
@@ -5951,8 +6059,17 @@
     return { mark: f.m, cls: f.c, score: f.m === '◎' ? 40 : (f.m === '○' ? 30 : (f.m === '△' ? 15 : 0)), label: f.l };
   }
 
+  /* v44 (B8) — 전반 실측 소모 속도로 경기 종료 시점 체력을 예상한다.
+     하프타임 76~78%는 지금 당장은 멀쩡해 보여도, 같은 속도라면 후반에 55% 아래로 떨어진다. */
+  function projStam(p, min) {
+    var m = Math.max(1, Math.min(90, min || 45));
+    if (typeof p.stam !== 'number') { return 100; }
+    var rate = Math.max(0, (100 - p.stam) / m);
+    return Math.max(0, Math.round(p.stam - rate * (90 - m)));
+  }
+
   /* 추천 1건에 붙일 '왜' — 부진·체력·경고를 한 사람에 여러 개 붙일 수 있다 */
-  function advTagsOf(p, lowCut) {
+  function advTagsOf(p, lowCut, minute) {
     var tags = [], score = 0, flags = { form: false, slot: false, stam: false, card: false };
     var formLow = (p.rating <= ADV.formAbs) ||
       (p.rating <= lowCut + 0.001 && p.rating <= ADV.formSoft);
@@ -5962,10 +6079,19 @@
     else if (slotBad) { tags.push('📉 전술 부적응'); }
     if (formLow) { score += (6.4 - p.rating) * 12; }
     if (slotBad) { score += 3.5; }
-    if (p.stam <= ADV.stam) { tags.push('😮‍💨 체력 고갈 위험'); score += (ADV.stam + 4 - p.stam) * 0.55; flags.stam = true; }
+    var proj = projStam(p, minute);
+    p.proj = proj;
+    if (p.stam <= ADV.stam) {
+      tags.push('😮‍💨 체력 고갈 위험'); score += (ADV.stam + 4 - p.stam) * 0.55; flags.stam = true;
+    } else if (proj <= ADV.stamProj) {
+      /* v44 — 지금은 괜찮아 보여도 후반에 55% 아래로 떨어지는 구간(하프타임 76~78%) */
+      tags.push('😮‍💨 후반 체력 위험 · 예상 ' + proj + '%');
+      score += (ADV.stamProj + 6 - proj) * 0.45;
+      flags.stam = true;
+    }
     if (p.yellows >= 1) { tags.push('🟨 경고 누적 · 퇴장 주의'); score += 6.5; flags.card = true; }
     flags.form = formLow; flags.slot = slotBad;
-    return { tags: tags, score: score, flags: flags };
+    return { tags: tags, score: score, flags: flags, proj: proj };
   }
 
   /* 벤치 후보 1:1 매칭 — 미출전 · 같은/비슷한 자리 · OVR · 적성 순.
@@ -5995,7 +6121,7 @@
     }
     for (i = 0; i < on.length; i++) {
       p = on[i];
-      t = advTagsOf(p, lowCut);
+      t = advTagsOf(p, lowCut, st.minute);
       if (!t.tags.length) { continue; }
       cands.push({ p: p, tags: t.tags, score: t.score, flags: t.flags });
     }
@@ -6028,7 +6154,8 @@
     return '<div class="adv-row" data-out="' + o.id + '" data-in="' + b.id + '">' +
       '<div class="adv-who adv-out">' +
         '<div class="adv-l1">' + posBadge(o.pos) + '<span class="adv-name">' + esc(o.name) + '</span>' +
-          '<span class="adv-lmeta"><span class="adv-st' + (o.stam <= 40 ? ' hot' : '') + '">체력 ' + o.stam + '%</span>' +
+          '<span class="adv-lmeta"><span class="adv-st' + (o.stam <= 40 ? ' hot' : '') + '">체력 ' + o.stam + '%' +
+          (o.proj != null && o.proj < o.stam ? ' → ' + o.proj + '%' : '') + '</span>' +
           '<span class="adv-rt">평점 ' + o.rating.toFixed(1) + '</span></span></div>' +
         '<div class="adv-l2">' + advTagHTML(r.tags) + '</div>' +
       '</div>' +
@@ -6210,6 +6337,428 @@
     if (clubSub !== v.sub) { clubSub = v.sub; }
     return v;
   }
+
+  /* ══════════════════════════════════════════════════════════════
+     v44 — 숙적 구단 · U-18 아카데미 리그 · 개인상 레이스 · 미션 보상
+     모두 '옛 세이브에 필드가 없으면 기본값' 으로 보정한다(진행 보존).
+     ══════════════════════════════════════════════════════════════ */
+  function defaultV44() {
+    return {
+      season: 0,
+      rival: null,                                   /* {id,name,short,strength,emblem,kit,season} */
+      rivalHist: { w: 0, d: 0, l: 0, gf: 0, ga: 0 },  /* 역대 맞대결 */
+      rivalLog: [],
+      reserve: null,                                 /* U-18 리그 {season, teams, scorers, mvp, mo} */
+      ceremony: null,                                /* 유소년 MVP 승격식 {season, mvpId, done} */
+      mission: { done: 0, last: null },
+      race: { top: null }
+    };
+  }
+  function ensureV44(d) {
+    d = d || S;
+    if (!d) { return null; }
+    if (!d.v44 || typeof d.v44 !== 'object') { d.v44 = defaultV44(); }
+    var w = d.v44;
+    if (typeof w.season !== 'number') { w.season = 0; }
+    if (w.rival && typeof w.rival !== 'object') { w.rival = null; }
+    if (!w.rivalHist || typeof w.rivalHist !== 'object') { w.rivalHist = { w: 0, d: 0, l: 0, gf: 0, ga: 0 }; }
+    var hk = ['w', 'd', 'l', 'gf', 'ga'];
+    for (var i = 0; i < hk.length; i++) {
+      if (typeof w.rivalHist[hk[i]] !== 'number') { w.rivalHist[hk[i]] = 0; }
+    }
+    if (!Array.isArray(w.rivalLog)) { w.rivalLog = []; }
+    if (w.reserve && typeof w.reserve !== 'object') { w.reserve = null; }
+    if (w.reserve && !Array.isArray(w.reserve.teams)) { w.reserve = null; }
+    if (w.ceremony && typeof w.ceremony !== 'object') { w.ceremony = null; }
+    if (!w.mission || typeof w.mission !== 'object') { w.mission = { done: 0, last: null }; }
+    if (typeof w.mission.done !== 'number') { w.mission.done = 0; }
+    if (!w.race || typeof w.race !== 'object') { w.race = { top: null }; }
+    return w;
+  }
+
+  /* ── 숙적(라이벌) — 같은 리그에서 전력이 비슷한 팀을 시즌마다 한 팀 지정 ── */
+  function ensureV44Season() {
+    if (!S) { return; }
+    var w = ensureV44();
+    if (!w.rival || !w.rival.id || w.rival.season !== S.season) { w.rival = pickRival(); }
+    if (!w.reserve || w.reserve.season !== S.season) { w.reserve = initReserveLeague(); }
+    if (w.ceremony && w.ceremony.season !== S.season) { w.ceremony = null; }
+  }
+
+  function pickRival() {
+    var pool = divTeams(S.division), myPow = teamPower(), best = null, i, t, dd;
+    for (i = 0; i < pool.length; i++) {
+      t = pool[i];
+      if (!t || t.id === 'me') { continue; }
+      /* 전력 차가 작을수록, 그리고 시즌마다 다른 팀이 되도록 해시 지터를 섞는다 */
+      dd = Math.abs((t.strength || 60) - myPow) + (h32('rv' + S.season + '|' + t.id) % 11) * 0.55;
+      if (!best || dd < best.d) { best = { t: t, d: dd }; }
+    }
+    if (!best) { return null; }
+    return {
+      id: best.t.id, name: best.t.name, short: best.t.short,
+      strength: best.t.strength, emblem: best.t.emblem, kit: best.t.kit, season: S.season
+    };
+  }
+  function rivalNow() { return (S && S.v44) ? S.v44.rival : null; }
+  function rivalIs(team) {
+    var rv = rivalNow();
+    return !!(rv && team && rv.id === team.id);
+  }
+  function rivalRecordText() {
+    var h = ensureV44().rivalHist;
+    if (!h.w && !h.d && !h.l) { return '첫 맞대결'; }
+    return h.w + '승 ' + h.d + '무 ' + h.l + '패';
+  }
+  function rivalTaunt(rv) {
+    var lines = [
+      rv.short + ' 감독: "이번 시즌은 우리가 위입니다. 그 구단은 아직 준비가 덜 됐어요."',
+      rv.short + ' 캡틴: "작년에 진 걸 아직도 기억합니다. 오늘 갚겠습니다."',
+      rv.short + ' 서포터즈: "오늘은 반드시 이깁니다 — 우리가 진짜 라이벌이죠."',
+      rv.short + ' 감독: "우리 2군도 그 구단 1군을 이길 겁니다."'
+    ];
+    return lines[h32('taunt' + S.season + rv.id) % lines.length];
+  }
+  /* ── 경기 후 v44 보상: 미션 재료 지급 · 숙적전 전적/보상 ── */
+  function v44After(kind, gf, ga, win, draw, meta, res) {
+    var out = { mission: null, rival: null };
+    if (res && res.mission) {
+      out.mission = res.mission;
+      if (res.mission.done) {
+        /* 브리프대로 달성 시 훈련 교본/전술 조각 1개 지급.
+           (4시즌 시뮬: 152경기 중 약 50% 달성 → 4시즌 교본 +38 · 조각 +38. 연구 8항목(조각 51)을
+            4시즌에 걸쳐 완성하는 속도가 되고, 교본은 패시브 강화로 소비된다) */
+        var rw = res.mission.reward || {};
+        addItems(rw, '경기 미션 달성 — ' + res.mission.label);
+        S.v44.mission.done = (S.v44.mission.done || 0) + 1;
+        S.v44.mission.last = { season: S.season, round: S.round, label: res.mission.label, min: res.mission.doneMin || 0 };
+        out.mission.granted = rw;
+      }
+    }
+    if (meta && meta.isRival && kind === 'league') {
+      var w = ensureV44(), rv = rivalNow(), h = w.rivalHist;
+      h.gf += gf; h.ga += ga;
+      if (win) { h.w++; } else if (draw) { h.d++; } else { h.l++; }
+      var bonus = null;
+      if (win) {
+        repAdd(3, '숙적전 승리');
+        S.fans += 120;
+        S.morale = clamp(S.morale + 6, 0, 100);
+        addItems({ book: 1 }, '숙적전 승리');
+        bonus = { rep: 3, fans: 120, morale: 6, book: 1 };
+      }
+      var entry = { season: S.season, round: S.round, opp: rv ? rv.name : (meta.team ? meta.team.name : ''), gf: gf, ga: ga, home: meta.venueHome !== false };
+      w.rivalLog.unshift(entry);
+      if (w.rivalLog.length > 6) { w.rivalLog.pop(); }
+      S.log.push('S' + S.season + ' 숙적전 vs ' + (rv ? rv.short : '') + ' ' + gf + ':' + ga + (win ? ' 승리' : (draw ? ' 무승부' : ' 패배')));
+      out.rival = {
+        name: rv ? rv.name : '', short: rv ? rv.short : '', gf: gf, ga: ga,
+        result: win ? 'W' : (draw ? 'D' : 'L'), record: h.w + '승 ' + h.d + '무 ' + h.l + '패', bonus: bonus, hist: { w: h.w, d: h.d, l: h.l }
+      };
+    }
+    return out;
+  }
+
+  function rivalCardHTML(opp) {
+    var rv = rivalNow();
+    if (!rv) { return ''; }
+    var hot = rivalIs(opp);
+    return '<div class="card rival-card' + (hot ? ' hot' : '') + '">' +
+      '<div class="card-head"><b>🔥 숙적 구단</b><span class="meta">RIVAL · S' + rv.season + '부터</span></div>' +
+      '<div class="rvl-head">' +
+      '<canvas data-emblem="' + rv.emblem + '" data-kit="' + rv.kit.shirt + '|' + rv.kit.trim + '" width="26" height="30"></canvas>' +
+      '<div class="rvl-id"><b>' + esc(rv.name) + '</b><span>전력 ' + rv.strength + ' · 역대 ' + rivalRecordText() + '</span></div>' +
+      (hot ? '<span class="chip coral">다음 경기 숙적전</span>' : '') + '</div>' +
+      '<div class="rvl-quote">' + esc(rivalTaunt(rv)) + '</div>' +
+      '<div class="tiny muted">승리하면 명성 +3 · 팬 +120 · 사기 +6 과 숙적전 보상을 받습니다.</div></div>';
+  }
+
+  /* ── U-18 아카데미 리그 ───────────────────────────
+     8개 아카데미(우리 U-18 + 7)가 라운드마다 한 경기씩 치른다.
+     우리 경기는 playReserveRound 의 실제 결과를 쓰고, 나머지는 시드 기반으로 모의한다. */
+  function academySeedTeams() {
+    var pool = divTeams(S.division), out = [], i, t;
+    var sorted = pool.slice().sort(function (a, b) { return (a.strength || 60) - (b.strength || 60); });
+    for (i = 0; i < sorted.length && out.length < 7; i++) {
+      t = sorted[(i * 3 + h32('ac' + S.season) % 2) % sorted.length];
+      if (!t || out.some(function (x) { return x.id === t.id; })) { continue; }
+      out.push(t);
+    }
+    /* 부족하면 앞에서부터 채운다 */
+    for (i = 0; i < sorted.length && out.length < 7; i++) {
+      if (!out.some(function (x) { return x.id === sorted[i].id; })) { out.push(sorted[i]); }
+    }
+    var list = [{ id: 'me', name: S.club.name.split(' ')[0] + ' U-18', short: 'U-18', strength: teamPower() - 8, me: true }];
+    for (i = 0; i < out.length; i++) {
+      list.push({
+        id: 'ac_' + out[i].id, name: out[i].short + ' U-18', short: out[i].short + 'U18',
+        strength: Math.max(38, Math.round((out[i].strength || 60) - 12))
+      });
+    }
+    return list;
+  }
+  function initReserveLeague() {
+    var teams = academySeedTeams(), i, rows = [];
+    for (i = 0; i < teams.length; i++) {
+      rows.push({
+        id: teams[i].id, name: teams[i].name, short: teams[i].short, strength: teams[i].strength,
+        p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0, me: !!teams[i].me
+      });
+    }
+    return { season: S.season, teams: rows, scorers: {}, mo: 0, mvp: null };
+  }
+  function reserveLeague() {
+    var w = ensureV44();
+    if (!w.reserve || w.reserve.season !== S.season) { w.reserve = initReserveLeague(); }
+    return w.reserve;
+  }
+  function reserveRowOf(L, id) {
+    for (var i = 0; i < L.teams.length; i++) { if (L.teams[i].id === id) { return L.teams[i]; } }
+    return null;
+  }
+  function sortAcademy(L) {
+    L.teams.sort(function (a, b) {
+      if (b.pts !== a.pts) { return b.pts - a.pts; }
+      if ((b.gf - b.ga) !== (a.gf - a.ga)) { return (b.gf - b.ga) - (a.gf - a.ga); }
+      return b.gf - a.gf;
+    });
+  }
+  function simAcademyRound(L) {
+    /* 우리 경기는 실제 결과로 이미 반영됐다 — 나머지 6팀을 3경기로 묶는다 */
+    var others = L.teams.filter(function (t) { return !t.me; }), i, a, b, rng, edge, ga, gb;
+    for (i = 0; i + 1 < others.length; i += 2) {
+      a = others[i]; b = others[i + 1];
+      rng = lcg(h32('ac' + L.season + '|' + (L.mo || 0) + '|' + a.id + '|' + b.id));
+      edge = (a.strength - b.strength) / 14;
+      ga = Math.max(0, Math.round(rng() * 2.4 + edge * 0.5));
+      gb = Math.max(0, Math.round(rng() * 2.4 - edge * 0.5));
+      a.p++; b.p++; a.gf += ga; a.ga += gb; b.gf += gb; b.ga += ga;
+      if (ga > gb) { a.w++; b.l++; a.pts += 3; }
+      else if (ga < gb) { b.w++; a.l++; b.pts += 3; }
+      else { a.d++; b.d++; a.pts++; b.pts++; }
+    }
+    L.mo = (L.mo || 0) + 1;
+    sortAcademy(L);
+  }
+  function addReserveScorer(L, row) {
+    if (!row || !row.name) { return; }
+    var key = row.id || row.name;
+    var s = L.scorers[key] || (L.scorers[key] = { id: row.id || '', name: row.name, pos: row.pos || '', g: 0, a: 0, n: 0, rt: 0 });
+    s.g += row.goals || 0;
+    s.a += row.assists || 0;
+    s.n += 1;
+    s.rt += row.rating || 6;
+  }
+  function reserveTopScorers(n) {
+    var L = reserveLeague(), list = [], k, s;
+    for (k in L.scorers) {
+      if (!L.scorers.hasOwnProperty(k)) { continue; }
+      s = L.scorers[k];
+      list.push({ name: s.name, pos: s.pos, g: s.g, a: s.a, n: s.n, avg: s.n ? Math.round(s.rt / s.n * 10) / 10 : 0 });
+    }
+    list.sort(function (a, b) { return (b.g - a.g) || (b.a - a.a) || (b.avg - a.avg); });
+    return list.slice(0, n || 5);
+  }
+  function reserveMVPCand() {
+    var L = reserveLeague(), best = null, k, s, score;
+    for (k in L.scorers) {
+      if (!L.scorers.hasOwnProperty(k)) { continue; }
+      s = L.scorers[k];
+      score = s.g * 3 + s.a * 2 + (s.n ? (s.rt / s.n - 6) * 10 : 0);
+      if (!best || score > best.score) { best = { id: s.id, name: s.name, pos: s.pos, g: s.g, a: s.a, n: s.n, avg: s.n ? Math.round(s.rt / s.n * 10) / 10 : 0, score: score }; }
+    }
+    if (!best || !best.n) { return null; }
+    return best;
+  }
+  function reserveSpotText() {
+    var L = reserveLeague(), row = reserveRowOf(L, 'me'), rank = 0, i;
+    sortAcademy(L);
+    for (i = 0; i < L.teams.length; i++) { if (L.teams[i].me) { rank = i + 1; } }
+    if (!row || !row.p) { return 'U-18 리그 시작 전'; }
+    return 'U-18 ' + rank + '위 · ' + row.p + '경기 ' + row.w + '승 ' + row.d + '무 ' + row.l + '패 (' + row.gf + ':' + row.ga + ', ' + row.pts + '점)';
+  }
+  function academyTableHTML(limit) {
+    var L = reserveLeague(), i, rows = '', row;
+    sortAcademy(L);
+    var n = Math.min(limit || L.teams.length, L.teams.length);
+    for (i = 0; i < n; i++) {
+      row = L.teams[i];
+      rows += '<tr class="' + (row.me ? 'me' : '') + '"><td class="rk">' + (i + 1) + '</td>' +
+        '<td class="tm">' + esc(row.short) + '</td><td>' + row.p + '</td>' +
+        '<td>' + (row.gf - row.ga > 0 ? '+' : '') + (row.gf - row.ga) + '</td><td class="pts">' + row.pts + '</td></tr>';
+    }
+    return '<table class="tbl tiny-tbl"><thead><tr><th>#</th><th style="text-align:left">U-18</th><th>경기</th><th>득실</th><th>승점</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+  function academyPanelHTML() {
+    var L = reserveLeague(), sc = reserveTopScorers(4), i, scR = '', row = reserveRowOf(L, 'me'), rank = 0;
+    sortAcademy(L);
+    for (i = 0; i < L.teams.length; i++) { if (L.teams[i].me) { rank = i + 1; } }
+    for (i = 0; i < sc.length; i++) {
+      scR += '<div class="acs-row"><span class="acs-r">' + (i + 1) + '</span><b>' + esc(shortName(sc[i].name)) + '</b>' +
+        '<em>' + sc[i].pos + '</em><span class="acs-g">' + sc[i].g + '골 ' + sc[i].a + '도움</span></div>';
+    }
+    return '<div class="card"><div class="card-head"><b>U-18 아카데미 리그</b><span class="meta">ACADEMY · ' + (row && row.p ? rank + '위' : '개막 전') + '</span></div>' +
+      academyTableHTML(8) +
+      (scR ? '<div class="acs-head">득점 순위</div>' + scR : '<div class="tiny muted" style="margin-top:4px">2군 출전 등록한 유망주가 리그 라운드마다 U-18 경기를 치릅니다.</div>') +
+      '<div class="tiny muted" style="margin-top:4px">' + esc(reserveSpotText()) + '</div></div>';
+  }
+
+  /* ── 리그 득점왕 · 도움왕 · 베스트11 레이스 ──
+     내 선수는 실제 시즌 기록(S.stats), AI 는 시즌 예상치(aiSeasonCandidates)를
+     진행 라운드 비율로 환산해 '지금까지의 경쟁'으로 보여 준다. */
+  function seasonRace() {
+    var stx = ensureStats(), mine = [], i, p, prog = S.fixtures && S.fixtures.length ? Math.min(1, (S.round || 0) / S.fixtures.length) : 0;
+    for (i = 0; i < S.squad.length; i++) {
+      p = S.squad[i];
+      var rec = stx.by[p.id];
+      if (!rec || !rec.n) { continue; }
+      mine.push({
+        id: p.id, name: p.name, pos: p.pos, team: S.club.name, teamShort: S.club.name.split(' ')[0],
+        g: rec.g || 0, a: rec.a || 0, rt: rec.n ? Math.round(rec.rt / rec.n * 10) / 10 : 6,
+        apps: rec.apps || 0, mine: true
+      });
+    }
+    var tb = S.table.slice(), ob = S.otherTable.slice(), rankMap = {}, j;
+    sortRows(tb); sortRows(ob);
+    for (j = 0; j < tb.length; j++) { rankMap[tb[j].id] = j + 1; }
+    for (j = 0; j < ob.length; j++) { rankMap[ob[j].id] = j + 1; }
+    var ai = aiSeasonCandidates(rankMap), all = mine.slice();
+    for (j = 0; j < ai.length; j++) {
+      var c = ai[j];
+      /* 진행도에 맞춰 환산 — 0R 이면 0, 시즌 말이면 예상치 그대로 */
+      var g2 = Math.round((c.g || 0) * prog), a2 = Math.round((c.a || 0) * prog);
+      all.push({ name: c.name, pos: c.pos, team: c.team, teamShort: c.teamShort, g: g2, a: a2, rt: c.rt, mine: false, prog: prog });
+    }
+    function ranked(key, tie) {
+      return all.slice().sort(function (x, y) {
+        if (y[key] !== x[key]) { return y[key] - x[key]; }
+        if (y[tie] !== x[tie]) { return y[tie] - x[tie]; }
+        return (y.rt || 0) - (x.rt || 0);
+      });
+    }
+    var sc = ranked('g', 'a'), as = ranked('a', 'g'), i2;
+    var myScorerRank = 0, myAssistRank = 0;
+    for (i2 = 0; i2 < sc.length; i2++) { if (sc[i2].mine) { myScorerRank = i2 + 1; break; } }
+    for (i2 = 0; i2 < as.length; i2++) { if (as[i2].mine) { myAssistRank = i2 + 1; break; } }
+    var xi = 0;
+    for (i2 = 0; i2 < sc.length && i2 < 11; i2++) { if (sc[i2].mine) { xi++; } }
+    return {
+      progress: prog, scorers: sc.slice(0, 8), assists: as.slice(0, 6),
+      myScorerRank: myScorerRank, myAssistRank: myAssistRank, best11Mine: xi,
+      myScorer: mine.slice().sort(function (a, b) { return b.g - a.g; })[0] || null
+    };
+  }
+  function raceBadgeHTML() {
+    var r = seasonRace(), out = '';
+    if (!r.progress) { return ''; }
+    if (r.myScorerRank && r.myScorerRank <= 3) {
+      out += '<span class="chip gold">⚽ 득점 ' + r.myScorerRank + '위 ' + esc(shortName(r.myScorer.name)) + '</span>';
+    }
+    if (r.myAssistRank && r.myAssistRank <= 3) { out += '<span class="chip sky">🅰 도움 ' + r.myAssistRank + '위</span>'; }
+    return out;
+  }
+  function raceCardHTML() {
+    var r = seasonRace(), i, scR = '', asR = '', c;
+    if (!r.progress) {
+      return '<div class="card"><div class="card-head"><b>득점왕 · 도움왕 레이스</b><span class="meta">SEASON RACE</span></div>' +
+        '<div class="tiny muted">리그 1라운드부터 순위가 집계됩니다.</div></div>';
+    }
+    for (i = 0; i < r.scorers.length; i++) {
+      c = r.scorers[i];
+      scR += '<div class="race-row' + (c.mine ? ' me' : '') + '"><span class="rc-r">' + (i + 1) + '</span>' +
+        '<b>' + esc(shortName(c.name)) + '</b><em>' + esc(c.teamShort) + '</em>' +
+        '<span class="rc-v">' + c.g + '골</span></div>';
+    }
+    for (i = 0; i < Math.min(4, r.assists.length); i++) {
+      c = r.assists[i];
+      asR += '<div class="race-row' + (c.mine ? ' me' : '') + '"><span class="rc-r">' + (i + 1) + '</span>' +
+        '<b>' + esc(shortName(c.name)) + '</b><em>' + esc(c.teamShort) + '</em>' +
+        '<span class="rc-v">' + c.a + '도움</span></div>';
+    }
+    return '<div class="card"><div class="card-head"><b>득점왕 · 도움왕 레이스</b><span class="meta">SEASON RACE · ' + Math.round(r.progress * 100) + '%</span></div>' +
+      '<div class="race-cols"><div class="race-col"><div class="rc-h">⚽ 득점</div>' + scR + '</div>' +
+      '<div class="race-col"><div class="rc-h">🅰 도움</div>' + asR + '</div></div>' +
+      '<div class="tiny muted" style="margin-top:4px">내 선수 최고 순위 — 득점 ' + (r.myScorerRank || '—') + '위 · 도움 ' + (r.myAssistRank || '—') + '위 · 베스트11 경쟁 ' + r.best11Mine + '명. 시즌 시상식에서 수상하면 보너스와 패시브를 받습니다.</div></div>';
+  }
+
+  /* ── 정원 18/18 초과 동선 — 거절 토스트 대신 바로 방출/교체 화면 ── */
+  function openSquadFullSheet(pending) {
+    var list = S.squad.slice().sort(function (a, b) { return DS.ratingOf(a) - DS.ratingOf(b); }), i, rows = '', p;
+    for (i = 0; i < Math.min(6, list.length); i++) {
+      p = list[i];
+      rows += '<div class="sf-row"><span class="ph"><img src="' + DS.Art.headSrc(p) + '" alt=""></span>' +
+        '<span class="nm">' + tierDot(p) + ' ' + esc(shortName(p.name)) + '<em>' + p.pos + ' · OVR ' + DS.ratingOf(p) + '</em></span>' +
+        '<span class="val">' + fmt(Math.round(DS.marketValue(p) * 0.92 / 50) * 50) + '</span>' +
+        '<button class="btn sm red" data-act="releasefor" data-id="' + p.id + '" data-pending="' + esc(pending ? (pending.kind + ':' + pending.id) : '') + '">방출</button></div>';
+    }
+    setSheet('선수단 정원 18/18',
+      '<div class="tiny" style="margin-bottom:6px">1군 정원(선발 11 + 벤치 7 = 18명)이 가득 찼습니다. 아래에서 방출할 선수를 고르면 즉시 정리하고, ' +
+      (pending ? (pending.kind === 'sign' ? '영입' : '승격') + '까지 한 번에 처리합니다.' : '다시 영입/승격할 수 있습니다.') + '</div>' +
+      '<div class="tiny muted" style="margin-bottom:5px">가장 약한 선수부터 보여 줍니다 · 방출 시 이적료의 92% 회수</div>' +
+      rows +
+      '<div class="row between" style="margin-top:7px"><span class="tiny muted">선수단 ' + S.squad.length + '/18</span>' +
+      '<button class="btn primary sm" data-act="closemodal">나중에</button></div>', 'sf-sheet');
+  }
+  function releaseFor(id, pending) {
+    var p = byId(id);
+    if (!p) { return; }
+    if (S.squad.length <= 12) { toast('선수단이 너무 적습니다 (최소 12명 유지).'); return; }
+    var fee = Math.round(DS.marketValue(p) * 0.92 / 50) * 50;
+    S.money += fee;
+    if (S.transfer) { S.transfer.sold = (S.transfer.sold || 0) + 1; }
+    removeFromSquad(p);
+    hofAdd(p, 'S' + S.season + ' 방출', 'transfer');
+    S.log.push('방출 ' + p.name + ' ' + fmt(fee));
+    save();
+    closeModal();
+    toast(p.name + ' 방출 · ' + fmt(fee) + ' 회수');
+    if (pending && pending.kind === 'sign') { doSignListing(pending.id); }
+    else if (pending && pending.kind === 'youth') { doYouthPromote(pending.id); }
+    else { renderAll(); }
+  }
+
+  /* ── 유소년 MVP → 1군 승격식 ── */
+  function youthCeremonyReady() {
+    var w = ensureV44();
+    if (!w.ceremony || w.ceremony.season !== S.season) {
+      var mvp = reserveMVPCand();
+      w.ceremony = mvp ? { season: S.season, mvpId: mvp.id, name: mvp.name, g: mvp.g, a: mvp.a, avg: mvp.avg, done: false } : null;
+    }
+    return w.ceremony;
+  }
+  function openYouthCeremony() {
+    var c = youthCeremonyReady();
+    if (!c) { toast('이번 시즌 U-18 에서 활약한 유망주가 없습니다.'); return; }
+    var p = youthById(c.mvpId);
+    var body = '<div class="cer-hero">' +
+      '<div class="cer-badge">U-18 MVP</div>' +
+      (p ? '<div class="cer-art"><img src="' + DS.Art.portraitSrc(p) + '" alt=""></div>' : '') +
+      '<div class="cer-nm">' + esc(c.name) + '</div>' +
+      '<div class="cer-line">' + c.g + '골 ' + c.a + '도움 · 평균 평점 ' + c.avg + '</div></div>' +
+      '<div class="tiny muted" style="margin:6px 0 2px">아카데미에서 가장 빛난 선수를 1군으로 올립니다. 승격하면 유소년 배율과 함께 1군 로테이션에 합류합니다.</div>' +
+      (p ? '' : '<div class="tiny coral" style="margin-bottom:4px">이미 1군으로 올라갔거나 팀을 떠난 선수입니다.</div>') +
+      '<div class="row between" style="margin-top:7px"><span class="tiny muted">선수단 ' + S.squad.length + '/18</span>' +
+      '<div class="row" style="gap:4px">' +
+      (p ? '<button class="btn sm ghost" data-act="cerclose" data-id="' + c.mvpId + '">다음 시즌에</button>' +
+        '<button class="btn sm primary" data-act="cerpromote" data-id="' + c.mvpId + '" ' + (squadFull() ? '' : '') + '>1군 승격식</button>' : '') +
+      '</div></div>';
+    setSheet('유소년 MVP · 1군 승격식', body, 'cer-sheet');
+  }
+  function doCeremonyPromote(id) {
+    var c = ensureV44().ceremony;
+    var p = youthById(id);
+    if (!p) { closeModal(); toast('이미 1군으로 올라갔거나 팀을 떠난 선수입니다.'); return; }
+    if (squadFull()) { openSquadFullSheet({ kind: 'youth', id: p.id }); return; }
+    doYouthPromote(p.id);
+    c = ensureV44().ceremony;
+    if (c) { c.done = true; }
+    S.morale = clamp(S.morale + 3, 0, 100);
+    S.fans += 40;
+    closeModal();
+    toast('🏆 ' + p.name + ' 1군 승격식 — 아카데미 MVP가 1군 유니폼을 입습니다 (팬 +40 · 사기 +3)');
+    renderAll();
+  }
+
 
   /* ── 명성 ─────────────────────────────────────── */
   function repNow() { return (S && S.v42) ? (S.v42.rep || 0) : 0; }
@@ -6869,7 +7418,8 @@
     var pool = DS.TEAMS.slice().sort(function (a, b) { return a.strength - b.strength; });
     var base = pool[(n * 7) % pool.length];
     return {
-      id: 'tw' + n, name: '타워 ' + n + '층 · ' + base.short + ' 강화판', short: base.short + '+' + n,
+      id: 'tw' + n, name: '타워 ' + n + '층 · ' + base.short + ' 강화판', short: base.short + ' 강화',
+      handicap: (DS.towerOf(n) && DS.towerOf(n).rule && DS.towerOf(n).rule.handicap) || 0,
       strength: fl.strength, formation: fl.formation, emblem: base.emblem, kit: base.kit
     };
   }
@@ -7173,6 +7723,12 @@
   }
 
   /* ═══════════════ 매치 연동 페이로드 · 보상 ═══════════════ */
+  /* v44 — 초반 모멘텀 기본값 (QA 하네스는 global.__V44_BASE_MOM 으로 비교 측정) */
+  function v44BaseMomentum() {
+    if (global.__V44_BASE_MOM != null && isFinite(global.__V44_BASE_MOM)) { return global.__V44_BASE_MOM; }
+    return 18;
+  }
+
   function v42MatchPayload(kind, prep) {
     var v = ensureV42(), sf = skillFx();
     var out = {
@@ -7384,20 +7940,22 @@
         '<div class="card"><div class="card-head"><b>감독실</b><span class="meta">스킬트리 · 포메이션 숙련도</span></div>' +
         managerHTML('club') +
         formationLvHTML() +
+        /* v44 (B2) — 253px 카드 밖으로 밀려 잘리던 [감독 교체]를 두 줄로 나눈다 */
         '<div class="row between" style="margin-top:7px;gap:6px">' +
         '<span class="chip gold">MP ' + mpNow() + '</span>' +
-        '<button class="btn sm primary" data-act="skilltree">감독 스킬트리</button>' +
-        '<button class="btn sm ' + (mgrSync() ? 'ghost' : 'primary') + '" data-act="mgrform" ' + (mgrSync() ? 'disabled' : '') + '>' +
-        (mgrSync() ? '고유 포메이션 적용중' : '고유 포메이션 적용') + '</button>' +
         '<button class="btn sm" data-act="mgrmodal">감독 교체</button></div>' +
+        '<div class="row" style="margin-top:5px;gap:5px">' +
+        '<button class="btn sm primary grow" data-act="skilltree">감독 스킬트리</button>' +
+        '<button class="btn sm grow ' + (mgrSync() ? 'ghost' : 'primary') + '" data-act="mgrform" ' + (mgrSync() ? 'disabled' : '') + '>' +
+        (mgrSync() ? '포메이션 적용중' : '고유 포메이션') + '</button></div>' +
         '<div class="tiny muted" style="margin-top:6px">감독 포인트 교환 — 스킬트리를 다 찍은 뒤 남는 MP를 재료로</div>' +
         mpExchangeHTML() + '</div>';
     } else if (clubSub === 'house') {
       out += facilityCardHTML() + researchHTML() + dealHTML() + clubBasicSponsorHTML(spHTML) + mentorPairsHTML();
     } else if (clubSub === 'youth') {
-      out += youthHTML() + auditionHTML() + reserveHTML();
+      out += academyPanelHTML() + youthHTML() + auditionHTML() + reserveHTML();
     } else {
-      out += repHTML() + boardHTML() + coachListHTML() + trophyHTML() + hofHTML(5) + ageNoticeHTML() +
+      out += repHTML() + boardHTML() + raceCardHTML() + coachListHTML() + trophyHTML() + hofHTML(5) + ageNoticeHTML() +
         '<div class="card"><div class="card-head"><b>세대교체</b><span class="meta">은퇴식 · 레전드 코치</span></div>' +
         (function () {
           var cands = retireCandidates(), i2, rows = '';
@@ -7546,6 +8104,7 @@
 
   function renderAll() {
     ensureSeasonExtras();
+    ensureV44Season();
     renderHeader();
     if (currentTab === 'home') { renderHome(); }
     else if (currentTab === 'smatch') { renderSmatch(); }
@@ -7666,7 +8225,7 @@
     save();
     renderAll();
     var capped = cap0 || DS.atPotCap(p);
-    toast((combo ? '특훈 콤보 ' + combo.name + ' · ' + p.name + ' 각성' :
+    toast((combo ? '특훈 콤보 ' + combo.name + ' · ' + p.name + ' 특훈 대성공' :
         p.name + ' 특훈 완료 (Lv.' + (p.level || 0) + (trainUps ? ' · +' + trainUps + '레벨' : '') + ')') +
       ' · 훈련 EXP +' + trainExp +
       ' · 성향 보정 ×' + tm.toFixed(2) + (tmHit ? ' (추가 성장)' : '') +
@@ -7967,6 +8526,15 @@
     /* ── v21: 이적시장 ── */
     if (act === 'sign') { doSignListing(t.getAttribute('data-id')); return; }
     if (act === 'nego') { doNegotiate(t.getAttribute('data-id')); return; }
+    /* v44 — 정원 초과 동선 · 유소년 승격식 */
+    if (act === 'releasefor') {
+      var pend = t.getAttribute('data-pending') || '', pp = pend ? pend.split(':') : null;
+      releaseFor(t.getAttribute('data-id'), pp && pp[0] ? { kind: pp[0], id: pp.slice(1).join(':') } : null);
+      return;
+    }
+    if (act === 'cerpromote') { doCeremonyPromote(t.getAttribute('data-id')); return; }
+    if (act === 'cerclose') { closeModal(); return; }
+    if (act === 'youthceremony') { openYouthCeremony(); return; }
     if (act === 'list') { doListPlayer(t.getAttribute('data-id')); return; }
     if (act === 'unlist') { doUnlistPlayer(t.getAttribute('data-id')); return; }
     if (act === 'sellnow') { doSellNow(t.getAttribute('data-id')); return; }
@@ -8424,6 +8992,8 @@
   function boot() {
     var saved = load();
     if (saved) { S = saved; } else { defaultState(); save(); }
+    ensureV44();
+    ensureV44Season();
     var i;
     for (i = 0; i < S.squad.length; i++) { EXTRA[S.squad[i].id] = S.squad[i]; }
     renderHeader();
@@ -8502,6 +9072,21 @@
     playReserveRound: playReserveRound,
     ageSeason: ageSeason,
     youthReserve: doYouthReserve,
+    /* v44 — 숙적 · U-18 리그 · 개인상 레이스 · 정원 초과 동선 · 승격식 (QA 훅) */
+    v44: function () { return ensureV44(); },
+    v44Season: function () { ensureV44Season(); return ensureV44(); },
+    rival: function () { return rivalNow(); },
+    rivalHist: function () { return ensureV44().rivalHist; },
+    race: function () { return seasonRace(); },
+    reserveLeague: function () { return reserveLeague(); },
+    reserveTop: function (n) { return reserveTopScorers(n); },
+    reserveMVP: function () { return reserveMVPCand(); },
+    youthCeremony: function () { return youthCeremonyReady(); },
+    openYouthCeremony: openYouthCeremony,
+    squadFullSheet: openSquadFullSheet,
+    projStam: projStam,
+    academyPanel: function () { return academyPanelHTML(); }
+,
     /* v28 — 하프타임 교체 추천서 렌더 검증용(합성 스냅샷으로 체력·경고·빈 상태 분기 확인) */
     advicePreview: function (st) {
       if (!st) { return false; }
@@ -8509,6 +9094,8 @@
       renderAdvice(st);
       return true;
     },
+    /* v44 — 하프타임 교체창 높이 검증용 */
+    openSubs: function (halftime) { openSubs(!!halftime); return true; },
     /* v24 — 비동기 PvP 검증용 */
     pvpExport: function () { return myPvpCode(); },
     pvpImport: function (code) { return DS.Pvp.importSquadCode(code); },
@@ -8554,7 +9141,7 @@
       for (i = 0; i < lu.length; i++) { mine.push(lu[i].player); }
       return {
         cfg: cfg, teamPower: teamPower(), awayPower: cfg.awayPower,
-        oppStrength: prep.team.strength, oppName: prep.team.short, awayFormation: prep.formation,
+        oppStrength: prep.team.strength, oppName: prep.team.short, oppId: prep.id, awayFormation: prep.formation,
         homeRawAvg: Math.round(squadRawAvg(mine) * 10) / 10,
         awayRawAvg: Math.round(squadRawAvg(prep.squad) * 10) / 10,
         awayPowerEff: Math.round(squadPower(prep.squad, prep.formation) * 10) / 10,

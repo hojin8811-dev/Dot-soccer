@@ -1,11 +1,11 @@
-/*! 꼬마일레븐 FC v43 — 밸런스 총점검·대륙 챔피언스·감독 스킬트리·레전드 코치·챌린지 타워·클럽하우스 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v43-20261129';
+/*! 꼬마일레븐 FC v44 — 숙적 구단·경기 미션·U-18 아카데미 리그·개인상 레이스 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v44-20261129';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=43&b=45', './js/data.js?v=43&b=45', './js/pvp.js?v=43&b=45', './js/match.js?v=43&b=45', './js/bgm.js?v=43&b=45', './js/game.js?v=43&b=45',
+        './css/style.css?v=44&b=46', './js/data.js?v=44&b=46', './js/pvp.js?v=44&b=46', './js/match.js?v=44&b=46', './js/bgm.js?v=44&b=46', './js/game.js?v=44&b=46',
         './assets/hero-banner.jpg'
       ]).catch(function () {});
     }).then(function () { return self.skipWaiting(); })

@@ -1769,7 +1769,7 @@
       .replace(/\{nameJosa\}/g, josa(p.name, '은/는'))
       .replace(/\{posname\}/g, POS[p.pos].name)
       .replace(/\{nickname\}/g, nick)
-      .replace(/\{traitdesc\}/g, tr.desc);
+      .replace(/\{traitdesc\}/g, '성향은 ' + tr.name + '. ' + tr.desc);
   }
 
   /* v39 — 유효 능력치: 정수 기본기 + 소수 성장잔량(fs/ft/fp).
