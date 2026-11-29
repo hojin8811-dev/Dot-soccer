@@ -379,7 +379,7 @@
 - **상금·팬·명성** `DS.CONT_PRIZE = [2200, 3800, 6500, 12000]` · `DS.CONT_FANS = [90,140,220,400]` · `DS.CONT_REP = [10,16,24,40]` · 우승 **+20,000 / 팬 600 / 명성 70**. `S.v42.cont.trophies` 누적.
 - **명성** `S.v42.rep`(숫자) → **`DS.REP_TIERS`**: 동네 구단 0 → 지역 강호 60 → 전국구 160 → 아시아 명문 320 → 세계 챔피언 560. `repAdd()`가 티어 상승을 토스트·로그로 알린다.
   - 적립: 리그 승 +2 / 무 +1 · FA컵 라운드 통과 +6 · 대륙 +10~70 · 타워 층 +4~24 · 시즌 결산 +5~25 · 승격 +20 · 시상식 +15.
-- **해금**: 명성 티어가 **시설 Lv.6~10**(아래), **관중 수익형 스폰서**(지역 강호), **이적시장 특급 매물** 안내에 연결된다.
+- **해금**: 명성 티어가 **시설 Lv.6~10**(아래) · **관중 수익형 스폰서**(지역 강호) · **이적시장 특급 매물**(전국구 이상: `applySpecialListing()`이 매 라운드 1명 — 금 등급 · 잠재 82+ · 상위 패시브 1개 장착 · **15/20/25% 할인**, 카드에 `★ 명성 특급 · N% 할인` 배지)에 연결된다.
 - **UI**: 공식전 탭 `contHTML()`(경로 칩 + 다음 상대 + `[대륙 챔피언스 킥오프]` + `[대진표]`) · 클럽 > 기록 `repHTML()`(티어 진행 바·해금 칩) · `contBracketHTML()`(4열 대진표 + 시즌 기록).
 
 ### ② 한계 돌파(각성) · 전용 패시브 슬롯 2칸 — `js/data.js` `DS.PASSIVES` · `js/match.js`
@@ -424,7 +424,7 @@
 - **Lv.1~5**는 기존처럼 금화. **Lv.6~10(마스터)**은 **명성 티어**가 함께 열린다: Lv.6·7 → 지역 강호(2) · Lv.8·9 → 전국구(3) · Lv.10 → 아시아 명문(4).
 - 비용 `DS.facilityCost`: 5레벨까지 지수 곡선, 마스터 구간은 선형(예: 미니 연습장 Lv.6 26,300).
 - **유소년 아카데미 신설**(`academy` 시설, Lv.10): 유소년 성장 +4%/Lv · **코치 슬롯** · 유소년 잠재 보정. 시설 일러스트 `Art.facilityFig('academy')` + **10칸 레벨 핍**(5칸 황금 / 6~10 파랑).
-- **v42 축과의 시너지**: 훈련 시설 → 숙련도 XP·각성 비용 완화 · 의료 시설 → 경기 중 체력 소모 경감(`v42cfg.medical = medicalLv×0.006`, 최대 8%) + 라운드 회복 · 상업(굿즈샵/팬클럽) → 매치데이·스폰서 수익 배율.
+- **v42 축과의 시너지**: **훈련 시설** → 포메이션 숙련도 XP `×(1+Lv×0.03)` + **각성 완화**(아카데미가 아니라 훈련 시설 Lv.8 이상 각성 코어 −1, 금화 `×(1−Lv×0.02)` 최대 −30%) · **의료 시설** → 경기 중 체력 소모 경감(`v42cfg.medical = medicalLv×0.006`, 최대 8%) + 라운드 회복 · **상업(굿즈샵/팬클럽)** → 매치데이·스폰서 수익 배율 · **아카데미** → 코치 슬롯·유소년 성장/잠재.
 
 ### ⑦ 클럽하우스 4대 콘텐츠
 1. **전술 연구소** `S.v42.research` · `DS.RESEARCH` — 리그/FA컵/타워에서 모은 **훈련 교본·전술 조각**으로 **패시브 5종 해금**(clutch·engine·wall은 기본 지급) + **상위 전술 효과**: `cardboost`(전술 카드 효과 +12%, `cardK`에 반영) · `formxp`(숙련도 +50%) · `awaken`(각성 코어 −1).
@@ -644,16 +644,19 @@ v42 확인값 (2026-11-29, 로컬 Playwright Chromium 844×390 · `?v=42&b=44`):
 | 전술 연구소 | `pass_longshot`·`cardboost`·`pass_freekick` 연구 · 재료 차감(🧩20→3 · 📘20→11) · **미해금 장착 차단 / 해금 후 장착** |
 | 스폰서·매치데이 | 관중 수익형 명성 잠금 → 지역 강호에서 계약 · 승리 수당형 경기 **후원 1,500 + 관중 1,620** 합산(보상 4,244) |
 | 유소년 오디션 | 5R에 **3명 생성**(힌트·성향·주발) → 1명 지명 → 아카데미 입단 |
+| 명성 → 이적시장 | 명성 0에서 특급 매물 **0명** → 전국구(200)에서 **1명**(잠재 82+ · 패시브 `poacher` · 9,750 → **8,300**, 15% 할인) |
+| 훈련 시설 → 각성 | 각성 코어 **2 → 1**(훈련 Lv.8) · 금화 **1,500 → 1,260**(−16%) |
+| 대륙·타워 실제 경로 | 대륙 결과서 라벨 `대륙 챔피언스 16강` · `S.round` **7→7 유지** · 타워 이용권 **−1** · `S.round` 불변 · 첫 클리어 보상 지급 |
 | 문자열/레이아웃 | 844×360 4탭(홈·클럽·S매치·마이팀) **가로 넘침 0** · 세로 390×844 `#rotate` display flex·opacity 1 |
 | 90분 완주 (844×390) | **완주** — clock 90 · `phase ended` · running false · 토큰 **22/22** · fps 60+ |
 | 옛 세이브(v41) | `v42`·`academy`·`awaken`·`pass` 제거 후 로드 → 전부 기본값 보정(`awaken 0`·`pass [null,null]`·`academy 0`)· 시설 Lv.1~5 유지 · **오류 0** |
 | 오류 | `window.__DS_ERRS` **0** · pageerror **0** · HTTP 4xx/5xx **0** |
-| 하네스 | **`scripts/v42_check.py`** `[출력폴더] [all\|club\|awaken\|skill\|retire\|cont\|tower\|house\|season\|match\|oldsave\|rotate\|live]` **58/58 PASS** · `scripts/v42_visual.py`(캡처·계측) · `scripts/v42_smoke.py` |
+| 하네스 | **`scripts/v42_check.py`** `[출력폴더] [all\|club\|awaken\|skill\|retire\|cont\|tower\|house\|season\|match\|oldsave\|rotate\|live]` **64/64 PASS** · `scripts/v42_visual.py`(캡처·계측) · `scripts/v42_smoke.py` |
 | v41 회귀 | `scripts/v42_regress.py`(= v41_check 이식) — FA컵 32팀·게이트·PK·시상식·보드진·이벤트 9종·S매치 테마/배지·PvP 코드 정상 · 90분 완주 fps **60.7** · 토큰 22/22 · 오류 0 |
 | **라이브** (`?v=42&b=44`, 844×390) | `index.html`·`js/game.js`·`data.js`·`match.js`·`css/style.css`·`sw.js` **md5 로컬과 일치**(push 후 **~40초** 반영) · `sw.js` 캐시 **`dot-soccer-v42-20261129`** · 홈 대륙 챔피언스 카드 · **90분 완주**(clock 90 · ended · 토큰 22/22) · 엔진 패시브 인식 · 결과서 v42 정산(+2 명성 · +2 MP · 숙련도 +2xp · 관중 1,360) · **오류 0 · 콘솔 0 · HTTP 4xx 0** |
 | 라이브 배포 | `92e10d8`(코드·문서·스샷) · `299a556`(라이브 검증·결과서 스샷) → `main` (Git Data API로 트리·커밋 생성, 히스토리 보존 fast-forward) |
 
-스크린샷: `preview/v42/` — `v42-home-top-844x390.png` · `v42-home-cont-844x390.png` · `v42-club-team-844x390.png` · `v42-club-house-844x390.png` · `v42-club-youth-844x390.png` · `v42-club-record-844x390.png` · `v42-club-house-844x360.png` · `v42-detail-awaken-844x390.png` · `v42-passive-pick-844x390.png` · `v42-skilltree-844x390.png` · `v42-smatch-tower-844x390.png` · `v42-cont-bracket-844x390.png` · `v42-audition-844x390.png` · `v42-report-top-844x390.png` · `v42-report-v42-844x390.png` · `v42-match-report-844x390.png` · `v42-oldsave-club-844x390.png` · `v42-rotate-390x844.png` · 라이브: `v42-live-home-cont-844x390.png` · `v42-live-club-house-844x390.png` · `v42-live-skilltree-844x390.png` · `v42-live-report-top-844x390.png`
+스크린샷: `preview/v42/` — `v42-home-top-844x390.png` · `v42-home-cont-844x390.png` · `v42-club-team-844x390.png` · `v42-club-house-844x390.png` · `v42-club-youth-844x390.png` · `v42-club-record-844x390.png` · `v42-club-house-844x360.png` · `v42-detail-awaken-844x390.png` · `v42-passive-pick-844x390.png` · `v42-skilltree-844x390.png` · `v42-smatch-tower-844x390.png` · `v42-cont-bracket-844x390.png` · `v42-audition-844x390.png` · `v42-report-top-844x390.png` · `v42-report-v42-844x390.png` · `v42-match-report-844x390.png` · `v42-oldsave-club-844x390.png` · `v42-market-special-844x390.png` · `v42-rotate-390x844.png` · 라이브: `v42-live-home-cont-844x390.png` · `v42-live-club-house-844x390.png` · `v42-live-skilltree-844x390.png` · `v42-live-report-top-844x390.png`
 
 스크린샷: `preview/v41/` — `v41-home-cup-card-844x390.png` · `v41-club-top-844x390.png` · `v41-club-trophy-hof-844x390.png` · `v41-cup-bracket-844x390.png` · `v41-cup-ready-844x390.png` · `v41-cup-report-844x390.png` · `v41-season-review-top-844x390.png` · `v41-season-awards-844x390.png` · `v41-season-board-cup-844x390.png` · `v41-locker-event-844x390.png` · `v41-smatch-stats-844x390.png` · `v41-smatch-themes-844x390.png` · `v41-smatch-badges-844x390.png` · `v41-smatch-report-844x390.png` · `v41-match-report-844x390.png` · `v41-oldsave-home-844x390.png` · `v41-rotate-390x844.png` · 라이브: `v41-live-bracket-844x390.png` · `v41-live-club-844x390.png` · `v41-live-result-844x390.png` · `v41-live-rotate-390x844.png`
 

@@ -2916,3 +2916,8 @@ body.rot { overflow: hidden; }
 /* v42 — 오디션 카드는 가로에서 2칸을 써서 이름·힌트가 한 줄에 읽히게 */
 .screen.on > .card.aud-wide { grid-column: span 2; }
 @media (max-width: 620px) { .screen.on > .card.aud-wide { grid-column: span 1; } }
+/* v42 — 이적시장 명성 특급 매물 */
+.mkt.special { border-color: rgba(240,193,90,.7); box-shadow: 0 0 0 1px rgba(240,193,90,.35) inset; }
+.sp-badge { font-size: 8.5px; font-weight: 900; color: #7a5410; background: rgba(240,193,90,.28);
+  border-radius: 7px; padding: 2px 5px; margin: 2px 0; }
+.sp-badge s { color: #a08c60; font-weight: 700; margin-left: 3px; }

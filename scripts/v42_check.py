@@ -374,6 +374,36 @@ try:
             ok('관중 수익형 명성 잠금', d['locked'] is None, d['locked'])
             ok('지역 강호에서 계약 성공', d['ok1'] == 'gate', d['ok1'])
             ok('승리 수당형 경기 수익 반영', d['win']['inc'] and d['win']['inc']['sponsor'] > 0, d['win'])
+            # 명성 티어 → 이적시장 특급 매물(할인) · 훈련 시설 → 각성 비용 완화
+            mk = pg.evaluate("""() => {
+              const g = DS.game.state();
+              g.v42.rep = 0; g.transfer = null;
+              DS.game.ensureMarket();
+              const before = (g.transfer.listings || []).filter(L => L.special).length;
+              g.v42.rep = 200;                 // 전국구
+              g.transfer = null;
+              DS.game.ensureMarket();
+              const sp = (g.transfer.listings || []).filter(L => L.special)[0] || null;
+              // 각성 비용: 훈련 시설 Lv.0 vs Lv.8
+              const p2 = g.squad[2];
+              p2.pot = DS.ratingOf(p2); p2.apps = 200; p2.awaken = 0;
+              g.v42.items.core = 99; g.money = 999999;
+              g.facilities.training = 0;
+              const a0 = DS.game.awakenInfo(p2);
+              g.facilities.training = 8;
+              const a8 = DS.game.awakenInfo(p2);
+              g.facilities.training = 0;
+              return {before, has: !!sp, fee: sp && sp.fee, base: sp && sp.baseFee, disc: sp && sp.discount,
+                      core0: a0.core, core8: a8.core, money0: a0.money, money8: a8.money,
+                      passive: sp && sp.player.pass[0] && sp.player.pass[0].k};
+            }""")
+            ok('명성 전국구 → 이적시장 특급 매물', mk['before'] == 0 and mk['has'] and mk['fee'] < mk['base'], mk)
+            ok('훈련 시설 → 각성 코어·비용 완화', mk['core8'] < mk['core0'] and mk['money8'] < mk['money0'], mk)
+            pg.evaluate("DS.game.closeModal(); DS.game.setTab('shop');")
+            time.sleep(0.5)
+            time.sleep(0.5)
+            shot(pg, f'{TAG}-market-special-844x390')
+
             # 유소년 오디션: 5라운드에 3명 → 1명 지명
             a = pg.evaluate("""() => {
               const g = DS.game.state();

@@ -2935,6 +2935,29 @@
   var MKT_SIZE = 8;
   var MKT_REROLL = 400;
 
+  /* v42 — 구단 명성 [전국구] 이상이면 이적시장에 '특급 매물' 1명이 붙는다.
+     잠재 82+ · 상위 패시브 1개 장착 · 이적료 15% 할인. 명성 티어가 오를수록 할인이 커진다. */
+  function applySpecialListing(t) {
+    var tier = repTier();
+    if (tier.lv < 3) { return; }
+    var i;
+    for (i = 0; i < t.listings.length; i++) { if (t.listings[i] && t.listings[i].special) { return; } }
+    var pool = ['clutch', 'longshot', 'poacher', 'maestro', 'wall', 'freekick'];
+    var seed = (S.season || 1) * 31 + (S.round || 0) * 7;
+    var p = DS.makePlayer({ rarity: 'geum' });
+    DS.fitPot(p, Math.max(DS.ratingOf(p) + 6, 82));
+    ensureV42Player(p);
+    p.pass[0] = { k: pool[seed % pool.length], lv: 1 };
+    p.age = 20 + (seed % 6);
+    var discount = 0.15 + (tier.lv - 3) * 0.05;      /* 전국구 15% · 아시아 명문 20% · 세계 챔피언 25% */
+    var baseFee = DS.marketValue(p);
+    var fee = Math.round(baseFee * (1 - discount) / 50) * 50;
+    t.listings.unshift({
+      id: 'sp' + (S.season || 1) + '_' + (S.round || 0), player: p, fee: fee, wage: Math.round(DS.wageOf ? DS.wageOf(p) : 1200),
+      fromName: '명성 특급 · 아시아 스카우트', special: true, discount: discount, baseFee: baseFee, negoTries: 0
+    });
+    S.log.push('S' + S.season + ' 이적시장 특급 매물 — ' + p.name + ' (명성 ' + tier.name + ' · ' + Math.round(discount * 100) + '% 할인)');
+  }
   function ensureMarket() {
     if (!S.transfer) { S.transfer = { season: -1, round: -1, listings: [], myListings: [], sold: 0, bought: 0 }; }
     if (!S.transfer.myListings) { S.transfer.myListings = []; }
@@ -2943,6 +2966,7 @@
       t.listings = DS.makeMarketListings(MKT_SIZE, (S.season || 1) * 1000 + (S.round || 0) + 7, { round: S.round });
       t.season = S.season;
       t.round = S.round;
+      applySpecialListing(t);
       marketSellTick();
     }
     return t;
@@ -3095,14 +3119,16 @@
       if (!p) { continue; }
       EXTRA[p.id] = p;
       var ovr = DS.ratingOf(p), rc = rarityColor(p);
-      cards += '<div class="mkt pclick" data-act="player" data-id="' + p.id + '" data-cmp="1" role="button" tabindex="0">' +
+      cards += '<div class="mkt' + (L.special ? ' special' : '') + ' pclick" data-act="player" data-id="' + p.id + '" data-cmp="1" role="button" tabindex="0">' +
         '<span class="art"><img src="' + DS.Art.portraitSrc(p) + '" alt="" draggable="false"></span>' +
         '<div class="mm">' +
         '<div class="nm">' + tierDot(p) + ' ' + esc(p.name) + '<span class="pv">' + ovr + '</span></div>' +
         '<div class="mt">' + posBadge(p.pos) +
         '<span class="chip" style="background:' + rc + '22;color:' + rc + '">' + p.age + '세</span>' + footChip(p) + '</div>' +
         '<div class="mt"><span class="chip">' + (DS.roleOf(p.role) ? DS.roleOf(p.role).name : '롤 없음') + '</span>' +
+        (p.pass && p.pass[0] ? '<span class="chip lime">' + DS.passiveOf(p.pass[0].k).name + '</span>' : '') +
         '<span class="from">' + esc(L.fromName) + '</span></div>' +
+        (L.special ? '<div class="sp-badge">★ 명성 특급 · ' + Math.round((L.discount || 0) * 100) + '% 할인 <s>' + fmt(L.baseFee || L.fee) + '</s></div>' : '') +
         '<div class="fee"><b>' + fmt(L.fee) + '</b><span>주급 ' + fmt(L.wage) + '</span></div>' +
         '<div class="row mkt-btns">' +
         '<button class="btn primary sm" data-act="sign" data-id="' + L.id + '" ' + (S.money < L.fee ? 'disabled' : '') + '>영입</button>' +
@@ -6387,6 +6413,10 @@
     var award = (p.awardList && p.awardList.length > 0) ? p.awardList[0] : null;
     var core = Math.max(1, 2 + a * 2 - (S.v42.research.awaken ? 1 : 0));
     var money = 1500 + a * 1500;
+    /* v42 — 훈련 시설이 각성 요구치·비용을 완화한다(연구소 [각성 프로토콜]과 중첩) */
+    var trLv = facLv('training');
+    if (trLv >= 8) { core = Math.max(1, core - 1); }
+    money = Math.round(money * (1 - Math.min(0.30, trLv * 0.02)));
     var why = [], ok = true;
     if (a >= 5) { ok = false; why.push('최대 5단계까지 돌파했습니다'); }
     if (!atCap && !award) { ok = false; why.push('잠재 상한(OVR ' + cap + ') 도달 필요'); }
@@ -8404,6 +8434,7 @@
     state: function () { return S; },
     save: save,
     setTab: setTab,
+    closeModal: function () { closeModal(); },
     toast: toast,
     playerModal: playerModal,
     showReport: showReport,
