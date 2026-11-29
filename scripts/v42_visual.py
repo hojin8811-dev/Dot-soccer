@@ -109,8 +109,9 @@ try:
           const g = DS.game.state();
           g.v42.deal = {season: 1, key: 'gate'};
           DS.game.finishMatch({homeScore: 2, awayScore: 1, goals: [], cautions: [], ratings: [],
-            shots: [9, 4], passes: [80, 60], tackles: [12, 9], saves: [3, 4], possession: [56, 44],
-            xg: [1.7, 0.8], half: [1, 0], cards: 2, v40: null},
+            shots: {home: 9, away: 4}, passes: 141, tackles: 21, saves: {home: 4, away: 6},
+            possession: [56, 44], xg: [1.7, 0.8], half: [1, 0], cards: 2, v40: null,
+            mvp: {name: '한지호'}, mvpRating: 7.8},
             {name: '황토 유나이티드', short: '황토', emblem: 'sun', kit: {shirt: '#e0a020', shorts: '#4a3316', trim: '#fdf3d8'}},
             'hwangto', 'league', true, {venueHome: true});
         }""")
