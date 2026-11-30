@@ -758,8 +758,8 @@ var ACADEMY_TOP_BONUS = { money: 2000, exp: 150 };      // 득점왕(우리 유�
 
 ### ⑥ 라이브 (`?v=47&b=49` · 2026-11-30)
 
-- 배포: **Git Data API**(blob→tree→commit→ref, fast-forward) **`4a7805b`** — `index.html`·`manifest.webmanifest`·`sw.js`·`js/game.js`·`js/match.js`·`css/style.css`·`HANDOFF.md`·`README.md`·`scripts/v47_check.py`·`scripts/v47_push.py` + `preview/v47/` 13장. push 후 **~60초** 반영. (git clone/push 는 HTTP 413 — `scripts/v47_push.py`.)
-- **md5 로컬 = 라이브 일치**: `index.html` `484ab55d` · `js/game.js` `4ab0f0a6` · `js/match.js` `dc82e9a6` · `css/style.css` `5b4af324` · `sw.js` `f72d5312` · `manifest.webmanifest` `b9b95ab9` · `sw.js` 캐시 **`dot-soccer-v47-20261130`** · `index.html` 의 `?v=47&b=49` 10곳.
+- 배포: **Git Data API**(blob→tree→commit→ref, fast-forward) **`4a7805b`**(코드·문서·로컬 스크린샷 13장) → **`043794a`**(라이브 검증 값·라이브 스크린샷) → **`7e8993c`**(도감 시트 844×360 압축: `.gb-opt` sticky + `max-height:412px` 미디어쿼리 — 탭·4행·토글이 스크롤 없이 한 화면). push 후 **~45~60초** 반영. (git clone/push 는 HTTP 413 — `scripts/v47_push.py`.)
+- **md5 로컬 = 라이브 일치**: `index.html` `484ab55d` · `js/game.js` `4ab0f0a6` · `js/match.js` `dc82e9a6` · `css/style.css` `724e281b` · `sw.js` `f72d5312` · `manifest.webmanifest` `b9b95ab9` · `sw.js` 캐시 **`dot-soccer-v47-20261130`** · `index.html` 의 `?v=47&b=49` 10곳.
 - **`URL=...?v=47&b=49 python3 scripts/v47_check.py preview/v47 all` → 라이브 65/65 PASS** — 도감 3탭·팁 토글·홈 4단계·1줄 힌트 접기 · 코치마크 4단계(15~24초·체력 60%) · 하프타임 `.adv-tip`(그때 0:0 → 팽팽한 승부) · 후반 68분 힌트 바 440px · 경기당 2회 상한 · 끈 상태 0회 · 90분 완주 · 옛 세이브 · 세로 회전 · **오류 0 · 콘솔 0 · HTTP 4xx 0**.
 - 스크린샷: `preview/v47/` 라이브분 — `v47-live-guide-tac-844x390.png` · `v47-live-guide-squad-844x390.png` · `v47-live-guide-grow-844x390.png` · `v47-live-home-4steps-844x390.png` · `v47-live-club-hint-844x390.png` · `v47-live-squad-hint-844x390.png` · `v47-live-tut-1/2/4-844x390.png` · `v47-live-halftime-tip-844x390.png` · `v47-live-late-tip-844x390.png` · `v47-live-oldsave-guide-844x390.png` · `v47-live-rotate-390x844.png`
 
