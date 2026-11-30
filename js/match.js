@@ -268,8 +268,9 @@
     longRange: 18,      /* 중거리 슈팅 사거리 — v44 12 */
     tikiSpeed: 1.28,    /* 패스 속도 — v44 1.12 */
     tikiErr: 0.90,      /* 패스 오차 반경 — v44 1.2 */
-    buildErr: 1.55,     /* v44 2.0 */
-    invertErr: 1.75,
+    buildErr: 1.30,     /* v44 2.0 */
+    invertErr: 1.50,
+    buildKeep: 0.72,    /* 빌드업 중 캐리어 탈취 저항 — v45 추가 */
     tikiKeep: 0.60,     /* 티키타카 중 캐리어가 탈취당할 확률 배율 — v44 0.75 */
     tikiInt: 0.52,      /* 상대 패스 차단 배율 — v44 0.70 */
     tempoSpd: 1.30,     /* 전원 이동 속도 — v44 1.18 */
@@ -3604,6 +3605,7 @@
     if (p.side === 'home' && ball.carrier && ball.carrier.side !== 'home' && !isGK(p)) {
       spd *= 1 + ((TOUCH_CHASE[touch.pressing] || 0) + ctacPress() * 0.4) * 0.01;
       if (buffOf('press') > 0 || buffOf('counter') > 0) { spd *= 1.14; }
+      if (buffOf('counter') > 0) { spd *= 1.08; }
     }
     if (p.side === 'home' && mfx('speed') > 0) { spd *= 1 + Math.min(0.12, mfx('speed') * 0.006); }
     if (p.stun > 0) { p.stun -= dt; spd *= 0.32; }
@@ -4299,8 +4301,8 @@
       }
       /* v39 카드 — 인버티드 풀백: 중원 짧은 패스 연결과 수적 우위를 살린다 */
       if (p.side === 'home' && buffOf('invert') > 0) {
-        if (d < 20 && isMidGroup(q)) { score += 9; }
-        if (d < 14) { score += 4; }
+        if (d < 20 && isMidGroup(q)) { score += 14; }
+        if (d < 14) { score += 7; }
       }
       /* v20 ① — 공격 루트 지시: 고른 레인의 동료에게 가중치, 반대쪽은 감점 */
       if (p.side === 'home' && touch.focus !== 'balance') {
@@ -4831,6 +4833,8 @@
          1.5) 원터치·백패스로 새던 찬스를 구조적으로 막는 핵심 분기다. */
       if (p.side === 'home' && buffOf('false9') > 0 && dist < 26) { pShot += 0.13 * cardK(p.side); }
       if (p.side === 'home' && buffOf('target') > 0 && (p.pos === 'ST' || p.pos === 'CF') && pressure < 5) { pShot += 0.16 * cardK(p.side); }
+      if (p.side === 'home' && buffOf('counter') > 0) { pShot += 0.10 * cardK(p.side); }
+      if (p.side === 'home' && buffOf('roar') > 0) { pShot *= 1.08; }
       /* v40 — 하프타임 팀 토크: 격려는 집중력을, 침착은 마무리 선택을, 다그치기는 후반 초반 슈팅 물량을 민다 */
       if (p.side === 'home' && talk) {
         if (talk === 'press' && talkWindow()) { pShot *= 1.10; }
@@ -4985,6 +4989,8 @@
     acc += V39_ACC;
     if (p.side === 'home' && buffOf('jokersub') > 0 && minute() >= 45) { acc += 0.11 * cardK(p.side); }
     if (p.side === 'home' && buffOf('jokersub') > 0 && minute() >= 60) { acc += 0.05 * cardK(p.side); }
+    if (p.side === 'home' && buffOf('roar') > 0) { acc += 0.06 * cardK(p.side); }
+    if (p.side === 'home' && buffOf('invert') > 0) { acc += 0.05 * cardK(p.side); }
     var onTarget = chance(clamp(acc, 0.2, 0.9));
     var xg = clamp(0.62 * Math.exp(-dist / 11) + p.player.stats.atk / 2600, 0.02, 0.52) * qk * V39_XG;
     if (dist < 11.5) { xg += 0.075; }
@@ -5000,6 +5006,8 @@
     if (p.side === 'home' && buffOf('atk') > 0) { xg += V45.atkXg * cardK(p.side); }
     if (p.side === 'home' && buffOf('longshot') > 0 && dist > 19) { xg += V45.longXg * cardK(p.side); }
     if (p.side === 'home' && buffOf('jokersub') > 0 && minute() >= 45) { xg += 0.05 * cardK(p.side); }
+    if (p.side === 'home' && buffOf('counter') > 0) { xg += 0.045 * cardK(p.side); }
+    if (p.side === 'home' && buffOf('invert') > 0 && dist < 22) { xg += 0.03 * cardK(p.side); }
     if (p.side === 'away' && buffOf('def') > 0) { xg -= V45.defXg; }
     /* v39 — 파이브백 잠그기: 홈 골문 앞 결정력을 떨어뜨린다 (v45 보정 2.2배) */
     if (p.side === 'away' && buffOf('parkbus') > 0) { xg -= V45.busXg; }
@@ -5591,6 +5599,7 @@
     if (buffOf('press') > 0 && defender.side === 'home') { pT *= 1 + V45.pressPT * cardK(defender.side); v45t.pressTackle += 1; }
     if (buffOf('counter') > 0 && defender.side === 'home') { pT *= 1 + V45.counterPT * cardK(defender.side); v45t.counterTackle += 1; }
     if (buffOf('tiki') > 0 && carrier.side === 'home') { pT *= V45.tikiKeep; v45t.tikiKeep += 1; }
+    if (buffOf('build') > 0 && carrier.side === 'home') { pT *= V45.buildKeep; }
     if (!chance(pT)) { return; }
     doTackle(defender, carrier);
   }
