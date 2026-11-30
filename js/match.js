@@ -394,7 +394,8 @@
     carrier: null, from: null, receiver: null,
     kind: 'idle', flight: 0, dur: 0,
     aim: null, shot: null, trail: [], assist: null,
-    lastTouch: null, offside: null, exempt: false
+    lastTouch: null, offside: null, exempt: false,
+    rot: 0, v50skip: null, trapX0: 50, trapY0: 60      /* v50 — 회전각 · 재배치 프레임 표시 · 트래핑 시작점 */
   };
 
   /* ── 경기 상황(전개 단계 · 세트피스) ── */
@@ -609,6 +610,22 @@
     wasteCool: 24,          /* 시간 끌기 최소 간격(초) */
     wasteHold: 2.4          /* 볼 키핑 유지 시간(초) */
   };
+  /* ── v50 — 공 물리·드리블·트래핑 밸런스 튜닝표 ──
+     v50의 물리는 공이 '자석'처럼 붙지 않고 실제로 굴러·굴러와 더 많은 공격이 이어진다.
+     그래서 받은 직후 컨트롤 터치(holdK·trapT)과 패스 차단 보정(intK)으로 예전 득점대를
+     유지한다. 더 많은/적은 골이 필요하면 이 표만 만지면 된다. */
+  var V50 = {
+    holdK: 0.0,             /* 트래핑 여파 — 공을 받은 뒤 한 박자 컨트롤(× trapT0) */
+    intK: 1.12,             /* 패스 차단 확률 배율(빠른 궤적·마중 리시버 보정) */
+    finK: 0.56,             /* 결정력 계수 — 늘어난 슛 기회에서 예전 득점대를 지킨다 */
+    meetK: 1.16,            /* 마중 나가는 리시버 속도 배율 */
+    crossK: 1.0,            /* 인플레이 공중 크로스 빈도 보정(v48 설계값 유지) */
+    reachK: 1.40,           /* 잡을 수 있는 화면 거리 — 토큰 지름 배수 */
+    atkChaseR: 10.0,        /* 공격 팀이 루즈볼에 붙는 거리(그 밖은 대형 유지) */
+    looseDamp: 0.62,        /* 몸에 닿지 않은 패스가 잔디를 구를 때 속도 유지율 */
+    spinK: 1.40,            /* 공 회전량(라디안/초) 계수 */
+    penK: 0.0095            /* 뜬 공 그림자 축소 계수(높이 1당) */
+  };
   /* 공 위치의 좌/중/우 레인 비율 — '가운데만 공격'인지 한눈에 보는 계측 */
   function laneOf(x) { return x < 33.3 ? 'l' : (x > 66.6 ? 'r' : 'c'); }
   function tickLanes() {
@@ -678,6 +695,22 @@
     };
   }
   var v49t = blankV49();
+
+  /* ── v50 계측기 — 공 물리(프레임당 이동)·쿠션 트래핑·루즈볼 회수·스핀 ── */
+  function blankV50() {
+    return {
+      frames: 0, jump: 0, jumpScripted: 0, maxD: 0, maxAt: null, jumps: [],
+      trap: 0, trapMaxD: 0, meetPass: 0, looseRoll: 0, loosePick: 0,
+      spinT: 0, spinMax: 0
+    };
+  }
+  var v50t = blankV50();
+
+  /* v50 — 공이 코드에 의해 일부러 옮겨지는 프레임 표시(킥·세트피스·골 리셋·리바운드 재배치).
+     v50Watch 가 '물리만으로 튄 프레임'과 구분하는 데 쓴다. */
+  var v50Why = '';
+  function v50ScriptedMove(w) { ball.v50skip = simFrame; v50Why = w || 'x'; }
+  function gkDiag() { return v50Why; }
 
   /* 전술 상황 배너 문구 */
   var SIT = {
@@ -1251,6 +1284,18 @@
     }
     return best;
   }
+  /* v50 — 루즈볼을 쫓을 필드 플레이어(골키퍼 제외). 골키퍼가 최근접이면 아무도 안 뛰어가
+     공이 그 자리에 굳는 일이 있어, 회수 담당은 필드 플레이어로 고른다. */
+  function nearestFieldToBall(side) {
+    var best = null, bd = 1e9, i, p, d;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.side !== side || p.off || isGK(p)) { continue; }
+      d = Math.hypot(p.x - ball.x, p.y - ball.y);
+      if (d < bd) { bd = d; best = p; }
+    }
+    return best;
+  }
   /* 화면 픽셀 기준 가장 가까운 상대 — 토큰 크기로 재야 '붙어 있다'가 맞는다 */
   function nearestOpponentPx(p, maxPx) {
     var best = null, bd = maxPx || 999, i, q, d;
@@ -1263,6 +1308,9 @@
     return { player: best, dist: bd };
   }
   function tacklePx() { return 2 * SPR_H * TOKEN_R * 1.30; }
+  /* v50 — 공을 잡을 수 있는 '화면' 거리(토큰 지름 × 1.40). 월드 단위 hypot 은 세로가 너무 좁아
+     두 선수가 공을 사이에 두고 마주 서면 둘 다 닿지 못하는 교착이 생긴다. */
+  function ballReach() { return 2 * SPR_H * TOKEN_R * V50.reachK; }
   function defLineY(side) {
     var sum = 0, n = 0, i, p;
     for (i = 0; i < players.length; i++) {
@@ -2120,6 +2168,7 @@
     v21t = blankV21();
     v48t = blankV48();                           /* v48 — 슈팅 거리·공중 크로스 계측 초기화 */
     v49t = blankV49();                           /* v49 — 세컨드볼·스위퍼·원투·키퍼 가담 계측 초기화 */
+    v50t = blankV50();                           /* v50 — 공 물리·트래핑·루즈볼 계측 초기화 */
     ownHalfT = 0;
     ownHalfSide = null;
     renderAlpha = 1;
@@ -3154,15 +3203,26 @@
       if (!carrier) {
         if (ball.kind === 'pass' || ball.kind === 'shot') {
           if (p === ball.receiver) {
-            p.tx = ball.aim ? ball.aim.x : ball.x;
-            p.ty = ball.aim ? ball.aim.y : ball.y;
+            /* v50 ① — 리시버는 제자리에 서서 기다리지 않고 낙하 지점으로 마중 나간다 */
+            var aimX = ball.aim ? ball.aim.x : ball.x, aimY = ball.aim ? ball.aim.y : ball.y;
+            p.tx = clamp(aimX + (ball.vx || 0) * 0.05, 3, WORLD_W - 3);
+            p.ty = clamp(aimY + (ball.vy || 0) * 0.05, 3, WORLD_H - 3);
+            if (!(p.meetT > 0)) { v50t.meetPass += 1; }
+            p.meetT = 0.30;
+            p.kind = 'receive';
             continue;
           }
           var chase = nearestToBall(p.side, 10);
           if (chase === p) { p.tx = ball.x; p.ty = ball.y; continue; }
         } else {
-          var loose = nearestToBall(p.side, 8);
-          if (loose === p) { p.tx = ball.x; p.ty = ball.y; continue; }
+          /* v50 — 굴러가는 루즈볼은 필드 플레이어가 실제로 쫓아가 잡는다.
+             공을 잃은 팀(수비)은 끝까지 쫓고, 공격 팀은 가까이 있을 때만 압박한다(대형 유지). */
+          var loose = nearestFieldToBall(p.side);
+          if (loose === p) {
+            var lchase = (p.side !== play.atkSide) ||
+              Math.hypot(p.x - ball.x, p.y - ball.y) < V50.atkChaseR;
+            if (lchase) { p.tx = ball.x; p.ty = ball.y; p.kind = 'chase'; continue; }
+          }
         }
       }
       if (p.side === atk) { attackTarget(p); }
@@ -3779,6 +3839,8 @@
     /* v49 ② — 스위퍼 키퍼가 달려 나올 때는 한 박자 빠르다 */
     if (isGK(p) && p.sweepT > 0) { spd *= 1.45; }
     if (ball.carrier === p) { spd *= 0.93; }
+    /* v50 — 패스를 마중 나가는 리시버는 한 박자 빨리 붙는다 */
+    if (p.meetT > 0) { p.meetT -= dt; spd *= V50.meetK; }
     /* v48 — 치고 들어가는 드라이브는 한 박자 빠르게 (박스로 파고드는 체감) */
     if (ball.carrier === p && p.driveT > 0) { spd *= 1.22; }
     /* v16 — 볼을 잃은 팀의 수비 라인은 즉시 자기 골문으로 되돌아간다 */
@@ -3987,9 +4049,20 @@
     p.dribbleT = 0;
     play.swarmed = false;
     ball.passFlag = false;
+    /* v50 ① — 쿠션 트래핑 창: 공을 받은 순간부터 0.16초 동안 '지금 공 위치 → 발 앞 목표'로
+       감속 합류한다. 예전엔 받는 순간 공이 발밑으로 스냅해 자석처럼 보였다. */
+    var trapD = Math.hypot(ball.x - p.x, ball.y - p.y);
+    p.trapT0 = clamp(0.16 * (1 + Math.max(0, trapD - 2.5) * 0.16), 0.16, 0.42);
+    p.trapT = p.trapT0;
+    ball.trapX0 = ball.x;
+    ball.trapY0 = ball.y;
+    if (trapD > v50t.trapMaxD) { v50t.trapMaxD = trapD; }
+    v50t.trap += 1;
     /* v19 ① — 전환 창의 티키타카는 템포를 한 박자 늦춰 삼각 패스 각을 만든다 */
     var tempoHold = (trans.side === p.side && trans.kind === 'triangle') ? 0.24 : 0;
-    actionTimer = 0.34 + tempoHold + Math.random() * 0.26;
+    /* v50 — 쿠션 트래핑 여파: 세게 온 공을 발로 감아 받은 뒤 한 박자 컨트롤 터치 */
+    var ctrlHold = p.trapT0 * V50.holdK;
+    actionTimer = 0.34 + tempoHold + ctrlHold + Math.random() * 0.26;
     play.atkSide = p.side;
     play.looseT = 0;
     if (prev && prev !== p.side) {
@@ -4202,6 +4275,7 @@
   }
 
   function kickBall(from, tx, ty, speed, kind, receiver, loft) {
+    v50ScriptedMove();                      /* v50 — 킥은 코드가 공을 옮기는 프레임 */
     var dx = tx - ball.x, dy = ty - ball.y;
     var d = Math.max(1.2, Math.hypot(dx, dy));
     if (from) { ball.lastTouch = from.side; }
@@ -4325,6 +4399,7 @@
   }
 
   function awardOffside(p) {
+    v50ScriptedMove();                      /* v50 — 간접 프리킥 지점 재배치 */
     var defSide = p.side === 'home' ? 'away' : 'home';
     var line = ball.offside ? ball.offside.line : offsideLineY(defSide);
     var spotX = clamp(p.x, 8, 92), spotY = clamp(p.y, 8, 112);
@@ -5392,6 +5467,9 @@
       var nearK = dist < 11.5 ? 0.68 : (dist < 16 ? 0.97 : (dist < 22 ? 1.12 : 1.10));
       xg *= nearK;
     } else { xg *= (fin.xgK || 1); }
+    /* v50 — 공이 발밑에 더 오래 남고 슛 기회가 늘어난 만큼, 예전 득점대(1.8~2.3골)를
+       지키도록 결정력 계수를 한 번 더 곱한다(골키퍼 선방이 늘어난 것으로 보인다). */
+    xg *= V50.finK;
     var isGoal = chance(clamp(xg, 0.01, 0.66));
     var tx = onTarget ? clamp(50 + range(-8, 8) + (fit === 'curl' ? (fs === 'R' ? 4.5 : -4.5) : 0), 38, 62) : (chance(0.5) ? range(28, 42) : range(58, 72));
     var travel = Math.hypot(tx - p.x, gy - p.y);
@@ -5524,6 +5602,7 @@
     var bx = clamp((s && s.ox != null ? s.ox : ball.x) + range(-9, 9), 22, 78);
     var by = clamp(gy - dir * range(5, 13), 8, 112);
     ball.x = bx; ball.y = by; ball.z = 0; ball.vz = 0; ball.flight = 0;
+    v50ScriptedMove();                      /* v50 — 세컨볼 재배치 */
     ball.carrier = null; ball.from = null; ball.receiver = null; ball.shot = null;
     ball.kind = 'idle'; ball.trail = [];
     ball.vx = range(-10, 10);
@@ -5745,7 +5824,7 @@
     if (progressOf(p.side, q.y) < 0.70) { return false; }       /* 공격 최종 3분의 1의 타깃 */
     if (Math.abs(q.y - gy) > 17) { return false; }              /* 박스 근처 */
     if (Math.hypot(q.x - p.x, q.y - p.y) < 9) { return false; } /* 너무 가까우면 크로스가 아니다 */
-    return chance(V48.airCross);
+    return chance(V48.airCross * V50.crossK);
   }
 
   function launchAirCross(p, q, forceH) {
@@ -5957,6 +6036,7 @@
     ball.aim = null; ball.dur = 0; ball.flight = 0; ball.bounces = 0;
     ball.x = clamp(x, 12, WORLD_W - 12);
     ball.y = clamp(y, 5, WORLD_H - 5);
+    v50ScriptedMove();                      /* v50 — 리바운드 재배치 */
     ball.z = 0.55; ball.vz = 0;
     ball.kind = 'idle'; ball.trail = [];
     ball.vx = (ball.x < 50 ? 1 : -1) * range(5, 10);
@@ -6489,7 +6569,10 @@
       d = Math.hypot(players[i].x - ball.x, players[i].y - ball.y);
       if (d < bd) { bd = d; best = players[i]; }
     }
-    if (best && bd < 9) { giveBall(best); return; }
+    /* v50 ① — 2.8 이내면 발밑에서 바로 잡고, 그보다 멀면(2.8~9) 공은 잔디를 굴러가는
+       루즈볼로 남겨 가장 가까운 선수가 달려와 잡게 한다.
+       (예전엔 9m 떨어진 선수에게 공이 순간이동해 '자석'처럼 보였다) */
+    if (best && bd < 2.8) { giveBall(best); return; }
     /* 아무도 닿지 못한 패스 — 라인 밖이면 실제 재개(스로인·골킥·코너), 안이면 루즈볼 */
     if (ball.x < 1.5 || ball.x > WORLD_W - 1.5 || ball.y < 1.5 || ball.y > WORLD_H - 1.5) {
       var sp = crossSpot(ball.x - ball.vx * 0.02, ball.y - ball.vy * 0.02, ball.x, ball.y);
@@ -6499,9 +6582,14 @@
       return;
     }
     ball.kind = 'idle';
-    ball.vx = 0; ball.vy = 0;
+    /* v50 — 도착 지점에서 뚝 멈추지 않고 잔디 마찰로 굴러가며, 가장 가까운 선수가 달려와 잡는다 */
+    ball.vx *= V50.looseDamp; ball.vy *= V50.looseDamp;
+    if (Math.abs(ball.vx) < 0.8) { ball.vx = 0; }
+    if (Math.abs(ball.vy) < 0.8) { ball.vy = 0; }
+    if (!ball.vx && !ball.vy) { ball.vx = range(-2.6, 2.6); ball.vy = range(-1.4, 1.4); }
     ball.flight = 0;
-    play.looseT = 1.0;
+    play.looseT = 0.6;
+    v50t.looseRoll += 1;
   }
 
   function tryTackle(defender, carrier, dt) {
@@ -6618,6 +6706,7 @@
     var redP = inBox ? 0.10 : (prog > 0.70 ? 0.07 : 0.03);
     if (chance(redP)) { redCard(defender, inBox ? '박스 안 거친 반칙' : '위험한 반칙'); }
     else if (chance(0.34)) { caution(defender); }
+    v50ScriptedMove('foul');                /* v50 — 휘슬 뒤 공을 반칙 지점(선수 발밑)에 놓는 프레임 */
     ball.carrier = null;
     ball.kind = 'idle';
     ball.vx = 0; ball.vy = 0;
@@ -7043,6 +7132,7 @@
   }
 
   function freeKick(side, spotX, spotY, indirect, opt) {
+    v50ScriptedMove();                      /* v50 — 재개 지점으로 공을 옮기는 프레임 */
     opt = opt || {};
     var dir = goalDir(side);
     var gy = attackGoalY(side);
@@ -7097,6 +7187,7 @@
 
   /* 페널티킥 — 키커 vs 골키퍼 1:1 */
   function doPenalty(side) {
+    v50ScriptedMove();                      /* v50 — 페널티 스팟 재배치 */
     var dir = goalDir(side);
     var gy = attackGoalY(side);
     clearSetPos();
@@ -7749,6 +7840,9 @@
     for (i = 0; i < players.length; i++) { movePlayer(players[i], dt); }
     separate();
     updateBall(dt);
+    /* v50 — 공 회전(스핀) 누적 + 프레임당 이동 계측(텔레포트 검사) */
+    advanceBallSpin(dt);
+    v50Watch(ball.px, ball.py);
     tickLanes();
     /* v49 — 세컨드볼 쇄도 · 스위퍼 키퍼 경합 · 시간 끌기 판단 */
     v49Tick(dt);
@@ -7816,6 +7910,50 @@
     }
   }
 
+  /* ── v50 — 공 회전(스핀) · 프레임당 이동 계측 ──
+     drawMatchBall 은 좌표에서 유도하던 무늬 각도를 버리고 실제 회전각(ball.rot)을 쓴다.
+     회전각은 이동 속도와 커브(bend)로 누적되므로 땅을 굴러가고 공중을 도는 느낌이 산다. */
+  function advanceBallSpin(dt) {
+    var sp = Math.hypot(ball.vx || 0, ball.vy || 0);
+    if (sp < 0.05) { return; }
+    var d = (ball.vx || 0) * 0.72 + (ball.vy || 0) * 0.30;
+    var inc = clamp(d * dt * V50.spinK + (ball.bend || 0) * dt * 0.5, -0.55, 0.55);
+    ball.rot = ((ball.rot || 0) + inc) % TAU;
+    if (ball.rot < 0) { ball.rot += TAU; }
+    v50t.spinT += dt;
+    if (sp > v50t.spinMax) { v50t.spinMax = sp; }
+  }
+
+  /* v50 — 인플레이에서 공이 한 프레임에 3.5 유닛 넘게 '물리만으로' 튀는 횟수를 센다.
+     킥·세트피스·골 리셋·리바운드 재배치처럼 코드가 일부러 옮기는 프레임은 v50ScriptedMove 로
+     표시해 jumpScripted 로 따로 센다(검증: jump === 0). */
+  function v50Watch(px, py) {
+    if (px == null || py == null) { return; }
+    var d = Math.hypot(ball.x - px, ball.y - py);
+    v50t.frames += 1;
+    var scripted = (ball.v50skip != null && simFrame - ball.v50skip === 0);
+    if (d > v50t.maxD) {
+      v50t.maxD = d;
+      v50t.maxAt = { min: minute(), kind: ball.kind, phase: play.phase, scripted: scripted };
+    }
+    if (scripted) { if (d > 3.5) { v50t.jumpScripted += 1; } return; }
+    if (play.phase !== 'play') { return; }
+    if (d > 3.5) {
+      v50t.jump += 1;
+      if (v50t.jumps.length < 30) {
+        v50t.jumps.push({
+          min: minute(), kind: ball.kind, phase: play.phase,
+          trapT: ball.carrier ? Math.round((ball.carrier.trapT || 0) * 1000) / 1000 : null,
+          gkT: gkDiag(),
+          carrier: ball.carrier ? (ball.carrier.side + '/' + ball.carrier.name) : null,
+          d: Math.round(d * 100) / 100,
+          from: [Math.round(px * 10) / 10, Math.round(py * 10) / 10],
+          to: [Math.round(ball.x * 10) / 10, Math.round(ball.y * 10) / 10]
+        });
+      }
+    }
+  }
+
   function updateBall(dt) {
     var c = ball.carrier, i, q, d;
     if (c) {
@@ -7837,9 +7975,43 @@
         bob = 0.04 + Math.sin(simTime * 2.2) * 0.02;
       }
       rate = 1 - Math.exp(-18 * dt);
-      ball.x += (txb - ball.x) * rate;
-      ball.y += (tyb - ball.y) * rate;
-      if (Math.hypot(ball.x - c.x, ball.y - c.y) > 3.2) { ball.x = txb; ball.y = tyb; }
+      /* v50 ③ — 방향을 틀 때 공이 몸 뒤에서 직선으로 뚫고 오지 않게, 뒤에 있으면
+         옆으로 살짝 비켜 도는 목표를 씁다(공이 발 옆을 따라 돌아온다). */
+      var rbx = ball.x - c.x, rby = ball.y - c.y;
+      var backDot = rbx * dirX + rby * dirY;
+      if (backDot < -0.15) {
+        var perpX = -dirY, perpY = dirX;
+        var sideS = (rbx * perpX + rby * perpY) >= 0 ? 1 : -1;
+        var detour = Math.min(1, -backDot / 1.7);
+        txb += perpX * sideS * 0.85 * detour;
+        tyb += perpY * sideS * 0.85 * detour;
+      }
+      /* v50 ① — 쿠션 트래핑: 받은 직후 0.16초 동안 감속하며 발 앞 목표로 합류. */
+      if (c.trapT > 0) {
+        c.trapT = Math.max(0, c.trapT - dt);
+        var tu = 1 - c.trapT / (c.trapT0 || 0.16);
+        var te = 1 - (1 - tu) * (1 - tu);
+        var ntx = ball.trapX0 + (txb - ball.trapX0) * te;
+        var nty = ball.trapY0 + (tyb - ball.trapY0) * te;
+        /* 감속 합류도 한 프레임 이동 상한은 같다(달리는 선수를 따라가다 튀지 않게) */
+        var tdx = ntx - ball.x, tdy = nty - ball.y, tl = Math.hypot(tdx, tdy);
+        if (tl > 1.55) { ntx = ball.x + tdx * 1.55 / tl; nty = ball.y + tdy * 1.55 / tl; }
+        ball.x = ntx; ball.y = nty;
+      } else {
+        var sx = (txb - ball.x) * rate, sy = (tyb - ball.y) * rate;
+        /* v50 — 한 프레임 이동 상한(1.55): 공이 몸을 뚫고 튀어가지 않게. 스냅 없음. */
+        var sl = Math.hypot(sx, sy);
+        if (sl > 1.55) { sx *= 1.55 / sl; sy *= 1.55 / sl; }
+        ball.x += sx; ball.y += sy;
+        /* v50 — 비정상 이탈(6.5 초과)만 완만하게 되돌린다(예전 3.2 초과 시 한 프레임 스냅 제거) */
+        if (Math.hypot(ball.x - c.x, ball.y - c.y) > 6.5) {
+          ball.x += (txb - ball.x) * 0.22;
+          ball.y += (tyb - ball.y) * 0.22;
+        }
+      }
+      /* v50 — 드리블 중 공의 실제 이동 속도(스핀·연출용) */
+      ball.vx = (ball.x - ball.px) / Math.max(0.001, dt);
+      ball.vy = (ball.y - ball.py) / Math.max(0.001, dt);
       ball.z = bob; ball.vz = 0;
       ball.flight = 0;
       ball.trail = [];
@@ -7865,7 +8037,12 @@
     if (flying && ball.aim && ball.dur > 0.02) {
       ball.flight += dt;
       var u = clamp(ball.flight / ball.dur, 0, 1);
-      var prog = (ball.kind === 'pass') ? (1 - (1 - u) * (1 - u)) : u;
+      /* v50 ② — 땅볼 패스는 도착할 때까지 탄력이 살아 있고(끝 속도 > 0),
+         슈팅은 초반 임팩트가 강하고 공기 저항으로 살짝 감속한다. */
+      var prog, dprog;
+      if (ball.kind === 'pass') { prog = u * (1.42 - 0.42 * u); dprog = 1.42 - 0.84 * u; }
+      else if (ball.kind === 'shot') { prog = u * (1.22 - 0.22 * u); dprog = 1.22 - 0.44 * u; }
+      else { prog = u; dprog = 1; }
       var sx0 = (ball.bx0 == null ? prevX : ball.bx0), sy0 = (ball.by0 == null ? prevY : ball.by0);
       var ax = ball.aim.x - sx0, ay = ball.aim.y - sy0;
       ball.x = sx0 + ax * prog;
@@ -7877,8 +8054,7 @@
         ball.x += (-ay / blen) * boff;
         ball.y += (ax / blen) * boff;
       }
-      /* 남은 지면 속도(선수 AI의 리드패스·연출용) — 땅볼 패스는 도착할수록 줄어든다 */
-      var dprog = (ball.kind === 'pass') ? (2 * (1 - u)) : 1;
+      /* 남은 지면 속도(선수 AI의 리드패스·연출용) — 땅볼 패스는 도착할수록 줄어들되 끝까지 살아 있다 */
       ball.vx = (ax / ball.dur) * dprog;
       ball.vy = (ay / ball.dur) * dprog;
     } else {
@@ -7932,7 +8108,7 @@
         if (q.off || (ball.from && q.side === ball.from.side) || q === ball.receiver) { continue; }
         d = Math.hypot(q.x - ball.x, q.y - ball.y);
         if (d < 2.5) {
-          var pInt = clamp(1.0 * dt * (1 + q.player.stats.def / 110), 0, 0.45);
+          var pInt = clamp(1.0 * dt * (1 + q.player.stats.def / 110) * V50.intK, 0, 0.45);
           pInt *= duelK(q.side);
           if (buffOf('press') > 0 && q.side === 'home') { pInt *= 1 + V45.pressInt * cardK(q.side); }
           if (buffOf('counter') > 0 && q.side === 'home') { pInt *= 1 + V45.counterInt * cardK(q.side); }
@@ -8000,10 +8176,18 @@
 
     if (!ball.carrier && ball.kind === 'idle') {
       play.looseT += dt;
-      if (play.looseT > 1.1) {
-        var np = nearestToBall(play.atkSide === 'home' ? 'away' : 'home', 999) ||
-                 nearestToBall(play.atkSide, 999);
-        if (np) { giveBall(np); }
+      /* v50 ① — 루즈볼 회수: 가까이 온 선수가 실제로 잡는다.
+         v49까지는 1.1초마다 가장 가까운 선수에게 거리와 무관하게 넘겨 자석처럼 보였다. */
+      var pick = null, pickD = ballReach(), qi, qq, qd;
+      for (qi = 0; qi < players.length; qi++) {
+        qq = players[qi];
+        if (qq.off) { continue; }
+        qd = pxDist(qq.x, qq.y, ball.x, ball.y);
+        if (qd < pickD) { pickD = qd; pick = qq; }
+      }
+      if (pick) {
+        giveBall(pick);
+        v50t.loosePick += 1;
         play.looseT = 0;
       }
     }
@@ -9200,8 +9384,8 @@
       ctx.restore();
     }
     var R = Math.max(3.8, r);
-    /* 구르는 방향으로 도는 무늬 — 좌표에서 유도해 상태를 늘리지 않는다 */
-    var spin = (ball.x * 0.42 + ball.y * 0.26) % TAU;
+    /* v50 ② — 구르는 방향·속도·커브에 따라 실제로 도는 무늬 (좌표 유도 → 회전각 누적) */
+    var spin = (ball.rot || 0);
     /* 슛 순간만 따뜻한 잔광 (부드러운 원) */
     if (hot) {
       ctx.save();
@@ -10241,10 +10425,11 @@
        작아지고 옅어져 포물선 높이를 읽을 수 있고, 세기는 부드러운 그라데이센트로 깨끗하게. */
     var bp = scr(ball.x, ball.y);
     var zpx = depthPx(ball.z);
-    var r = Math.max(4.4, W / 108) * (1 + Math.min(0.3, zpx * 0.004));
+    /* v50 ③ — 높이 원근감 강화: 뜬 공은 반지름이 조금 커지고, 바닥 그림자는 더 작고 옅어진다 */
+    var r = Math.max(4.4, W / 108) * (1 + Math.min(0.42, zpx * 0.0065));
     if (ball.z > 0.05 || zpx > 0.6) {
-      var shK = clamp(1 - zpx * 0.007, 0.50, 1);          /* 높을수록 작게 */
-      var shA = clamp(0.42 - zpx * 0.0022, 0.12, 0.42);   /* 높을수록 옅게 */
+      var shK = clamp(1 - zpx * V50.penK, 0.42, 1);       /* 높을수록 작게 */
+      var shA = clamp(0.44 - zpx * 0.0028, 0.09, 0.44);  /* 높을수록 옅게 */
       var srx = Math.max(2.2, r * 1.18 * shK), sry = Math.max(1.1, r * 0.52 * shK);
       ctx.save();
       var shg = ctx.createRadialGradient(bp.x, bp.y, 0, bp.x, bp.y, srx);
@@ -11293,6 +11478,26 @@
       gkUpLive: v49t.gkUp ? { side: v49t.gkUp.side, t: Math.round(v49t.gkUp.t * 100) / 100 } : null,
       waste: c(v49t.waste), cornerLanding: v49t.cornerLanding, cornerBox: v49t.cornerBox,
       cool: { parry: c(v49t.cool.parry), sweep: c(v49t.cool.sweep), giveGo: c(v49t.cool.giveGo), waste: c(v49t.cool.waste) }
+    };
+  };
+
+  /* v50 QA훅 — 공 물리(프레임당 이동)·텔레포트·트래핑·루즈볼·스핀 */
+  M.v50 = function () {
+    var t = v50t;
+    return {
+      frames: t.frames,
+      jump: t.jump, jumpScripted: t.jumpScripted,
+      maxD: Math.round(t.maxD * 100) / 100, maxAt: t.maxAt,
+      jumps: t.jumps,
+      trap: t.trap, trapMaxD: Math.round(t.trapMaxD * 100) / 100,
+      meetPass: t.meetPass, looseRoll: t.looseRoll, loosePick: t.loosePick,
+      spin: Math.round((ball.rot || 0) * 1000) / 1000,
+      spinT: Math.round(t.spinT * 10) / 10, spinMax: Math.round(t.spinMax * 10) / 10,
+      ball: {
+        kind: ball.kind, z: Math.round(ball.z * 100) / 100,
+        vx: Math.round((ball.vx || 0) * 10) / 10, vy: Math.round((ball.vy || 0) * 10) / 10,
+        trapT: ball.carrier ? Math.round((ball.carrier.trapT || 0) * 1000) / 1000 : null
+      }
     };
   };
 

@@ -1,11 +1,11 @@
-/*! 꼬마일레븐 FC v48 — 치고 들어가서 슛 · 인플레이 크로스/헤더/아크로바틱 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v49-20261130';
+/*! 꼬마일레븐 FC v50 — 공 움직임(물리·드리블·쿠션트래핑·스핀) 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v50-20261130';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=49&b=51', './js/data.js?v=49&b=51', './js/pvp.js?v=49&b=51', './js/match.js?v=49&b=51', './js/bgm.js?v=49&b=51', './js/game.js?v=49&b=51',
+        './css/style.css?v=50&b=52', './js/data.js?v=50&b=52', './js/pvp.js?v=50&b=52', './js/match.js?v=50&b=52', './js/bgm.js?v=50&b=52', './js/game.js?v=50&b=52',
         './assets/hero-banner.jpg'
       ]).catch(function () {});
     }).then(function () { return self.skipWaiting(); })
