@@ -3086,10 +3086,19 @@ body.rot { overflow: hidden; }
 .gb-tx span b { display: inline; font-size: 9px; color: #2f6a12; }
 .gb-note { margin-top: 6px; padding: 5px 7px; border-radius: 9px; background: rgba(200, 241, 105, .14);
   font-size: 8.5px; line-height: 1.45; font-weight: 700; color: #3c5a1c; }
-.gb-opt { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line); }
+.gb-opt { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line);
+  position: sticky; bottom: -2px; background: var(--card); }
 .gb-opt > div { flex: 1 1 auto; min-width: 0; }
 .gb-opt b { display: block; font-size: 10px; font-weight: 900; color: var(--ink); }
 .gb-opt span { display: block; font-size: 8.5px; font-weight: 700; color: var(--ink3); }
+/* 낮은 화면(844×360 · 915×412)에서 탭·본문·토글 줄이 한 화면에 들어오게 압축 */
+@media (max-height: 412px) {
+  .gb-tab { height: 25px; }
+  .gb-lead { margin-bottom: 4px; }
+  .gb-row { padding: 4px 0; }
+  .gb-note { margin-top: 4px; padding: 4px 6px; }
+  .gb-opt { margin-top: 5px; padding-top: 5px; }
+}
 
 /* 초보 감독 1줄 힌트 — 마이팀 전술 영역 · 클럽 탭 상단(닫으면 기억) */
 .co-hint { display: flex; align-items: center; gap: 5px; padding: 5px 7px; border-radius: 10px;
