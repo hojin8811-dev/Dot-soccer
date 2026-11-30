@@ -901,6 +901,7 @@ var ACADEMY_TOP_BONUS = { money: 2000, exp: 150 };      // 득점왕(우리 유�
 - **`scripts/v50_sim.py`**(62v62 / 70v60 밸런스) · **`scripts/v50_check.py`** `[출력폴더] [all|sim|phys|ball|air|match|ui|oldsave|rotate|live]`.
 - **실측(100경기 62v62)**: **2.10골**(1.10:1.00) · **0:0 13%** · 슈팅 5.9:5.8 · 승/무/패 36/33/31% · **텔레포트 0건**. 70v60(18경기) 승률 67~78% · xG 1.8:0.45.
 - **`V50` 튜닝표**: `finK 0.56` · `intK 1.12` · `meetK 1.16` · `reachK 1.40` · `atkChaseR 10` · `looseDamp 0.62` · `spinK 1.40` · `penK 0.0095` · `holdK 0`. 자석이 없어져 **슛 기회가 30%+ 늘어** `finK`로 득점대를 맞췄다(더 많은 골 0.62~0.66 / 적게 0.50~0.52).
+- **라이브 검증(`?v=50&b=52`, `v50_check live`)** — **41/41 PASS**: 62v62 40경기 **1.98골 · 0:0 18%** · **텔레포트 0** · 70v60 18경기 2.61골 · 승률 72% · 90분 완주(clock 90 · **fps 60.3** · 토큰 22) · 가로 넘침 0 · **md5 6/6 일치**(index·match·game·data·style·sw) · sw 캐시 **`dot-soccer-v50-20261130`** · pageerror 0 · 콘솔 0 · 4xx 0.
 - **회귀**: `v49_check` **42/42** · `v48_check` 33/33 · `v47_check` 61/61 · `v46_check` 60/60 · `v45_check` 23/23 · `v42_check` 63/64(타워 1건은 확률 패배 → 재실행 10/10). `v44_check`는 버전 문자열 검사 2건만 불일치.
 
 

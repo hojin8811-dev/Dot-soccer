@@ -43,8 +43,9 @@
   - **물리 텔레포트 0건** — 40경기(62v62) + 18경기(70v60) + 90분 동기 시뮬에서 **인플레이 프레임당 공 이동 > 3.5 가 0건**(킥·세트피스·골 리셋·리바운드·파울 재배치는 `v50ScriptedMove()`로 구분해 별도 집계, 경기당 4회).
   - **쿠션 트래핑 130회/경기 · 리시버 마중 119회 · 루즈볼 굴림 17회/회수 39회 · 공 회전 누적 146초** 실측.
   - **844×390 90분 완주** — fps 59, 토큰 22, 콘솔 0, pageerror 0, 4xx 0, 가로 넘침 0.
+  - **라이브(`?v=50&b=52`)**: `v50_check.py live` **41/41 PASS** — 62v62 1.98골·0:0 18% · 70v60 2.61골·72% · 90분 완주(fps 60.3·토큰 22) · **md5 6/6 일치** · sw `dot-soccer-v50-20261130` · 오류 0 · 4xx 0.
   - **회귀**: `v42_check` 63/64(타워 1건은 확률 패배 — 재실행 10/10) · `v45_check` 23/23 · `v46_check` 60/60 · `v47_check` 61/61 · `v48_check` 33/33 · `v49_check` **42/42**(세컨드볼·스위퍼·원투·극장골·시간 끌기·코너 대형 전부 유지) · `v44_check`는 버전 문자열 검사만 불일치.
-  - 스크린샷 `preview/v50/` — `v50-ball-live` / `v50-ball-zoom`(발밑 공) · `v50-air-ball-zoom` / `v50-air-shadow1~3`(뜬 공·높이) · `v50-match` / `v50-match-result` · `v50-home/squad/club` · `v50-rotate`.
+  - 스크린샷 `preview/v50/` — `v50-ball-live` / `v50-ball-zoom`(발밑 공) · `v50-air-ball-zoom` / `v50-air-shadow1~3`(뜬 공·높이) · `v50-match` / `v50-match-result` · `v50-home/squad/club` · `v50-rotate` · 라이브: `v50-live-home` · `v50-live-match` · `v50-live-match-result` · `v50-live-ball-zoom` · `v50-live-air-ball-zoom`.
 
 ---
 
