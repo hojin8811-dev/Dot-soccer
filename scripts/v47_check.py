@@ -14,7 +14,7 @@
   · rotate : 390×844 세로 회전 안내
   · live   : 라이브 URL + 자산 md5 일치 + 캐시 이름 확인
 """
-import hashlib, json, os, subprocess, sys, time, urllib.request
+import hashlib, json, os, subprocess, sys, time, urllib.parse, urllib.request
 
 os.environ.setdefault('PLAYWRIGHT_BROWSERS_PATH', '/workspace/.cache/ms-playwright')
 os.environ['LD_LIBRARY_PATH'] = ('/workspace/.cache/syslibs/usr/lib/x86_64-linux-gnu:'
@@ -98,18 +98,15 @@ def md5_local(rel):
         return hashlib.md5(f.read()).hexdigest()
 
 def md5_live(base, rel):
-    u = base.rstrip('/')
-    if u.endswith('index.html') or 'index.html' in u:
-        u = u.split('index.html')[0].rstrip('/')
-    if not u:
-        return ''
-    req = urllib.request.Request(f'{u.rstrip("/")}/{rel}', headers={'Cache-Control': 'no-cache'})
+    req = urllib.request.Request(f'{base.rstrip("/")}/{rel}', headers={'Cache-Control': 'no-cache'})
     with urllib.request.urlopen(req, timeout=25) as r:
         return hashlib.md5(r.read()).hexdigest()
 
 LIVE_BASE = ''
 if LIVE:
-    LIVE_BASE = LIVE.split('index.html')[0].rstrip('/')
+    _u = urllib.parse.urlsplit(LIVE)
+    LIVE_BASE = f'{_u.scheme}://{_u.netloc}{_u.path.rsplit("/", 1)[0]}'
+    print('LIVE_BASE', LIVE_BASE)
 
 try:
     with sync_playwright() as pw:
@@ -417,7 +414,10 @@ try:
         # ── ⑥ 라이브 ──────────────────────────────────────────────
         if MODE in ('live', 'all') and LIVE:
             idx = pg.evaluate("() => ({ title: document.title, scripts: [...document.querySelectorAll('script[src]')].map(s => s.getAttribute('src')), css: [...document.querySelectorAll('link[rel=stylesheet]')].map(l => l.getAttribute('href')), manifest: (document.querySelector('link[rel=manifest]')||{}).getAttribute ? document.querySelector('link[rel=manifest]').getAttribute('href') : '' })")
-            ok('라이브 index.html = v47&b=49', 'v47&b=49' in idx['manifest'] and all('v=47&b=49' in s for s in idx['scripts'] if 'js/' in s) and 'v=47&b=49' in idx['css'][0], idx['css'])
+            ok('라이브 index.html = v47&b=49', 'v=47&b=49' in (idx['manifest'] or '')
+               and all('v=47&b=49' in x for x in idx['scripts'] if 'js/' in x)
+               and all('v=47&b=49' in x for x in idx['css']),
+               {'manifest': idx['manifest'], 'css': idx['css'], 'scripts': [x.split('/')[-1] for x in idx['scripts']]})
             sw = pg.evaluate("() => navigator.serviceWorker.getRegistration().then(r => r ? (r.active ? r.active.scriptURL : '') : '')")
             ok('라이브 서비스워커 등록', 'sw.js' in (sw or ''), sw)
             md = {}
