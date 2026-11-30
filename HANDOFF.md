@@ -815,6 +815,14 @@ var ACADEMY_TOP_BONUS = { money: 2000, exp: 150 };      // 득점왕(우리 유�
 - **회귀**: `v42_check` **64/64** · `v45_check` **23/23** · `v46_check` **60/60** · `v47_check` **61/61** · pageerror 0 · 콘솔 0 · 4xx 0.
 - 스크린샷 `preview/v48/` — `v48-cross-air` · `v48-cross-header` · `v48-cross-volley` · `v48-cross-acro`(오버헤드 킥) · `v48-match` · `v48-match-result` · `v48-home/squad/club` · `v48-rotate`.
 
+### ⑤ 라이브 (`?v=48&b=50` · 2026-11-30)
+
+- 배포: **Git Data API**(blob→tree→commit→ref, fast-forward) **`a79a5d7`**(코드·문서·v48 하네스·로컬 스크린샷 10장). push 후 **~50초** 반영(`?v=48&b=50` 폴링). (git clone/push 는 HTTP 413 — `scripts/v48_push.py`.)
+- **md5 로컬 = 라이브 일치**: `index.html` `6c69e87f` · `js/match.js` `c9441c8f` · `sw.js` `fd5d1fc7` · `manifest.webmanifest` `046bab06` · `sw.js` 캐시 **`dot-soccer-v48-20261130`** · `index.html` 의 `?v=48&b=50` **10곳**.
+- `URL=https://hojin8811-dev.github.io/Dot-soccer/?v=48&b=50 python3 scripts/v48_check.py preview/v48 match|air` — **match 6/6**(fps **59.2** · 하프타임 46분 · **90분 완주** clock 90 · 토큰 22/22 · 넘침 0) · **air 5/5**(공중 크로스 → 🤯/💥 헤더 · 🔥 논스톱 발리 · 🌀 오버헤드 킥 · 말풍선/중계 확인) · **오류 0 · 콘솔 0 · HTTP 4xx 0**.
+- 라이브 실경기 계측: 인플레이 공중 크로스 **1회**(홈) · 치고 들어가기 **12회** · 드라이브 **4회** · 박스 침투 패스 1회 · 슛 판단 5회.
+- 스크린샷: `preview/v48/` 라이브분 — `v48-live-cross-air-844x390.png` · `v48-live-cross-header-844x390.png` · `v48-live-cross-volley-844x390.png` · `v48-live-cross-acro-844x390.png` · `v48-live-match-844x390.png` · `v48-live-match-result-844x390.png`
+
 ## 3. 실제로 확인한 값 (2026-11-28, 로컬 `python3 -m http.server` + Playwright Chromium 844×390)
 
 | 항목 | 결과 |

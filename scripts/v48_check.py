@@ -274,8 +274,13 @@ try:
                 goth = pg.evaluate("() => DS.Match.v48().finish.header + DS.Match.v48().finish.dive") > 0
             ok('헤더/다이빙 헤더 마무리 발생', goth, {'tries': tries, 'finish': pg.evaluate("() => DS.Match.v48().finish")})
             shot(pg, f'{TAG}-cross-header-844x390')
-            txt = pg.evaluate("() => { const b = document.getElementById('m-comm-body'); return b ? b.innerText : ''; }")
-            ok('중계 문구에 헤더/발리/아크로바틱 표현', ('헤더' in txt) or ('발리' in txt) or ('아크로바틱' in txt) or ('오버헤드' in txt), txt[:120])
+            txt = pg.evaluate("""() => { const b = document.getElementById('m-comm-body');
+                const t = b ? b.innerText : '';
+                const pr = DS.Match.probe ? DS.Match.probe() : { home: [], away: [] };
+                const bub = [...(pr.home || []), ...(pr.away || [])].map(p => p.bubble || '').join(' | ');
+                return t + ' || ' + bub; }""")
+            ok('중계 문구·말풍선에 헤더/발리/아크로바틱 표현',
+               any(k in txt for k in ('헤더', '발리', '아크로바틱', '오버헤드')), txt[-160:])
             time.sleep(1.2)
             # 낮은 크로스 → 발리 (최대 6회 시도)
             gotv = False
