@@ -529,9 +529,9 @@ try:
               if (m.type == 'error' and 'ServiceWorker' not in m.text) else None)
         pg.on('response', lambda r: BAD.append(str(r.status) + ' ' + r.url) if r.status >= 400 else None)
 
-        if MODE in ('all', 'tip') and not LIVE:
+        if MODE == 'tip' or (MODE == 'all' and not LIVE):
             run_tip(pg)
-        if MODE in ('all', 'facility') and not LIVE:
+        if MODE == 'facility' or (MODE == 'all' and not LIVE):
             run_facility(pg)
         if MODE in ('all', 'pay') or LIVE:
             run_pay(pg)

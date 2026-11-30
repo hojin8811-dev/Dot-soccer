@@ -38,7 +38,8 @@
   - `tip` 8/8 · `facility` 9/9 · `pay` 19/19 · `gk` 6/6 · `poor` 5/5 · `layout` 11/11 · `regress` 11/11
   - 실측: **7,200 → 2,200**(5,000원 차감) · CB→ST · `apt.ST=9` · `apt.CB` 4→7 · `poacher → sweeper` · 보유 1,200 은 차단 · 844×390 5·5·3줄 / 390×844 4·4·4·1줄 · **90분 완주(clock 90)** · 세이브 재로드 후 적성 9 유지 · 콘솔 0 · pageerror 0 · 4xx 0
   - 시설: 확인 전 **30,000 그대로** → 확인 후 **Lv.0→1 · 28,600**
-  - 스크린샷 `preview/v51/` — `v51-modal-844x390` · `v51-pick-ST-844x390` · `v51-after-844x390` · `v51-poor-844x390` · `v51-gk-field-to-gk-844x390` · `v51-modal-390x844` · `v51-rotate-390x844` · `v51-facility-confirm-844x390` · `v51-club-after-844x390` · `v51-match-report-844x390` · `v51-home-844x390`
+  - **라이브(`?v=51&b=53`, `v51_check live`)**: **md5 8/8 일치** · sw `dot-soccer-v51-20261130` · 라이브 포지션 변경 실동작(5,000원·적성 9/7) · **라이브 tip 8/8** · **라이브 facility 9/9** · 콘솔 0 · pageerror 0 · 4xx 0
+  - 스크린샷 `preview/v51/` — `v51-live-modal-844x390` · `v51-live-after-844x390` · `v51-live-facility-confirm-844x390` · `v51-live-club-after-844x390` · `v51-modal-844x390` · `v51-pick-ST-844x390` · `v51-after-844x390` · `v51-poor-844x390` · `v51-gk-field-to-gk-844x390` · `v51-modal-390x844` · `v51-rotate-390x844` · `v51-facility-confirm-844x390` · `v51-club-after-844x390` · `v51-match-report-844x390` · `v51-home-844x390`
 
 ---
 

@@ -945,6 +945,7 @@ var ACADEMY_TOP_BONUS = { money: 2000, exp: 150 };      // 득점왕(우리 유�
   - `layout` **11/11**: 844×390 5·5·3줄 · 390×844 4·4·4·1줄 · 버튼 36px · 가로 넘침 0 · 회전 안내
   - `regress` **11/11**: 세이브 재로드 후 포지션·적성(9)·이력·자금 유지 · 홈/마이팀/클럽/상점 넘침 0 · **90분 완주(clock 90, 1:0)** · 콘솔 0 · pageerror 0 · 4xx 0
 - **스크린샷 `preview/v51/`**: `v51-modal-844x390` · `v51-modal-pick-844x390` · `v51-pick-ST-844x390` · `v51-after-844x390` · `v51-poor-844x390` · `v51-gk-field-to-gk-844x390` · `v51-modal-390x844` · `v51-modal-pick-390x844` · `v51-rotate-390x844` · `v51-facility-confirm-844x390` · `v51-club-after-844x390` · `v51-match-report-844x390` · `v51-home-844x390`
+- **라이브 검증(`?v=51&b=53`, `v51_check live`)** — **md5 8/8 일치**(index·data·pvp·match·bgm·game·style·sw — pvp.js 1회는 GitHub Pages 일시 503, 재조회 일치) · sw 캐시 **`dot-soccer-v51-20261130`** · 라이브 실동작(포지션 변경 5,000원 차감 · 적성 9/7 · 모달 즉시 갱신 · 토스트) · **라이브 tip 8/8** · **라이브 facility 9/9** · 콘솔 0 · pageerror 0 · 4xx 0. 라이브 스크린샷 `v51-live-modal-844x390` · `v51-live-after-844x390` · `v51-live-facility-confirm-844x390` · `v51-live-club-after-844x390`
 - **기존 회귀**: `v50_check` `ui` 3/3 · `oldsave` 1/1 이상 없음(포지션 변경·주발 규칙 수정 후 재실행).
 
 ## 3. 실제로 확인한 값 (2026-11-28, 로컬 `python3 -m http.server` + Playwright Chromium 844×390)
