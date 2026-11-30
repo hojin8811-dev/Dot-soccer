@@ -3037,3 +3037,22 @@ body.rot { overflow: hidden; }
 /* 경기 중 터치라인 지시 세그먼트도 같은 기준 */
 .m-touch .seg button, .m-tac .seg button { min-height: 28px; }
 .tl-strip { min-height: 30px; }
+
+/* ═════════════ v45 — 전술 체감 연출 (피치 상단 발동 배너 · 카드 강조) ═════════════ */
+.tac-strip.v45 { gap: 4px; max-width: 58%; }
+.tac-cap.v45 {
+  display: flex; align-items: center; gap: 3px;
+  padding: 1px 7px 2px; border-radius: 99px;
+  background: linear-gradient(90deg, rgba(200, 241, 105, .26), rgba(200, 241, 105, .07));
+  border: 1px solid rgba(200, 241, 105, .55);
+  color: #eaffb8; font-size: 7px; font-weight: 900; letter-spacing: .3px;
+  box-shadow: 0 0 10px rgba(200, 241, 105, .25);
+  animation: tacCapPulse 1.6s ease-in-out infinite;
+}
+.tac-strip.v45 .tac-pill {
+  border-width: 1.4px;
+  box-shadow: 0 0 12px -2px var(--pc, #c8f169), 0 3px 10px rgba(0, 0, 0, .42);
+}
+.tac-strip.v45 .tac-pill b { font-size: 9px; }
+.tac-strip.v45 .tac-pill u { font-size: 8px; min-width: 17px; text-align: right; }
+@keyframes tacCapPulse { 0%, 100% { opacity: .82; } 50% { opacity: 1; } }

@@ -5534,8 +5534,17 @@
   }
   function touchSummary(cur) {
     cur = cur || touchInit();
-    return touchLabelOf('mentality', cur.mentality) + ' · ' + touchLabelOf('pressing', cur.pressing) + ' · ' +
-      touchLabelOf('line', cur.line) + ' · ' + touchLabelOf('focus', cur.focus);
+    /* v45 — 지시가 숫자로 무엇을 바꿨는지 앞에 붙인다(슈팅 시도 · 수비 접근 속도).
+       스트립 폭이 좁아 라벨은 짧게, 배율은 한 번만 보여 준다. */
+    var shotK = { defensive: 0.84, balanced: 1, attacking: 1.15, allout: 1.30 }[cur.mentality];
+    if (typeof shotK !== 'number') { shotK = 1; }
+    var head = shotK === 1 ? '슛 100%' : ('슛×' + shotK.toFixed(2).replace(/0$/, ''));
+    var ch = { low: -8, normal: 0, high: 9 }[cur.pressing] || 0;
+    if (ch) { head += ' 접근' + (ch > 0 ? '+' : '') + ch + '%'; }
+    var short = { '전방 압박': '전방', '밸런스': '양쪽', '표준': '기본' };
+    var lab = function (k, v) { var s = touchLabelOf(k, v); return short[s] || s; };
+    return head + ' · ' + lab('mentality', cur.mentality) + ' · ' + lab('pressing', cur.pressing) + ' · ' +
+      lab('line', cur.line) + ' · ' + lab('focus', cur.focus);
   }
   function touchDrawerHTML() {
     var cur = touchInit(), html = '', i, j, g;
@@ -5549,7 +5558,7 @@
       }
       html += '</div></div>';
     }
-    html += '</div><div class="mt-foot">바꾸면 즉시 라인 · 압박 · 루트가 달라집니다</div>';
+    html += '</div><div class="mt-foot">바꾸면 침투 인원 · 슈팅 시도 · 압박 속도 · 박스 밀집도가 즉시 달라집니다</div>';
     return html;
   }
   function updateTouchHud(st) {
@@ -5685,7 +5694,7 @@
       } else {
         var stripSig = st.buffs.map(function (x) { return x.key; }).join(',');
         if (strip.getAttribute('data-sig') !== stripSig) {
-          var sh = '', si;
+          var sh = '<div class="tac-cap v45">⚡ 전술 발동</div>', si;
           for (si = 0; si < st.buffs.length; si++) {
             b2 = st.buffs[si];
             sh += '<div class="tac-pill" style="--pc:' + (b2.color || '#c8f169') + '">' +
@@ -5703,7 +5712,7 @@
             if (tus[bi]) { tus[bi].textContent = st.buffs[bi].left + 's'; }
           }
         }
-        strip.className = 'tac-strip on';
+        strip.className = 'tac-strip on v45';
       }
     }
     /* v44 — 경기 미션 진행도 */

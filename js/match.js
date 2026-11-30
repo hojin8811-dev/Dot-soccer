@@ -127,8 +127,13 @@
   };
   /* 성향 → 기존 전술 형태(shape) 토큰. AI 감독 포스처와 같은 어휘를 쓴다. */
   var TOUCH_SHAPE = { defensive: 'defense', balanced: 'balanced', attacking: 'attack', allout: 'allout' };
-  var TOUCH_PRESSURE = { low: -15, normal: 0, high: 17 };
-  var TOUCH_LINE = { deep: -9, standard: 0, high: 9 };
+  var TOUCH_PRESSURE = { low: -22, normal: 0, high: 24 };
+  var TOUCH_LINE = { deep: -12, standard: 0, high: 12 };
+  /* v45 — 터치라인 성향이 '슈팅 시도 · 걷어내기 성향 · 압박 접근 속도'에도 직접 걸린다.
+     v44까지는 라인 높이·침투 인원·폭만 바뀌어, 지시를 바꿔도 슈팅 수·박스 장면이 그대로였다. */
+  var TOUCH_SHOT = { defensive: 0.84, balanced: 1, attacking: 1.15, allout: 1.30 };
+  var TOUCH_CLEAR = { defensive: 0.075, balanced: 0.022, attacking: 0.008, allout: 0.004 };
+  var TOUCH_CHASE = { low: -8, normal: 0, high: 9 };      /* 공을 쫓는 수비의 접근 속도(%) */
   var TOUCH_FOCUS_X = { left: 24, center: 50, right: 76 };
   var touch = { mentality: 'balanced', pressing: 'normal', line: 'standard', focus: 'balance' };
 
@@ -140,9 +145,9 @@
   function blankLockCount() { return { fight: 0, crea: 0, dev: 0, calm: 0 }; }
   function ctacN(k) { var v = ctac ? ctac[k] : 50; return typeof v === 'number' ? clamp(v, 0, 100) : 50; }
   /* 수비 라인: ±7 (월드 y 단위) · 압박: ±9 (press 지표) · 측면: -1 ~ +1 (가중치) */
-  function ctacLine() { return (ctacN('line') - 50) / 50 * 7; }
-  function ctacPress() { return (ctacN('press') - 50) / 50 * 9; }
-  function ctacWing() { return (ctacN('wide') - 50) / 50; }
+  function ctacLine() { return (ctacN('line') - 50) / 50 * 10; }
+  function ctacPress() { return (ctacN('press') - 50) / 50 * 15; }
+  function ctacWing() { return (ctacN('wide') - 50) / 50 * 1.15; }
   function lockKeyOf(p) { return (p && p.player && p.player.lock) || ''; }
   function lockVal(p, k) { var f = DS.LOCK_FX && DS.LOCK_FX[lockKeyOf(p)]; return f && typeof f[k] === 'number' ? f[k] : 0; }
   /* 같은 성향 3명↑ 3%, 5명↑ 6% — 가산 확률 */
@@ -242,12 +247,56 @@
     /* v39 — 보통 격차(+10)는 약팀도 비벼 볼 수 있게 완만히, 큰 격차(+20)는 확실히 갈리게 볼록 곡선 */
     return clamp(1 + (g >= 0 ? 1 : -1) * (0.008 * a + 0.0011 * a * a), 0.62, 1.62);
   }
-  /* 전술 카드·감독 보정의 무게 — 크게 열세인 팀은 카드로 판을 쉽게 뒤집지 못한다 */
+  /* ═════════════ v45 — 전술 카드 '체감' 배율 ═════════════
+     사용자 지시(2026-11-30): "전술 효과가 더 강화됐으면 좋겠어. 전술을 쓰면 딱 체감되게."
+     제약: 카드 지속시간(dur)은 절대 늘리지 않는다(js/data.js 8~26초 그대로).
+     카드를 켠 '동안'의 영향력만 2~2.5배로 키운다.
+     아래 값은 전부 buffOf(fx) > 0 일 때만 더해지므로, 카드를 쓰지 않는 경기의
+     기본 밸런스(v44)는 숫자 하나 바뀌지 않는다. */
+  var V45 = {
+    pressPT: 0.95,      /* 태클 성공률 가산 — v44 0.45 */
+    pressDef: 16,       /* 태클 판정 수비력 가산 — v44 9 */
+    pressRad: 42,       /* 압박 인원·반경 지표 가산 — v44 26 */
+    pressInt: 0.92,     /* 상대 패스 차단 확률 가산 — v44 0.40 */
+    counterPT: 0.60,    /* 역습 카드의 탈취 가산(압박과 별도로 겹친다) */
+    counterInt: 0.55,
+    atkAcc: 0.19,       /* 슈팅 정확도 가산 — v44 0.09 */
+    atkXg: 0.115,       /* xG 가산 — v44 0.05 */
+    longAcc: 0.19,
+    longXg: 0.085,      /* v44 0.035 */
+    atkShot: 0.24,      /* 슈팅 시도 확률 가산 — v44 0.12 */
+    longRange: 18,      /* 중거리 슈팅 사거리 — v44 12 */
+    tikiSpeed: 1.28,    /* 패스 속도 — v44 1.12 */
+    tikiErr: 0.90,      /* 패스 오차 반경 — v44 1.2 */
+    buildErr: 1.55,     /* v44 2.0 */
+    invertErr: 1.75,
+    tikiKeep: 0.60,     /* 티키타카 중 캐리어가 탈취당할 확률 배율 — v44 0.75 */
+    tikiInt: 0.52,      /* 상대 패스 차단 배율 — v44 0.70 */
+    tempoSpd: 1.30,     /* 전원 이동 속도 — v44 1.18 */
+    roarSpd: 1.24,      /* v44 1.10 */
+    defXg: 0.115,       /* 원톱 고립: 상대 xG 감산 — v44 0.045 */
+    busXg: 0.135,       /* 파이브백 잠그기: v44 0.06 */
+    spXg: 0.11          /* 세트피스 xG 가산 — v44 0.05 */
+  };
+  /* v45 계측 — 하네스가 '전술이 실제로 터졌는지'를 센다 */
+  var v45t = { calls: 0, pressTackle: 0, counterTackle: 0, tikiKeep: 0, throughOk: 0, longShot: 0, lockSave: 0, apexShot: 0, lastPressCall: -99 };
+  /* v45 — 전술 콜아웃(피치 상단에 짧게 뜨는 문구). 같은 문구가 겹치지 않게 0.35초 간격 */
+  var tacCallFx = { t: 0, t0: 1.7, text: '', color: '#c8f169' };
+  function tacCall(text, color) {
+    if (tacCallFx.t > 0.35) { return false; }
+    tacCallFx = { t: 1.7, t0: 1.7, text: text, color: color || '#c8f169' };
+    v45t.calls += 1;
+    return true;
+  }
+
+  /* 전술 카드·감독 보정의 무게 — 크게 열세인 팀은 카드로 판을 쉽게 뒤집지 못한다
+     v45 — 가드 구간을 -10 이하로 좁혔다. ±8 이내(동급 포함) 경기는 카드 타이밍으로
+     확실히 뒤집히게 하고, +20 이상 압도적 전력차만 카드 한 장으로 뒤집히지 않게 막는다. */
   function cardK(side) {
     var g = gapOf(side);
     var k = 1;
-    if (g <= -10) { k = 0.68; }
-    else if (g <= -6) { k = 0.85; }
+    if (g <= -14) { k = 0.62; }
+    else if (g <= -10) { k = 0.78; }
     /* v42 — 전술 연구소 [전술 카드 정밀화]: 카드 효과 +12% */
     return k * (1 + (v42cfg.cardBoost || 0));
   }
@@ -1225,9 +1274,10 @@
     if (side === 'home') { depth += TOUCH_LINE[touch.line] || 0; }
     /* v38 — 유저 커스텀 수비 라인 지시(±7) */
     if (side === 'home') { depth += ctacLine(); }
-    if (side === 'home' && buffOf('offside') > 0 && !noTrap) { depth += 6; }
-    if (side === 'home' && buffOf('press') > 0) { depth += 5; }
-    if (side === 'home' && buffOf('def') > 0) { depth -= 6; }
+    if (side === 'home' && buffOf('offside') > 0 && !noTrap) { depth += 10; }
+    if (side === 'home' && buffOf('press') > 0) { depth += 8; }
+    if (side === 'home' && buffOf('counter') > 0) { depth += 5; }
+    if (side === 'home' && buffOf('def') > 0) { depth -= 8; }
     if (play.counterT > 0 && play.counterSide !== side) { depth -= 6; }
     if (play.recoverT > 0 && play.recoverSide === side) { depth -= 4; }
     depth = clamp(depth, 5, 62);
@@ -1275,12 +1325,12 @@
     /* v38 — 라커룸 성향: 헌신형이 많을수록, 같은 성향 시너지가 켜질수록 압박이 세진다 */
     press += ((lockCount[side] || {}).dev || 0) * 1.4 + synOf(side, 'dev') * 100;
     if (side === 'home') {
-      if (buffOf('press') > 0) { press += 26; }
+      if (buffOf('press') > 0) { press += V45.pressRad; }
       /* v39 카드 — 하이프레스 역습은 압박 인원·반경을 넓히고, 인버티드 풀백은 중원 수를 더한다.
-         파이브백 잠그기는 전방 압박을 줄이고 블록을 내린다. */
-      if (buffOf('counter') > 0) { press += 14; }
-      if (buffOf('invert') > 0) { press += 6; }
-      if (buffOf('parkbus') > 0) { press -= 10; }
+         파이브백 잠그기는 전방 압박을 줄이고 블록을 내린다. (v45에서 보정 폭 확대) */
+      if (buffOf('counter') > 0) { press += 24; }
+      if (buffOf('invert') > 0) { press += 10; }
+      if (buffOf('parkbus') > 0) { press -= 12; }
       /* v39 — 전력차: 강팀은 압박 인원·반경이 넓다 */
       press += gapOf('home') * 0.45;
       press += mfx('press') * 1.2;
@@ -1300,7 +1350,10 @@
        v20 — 홈이 '총공세 + 전방 압박'을 직접 지시했을 때만 3명까지 허용한다. */
     var n = press >= 62 ? 2 : 1;
     if (side === 'home' && touch.mentality === 'allout' && touch.pressing === 'high') { n = 3; }
-    return { n: Math.min(3, n), radius: 8.2 + press * 0.165, press: press };
+    /* v45 — 압박·역습 카드가 켜지면 공을 잃는 순간 2~3명이 즉시 달라붙는다 */
+    if (side === 'home' && (buffOf('press') > 0 || buffOf('counter') > 0)) { n = Math.max(n, 3); }
+    var radK = (side === 'home' && buffOf('press') > 0) ? 0.185 : 0.165;
+    return { n: Math.min(3, n), radius: 8.2 + press * radK, press: press };
   }
 
   /* ─────────────────────────  포지션 구역 · 생성  ───────────────────────── */
@@ -2015,6 +2068,8 @@
     /* v25 — 전술 오버레이·파티클·데칼·킥오프 상태 초기화 */
     initCards();
     parts = []; decals = []; cardAce = {}; cardHitCount = {};
+    v45t = { calls: 0, pressTackle: 0, counterTackle: 0, tikiKeep: 0, throughOk: 0, longShot: 0, lockSave: 0, apexShot: 0, lastPressCall: -99 };
+    tacCallFx = { t: 0, t0: 1.7, text: '', color: '#c8f169' };
     pressChain = { n: 0, t: 0 };
     v25t = {
       spawn: 0, peak: 0, cards: 0, overlays: 0, confetti: 0,
@@ -2880,11 +2935,26 @@
           if (burst && !play.burstOn) { play.burstOn = true; v19t.burst[def] += 1; }
         }
       }
+      /* v45 — 압박·역습 카드: 공을 잃은 직후 반경과 상관없이 3명이 즉시 달라든다(카운터프레스 버스트) */
+      if (def === 'home' && play.recoverT > 0 && play.recoverSide === 'home' &&
+          (buffOf('press') > 0 || buffOf('counter') > 0)) {
+        var swarm3 = nearestNToBall('home', 3);
+        if (swarm3.length > 2) {
+          pressers = swarm3;
+          if (!play.swarmed) { play.swarmed = true; tele.swarm.home += 1; }
+        }
+      }
     }
     if (carrier) {
       assignMarks(def);
       play.supT -= dt;
       if (play.supT <= 0) { play.supT = 0.4; assignSupport(carrier); }
+      /* v45 — 압박/역습 카드가 켜져 있고 2명 이상이 실제로 달라붙었을 때 콜아웃(4초에 한 번) */
+      if (carrier.side !== 'home' && def === 'home' && pressers.length >= 2 &&
+          (buffOf('press') > 0 || buffOf('counter') > 0) && simTime - (v45t.lastPressCall || -99) > 4) {
+        v45t.lastPressCall = simTime;
+        tacCall('⚡ 압박!', '#ff9f8a');
+      }
     } else {
       play.supList = null;
     }
@@ -3097,17 +3167,27 @@
       }
     }
 
-    /* 하프스페이스 카드: AM/WF 대각선 침투 */
+    /* 하프스페이스 카드: AM/WF 대각선 침투 (v45 — 침투 깊이 8→13) */
     if (buffOf('atk') > 0 && (p.pos === 'AM' || p.pos === 'LWF' || p.pos === 'RWF') && st !== 'build') {
-      ty += z.dir * 8;
-      tx += (a.x < 50 ? 8 : -8);
+      ty += z.dir * 13;
+      tx += (a.x < 50 ? 11 : -11);
     }
-    /* 라인 브레이크: 중원 한 칸 전진 */
-    if (buffOf('through') > 0 && g === 'MF') { ty += z.dir * 4; }
+    /* 라인 브레이크: 중원 한 칸 전진 (v45 4→8) */
+    if (buffOf('through') > 0 && g === 'MF') { ty += z.dir * 8; }
     /* 골키퍼 빌드업: 후방 라인도 함께 올라와 짧은 패스 각을 만든다 */
-    if (buffOf('build') > 0 && (isGK(p) || isDefGroup(p))) { ty += z.dir * 3; }
+    if (buffOf('build') > 0 && (isGK(p) || isDefGroup(p))) { ty += z.dir * 5; }
     /* 오프사이드 트랩: 수비 라인이 동시에 전진 */
-    if (p.side === 'home' && buffOf('offside') > 0 && g === 'DF' && ball.y < 70) { ty += z.dir * 3; }
+    if (p.side === 'home' && buffOf('offside') > 0 && g === 'DF' && ball.y < 70) { ty += z.dir * 5; }
+    /* v45 — 가짜 9번: 최전방이 내려오고 2선이 그 자리로 파고든다 */
+    if (p.side === 'home' && buffOf('false9') > 0 && st !== 'build') {
+      if (p.pos === 'ST' || p.pos === 'CF') { ty -= z.dir * 7; }
+      else if (p.pos === 'AM' || isMidGroup(p)) { ty += z.dir * 6; }
+    }
+    /* v45 — 타겟맨 포스트: 최전방이 볼을 등지고 버티며 세컨볼 자리를 만든다 */
+    if (p.side === 'home' && buffOf('target') > 0 && (p.pos === 'ST' || p.pos === 'CF') && st !== 'build') {
+      ty -= z.dir * 5;
+      tx = 50 + (tx - 50) * 0.6;
+    }
 
     /* 삼각 지원: 볼 주변 동료가 패스 각으로 벌어진다 */
     if (p.supportT > 0 && p.support) {
@@ -3518,8 +3598,13 @@
     if (play.recoverT > 0 && play.recoverSide === p.side && !isGK(p) && (isDefGroup(p) || p.pos === 'DM')) {
       spd *= 1.26;
     }
-    if (buffOf('tempo') > 0) { spd *= 1.18; }
-    if (buffOf('roar') > 0) { spd *= 1.1; }
+    if (buffOf('tempo') > 0) { spd *= V45.tempoSpd; }
+    if (buffOf('roar') > 0) { spd *= V45.roarSpd; }
+    /* v45 — 공을 쫓는 수비의 접근 속도: 전방 압박 지시 · 커스텀 압박 · 압박/역습 카드가 직접 걸린다 */
+    if (p.side === 'home' && ball.carrier && ball.carrier.side !== 'home' && !isGK(p)) {
+      spd *= 1 + ((TOUCH_CHASE[touch.pressing] || 0) + ctacPress() * 0.4) * 0.01;
+      if (buffOf('press') > 0 || buffOf('counter') > 0) { spd *= 1.14; }
+    }
     if (p.side === 'home' && mfx('speed') > 0) { spd *= 1 + Math.min(0.12, mfx('speed') * 0.006); }
     if (p.stun > 0) { p.stun -= dt; spd *= 0.32; }
     /* v29 ② — 세트피스 대형으로 빨리 자리를 잡는다(대형이 화면에 읽히게) */
@@ -3802,9 +3887,10 @@
     /* v39 — 하이프레스 역습: 탈취 즉시 세로 전환으로 고정한다 */
     if (toP.side === 'home' && buffOf('counter') > 0) {
       trans.kind = 'vertical';
-      trans.t = Math.max(trans.t, TRANS_SECONDS * 1.2);
+      trans.t = Math.max(trans.t, TRANS_SECONDS * 1.45);
       trans.t0 = trans.t;
       v39t.counterWin = (v39t.counterWin || 0) + 1;
+      tacCall('⚡ 역습 전환!', '#ffc07a');
     }
     v19t.trans[toP.side] += 1;
     /* v40 — 빠른 역습 판정: 탈취 지점이 상대 진영 쪽이고,
@@ -3834,10 +3920,10 @@
         : '⚠️ 위험합니다! 상대 역습이 시작됩니다 — 수비 라인 복귀!', 'tackle');
     }
     /* v40 — 빠른 역습 연출: 윙어·ST 가 라인 등짝으로 동시에 출발한다 */
-    if (fastBreakHere) { fastBreakRun(toP.side, oppLine); }
+    if (fastBreakHere || (toP.side === 'home' && buffOf('counter') > 0 && prog > 0.02)) { fastBreakRun(toP.side, oppLine); }
     /* v19 ① — 역습·직선 롱볼 팀은 전환 창에서 곧바로 세로 스루패스로 한 번에 찌른다
        v40 — 상대 라인이 올라온 순간의 탈취(빠른 역습)는 확률을 더 높인다 */
-    if (trans.kind === 'vertical' && prog < 0.70 && chance(fastBreakHere ? 0.64 : 0.5)) {
+    if (trans.kind === 'vertical' && prog < 0.70 && chance(fastBreakHere ? 0.64 : (toP.side === 'home' && buffOf('counter') > 0 ? 0.78 : 0.5))) {
       if (transitionThrough(toP)) { return; }
     }
     /* 전환 창에서는 공격수·미드필더가 수비 라인 뒤 공간으로 동시에 달린다 */
@@ -3858,7 +3944,7 @@
       v = fwd * 1.6 + open * 1.15 + (isFwdGroup(q) ? 15 : (isMidGroup(q) ? 5 : 0));
       if (v > bv) { bv = v; best = q; }
     }
-    if (!best || bv < 34) { return false; }
+    if (!best || bv < (p.side === 'home' && buffOf('counter') > 0 ? 26 : 34)) { return false; }
     bubble(p, '⚡ 전환 스루패스!', '#9fd8ff', 1.2);
     say('⚡ ' + U.josa(short(p.name), '이/가') + ' 탈취 후 망설임 없이 전방으로 — 전환 창입니다!', 'normal');
     v19t.transThrough += 1;
@@ -4141,7 +4227,7 @@
       if (tiki && d < 18) { score += 9; }
       if (tiki && d > 30) { score -= 6; }
       if (through && isBehindLine(q) && open > 4) { score += 26; }
-      if (buffOf('build') > 0 && d < 26) { score += 7; }
+      if (buffOf('build') > 0 && d < 26) { score += 12; }
       if (p.side === 'away' && buffOf('def') > 0 && isFwdGroup(q)) { score -= 16; }
       if (p.side === 'away' && buffOf('offside') > 0 && isBehindLine(q)) { score -= 12; }
       /* v15 — 이미 오프사이드 위치에 선 동료에게는 패스를 넣지 않는다 (라인을 타는 타이밍)
@@ -4282,7 +4368,9 @@
     if ((q.x < 22 || q.x > 78) && progressOf(p.side, q.y) > 0.66) { v35t.flankEntry[p.side] += 1; }
     var dir = goalDir(p.side);
     var tx, ty, speed;
-    var err = buffOf('tiki') > 0 ? 1.2 : (buffOf('build') > 0 ? 2.0 : 3.0);
+    var err = buffOf('tiki') > 0 ? V45.tikiErr : (buffOf('build') > 0 ? V45.buildErr : 3.0);
+    /* v45 — 인버티드 풀백: 중원을 거치는 짧은 패스 정확도 */
+    if (buffOf('invert') > 0 && type !== 'longkick') { err = Math.min(err, V45.invertErr); }
     /* v38 — 냉정형은 패스 오차가 작다 */
     err *= (1 - lockVal(p, 'err'));
     /* v42 — 패스 마에스트로 · 주장의 품격 · 포메이션 숙련도 · 타워 [젖은 잔디] */
@@ -4360,7 +4448,7 @@
     ty = clamp(ty, 4, 116);
     if (tx !== txRaw || ty !== tyRaw) { v18t.passClamp += 1; }
     var dist = Math.hypot(tx - p.x, ty - p.y);
-    speed = clamp(dist * 2.15, 30, 66) * (buffOf('tiki') > 0 ? 1.12 : 1);
+    speed = clamp(dist * 2.15, 30, 66) * (buffOf('tiki') > 0 ? V45.tikiSpeed : (buffOf('build') > 0 ? 1.08 : 1));
     /* v14 계측: 패스 종류별 카운트 */
     var bucket = type === 'through' ? 'through' : ((type === 'cross' || type === 'cutback') ? 'cross' : (type === 'switch' ? 'switch' : (type === 'longkick' ? 'long' : (dist > 25 ? 'long' : 'short'))));
     if (tele.pass[p.side]) { tele.pass[p.side][bucket] += 1; }
@@ -4687,7 +4775,11 @@
     /* v39 — 전력차 체감: 크게 열세인 팀은 압박을 받으면 전개를 이어 가지 못하고 걷어낸다.
        (OVR +20 이면 점유율·패스 전개에서 확실히 밀린다. 강팀에는 걸지 않는다) */
     var gapNow = gapOf(p.side);
-    if (gapNow < -12 && pressure < 9 && chance(clamp((-gapNow - 12) * 0.05, 0, 0.34))) {
+    /* v45 — 터치라인 성향의 걷어내기 성향: 수비적 지시면 자기 진영에서 압박을 받으면 안전하게 걷어내고,
+       총공세는 거의 걷어내지 않고 짧게 연결한다(고위험–고보상). */
+    var clearK = (p.side === 'home' && progressOf('home', p.y) < 0.46) ? (TOUCH_CLEAR[touch.mentality] || 0) : 0;
+    var clearUrge = (gapNow < -12 ? clamp((-gapNow - 12) * 0.05, 0, 0.34) : 0) + clearK;
+    if (pressure < 9 && clearUrge > 0 && chance(clearUrge)) {
       var cyC = attackGoalY(p.side);
       ball.x = p.x; ball.y = p.y;
       kickBall(p, clamp(p.x + range(-26, 26), 8, 92), cyC - goalDir(p.side) * range(34, 58), 56, 'pass', null, 1);
@@ -4700,10 +4792,10 @@
     var tradW = isTraditionalWinger(p);
     /* v21 ② — 이 팀이 자기 진영에서 공을 돌린 시간 */
     var stallNow = (ownHalfSide === p.side) ? ownHalfT : 0;
-    var shootRange = 28 + (tac === 'attack' ? 4 : 0) + (p.side === 'home' && buffOf('longshot') > 0 ? 12 : 0) + (sty.shootBias - 1) * 14;
+    var shootRange = 28 + (tac === 'attack' ? 4 : 0) + (p.side === 'home' && buffOf('longshot') > 0 ? V45.longRange : 0) + (sty.shootBias - 1) * 14;
     /* v39c — 전력차가 크면 블록 앞에서도 슛을 연다 */
     if (gapOf(p.side) >= 12) { shootRange += Math.min(6, (gapOf(p.side) - 12) * 0.5); }
-    if (p.side === 'home' && buffOf('atk') > 0) { shootRange += 2; }
+    if (p.side === 'home' && buffOf('atk') > 0) { shootRange += 4; }
     if (invW) { shootRange += 5; }                       /* 하프스페이스에서 바로 때릴 수 있다 */
 
     /* 1) 슛 */
@@ -4733,12 +4825,12 @@
       if (p.side === 'home') { pShot += (v42cfg.mgrShotProb || 0); }
       if (pressure < 2.2 && !inBox && dist > 15) { pShot *= 0.7; }
       if (inBox && pressure > 3) { pShot += 0.10; }        /* 골문 앞에서 마크가 비었을 때 */
-      if (p.side === 'home' && (buffOf('atk') > 0 || buffOf('longshot') > 0)) { pShot += 0.12; }
+      if (p.side === 'home' && (buffOf('atk') > 0 || buffOf('longshot') > 0)) { pShot += V45.atkShot * cardK(p.side); }
       if (invW && dist < 21) { pShot += 0.10; }           /* 컷인 후 강한 발 슈팅 */
       /* v39 — 오픈 찬스는 주저 없이 때린다 (박스 안 1.0 · 근거리 0.92).
          1.5) 원터치·백패스로 새던 찬스를 구조적으로 막는 핵심 분기다. */
-      if (p.side === 'home' && buffOf('false9') > 0 && dist < 26) { pShot += 0.06; }
-      if (p.side === 'home' && buffOf('target') > 0 && (p.pos === 'ST' || p.pos === 'CF') && pressure < 5) { pShot += 0.08; }
+      if (p.side === 'home' && buffOf('false9') > 0 && dist < 26) { pShot += 0.13 * cardK(p.side); }
+      if (p.side === 'home' && buffOf('target') > 0 && (p.pos === 'ST' || p.pos === 'CF') && pressure < 5) { pShot += 0.16 * cardK(p.side); }
       /* v40 — 하프타임 팀 토크: 격려는 집중력을, 침착은 마무리 선택을, 다그치기는 후반 초반 슈팅 물량을 민다 */
       if (p.side === 'home' && talk) {
         if (talk === 'press' && talkWindow()) { pShot *= 1.10; }
@@ -4746,6 +4838,11 @@
         else if (talk === 'calm') { pShot *= 1.02; }
       }
       if (openChance) { pShot = Math.max(pShot, inBox ? 1.0 : 0.92); }
+      /* v45 — 터치라인 성향이 슈팅 시도에도 직접 걸린다 (총공세 > 공격 > 균형 > 수비)
+         v44까지는 라인 높이·침투 인원만 바뀌어 "지시를 바꿔도 슈팅 수가 그대로"였다. */
+      if (p.side === 'home') {
+        pShot *= TOUCH_SHOT[touch.mentality] || 1;
+      }
       if (chance(pShot)) {
         if (inBox) { v21t.boxShots += 1; }
         if (inBox || pressure > 3.5) { v21t.clearShots += 1; }
@@ -4758,7 +4855,7 @@
     /* 1.2) v19 ① — 전환 창: 역습·직선 팀은 탈취 직후 한 번 더 세로로 찌른다
        v39 — 하이프레스 역습 카드는 전환 종류와 상관없이 이 창을 연다 */
     if (trans.side === p.side && (trans.kind === 'vertical' || (p.side === 'home' && buffOf('counter') > 0)) &&
-        progressOf(p.side, p.y) > 0.28 && chance(p.side === 'home' && buffOf('counter') > 0 ? 0.55 : 0.4)) {
+        progressOf(p.side, p.y) > 0.28 && chance(p.side === 'home' && buffOf('counter') > 0 ? 0.75 : 0.4)) {
       if (transitionThrough(p)) { actionTimer = 0.16; return; }
     }
     /* 1.4) v39 — 개인기 돌파: 공격수·윙어·AM 이 수비 한 명과 마주치면 과감하게 제친다.
@@ -4768,7 +4865,7 @@
       v39t.soloTry = (v39t.soloTry || 0) + 1;
       /* 붙어 있으면(5.2 이내) 정면 승부, 조금 떨어져 있으면(5.2~14) 파고들어 제치기 */
       var soloChance = dribbleSkill(p) * (pressure < 5.2 ? 1 : 0.72);
-      if (buffOf('counter') > 0 && trans.side === p.side) { soloChance += 0.10; }
+      if (buffOf('counter') > 0 && trans.side === p.side) { soloChance += 0.16; }
       /* v42 — 마주친 수비의 [철벽 수비] 패시브는 돌파 확률을 깎는다 */
       if (opp && opp.player) { soloChance *= (1 - pbOf(opp).dribStop); }
       if (chance(soloChance)) { beatMan(p, opp.player); actionTimer = 0.2; return; }
@@ -4869,7 +4966,9 @@
     else if (fit === 'curl') { acc += 0.015 - (longshot ? 0.045 : 0); }
     else { acc += 0.025; }
     if (fit === 'curl' && longshot) { v20t.shots.weakLong += 1; }
-    if (p.side === 'home' && (buffOf('atk') > 0 || buffOf('longshot') > 0)) { acc += 0.09 * cardK(p.side); }
+    if (p.side === 'home' && (buffOf('atk') > 0 || buffOf('longshot') > 0)) { acc += V45.atkAcc * cardK(p.side); }
+    if (p.side === 'home' && buffOf('false9') > 0 && dist < 26) { acc += 0.10 * cardK(p.side); }
+    if (p.side === 'home' && buffOf('target') > 0 && (p.pos === 'ST' || p.pos === 'CF')) { acc += 0.10 * cardK(p.side); }
     if (p.side === 'home') { acc += mfx('shoot') * 0.008 + mfx('atk') * 0.004; }
     acc -= dist * 0.005;
     /* v42 — 전용 패시브(후반 승부사·중거리 장인·골문 앞 여우) · 감독 사격 코치 · 상대 골문 잠금 */
@@ -4884,7 +4983,8 @@
     /* v39 — 득점 상향: 경기당 0.96골 · 0:0 48.6%을 1.9~2.5골 · 0:0 15% 이하로 끌어올린다.
        (슛 자체도 늘었지만 마무리가 너무 무뎌 xG 대비 실제 득점이 모자랐다) */
     acc += V39_ACC;
-    if (p.side === 'home' && buffOf('jokersub') > 0 && minute() >= 60) { acc += 0.05; }
+    if (p.side === 'home' && buffOf('jokersub') > 0 && minute() >= 45) { acc += 0.11 * cardK(p.side); }
+    if (p.side === 'home' && buffOf('jokersub') > 0 && minute() >= 60) { acc += 0.05 * cardK(p.side); }
     var onTarget = chance(clamp(acc, 0.2, 0.9));
     var xg = clamp(0.62 * Math.exp(-dist / 11) + p.player.stats.atk / 2600, 0.02, 0.52) * qk * V39_XG;
     if (dist < 11.5) { xg += 0.075; }
@@ -4897,11 +4997,12 @@
     if (p.side === 'away') { xg -= (v42cfg.oppXgCut || 0) * 0.30; }
     if (p.side === 'home' && v42cfg.rule && v42cfg.rule.xg) { xg *= v42cfg.rule.xg; }
     v20t.shots[fit] += 1;
-    if (p.side === 'home' && buffOf('atk') > 0) { xg += 0.05 * cardK(p.side); }
-    if (p.side === 'home' && buffOf('longshot') > 0 && dist > 19) { xg += 0.035 * cardK(p.side); }
-    if (p.side === 'away' && buffOf('def') > 0) { xg -= 0.045; }
-    /* v39 — 파이브백 잠그기: 홈 골문 앞 결정력을 떨어뜨린다 */
-    if (p.side === 'away' && buffOf('parkbus') > 0) { xg -= 0.06; }
+    if (p.side === 'home' && buffOf('atk') > 0) { xg += V45.atkXg * cardK(p.side); }
+    if (p.side === 'home' && buffOf('longshot') > 0 && dist > 19) { xg += V45.longXg * cardK(p.side); }
+    if (p.side === 'home' && buffOf('jokersub') > 0 && minute() >= 45) { xg += 0.05 * cardK(p.side); }
+    if (p.side === 'away' && buffOf('def') > 0) { xg -= V45.defXg; }
+    /* v39 — 파이브백 잠그기: 홈 골문 앞 결정력을 떨어뜨린다 (v45 보정 2.2배) */
+    if (p.side === 'away' && buffOf('parkbus') > 0) { xg -= V45.busXg; }
     if (p.side === 'home') { xg += mfx('shoot') * 0.004 + mfx('atk') * 0.002; }
     else { xg -= mfx('def') * 0.005 + mfx('press') * 0.001; }
     if (!onTarget) { xg *= 0.12; }
@@ -4937,6 +5038,13 @@
     SND.cheer(0.30, 0.85);
     crowdUp(0.34);
     bubble(p, longshot ? '🔥 중거리 슛!' : '🎯 슛!', longshot ? '#ffb066' : '#ffe28a', 1.3);
+    if (p.side === 'home' && buffOf('longshot') > 0 && dist > 19) {
+      v45t.longShot += 1;
+      tacCall('🔥 대포알!', '#ffb066');
+    } else if (p.side === 'home' && buffOf('atk') > 0 && dist < 18) {
+      v45t.apexShot += 1;
+      tacCall('🎯 하프스페이스 슛!', '#c3a6ff');
+    }
     say(U.josa(short(p.name), '이/가') + ' ' + (longshot ? '중거리에서 대포알을 때립니다!' : '과감하게 슛!') + ' ' +
       pick(['발끝에서 불꽃이 튑니다!', '골문을 향해 낮게 깔아 찹니다!', '수비수 머리 위로 감아 찹니다!', '있는 힘껏 때렸습니다!']), 'shot');
     var gk = goalkeeper(p.side === 'home' ? 'away' : 'home');
@@ -5056,7 +5164,7 @@
       ty = gy - dir * (target ? clamp(Math.abs(target.y - gy), 7, 14.5) : range(8, 13));
       ty = clamp(ty, 5, WORLD_H - 5);
     }
-    var xg = (0.13 + (side === 'home' && buffOf('setpiece') > 0 ? 0.05 : 0)) * qualityK(side);
+    var xg = (0.13 + (side === 'home' && buffOf('setpiece') > 0 ? V45.spXg : 0)) * qualityK(side);
     /* v40 — 키커의 세트피스 능력(fk/ck · t · s)을 코너·프리킥 크로스의 질로 반영한다.
        키커가 좋으면 경합 승률과 헤더 정확도가 함께 올라간다( 발사 좌표·대형은 그대로 ). */
     var spk = spQuality(by, sp.type === 'corner' ? 'ck' : 'fk');
@@ -5122,7 +5230,8 @@
       if (q.side === side) {
         var av = near * 1.1 + (q.player.stats.atk || 40) * 0.55 +
           ((q.player.set && q.player.set.jump) ? q.player.set.jump * 1.7 : 0) + (isFwdGroup(q) ? 10 : 0);
-        if (q.side === 'home' && buffOf('setpiece') > 0) { av += 8 * cardK(side); }
+        if (q.side === 'home' && buffOf('setpiece') > 0) { av += 16 * cardK(side); }
+        if (q.side === 'home' && buffOf('target') > 0 && (q.pos === 'ST' || q.pos === 'CF')) { av += 14 * cardK(side); }
         if (av > aV) { aV = av; atkBest = q; }
       } else {
         var dv = near * 1.1 + (q.player.stats.def || 40) * 0.62 + (isDefGroup(q) ? 8 : 0);
@@ -5214,6 +5323,11 @@
     stats.saves++;
     addRating(gk, 0.55);
     if (gk.side === 'home') { charge(2.2); }
+    /* v45 — 수비 카드가 켜진 동안 골문을 닫아낸 장면은 '잠금' 콜아웃으로 체감시킨다 */
+    if (gk.side === 'home' && (buffOf('parkbus') > 0 || buffOf('def') > 0)) {
+      v45t.lockSave += 1;
+      tacCall('🛡️ 잠금!', '#9fc4e8');
+    }
     bubble(gk, '🧤 슈퍼 세이브!', '#9fe8ff', 1.6);
     fxRing(gk, '#9fe8ff', 1.15);
     /* v25 ② — 선방 성공: 방패/섬광 링 + 글러브 섬광 */
@@ -5459,7 +5573,7 @@
     }
     /* 가까울수록 성공 확률이 높다 (화면 거리 기준) */
     var near = clamp(1.18 - (dpx - dLim * 0.75) / (dLim * 0.75) * 0.80, 0.35, 1.18);
-    var defSkill = defender.player.stats.def + 8 + (defender.side === 'home' && buffOf('press') > 0 ? 9 * cardK(defender.side) : 0);
+    var defSkill = defender.player.stats.def + 8 + (defender.side === 'home' && buffOf('press') > 0 ? V45.pressDef * cardK(defender.side) : 0);
     /* v38 — 라커룸 성향: 헌신·승부욕·냉정형 수비수의 태클 성공률 */
     defSkill += lockVal(defender, 'tackle') * 30 + synOf(defender.side, 'dev') * 40;
     /* v42 — 철벽 수비 패시브 · 감독 [수비 조직] */
@@ -5474,8 +5588,9 @@
     pT *= possK(defender.side) / possK(carrier.side);
     /* v38 — 승부욕·창의형 캐리어는 탈취당하지 않으려는 집념(돌파)이 강하다 */
     pT *= (1 - lockVal(carrier, 'dribble') * 0.5 - synOf(carrier.side, 'fight') * 0.4);
-    if (buffOf('press') > 0 && defender.side === 'home') { pT *= 1 + 0.45 * cardK(defender.side); }
-    if (buffOf('tiki') > 0 && carrier.side === 'home') { pT *= 0.75; }
+    if (buffOf('press') > 0 && defender.side === 'home') { pT *= 1 + V45.pressPT * cardK(defender.side); v45t.pressTackle += 1; }
+    if (buffOf('counter') > 0 && defender.side === 'home') { pT *= 1 + V45.counterPT * cardK(defender.side); v45t.counterTackle += 1; }
+    if (buffOf('tiki') > 0 && carrier.side === 'home') { pT *= V45.tikiKeep; v45t.tikiKeep += 1; }
     if (!chance(pT)) { return; }
     doTackle(defender, carrier);
   }
@@ -5511,6 +5626,8 @@
       return;
     }
     bubble(defender, buffOf('press') > 0 ? '🛡️ 압박!' : '🦵 태클!', buffOf('press') > 0 ? '#ff9f8a' : '#ffd98a', 1.2);
+    if (defender.side === 'home' && buffOf('press') > 0) { tacCall('⚡ 압박 탈취!', '#ff9f8a'); }
+    else if (defender.side === 'home' && buffOf('counter') > 0) { tacCall('⚡ 역습 탈취!', '#ffc07a'); }
     giveBall(defender);
     if (defender.side === 'home') { charge(1.7); }
     say('🦵 ' + U.josa(short(defender.name), '의') + ' 태클! ' + pick([
@@ -6122,7 +6239,7 @@
         v40t.spQ[side] += Math.round(fkQ * 100) / 100; v40t.spQ.n += 1;
       }
       bubble(taker || scorer, direct ? '🔥 직접 슛!' : '🎯 세트피스 크로스!', '#ffb066', 1.3);
-      if (side === 'home' && buffOf('setpiece') > 0) { xg += 0.05; }
+      if (side === 'home' && buffOf('setpiece') > 0) { xg += V45.spXg; }
       say(direct ? '프리킥 — 직접 골문을 노립니다!' : '프리킥 크로스가 박스로 올라갑니다!', 'shot');
       if (direct && Math.abs(fkQ) > 0.35) {
         sayExp(fkQ > 0 ? '이 각도면 ' + (taker ? short(taker.name) : '키커') + ' 직접 노릴 만합니다. 발이 좋습니다.'
@@ -6389,7 +6506,10 @@
     if (play.runT <= 0) {
       var shp = shapeOf(play.atkSide);
       play.runT = shp.runMin + Math.random() * (shp.runMax - shp.runMin);
-      assignRuns(shp.runs);
+      /* v45 — 공격 카드가 켜진 동안에는 침투를 더 자주, 한 명 더 보낸다 (라인 뒤 공간이 실제로 열린다) */
+      var atkBufOn = (play.atkSide === 'home' && (buffOf('atk') > 0 || buffOf('through') > 0 || buffOf('false9') > 0 || buffOf('target') > 0));
+      if (atkBufOn) { play.runT *= 0.55; }
+      assignRuns(shp.runs + (atkBufOn ? 1 : 0));
     }
     if (play.counterT > 0) { play.counterT -= dt; }
     if (play.recoverT > 0) { play.recoverT -= dt; }
@@ -6439,6 +6559,7 @@
     if (shake.t > 0) { shake.t -= dt; if (shake.t < 0) { shake.t = 0; } }
     if (flash.t > 0) { flash.t -= dt; if (flash.t < 0) { flash.t = 0; } }
     if (touchFx.t > 0) { touchFx.t -= dt; if (touchFx.t < 0) { touchFx.t = 0; } }
+    if (tacCallFx.t > 0) { tacCallFx.t -= dt; if (tacCallFx.t < 0) { tacCallFx.t = 0; } }
     /* v29 ③ — 전술 상성 재판단(상대 감독 포스처 변경·하프타임 포함) · 피드백 칏 수명 */
     if (matchupFx.t > 0) { matchupFx.t -= dt; if (matchupFx.t < 0) { matchupFx.t = 0; } }
     matchupEvalT -= dt;
@@ -6771,14 +6892,16 @@
         if (d < 2.5) {
           var pInt = clamp(1.0 * dt * (1 + q.player.stats.def / 110), 0, 0.45);
           pInt *= duelK(q.side);
-          if (buffOf('press') > 0 && q.side === 'home') { pInt *= 1 + 0.4 * cardK(q.side); }
-          if (buffOf('tiki') > 0 && ball.from && ball.from.side === 'home') { pInt *= 0.7; }
+          if (buffOf('press') > 0 && q.side === 'home') { pInt *= 1 + V45.pressInt * cardK(q.side); }
+          if (buffOf('counter') > 0 && q.side === 'home') { pInt *= 1 + V45.counterInt * cardK(q.side); }
+          if (buffOf('tiki') > 0 && ball.from && ball.from.side === 'home') { pInt *= V45.tikiInt; }
           if (q.side === 'home') { pInt *= 1 + mfx('press') * 0.02 + mfx('def') * 0.01; }
           if (ball.from && ball.from.side === 'home') { pInt *= 1 - clamp(mfx('pass') * 0.02, 0, 0.16); }
           if (chance(pInt)) {
             stats.interceptions++;
             if (ball.crossKind === 'switch') { noteSwitchDone(null, false); }
             bubble(q, '🛡️ 차단!', '#9fd8ff', 1.2);
+            if (q.side === 'home' && buffOf('press') > 0) { tacCall('🛡️ 길목 차단!', '#9fd8ff'); }
             say(U.josa(short(q.name), '이/가') + ' 패스를 읽고 차단합니다!', 'tackle');
             giveBall(q);
             M.phase = 'play';
@@ -7101,23 +7224,39 @@
   function drawGroundAura(gx, gy, r, def) {
     var col = def.color;
     var t = simTime * 2.4 + (gx + gy) * 0.03;
+    var life = cardLife(def);
+    var vivid = 0.55 + 0.45 * life;
     ctx.save();
-    ctx.globalAlpha = 0.44 + 0.14 * Math.sin(t * 1.7);
-    ctx.strokeStyle = hexA(col, 0.95);
-    ctx.lineWidth = 1.4;
-    ctx.setLineDash([4, 5]);
-    ctx.lineDashOffset = -t * 9;
-    ctx.beginPath(); ctx.ellipse(gx, gy + 1.2, r * 1.52, r * 0.68, 0, 0, TAU); ctx.stroke();
+    /* v45 — 발밑 컬러 오라를 한 단계 진하게: 회전 점선 링 + 바닥 글로우 */
+    ctx.globalAlpha = (0.62 + 0.16 * Math.sin(t * 1.7)) * vivid;
+    ctx.strokeStyle = hexA(col, 1);
+    /* v45 — 색을 살리되 canvas shadowBlur(비쌈)는 쓰지 않는다: 향긋한 띠 + 가는 선 2겸 */
+    ctx.lineWidth = 3.4;
+    ctx.globalAlpha *= 0.34;
+    ctx.beginPath(); ctx.ellipse(gx, gy + 1.2, r * 1.56, r * 0.70, 0, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = (0.62 + 0.16 * Math.sin(t * 1.7)) * vivid;
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([5, 4]);
+    ctx.lineDashOffset = -t * 11;
+    ctx.beginPath(); ctx.ellipse(gx, gy + 1.2, r * 1.56, r * 0.70, 0, 0, TAU); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.globalAlpha = 0.14 + 0.06 * Math.sin(t * 1.7);
+    ctx.globalAlpha = (0.30 + 0.10 * Math.sin(t * 1.7)) * vivid;
     ctx.fillStyle = hexA(col, 0.9);
-    ctx.beginPath(); ctx.ellipse(gx, gy + 1.2, r * 1.52, r * 0.68, 0, 0, TAU); ctx.fill();
-    /* 앞쪽 반원만 밝게 — 오라가 '살아 있다'는 느낌 */
-    ctx.globalAlpha = 0.72;
-    ctx.strokeStyle = hexA(col, 0.85);
-    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(gx, gy + 1.2, r * 1.56, r * 0.70, 0, 0, TAU); ctx.fill();
+    /* v45 — 퍼져 나가는 펄스 링: 카드가 ‘지금 살아 있다’는 것을 한눈에 */
+    var ph = (simTime * 0.85 + (gx * 0.013 + gy * 0.017)) % 1;
+    ctx.globalAlpha = (1 - ph) * 0.52 * vivid;
+    ctx.strokeStyle = hexA(col, 0.9);
+    ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.ellipse(gx, gy + 1.2, r * 1.52, r * 0.68, 0, -0.9 + Math.sin(t) * 0.5, 0.9 + Math.sin(t) * 0.5);
+    ctx.ellipse(gx, gy + 1.2, r * (1.56 + ph * 0.95), r * (0.70 + ph * 0.42), 0, 0, TAU);
+    ctx.stroke();
+    /* 앞쪽 반원만 밝게 — 오라가 '살아 있다'는 느낌 */
+    ctx.globalAlpha = 0.88 * vivid;
+    ctx.strokeStyle = hexA(col, 0.85);
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.ellipse(gx, gy + 1.2, r * 1.56, r * 0.70, 0, -0.9 + Math.sin(t) * 0.5, 0.9 + Math.sin(t) * 0.5);
     ctx.stroke();
     ctx.restore();
   }
@@ -8804,7 +8943,7 @@
   function drawTouchCallout() {
     if (touchFx.t <= 0 || !touchFx.label) { return; }
     var k = clamp(touchFx.t / touchFx.t0, 0, 1);
-    var w = Math.min(262, W * 0.46), h = 30;
+    var w = Math.min(304, W * 0.58), h = touchFx.sub ? 39 : 30;
     var x = 9, y = H - h - 13;
     var a = clamp(k / 0.22, 0, 1);
     v20t.calloutDraw = (v20t.calloutDraw || 0) + 1;
@@ -8837,7 +8976,42 @@
     ctx.fillStyle = '#ffffff';
     ctx.font = '900 12.5px system-ui, sans-serif';
     ctx.fillText(touchFx.label, x + 15, y + 20.5);
+    if (touchFx.sub) {
+      ctx.fillStyle = 'rgba(200,241,105,0.92)';
+      ctx.font = '800 9.5px system-ui, sans-serif';
+      ctx.fillText(touchFx.sub, x + 15, y + 31);
+    }
     ctx.restore();
+  }
+
+  /* v45 — 전술 콜아웃: 전술 효과가 실제로 터진 순간(압박 탈취·침투·대포알·잠금) 피치 위에 뜨는 문구 */
+  function drawTacCall() {
+    if (tacCallFx.t <= 0 || !tacCallFx.text) { return; }
+    var k = clamp(tacCallFx.t / tacCallFx.t0, 0, 1);
+    var a = clamp(k / 0.30, 0, 1);
+    var pop = clamp((1 - k) * 7, 0, 1);
+    var txt = tacCallFx.text;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 ' + Math.round(15 + pop * 3) + 'px system-ui, -apple-system, sans-serif';
+    var w = ctx.measureText(txt).width + 28;
+    var h = 28;
+    var x = W / 2 - w / 2;
+    var y = H * 0.135;
+    ctx.globalAlpha = a;
+    ctx.shadowColor = hexA(tacCallFx.color, 0.8);
+    ctx.shadowBlur = 13;
+    ctx.fillStyle = 'rgba(4,20,15,0.88)';
+    roundRect(x, y, w, h, 14); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = hexA(tacCallFx.color, 0.95);
+    ctx.lineWidth = 1.7;
+    roundRect(x + 0.85, y + 0.85, w - 1.7, h - 1.7, 14); ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(txt, W / 2, y + h / 2 + 0.5);
+    ctx.restore();
+    v25t.callouts = (v25t.callouts || 0) + 1;
   }
 
   function drawCrowdFx() {
@@ -9042,6 +9216,8 @@
 
     /* v20 ① — 터치라인 지시 콜아웃 (피치 위 짧은 지시 보드) */
     drawTouchCallout();
+    /* v45 — 전술 효과 콜아웃 */
+    drawTacCall();
 
     /* 골 전광판 — 짧게 슬라이드 인/아웃 */
     if (flash.t > 0) { drawScoreboard(); }
@@ -9510,6 +9686,29 @@
     if (!rv) { return; }
     matchupHit('through-ok', '⚡ 뒷공간 침투 적중!',
       U.josa(short(rv.name), '이/가') + ' 수비 라인 뒤에서 공을 받습니다');
+    /* v45 — 라인 브레이크 카드가 켜진 동안의 뒷공간 적중은 콜아웃으로 띄운다 */
+    if (buffOf('through') > 0) { v45t.throughOk += 1; tacCall('🎯 침투!', '#9ff0c4'); }
+  }
+
+  /* v45 — 터치라인 지시 변경 시 '무엇이 달라지는지' 한 줄 요약 (콜아웃 두 번째 줄) */
+  function touchFxLine(key, val) {
+    if (key === 'mentality') {
+      if (val === 'defensive') { return '침투 −1 · 슈팅 −16% · 걷어내기 ↑ · 라인 −12'; }
+      if (val === 'attacking') { return '침투 +1 · 슈팅 +15% · 라인 +10 · 풀백 전진'; }
+      if (val === 'allout') { return '침투 +2 · 슈팅 +30% · 압박 +22 · 뒷공간 위험'; }
+      return '표준 대형 · 슈팅 100% · 라인 유지';
+    }
+    if (key === 'pressing') {
+      if (val === 'low') { return '압박 −22 · 접근 속도 −8% · 블록 유지'; }
+      if (val === 'high') { return '압박 +24 · 접근 속도 +9% · 최대 3인 압박'; }
+      return '압박 표준 · 접근 속도 100%';
+    }
+    if (key === 'line') {
+      if (val === 'deep') { return '수비 라인 −12 · 뒷공간 보호 · 블록 내림'; }
+      if (val === 'high') { return '수비 라인 +12 · 오프사이드 유도 · 뒷공간 노출'; }
+      return '수비 라인 표준';
+    }
+    return '공격 루트 · 패스·침투 방향이 바뀝니다';
   }
 
   M.touchDef = TOUCH_DEF;
@@ -9541,13 +9740,13 @@
     v20t.touch.changes += 1;
     v20t.touch.last = { min: minute(), key: key, from: from, to: val };
     v20t.touch.callouts += 1;
-    touchFx = { t: touchFx.t0, t0: 2.6, label: d.label + ' · ' + touchLabel(key, val), tone: key };
+    touchFx = { t: touchFx.t0, t0: 2.6, label: d.label + ' · ' + touchLabel(key, val), tone: key, sub: touchFxLine(key, val) };
     for (i = 0; i < players.length; i++) {
       p = players[i];
       if (p.side === 'home' && !isGK(p) && !p.off) { cap = p; break; }
     }
     if (cap) { bubbleUnique(cap, '📋 ' + touchLabel(key, val), '#c8f169', 1.4); fxRing(cap, '#c8f169', 0.7); }
-    say('📋 터치라인 지시 — ' + d.label + ' ' + touchLabel(key, val) + '. ' + touchExplain(key, val), 'tactic');
+    say('📋 터치라인 지시 — ' + d.label + ' ' + touchLabel(key, val) + '. ' + touchFxLine(key, val), 'tactic');
     /* v29 ③ — 지시가 바뀌면 상대 성향과의 상성을 바로 재판단해 피드백을 띄운다 */
     try { evalMatchup(true); } catch (eMU) { /* noop */ }
     if (cfg && cfg.onTouch) { cfg.onTouch(M.touchState()); }
@@ -9622,9 +9821,17 @@
     var stepDt = 1 / 60;
     var maxSteps = Math.round((opts.maxMin || 110) * PER_MIN / stepDt);
     var n = 0;
+    /* v45 QA — 특정 카드를 '항상 켜 둔 채' 90분을 돌린다(카드별 영향력 측정용).
+       게임플레이 경로가 아니라 하네스 전용이다. */
+    var hold = null;
+    if (opts.holdCard) {
+      hold = DS.cardOf(opts.holdCard);
+      if (hold) { applyCard(hold); }
+    }
     while (M.phase !== 'ended' && n < maxSteps) {
       if (cutinHold > 0) { cutinHold = 0; }
       if (M.paused) { M.paused = false; M.halftime = false; }
+      if (hold && (buffs[hold.fx] || 0) <= 0.05) { applyCard(hold); }
       step(stepDt);
       n += 1;
     }
@@ -9892,6 +10099,29 @@
     };
   };
   M.mission = function () { return mission ? missionState() : null; };
+  /* v45 — 전술 체감 계측: 지금 걸린 카드, 콜아웃, 터치라인 배율, 압박 설정 (하네스·디버깅) */
+  M.v45 = function () {
+    var cfgv = {}, k, act = [], b;
+    for (k in V45) { if (V45.hasOwnProperty(k)) { cfgv[k] = V45[k]; } }
+    for (b in buffs) { if (buffs.hasOwnProperty(b) && buffs[b] > 0) { act.push(b + ':' + Math.round(buffs[b] * 10) / 10); } }
+    var pc = pressConfig('home');
+    return {
+      cfg: cfgv,
+      active: act,
+      calls: v45t.calls, pressTackle: v45t.pressTackle, counterTackle: v45t.counterTackle,
+      tikiKeep: v45t.tikiKeep, throughOk: v45t.throughOk, longShot: v45t.longShot,
+      lockSave: v45t.lockSave, apexShot: v45t.apexShot,
+      callout: Math.round(tacCallFx.t * 100) / 100, calloutText: tacCallFx.text,
+      touch: {
+        mentality: touch.mentality, pressing: touch.pressing, line: touch.line,
+        shotK: TOUCH_SHOT[touch.mentality] || 1, chase: TOUCH_CHASE[touch.pressing] || 0,
+        clear: TOUCH_CLEAR[touch.mentality] || 0
+      },
+      cardK: Math.round(cardK('home') * 100) / 100,
+      press: { n: pc.n, radius: Math.round(pc.radius * 10) / 10, value: Math.round(pc.press) },
+      ctac: { line: Math.round(ctacLine() * 10) / 10, press: Math.round(ctacPress() * 10) / 10, wide: Math.round(ctacWing() * 100) / 100 }
+    };
+  };
   /* v44 — 현재 HUD 상태(모멘텀·미션) 읽기 (QA/검증용) */
   M.hudNow = function () { return hudState(); };
   /* 검증 하네스 전용 — 미션을 고정해 달성/미달 분기를 확인한다 */
