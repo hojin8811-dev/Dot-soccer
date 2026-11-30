@@ -927,6 +927,8 @@
       '<div class="tb-chips">' +
       '<span class="tb-chip gold" title="보유 금화"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10h5M9.5 14h5"/></svg><em>금화</em>' + fmt(S.money) + '</span>' +
       '<span class="tb-chip" title="팬 수"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 7a3 3 0 0 1 0 6M18 20c0-2.4-1-4.5-2.6-5.6"/></svg><em>팬</em>' + fmt(S.fans) + '</span>' +
+      /* v47 — 어느 탭에서든 한 번에 여는 초보 감독 도감 */
+      '<button class="tb-chip tb-guide" data-act="guidebook" aria-label="초보 감독 도감 열기" title="초보 감독 도감 — 전술·스쿼드·육성 공략"><b>?</b><em>가이드</em></button>' +
       /* v26 — 로비에서도 BGM·소리를 바로 끄고 켜는 토글 */
       '<button class="tb-chip tb-snd" data-act="snd" aria-label="소리 끄기" title="소리 끄기"></button>' +
       '</div>';
@@ -945,18 +947,34 @@
     for (i = 0; i < DS.TEAMS.length; i++) { if (DS.TEAMS[i].id === r.id) { return DS.TEAMS[i].strength; } }
     return 0;
   }
-  /* v21b ⑥ — 첫 방문자를 위한 3단계 가이드. 진행은 S.guide 에 저장되고
-     완료/접기/다시 보지 않기가 모두 기억된다. */
+  /* v21b ⑥ — 첫 방문자를 위한 초보자 가이드. 진행은 S.guide 에 저장되고
+     완료/접기/다시 보지 않기가 모두 기억된다.
+     v47 — 3단계 → 4단계: ① 마이팀 적성 ② 전술·감독실(도감 열람 포함) ③ 첫 킥오프 ④ 클럽·U-18. */
   var GUIDE_STEPS = [
-    { k: 'team', n: '①', t: '마이팀 포메이션 확인', d: '선발 11인과 포메이션을 본다', tab: 'squad' },
-    { k: 'kickoff', n: '②', t: '공식전 첫 경기 킥오프', d: '첫 경기를 치러 승점을 쌓는다', kick: true },
-    { k: 'club', n: '③', t: '클럽 시설·유소년 둘러보기', d: '훈련장과 U-18 아카데미를 확인한다', tab: 'club' }
+    { k: 'team', n: '①', t: '마이팀 포메이션·적성 확인', d: '선발 11인의 자리와 적성을 본다', tab: 'squad' },
+    { k: 'tactic', n: '②', t: '전술·감독실 확인', d: '커스텀 지시와 감독 스킬을 본다', tab: 'squad', book: true },
+    { k: 'kickoff', n: '③', t: '공식전 첫 경기 킥오프', d: '첫 경기를 치러 승점을 쌓는다', kick: true },
+    { k: 'club', n: '④', t: '클럽 시설·U-18 아카데미 둘러보기', d: '훈련장과 아카데미를 확인한다', tab: 'club' }
   ];
   function guideState() {
     if (!S.guide) { S.guide = { done: {}, open: true, hidden: false }; }
     if (!S.guide.done) { S.guide.done = {}; }
     if (typeof S.guide.open !== 'boolean') { S.guide.open = true; }
+    /* v47 — 경기 중 전술 팁(기본 켜짐) · 1줄 힌트 닫기 기억 */
+    if (typeof S.guide.tips !== 'boolean') { S.guide.tips = true; }
+    if (!S.guide.hide || typeof S.guide.hide !== 'object') { S.guide.hide = {}; }
     return S.guide;
+  }
+  /* v47 — 초보 감독용 1줄 힌트(마이팀 전술 영역 · 클럽 탭 상단). ✕로 닫으면 기억한다. */
+  function hintHidden(k) {
+    var g = guideState();
+    return !!(g.hide && g.hide[k]);
+  }
+  function hintBarHTML(k, icon, text, compact) {
+    if (hintHidden(k)) { return ''; }
+    return '<div class="co-hint ' + k + (compact ? ' compact' : '') + '"><b>' + icon + '</b><span>' + text + '</span>' +
+      (compact ? '' : '<button class="co-more" data-act="guidebook">? 도감</button>') +
+      '<button class="co-x" data-act="hintclose" data-k="' + k + '" aria-label="힌트 닫기">✕</button></div>';
   }
   function guideDone(key) {
     var g = guideState();
@@ -969,12 +987,19 @@
     save();
     if (!was && currentTab === 'home') { renderHome(); }
   }
+  function guideStepBtns(s, on) {
+    if (on) { return '<span class="gd-ok">완료</span>'; }
+    if (s.kick) { return '<button class="btn primary sm" data-act="kickoff">킥오프</button>'; }
+    var h = '<button class="btn sm" data-act="guidego" data-tab="' + s.tab + '" data-k="' + s.k + '">열기</button>';
+    if (s.book) { h += '<button class="btn ghost sm" data-act="guidebook">? 도감</button>'; }
+    return h;
+  }
   function guideHTML() {
-    var g = guideState(), i, done = 0, s, on, rows = '';
+    var g = guideState(), i, done = 0, s, on, rows = '', total = GUIDE_STEPS.length;
     if (g.hidden) { return ''; }
     for (i = 0; i < GUIDE_STEPS.length; i++) { if (guideDone(GUIDE_STEPS[i].k)) { done++; } }
     if (!g.open) {
-      return '<div class="gd-bar"><b>초보자 가이드</b><span>' + done + '/3</span>' +
+      return '<div class="gd-bar"><b>초보자 가이드</b><span>' + done + '/' + total + '</span>' +
         '<button data-act="guideopen">이어서 보기 ›</button>' +
         '<button class="gd-x" data-act="guidehide" aria-label="가이드 숨기기">✕</button></div>';
     }
@@ -983,31 +1008,89 @@
       rows += '<div class="gd-step' + (on ? ' done' : '') + '">' +
         '<span class="gd-no">' + (on ? '✓' : s.n) + '</span>' +
         '<span class="gd-tx"><b>' + s.t + '</b><em>' + s.d + '</em></span>' +
-        (on ? '<span class="gd-ok">완료</span>' :
-          (s.kick ? '<button class="btn primary sm" data-act="kickoff">킥오프</button>' :
-            '<button class="btn sm" data-act="guidego" data-tab="' + s.tab + '">열기</button>')) +
+        guideStepBtns(s, on) +
         '</div>';
     }
-    return '<div class="card gd-card' + (done >= 3 ? ' all' : '') + '">' +
-      '<div class="card-head"><span class="dot"></span><b>처음 오셨나요? 3단계면 끝</b><span class="meta">' + done + '/3 완료</span>' +
+    return '<div class="card gd-card' + (done >= total ? ' all' : '') + '">' +
+      '<div class="card-head"><span class="dot"></span><b>처음 오셨나요? 4단계면 끝</b><span class="meta">' + done + '/' + total + ' 완료</span>' +
       '<button class="gd-x" data-act="guidefold" aria-label="가이드 접기">⌃</button></div>' +
       rows +
-      '<div class="gd-foot"><span>' + (done >= 3 ? '모두 끝냈습니다. 이제 원하는 대로 즐기세요' : '순서대로 하면 첫 승까지 금방입니다') + '</span>' +
+      '<div class="gd-foot"><button class="btn sm gd-book" data-act="guidebook">? 초보 도감 열기</button>' +
+      '<span>' + (done >= total ? '모두 끝냈습니다. 이제 원하는 대로 즐기세요' : '막히면 [? 가이드] — 전술·체력·육성 공략이 한곳에') + '</span>' +
       '<button class="gd-hide" data-act="guidehide">다시 보지 않기</button></div></div>';
+  }
+
+  /* ═════════ v47 — 초보 감독 도감 (? 가이드) ═════════
+     상단바의 [? 가이드] 한 번으로 어느 탭에서든 열린다. 3개 탭:
+       전술·카드 공략 / 스쿼드·체력 관리 / 구단 육성 순서.
+     수치는 모두 지금 빌드의 실제 값에서 가져온다 — 카드 지속 8~26초(주로 16~24초),
+     하프타임 추천 기준 체력 62%·후반 예상 55%, 교체 최대 5명, 시설 6종·감독 스킬 4계열. */
+  var guideBookTab = 'tac';
+  var GUIDE_BOOK = [
+    { k: 'tac', n: '전술·카드 공략' },
+    { k: 'squad', n: '스쿼드·체력 관리' },
+    { k: 'grow', n: '구단 육성 순서' }
+  ];
+  function guideTipsOn() {
+    return guideState().tips !== false;
+  }
+  function gbRow(no, t, v) {
+    return '<div class="gb-row"><span class="gb-no">' + no + '</span>' +
+      '<div class="gb-tx"><b>' + t + '</b><span>' + v + '</span></div></div>';
+  }
+  function guideBookBody(k) {
+    if (k === 'squad') {
+      return '<div class="gb-lead">같은 선수라도 <b>제 자리에 세우느냐</b>가 경기력을 바꿉니다.</div>' +
+        gbRow('적성', '주 적성·롤 적성을 맞춘다', '선수를 제 포지션(적성 9)에 세우면 능력치 손실 0. 옆자리로 밀면 적성 차이만큼 OVR이 깎이고, 하프타임 추천서에 <b>[전술 부적응]</b> 태그가 붙습니다. 포메이션을 바꿔도 [자동 배치] 한 번이면 맞춰집니다.') +
+        gbRow('체력', '60% 아래면 교체 후보', '선발 체력이 <b>60% 아래</b>로 떨어지면 교체를 준비하세요. 하프타임 추천서는 <b>체력 62% · 후반 예상 55%</b> 기준으로 같은 포지션 벤치를 1:1로 붙여 제안합니다. 교체는 경기당 최대 <b>5명</b>.') +
+        gbRow('성장', '잠재력·각성·전용 패시브', 'OVR은 <b>잠재력</b>에서 멈춥니다. 잠재 상한을 넘기려면 <b>각성</b>(최대 +5), 21세까지는 유소년 EXP ×2.2. 전용 패시브는 2칸 — 포지션에 맞는 것(예: ST는 골문 앞 여우, CB는 철벽 수비)을 끼우세요.') +
+        '<div class="gb-note">경기 중 체력은 사이드 [선발 11인] 바에서, 경기 뒤엔 클럽 &gt; 구단 &gt; [팀 컨디션 · 회복]에서 보입니다.</div>';
+    }
+    if (k === 'grow') {
+      return '<div class="gb-lead">초반에는 <b>성장 시설 → 감독 스킬 → 수입</b> 순서가 가장 효율적입니다.</div>' +
+        gbRow('①', '훈련장 → 메디컬룸 → 아카데미', '훈련장은 특훈 효과(레벨당 +8%), 메디컬룸은 경기 후 컨디션 회복(+7), 아카데미는 유소년 성장(+4%)과 레전드 코치 슬롯. 이 셋이 성장의 뼈대입니다. 나머지 시설은 수입·사기용입니다.') +
+        gbRow('②', '감독 스킬트리 — 공격·수비 먼저, 유소년 다음', '<b>a1 사격 코치(MP 4) → d1 수비 조직(4) → d2 압박 트리거(7) → y1 아카데미 커리큘럼(4) → y2 스카우트 네트워크(7)</b>. 슛 정확도·압박이 먼저 붙으면 2부에서 승점이 빨리 쌓입니다.') +
+        gbRow('③', '스폰서 · 전술 연구소', '팬이 늘면 스폰서가 열립니다(한입 김밥 → 도트 문구점 → 태양 전자…). 전술 연구소는 조각·교본으로 패시브 해금과 <b>전술 카드 정밀화(+12%)</b>를 엽니다.') +
+        '<div class="gb-note">U-18 아카데미 유망주는 자동으로 2군 리그에 출전합니다 — 성장은 클럽 &gt; 유소년에서 확인하세요.</div>';
+    }
+    return '<div class="gb-lead">상황 → 지시 → 카드, 이 순서만 기억하세요. 카드는 <b>8~26초(주로 16~24초)</b>만 폭발하는 승부처용이라 <b>언제 켜느냐</b>가 전부입니다.</div>' +
+      gbRow('①', '리드 지킬 때', '지시 <b>[수비]</b> + 카드 <b>파이브백 잠그기(26초)</b>·<b>오프사이드 트랩(16초)</b>. 라인을 내리고 시간을 흘립니다.') +
+      gbRow('②', '비기거나 뒤질 때', '지시 <b>[총공세]</b> + <b>게겐프레싱(22초)</b>·<b>하프스페이스 침투(20초)</b>. 공을 빨리 되찾아 박스로 밀어 넣습니다.') +
+      gbRow('③', '후반 60분+ 승부처', '<b>슈퍼 조커(20초)</b>·<b>조커 타임(18초)</b> + 템포 카드. 동점·한점차일 때 켜면 한 방이 커집니다.') +
+      gbRow('④', '강팀 상대', '지시 <b>[수비]</b>로 압박을 낮추고 <b>하이프레스 역습(18초)</b>. 점유를 내주고 전환 한 번으로 끝냅니다.') +
+      '<div class="gb-note">모멘텀은 경기당 개입 6회 · 손패는 덱에서 뽑습니다. 카드를 겹치면 효과도 크지만 체력 소모가 빨라집니다.</div>';
+  }
+  function guideBookModal(tab) {
+    if (tab) { guideBookTab = tab; }
+    var i, tabs = '', body;
+    for (i = 0; i < GUIDE_BOOK.length; i++) {
+      tabs += '<button class="gb-tab' + (GUIDE_BOOK[i].k === guideBookTab ? ' on' : '') + '" data-act="gbtab" data-t="' + GUIDE_BOOK[i].k + '">' +
+        GUIDE_BOOK[i].n + '</button>';
+    }
+    body = guideBookBody(guideBookTab);
+    var on = guideTipsOn();
+    setSheet('? 초보 감독 도감',
+      '<div class="gb-tabs">' + tabs + '</div>' + body +
+      '<div class="gb-opt"><div><b>경기 중 승부처 전술 팁</b><span>하프타임·후반에 한 줄 힌트를 띄웁니다 (경기당 최대 2회)</span></div>' +
+      '<button class="btn sm ' + (on ? 'primary' : 'ghost') + '" data-act="tiptoggle">' + (on ? '켜짐' : '꺼짐') + '</button></div>',
+      'gb-sheet');
+    /* ② 전술·감독실 확인 단계는 도감을 열어 본 것도 완료로 본다 */
+    guideMark('tactic');
   }
 
   /* ═════════ v38 — 첫 공식전 3분 코치마크 (4단계) ═════════
      새 게임의 첫 리그 경기에서 한 번만 뜨고, 완료·건너뛰기 모두 S.tut.done 으로 기억된다.
-     #m-overlay 를 재사용하며, 띄우는 동안에는 경기를 일시정지한다. */
+     #m-overlay 를 재사용하며, 띄우는 동안에는 경기를 일시정지한다.
+     v47 — 위치 설명 → 바로 써먹는 실전 팁으로 전면 교체(카드 타이밍·체력 60% 교체 기준). */
   var TUT_STEPS = [
     { k: 'flow', sel: '#m-pitch', title: '① 경기 흐름과 지시',
-      body: '우리 팀은 파랑 원형 토큰입니다. 패스·압박은 선수 성향과 전술에 따라 스스로 움직입니다. 오른쪽 [지시 ›]에서 성향·압박·라인·공격 루트를 언제든 바꿀 수 있어요.' },
-    { k: 'card', sel: '#m-hand', title: '② 전술 카드 개입',
-      body: 'MOMENTUM이 차면 손패가 열립니다(경기당 6회). 게겐프레싱·세트피스 같은 카드를 누르면 피치 대형이 바로 바뀝니다.' },
-    { k: 'sub', sel: '.m-acts button[data-act="subs"]', title: '③ 선수 교체',
-      body: '지친 선수·카드 위험은 [선수 교체]로 최대 5명까지 바꿉니다. 하프타임에는 수석코치 추천서가 자동으로 뜹니다.' },
+      body: '파랑 토큰이 우리 팀입니다. 점수 차에 따라 지시를 바꾸세요 — <b>리드하면 [수비]</b>, <b>비기거나 뒤지면 [총공세]</b>. 오른쪽 [지시 ›]에서 성향·압박·라인·공격 루트를 언제든 바꿀 수 있습니다.' },
+    { k: 'card', sel: '#m-hand', title: '② 카드는 15~24초 승부처용',
+      body: '카드는 켜진 <b>8~26초(주로 16~24초)</b>만 폭발합니다. 그래서 <b>60분 이후 동점·열세</b>처럼 한 방이 필요한 순간에 아끼는 게 이득입니다. 리드 중이면 [파이브백 잠그기]로 시간을 끄세요.' },
+    { k: 'sub', sel: '.m-acts button[data-act="subs"]', title: '③ 체력 60% 아래면 교체',
+      body: '주전 체력이 <b>60% 아래</b>로 떨어지면 교체 후보입니다. 하프타임에는 수석코치 추천서가 체력 62%·후반 예상 55%를 기준으로 1:1 교체를 제안합니다 (최대 5명).' },
     { k: 'speed', sel: '#m-speeds', title: '④ 배속과 화면',
-      body: '×1·×2·×3로 빠르게 돌리고, Ⅱ로 멈춥니다. [📺 중계] 버튼은 전술 전체를 보는 전체뷰로 바뀝니다.' }
+      body: '×2·×3로 빠르게 돌리다가 <b>승부처에서 ×1로 내려</b> 지시·카드를 쓰세요. Ⅱ로 멈추고, [📺 중계]를 누르면 전술 전체가 보이는 전체뷰로 바뀝니다.' }
   ];
   function tutState() {
     if (!S.tut) { S.tut = { done: false, step: 0, runs: 0 }; }
@@ -2309,6 +2392,7 @@
       '</div>' +
 
       '<aside class="sq-right">' +
+      hintBarHTML('squad', '💡', '리드하면 [수비]+버스 / 뒤지면 [총공세]+게겐프레싱 · 카드는 16~24초', true) +
       '<div class="mgr-wrap" data-act="mgrmodal">' + managerHTML('strip') + '<span class="mgr-strip-btn" data-act="mgrmodal">감독실 · 상세 ›</span></div>' +
       '<div class="sq-card"><div class="card-head"><b>포메이션</b><span class="meta">' + f.tag + '</span></div>' +
       '<div class="fwrap">' + chips + '</div></div>' +
@@ -4878,6 +4962,8 @@
       managerSync: mgrSync(),
       managerTraits: DS.managerTraitText(mgr()),
       kind: kind,
+      /* v47 — 경기 중 승부처 전술 팁(도감에서 끌 수 있다) */
+      tips: guideTipsOn(),
       /* v38 — 커스텀 전술 지시 · 라커룸 성향 시너지 · 팀 분위기 */
       ctac: { line: ctacVal('line'), press: ctacVal('press'), wide: ctacVal('wide') },
       lockerSyn: DS.lockSynergy(starters()),
@@ -5675,6 +5761,8 @@
       '<div id="m-banner" class="goal-banner"></div>' +
       /* v29 ③ — 전술 상성 적중 피드백 칩 */
       '<div class="m-matchup" id="m-matchup"></div>' +
+      /* v47 — 초보 감독 승부처 전술 팁(하프타임·후반 1회, 경기당 최대 2회) */
+      '<div class="m-tip47" id="m-tip47"></div>' +
       /* v25 — 피치 위 활성 전술카드 스트립 (남은 시간 게이지) */
       '<div class="tac-strip" id="m-tacstrip"></div>' +
       '</div>' +
@@ -6249,6 +6337,13 @@
       '<span class="adv-ok">✅ 교체 완료</span></div>';
   }
 
+  /* v47 — 하프타임 패널·경기 중 힌트 바에 쓰는 1줄 전술 팁 카드 */
+  function tipCardHTML(t) {
+    if (!t) { return ''; }
+    return '<div class="adv-tip ' + (t.cls || '') + '"><b>💡 초보 전술 팁 · ' + t.tag + '</b>' +
+      '<span>' + t.body + '</span></div>';
+  }
+
   function openAdvice(fresh) {
     var st = DS.Match && DS.Match.adviceState ? DS.Match.adviceState() : null;
     if (!st) { return false; }
@@ -6287,6 +6382,9 @@
     if (st.subsLeft <= 0) {
       html += '<div class="adv-warn">교체 횟수를 모두 사용했습니다.</div>';
     }
+    /* v47 — 하프타임 1줄 전술 팁(경기당 최대 2회 중 1회) */
+    var htip = (DS.Match && DS.Match.tipFor) ? DS.Match.tipFor('half') : null;
+    if (htip) { html += tipCardHTML(htip); if (DS.Match.tipPanelMark) { DS.Match.tipPanelMark(); } }
     html += talkHTML();
     html += '<div class="adv-foot">' +
       '<button class="btn primary" data-act="advstart">그대로 후반 시작</button>' +
@@ -8104,6 +8202,8 @@
     }
 
     var out = clubSubHTML();
+    /* v47 — 클럽 탭 상단 초보 감독 1줄 힌트(닫으면 기억) */
+    out += hintBarHTML('club', '🏟 초보 루트', '시설은 훈련장 → 메디컬룸 → 아카데미 순. 감독 스킬은 공격·수비 → 유망주 육성 순서가 효율적입니다');
 
     if (clubSub === 'team') {
       out += '<div class="card"><div class="card-head"><b>라커룸 분위기 · 성향</b><span class="meta">사기 · 연승/연패</span></div>' +
@@ -8533,7 +8633,37 @@
     }
     if (act === 'tab') { closeModal(); setTab(t.getAttribute('data-tab')); return; }
     /* v21b ⑥ — 초보자 가이드: 열기 / 접기 / 다시 보지 않기 */
-    if (act === 'guidego') { var gtab = t.getAttribute('data-tab'); if (gtab) { closeModal(); setTab(gtab); } return; }
+    if (act === 'guidego') {
+      var gtab = t.getAttribute('data-tab'), gmk = t.getAttribute('data-k');
+      if (gmk) { guideMark(gmk); }
+      if (gtab) { closeModal(); setTab(gtab); }
+      return;
+    }
+    /* v47 — 초보 감독 도감(3탭) · 경기 중 전술 팁 토글 · 1줄 힌트 닫기 */
+    if (act === 'guidebook') { guideBookModal(); return; }
+    if (act === 'gbtab') { guideBookModal(t.getAttribute('data-t') || 'tac'); return; }
+    if (act === 'tiptoggle') {
+      var gtp = guideState();
+      gtp.tips = !guideTipsOn();
+      save();
+      if (DS.Match && DS.Match.setTips) { DS.Match.setTips(gtp.tips); }
+      guideBookModal();
+      toast(gtp.tips ? '경기 중 전술 팁을 켰습니다' : '경기 중 전술 팁을 껐습니다');
+      return;
+    }
+    if (act === 'hintclose') {
+      var ghc = guideState();
+      if (!ghc.hide) { ghc.hide = {}; }
+      ghc.hide[t.getAttribute('data-k') || 'squad'] = 1;
+      save();
+      renderAll();
+      return;
+    }
+    /* 경기 중 힌트 바 닫기(이번 경기만) */
+    if (act === 'tipclose') {
+      if (DS.Match && DS.Match.hideTip) { DS.Match.hideTip(); }
+      return;
+    }
     if (act === 'guidefold') { guideState().open = false; save(); renderHome(); return; }
     if (act === 'guideopen') { guideState().open = true; save(); renderHome(); return; }
     if (act === 'guidehide') { var gs = guideState(); gs.hidden = true; gs.open = false; save(); renderHome(); return; }
@@ -9264,8 +9394,7 @@
     ageSeason: ageSeason,
     youthReserve: doYouthReserve,
     /* v46 — 유망주 자동 2군 등록 · U-18 순위 보상 (QA 훅) */
-    isReserve: isReserve,
-    autoReserve: autoReserveProspects,
+    isReserve: isReserve,    autoReserve: autoReserveProspects,
     reserveIds: function () { return ensureReserve().ids.slice(); },
     reservePlayedCount: function () { return ensureReserve().played; },
     academyResult: function () { return academySeasonResult(); },
@@ -9284,8 +9413,18 @@
     openYouthCeremony: openYouthCeremony,
     squadFullSheet: openSquadFullSheet,
     projStam: projStam,
-    academyPanel: function () { return academyPanelHTML(); }
-,
+    academyPanel: function () { return academyPanelHTML(); },
+    /* v47 — 초보 감독 도감 · 홈 4단계 · 1줄 힌트 · 경기 중 전술 팁 (QA 훅) */
+    guideBook: function (tab) { guideBookModal(tab); return true; },
+    guideTips: function () { return guideTipsOn(); },
+    setGuideTips: function (on) { var g = guideState(); g.tips = !!on; save(); return g.tips; },
+    guideSteps: function () {
+      return GUIDE_STEPS.map(function (s) { return { k: s.k, n: s.n, t: s.t, d: s.d, done: guideDone(s.k) }; });
+    },
+    tutSteps: function () {
+      return TUT_STEPS.map(function (s) { return { k: s.k, title: s.title, body: s.body, sel: s.sel }; });
+    },
+    hintHidden: function (k) { return hintHidden(k); },
     /* v28 — 하프타임 교체 추천서 렌더 검증용(합성 스냅샷으로 체력·경고·빈 상태 분기 확인) */
     advicePreview: function (st) {
       if (!st) { return false; }

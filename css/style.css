@@ -3060,3 +3060,73 @@ body.rot { overflow: hidden; }
 .tac-strip.v45 .tac-pill b { font-size: 9px; }
 .tac-strip.v45 .tac-pill u { font-size: 8px; min-width: 17px; text-align: right; }
 @keyframes tacCapPulse { 0%, 100% { opacity: .82; } 50% { opacity: 1; } }
+
+/* ══════════════ v47 — 초보 감독 도감(? 가이드) · 1줄 힌트 · 경기 중 승부처 전술 팁 ══════════════ */
+/* 상단 [? 가이드] 칩 — 어느 탭에서든 열린다 */
+.tb-chip.tb-guide { background: rgba(200, 241, 105, .16); border-color: rgba(200, 241, 105, .45); color: #eaffd0; }
+.tb-chip.tb-guide b { font-size: 11px; font-weight: 900; color: #c8f169; line-height: 1; }
+.tb-chip.tb-guide:active { background: rgba(200, 241, 105, .28); }
+
+/* 도감 시트 — 3탭(전술·카드 / 스쿼드·체력 / 구단 육성) */
+.sheet.gb-sheet { max-width: 720px; }
+.gb-tabs { display: flex; gap: 4px; margin-bottom: 7px; }
+.gb-tab { flex: 1 1 0; height: 28px; border-radius: 9px; border: 1px solid var(--line); background: #fff;
+  font-size: 10px; font-weight: 900; color: var(--ink3); white-space: nowrap; }
+.gb-tab.on { background: linear-gradient(170deg, #d6fb8a, #a8da4e); border-color: #9ccb45; color: #1d3b07; }
+.gb-lead { font-size: 9.5px; line-height: 1.5; font-weight: 700; color: var(--ink2); margin-bottom: 6px; }
+.gb-lead b { color: #2f6a12; }
+.gb-row { display: flex; align-items: flex-start; gap: 6px; padding: 5px 0; border-top: 1px dashed var(--line); }
+.gb-row:first-of-type { border-top: none; }
+.gb-no { flex: 0 0 auto; min-width: 22px; height: 18px; padding: 0 4px; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(166, 216, 76, .22); color: #33580f; font-size: 9px; font-weight: 900; }
+.gb-tx { flex: 1 1 auto; min-width: 0; }
+.gb-tx b { display: block; font-size: 10.5px; font-weight: 900; color: var(--ink); letter-spacing: -.3px; }
+.gb-tx span { display: block; font-size: 9px; line-height: 1.45; color: var(--ink2); font-weight: 700; }
+.gb-tx span b { display: inline; font-size: 9px; color: #2f6a12; }
+.gb-note { margin-top: 6px; padding: 5px 7px; border-radius: 9px; background: rgba(200, 241, 105, .14);
+  font-size: 8.5px; line-height: 1.45; font-weight: 700; color: #3c5a1c; }
+.gb-opt { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line); }
+.gb-opt > div { flex: 1 1 auto; min-width: 0; }
+.gb-opt b { display: block; font-size: 10px; font-weight: 900; color: var(--ink); }
+.gb-opt span { display: block; font-size: 8.5px; font-weight: 700; color: var(--ink3); }
+
+/* 초보 감독 1줄 힌트 — 마이팀 전술 영역 · 클럽 탭 상단(닫으면 기억) */
+.co-hint { display: flex; align-items: center; gap: 5px; padding: 5px 7px; border-radius: 10px;
+  background: #f4fbe4; border: 1px solid rgba(140, 190, 60, .55);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.co-hint b { flex: 0 0 auto; font-size: 9px; font-weight: 900; color: #33580f; white-space: nowrap; }
+.co-hint span { flex: 1 1 auto; min-width: 0; font-size: 8.5px; line-height: 1.35; font-weight: 700; color: #33580f; }
+.co-hint .co-more { flex: 0 0 auto; height: 20px; padding: 0 6px; border-radius: 7px; border: 1px solid rgba(140, 190, 60, .55);
+  background: #fff; font-size: 8.5px; font-weight: 900; color: #33580f; white-space: nowrap; }
+.co-hint .co-x { flex: 0 0 auto; width: 18px; height: 18px; border: none; background: none;
+  font-size: 9px; font-weight: 900; color: rgba(51, 88, 15, .55); }
+.co-hint.compact { align-items: flex-start; gap: 3px; padding: 4px 5px; }
+.co-hint.compact b { font-size: 10px; line-height: 1.2; }
+.co-hint.compact span { font-size: 8px; }
+.co-hint.compact .co-x { width: 13px; height: 13px; font-size: 8px; margin-top: 1px; }
+.screen.on > .co-hint { grid-column: 1 / -1; }
+
+/* 경기 중 승부처 전술 팁 — 피치 좌상단(상황 칩은 피치 밖 상단, 전술 스트립은 우상단) */
+.m-tip47 { position: absolute; left: 6px; top: 6px; z-index: 7; display: none; align-items: center; gap: 5px;
+  max-width: min(72%, 440px); padding: 3px 7px; border-radius: 9px;
+  background: rgba(4, 18, 14, .91); border: 1px solid rgba(200, 241, 105, .8);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .42); animation: muIn .3s ease-out; }
+.m-tip47.on { display: flex; }
+.m-tip47 b { flex: 0 0 auto; font-size: 9px; font-weight: 900; color: #c8f169; white-space: nowrap; }
+.m-tip47 span { flex: 1 1 auto; min-width: 0; font-size: 8.5px; font-weight: 700; line-height: 1.3;
+  color: rgba(233, 244, 221, .9); }
+.m-tip47 .mt-x { flex: 0 0 auto; width: 16px; height: 16px; border: none; background: none;
+  font-size: 9px; font-weight: 900; color: rgba(233, 244, 221, .55); }
+.m-tip47.behind { border-color: rgba(255, 159, 138, .85); }
+.m-tip47.behind b { color: #ffb9a8; }
+.m-tip47.ahead { border-color: rgba(159, 216, 255, .85); }
+.m-tip47.ahead b { color: #9fd8ff; }
+.m-tip47.tired { border-color: rgba(255, 217, 138, .85); }
+.m-tip47.tired b { color: #ffd98a; }
+
+/* 하프타임 추천서 안의 1줄 전술 팁 */
+.adv-tip { margin: 6px 0 4px; padding: 5px 8px; border-radius: 10px;
+  background: rgba(200, 241, 105, .12); border: 1px solid rgba(200, 241, 105, .4); }
+.adv-tip b { display: block; font-size: 9px; font-weight: 900; color: #2f6a12; }
+.adv-tip span { display: block; font-size: 9px; line-height: 1.4; font-weight: 700; color: var(--ink2); margin-top: 1px; }

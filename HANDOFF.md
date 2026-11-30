@@ -1,7 +1,8 @@
 # 인수인계 — 《꼬마일레븐 FC》 (`Dot-soccer`)
 
-> 기준 **v46 (`?v=46&b=48`) — U-18 유망주 자동 2군 출전 · 아카데미 리그 순위 보상** · 2026-11-30
-> 라이브 **`https://hojin8811-dev.github.io/Dot-soccer/?v=46&b=48`**
+> 기준 **v47 (`?v=47&b=49`) — 초보 감독 도감(? 가이드) · 실전 전술 팁 · 홈 4단계 가이드** · 2026-11-30
+> 라이브 **`https://hojin8811-dev.github.io/Dot-soccer/?v=47&b=49`**
+> 이전 기준 — **v46 (`?v=46&b=48`)** U-18 유망주 자동 2군 출전 · 아카데미 리그 순위 보상
 > 이전 기준 — **v45 (`?v=45&b=47`)** 전술 카드 18종 체감 대폭 강화 · 터치라인 지시 강화
 > 이전 기준 — **v43 (`?v=43&b=45`)** 경제·경기력·경험치 전수조사 & 밸런스 패치
 > 이전 기준 — **v42 (`?v=42&b=44`)** RPG 장기 성장 5대 시스템 · 클럽하우스 확장(Lv.10 · 연구소 · 스폰서 · 멘토링 · 오디션)
@@ -9,8 +10,8 @@
 > 이전 기준 — **v40 (`?v=40&b=42`)** 하프타임 팀 토크 · 수석코치 한 줄 · 빠른 역습 · 전술 카드 프리셋
 > 이전 기준 — **v39c (`?v=39&b=41`)** 표시 전력 = 경기 전력 · 좌우 균형 · 백패스 억제 · 오프사이드 과다
 > 이전 기능 기준 — **v39b (`?v=39&b=40`)** 유소년 6~7시즌 성장 페이스
-> v46 변경은 **2-15절**, v45 변경은 **2-14절**, v44 변경은 **2-13절**, v43 변경은 **2-12절**, v42 변경은 2-11절, v41은 2-10절, v40은 2-9절, v39c는 2-8절, v39b는 2-7절, v39 변경 10건은 2-6절
-> 버전별 상세 이력은 `README.md`(맨 위가 최신 v46), 화면 캡처는 `preview/v46/`(v46 검증 하네스 산출) · `preview/v45/`(v45 검증 하네스 산출) · `preview/v43/` · `preview/v42/`에 있습니다.
+> v47 변경은 **2-16절**, v46 변경은 **2-15절**, v45 변경은 **2-14절**, v44 변경은 **2-13절**, v43 변경은 **2-12절**, v42 변경은 2-11절, v41은 2-10절, v40은 2-9절, v39c는 2-8절, v39b는 2-7절, v39 변경 10건은 2-6절
+> 버전별 상세 이력은 `README.md`(맨 위가 최신 v47), 화면 캡처는 `preview/v47/`(v47 검증 하네스 산출) · `preview/v46/` · `preview/v45/` · `preview/v43/` · `preview/v42/`에 있습니다.
 
 ---
 
@@ -19,14 +20,15 @@
 | 항목 | 내용 |
 | --- | --- |
 | 무엇 | **꼬마일레븐 FC** — **100% 오리지널** 가상 선수·감독으로 즐기는 현대 전술 축구 구단 경영 RPG. 유저는 **전술 카드·교체·터치라인 지시·커스텀 전술**로 개입한다. |
-| 이번 버전의 한 줄 | **아카데미가 놀지 않게** — 새로 생성·영입된 유망주가 자동으로 U-18 2군 리그에 등록되고(수동 대기 선택은 유지), **U-18 리그 시즌 순위 보상**(1위 8,000·명성 12·코어 1·조각 2 / 2~3위 4,000·명성 6·조각 1 / 득점왕 +2,000·EXP 150)이 새 시즌 시작 때 지급된다. |
+| 이번 버전의 한 줄 | **처음 켜도 전술을 쓴다** — 상단 **[? 가이드]** 한 번으로 여는 **초보 감독 도감**(전술·카드 공략 / 스쿼드·체력 / 구단 육성), 첫 경기 코치마크를 실전 팁으로 교체, **하프타임 + 후반 68분 1줄 전술 팁**(경기당 최대 2회·끌 수 있음), 홈 가이드 **4단계**·마이팀/클럽 **1줄 힌트**. 엔진·밸런스는 그대로. |
+| v46 한 줄(이전) | **아카데미가 놀지 않게** — 새로 생성·영입된 유망주가 자동으로 U-18 2군 리그에 등록되고(수동 대기 선택은 유지), **U-18 리그 시즌 순위 보상**(1위 8,000·명성 12·코어 1·조각 2 / 2~3위 4,000·명성 6·조각 1 / 득점왕 +2,000·EXP 150)이 새 시즌 시작 때 지급된다. |
 | v45 한 줄(이전) | **전술 카드 18종 체감 대폭 강화** — 지속시간(dur)은 그대로 두고 카드가 켜진 동안의 영향력만 2~2.5배로. 터치라인 지시가 슈팅 시도·압박 속도·박스 밀집도·걷어내기까지 직접 바꾸고, 발밑 컬러 오라 · 피치 상단 발동 배너 · 전술 콜아웃으로 화면에서 바로 체감. |
 | v43 한 줄(이전) | **4시즌 실측 밸런스 패치** — 0:0 18.4→11.2%, 각성 코어 2+2n→2+n, 타워 반복 클리어·컵/대륙 코어, MP 교환소, 감독 스킬 152 MP, 1부 하위 4팀 −3·승격 지원금 12,000. |
 | v42 한 줄(이전) | **끝없이 자라는 구단** — 잠재 상한을 넘는 **한계 돌파(각성 +5)**와 **선수 전용 패시브 2칸**, 1부 1~4위가 다음 시즌 나가는 **대륙 챔피언스 16강**, **구단 명성 티어**로 열리는 **클럽하우스 Lv.6~10**, **감독 스킬트리 16노드·포메이션 숙련도**, **은퇴식 → 레전드 코치·1:1 멘토링**, **10층 챌린지 타워**, 그리고 **전술 연구소·스폰서 계약·홈 매치데이·유소년 오디션**. 리그 38R 진행·결산은 그대로입니다. |
 | 화면 | 하단 5탭 — 공식전(리그) / S매치 / 마이팀 / 클럽 / 이적시장. **844×390 가로** 기준 설계(844×360 지원), **완전 가로 전용** — 세로(폭 900 이하)에서는 전체 화면 회전 안내(`#rotate`). |
 | 기술 | **정적 HTML/CSS/JS만**(빌드 없음). Canvas 2D, 60Hz 시뮬레이션 + 서브프레임 보간. 선수는 **500장 초상화의 두상 크롭을 원형으로 클립해 그리는 토큰**(`assets/portraits/head/pNNN.png`). |
 | 저장소·배포 | `https://github.com/hojin8811-dev/Dot-soccer` · 브랜치 `main` = GitHub Pages 루트. push하면 자동 반영, CI 없음 |
-| 라이브 | `https://hojin8811-dev.github.io/Dot-soccer/?v=46&b=48` |
+| 라이브 | `https://hojin8811-dev.github.io/Dot-soccer/?v=47&b=49` |
 | 규모 | 선수 초상 **500종 + 두상 500장** · 감독 50명 · 1·2부 리그(2부 20팀 38라운드) · **FA컵 32강 단판(1·2부 통합)** · **대륙 챔피언스 16강(오리지널 대륙 구단 8)** · **챌린지 타워 10층** · 유소년 아카데미 + 2군 리그 + **스카우트 오디션** · 비동기 PvP(구단 코드 `?vs=`) · **S매치 테마 챌린지 4팀** · 전술 카드 **18종** · **패시브 8종 × 2슬롯** · **감독 스킬 16노드** · **시설 6종 Lv.10** · **1군 정원 18명(선발 11+벤치 7)** |
 
 ---
@@ -707,6 +709,53 @@ var ACADEMY_TOP_BONUS = { money: 2000, exp: 150 };      // 득점왕(우리 유�
 - **`URL=... python3 scripts/v46_check.py preview/v46 all` → 라이브 60/60 PASS** — 새 세이브 U-18 자동 등록 3명 · 리그 1라운드 자동 U-18 경기(`4:2 · U-18 1위 · 1경기 1승`) · 90분 완주(clock 90 · ended) · fps **60.3** · 1위 우승 보상 10,000 지급·중복 없음 · 2위 상위권 4,000 · 옛 세이브 보정 · 세로 회전 · **오류 0 · 콘솔 0 · HTTP 4xx 0**.
 - 스크린샷: `preview/v46/v46-live-auto-reserve-844x390.png` · `v46-live-round-u18-844x390.png` · `v46-live-round-academy-844x390.png` · `v46-live-manual-bench-844x390.png` · `v46-live-season-u18-844x390.png` · `v46-live-season-u18-top3-844x390.png` · `v46-live-ui-youth-844x390.png` · `v46-live-oldsave-auto-844x390.png` · `v46-live-rotate-390x844.png`
 
+## 2-16. v47 — 초보 감독 도감(? 가이드) · 실전 전술 팁 · 홈 4단계 가이드 (`?v=47&b=49`, 2026-11-30)
+
+> 유저 지시: **"입문 가이드를 강화해 달라 — 상단 [? 가이드]로 여는 초보 도감(전술·카드/스쿼드·체력/구단 육성), 첫 경기 코치마크를 실전 팁으로, 경기 중 승부처 전술 팁 1~2회, 홈 가이드 4단계 + 마이팀·클럽 1줄 힌트."**
+
+### ① 초보 감독 도감 — `js/game.js` `guideBookModal(tab)` · `GUIDE_BOOK` · `guideBookBody(k)`
+
+- **여는 곳**: 상단바 `.tb-chips` 의 `[? 가이드]`(`data-act="guidebook"`) — 어느 탭에서든. 홈 가이드 카드의 `[? 초보 도감 열기]`(`.gd-book`), ② 단계의 `[? 도감]`, 1줄 힌트의 `[? 도감]` 도 같은 액션.
+- **모달**: 기존 `setSheet(title, body, 'gb-sheet')` 재사용. 3탭 `GUIDE_BOOK` = `tac`(전술·카드 공략) / `squad`(스쿼드·체력) / `grow`(구단 육성). 탭 전환은 `data-act="gbtab" data-t="..."` → `guideBookModal(t)` 재렌더(현재 탭은 모듈 변수 `guideBookTab`).
+- **내용의 근거(빌드 실측값)**: 카드 지속 `DS.CARDS[].dur` 8~26초(주로 16~24 · 게겐프레싱 22 · 하프스페이스 20 · 파이브백 26 · 오프사이드 16 · 슈퍼 조커 20 · 조커 타임 18) · 하프타임 추천 기준 `ADV.stam 62` / `ADV.stamProj 55` · 교체 `MAX_SUBS 5` · 시설 `훈련장(+8%/Lv) → 메디컬룸(+7/Lv) → 아카데미(+4%/Lv·코치 슬롯)` · 감독 스킬 MP `a1 4 · d1 4 · d2 7 · y1 4 · y2 7`.
+- **팁 토글**: 시트 하단 `.gb-opt` — `data-act="tiptoggle"` → `S.guide.tips` 반전 + `DS.Match.setTips()` 즉시 반영.
+- **가이드 연동**: `guideBookModal()` 끝에서 `guideMark('tactic')` → 홈 ② 단계 완료.
+
+### ② 첫 공식전 코치마크 개편 — `TUT_STEPS`
+
+- 4단계 선택자(`#m-pitch` · `#m-hand` · `.m-acts [data-act=subs]` · `#m-speeds`)는 그대로 두고 **본문만 실전 팁으로 교체**: ① 점수 차에 따른 지시 전환 ② 카드는 15~24초 승부처용(60분 이후 동점·열세에 아끼기) ③ 체력 60% 아래면 교체(추천서 62%·예상 55%) ④ 승부처에서 ×1로 내려 지시·카드.
+
+### ③ 경기 중 승부처 전술 팁 — `js/match.js` `M.tipFor(when)` · `showTipBar()` · `M.v47()`
+
+| 항목 | 값 |
+| --- | --- |
+| 발생 시점 | **하프타임 1회**(추천서 `.adv-tip` 안, 추천서가 안 뜨면 후반 시작과 함께 힌트 바) + **후반 68분 1회**(피치 좌상단 `.m-tip47` + 중계 로그) |
+| 상한 | **경기당 2회** (`v47.count`) — 슬롯은 half/late 2개, 같은 슬롯 재호출은 캐시 반환(패널 재렌더 안전) |
+| 문구 선택 | 선발 3명↑ 체력 50% 이하 → `체력 경고` / 1점 뒤짐 → `한 점 뒤지는 중`(`[총공세]`+게겐프레싱·하프스페이스) / 1점 리드 → `리드 지키는 중`(`[수비]`+파이브백·오프사이드) / 동점 → `팽팽한 승부`(카드 타이밍) |
+| 중복 방지 | 하프타임과 같은 태그면 `V47_LATE_SAME` 후반용 문구로 교체, `tipPanelMark()` 로 패널 표시 여부를 기억해 후반 시작 때 재표시하지 않음 |
+| 끄기 | `cfg.tips === false`(`buildMatchCfg` 가 `guideTipsOn()` 전달)면 `tipFor` 가 항상 null · 힌트 0회 |
+| 정리 | 14초 카운트다운(`tipTimer`, step 안) · ✕(`data-act="tipclose"` → `M.hideTip()`) · `M.tipReset()`(경기 시작·QA 훅) |
+| 엔진 영향 | **없음** — DOM 힌트와 `say()` 한 줄뿐. 확률·밸런스 상수는 손대지 않았다(v45 `V45`·v43 `V39_*` 그대로, 회귀 23/23) |
+
+### ④ 홈 4단계 가이드 · 1줄 힌트
+
+- `GUIDE_STEPS` = `team`(마이팀 적성) · **`tactic`(전술·감독실 — `[열기]` + `[? 도감]`)** · `kickoff` · `club`. `guideHTML()` 은 `GUIDE_STEPS.length` 로 `/4` 표기, 단계별 버튼은 `guideStepBtns()`.
+- 1줄 힌트 `hintBarHTML(k, icon, text, compact)` — `squad`(마이팀 `.sq-right` 최상단, compact) · `club`(`clubSubHTML()` 아래 전폭). 닫기는 `S.guide.hide[k]` 에 기억(`data-act="hintclose"`).
+
+### ⑤ 검증 (`scripts/v47_check.py`) — 61/61 PASS
+
+| 모드 | 확인값 |
+| --- | --- |
+| `guide` | `[? 가이드]` 51×22px · 도감 3탭 전환(전술 4행 / 스쿼드 3행 / 육성 3행) · 가로 넘침 0 · 도감 열람 → ② 완료 · 팁 토글 끄기·세이브 지속·다시 켜기 · 홈 4단계·`[? 도감]`·`[? 초보 도감 열기]` · 클럽 힌트 774×32 잘림 0 · 마이팀 힌트 294×24 잘림 0 · 두 힌트 ✕ 접기·재노출 없음 |
+| `tut` | 첫 리그 킥오프 1.3초 뒤 코치마크 · 4점 표시 · ② `15~24`+`60분` · ③ `체력 60%`+`5명` · ④ `[시작]` → `tut.done`·경기 재개 |
+| `tip` | 점수 3분기 문구(뒤짐/0:0/리드) · 1회당 카운트 1 · 슬롯 2개 상한 · 하프타임 추천서 `.adv-tip`(그때 0:1 → `한 점 뒤지는 중`) · 후반 시작 재표시 없음 · 68분 힌트 바 440px(피치 안) · 후반 문구 다름 · ✕ 닫기 · 90분 완주(count 2) · 끈 상태 0회 |
+| `oldsave` | `S.guide` 에 `tips`/`hide` 없는 세이브 → 팁 켜짐·힌트 표시·4단계·도감 열림·오류 0 |
+| `rotate` | 390×844 `#rotate` flex·opacity 1 |
+| **합계** | **61/61 PASS** · `window.__DS_ERRS` 0 · pageerror 0 · HTTP 4xx 0 |
+
+- **회귀**: `scripts/v42_check.py` **64/64** · `scripts/v45_check.py` **23/23** · `scripts/v46_check.py` **60/60**.
+- 스크린샷: `preview/v47/` — `v47-guide-tac-844x390.png` · `v47-guide-squad-844x390.png` · `v47-guide-grow-844x390.png` · `v47-home-4steps-844x390.png` · `v47-club-hint-844x390.png` · `v47-squad-hint-844x390.png` · `v47-tut-1-844x390.png` · `v47-tut-2-844x390.png` · `v47-tut-4-844x390.png` · `v47-halftime-tip-844x390.png` · `v47-late-tip-844x390.png` · `v47-oldsave-guide-844x390.png` · `v47-rotate-390x844.png`
+
 ## 3. 실제로 확인한 값 (2026-11-28, 로컬 `python3 -m http.server` + Playwright Chromium 844×390)
 
 | 항목 | 결과 |
@@ -969,6 +1018,8 @@ v42 확인값 (2026-11-29, 로컬 Playwright Chromium 844×390 · `?v=42&b=44`):
 21. **v46 후 폰 실기 확인** — ① 클럽 > 유소년 의 U-18 카드가 `출전 3명 ▶` 로 시작하는지, `.ac-rew` 보상표 글자(8.5px)가 작지 않은지. ② 결산 시트의 **U-18 아카데미 리그** 블록이 FA컵 블록 아래에서 스크롤 부담 없이 읽히는지. ③ 새 시즌 첫 라운드에 U-18 경기가 이미 한 경기 치러진 상태로 보이는지.
 22. **v46 밸런스 관찰** — 자동 등록으로 유망주가 **38라운드 전부 출전**하므로 아카데미 EXP 유입이 늘었다(2군 EXP = 1군의 50%). 성장이 빨라졌다고 느끼면 `DS.RESERVE_KIND_MULT`(0.50 → 0.44) 를, 보상이 과하면 `ACADEMY_REWARDS` 표 하나만 만지면 된다. 득점왕 보너스는 다른 구단 U-18 득점자(`aiAcademyScorer`)와의 실제 경쟁으로 정해진다(우리 선수가 1위일 때만).
 23. **v46 후속 후보** — ① U-18 리그 홈/원정 2차전 ② 아카데미 리그 개인상(도움왕·MVP) 보상 확장 ③ 유망주 자동 등록 ON/OFF 전역 스위치(지금은 선수별 토글만).
+24. **v47 후 폰 실기 확인** — ① 상단 `[? 가이드]` 칩이 844×390·915×412에서 금화/팬 칩과 겹치지 않는지(현재 51×22px, 우측 여유 ~30px). ② 도감 시트 3탭에서 전술 탭 본문이 844×390 한 화면에 스크롤 없이 대부분 들어오는지(현재 4행 + 안내 + 토글). ③ 하프타임 추천서에 `.adv-tip` 이 추가되면서 [그대로 후반 시작] 버튼이 밀려 내려가지 않는지(패널은 이미 스크롤). ④ 후반 68분 힌트 바가 피치 좌상단에서 상황 칩·전술 스트립과 부딪히지 않는지. ⑤ 마이팀 compact 힌트(294×24px)가 작은 폰에서 두 줄로 늘어나도 잘리지 않는지.
+25. **v47 후속 후보** — ① 코치마크에 '카드를 2장 겹치면 체력 소모' 실습 단계 ② 도감 카드별 '언제 켜는지' 미니 타임라인(전반/후반 게이지) ③ 힌트 바를 누르면 해당 카드 덱 편성으로 이동 ④ 초보 단계(가이드 미완료)에서만 결과서에 '다음에 해볼 것' 1줄 ⑤ 팁 문구를 `V47_TIPS` 표로 빼서 손보기 쉽게(현재 `v47Pick()`·`V47_LATE_SAME` 두 곳).
 
 ---
 
@@ -976,17 +1027,17 @@ v42 확인값 (2026-11-29, 로컬 Playwright Chromium 844×390 · `?v=42&b=44`):
 
 | 경로 | 역할 | 크기(줄) |
 | --- | --- | --- |
-| `index.html` | 셸 — 5탭·회전 안내·스크립트 로드(`?v=46&b=48`) | 80 |
-| `js/match.js` | **경기 엔진 전체** — 시뮬레이션 + v30 렌더 + HUD + QA 훅 · v42: `pbOf()`(패시브 캐시) · 감독 스킬/숙련도/타워 룰 반영 · `M.v42()` · **v43: `V39_ACC` 0.098 · `V39_XG` 1.90**(0:0 18.4→11.2%) | ~9,770 |
+| `index.html` | 셸 — 5탭·회전 안내·스크립트 로드(`?v=47&b=49`) | 80 |
+| `js/match.js` | **경기 엔진 전체** — 시뮬레이션 + v30 렌더 + HUD + QA 훅 · v42: `pbOf()`(패시브 캐시) · 감독 스킬/숙련도/타워 룰 반영 · `M.v42()` · **v43: `V39_ACC` 0.098 · `V39_XG` 1.90**(0:0 18.4→11.2%) · **v47: `M.tipFor()`/`showTipBar()`/`M.v47()`/`M.setTips()`/`M.tipReset()`**(승부처 전술 팁, 엔진 영향 0) | ~10,270 |
 | `js/data.js` | 선수 500·감독 50·리그(**2부 상한 66 · 1부 하한 69**)·전술 카드 **18**·초상화 `DS.Art`·`POT_RANGE`·소수 성장·`LOCK_FX`·**초기 스쿼드 은 3명** (**v41에서 수정 없음**) | ~4,190 |
 | `js/game.js` | 화면·라우팅·상태 — 기존 기능 + **v41 `cupInit/cupApply/cupNext/cupBracketHTML` · `seasonAwards/hofAdd/hofHTML` · `boardPool/boardHTML` · `EVENT_POOL/openLockerEvent` · `SM_THEMES/smatchRecord/smatchStatsHTML` · `ensureSeasonExtras`** | ~6,800 |
 | `js/data.js` | 선수 500·감독 50·리그(**2부 상한 66**)·전술 카드 **18**·초상화 `DS.Art`·`POT_RANGE`/`fitPot`·소수 성장·`LOCK_FX`/`teamMood`/`potPct`·`INITIAL_EUN` + **v42 `PASSIVES`·`REP_TIERS`·`CONT_CLUBS`·`MGR_SKILLS`·`FORM_LV_XP`·`TOWER`·`RESEARCH`·`SPONSOR_DEALS`·`FACILITIES`(아카데미)·`FAC_LV_MAX`/`FAC_MASTER_TIER`/`coachSlots`·`potOf` 각성 보너스·아카데미 시설 일러스트** | ~4,480 |
-| `js/game.js` | 화면·라우팅 — `playerModal`(상세창) · `ctacHTML` · `moodHTML`/`rosterHTML` · `TUT_STEPS` · `seasonPrize` · `buildMatchCfg`/`qaCfg` · `talkHTML` · `coachOneLine` · 결과서·세이브 + **v42 `ensureV42`/`repAdd`/`repHTML` · `v42Action`(액션 라우터) · `passiveHTML`/`awakenInfo`/`doAwaken`/`passPickModal` · `skillTreeHTML`/`skillFx`/`formationLvHTML` · `retireModal`/`doRetire`/`coachListHTML`/`mentorTick` · `contInit`/`contApply`/`contBracketHTML`/`contHTML` · `towerHTML`/`towerClear` · `facilityCardHTML`/`researchHTML`/`dealHTML`/`auditionHTML` · `renderClub` 서브탭 4개 · `v42Income`/`v42After`/`v42MatchPayload`** | ~8,570 |
+| `js/game.js` | 화면·라우팅 — `playerModal`(상세창) · `ctacHTML` · `moodHTML`/`rosterHTML` · `TUT_STEPS` · `seasonPrize` · `buildMatchCfg`/`qaCfg` · `talkHTML` · `coachOneLine` · **v47 `GUIDE_STEPS`(4단계)/`guideBookModal()`/`GUIDE_BOOK`/`guideBookBody()`/`hintBarHTML()`/`tipCardHTML()`/`guideTipsOn()`** · 결과서·세이브 + **v42 `ensureV42`/`repAdd`/`repHTML` · `v42Action`(액션 라우터) · `passiveHTML`/`awakenInfo`/`doAwaken`/`passPickModal` · `skillTreeHTML`/`skillFx`/`formationLvHTML` · `retireModal`/`doRetire`/`coachListHTML`/`mentorTick` · `contInit`/`contApply`/`contBracketHTML`/`contHTML` · `towerHTML`/`towerClear` · `facilityCardHTML`/`researchHTML`/`dealHTML`/`auditionHTML` · `renderClub` 서브탭 4개 · `v42Income`/`v42After`/`v42MatchPayload`** | ~8,570 |
 | `js/pvp.js` · `js/bgm.js` | 비동기 PvP(**`LIMITS.levelMax 40`·`powerMax 95`·`pvpRating` 잠재 상한**) / 테마 BGM | 705 / 675 |
 | `assets/portraits/pNNN.png` | 선수 초상화 **500장**(카드·상세창) | 78MB |
 | `assets/portraits/head/pNNN.png` | 피치 원형 토큰용 두상 **500장** | 24MB |
-| `css/style.css` | HUD·모달·회전 안내 + v41 `.cup-*`/`.bk-*`/`.aw-*`/`.hof-*`/`.bg-row`/`.trophy-card` + **v42 `.club-sub`/`.club-sum` · `.rep-*` · `.fac-mst` · `.aw-box`/`.aw-bar` · `.pslot`/`.passrow` · `.sk-grid`/`.sk-branch` · `.form-lv` · `.tw-row`/`.tw-*` · `.rs-row` · `.deal-card`/`.dc-*` · `.mday-row` · `.coach-row`/`.ret-row`/`.retire-hero` · `.aud-row`/`.aud-id`** | ~2,910 |
-| `sw.js` | 서비스워커 — 캐시 **`dot-soccer-v46-20261130`**, 네트워크 우선(프리캐시 URL도 `?v=46&b=48`) | 44 |
+| `css/style.css` | HUD·모달·회전 안내 + v41 `.cup-*`/`.bk-*`/`.aw-*`/`.hof-*`/`.bg-row`/`.trophy-card` + **v42 `.club-sub`/`.club-sum` · `.rep-*` · `.fac-mst` · `.aw-box`/`.aw-bar` · `.pslot`/`.passrow` · `.sk-grid`/`.sk-branch` · `.form-lv` · `.tw-row`/`.tw-*` · `.rs-row` · `.deal-card`/`.dc-*` · `.mday-row` · `.coach-row`/`.ret-row`/`.retire-hero` · `.aud-row`/`.aud-id`** + **v47 `.tb-guide` · `.gb-sheet`/`.gb-tabs`/`.gb-tab`/`.gb-row`/`.gb-no`/`.gb-tx`/`.gb-note`/`.gb-opt` · `.co-hint`(+`.compact`) · `.m-tip47` · `.adv-tip`** | ~3,130 |
+| `sw.js` | 서비스워커 — 캐시 **`dot-soccer-v47-20261130`**, 네트워크 우선(프리캐시 URL도 `?v=47&b=49`) | 44 |
 | `scripts/v38_*.py` · `scripts/v38b_*.py` | v38 검증 하네스 4종 + v38b 5종 | — |
 | `scripts/v39c_check.py` | **v39c 전력 검증** — 표시 전력(teamPower) vs 상대 strength vs 실제 경기 결과. 유저 세이브를 재현(적성 10 · raw 66 → 표시 80)해 `qaCfg` → `qaSim` 20경기 집계. `--before` 로 v39b 방식(raw 평균 gap) 비교 |
 | `scripts/v39c_sim.py` | **v39c 엔진 계측** — 대칭 OVR 스쿼드로 레인 분포(atkLaneSide)·패스 방향(후진 패스)·오프사이드·슈팅 레인을 수정 전/후 비교 |
@@ -998,6 +1049,8 @@ v42 확인값 (2026-11-29, 로컬 Playwright Chromium 844×390 · `?v=42&b=44`):
 | `scripts/v42_visual.py` | **v42 화면 캡처·계측** — 홈/클럽 4탭/상세 각성/패시브 선택/스킬트리/타워/대진표/오디션/결과서 v42 블록 | — |
 | `scripts/v42_regress.py` | **v41 회귀 하네스 이식** — v41 기능(FA컵·시상식·보드진·이벤트·S매치)을 v43 빌드에서 재검증 | — |
 | `scripts/v43_sim.py` | **v43 시즌 시뮬** — 실제 `qaCfg`+`M.start`+`qaSim` 으로 리그 38R + FA컵/대륙/타워/S매치 + 특훈·시설·스킬·연구·각성·패시브·이적 정책을 4시즌 돌리고 시즌별 금화·명성·MP·재료·전력·OVR·0:0·득실을 집계. `RESERVE=25000`(이적 병행) · `BATCH=4`(페이지 메모리) | — |
+| `scripts/v47_check.py` | **v47 검증 하네스** — `[출력폴더] [all\|guide\|tut\|tip\|ui\|oldsave\|rotate\|live]`. 도감 3탭·팁 토글 지속 · 홈 4단계 · 코치마크 개편 문구 · 하프타임/68분 팁·2회 상한·끄기 존중 · 1줄 힌트 접기 · 옛 세이브 · 844×390/390×844 · 라이브 md5 | — |
+| `scripts/v47_push.py` | **v47 배포** — Git Data API(blob→tree→commit→ref) · 코드+문서+`preview/v47/` 스크린샷 | — |
 | `scripts/v46_check.py` | **v46 검증 하네스** — `[출력폴더] [all\|auto\|round\|manual\|reward\|reward2\|oldsave\|ui\|rotate\|live]`. 유망주 자동 2군 등록 · 리그 라운드 U-18 자동 출전 · 수동 대기 유지 · U-18 1위/2~3위/득점왕 보상 지급·중복 방지 · 옛 세이브 보정 · 레이아웃 계측 | — |
 | `scripts/v45_check.py` | **v45 검증 하네스** — `[출력폴더] [all\|cards\|callout\|touch\|match\|balance\|rotate\|oldsave]`. 발동 배너·발밑 오라·전술 콜아웃·터치 지시 2줄 콜아웃·90분 완주/fps·무카드 밸런스·세로 회전·옛 세이브 | — |
 | `scripts/v45_cards.py` | **v45 대조 시뮬** — 같은 스쿼드로 `plain`(무카드) / `cards`(카드6장 자동) / `att`(카드+공격적·전방압박) / `both`(총공세)를 30경기씩 돌려 승률·득점·슈팅·xG·점유를 비교 | — |
@@ -1042,3 +1095,9 @@ v42 확인값 (2026-11-29, 로컬 Playwright Chromium 844×390 · `?v=42&b=44`):
 - **U-18 순위 보상은 `aca.awarded` 로 한 번만 지급한다.** `newSeason` 에서 `applyAcademySeasonReward(rv.academy)` 를 부르는 위치를 옮기더라도 이 플래그 검사를 빼지 말 것.
 - **`reserveMVPCand()` 는 `ai` 득점자를 건너뛴다** — 다른 구단 U-18 선수가 우리 승격식 대상이 되면 `youthById()` 가 null 이 되어 승격식 시트가 빈 채로 뜬다.
 - **`reserveTopScorers()` 출력에는 `id`·`ai` 가 실려 있어야 한다** — 득점왕 보너스 EXP(+150)는 `scorerBonus.id` 로 유망주를 찾아 지급한다(id 가 비면 EXP가 증발한다).
+- **v47 — 경기 중 전술 팁은 `M.tipFor('half'|'late')` 두 슬롯뿐이다.** 슬롯을 늘리거나 `v47.count` 상한(2)을 풀면 한 경기에 힌트가 계속 떠서 경기 화면이 시끄러워진다. 하프타임 패널은 재렌더(`renderAdvice`)가 잦으므로 `tipFor` 는 **캐시 반환**이어야 하고(매번 새로 만들면 카운트가 늘어난다), 패널이 그린 뒤 `tipPanelMark()` 를 반드시 부른다.
+- **`cfg.tips === false` 는 '힌트를 만들지 않는다'는 뜻**이다 — `tipFor` 첫 줄 가드를 지우면 도감에서 끈 유저에게도 팁이 뜬다. `buildMatchCfg` 의 `tips: guideTipsOn()` 도 함께 지켜야 한다(QA 경로 `qaCfg` 포함).
+- **팁 문구를 고칠 때는 `v47Pick()` 과 `V47_LATE_SAME` 두 곳만** 만지면 된다. 카드 이름·지속시간(예: 파이브백 26초)을 문구에 적었으므로 `js/data.js` `CARDS[].dur` 을 바꾸면 문구도 같이 고칠 것.
+- **초보 가이드 상태는 `S.guide`(`done`·`open`·`hidden`·**`tips`**·**`hide`**) 하나**다. `guideState()` 가 옛 세이브에서 `tips`·`hide` 를 채우므로 로드 보정을 따로 만들지 않았지만, `guideState()` 호출 없이 `S.guide.tips` 를 직접 읽는 코드를 새로 넣으면 옛 세이브에서 `undefined` 가 된다.
+- **`GUIDE_STEPS` 는 4단계 고정 표기(`/4`)가 아니라 `GUIDE_STEPS.length` 로 그린다** — 단계를 늘릴 때 `guideHTML()` 의 숫자를 손으로 고치면 어긋난다.
+- **도감은 `setSheet()` 재사용**이라 `#modal` 하나만 쓴다. `guideBookModal()` 끝의 `guideMark('tactic')` 은 저장+홈 재렌더를 부르므로, 모달을 여는 다른 흐름(플레이어 상세 등)에서 재사용하지 말 것.

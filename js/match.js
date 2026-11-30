@@ -202,8 +202,14 @@
     { key: 'switch6', label: '사이드 전환 6회', hint: '반대편 폭으로 전환 패스를 6번 성공하세요', target: 6, reward: { shard: 1 } },
     { key: 'sot4', label: '유효슈팅 4회', hint: '골문으로 향하는 슈팅 4개를 만드세요', target: 4, reward: { shard: 1 } }
   ];
-  var PB_ZERO = {
-    lateAcc: 0, lateXg: 0, longProb: 0, longAcc: 0, longXg: 0, def: 0, dribStop: 0,
+  /* ── v47 — 초보 감독 승부처 전술 팁 ──
+     초보가 '언제 전술을 건드려야 하는지'를 경기 안에서 배우게 하려고
+     하프타임 1회 + 후반 68분 1회, 짧은 1줄 힌트를 띄운다(경기당 최대 2회).
+     cfg.tips === false(도감에서 끔)면 아예 만들지 않는디. */
+  var v47 = { half: null, late: null, panel: false, count: 0 };
+  var tipTimer = 0;
+  function v47Reset() { v47 = { half: null, late: null, panel: false, count: 0 }; tipTimer = 0; }
+  var PB_ZERO = {    lateAcc: 0, lateXg: 0, longProb: 0, longAcc: 0, longXg: 0, def: 0, dribStop: 0,
     stam: 0, fk: 0, ck: 0, err: 0, through: 0, boxAcc: 0, boxXg: 0, teamPress: 0, teamErr: 0
   };
   function pbOf(p) {
@@ -2097,6 +2103,8 @@
     /* v44 — 경기 중 미션 1개 배정 (cfg.v44.mission === false 면 생략) */
     mission = null;
     missionT = { cornerFirst: 0, switch: 0 };
+    /* v47 — 초보 전술 팁 상태 초기화 */
+    v47Reset();
     if (v44cfg.mission !== false) {
       var mp = MISSION_POOL[Math.floor(Math.random() * MISSION_POOL.length)];
       mission = { key: mp.key, label: mp.label, hint: mp.hint, target: mp.target, done: false, doneMin: 0, reward: mp.reward };
@@ -2237,6 +2245,11 @@
       }
       /* v40 — 하프타임 팀 토크: 고른 한마디를 후반 시작 배너·중계로 다시 알리고 효과를 건다 */
       applyTeamTalk();
+      /* v47 — 하프타임 팁을 패널에서 보지 못했으면(추천서·교체창 미출력) 후반 시작과 함께 힌트 바로 */
+      if (cfg && cfg.tips !== false && !v47.panel) {
+        var htip = M.tipFor('half');
+        if (htip) { showTipBar(htip); }
+      }
       if (!quiet) { say('후반전 시작! 다시 공을 굴립니다.', 'big'); }
       return;
     }
@@ -2425,6 +2438,82 @@
       subs: subLog.map(function (s2) { return { min: s2.min, out: s2.out, inn: s2.inn, pos: s2.pos }; }),
       onPitch: onPitch, bench: bench, halftime: !!M.halftime
     };
+  };
+
+  /* ═════════ v47 — 초보 감독 승부처 전술 팁 ═════════
+     M.tipFor('half'|'late') — 첫 호출에 상황을 읽어 팁을 만들고 캐시한다(패널 재렌더 안전).
+     하프타임 패널(game.js renderAdvice)은 이 팁을 카드로 그리고 tipPanelMark() 로
+     '이미 보여 줬다'를 남긴다 → 후반 시작 때 같은 팁을 한 번 더 띄우지 않는다. */
+  function v47Tired() {
+    var n = 0, i;
+    for (i = 0; i < players.length; i++) {
+      if (players[i].side === 'home' && !players[i].off && players[i].stam <= 50) { n++; }
+    }
+    return n;
+  }
+  function v47Pick() {
+    var diff = M.homeScore - M.awayScore, tired = v47Tired();
+    if (tired >= 3) {
+      return { tag: '체력 경고', cls: 'tired',
+        body: '선발 ' + tired + '명이 체력 50% 이하입니다 — 교체(최대 5명)로 후반을 버티세요' };
+    }
+    if (diff < 0) {
+      return { tag: '한 점 뒤지는 중', cls: 'behind',
+        body: '지시를 [총공세]로 올리고 게겐프레싱·하프스페이스 카드를 지금 켜세요 — 카드는 16~24초만 갑니다' };
+    }
+    if (diff > 0) {
+      return { tag: '리드 지키는 중', cls: 'ahead',
+        body: '[수비]로 내리고 파이브백 잠그기·오프사이드 트랩으로 잠그세요 — 역습 한 방이 더 편합니다' };
+    }
+    return { tag: '팽팽한 승부', cls: 'level',
+      body: '카드는 16~24초 승부처용 — 70분 이후 동점일 때 아껴 쓰면 한 방이 됩니다' };
+  }
+  /* v47 — 하프타임과 후반 팁이 같은 상황이면 같은 문장이 두 번 나오지 않게 후반용 문구로 바꾼다 */
+  var V47_LATE_SAME = {
+    '한 점 뒤지는 중': '아직 한 점 차 — 지금부터 조커·세트피스로 승부를 걸 시간입니다. 70분 전에 한 번 더 밀어붙이세요',
+    '팽팽한 승부': '이제 카드를 쓸 시간입니다 — 게겐프레싱이나 하프스페이스로 한 방을 노려보세요',
+    '리드 지키는 중': '리드 유지 — 지금부터 압박을 낮추고 파이브백으로 라인을 내려 시간을 드세요'
+  };
+  M.tipFor = function (when) {
+    if (!M.running) { return null; }
+    if (cfg && cfg.tips === false) { return null; }
+    var slot = when === 'late' ? 'late' : 'half';
+    if (v47[slot]) { return v47[slot]; }
+    if (v47.count >= 2) { return null; }
+    var tip = v47Pick();
+    if (slot === 'late' && v47.half && v47.half.tag === tip.tag && V47_LATE_SAME[tip.tag]) {
+      tip = { tag: tip.tag, cls: tip.cls, body: V47_LATE_SAME[tip.tag] };
+    }
+    v47[slot] = tip;
+    v47.count += 1;
+    return tip;
+  };
+  M.tipPanelMark = function () { if (v47.half) { v47.panel = true; } };
+  M.setTips = function (on) {
+    if (!cfg) { return; }
+    cfg.tips = !!on;
+    if (!on) { hideTipBar(); }
+  };
+  M.hideTip = function () { hideTipBar(); };
+  M.tipReset = function () { v47Reset(); hideTipBar(); };
+  function showTipBar(tip) {
+    var el = document.getElementById('m-tip47');
+    if (!el || !tip) { return false; }
+    el.className = 'm-tip47 on ' + (tip.cls || '');
+    el.innerHTML = '<b>💡 ' + tip.tag + '</b><span>' + tip.body + '</span>' +
+      '<button class="mt-x" data-act="tipclose" aria-label="팁 닫기">✕</button>';
+    say('💡 초보 팁 — ' + tip.tag + ' · ' + tip.body, 'tactic');
+    tipTimer = 14;
+    return true;
+  }
+  function hideTipBar() {
+    var el = document.getElementById('m-tip47');
+    if (el) { el.className = 'm-tip47'; el.innerHTML = ''; }
+    tipTimer = 0;
+  }
+  M.v47 = function () {
+    return { count: v47.count, half: v47.half ? v47.half.tag : '', late: v47.late ? v47.late.tag : '',
+      panel: v47.panel, tips: !(cfg && cfg.tips === false), bar: tipTimer > 0 };
   };
 
   /* ── v39 — 교체 인/아웃 연출 ──
@@ -6612,6 +6701,8 @@
       if (cmtT <= 0) { cmtT = 1.05; var ce = cmtQ.shift(); say(ce.text, ce.kind, 'exp'); }
     }
     crowdTick(dt);
+    /* v47 — 힌트 바 14초 카운트다운 */
+    if (tipTimer > 0) { tipTimer -= dt; if (tipTimer <= 0) { hideTipBar(); } }
 
     simTime += dt;
     M.clock = Math.min(90, simTime / PER_MIN);
@@ -6632,6 +6723,11 @@
     if (Math.floor(simTime * 2) % 2 === 0) { updateScoreboard(); }
     /* v19 ② — AI 감독 포스처 재판단 (55/70/80분) */
     aiPostureTick();
+    /* v47 — 후반 68분, 초보 감독 승부처 전술 팁 1회(경기당 최대 2회 중 두 번째) */
+    if (halftimeDone && cfg && cfg.tips !== false && !v47.late && minute() >= 68) {
+      var v47t = M.tipFor('late');
+      if (v47t) { showTipBar(v47t); }
+    }
     /* v19 ④ — 평균 포지션 샘플링 (오픈 플레이 0.3초 간격) */
     posT -= dt;
     if (posT <= 0) {
