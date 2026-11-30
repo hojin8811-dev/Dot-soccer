@@ -612,6 +612,22 @@
       ensureV42(d);
       /* v44 — 숙적·U-18 리그·미션·레이스 기본값 (없으면 채우기만, 진행은 그대로) */
       ensureV44(d);
+      /* v46 — 옛 세이브 호환: U-18 리그를 아직 한 경기도 치르지 않았고 등록도 비어 있으면
+         아카데미 유망주를 자동 등록한다. 이미 진행 중이던 세이브(등록 있음·경기 있음)는 건드리지 않고,
+         autoReg 표식으로 두 번 보정하지 않는다(유저가 전원 대기로 돌린 선택도 보존). */
+      if (d.reserve && typeof d.reserve.autoReg !== 'number') { d.reserve.autoReg = 0; }
+      if (d.reserve && !d.reserve.autoReg) {
+        d.reserve.autoReg = 1;
+        if (d.youth && d.youth.intake && d.youth.intake.length && !(d.reserve.played > 0) && !(d.reserve.ids || []).length) {
+          var autoIds = [], ai2;
+          for (ai2 = 0; ai2 < d.youth.intake.length; ai2++) {
+            if (d.youth.intake[ai2] && d.youth.intake[ai2].id) { autoIds.push(d.youth.intake[ai2].id); }
+          }
+          d.reserve.ids = autoIds;
+          if (!d.log) { d.log = []; }
+          if (autoIds.length) { d.log.push('v46 유소년 ' + autoIds.length + '명 U-18 자동 출전 등록 (옛 세이브 보정)'); }
+        }
+      }
       if (!d.form.length && d.totals && d.totals.matches > 0 && d.tut.done === false) { d.tut.done = true; }
       var i2;
       var potFixed = 0;
@@ -2459,7 +2475,15 @@
       if (S.reserve && S.reserve.ids) {
         S.reserve.ids = S.reserve.ids.filter(function (id) { return keep.some(function (q) { return q.id === id; }); });
       }
-      while (y.intake.length < YOUTH_SIZE) { y.intake.push(applyYouthBonus(DS.makeYouthProspect({}))); }
+      /* v46 — 새로 채워지는 유망주는 곧바로 U-18 2군 출전 등록(다음 라운드부터 출전).
+         남아 있던 유망주(keep)는 손대지 않으므로 유저가 '대기'로 돌린 선택은 유지된다. */
+      var freshY = [];
+      while (y.intake.length < YOUTH_SIZE) {
+        var newcomer = applyYouthBonus(DS.makeYouthProspect({}));
+        y.intake.push(newcomer);
+        freshY.push(newcomer);
+      }
+      autoReserveProspects(freshY, '아카데미 입단');
     }
     if (!youthSel.id || !y.intake.some(function (q) { return q.id === youthSel.id; })) {
       youthSel.id = y.intake.length ? y.intake[0].id : null;
@@ -2499,6 +2523,8 @@
     if (S.reserve && S.reserve.ids) {
       S.reserve.ids = S.reserve.ids.filter(function (id) { return y.intake.some(function (q) { return q.id === id; }); });
     }
+    /* v46 — 새로 뽑은 후보 전원을 2군 출전 등록(리롤은 유망주를 통째로 바꾸는 동작) */
+    autoReserveProspects(y.intake, '유망주 리롤');
     youthSel.id = y.intake[0].id;
     youthSel.pos = y.intake[0].pos;
     save();
@@ -2587,6 +2613,7 @@
     if (!S.reserve || !S.reserve.ids) { S.reserve = { ids: [], log: [], last: null, played: 0 }; }
     if (!S.reserve.log) { S.reserve.log = []; }
     if (typeof S.reserve.played !== 'number') { S.reserve.played = 0; }
+    if (typeof S.reserve.autoReg !== 'number') { S.reserve.autoReg = 0; }
     return S.reserve;
   }
   function reserveList() {
@@ -2597,6 +2624,27 @@
     return out;
   }
   function isReserve(id) { return ensureReserve().ids.indexOf(id) >= 0; }
+
+  /* ── v46 — 유망주 자동 2군 출전 등록 ─────────────────────
+     아카데미에 새로 들어온 유망주가 유저의 버튼 없이 시즌 내내 0경기로 노는 문제를 없앤다.
+     · 여기로 넘어오는 것은 '방금 생성·영입된 선수' 목록뿐이다 — 유저가 직접 '대기'로
+       돌린(youthreserve OFF) 선수는 이 목록에 없으므로 다시 켜지지 않는다.
+     · reserve.autoReg 를 1로 남겨, 옛 세이브 1회성 보정(load)을 두 번 하지 않는다. */
+  function autoReserveProspects(list, why) {
+    var r = ensureReserve(), added = 0, i, id;
+    r.autoReg = 1;
+    if (!list || !list.length) { return 0; }
+    for (i = 0; i < list.length; i++) {
+      id = list[i] && list[i].id;
+      if (!id || r.ids.indexOf(id) >= 0) { continue; }
+      r.ids.push(id); added++;
+    }
+    if (added) {
+      if (!S.log) { S.log = []; }
+      S.log.push('S' + S.season + ' 유소년 ' + added + '명 U-18 자동 출전 등록 (' + (why || '입단') + ')');
+    }
+    return added;
+  }
 
   function doYouthReserve(id) {
     var y = ensureYouth(), r = ensureReserve();
@@ -5258,6 +5306,8 @@
     S.seasonReview.board = (S.boardGoals || []).map(function (g) {
       return { k: g.k, label: g.label, target: g.target, value: boardValue(g), done: boardDone(g), reward: g.reward };
     });
+    /* v46 — U-18 아카데미 리그 최종 순위·보상 (결산 화면 표시 + 새 시즌 시작 때 지급) */
+    S.seasonReview.academy = academySeasonResult();
     /* v44 — 시즌 말 U-18 MVP 를 뽑아 두면 승격식 버튼이 열린다 */
     youthCeremonyReady();
     return S.seasonReview;
@@ -5328,6 +5378,11 @@
       S.money += rv.awards.bonus.money;
       S.fans += rv.awards.bonus.fans;
       hofFromAwards(rv.awards);
+    }
+    /* v46 — U-18 아카데미 리그 순위 보상(1위·2~3위) + 득점왕 보너스. 한 번만 지급된다. */
+    if (rv) {
+      if (!rv.academy) { rv.academy = academySeasonResult(); }
+      if (rv.academy) { applyAcademySeasonReward(rv.academy); }
     }
     for (i = 0; i < S.squad.length; i++) {
       var hp = S.squad[i];
@@ -5465,6 +5520,7 @@
       '<div class="rv-sec aw-sec"><div class="rv-h">시즌 시상식 <span>MVP · 득점왕 · 도움왕 · 베스트 11</span></div>' + awardsHTML(rv.awards) + '</div>' +
       '<div class="rv-sec"><div class="rv-h">FA컵 <span>1·2부 32강 · 단판</span></div>' +
       '<div class="rv-rows"><div class="rv-row"><span>우리 구단</span><b class="' + (rv.cup && rv.cup.mine ? 'lime' : '') + '">' + esc(cupBody) + '</b><em>' + esc(cupChamp) + '</em></div></div></div>' +
+      '<div class="rv-sec"><div class="rv-h">U-18 아카데미 리그 <span>2군 · 시즌 순위 보상</span></div>' + academyReviewHTML(rv.academy) + '</div>' +
       '<div class="rv-sec"><div class="rv-h">보드진 목표 <span>달성 시 새 시즌에 지급</span></div><div class="rv-rows">' + bHTML + '</div></div>' +
       '<div class="rv-sec"><div class="rv-h">시즌 보상 <span>새 시즌 시작 때 지급</span></div>' +
       '<div class="rv-rows">' +
@@ -6534,7 +6590,7 @@
   }
   function simAcademyRound(L) {
     /* 우리 경기는 실제 결과로 이미 반영됐다 — 나머지 6팀을 3경기로 묶는다 */
-    var others = L.teams.filter(function (t) { return !t.me; }), i, a, b, rng, edge, ga, gb;
+    var others = L.teams.filter(function (t) { return !t.me; }), i, a, b, rng, edge, ga, gb, q;
     for (i = 0; i + 1 < others.length; i += 2) {
       a = others[i]; b = others[i + 1];
       rng = lcg(h32('ac' + L.season + '|' + (L.mo || 0) + '|' + a.id + '|' + b.id));
@@ -6545,9 +6601,30 @@
       if (ga > gb) { a.w++; b.l++; a.pts += 3; }
       else if (ga < gb) { b.w++; a.l++; b.pts += 3; }
       else { a.d++; b.d++; a.pts++; b.pts++; }
+      /* v46 — 다른 구단 U-18 득점자도 기록해 '득점왕'이 실제 경쟁이 되게 한다 */
+      for (q = 0; q < ga; q++) { aiAcademyScorer(L, a, q); }
+      for (q = 0; q < gb; q++) { aiAcademyScorer(L, b, q); }
     }
     L.mo = (L.mo || 0) + 1;
     sortAcademy(L);
+  }
+  /* v46 — 상대 구단 U-18 득점자(이름은 시즌·구단·순번 시드로 고정, 초상화는 쓰지 않는다) */
+  function aiAcademyScorer(L, team, slot) {
+    if (!team) { return null; }
+    var key = 'ai|' + team.id + '|' + slot;
+    var s = L.scorers[key];
+    if (!s) {
+      var h = h32('acs' + (L.season || 0) + '|' + team.id + '|' + slot);
+      var nm = DS.NAMES;
+      var si = Math.abs(h) % nm.surname.length, gi = Math.abs(Math.floor(h / 997)) % nm.given.length;
+      s = L.scorers[key] = {
+        id: key, ai: true,
+        name: nm.surname[si] + nm.given[gi],
+        pos: ['ST', 'CF', 'LW', 'AM'][slot % 4], g: 0, a: 0, n: 0, rt: 0
+      };
+    }
+    s.g += 1; s.rt += 6.6;
+    return s;
   }
   function addReserveScorer(L, row) {
     if (!row || !row.name) { return; }
@@ -6563,7 +6640,7 @@
     for (k in L.scorers) {
       if (!L.scorers.hasOwnProperty(k)) { continue; }
       s = L.scorers[k];
-      list.push({ name: s.name, pos: s.pos, g: s.g, a: s.a, n: s.n, avg: s.n ? Math.round(s.rt / s.n * 10) / 10 : 0 });
+      list.push({ id: s.id || '', name: s.name, pos: s.pos, g: s.g, a: s.a, n: s.n, ai: !!s.ai, avg: s.n ? Math.round(s.rt / s.n * 10) / 10 : 0 });
     }
     list.sort(function (a, b) { return (b.g - a.g) || (b.a - a.a) || (b.avg - a.avg); });
     return list.slice(0, n || 5);
@@ -6573,6 +6650,8 @@
     for (k in L.scorers) {
       if (!L.scorers.hasOwnProperty(k)) { continue; }
       s = L.scorers[k];
+      /* v46 — U-18 MVP 는 우리 유망주만 (다른 구단 득점자는 승격식 대상이 아니다) */
+      if (s.ai) { continue; }
       score = s.g * 3 + s.a * 2 + (s.n ? (s.rt / s.n - 6) * 10 : 0);
       if (!best || score > best.score) { best = { id: s.id, name: s.name, pos: s.pos, g: s.g, a: s.a, n: s.n, avg: s.n ? Math.round(s.rt / s.n * 10) / 10 : 0, score: score }; }
     }
@@ -6586,6 +6665,106 @@
     if (!row || !row.p) { return 'U-18 리그 시작 전'; }
     return 'U-18 ' + rank + '위 · ' + row.p + '경기 ' + row.w + '승 ' + row.d + '무 ' + row.l + '패 (' + row.gf + ':' + row.ga + ', ' + row.pts + '점)';
   }
+  /* ═════════════════  v46 — U-18 아카데미 리그 시즌 보상 ═════════════════
+     시즌 결산 때(reserveLeague 의 최종 순위) 우리 U-18 이 1경기 이상 치렀으면(row.p > 0) 지급한다.
+       1위 우승  : 자금 +8,000 · 명성 +12 · 각성 코어 +1 · 전술 조각 +2
+       2~3위    : 자금 +4,000 · 명성 +6 · 전술 조각 +1
+       득점왕    : 자금 +2,000 · 해당 유망주 EXP +150 (우리 유망주가 U-18 득점 1위일 때)
+     지급은 '새 시즌 시작'(newSeason)에서 한 번만 — aca.awarded 플래그로 중복 지급을 막는다. */
+  var ACADEMY_REWARDS = {
+    champ: { money: 8000, rep: 12, core: 1, shard: 2, label: '우승' },
+    top3: { money: 4000, rep: 6, core: 0, shard: 1, label: '상위권' }
+  };
+  var ACADEMY_TOP_BONUS = { money: 2000, exp: 150 };
+
+  function academyRewardTable() {
+    return {
+      champ: { money: ACADEMY_REWARDS.champ.money, rep: ACADEMY_REWARDS.champ.rep, core: ACADEMY_REWARDS.champ.core, shard: ACADEMY_REWARDS.champ.shard },
+      top3: { money: ACADEMY_REWARDS.top3.money, rep: ACADEMY_REWARDS.top3.rep, core: ACADEMY_REWARDS.top3.core, shard: ACADEMY_REWARDS.top3.shard },
+      topBonus: { money: ACADEMY_TOP_BONUS.money, exp: ACADEMY_TOP_BONUS.exp }
+    };
+  }
+
+  function academySeasonResult() {
+    var L = reserveLeague(), row = reserveRowOf(L, 'me'), i, rank = 0, team = null;
+    sortAcademy(L);
+    for (i = 0; i < L.teams.length; i++) { if (L.teams[i].me) { rank = i + 1; team = L.teams[i]; } }
+    if (!row || !team) { return { played: false, season: S.season, rank: 0, p: 0 }; }
+    var out = {
+      played: true, season: S.season, rank: rank,
+      p: team.p, w: team.w, d: team.d, l: team.l, gf: team.gf, ga: team.ga, pts: team.pts,
+      tier: null, reward: { money: 0, rep: 0, core: 0, shard: 0 }, topScorer: null, scorerBonus: null, awarded: false
+    };
+    /* 한 경기도 치르지 않았으면(개막 전) 순위 보상 없음 */
+    if (!(row.p > 0)) { return out; }
+    var key = rank === 1 ? 'champ' : (rank <= 3 ? 'top3' : null);
+    var t = key ? ACADEMY_REWARDS[key] : null;
+    out.tier = key;
+    if (t) { out.reward = { money: t.money, rep: t.rep, core: t.core, shard: t.shard }; }
+    var top = reserveTopScorers(1)[0] || null;
+    out.topScorer = top;
+    if (top && top.g > 0 && !top.ai) {
+      out.scorerBonus = { id: top.id || '', name: top.name, g: top.g, money: ACADEMY_TOP_BONUS.money, exp: ACADEMY_TOP_BONUS.exp };
+      out.reward.money += ACADEMY_TOP_BONUS.money;
+    }
+    return out;
+  }
+
+  function applyAcademySeasonReward(aca) {
+    if (!aca || !aca.played || !(aca.p > 0) || aca.awarded) { return null; }
+    var rw = aca.reward || { money: 0, rep: 0, core: 0, shard: 0 };
+    aca.awarded = true;
+    if (rw.money) { S.money += rw.money; }
+    if (rw.rep) { repAdd(rw.rep, 'U-18 ' + aca.rank + '위'); }
+    var items = {};
+    if (rw.core) { items.core = rw.core; }
+    if (rw.shard) { items.shard = rw.shard; }
+    if (items.core || items.shard) { addItems(items, 'U-18 아카데미 리그 ' + aca.rank + '위'); }
+    if (aca.scorerBonus && aca.scorerBonus.id) {
+      var bp = youthById(aca.scorerBonus.id);
+      if (bp) { DS.addExp(bp, aca.scorerBonus.exp, mgr(), 'reserve'); }
+    }
+    var bits = [];
+    if (rw.money) { bits.push(fmt(rw.money)); }
+    if (rw.rep) { bits.push('명성 +' + rw.rep); }
+    if (items.core) { bits.push('각성 코어 +' + items.core); }
+    if (items.shard) { bits.push('전술 조각 +' + items.shard); }
+    if (aca.scorerBonus) { bits.push('득점왕 ' + aca.scorerBonus.name + ' EXP +' + aca.scorerBonus.exp); }
+    if (!S.log) { S.log = []; }
+    S.log.push('S' + (aca.season || S.season) + ' U-18 아카데미 리그 ' + aca.rank + '위' +
+      (aca.tier === 'champ' ? ' 우승 🏆' : (aca.tier === 'top3' ? ' 상위권' : '')) +
+      (bits.length ? ' — ' + bits.join(' · ') : ' — 보상 없음'));
+    return aca;
+  }
+
+  /* 결산 화면용 — U-18 최종 순위와 획득 보상 */
+  function academyReviewHTML(aca) {
+    if (!aca) { return '<div class="tiny muted">U-18 리그 기록이 없습니다.</div>'; }
+    if (!aca.played || !(aca.p > 0)) {
+      return '<div class="rv-rows"><div class="rv-row"><span>우리 U-18</span><b>경기 없음</b><em>보상 없음</em></div></div>' +
+        '<div class="tiny muted" style="margin-top:3px">유망주를 2군 출전으로 올리면 시즌 순위 보상을 받습니다.</div>';
+    }
+    var rw = aca.reward || {}, bits = [];
+    if (rw.money) { bits.push(fmt(rw.money)); }
+    if (rw.rep) { bits.push('명성 +' + rw.rep); }
+    if (rw.core) { bits.push('각성 코어 +' + rw.core); }
+    if (rw.shard) { bits.push('전술 조각 +' + rw.shard); }
+    var rows = '<div class="rv-row"><span>최종 순위</span><b class="' + (aca.tier === 'champ' ? 'lime' : '') + '">' + aca.rank + '위' +
+      (aca.tier === 'champ' ? ' 우승 🏆' : (aca.tier === 'top3' ? ' 상위권' : '')) + '</b>' +
+      '<em>' + aca.p + '경기 ' + aca.w + '승 ' + aca.d + '무 ' + aca.l + '패</em></div>' +
+      '<div class="rv-row"><span>득실 · 승점</span><b>' + aca.gf + ' : ' + aca.ga + '</b><em>' + aca.pts + '점</em></div>' +
+      '<div class="rv-row"><span>순위 보상</span><b>' + (bits.length ? bits.join(' · ') : '없음 (4위 이하)') + '</b>' +
+      '<em>' + (aca.awarded ? '지급 완료' : '새 시즌 시작 시 지급') + '</em></div>';
+    if (aca.scorerBonus) {
+      rows += '<div class="rv-row"><span>득점왕 보너스</span><b>' + esc(shortName(aca.scorerBonus.name)) + ' ' + aca.scorerBonus.g + '골</b>' +
+        '<em>' + fmt(aca.scorerBonus.money) + ' · EXP +' + aca.scorerBonus.exp + '</em></div>';
+    } else if (aca.topScorer) {
+      rows += '<div class="rv-row"><span>U-18 득점왕</span><b>' + esc(shortName(aca.topScorer.name)) + ' ' + aca.topScorer.g + '골</b>' +
+        '<em>' + (aca.topScorer.ai ? '다른 구단' : '') + '</em></div>';
+    }
+    return '<div class="rv-rows">' + rows + '</div>';
+  }
+
   function academyTableHTML(limit) {
     var L = reserveLeague(), i, rows = '', row;
     sortAcademy(L);
@@ -6609,7 +6788,8 @@
     return '<div class="card"><div class="card-head"><b>U-18 아카데미 리그</b><span class="meta">ACADEMY · ' + (row && row.p ? rank + '위' : '개막 전') + '</span></div>' +
       academyTableHTML(8) +
       (scR ? '<div class="acs-head">득점 순위</div>' + scR : '<div class="tiny muted" style="margin-top:4px">2군 출전 등록한 유망주가 리그 라운드마다 U-18 경기를 치릅니다.</div>') +
-      '<div class="tiny muted" style="margin-top:4px">' + esc(reserveSpotText()) + '</div></div>';
+      '<div class="tiny muted" style="margin-top:4px">' + esc(reserveSpotText()) + '</div>' +
+      '<div class="ac-rew">시즌 보상 — <b>1위</b> 8,000 · 명성 +12 · 각성 코어 1 · 전술 조각 2 / <b>2~3위</b> 4,000 · 명성 +6 · 조각 1 / <b>득점왕</b> +2,000 · EXP +150</div></div>';
   }
 
   /* ── 리그 득점왕 · 도움왕 · 베스트11 레이스 ──
@@ -7693,6 +7873,8 @@
     y.intake.push(sel);
     a.picked = { id: sel.id, name: sel.name, pos: sel.pos, pot: sel.pot };
     a.cands = [];
+    /* v46 — 오디션으로 영입한 유망주도 바로 U-18 2군 출전 등록 */
+    autoReserveProspects([sel], '오디션 영입');
     S.log.push('S' + S.season + ' 유소년 오디션 — ' + sel.name + ' 지명 (잠재 ' + DS.potOf(sel) + ')');
     save();
     renderClub();
@@ -9081,6 +9263,14 @@
     playReserveRound: playReserveRound,
     ageSeason: ageSeason,
     youthReserve: doYouthReserve,
+    /* v46 — 유망주 자동 2군 등록 · U-18 순위 보상 (QA 훅) */
+    isReserve: isReserve,
+    autoReserve: autoReserveProspects,
+    reserveIds: function () { return ensureReserve().ids.slice(); },
+    reservePlayedCount: function () { return ensureReserve().played; },
+    academyResult: function () { return academySeasonResult(); },
+    academyRewards: function () { return academyRewardTable(); },
+    applyAcademyReward: function (aca) { var out = applyAcademySeasonReward(aca); save(); return out; },
     /* v44 — 숙적 · U-18 리그 · 개인상 레이스 · 정원 초과 동선 · 승격식 (QA 훅) */
     v44: function () { return ensureV44(); },
     v44Season: function () { ensureV44Season(); return ensureV44(); },

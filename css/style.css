@@ -2987,6 +2987,10 @@ body.rot { overflow: hidden; }
 .acs-row b { font-size: 9.5px; font-weight: 800; color: var(--ink); }
 .acs-row em { font-style: normal; font-size: 8.5px; color: var(--ink3); font-weight: 700; }
 .acs-row .acs-g { margin-left: auto; font-size: 9.5px; font-weight: 900; color: #24401a; }
+/* v46 — U-18 시즌 순위 보상 안내 */
+.ac-rew { margin-top: 4px; padding: 4px 6px; border-radius: 8px; background: rgba(200,241,105,.14);
+  font-size: 8.5px; font-weight: 700; color: #2f5a10; line-height: 1.45; }
+.ac-rew b { font-weight: 900; color: #24401a; }
 .tiny-tbl td, .tiny-tbl th { font-size: 9px; }
 .tiny-tbl td.tm { font-weight: 800; }
 .rl-hl { margin: 3px 0 2px; padding: 4px 6px; border-radius: 8px; background: rgba(240,193,90,.16);

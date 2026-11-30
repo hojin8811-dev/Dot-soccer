@@ -394,15 +394,18 @@ try:
             u18 = pg.evaluate("""() => {
               const G = DS.game, S = G.state();
               const y = S.youth.intake;
-              if (y[0]) { G.youthReserve(y[0].id); }
-              if (y[1]) { G.youthReserve(y[1].id); }
+              /* v46 — 유망주는 새로 들어오면 자동 등록된다. 이미 켜져 있는 선수를 토글하면
+                 오히려 '대기'가 되므로, 상태를 보고 필요한 경우에만 등록한다. */
+              if (y[0] && !G.isReserve(y[0].id)) { G.youthReserve(y[0].id); }
+              if (y[1] && !G.isReserve(y[1].id)) { G.youthReserve(y[1].id); }
+              const p0 = G.reservePlayedCount();
               const e = G.playReserveRound();
               const L = G.reserveLeague();
               const me = L.teams.find(t => t.me);
-              return { played: me.p, pts: me.pts, gf: me.gf, ga: me.ga, entry: e ? { gf: e.gf, ga: e.ga, spot: e.spot } : null,
+              return { played: me.p, dPlayed: me.p - p0, pts: me.pts, gf: me.gf, ga: me.ga, entry: e ? { gf: e.gf, ga: e.ga, spot: e.spot } : null,
                        top: G.reserveTop(3), mvp: G.reserveMVP() };
             }""")
-            ok('C3 U-18 순위표 갱신', u18['played'] == 1 and u18['entry'] and u18['entry']['spot'], {'played': u18['played'], 'spot': (u18['entry'] or {}).get('spot')})
+            ok('C3 U-18 순위표 갱신', u18['dPlayed'] == 1 and u18['entry'] and u18['entry']['spot'], {'played': u18['played'], 'd': u18['dPlayed'], 'spot': (u18['entry'] or {}).get('spot')})
             ok('C3 결과서 U-18 한 줄', bool(u18['entry'] and u18['entry']['spot']), u18['entry'])
             pg.evaluate("DS.game.setTab('club'); DS.game.viewClub('youth')")
             time.sleep(0.5)
