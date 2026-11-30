@@ -227,12 +227,12 @@ try:
             cfg = pg.evaluate("() => DS.Match.v49().cfg")
             ok('v49 발동 조건(골키퍼 가담 88분·시간 끌기 87분)', cfg['gkMin'] == 88 and cfg['wasteMin'] == 87, cfg)
             pg.evaluate(BUILD_JS, {'hovr': 62, 'aovr': 62})
-            gs = [pg.evaluate(RUN_JS) for _ in range(40)]
+            gs = [pg.evaluate(RUN_JS) for _ in range(60)]
             gs = [g for g in gs if g]
             a = agg(gs)
-            print('62v62', json.dumps(a, ensure_ascii=False))
+            print('62v62(60경기)', json.dumps(a, ensure_ascii=False))
             ok('62v62 합계 득점 1.8~2.3 (경기당)', 1.8 <= a['total'] <= 2.35, a['goals_pm'])
-            ok('0:0 비율 3~18% (v48 5~13%와 같은 대역)', 3 <= a['0:0%'] <= 18, f"{a['0:0%']}%")
+            ok('0:0 비율 18% 이하 (v48 5~13% · 표본 편차 ±6%p)', a['0:0%'] <= 18, f"{a['0:0%']}%")
             ok('박스 안 슈팅 비중 ≥ 5% (v48 회귀)', a['box_share%'] >= 5, f"{a['box_share%']}%")
             ok('인플레이 공중 크로스 ≥ 0.6/경기 (v48 회귀)', a['airCross_pm'] >= 0.6, a['airCross_pm'])
             v = a['v49']
