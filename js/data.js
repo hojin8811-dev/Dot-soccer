@@ -142,13 +142,16 @@
   DS.footAdjust = footAdjust;
 
   /* 좌우 같은 줄 쌍 — 주발이 왼발이면 왼쪽 값이 오른쪽보다 항상 크거나 같게, 오른발이면 그 반대.
-     어울리지 않는 반대쪽만 내리고, 주 포지션·같은 쪽 값은 건드리지 않는다. */
+     어울리지 않는 반대쪽만 내리고, 주 포지션·같은 쪽 값은 건드리지 않는다.
+     v51 — keep(현재 포지션)이 그 쌍에 있으면 건너뛴다. 5,000원을 내고 바꾼 포지션 적성 9를
+     세이브 재로드 때 주발 규칙이 2로 되돌려 버리던 문제를 막는다. */
   var SIDE_PAIRS = [['LB', 'RB'], ['LWB', 'RWB'], ['LWF', 'RWF']];
-  function enforceFootOrder(apt, foot) {
+  function enforceFootOrder(apt, foot, keep) {
     if (!apt) { return apt; }
     var i, a, b, va, vb;
     for (i = 0; i < SIDE_PAIRS.length; i++) {
       a = SIDE_PAIRS[i][0]; b = SIDE_PAIRS[i][1];
+      if (keep && (a === keep || b === keep)) { continue; }
       va = apt[a] || 1; vb = apt[b] || 1;
       if (foot === '왼발' && va < vb) { apt[b] = va; }
       else if (foot === '오른발' && vb < va) { apt[a] = vb; }
@@ -190,7 +193,7 @@
         if (!FOOT_SIDE[code]) { continue; }
         p.apt[code] = clamp((p.apt[code] || 1) + footAdjust(foot, code), 1, 9);
       }
-      enforceFootOrder(p.apt, foot);
+      enforceFootOrder(p.apt, foot, p.pos);
     }
     return foot;
   };
@@ -668,6 +671,19 @@
     else { pool = (Math.random() < pHi) ? hi : lo; }
     if (!pool.length) { pool = list; }
     return pool[Math.floor(Math.random() * pool.length)].key;
+  };
+
+  /* ── v51 — 1군 포지션 변경(5,000원) ──
+     새 포지션에 맞는 전술 롤을 다시 고른다. 지금 롤이 새 포지션에서도 쓸 수 있으면 그대로 두고,
+     아니면 기존 pickRoleFor 규칙(등급·나이)으로 새 포지션 롤을 고른다.
+     롤이 없던 선수(Lv.3 미만)는 롤 없이 둔다 — 레벨업 후 진화 흐름을 건드리지 않는다. */
+  DS.POS_CHANGE_COST = 5000;
+  DS.roleForPos = function (p, pos) {
+    if (!p || !p.role) { return null; }
+    var list = DS.rolesFor(pos) || [], i;
+    for (i = 0; i < list.length; i++) { if (list[i].key === p.role) { return p.role; } }
+    var q = { pos: pos, rarity: p.rarity, age: p.age };
+    return DS.pickRoleFor(q) || null;
   };
 
   /* ─────────────────────────  라커룸 성향  ───────────────────────── */

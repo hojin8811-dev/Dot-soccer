@@ -32,6 +32,8 @@
   var currentTab = 'home';
   var selId = null;
   var rolePick = null;
+  /* v51 — 1군 포지션 변경: 모달에서 아직 확정하지 않은 칩 선택 {id, pos} */
+  var posPick = null;
   var ioState = { candId: null, outId: null };
   var subState = { inId: null, outId: null };
   var trainSel = { playerId: null, menus: [] };
@@ -685,7 +687,8 @@
         /* v13: 주발 — 기존 선수는 id/이름 시드로 결정적 배정 + 좌우 적성 재보정 */
         DS.ensureFoot(p);
         /* 이전 세이브의 좌우 적성 순서도 주발에 맞게 정돈 (반대쪽만 내림, 되돌려도 같은 값) */
-        if (p.apt) { DS.enforceFootOrder(p.apt, p.foot); }
+        /* v51 — 방금 바꾼 포지션(keep)의 적성은 주발 규칙으로 되돌리지 않는다 */
+        if (p.apt) { DS.enforceFootOrder(p.apt, p.foot, p.pos); }
       }
       if (d.scoutCandidates && d.scoutCandidates.length) {
         for (i = 0; i < d.scoutCandidates.length; i++) { DS.ensureFoot(d.scoutCandidates[i]); }
@@ -3380,6 +3383,7 @@
     m.innerHTML = '';
     m.removeAttribute('data-report');
     rolePick = null;
+    posPick = null;
     ioState = { candId: null, outId: null };
     deckDraft = null;
     /* v25c (L7) — 컨디션 모달을 닫으면 '곧 시작할 경기' 예약도 함께 지운다.
@@ -3421,6 +3425,122 @@
         '<span class="v">' + v + '</span><span class="c">' + code + '</span></div>';
     }
     return '<div class="aptmap">' + html + '</div>';
+  }
+
+  /* ═════════════════  v51 — 1군 포지션 변경 (5,000원) ═════════════════
+     1군 선수 상세 모달에서만 보인다(이적시장 비교·유소년 제외).
+     · 비용 5,000원 1회 차감 · GK 를 포함한 전 포지션 제한 없음
+     · 새 포지션 적성 9 / 기존 포지션 적성은 7 이상 유지
+     · 새 포지션에 맞춰 롤 · 플레이 타입 · 세부 능력치 재계산 */
+  function posChangeCost() { return DS.POS_CHANGE_COST || 5000; }
+  /* 바꾼 뒤 OVR 미리보기 — rawRating 은 POS 가중치만 쓰므로 얕은 복사로 계산한다 */
+  function posPreviewOvr(p, newPos) {
+    var q = {}, k;
+    for (k in p) { if (p.hasOwnProperty(k)) { q[k] = p[k]; } }
+    q.pos = newPos;
+    return DS.ratingOf(q);
+  }
+  function posState(p, sel) {
+    var cost = posChangeCost();
+    return { cost: cost, same: sel === p.pos, poor: S.money < cost, can: sel !== p.pos && S.money >= cost };
+  }
+  function posBtnLabel(p, sel) {
+    var st = posState(p, sel);
+    if (st.same) { return '지금 포지션 · ' + p.pos; }
+    if (st.poor) { return '금화 부족 · ' + fmt(st.cost) + '원 필요'; }
+    return fmt(st.cost) + '원으로 ' + sel + ' 변경';
+  }
+  function posNoteHTML(p, sel) {
+    var st = posState(p, sel), oldName = DS.POS[p.pos] ? DS.POS[p.pos].name : p.pos;
+    if (st.same) {
+      return '<b>' + p.pos + ' ' + oldName + '</b> 지금 포지션입니다. 바꿀 포지션을 고르면 예상 OVR과 함께 확인 버튼이 열립니다.';
+    }
+    var keep = Math.max(p.apt[p.pos] || 7, 7);
+    var nm = DS.POS[sel] ? DS.POS[sel].name : sel;
+    if (st.poor) {
+      return '<b>' + p.pos + ' → ' + sel + ' ' + nm + '</b> 금화가 부족합니다 — 이 변경은 ' + fmt(st.cost) + '원, 보유 ' + fmt(S.money) + '. 금화를 모은 뒤 다시 시도하세요.';
+    }
+    var cur = DS.ratingOf(p), nxt = posPreviewOvr(p, sel), d = nxt - cur;
+    return '<b>' + p.pos + ' ' + oldName + ' → ' + sel + ' ' + nm + '</b> · 새 포지션 적성 <b>9</b>, 기존 ' + p.pos +
+      ' 적성 <b>' + keep + '</b> 유지 · 예상 OVR <b>' + cur + ' → ' + nxt + '</b> (' + (d >= 0 ? '+' : '') + d + ')' +
+      ' · 포지션 가중치 차이로 OVR·세부 능력치가 소폭 바뀔 수 있습니다.';
+  }
+  function posChangeHTML(p) {
+    var sel = (posPick && posPick.id === p.id) ? posPick.pos : p.pos;
+    var st = posState(p, sel), chips = '', i, code;
+    for (i = 0; i < DS.POS_ORDER.length; i++) {
+      code = DS.POS_ORDER[i];
+      chips += '<button class="pc-chip' + (code === sel ? ' on' : '') + (code === p.pos ? ' cur' : '') + '"' +
+        ' data-act="pospick" data-id="' + p.id + '" data-pos="' + code + '"' +
+        ' aria-pressed="' + (code === sel ? 'true' : 'false') + '" title="' + DS.POS[code].name + '">' +
+        '<b>' + code + '</b><span>' + DS.POS[code].name + '</span>' +
+        (code === p.pos ? '<em>현재</em>' : '') + '</button>';
+    }
+    return '<div class="band">POSITION<span>🔄 포지션 변경 · ' + fmt(posChangeCost()) + '원</span></div>' +
+      '<div class="pc-box">' +
+      '<div class="pc-chips">' + chips + '</div>' +
+      '<div class="pc-note" id="pc-note">' + posNoteHTML(p, sel) + '</div>' +
+      '<button class="btn primary wide pc-go" id="pc-go" data-act="poschange" data-id="' + p.id + '" data-pos="' + sel + '"' +
+      (st.can ? '' : ' disabled aria-disabled="true"') + '>' + posBtnLabel(p, sel) + '</button>' +
+      '</div>';
+  }
+  /* 칩을 누를 때는 모달 전체를 다시 그리지 않고 이 섹션만 갱신한다(스크롤 위치 유지) */
+  function paintPosPick(p, sel) {
+    var m = document.getElementById('modal');
+    if (!m) { return; }
+    var chips = m.querySelectorAll('.pc-chip'), i, c;
+    for (i = 0; i < chips.length; i++) {
+      c = chips[i].getAttribute('data-pos');
+      if (chips[i].classList) {
+        chips[i].classList.toggle('on', c === sel);
+        chips[i].classList.toggle('cur', c === p.pos);
+      }
+      chips[i].setAttribute('aria-pressed', c === sel ? 'true' : 'false');
+    }
+    var note = document.getElementById('pc-note');
+    if (note) { note.innerHTML = posNoteHTML(p, sel); }
+    var btn = document.getElementById('pc-go');
+    if (btn) {
+      btn.setAttribute('data-pos', sel);
+      btn.innerHTML = posBtnLabel(p, sel);
+      if (posState(p, sel).can) {
+        btn.removeAttribute('disabled'); btn.removeAttribute('aria-disabled');
+      } else {
+        btn.setAttribute('disabled', 'disabled'); btn.setAttribute('aria-disabled', 'true');
+      }
+    }
+  }
+  function doPosChange(p, newPos) {
+    if (!p || !DS.POS[newPos]) { return; }
+    if (S.squad.indexOf(p) < 0) { toast('1군 선수만 포지션을 바꿀 수 있습니다.'); return; }
+    if (newPos === p.pos) { toast('이미 ' + newPos + ' 포지션입니다. 다른 포지션을 고르세요.'); return; }
+    var cost = posChangeCost();
+    if (S.money < cost) {
+      toast('금화가 부족합니다. 포지션 변경 ' + fmt(cost) + '원 · 보유 ' + fmt(S.money));
+      return;
+    }
+    var oldPos = p.pos;
+    S.money -= cost;
+    p.apt = p.apt || {};
+    /* 기존 포지션은 7 이상으로 남겨 두고, 새 포지션은 최고 적성 9 */
+    p.apt[oldPos] = clamp(Math.max(p.apt[oldPos] || 7, 7), 1, 9);
+    p.pos = newPos;
+    p.apt[newPos] = 9;
+    p.role = DS.roleForPos(p, newPos);
+    p.playType = DS.playTypeFor(p);
+    p.stats = DS.statSheet(p);
+    /* 성장 이력에 남긴다 — 최근 3건만 */
+    p.posLog = (p.posLog || []).slice(0, 2);
+    p.posLog.unshift({ s: S.season || 1, r: (S.round || 0) + 1, from: oldPos, to: newPos });
+    save();
+    posPick = null;
+    var body = document.querySelector('#modal .sheet-body');
+    var keepTop = body ? body.scrollTop : 0;
+    playerModal(p);
+    body = document.querySelector('#modal .sheet-body');
+    if (body) { body.scrollTop = keepTop; }
+    renderAll();
+    toast(p.name + ' 포지션 변경: ' + oldPos + ' → ' + newPos + ' (-' + fmt(cost) + '원)');
   }
 
   /* ═════════════════  감독실 (영입 · 선임 · 고유 포메이션) ═════════════════ */
@@ -3618,7 +3738,15 @@
       '<div class="gr-row"><span>누적 성장</span><b>+' + (Math.round((p.dev || 0) * 10) / 10) + ' 포인트</b><em>훈련 성장 ×' + tm.toFixed(2) + '</em></div>' +
       (DS.youthBonusText && DS.youthBonusText(p) ? '<div class="gr-row"><span>유소년 배율</span><b>' + DS.youthBonusText(p) + '</b><em>' + (DS.youthBonusOn(p) ? '경기 EXP ×' + DS.YOUTH_EXP_MULT : '일반 선수와 동일') + '</em></div>' : '') +
       '<div class="gr-row"><span>통산 기록</span><b>' + (p.apps || 0) + '경기 · ' + (p.goals || 0) + '골 · ' + (p.assists || 0) + '도움</b></div>' +
+      (p.posLog && p.posLog.length ? '<div class="gr-row"><span>포지션 변경</span><b>' + posLogText(p) + '</b>' +
+        (p.posLog.length > 1 ? '<em>최근 ' + p.posLog.length + '건</em>' : '') + '</div>' : '') +
       '</div>';
+  }
+  /* v51 — 포지션 변경 이력 한 줄 (최신 1건 + 추가 건수) */
+  function posLogText(p) {
+    var log = p.posLog || [], e = log[0];
+    if (!e) { return '—'; }
+    return 'S' + e.s + ' ' + e.r + 'R ' + e.from + ' → ' + e.to;
   }
   function setSkillHTML(p) {
     var tr = DS.traitOf(p.trait), L = DS.lockOf(p.lock), fx = DS.lockFxOf(p.lock), i;
@@ -3778,6 +3906,7 @@
       '<div class="band">STATS<span>세부 능력치 3종</span></div>' +
       stat3HTML(p) +
       aptMap(p) +
+      (inSquad ? posChangeHTML(p) : '') +
 
       '<div class="band">SET<span>세트 특기 · 세트피스</span></div>' +
       setSkillHTML(p) +
@@ -8439,6 +8568,38 @@
     toast('자리를 바꿨습니다.');
   }
 
+  /* ═════════════════  v51 — 시설 건설/증축 확인 모달 ═════════════════
+     이전에는 시설 카드의 [건설 1,400] 버튼을 누르면 확인 없이 바로 금화가 빠졌다.
+     시설 이름·목표 레벨·소요 자금·건설 효과를 한 번 보여 주고 [건설 확인]을 받은 뒤에만 차감한다. */
+  function facilityConfirm(key) {
+    var fac = DS.facilityOf(key);
+    if (!fac) { return; }
+    var lv = S.facilities[key] || 0;
+    if (lv >= DS.FAC_LV_MAX) { toast(fac.name + '는 이미 최고 레벨(Lv.' + DS.FAC_LV_MAX + ')입니다.'); return; }
+    if (!facGateOK(lv + 1)) {
+      toast(fac.name + ' Lv.' + (lv + 1) + ' — 구단 명성 [' + facGateText(lv + 1) + '] 이상이 필요합니다. (현재 ' + repTier().name + ')');
+      return;
+    }
+    var cost = DS.facilityCost(fac, lv), nextLv = lv + 1;
+    var curTxt = lv > 0 ? '+' + facEffect(fac, lv) + fac.unit : '없음';
+    var nextTxt = '+' + facEffect(fac, nextLv) + fac.unit;
+    var gain = facEffect(fac, nextLv) - facEffect(fac, lv);
+    var enough = S.money >= cost;
+    var desc = String(fac.desc || '').replace('{v}', String(facEffect(fac, nextLv)));
+    setSheet((lv === 0 ? '시설 건설 확인 · ' : '시설 증축 확인 · ') + fac.name,
+      '<div class="fac-cf">' +
+      '<div class="fcf-top"><span class="fcf-name">' + fac.name + '</span>' +
+      '<span class="chip lime">Lv.' + lv + ' → Lv.' + nextLv + (nextLv >= 6 ? ' M' : '') + '</span></div>' +
+      '<div class="fcf-row"><span>건설 효과</span><b>' + esc(desc) + '</b></div>' +
+      '<div class="fcf-row"><span>효과 변화</span><b>' + curTxt + ' → ' + nextTxt + '</b><em>이번 단계 +' + gain + fac.unit + '</em></div>' +
+      '<div class="fcf-row"><span>소요 자금</span><b>' + fmt(cost) + '원</b><em>보유 ' + fmt(S.money) + (enough ? '' : ' · 금화 부족') + '</em></div>' +
+      '</div>' +
+      '<button class="btn primary wide" style="margin-top:8px" data-act="facilitygo" data-k="' + key + '"' +
+      (enough ? '' : ' disabled aria-disabled="true"') + '>' +
+      (lv === 0 ? '건설 확인' : '증축 확인') + ' · ' + fmt(cost) + '원</button>' +
+      '<button class="btn ghost wide" style="margin-top:6px" data-act="closemodal">취소</button>');
+  }
+
   function doFacility(key) {
     var fac = DS.facilityOf(key);
     if (!fac) { return; }
@@ -8808,7 +8969,9 @@
     if (act === 'evolve') { var ep = byId(t.getAttribute('data-id')); if (ep) { evolveModal(ep); } return; }
     if (act === 'evolvepick') { doEvolve(byId(t.getAttribute('data-p')), t.getAttribute('data-k')); return; }
 
-    if (act === 'facility') { doFacility(t.getAttribute('data-k')); return; }
+    /* v51 — 시설 버튼은 바로 차감하지 않고 확인 모달을 거친다 */
+    if (act === 'facility') { facilityConfirm(t.getAttribute('data-k')); return; }
+    if (act === 'facilitygo') { var fk = t.getAttribute('data-k'); closeModal(); doFacility(fk); return; }
     /* v25 — 컨디션 회복 · 무료 휴식 */
     if (act === 'rest') { restTeam(); return; }
     if (act === 'roletoggle') { clubRoleOpen = !clubRoleOpen; renderClub(); return; }
@@ -8910,6 +9073,16 @@
       S.club.name = name.slice(0, 12);
       save(); renderAll(); toast('구단명 변경 완료'); return;
     }
+
+    /* v51 — 포지션 변경: 칩 선택(부분 갱신) → 확인 버튼(차감·적용) */
+    if (act === 'pospick') {
+      var pcp = byId(t.getAttribute('data-id'));
+      if (!pcp) { return; }
+      posPick = { id: pcp.id, pos: t.getAttribute('data-pos') };
+      paintPosPick(pcp, posPick.pos);
+      return;
+    }
+    if (act === 'poschange') { doPosChange(byId(t.getAttribute('data-id')), t.getAttribute('data-pos')); return; }
 
     if (act === 'saveplayer') {
       var pid = t.getAttribute('data-id'), p = byId(pid);
@@ -9384,6 +9557,10 @@
     roundInfo: roundInfo,
     ensureMarket: ensureMarket,
     ensureYouth: ensureYouth,
+    /* v51 — 1군 포지션 변경(5,000원) QA 훅 */
+    posChange: function (id, pos) { doPosChange(byId(id), pos); },
+    posChangeCost: posChangeCost,
+    posLog: function (id) { var p = byId(id); return p && p.posLog ? p.posLog.slice() : []; },
     /* v39 — 유소년 승격/매각 흐름 검증용 */
     youthPromote: doYouthPromote,
     youthList: function () { return (S.youth && S.youth.intake) ? S.youth.intake.slice() : []; },

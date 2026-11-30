@@ -2589,7 +2589,9 @@
         body: '선발 ' + tired + '명이 체력 50% 이하입니다 — 교체(최대 5명)로 후반을 버티세요' };
     }
     if (diff < 0) {
-      return { tag: '한 점 뒤지는 중', cls: 'behind',
+      /* v51 — 점수 차와 무관하게 '한 점 뒤지는 중'을 쓰던 버그 수정. 0:3 이면 '3점 뒤지는 중'. */
+      var back = -diff;
+      return { tag: back === 1 ? '한 점 뒤지는 중' : back + '점 뒤지는 중', cls: 'behind',
         body: '지시를 [총공세]로 올리고 게겐프레싱·하프스페이스 카드를 지금 켜세요 — 카드는 16~24초만 갑니다' };
     }
     if (diff > 0) {
@@ -2601,10 +2603,20 @@
   }
   /* v47 — 하프타임과 후반 팁이 같은 상황이면 같은 문장이 두 번 나오지 않게 후반용 문구로 바꾼다 */
   var V47_LATE_SAME = {
-    '한 점 뒤지는 중': '아직 한 점 차 — 지금부터 조커·세트피스로 승부를 걸 시간입니다. 70분 전에 한 번 더 밀어붙이세요',
     '팽팽한 승부': '이제 카드를 쓸 시간입니다 — 게겐프레싱이나 하프스페이스로 한 방을 노려보세요',
     '리드 지키는 중': '리드 유지 — 지금부터 압박을 낮추고 파이브백으로 라인을 내려 시간을 드세요'
   };
+  /* v51 — 뒤지는 상황은 점수 차에 맞는 후반 문구를 만든다(0:3 인데 '한 점 차'가 나가던 문제) */
+  function v47LateBody(tag) {
+    if (tag === '한 점 뒤지는 중') {
+      return '아직 한 점 차 — 지금부터 조커·세트피스로 승부를 걸 시간입니다. 70분 전에 한 번 더 밀어붙이세요';
+    }
+    var m = /^(\d+)점 뒤지는 중$/.exec(tag || '');
+    if (m) {
+      return '아직 ' + m[1] + '점 차 — 지금부터 조커·세트피스로 추격할 시간입니다. 70분 전에 한 번 더 밀어붙이세요';
+    }
+    return V47_LATE_SAME[tag] || '';
+  }
   M.tipFor = function (when) {
     if (!M.running) { return null; }
     if (cfg && cfg.tips === false) { return null; }
@@ -2612,8 +2624,9 @@
     if (v47[slot]) { return v47[slot]; }
     if (v47.count >= 2) { return null; }
     var tip = v47Pick();
-    if (slot === 'late' && v47.half && v47.half.tag === tip.tag && V47_LATE_SAME[tip.tag]) {
-      tip = { tag: tip.tag, cls: tip.cls, body: V47_LATE_SAME[tip.tag] };
+    if (slot === 'late' && v47.half && v47.half.tag === tip.tag) {
+      var late = v47LateBody(tip.tag);
+      if (late) { tip = { tag: tip.tag, cls: tip.cls, body: late }; }
     }
     v47[slot] = tip;
     v47.count += 1;
