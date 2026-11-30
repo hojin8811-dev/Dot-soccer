@@ -700,6 +700,13 @@ var ACADEMY_TOP_BONUS = { money: 2000, exp: 150 };      // 득점왕(우리 유�
 - **회귀**: `scripts/v42_check.py` **64/64** · `scripts/v45_check.py` **23/23** · `scripts/v44_check.py` **51/53**(실패 2건은 `?v=44&b=46`·`title v44` 고정 문자열 검사 — v45 배포 때도 이미 실패하던 이력용 검사). v44 C3 는 v46 자동 등록에 맞춰 "이미 켜진 유망주를 토글로 끄지 않게" + `dPlayed == 1` 로 고쳤다.
 - 스크린샷: `preview/v46/` — `v46-auto-reserve-844x390.png` · `v46-round-u18-844x390.png` · `v46-round-academy-844x390.png` · `v46-round-result-844x390.png` · `v46-manual-bench-844x390.png` · `v46-season-u18-844x390.png` · `v46-season-u18-top3-844x390.png` · `v46-ui-youth-844x390.png` · `v46-oldsave-auto-844x390.png` · `v46-rotate-390x844.png`
 
+### ④ 라이브 (`?v=46&b=48` · 2026-11-30)
+
+- 배포: **Git Data API**(blob→tree→commit→ref, fast-forward) — `52ba7bc` (코드·문서·스크린샷 20파일) · `scripts/v46_push.py` (git clone/push 는 HTTP 413).
+- **md5 로컬 일치**(push 후 ~48초): `index.html` `4ceb1897` · `js/game.js` `0d9854f7` · `css/style.css` `a59f0af7` · `sw.js` `719b25da` · `manifest.webmanifest` `2468902a` · `sw.js` 캐시 **`dot-soccer-v46-20261130`** · `index.html` 의 `?v=46&b=48` 10곳.
+- **`URL=... python3 scripts/v46_check.py preview/v46 all` → 라이브 60/60 PASS** — 새 세이브 U-18 자동 등록 3명 · 리그 1라운드 자동 U-18 경기(`4:2 · U-18 1위 · 1경기 1승`) · 90분 완주(clock 90 · ended) · fps **60.3** · 1위 우승 보상 10,000 지급·중복 없음 · 2위 상위권 4,000 · 옛 세이브 보정 · 세로 회전 · **오류 0 · 콘솔 0 · HTTP 4xx 0**.
+- 스크린샷: `preview/v46/v46-live-auto-reserve-844x390.png` · `v46-live-round-u18-844x390.png` · `v46-live-round-academy-844x390.png` · `v46-live-manual-bench-844x390.png` · `v46-live-season-u18-844x390.png` · `v46-live-season-u18-top3-844x390.png` · `v46-live-ui-youth-844x390.png` · `v46-live-oldsave-auto-844x390.png` · `v46-live-rotate-390x844.png`
+
 ## 3. 실제로 확인한 값 (2026-11-28, 로컬 `python3 -m http.server` + Playwright Chromium 844×390)
 
 | 항목 | 결과 |
