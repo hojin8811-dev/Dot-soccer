@@ -1,11 +1,11 @@
-/*! 꼬마일레븐 FC v47 — 초보 감독 도감(? 가이드) · 실전 전술 팁 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v47-20261130';
+/*! 꼬마일레븐 FC v48 — 치고 들어가서 슛 · 인플레이 크로스/헤더/아크로바틱 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v48-20261130';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=47&b=49', './js/data.js?v=47&b=49', './js/pvp.js?v=47&b=49', './js/match.js?v=47&b=49', './js/bgm.js?v=47&b=49', './js/game.js?v=47&b=49',
+        './css/style.css?v=48&b=50', './js/data.js?v=48&b=50', './js/pvp.js?v=48&b=50', './js/match.js?v=48&b=50', './js/bgm.js?v=48&b=50', './js/game.js?v=48&b=50',
         './assets/hero-banner.jpg'
       ]).catch(function () {});
     }).then(function () { return self.skipWaiting(); })
