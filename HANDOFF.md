@@ -627,7 +627,12 @@ var V45 = { pressPT: 0.95, pressDef: 16, pressRad: 42, pressInt: 0.92, counterPT
 ### ⑤ 검증
 - **`scripts/v45_check.py` 23/23 PASS** — 발동 배너(캡션·게이지·넘침 0) · 발밑 오라 · 전술 콜아웃 발생 · 터치 지시 반영 + 2줄 콜아웃 · 90분 완주(clock 90 · ended) · fps **×1 60.0 / ×2 60.9 / ×3 59.2** · 세로 회전 · v44 세이브 · 무카드 6경기 · `__DS_ERRS` 0 · pageerror 0 · HTTP 4xx 0.
 - **`scripts/v42_check.py` 64/64 PASS** · **`scripts/v42_regress.py`** 오류 0 · fps 60.6 · FA컵/PK/대진표/S매치/PvP/이벤트/시즌결산/옛세이브 정상.
-- 스크린샷: `preview/v45/` — `v45-card-aura-844x390.png` · `v45-card-aura-zoom-844x390.png` · `v45-callout-844x390.png` · `v45-touch-callout-844x390.png` · `v45-result-844x390.png` · `v45-rotate-390x844.png` · `v45-oldsave-squad-844x390.png`.
+- 스크린샷: `preview/v45/` — `v45-card-aura-844x390.png` · `v45-card-aura-zoom-844x390.png` · `v45-callout-844x390.png` · `v45-touch-callout-844x390.png` · `v45-result-844x390.png` · `v45-rotate-390x844.png` · `v45-oldsave-squad-844x390.png` (라이브: `v45-live-*.png`)
+
+### ⑥ 라이브 (`?v=45&b=47` · 2026-11-30)
+- 배포: **Git Data API**(blob→tree→commit→ref, fast-forward) — `e3bd2be` (코드·문서·스크린샷) · `scripts/v45_push.py` (git clone/push 는 HTTP 413).
+- `index.html`·`js/match.js`·`js/game.js`·`css/style.css`·`sw.js`·`HANDOFF.md` **md5 로컬과 일치**(push 후 ~48초) · `sw.js` 캐시 **`dot-soccer-v45-20261130`** · `manifest` v=45.
+- **`scripts/v45_check.py` 라이브 23/23 PASS** — 발동 배너 2장(`게겐프레싱 22s` · `하프스페이스 침투 20s`, 캡션·게이지 99%·넘침 0) · 전술 콜아웃 `⚡ 압박!` · 터치 지시 2줄 콜아웃 · **90분 완주**(clock 90 · ended) · fps **×1 57.9 / ×3 56.0** · 토큰 22/22 · 세로 회전 · v44 세이브 · **오류 0 · 콘솔 0 · HTTP 4xx 0**.
 
 ## 3. 실제로 확인한 값 (2026-11-28, 로컬 `python3 -m http.server` + Playwright Chromium 844×390)
 
