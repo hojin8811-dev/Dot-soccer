@@ -306,6 +306,60 @@
     return true;
   }
 
+  /* ═════════ v54 — 레전드 전용 필살기 (공격수·미드필더·수비수·골키퍼) ═════════
+     유저 지시: "레전드들한테 뭐, 필살기라든가 뭐 이런 걸 줬으면 좋겠어."
+     · rarity 'legend' 선수만 — 포지션별로 하나씩(DS.LEGEND_SKILLS).
+     · 경기당 팀 2회(V54.legendMax) · 최소 24초 간격(V54.legendCool)으로 제한해 판을 뒤집지 않게 한다.
+     · 발동하면 황금 컷인 배너 + 피치 링/스파크 + 전용 해설이 함께 나간다. */
+  function legendSkillOf(pl) {
+    return (pl && pl.player) ? DS.legendSkillOf(pl.player, pl.pos) : null;
+  }
+  function legendReady(pl) {
+    var sk = legendSkillOf(pl);
+    if (!sk || !pl.side) { return null; }
+    if (v54t.legend[pl.side] >= V54.legendMax) { return null; }
+    if (simTime - v54t.legendCool[pl.side] < V54.legendCool) { return null; }
+    return sk;
+  }
+  function legendCutin(pl, sk) {
+    var mySeq = ++cutinSeq;
+    var host = document.getElementById('m-cutin');
+    if (!host) { return; }
+    host.innerHTML =
+      '<div class="cutin lcutin" style="--cc:' + sk.color + '">' +
+      '<div class="cutin-lines"></div>' +
+      '<div class="cutin-art"><span class="lcut-icon">' + sk.icon + '</span>' +
+      '<span class="cutin-face"><img src="' + DS.Art.headSrc(pl.player) + '" alt=""><b>' + pl.name + '</b></span></div>' +
+      '<div class="cutin-body">' +
+      '<div class="cutin-tag">LEGEND SKILL · ' + minute() + "'</div>" +
+      '<div class="cutin-name">' + sk.name + '</div>' +
+      '<div class="cutin-en">' + sk.fx + '</div>' +
+      '<div class="cutin-desc">' + sk.desc + '</div>' +
+      '</div></div>';
+    host.classList.add('on');
+    cutinHold = 1.05;
+    global.setTimeout(function () {
+      if (mySeq !== cutinSeq) { return; }
+      hideCutin();
+    }, 1500);
+  }
+  function legendFire(pl, sk, line) {
+    if (!pl || !sk) { return false; }
+    v54t.legend[pl.side] += 1;
+    v54t.legendCool[pl.side] = simTime;
+    v54t.legendLog.push({ side: pl.side, name: pl.name, key: sk.key, skill: sk.name, min: minute(), line: line ? String(line).slice(0, 40) : '' });
+    legendCutin(pl, sk);
+    fxRing(pl, sk.color, 2.1);
+    fxSparks(pl.x, pl.y, 16, sk.color, 11);
+    bubble(pl, sk.icon + ' ' + sk.name + '!', sk.color, 1.8);
+    say('✨ ' + sk.icon + ' ' + sk.name + '! ' + U.josa(short(pl.name), '이/가') + ' ' + (line || sk.desc) + '!', 'shot');
+    SND.cheer(0.60, 0.9);
+    crowdUp(0.7);
+    kickCam(2.1, 0.3);
+    charge(3.0);
+    return true;
+  }
+
   /* 전술 카드·감독 보정의 무게 — 크게 열세인 팀은 카드로 판을 쉽게 뒤집지 못한다
      v45 — 가드 구간을 -10 이하로 좁혔다. ±8 이내(동급 포함) 경기는 카드 타이밍으로
      확실히 뒤집히게 하고, +20 이상 압도적 전력차만 카드 한 장으로 뒤집히지 않게 막는다. */
@@ -577,12 +631,12 @@
      박스 밖 중거리 확률을 대폭 낮추고, 그 자리에서는 '치고 들어가는' 선택을 먼저 준다.
      값은 이 표 한 곳에 모아 두었다(밸런스 조정은 여기만 만지면 된다). */
   var V48 = {
-    shotNear: [0.48, 0.58],     /* 11.5~15.5m — 가까울수록 0.58 */
-    shotMid: [0.15, 0.22],      /* 15.5~22m */
-    shotFar: [0.06, 0.09],      /* 22m+ */
-    penMin: 12.5,               /* 이 거리 밖에서는 중거리 슛보다 치고 들어가기 우선 */
+    shotNear: [0.34, 0.46],     /* 11.5~15.5m — 가까울수록 0.46 (v54: 박스 밖에선 한 번 더 몰고 들어간다) */
+    shotMid: [0.12, 0.19],      /* 18.9~26m — v54: 박스 밖 중거리(0.12~0.19) */
+    shotFar: [0.03, 0.05],      /* 22m+ — v54: 0.06~0.09 → 0.03~0.05 */
+    penMin: 18.6,               /* v54: 12.5 → 18.6 (박스 경계 18.9 바로 밖) — 박스 밖이면 일단 안으로 */
     penPress: 2.2,              /* 정면 압박이 이보다 타이트하면(2.2 이내) 슛을 허용 */
-    penK: 0.42,                 /* 치고 들어가기 시도 확률 계수 */
+    penK: 0.78,                 /* v54: 0.42 → 0.78 — 치고 들어가기 시도 확률 계수 */
     driveK: 1.06,               /* 1:1 돌파 확률 계수 */
     airCross: 0.92,             /* 인플레이 크로스 중 공중 크로스로 올리는 비율 */
     headXg: 0.55, volleyXg: 0.62, acroXg: 0.58,
@@ -627,7 +681,7 @@
   var V50 = {
     holdK: 0.0,             /* 트래핑 여파 — 공을 받은 뒤 한 박자 컨트롤(× trapT0) */
     intK: 1.12,             /* 패스 차단 확률 배율(빠른 궤적·마중 리시버 보정) */
-    finK: 0.56,             /* 결정력 계수 — 늘어난 슛 기회에서 예전 득점대를 지킨다 */
+    finK: 0.55,             /* 결정력 계수 — 박스 안 슛이 늘어난 만큼 예전 득점대(2.1~2.3)를 지킨다 */
     meetK: 1.16,            /* 마중 나가는 리시버 속도 배율 */
     crossK: 1.0,            /* 인플레이 공중 크로스 빈도 보정(v48 설계값 유지) */
     reachK: 1.40,           /* 잡을 수 있는 화면 거리 — 토큰 지름 배수 */
@@ -644,6 +698,37 @@
     ballK: 2.40,            /* 공 반경 이 배수(토큰 지름) 안에 있는 필드 플레이어 = '공에 몰림' */
     crowdN: 5,              /* 공 주변 인원이 이 수 이상이면 '몰림 프레임'으로 센다 */
     sampleEvery: 12         /* 계측 표본 간격(프레임) — 0.2초 */
+  };
+
+  /* ═════════════ v54 — 박스 안 침투·컷백 · 전 롤 특이점 · 레전드 필살기 ═════════════
+     유저 지시: "화면도 넓어진 이상, 패널티 박스 안으로 들어가서 슛을 쏘는 장면들, 뭐 이런 것도
+     많아졌으면 좋겠어" + "침투형·타겟맨·패스마스터 등 전체 그런 식으로 특이점을 다 줬으면".
+     박스 안 슈팅 비중 목표 30~40%(v53 실측 13.5%) · 평균 골 2.1~2.4 · 0:0 10% 안팎을 유지한다.
+     값은 이 표 한 곳에 모아 두었다. */
+  var V54 = {
+    boxD: 18.9,             /* 페널티 박스 깊이(월드 단위 = 120/105 × 16.5m ≈ 18.9)
+                               v53 은 inBox 를 11.5(=약 10m)로 잡아 \"박스 안\" 슈팅이 실제보다
+                               훨씬 좁게 세어졌다. 화면에 그려지는 박스(피치 길이의 16.5%)와 맞춘다. */
+    sixD: 6.3,              /* 골 에어리어(6야드 = 5.5m) */
+    spotD: 12.6,            /* 페널티 스팟(11m) */
+    slotNear: 8.4,          /* 공격 시 니어포스트 거리 — v53 16.5(박스 밖) → 박스 안 */
+    slotSpot: 10.4,         /* 페널티스팟 */
+    slotFar: 8.4,           /* 파포스트 */
+    slotArc: 18.0,          /* 아크 정면(박스 바로 앞) — v53 30.5 */
+    finalRW: 9.4,           /* 'final' 단계 최전방이 박스로 파고드는 깊이 — v53 13 */
+    cutK: 0.50,             /* 측면에서 컷백 시도 확률 가산 — v53 deepFlank 0.18 */
+    cutKDeep: 0.86,         /* 터치라인 끝(깊은 측면)에서 컷백 — v53 0.40 */
+    cutShot: 0.86,          /* 컷백을 받은 박스 안 동료의 원터치 슛 확률 */
+    poachRun: 1.55,         /* 포처의 오프사이드 라인 침투 빈도 계수 */
+    targetHold: 0.62,       /* 타겟맨 등지기 유지 */
+    f9Drop: 9.0,            /* 폴스 나인이 내려와 받는 깊이 */
+    gkSweepRole: 4.0,       /* 스위퍼 키퍼 롤의 기본 전진 폭 */
+    legendMax: 2,           /* 경기당 팀별 필살기 상한 */
+    legendCool: 24,         /* 필살기 최소 간격(초) */
+    legendShotAcc: 0.14,    /* 캐논 감아차기 — 슛 정확도 가산 */
+    legendShotXg: 1.35,     /* 캐논 감아차기 — xG 배율 */
+    legendSaveK: 0.55,      /* 신의 선방 — 실점 위기에서 선방할 확률 */
+    legendWallK: 0.72       /* 절대 방벽 — 위기 1:1 태클 성공 확률 */
   };
   function blankV52() {
     return {
@@ -793,6 +878,21 @@
     };
   }
   var v53t = blankV53();
+
+  /* ── v54 계측기 — 박스 안 슈팅 비중·컷백·롤 특이점·레전드 필살기 ── */
+  function blankV54() {
+    return {
+      boxShot: { home: 0, away: 0 }, shot: { home: 0, away: 0 }, boxTight: { home: 0, away: 0 },
+      cutback: { home: 0, away: 0 }, cutShot: { home: 0, away: 0 }, cutRecv: { home: 0, away: 0 },
+      poachRun: { home: 0, away: 0 }, poachShot: { home: 0, away: 0 },
+      targetHold: { home: 0, away: 0 }, targetLay: { home: 0, away: 0 }, targetWin: { home: 0, away: 0 },
+      f9Drop: { home: 0, away: 0 }, f9Burst: { home: 0, away: 0 },
+      maestro: { home: 0, away: 0 }, wall: { home: 0, away: 0 }, godSave: { home: 0, away: 0 },
+      roleTouch: { home: {}, away: {} },
+      legend: { home: 0, away: 0 }, legendLog: [], legendCool: { home: -99, away: -99 }
+    };
+  }
+  var v54t = blankV54();
 
   /* v50 — 공이 코드에 의해 일부러 옮겨지는 프레임 표시(킥·세트피스·골 리셋·리바운드 재배치).
      v50Watch 가 '물리만으로 튄 프레임'과 구분하는 데 쓴다. */
@@ -2179,6 +2279,7 @@
     players = makeHomePlayers(cfg.lineup).concat(makeAwayPlayers(cfg.awayPlayers, cfg.awayFormation));
     /* v53 — 자리 적성 티어 분포(계측·검증용) */
     v53t = blankV53();
+    v54t = blankV54();
     (function () {
       var i3, q3, ap3;
       for (i3 = 0; i3 < players.length; i3++) {
@@ -3394,10 +3495,12 @@
     if (play.boxLeft == null) { play.boxLeft = true; }
     var nearX = play.boxLeft ? 40 : 60, farX = 100 - nearX;
     var slots = [
-      { name: '니어포스트', x: nearX, d: 16.5 },
-      { name: '페널티스팟', x: 50, d: 22.0 },
-      { name: '파포스트', x: farX, d: 16.5 },
-      { name: '아크정면', x: 50 + (play.boxLeft ? 5 : -5), d: 30.5 }
+      /* v54 — 슬롯을 **박스 안**으로 내렸다. v53은 니어/파 16.5 · 스팟 22 · 아크 30.5 로
+         모두 박스 밖이라, 크로스·컷백을 받는 선수가 박스 밖에서 슈팅했다(박스 안 슈팅 13%). */
+      { name: '니어포스트', x: nearX, d: V54.slotNear },
+      { name: '페널티스팟', x: 50, d: V54.slotSpot },
+      { name: '파포스트', x: farX, d: V54.slotFar },
+      { name: '아크정면', x: 50 + (play.boxLeft ? 5 : -5), d: V54.slotArc }
     ];
     for (i = 0; i < players.length; i++) {
       p = players[i];
@@ -3479,7 +3582,7 @@
 
     /* 최전방: 박스 안으로 파고든다 */
     if (isFwdGroup(p) && st === 'final') {
-      ty = attackGoalY(p.side) - z.dir * 13;
+      ty = attackGoalY(p.side) - z.dir * V54.finalRW;
       tx = 50 + (a.x - 50) * 0.72;
     }
 
@@ -3611,6 +3714,47 @@
         tx = tx * (1 - slotW) + p.boxSlot.x * slotW;
         ty = ty * (1 - slotW) + p.boxSlot.y * slotW;
       }
+    }
+
+    /* ═════════ v54 — 현대 롤 11종의 실제 움직임 특이점 ═════════
+       v53까지 엔진에 연결돼 있던 롤은 인버티드·레지스타·b2b·메짤라·윙백·ifb·bpd·스위퍼 정도였고,
+       포처·타겟맨·폴스나인은 이름만 있고 움직임이 일반 공격수와 같았다. v54는 11종 전부가
+       위치 선정에서 서로 다르게 움직인다(계측 v54t.roleTouch 로 확인). */
+    var mr = mroleOf(p);
+    if (mr) {
+      if (!v54t.roleTouch[p.side][mr]) { v54t.roleTouch[p.side][mr] = 0; }
+      v54t.roleTouch[p.side][mr] += 1;
+    }
+    if (mr === 'poacher' && st !== 'build') {
+      /* 포처 — 오프사이드 라인 끝자락에 붙어 있다가 라인이 흔들리면 뒷공간으로 튀어나간다. */
+      var pLine = supportLineY(p.side);
+      ty = pLine - z.dir * 0.8;
+      tx = 50 + (a.x - 50) * 0.42;
+      if (st === 'final') {
+        ty = attackGoalY(p.side) - z.dir * 6.2;
+        tx = 50 + (a.x - 50) * 0.28;
+      }
+      if (chance(0.022 * V54.poachRun) && !(p.poachCool > simTime)) {
+        p.runTo = { x: clamp(tx + range(-7, 7), 12, 88), y: clamp(pLine - z.dir * range(3.5, 7.5), 4, 116) };
+        p.runT = 1.15;
+        p.poachCool = simTime + 9;
+        v54t.poachRun[p.side] += 1;
+        bubbleUnique(p, '🏃 포처 침투!', '#ffe28a', 1.0);
+      }
+    } else if (mr === 'target' && st !== 'build') {
+      /* 타겟맨 — 골문 앞 중앙에서 등을 지고 버티며 공중볼·세컨볼 자리를 만든다. */
+      ty = attackGoalY(p.side) - z.dir * (st === 'final' ? 10.2 : 15.5);
+      tx = 50 + (a.x - 50) * 0.26;
+      if (ball.carrier && ball.carrier.side === p.side) { tx += (ball.x - 50) * 0.14; }
+      v54t.targetHold[p.side] += 1;
+    } else if (mr === 'false9' && (st === 'build' || st === 'mid')) {
+      /* 폴스 나인 — 최전방이 미드필드까지 내려와 숫자를 만들고(하강), 2선이 그 뒷공간으로 들어간다. */
+      ty = supportLineY(p.side) - z.dir * V54.f9Drop;
+      tx = 50 + (a.x - 50) * 0.55;
+      if (p.f9State !== 'drop') { p.f9State = 'drop'; v54t.f9Drop[p.side] += 1; }
+    } else if (mr === 'false9' && st === 'final') {
+      ty = attackGoalY(p.side) - z.dir * 7.6;
+      if (p.f9State !== 'burst') { p.f9State = 'burst'; v54t.f9Burst[p.side] += 1; }
     }
 
     /* ③ 측면 돌파: 같은 쪽 윙백이 바깥으로 오버래핑, 반대편 윙어는 박스 먼 쪽으로 침투 */
@@ -3954,6 +4098,12 @@
     var dir = goalDir(p.side);
     var depth = 6;
     if (ball.kind === 'shot') { depth = 4.2; }
+    /* v54 — 스위퍼 키퍼 롤: 상대 공격이 올라오면 골문을 떠나 수비 라인 뒤를 쓸어담는 위치에 선다 */
+    if (mroleOf(p) === 'sweeper') {
+      var oppProg = progressOf(p.side === 'home' ? 'away' : 'home', ball.y);
+      var up = clamp((oppProg - 0.42) / 0.40, 0, 1);
+      depth += V54.gkSweepRole * up * 0.62;
+    }
     var tx = clamp(50 + (ball.x - 50) * 0.55, 40, 60);
     var ty = gy - dir * depth;
     /* v49 ② — 스위퍼 키퍼: 1:1 뒷공간 찬스에서는 존을 벗어나 박스 경계까지 나와 각도를 좁힌다 */
@@ -4050,6 +4200,8 @@
       if (talkOn('home', 'press') && talkWindow()) { drain *= 1.07; }
       /* v38 — 헌신형·시너지는 체력 소모가 적다 */
       drain *= (1 - lockVal(p, 'stamina') - synOf(p.side, 'dev') * 0.6);
+      /* v54 — Lv.3 마일스톤(이미 롤 보유 선수): 체력·집중력 보너스 */
+      if (p.player && p.player.role3) { drain *= 0.965; }
       /* v42 — 무한 체력 · 메디컬룸(경기 중 체력 소모 경감) · 타워 [체력전] + [상대 압박] */
       drain *= (1 - pbOf(p).stam);
       if (p.side === 'home') { drain *= (1 - (v42cfg.medical || 0)); }
@@ -4191,11 +4343,19 @@
     p.dribbleT = 0;
     play.swarmed = false;
     ball.passFlag = false;
+    /* v54 — 컷백을 받은 박스 안 동료는 한 박자도 늦추지 않고 원터치 슛으로 연결한다 */
+    if (p.oneShot && simTime < p.oneShot.until && Math.abs(p.y - attackGoalY(p.side)) < 13.5) {
+      p.oneShot = null;
+      p.oneT = simTime + 0.8;
+      v54t.cutRecv[p.side] += 1;
+      bubbleUnique(p, '⚡ 원터치!', '#ffe28a', 0.9);
+    }
     /* v50 ① — 쿠션 트래핑 창: 공을 받은 순간부터 0.16초 동안 '지금 공 위치 → 발 앞 목표'로
        감속 합류한다. 예전엔 받는 순간 공이 발밑으로 스냅해 자석처럼 보였다. */
     var trapD = Math.hypot(ball.x - p.x, ball.y - p.y);
     p.trapT0 = clamp(0.16 * (1 + Math.max(0, trapD - 2.5) * 0.16), 0.16, 0.42);
     p.trapT = p.trapT0;
+    if (p.oneT && simTime < p.oneT) { p.trapT0 *= 0.2; p.trapT = p.trapT0; }
     ball.trapX0 = ball.x;
     ball.trapY0 = ball.y;
     if (trapD > v50t.trapMaxD) { v50t.trapMaxD = trapD; }
@@ -4205,6 +4365,7 @@
     /* v50 — 쿠션 트래핑 여파: 세게 온 공을 발로 감아 받은 뒤 한 박자 컨트롤 터치 */
     var ctrlHold = p.trapT0 * V50.holdK;
     actionTimer = 0.34 + tempoHold + ctrlHold + Math.random() * 0.26;
+    if (p.oneT && simTime < p.oneT) { actionTimer = 0.09 + Math.random() * 0.06; }
     play.atkSide = p.side;
     play.looseT = 0;
     if (prev && prev !== p.side) {
@@ -4804,9 +4965,20 @@
     err /= possK(p.side);
     /* v53 — 자리 적성: 주 포지션이 아니면 패스가 흔들린다(인접 ×1.28~1.40 · 비적성 ×1.70~2.05 · 딴 자리 ×2.40~2.80) */
     if (p.aptPen) { err *= p.aptPen.err; }
+    /* v54 — Lv.3 마일스톤(이미 롤 보유): 패스 집중력(실수 감소) */
+    if (p.player && p.player.role3) { err *= 0.96; }
+    /* v54 — 8대 스탯: 패스·시야(×0.88~1.12) */
+    err *= 2 - DS.subK(p.player, 'pas', 0.24);
     if (type === 'through') {
+      /* v54 — 미드필더 레전드 필살기: 🎯 마에스트로 킬패스 (라인을 가르는 정확한 원샷) */
+      var msk = legendReady(p);
+      if (msk && msk.group === 'MF') {
+        legendFire(p, msk, '수비 라인을 가르는 원샷 스루패스를 꿽습니다');
+        err *= 0.14;
+        v54t.maestro[p.side] += 1;
+      }
       tx = clamp(q.x + (q.baseX < 50 ? 2 : -2) + range(-err, err), q.zone.xMin, q.zone.xMax);
-      ty = clamp(q.y + dir * 11, q.zone.yMin, q.zone.yMax);
+      ty = clamp(q.y + dir * (msk ? 15 : 11), q.zone.yMin, q.zone.yMax);
       q.throughRun = { x: tx, y: ty, t: 1.8 };
       bubble(p, '⚡ 스루패스!', '#9ff0c4', 1.3);
     } else if (type === 'cross') {
@@ -4990,6 +5162,8 @@
     if (lockKeyOf(p) === 'crea') { bonus += 0.07; }
     if (p.player && p.player.skill === '결정력') { bonus += 0.03; }
     if (p.dribbleX != null) { bonus += 0.02; }
+    /* v54 — 8대 스탯: 드리블(±5%p) */
+    bonus += (DS.subK(p.player, 'drb', 0.24) - 1) * 0.20;
     return clamp(0.20 + spd * 0.34 + tek * 0.26 + bonus, 0.14, 0.80);
   }
   function beatMan(p, def) {
@@ -5052,6 +5226,25 @@
       if (v > bv) { bv = v; best = q; }
     }
     return best;
+  }
+
+  /* v54 — 타겟맨 레이오프: 등을 지고 받은 최전방이 돌아서지 않고 2선·측면 동료에게 떨군다.
+     받은 동료는 곧바로 컷백·중거리·세컨볼로 이어진다(타겟맨의 본 역할). */
+  function layOffTarget(p) {
+    var dir = goalDir(p.side), best = null, bv = -1e9, i, q, d, open, back, v;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q === p || q.side !== p.side || q.off || isGK(q)) { continue; }
+      d = Math.hypot(q.x - p.x, q.y - p.y);
+      if (d < 6 || d > 24) { continue; }
+      back = (q.y - p.y) * dir;                     /* 뒤에 있는 동료 = 음수 */
+      open = nearestOpponent(q, 22).dist;
+      v = open * 1.3 + Math.abs(q.x - p.x) * 0.35 - Math.abs(d - 12) * 0.4 + (back < 4 ? 6 : 0);
+      if (mroleOf(q) === 'false9' || q.pos === 'AM' || q.pos === 'CM') { v += 6; }
+      if (isWingerPos(q)) { v += 4; }
+      if (v > bv) { bv = v; best = q; }
+    }
+    return bv > 8 ? best : null;
   }
 
   function driveForward(p, dist) {
@@ -5275,6 +5468,16 @@
       actionTimer = 0.5;
       return;
     }
+    /* v54 — 컷백 원터치: 박스 안에서 받자마자 때린다 */
+    if (p.oneT && simTime < p.oneT) {
+      p.oneT = 0;
+      var od = Math.abs(p.y - attackGoalY(p.side));
+      if (od < 13.5 && chance(V54.cutShot)) {
+        v54t.cutShot[p.side] += 1;
+        shoot(p, od);
+        return;
+      }
+    }
     /* v49 ④ — 리드 팀의 시간 끌기: 코너 부근에서 무리한 슛·모험 패스 대신 볼을 지키고
        안전한 짧은 패스로 시간을 태운다(태클로 공을 잃을 위험은 그대로 남는다). */
     if (p.wasteT > 0) {
@@ -5342,10 +5545,28 @@
     if (p.side === 'home' && buffOf('atk') > 0) { shootRange += 4; }
     if (invW) { shootRange += 5; }                       /* 하프스페이스에서 바로 때릴 수 있다 */
 
-    var inBox = dist < 11.5;
+    var inBox = dist < V54.boxD;
+    var inSix = dist < V54.sixD;
     var pbD = pbOf(p);
     v48t.diag.dec += 1;
-    if (inBox) { v48t.diag.boxDec += 1; } else if (dist < 18) { v48t.diag.nearDec += 1; }
+    if (inBox) { v48t.diag.boxDec += 1; } else if (dist < 24) { v48t.diag.nearDec += 1; }
+
+    /* v54 — 포처: 박스 안에서 공을 받으면 주우지 않고 원터치로 때린다(골문 앞에서만 사는 공격수) */
+    if (mroleOf(p) === 'poacher' && dist < 13.5 && chance(0.62)) {
+      v54t.poachShot[p.side] += 1;
+      shoot(p, dist);
+      return;
+    }
+    /* v54 — 타겟맨: 골문을 등지고 받았으면 돌아서지 않고 2선에 떨군다(레이오프 → 컷백·세컨볼) */
+    if (mroleOf(p) === 'target' && dist < 24 && progressOf(p.side, p.y) > 0.58 && pressure < 6.2 && chance(V54.targetHold)) {
+      var lay = layOffTarget(p);
+      if (lay && kickPass(p, lay, 'wall')) {
+        v54t.targetLay[p.side] += 1;
+        bubbleUnique(p, '💪 등지고 떨군다!', '#e5c07a', 1.0);
+        actionTimer = 0.12;
+        return;
+      }
+    }
     /* v48 — 중거리 예외 3가지: 롱샷 전술 카드 · 중거리 장인 패시브 · 완전히 열린 오픈 찬스 */
     var longCard = (p.side === 'home' && buffOf('longshot') > 0);
     var longMaster = pbD.longProb > 0;
@@ -5369,10 +5590,12 @@
       /* v48 — 중거리 기본 확률 대폭 하향 (박스 안 1.0 · 11.5~15.5 0.48~0.58 ·
          15.5~22 0.15~0.22 · 22+ 0.06~0.09). 무의미한 중거리 남발을 막는 핵심이다. */
       var pShot;
-      if (inBox) { pShot = 1.0; }
-      else if (dist < 15.5) { pShot = V48.shotNear[0] + clamp((15.5 - dist) / 4.0, 0, 1) * (V48.shotNear[1] - V48.shotNear[0]); }
-      else if (dist < 22) { pShot = V48.shotMid[0] + clamp((22 - dist) / 6.5, 0, 1) * (V48.shotMid[1] - V48.shotMid[0]); }
-      else { pShot = V48.shotFar[0] + clamp((27 - dist) / 5.0, 0, 1) * (V48.shotFar[1] - V48.shotFar[0]); }
+      if (inBox) {
+        /* v54 — 박스 안(골문 18.9 이내): 가까울수록 1.0, 박스 경계에서 0.66 */
+        pShot = 0.66 + clamp((V54.boxD - dist) / 12.5, 0, 1) * 0.34;
+        if (inSix) { pShot = 1.0; }
+      } else if (dist < 26) { pShot = V48.shotMid[0] + clamp((26 - dist) / 7.0, 0, 1) * (V48.shotMid[1] - V48.shotMid[0]); }
+      else { pShot = V48.shotFar[0] + clamp((31 - dist) / 5.0, 0, 1) * (V48.shotFar[1] - V48.shotFar[0]); }
       pShot *= sty.shootBias;
       /* v39 — 전력차가 확실히 드러나게: OVR 1당 1.8% (OVR +20 = +36%, 하한 0.6/상한 1.5) */
       (function () {
@@ -5418,7 +5641,6 @@
       v48t.shotTry[p.side] += 1;
       if (inBox) { v48t.diag.boxShotTry += 1; }
       if (chance(pShot)) {
-        if (inBox) { v21t.boxShots += 1; }
         if (inBox || pressure > 3.5) { v21t.clearShots += 1; }
         if (openChance) { v39t.openShots[p.side] += 1; }
         v39t.act[p.side].shot += 1;
@@ -5492,11 +5714,18 @@
         return;
       }
       var box = bestBoxTarget(p.side);
-      /* v19 ① — 측면 오버래핑 팀의 컷백: 터치라인 끝에서 골문 앞으로 낮게 자른다 */
+      /* v19 ① — 측면 오버래핑 팀의 컷백: 터치라인 끝에서 골문 앞으로 낮게 자른다
+         v54 — 박스 안 슈팅을 늘리는 핵심 입구. 컷백 확률을 올리고(0.18→0.30 · 깊은 측면 0.40→0.62),
+         받는 동료가 박스 안에서 **원터치 슛**으로 마무리하도록 표식을 남긴다. */
       var deepFlank = p.x < 16 || p.x > 84;
-      var cutF = sty.key === 'wingplay' ? 0.62 : (deepFlank ? 0.4 : 0.18);
+      var cutF = sty.key === 'wingplay' ? 0.74 : (deepFlank ? V54.cutKDeep : V54.cutK);
       if (box && chance(cutF)) {
-        if (kickPass(p, box, 'cutback')) { v19t.cutback += 1; v35t.cutback[p.side] += 1; bubble(p, p.x < 50 ? '→ 컷백!' : '← 컷백!', '#ffd98a', 1.2); return; }
+        if (kickPass(p, box, 'cutback')) {
+          v19t.cutback += 1; v35t.cutback[p.side] += 1; v54t.cutback[p.side] += 1;
+          box.oneShot = { until: simTime + 1.6, by: p.name };
+          bubble(p, p.x < 50 ? '→ 컷백!' : '← 컷백!', '#ffd98a', 1.2);
+          return;
+        }
       }
       if (box && dist < 36 + Math.max(0, xBias - 1) * 4 && chance(clamp(0.88 * xBias, 0.22, 0.99))) {
         if (kickPass(p, box, 'cross')) { v35t.cross[p.side] += 1; bubble(p, p.x < 22 ? '→ 크로스!' : '← 크로스!', '#ffd98a', 1.2); return; }
@@ -5536,8 +5765,25 @@
   }
   function shoot(p, dist, fin) {
     var gy = attackGoalY(p.side);
+    /* v54 — 박스 안 슈팅 비중 계측(모든 슛 경로가 이 함수를 지난다). 박스 깊이는 V54.boxD(≈16.5m) */
+    v54t.shot[p.side] += 1;
+    if (dist < V54.boxD) { v54t.boxShot[p.side] += 1; v21t.boxShots += 1; }
+    /* v53까지의 \"박스 안(11.5 이하)\" 기준도 함께 센다 — 버전 간 비교용(6야드~스팟 근접) */
+    if (dist < 11.6) { v54t.boxTight[p.side] += 1; }
+    /* v54 — 공격수 레전드 필살기: ⚡ 캐논 감아차기 */
+    var lsk = null, lk = legendReady(p);
+    if (lk && lk.group === 'FW' && dist < 24 && chance(0.62)) {
+      lsk = lk;
+      legendFire(p, lk, '황금 궤적으로 골문을 감아 찹니다');
+    }
     var longshot = dist > 19 || (p.side === 'home' && buffOf('longshot') > 0);
     var acc = 0.50 + p.player.stats.atk / 520 + ((p.side === 'home' ? formFactor : formFactorAway) - 1) * 0.9;    /* v33 — 팀 전력차가 결정력에 그대로 드러나게 (OVR 1당 0.5%p) */
+    /* v54 — 8대 스탯: 결정력이 실제 마무리에 걸린다(±2%p) */
+    var finK = DS.subK(p.player, 'fin', 0.24);
+    acc += (finK - 1) * 0.16;
+    if (lsk) { acc += V54.legendShotAcc; }
+    /* v54 — Lv.5 마일스톤: 경기 내 활약도 소폭 상승 */
+    if (p.player && p.player.lv5) { acc += 0.008; }
     /* v48 — 인플레이 헤더·발리·아크로바틱은 발 슈팅보다 정확도가 낮다(종류별 보정) */
     if (fin) { acc += (fin.acc || 0); }
     (function () {
@@ -5614,12 +5860,17 @@
        슈팅이 박스 안·15m 앞으로 내려오면 같은 xG로는 골이 폭증한다(실제 시뮬 2.67골).
        박스 안·근거리 슛의 xG를 낮추고, 중거리는 그대로 둔다. */
     if (!fin) {
-      var nearK = dist < 11.5 ? 0.68 : (dist < 16 ? 0.97 : (dist < 22 ? 1.12 : 1.10));
+      /* v54 — 박스 깊이(18.9)에 맞춰 마무리 보정을 다시 나눔: 6야드 0.62 · 스팟 0.70 · 박스 0.88 · 그 밖 1.12/1.10 */
+      var nearK = dist < V54.sixD ? 0.62 : (dist < V54.spotD ? 0.70 : (dist < V54.boxD ? 0.88 : (dist < 22 ? 1.12 : 1.10)));
       xg *= nearK;
     } else { xg *= (fin.xgK || 1); }
     /* v50 — 공이 발밑에 더 오래 남고 슛 기회가 늘어난 만큼, 예전 득점대(1.8~2.3골)를
        지키도록 결정력 계수를 한 번 더 곱한다(골키퍼 선방이 늘어난 것으로 보인다). */
     xg *= V50.finK;
+    /* v54 — 8대 스탯: 결정력 스탯이 xG도 흔든다(×0.97~1.03) */
+    xg *= 1 + (finK - 1) * 0.35;
+    /* v54 — ⚡ 캐논 감아차기: 결정력·xG 폭증 */
+    if (lsk) { xg *= V54.legendShotXg; }
     var isGoal = chance(clamp(xg, 0.01, 0.66));
     var tx = onTarget ? clamp(50 + range(-8, 8) + (fit === 'curl' ? (fs === 'R' ? 4.5 : -4.5) : 0), 38, 62) : (chance(0.5) ? range(28, 42) : range(58, 72));
     var travel = Math.hypot(tx - p.x, gy - p.y);
@@ -5634,7 +5885,7 @@
     ball.shot = {
       by: p, xg: xg, onTarget: onTarget, isGoal: isGoal,
       long: longshot, tx: tx, gy: gy, ox: p.x, oy: p.y,
-      fin: fin ? fin.kind : null
+      fin: fin ? fin.kind : null, legend: lsk ? lsk.key : null
     };
     M.phase = 'shot';
     countShot(p.side, xg);
@@ -5681,6 +5932,16 @@
     if (gk) { gk.diveT = 0.7; gk.diveDir = (s.tx - gk.x) >= 0 ? 1 : -1; }
     if (s.isGoal) {
       lastGoalXg = s.xg;
+      /* v54 — 골키퍼 레전드 필살기: 🧤 신의 선방 (실점 위기를 한 번 지운다) */
+      var gls = gk ? legendReady(gk) : null;
+      if (gls && gls.group === 'GK' && chance(V54.legendSaveK)) {
+        legendFire(gk, gls, '결정적 유효슈팅을 몸을 날려 쳐냅니다');
+        v54t.godSave[gk.side] += 1;
+        save(gk, true);
+        addRating(p, -0.02);
+        if (chance(0.5)) { doCorner(p.side); } else { goalKick(defSide); }
+        return;
+      }
       if (s.fin) { v48t.finishGoal += 1; }
       if (s.fin === 'rebound') { v49t.rebGoal[p.side] += 1; }
       goal(p, p.side);
@@ -6045,6 +6306,9 @@
           ((q.player.set && q.player.set.jump) ? q.player.set.jump * 1.6 : 0) +
           (isFwdGroup(q) ? 8 : 0) + (q === ct.tgt ? 6 : 0);
         if (q.side === 'home' && buffOf('target') > 0 && (q.pos === 'ST' || q.pos === 'CF')) { av += 12 * cardK(side); }
+        /* v54 — 타겟맨 롤: 공중볼 경합에 강하다(등지는 플레이의 정점) */
+        if (mroleOf(q) === 'target') { av += 14; v54t.targetWin[q.side] += 1; }
+        else if (mroleOf(q) === 'poacher') { av -= 6; }
         if (av > aV) { aV = av; atkBest = q; }
       } else {
         dv = near * 1.15 + (q.player.stats.def || 40) * 0.55 + (isDefGroup(q) ? 7 : 0) +
@@ -6758,6 +7022,25 @@
     var dpx = pxDist(defender.x, defender.y, carrier.x, carrier.y);
     var dLim = 2 * SPR_H * TOKEN_R * 1.30;
     if (dpx > dLim) { return; }
+    /* v54 — 수비수 레전드 필살기: 🛡️ 절대 방벽 커트 (우리 진영 1:1 위기에서 확실한 탈취) */
+    var wls = legendReady(defender);
+    if (wls && wls.group === 'DF' && progressOf(carrier.side, ball.y) > 0.70 &&
+        Math.abs(carrier.x - 50) < 30 && chance(V54.legendWallK)) {
+      legendFire(defender, wls, '위기 1:1에서 공을 확실하게 걷어냅니다');
+      stats.tackles += 1;
+      addRating(defender, 0.30);
+      addRating(carrier, -0.10);
+      carrier.stun = 0.5;
+      carrier.dribbleT = 0;
+      setPose(defender, 'tackle', 0.55);
+      fxGrass(defender, 8);
+      fxDust(defender, 5, 1.5);
+      fxSlideMark(defender, 4.0);
+      v25t.tackle += 1;
+      v54t.wall[defender.side] += 1;
+      giveBall(defender);
+      return;
+    }
     if (tele.press[defender.side] !== undefined) {
       /* v14 계측: 같은 수비수가 같은 소유자에게 붙은 '압박 이벤트'만 센다 */
       if (!defender.lastPressT || simTime - defender.lastPressT > 0.7) {
@@ -6783,6 +7066,8 @@
     defSkill *= duelK(defender.side);
     /* v53 — 자리 적성: 수비 자리가 아니면 태클·걷어내기가 약해진다 */
     if (defender.aptPen) { defSkill *= defender.aptPen.def; }
+    /* v54 — 8대 스탯: 수비·태클(×0.88~1.12) */
+    defSkill *= DS.subK(defender.player, 'def', 0.24);
     if (carrier.aptPen && carrier.aptPen.tier >= 3) { defSkill *= 1.08; }   /* 볼 다루는 쪽도 비적성 */
     atkSkill *= duelK(carrier.side);
     var pT = clamp(0.85 * (defSkill / (defSkill + atkSkill)) * dt * 1.9 * near * 0.30, 0, 0.5);
@@ -11682,8 +11967,7 @@
   };
 
   /* v53 — 자리 적성 계측: 팀별 티어 분포·볼 흘림·GK 실책 */
-  M.v53 = function () {
-    var t = v53t, out = { spill: { home: t.spill.home, away: t.spill.away },
+  M.v53 = function () {    var t = v53t, out = { spill: { home: t.spill.home, away: t.spill.away },
       gkMiss: { home: t.gkMiss.home, away: t.gkMiss.away },
       pass: { home: t.pass.home, away: t.pass.away },
       tier: { home: t.tier.home.slice(), away: t.tier.away.slice() }, list: [] }, i, q;
@@ -11696,6 +11980,75 @@
     return out;
   };
   M.aptPen = function (player, slot) { return DS.aptPenalty(player, slot); };
+
+  /* v54 계측 — 박스 안 슈팅 비중 · 컷백 · 롤 특이점 · 레전드 필살기 */
+  M.v54 = function () {
+    var t = v54t, out = {
+      shot: { home: t.shot.home, away: t.shot.away },
+      boxShot: { home: t.boxShot.home, away: t.boxShot.away },
+      boxTight: { home: t.boxTight.home, away: t.boxTight.away },
+      boxTightPct: { home: t.shot.home ? Math.round(t.boxTight.home / t.shot.home * 1000) / 10 : 0,
+                     away: t.shot.away ? Math.round(t.boxTight.away / t.shot.away * 1000) / 10 : 0 },
+      boxPct: { home: t.shot.home ? Math.round(t.boxShot.home / t.shot.home * 1000) / 10 : 0,
+                away: t.shot.away ? Math.round(t.boxShot.away / t.shot.away * 1000) / 10 : 0 },
+      cutback: { home: t.cutback.home, away: t.cutback.away },
+      cutShot: { home: t.cutShot.home, away: t.cutShot.away },
+      cutRecv: { home: t.cutRecv.home, away: t.cutRecv.away },
+      poachRun: { home: t.poachRun.home, away: t.poachRun.away },
+      targetHold: { home: t.targetHold.home, away: t.targetHold.away },
+      targetLay: { home: t.targetLay.home, away: t.targetLay.away },
+      f9Drop: { home: t.f9Drop.home, away: t.f9Drop.away },
+      f9Burst: { home: t.f9Burst.home, away: t.f9Burst.away },
+      maestro: { home: t.maestro.home, away: t.maestro.away },
+      wall: { home: t.wall.home, away: t.wall.away },
+      godSave: { home: t.godSave.home, away: t.godSave.away },
+      legend: { home: t.legend.home, away: t.legend.away },
+      legendLog: t.legendLog.slice(0, 8),
+      roles: { home: Object.keys(t.roleTouch.home), away: Object.keys(t.roleTouch.away) },
+      lineupRoles: (function () {
+        var o = { home: [], away: [] }, i, q, r;
+        for (i = 0; i < players.length; i++) {
+          q = players[i];
+          r = q.player && q.player.role;
+          if (r && o[q.side].indexOf(r) < 0) { o[q.side].push(r); }
+        }
+        return o;
+      })(),
+      legends: (function () {
+        var a = [], i, q, sk;
+        for (i = 0; i < players.length; i++) {
+          q = players[i];
+          sk = legendSkillOf(q);
+          if (sk) { a.push({ side: q.side, name: q.name, pos: q.pos, role: mroleOf(q), skill: sk.key, skillName: sk.name }); }
+        }
+        return a;
+      })(),
+      subs: (function () {
+        var a = [], i, q, s2;
+        for (i = 0; i < players.length && i < 22; i++) {
+          q = players[i]; s2 = DS.subStats(q.player);
+          a.push({ side: q.side, name: q.name, pos: q.pos, role: mroleOf(q), sub: s2 });
+        }
+        return a;
+      })()
+    };
+    return out;
+  };
+  /* 하네스 전용 — 레전드 필살기를 강제로 한 번 터뜨려 컷인·이펙트를 촬영한다 */
+  M.qaLegend = function (side, key) {
+    var i, q, sk;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (side && q.side !== side) { continue; }
+      sk = legendSkillOf(q);
+      if (!sk || (key && sk.key !== key)) { continue; }
+      v54t.legend[q.side] = 0;
+      v54t.legendCool[q.side] = -99;
+      legendFire(q, sk, '테스트 발동');
+      return { name: q.name, side: q.side, skill: sk.name };
+    }
+    return null;
+  };
 
   M.v50 = function () {
     var t = v50t;

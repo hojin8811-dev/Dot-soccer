@@ -383,7 +383,7 @@
       mgrCand: [],
       /* v21 — 이적시장 · 유소년 아카데미 */
       transfer: { round: -1, listings: [], myListings: [], sold: 0, bought: 0 },
-      youth: { intake: [], intakeRound: -1, coachTarget: null, coachPos: null, promoted: 0 },
+      youth: { intake: [], intakeRound: -1, coachTarget: null, coachPos: null, promoted: 0, promoN: 0, promoSeason: 0, gradLog: [] },
       /* v23 — 2군 리그(아카데미 출전) · 시즌 전환 노화 알림 */
       reserve: { ids: [], log: [], last: null, played: 0 },
       /* v24 — 비동기 PvP(유저 대전) 전적 · 최근 대결 기록 */
@@ -556,7 +556,11 @@
         mk0 = d.transfer.listings[i2];
         if (mk0 && mk0.player && !mk0.player.role) { mk0.player.role = DS.pickRoleFor(mk0.player); }
       }
-      if (!d.youth || !d.youth.intake) { d.youth = { intake: [], intakeRound: -1, coachTarget: null, coachPos: null, promoted: 0 }; }
+      if (!d.youth || !d.youth.intake) { d.youth = { intake: [], intakeRound: -1, coachTarget: null, coachPos: null, promoted: 0, promoN: 0, promoSeason: 0, gradLog: [] }; }
+      /* v54 — 유소년 승격 제한·졸업 매각 필드 보장 */
+      if (d.youth && typeof d.youth.promoN !== 'number') { d.youth.promoN = 0; }
+      if (d.youth && typeof d.youth.promoSeason !== 'number') { d.youth.promoSeason = 0; }
+      if (d.youth && !Array.isArray(d.youth.gradLog)) { d.youth.gradLog = []; }
       /* v23 — 2군 · 나이 · 유소년 출신 표식 마이그레이션 */
       if (!d.reserve || !d.reserve.ids) { d.reserve = { ids: [], log: [], last: null, played: 0 }; }
       if (!d.reserve.log) { d.reserve.log = []; }
@@ -2560,25 +2564,38 @@
      U-18 후보를 발굴해 포지션·롤을 지정해 키우고, 1군 승격이나 이적시장 매각으로 연결한다. */
   var YOUTH_SIZE = 3;
   var YOUTH_REROLL = 700;
+  /* v54 — 한 시즌 유소년 1군 승격은 **최대 1명**(MVP 승격식 + 수동 승격 합산).
+     유저 지시: "유소년이 1년에 3명씩 뽑히면 10년이면 30명이라는 얘긴데, 그러면 이적 시장이
+     필요 없어지지 않나?". 유소년은 원석·자금줄, 이적시장은 즉시전력·자리 땜뻵으로 역할을 나눈다. */
+  var YOUTH_PROMO_MAX = 1;
+  var YOUTH_GRAD_AGE = 21;          /* 이 나이를 넘긴 유소년은 시즌 시작에 자동 매각(졸업) */
   var youthSel = { id: null, pos: null };
 
   function ensureYouth() {
-    if (!S.youth) { S.youth = { intake: [], intakeRound: -1, coachTarget: null, coachPos: null, promoted: 0 }; }
+    if (!S.youth) { S.youth = { intake: [], intakeRound: -1, coachTarget: null, coachPos: null, promoted: 0, promoN: 0, promoSeason: 0, gradLog: [] }; }
     var y = S.youth;
     if (!y.intake) { y.intake = []; }
+    if (typeof y.promoN !== 'number') { y.promoN = 0; }
+    if (typeof y.promoSeason !== 'number') { y.promoSeason = 0; }
+    if (!Array.isArray(y.gradLog)) { y.gradLog = []; }
     /* v28 — 유망주는 '한 시즌 3명 고정'.
-       시즌이 바뀔 때(또는 첫 초기화)만 20세 초과 졸업 처리 뒤 3명까지 채우고,
-       같은 시즌 안에서는 매각·승격으로 빈자리가 생겨도 절대 다시 채우지 않는다(무한 매각 파밍 방지). */
+       시즌이 바뀔 때(또는 첫 초기화)만 졸업 처리 뒤 3명까지 채우고,
+       같은 시즌 안에서는 매각·승격으로 빈자리가 생겨도 절대 다시 채우지 않는다(무한 매각 파밍 방지).
+       v54 — 예전에는 20세 초과 유망주를 **보상 없이 삭제**했다. 이제는 OVR에 비례한
+       이적료를 받고 자동 매각(졸업)해 구단 자금이 된다 — 유소년이 자금줄이 되는 고리. */
     if (typeof y.season !== 'number' || y.season !== S.season) {
-      var keep = [], k;
+      var keep = [], grads = [], k;
       for (k = 0; k < y.intake.length; k++) {
-        if ((y.intake[k].age || 16) <= 20) { keep.push(y.intake[k]); }
+        if ((y.intake[k].age || 16) < YOUTH_GRAD_AGE) { keep.push(y.intake[k]); } else { grads.push(y.intake[k]); }
       }
       y.intake = keep;
       y.season = S.season;
+      y.promoN = 0;
+      y.promoSeason = S.season;
       if (S.reserve && S.reserve.ids) {
         S.reserve.ids = S.reserve.ids.filter(function (id) { return keep.some(function (q) { return q.id === id; }); });
       }
+      if (grads.length) { youthGraduate(grads); }
       /* v46 — 새로 채워지는 유망주는 곧바로 U-18 2군 출전 등록(다음 라운드부터 출전).
          남아 있던 유망주(keep)는 손대지 않으므로 유저가 '대기'로 돌린 선택은 유지된다. */
       var freshY = [];
@@ -2614,6 +2631,47 @@
     return null;
   }
   function youthCost(p) { return 420 + (p ? (p.level || 0) * 90 : 0); }
+
+  /* ── v54 — 유소년 승격 제한(시즌 1명) · 졸업 자동 매각 ── */
+  function youthPromoUsed() {
+    var y = ensureYouth();
+    if (y.promoSeason !== S.season) { return 0; }
+    return y.promoN || 0;
+  }
+  function youthPromoLeft() { return Math.max(0, YOUTH_PROMO_MAX - youthPromoUsed()); }
+  function youthPromoMark() {
+    var y = ensureYouth();
+    if (y.promoSeason !== S.season) { y.promoSeason = S.season; y.promoN = 0; }
+    y.promoN = (y.promoN || 0) + 1;
+  }
+  /* 졸업 이적료 — 2군에서 자란 OVR에 비례(잠재가 많이 남은 선수는 더 비싸다). */
+  function youthGraduateFee(p) {
+    var ovr = DS.ratingOf(p) || 55, pot = p.pot || ovr;
+    var f = (ovr - 40) * (ovr - 40) * 4.2 + Math.max(0, pot - ovr) * 70 + (p.goals || 0) * 60;
+    return Math.max(600, Math.round(f / 100) * 100);
+  }
+  function youthGraduate(list) {
+    var y = ensureYouth(), i, p, fee, total = 0, names = [];
+    if (!S.log) { S.log = []; }
+    for (i = 0; i < list.length; i++) {
+      p = list[i];
+      if (!p) { continue; }
+      fee = youthGraduateFee(p);
+      total += fee;
+      names.push(p.name + '(' + DS.ratingOf(p) + ')');
+      y.gradLog.unshift({ s: S.season, name: p.name, pos: p.pos, ovr: DS.ratingOf(p), pot: p.pot || 0, fee: fee });
+    }
+    if (y.gradLog.length > 12) { y.gradLog.length = 12; }
+    if (!total) { return 0; }
+    S.money += total;
+    if (S.transfer) { S.transfer.sold = (S.transfer.sold || 0) + list.length; }
+    y.gradSeason = S.season;
+    S.log.push('S' + S.season + ' 유소년 졸업 자동 매각 ' + list.length + '명 · ' + fmt(total) + ' (' + names.join(', ') + ')');
+    /* 시즌 시작 팝업은 다음 렌더에서 한 번만 — 토스트만으로 놓치기 쉬워서 */
+    S.gradNotice = { season: S.season, n: list.length, fee: total, names: names.slice(0, 3) };
+    toast('🎓 유소년 ' + list.length + '명 졸업 · 자동 매각 ' + fmt(total) + ' — 구단 자금으로 전환');
+    return total;
+  }
 
   function doYouthReroll() {
     /* v28 — 시즌당 3명 고정을 지키기 위해 '남아 있는 유망주 수'만큼만 새로 뽑는다.
@@ -2656,6 +2714,8 @@
     if (p.exp >= DS.expToNext(p.level || 0) && !DS.atPotCap(p)) {
       p.exp -= DS.expToNext(p.level || 0);
       p.level = (p.level || 0) + 1;
+      /* v54 — 레벨업 보상(특화 세부 스탯 · 마일스톤) */
+      if (DS.levelBonusApply) { DS.levelBonusApply(p, p.level); }
     }
     if (p.pos !== pos && (p.apt[pos] || 0) >= 7 && chance(0.6)) {
       p.pos = pos;
@@ -2670,6 +2730,11 @@
   function doYouthPromote(id) {
     var y = ensureYouth(), p = youthById(id || youthSel.id);
     if (!p) { return; }
+    /* v54 — 한 시즌 1명 제한 (MVP 승격식 포함) */
+    if (youthPromoLeft() <= 0) {
+      toast('이번 시즌 유소년 1군 승격 1명을 이미 썼습니다. 다음 시즌에 다시 승격할 수 있어요. (남은 승격 0/' + YOUTH_PROMO_MAX + ')');
+      return;
+    }
     /* v44 — 정원 18/18 이면 바로 방출 대상을 고르는 화면으로 (승격까지 한 번에) */
     if (squadFull()) { openSquadFullSheet({ kind: 'youth', id: p.id }); return; }
     p.youth = false;
@@ -2684,10 +2749,11 @@
       S.reserve.ids = S.reserve.ids.filter(function (q) { return q !== p.id; });
     }
     y.promoted = (y.promoted || 0) + 1;
+    youthPromoMark();
     S.bench = autoBench(S.squad, S.lineup);
     save();
     renderAll();
-    toast(p.name + ' 1군 승격! (Lv.' + (p.level || 0) + ' · OVR ' + DS.ratingOf(p) + ')');
+    toast(p.name + ' 1군 승격! (Lv.' + (p.level || 0) + ' · OVR ' + DS.ratingOf(p) + ') · 이번 시즌 승격 ' + youthPromoUsed() + '/' + YOUTH_PROMO_MAX);
   }
 
   function doYouthSell(id) {
@@ -2920,11 +2986,21 @@
     }
     var cost = sel ? youthCost(sel) : 0;
     var inRes = sel ? (ensureReserve().ids.indexOf(sel.id) >= 0) : false;
+    var pLeft = youthPromoLeft(), pUsed = youthPromoUsed();
+    var gradRows = '', gl = y.gradLog || [], gi;
+    for (gi = 0; gi < gl.length && gi < 3; gi++) {
+      gradRows += '<div class="yth-grad-row"><b>' + esc(gl[gi].name) + '</b>' +
+        '<span>' + gl[gi].pos + ' · OVR ' + gl[gi].ovr + ' · 잠재 ' + gl[gi].pot + '</span>' +
+        '<em>' + fmt(gl[gi].fee) + '</em></div>';
+    }
+    var gradBox = '<div class="yth-grad"><div class="yth-grad-h">🎓 졸업 자동 매각 <span>' +
+      '21세가 되면 2군에서 자란 OVR에 비례한 이적료로 자동 매각 — 구단 자금이 됩니다</span></div>' +
+      (gradRows || '<div class="tiny muted">아직 졸업한 유망주가 없습니다.</div>') + '</div>';
 
     return '<div class="card">' +
-      '<div class="card-head"><b>유소년 아카데미</b><span class="meta">U-18 · ' + y.intake.length + '명 · 시즌 ' + S.season + '</span></div>' +
+      '<div class="card-head"><b>유소년 아카데미</b><span class="meta">U-18 · ' + y.intake.length + '명 · 시즌 ' + S.season + ' · 승격 ' + pUsed + '/' + YOUTH_PROMO_MAX + '</span></div>' +
       '<div class="youth-grid">' + cards + '</div>' +
-      '<div class="tiny muted" style="margin-top:3px">한 시즌 3명 고정 · 매각·승격한 자리는 다음 시즌 시작에 ' + YOUTH_SIZE + '명까지 보충됩니다.' +
+      '<div class="tiny muted" style="margin-top:3px">한 시즌 3명 고정 · <b>은 등급 이상</b>만 입단 · 매각·승격한 자리는 다음 시즌 시작에 ' + YOUTH_SIZE + '명까지 보충됩니다.' +
       (y.intake.length < YOUTH_SIZE ? ' (지금 ' + y.intake.length + '명 — 다음 시즌에 ' + (YOUTH_SIZE - y.intake.length) + '명 충원 예정)' : '') + '</div>' +
       '<div class="youth-coach"><span class="tiny muted" style="flex:0 0 auto">포지션 목표</span><div class="pcwrap">' + posChips + '</div></div>' +
       aptLine +
@@ -2932,10 +3008,11 @@
       '<button class="btn primary sm" data-act="youthcoach" ' + (!sel || S.money < cost ? 'disabled' : '') + '>코칭 · ' + fmt(cost) + '</button>' +
       '<button class="btn ' + (inRes ? 'primary' : 'dark') + ' sm" data-act="youthreserve" data-id="' + (sel ? sel.id : '') + '" ' + (!sel ? 'disabled' : '') + '>' +
       (inRes ? '2군 출전중' : '2군 출전') + '</button>' +
-      '<button class="btn dark sm" data-act="youthpromote" ' + (!sel ? 'disabled' : '') + '>1군 승격</button>' +
+      '<button class="btn dark sm" data-act="youthpromote" ' + (!sel || pLeft <= 0 ? 'disabled' : '') + '>' +
+      (pLeft > 0 ? '1군 승격 (' + pLeft + '명 남음)' : '승격 마감 ' + pUsed + '/' + YOUTH_PROMO_MAX) + '</button>' +
       '<button class="btn ghost sm" data-act="youthsell" ' + (!sel ? 'disabled' : '') + '>이적시장 매각</button>' +
       '<button class="btn ghost sm" data-act="youthreroll" ' + (S.money < YOUTH_REROLL || !y.intake.length ? 'disabled' : '') + '>새 후보 · ' + fmt(YOUTH_REROLL) + '</button>' +
-      '</div></div>';
+      '</div>' + gradBox + '</div>';
   }
 
   /* 시즌 전환 때 나이를 먹으며 피지컬이 빠진 선수 — 클럽 화면에 간단히 알린다 */
@@ -3193,6 +3270,7 @@
         (p.pass && p.pass[0] ? '<span class="chip lime">' + DS.passiveOf(p.pass[0].k).name + '</span>' : '') +
         '<span class="from">' + esc(L.fromName) + '</span></div>' +
         (L.special ? '<div class="sp-badge">★ 명성 특급 · ' + Math.round((L.discount || 0) * 100) + '% 할인 <s>' + fmt(L.baseFee || L.fee) + '</s></div>' : '') +
+        subStatLine(p) +
         '<div class="fee"><b>' + fmt(L.fee) + '</b><span>주급 ' + fmt(L.wage) + '</span></div>' +
         '<div class="row mkt-btns">' +
         '<button class="btn primary sm" data-act="sign" data-id="' + L.id + '" ' + (S.money < L.fee ? 'disabled' : '') + '>영입</button>' +
@@ -3603,6 +3681,43 @@
         ? '상한에 닿았습니다 — 경기 EXP로는 능력치가 더 오르지 않고, 롤 진화·훈련 콤보 특기만 남습니다'
         : '잠재력까지 ' + g.gap + ' 남았습니다 — 출전·특훈으로 채우세요') + '</div></div>';
   }
+  /* v54 — 8대 세부 스탯 (2열 × 4형) — 844×390 에서 스크롤 없이 읽히도록 압축 */
+  /* v54 — 이적시장 매물 카드용 8대 스탯 한 줄(2줄 감김) */
+  function subStatLine(p) {
+    var s = DS.subStats(p), i, list = DS.SUBSTATS || [], out = '';
+    for (i = 0; i < list.length; i++) {
+      out += '<span title="' + list[i].name + '">' + list[i].short + '<b>' + ((s && s[list[i].key]) || 0) + '</b></span>';
+    }
+    return '<div class="msub">' + out + '</div>';
+  }
+  function subStatHTML(p) {    var s = DS.subStats(p), i, key, row, cols = [[], []];
+    var list = DS.SUBSTATS || [];
+    for (i = 0; i < list.length; i++) {
+      key = list[i].key;
+      var v = s ? (s[key] || 0) : 0;
+      row = '<div class="sub8-row"><span class="sub8-lb" title="' + list[i].name + '">' + list[i].short + '</span>' +
+        '<span class="sub8-bar"><i style="width:' + clamp(v, 0, 99) + '%;background:' + list[i].color + '"></i></span>' +
+        '<span class="sub8-num">' + v + '</span></div>';
+      cols[i < 4 ? 0 : 1].push(row);
+    }
+    return '<div class="sub8"><div class="sub8-col">' + cols[0].join('') + '</div>' +
+      '<div class="sub8-col">' + cols[1].join('') + '</div></div>' +
+      '<div class="tiny muted" style="margin-top:2px">속 스피드 · 체 체력·몸싸움 · 결 결정력 · 패 패스·시야 · 드 드리블 · 크 크로스 · 수 수비·태클 · GK 선방' +
+      (function () {
+        var b = p.subB || {}, tot = 0, best = null;
+        for (var bk in b) { if (b.hasOwnProperty(bk)) { tot += b[bk]; if (!best || b[bk] > b[best]) { best = bk; } } }
+        return tot ? ' · <b>레벨 보너스 +' + tot + '</b> (' + DS.subStatOf(best).name + ' +' + b[best] + ')' : '';
+      })() + '</div>';
+  }
+  /* v54 — 레전드 전용 필살기 배지 (선수 상세) */
+  function legendSkillHTML(p) {
+    var sk = DS.legendSkillOf(p);
+    if (!sk) { return ''; }
+    return '<div class="lg-skill" style="--lc:' + sk.color + '">' +
+      '<span class="lgs-icon">' + sk.icon + '</span>' +
+      '<span class="lgs-tx"><b>' + sk.name + '</b><em>' + sk.desc + ' · ' + sk.fx + '</em></span>' +
+      '<span class="lgs-badge">LEGEND</span></div>';
+  }
   function stat3HTML(p) {
     var s = p.stats || DS.statSheet(p);
     function row(lb, v, c) {
@@ -3625,7 +3740,12 @@
     /* v53 — 등급별 완숙 목표(동 26~27 · 은 25~26 · 금 24~25 · 레전드 22~23)와 지금 단계 */
     var ms = DS.matureState(p), mt = DS.matureOf(p);
     return '<div class="growth">' +
-      '<div class="gr-row"><span>레벨</span><b>Lv.' + (p.level || 0) + '</b><em>' + st.name + ' ×' + st.expMult + '</em></div>' +
+      '<div class="gr-row"><span>레벨</span><b>Lv.' + (p.level || 0) + '</b><em>' + st.name + ' ×' + st.expMult +
+      ((p.mile && p.mile.length) ? ' · 마일스톤 ' + p.mile.join('/') : '') + '</em></div>' +
+      '<div class="gr-row lv-reward"><span>다음 레벨</span><b>' + DS.nextLevelReward(p) + '</b>' +
+      '<em>Lv.3 ' + (((p.mile || []).indexOf(3) >= 0) ? '✓' : '·') + ' Lv.5 ' +
+      (((p.mile || []).indexOf(5) >= 0) ? '✓' : '·') + ' Lv.8 ' + (((p.mile || []).indexOf(8) >= 0) ? '✓' : '·') + '</em></div>' +
+      '<div class="gr-bar"><i style="width:' + pct + '%"></i></div>'
       '<div class="gr-row"><span>완숙 목표</span><b>' + DS.matureText(p) + '</b><em>' + ms.name + (ms.desc ? ' · ' + ms.desc : '') + '</em></div>' +
       '<div class="gr-bar mar"><i style="width:' + clamp(ms.pct, 0, 100) + '%"></i></div>' +
       '<div class="gr-row"><span>경기 EXP</span><b>' + exp + ' / ' + need + '</b><em>누적 ' + (p.expTotal || 0) + '</em></div>' +
@@ -3782,6 +3902,7 @@
       footChip(p) +
       '<span class="chip" style="background:' + L.color + '26;color:' + L.color + '">성향 ' + L.name + '</span>' +
       (role ? '<span class="chip lime">' + role.name + '</span>' : '') +
+      (function () { var ls = DS.legendSkillOf(p); return ls ? '<span class="chip legend">' + ls.icon + ' ' + ls.name + '</span>' : ''; })() +
       (function () {
         var st = DS.ageStage(p.age);
         return '<span class="age-badge" style="color:' + st.color + ';border-color:' + st.color + '66">' + st.name + ' ×' + st.expMult + '</span>' +
@@ -3799,8 +3920,10 @@
 
       (opts.cmp || opts.market ? compareCardHTML(p) : '') +
 
-      '<div class="band">STATS<span>세부 능력치 3종</span></div>' +
+      '<div class="band">STATS<span>세부 능력치 8종</span></div>' +
       stat3HTML(p) +
+      subStatHTML(p) +
+      legendSkillHTML(p) +
       aptMap(p) +
       aptSlotNote(p) +
       (inSquad ? posChangeHTML(p) : '') +
@@ -4162,7 +4285,8 @@
         '<span class="ex-bar"><i style="width:' + pct + '%"></i></span>' +
         '<span class="ex-v">+' + e.exp + '</span>' +
         (e.levels ? '<span class="ex-up">LV.' + e.level + ' ▲' + e.levels + '</span>' : '<span class="ex-lv">Lv.' + e.level + '</span>') +
-        '</div>';
+        '</div>' +
+        (e.reward ? '<div class="ex-rew">🎁 ' + esc(e.reward) + '</div>' : '');
     }
     return '<div class="band">EXP · LEVEL UP</div><div class="card tight" style="margin:0 0 8px">' + rows +
       '<div class="tiny muted" style="margin-top:4px">출전·평점·득점·도움으로 EXP가 쌓이고, 가득 차면 자동으로 레벨업합니다.</div></div>';
@@ -4797,6 +4921,8 @@
         p.t = clamp(Math.round(p.t * k), 1, 10);
         p.p = clamp(Math.round(p.p * k), 1, 10);
         p.stats = DS.statSheet(p);
+        /* v54 — 상대 AI도 현대 롤을 갖고 나온다(포처·타겟맨·폴스나인 등 11종의 움직임이 경기에 보임) */
+        p.role = DS.pickRoleFor(p);
         out.push(p);
       }
       avg = squadRawAvg(out);
@@ -4804,6 +4930,23 @@
       if (err < bestErr) { bestErr = err; best = out; }
       if (err <= 0.6) { break; }
       sc = clamp(sc * want / Math.max(1, avg), 0.25, 3.2);
+    }
+    /* v54 — 강팀(전력 78 이상: 대륙·타워 상위·S매치 최강)은 레전드 1명을 보유한다.
+       그래야 후반 콘텐츠에서 상대의 레전드 필살기를 실제로 보게 된다. */
+    if (best && want >= 78) {
+      (function () {
+        var i2, q2, idx = -1;
+        for (i2 = 0; i2 < best.length; i2++) {
+          q2 = best[i2];
+          if (q2.pos === 'ST' || q2.pos === 'CF' || q2.pos === 'AM' || q2.pos === 'CB') { idx = i2; break; }
+        }
+        if (idx < 0) { idx = best.length - 1; }
+        q2 = best[idx];
+        q2.rarity = 'legend';
+        DS.fitPot(q2, DS.ratingOf(q2) + 6);
+        q2.role = DS.pickRoleFor(q2) || q2.role;
+        q2.stats = DS.statSheet(q2);
+      })();
     }
     DS.assignUniquePics(best);
     return best;
@@ -5248,7 +5391,7 @@
   /* ─────────────────────────  v21 — 경기 EXP · 자동 레벨업 (v23에서 data.js로 이동)  ───────────────────────── */
   function awardMatchExp(res, kind) {
     var mult = kind === 'league' ? 1 : (kind === 'challenge' ? 1.3 : (kind === 'cup' ? 1.2 : (kind === 'pvp' ? 0.8 : 0.9)));
-    var goalsBy = {}, assistsBy = {}, i, out = [];
+    var goalsBy = {}, assistsBy = {}, i, out = [], lvRewards = [];
     var gs = (res && res.goals) || [];
     for (i = 0; i < gs.length; i++) {
       var g = gs[i];
@@ -5267,6 +5410,10 @@
       });
       var exp = calc.exp;
       var ups = DS.addExp(p, exp, mgr(), 'first');
+      /* v54 — 레벨업 보상 결과를 결과서에 한 줄로 남긴다 */
+      if (ups && p.lastReward && p.lastReward.length) {
+        lvRewards.push(p.name + ' Lv.' + (p.level || 0) + ' — ' + p.lastReward.join(' · '));
+      }
       /* v53 — 완숙 곡선: 경기마다 잠재력에 다가간다(등급별 완숙 목표 나이) */
       DS.devTick(p, { play: 1 });
       p.apps = (p.apps || 0) + 1;
@@ -5288,10 +5435,15 @@
         rating: rr.rating,
         youth: calc.youth, youthMult: calc.youthMult,
         stage: calc.stage, stageName: calc.stageName, stageMult: calc.stageMult,
-        mult: calc.mult
+        mult: calc.mult,
+        reward: (ups && p.lastReward && p.lastReward.length) ? p.lastReward.join(' · ') : ''
       });
     }
     out.sort(function (a, b) { return (b.levels - a.levels) || (b.exp - a.exp); });
+    if (lvRewards.length) {
+      toast('🎁 레벨업 보상 — ' + lvRewards.slice(0, 2).join(' / ') +
+        (lvRewards.length > 2 ? ' 외 ' + (lvRewards.length - 2) + '명' : ''));
+    }
     if (S.expLog) {
       S.expLog.unshift({ season: S.season, round: S.round, rows: out.slice(0, 16).map(function (x) { return { name: x.name, exp: x.exp, levels: x.levels }; }) });
       if (S.expLog.length > 12) { S.expLog.pop(); }
@@ -6477,6 +6629,8 @@
     }
     if (p.pass.length > 2) { p.pass = p.pass.slice(0, 2); }
     while (p.pass.length < 2) { p.pass.push(null); }
+    /* v54 — 레벨업 보상(특화 세부 스탯·마일스톤)을 옛 세이브에 한 번만 돌려준다 */
+    if (DS.ensureLevelBonus) { DS.ensureLevelBonus(p); }
     return p;
   }
 

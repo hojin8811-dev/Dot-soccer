@@ -146,15 +146,28 @@
      v51 — keep(현재 포지션)이 그 쌍에 있으면 건너뛴다. 5,000원을 내고 바꾼 포지션 적성 9를
      세이브 재로드 때 주발 규칙이 2로 되돌려 버리던 문제를 막는다. */
   var SIDE_PAIRS = [['LB', 'RB'], ['LWB', 'RWB'], ['LWF', 'RWF']];
-  function enforceFootOrder(apt, foot, keep) {
-    if (!apt) { return apt; }
-    var i, a, b, va, vb;
+  /* v54 — 외발(왼발/오른발)은 반대쪽 측면이 주 발 쪽보다 **항상 2점 이상 낮다**.
+     유저 지시: "왼쪽, 오른쪽 두 개 다 막 9점 이렇게 나오는 애들이 있는데, 왼발이면 왼쪽에 9점,
+     오른쪽에 7점 뭐 이런 식으로". 양발만 좌우 9~10이 함께 나올 수 있다.
+     · keep(5,000원으로 바꾼 포지션)이 그 쌍에 있으면 손대지 않는다 — 구매한 적성을 지킨다.
+     · own(주 포지션)이 반대쪽(주 발이 아닌 쪽)이면 그 자리를 7 밑으로 떨어뜨리지 않는다.
+       대신 주 발 쪽을 올려(최대 9) 차이를 만든다 — 왼발 오른쪽 윙어 = 왼쪽 9 · 오른쪽 7. */
+  function enforceFootOrder(apt, foot, keep, own) {
+    if (!apt || foot === '양발') { return apt; }
+    var i, a, b, va, vb, main, wrong, tgt;
     for (i = 0; i < SIDE_PAIRS.length; i++) {
       a = SIDE_PAIRS[i][0]; b = SIDE_PAIRS[i][1];
       if (keep && (a === keep || b === keep)) { continue; }
-      va = apt[a] || 1; vb = apt[b] || 1;
-      if (foot === '왼발' && va < vb) { apt[b] = va; }
-      else if (foot === '오른발' && vb < va) { apt[a] = vb; }
+      main = foot === '왼발' ? a : b;
+      wrong = foot === '왼발' ? b : a;
+      va = apt[main] || 1; vb = apt[wrong] || 1;
+      if (vb <= va - 2) { continue; }
+      tgt = va - 2;
+      if (own === wrong && tgt < 7) {
+        apt[main] = clamp(Math.min(9, Math.max(va, 9)), 1, 9);
+        tgt = Math.min(apt[main] - 2, 7);
+      }
+      apt[wrong] = clamp(tgt, 1, 9);
     }
     return apt;
   }
@@ -1628,12 +1641,12 @@
       else { base = irange(1, 3); }
       apt[code] = clamp(Math.min(8, base + footAdjust(foot, code)), 1, 8);
     }
-    enforceFootOrder(apt, foot);
+    enforceFootOrder(apt, foot, null, pos);
     return apt;
   }
-  /* 옛 세이브의 적성표를 v53 기준으로 다시 잡는다(한 번만). 5,000원으로 바꾼 포지션은 9 유지. */
+  /* 옛 세이브의 적성표를 v54 기준으로 다시 잡는다(한 번만). 5,000원으로 바꾼 포지션은 9 유지. */
   DS.ensureAptitude = function (p) {
-    if (!p || p.aptV === 53) { return p; }
+    if (!p || p.aptV === 54) { return p; }
     var foot = DS.ensureFoot(p);
     var log = Array.isArray(p.posLog) ? p.posLog : [];
     p.apt = makeAptitude(p.pos, foot);
@@ -1646,7 +1659,7 @@
       }
       DS.enforceFootOrder(p.apt, foot, p.pos);
     }
-    p.aptV = 53;
+    p.aptV = 54;
     p.playType = playTypeFor(p);
     return p;
   };
@@ -2060,6 +2073,11 @@
      초반 격차가 62 vs 66 수준으로 좁아져 첫 시즌 이탈이 줄어든다.
      ▸ 기존 세이브는 makeInitialSquad 를 타지 않으므로 진행 중인 구단에는 영향이 없다. */
   var INITIAL_EUN = { 1: [5, 5, 6], 7: [5, 6, 5], 9: [6, 6, 5] };
+  /* v54 — 초기 1군 베테랑은 이미 현대 롤을 갖고 있다. 11종 롤이 첫 경기부터 실제 움직임으로
+     보이도록 포지션별로 하나씩 나쉬 준다(롤은 OVR·능력치에 영향이 없다 — 연출·움직임만).
+     벤치·유소년은 롤이 없고, Lv.3에 자동 각성(v54 레벨업 보상)으로 열린다. */
+  var INITIAL_ROLE_MAP = ['sweeper', 'bpd', null, 'wingback', 'ifb', 'regista', 'b2b', 'false9',
+    'inverted', 'poacher', 'inverted', null, null, null, null, 'mezzala', null, 'target'];
   function makeInitialSquad() {
     var squad = [], i, st, p;
     for (i = 0; i < INITIAL_ROLES.length; i++) {
@@ -2095,8 +2113,11 @@
       for (ak in p.apt) {
         if (p.apt.hasOwnProperty(ak) && ak === p.pos) { p.apt[ak] = clamp(p.apt[ak] - 1, 7, 9); }
       }
+      /* v54 — 주발 쪽/반대쪽 차이(2점 이상)를 마지막에 다시 맞춘다 */
+      DS.enforceFootOrder(p.apt, p.foot, null, p.pos);
       p.stats = statSheet(p);
-      p.role = null;
+      p.role = INITIAL_ROLE_MAP[i] || null;
+      if (!p.role) { p.role = null; }
       squad.push(p);
     }
     DS.assignUniquePics(squad);
@@ -2161,6 +2182,96 @@
   };
   DS.starsOf = starsOf;
   DS.statSheet = statSheet;
+
+  /* ═════════════ v54 — 8대 세부 스탯 ═════════════
+     기존 기본기 3종(s·t·p)과 3종 요약(스피드·공격·수비) 사이를 채우는 8개 세부 능력치.
+     · **저장하지 않고 계산한다** — s·t·p·포지션·tough·stamina·set.ck 에서 결정적으로 나오므로
+       옛 세이브도 그대로 같은 값이 나오고(마이그레이션 불필요), 성장·훈련·포지션 변경이
+       자동으로 반영된다. 화면·경기 엔진이 같은 함수를 읽는다.
+     · 값은 20~99. 경기 엔진은 DS.subK()(0.86~1.14)로만 곱해서, 스탯 하나가 밸런스를
+       뒤집지 않게 한다. */
+  var SUBSTATS = [
+    { key: 'spd', name: '스피드',     short: '속', color: '#4aa8e0', desc: '달리는 속도·뒷공간 침투' },
+    { key: 'phy', name: '체력·몸싸움', short: '체', color: '#d08a1e', desc: '공중볼·등지기·후반 체력' },
+    { key: 'fin', name: '결정력',     short: '결', color: '#e2553f', desc: '슛 정확도·골문 앞 마무리' },
+    { key: 'pas', name: '패스·시야',  short: '패', color: '#3f7fb8', desc: '패스 정확도·스루패스 시야' },
+    { key: 'drb', name: '드리블',     short: '드', color: '#8a5cd6', desc: '1:1 탈압박·개인기 돌파' },
+    { key: 'cro', name: '크로스',     short: '크', color: '#2f8f62', desc: '측면 크로스·컷백 정확도' },
+    { key: 'def', name: '수비·태클',  short: '수', color: '#5b7a3a', desc: '태클·걷어내기·자리 선정' },
+    { key: 'gk',  name: 'GK 선방',    short: 'GK', color: '#c1911b', desc: '골키퍼 선방·공중볼 처리' }
+  ];
+  DS.SUBSTATS = SUBSTATS;
+  DS.subStatOf = function (key) {
+    var i;
+    for (i = 0; i < SUBSTATS.length; i++) { if (SUBSTATS[i].key === key) { return SUBSTATS[i]; } }
+    return SUBSTATS[0];
+  };
+  function subStats(p) {
+    if (!p) { return null; }
+    var s = effStat(p, 's'), t = effStat(p, 't'), pw = effStat(p, 'p');
+    var pos = POS[p.pos] ? p.pos : 'CM';
+    var w = POS[pos].w;
+    var tg = typeof p.tough === 'number' ? p.tough : 5;
+    var st = typeof p.stamina === 'number' ? p.stamina : 5;
+    var ck = (p.set && typeof p.set.ck === 'number') ? p.set.ck : 5;
+    var base = p.stats || statSheet(p);
+    var key = [s, t, pw, pos, tg, st, ck, JSON.stringify(p.subB || 0)].join('|');
+    if (p._subKey === key && p._sub) { return p._sub; }
+    var o = {
+      spd: clamp(Math.round(30 + s * 6.4 + t * 0.8), 20, 99),
+      phy: clamp(Math.round(30 + pw * 4.6 + s * 1.1 + (tg - 5) * 1.4 + (st - 5) * 1.2), 20, 99),
+      fin: clamp(Math.round(26 + t * 5.2 + (w.t || 0) * 12 + (w.s || 0) * 4), 20, 99),
+      pas: clamp(Math.round(28 + t * 2.6 + pw * 4.4 + (w.t || 0) * 6), 20, 99),
+      drb: clamp(Math.round(30 + t * 5.0 + s * 1.9), 20, 99),
+      cro: clamp(Math.round(26 + t * 3.0 + s * 2.6 + ck * 1.0), 20, 99),
+      def: clamp(Math.round((base.def || 40) * 0.72 + pw * 2.2 + s * 0.6), 20, 99),
+      gk:  (pos === 'GK')
+        ? clamp(Math.round(30 + pw * 4.2 + t * 2.4 + s * 0.6), 20, 99)
+        : clamp(Math.round(10 + pw * 1.6 + t * 0.7), 8, 40)
+    };
+    /* v54 — 레벨업·마일스톤으로 쌓인 특화 보너스(p.subB)를 더한다 */
+    if (p.subB) {
+      for (var bk in p.subB) {
+        if (p.subB.hasOwnProperty(bk) && typeof o[bk] === 'number') {
+          o[bk] = clamp(o[bk] + p.subB[bk], 1, 99);
+        }
+      }
+    }
+    p._subKey = key;
+    p._sub = o;
+    return o;
+  }
+  DS.subStats = subStats;
+  DS.subVal = function (p, key) { var o = subStats(p); return o ? (o[key] || 0) : 0; };
+  /* 세부 스탯 → 경기 계수 (0.86~1.14). 50이 기준선. */
+  DS.subK = function (p, key, span) {
+    var v = DS.subVal(p, key);
+    var k = (typeof span === 'number' ? span : 0.28);
+    return clamp(1 + (v - 55) / 100 * k, 1 - k * 0.5, 1 + k * 0.5);
+  };
+
+  /* ═════════════ v54 — 레전드 전용 필살기 4종 ═════════════
+     rarity === 'legend' 선수만 쓴다. 포지션별로 하나씩, 경기당 팀 1~2회 핵심 순간에 발동.
+     경기 엔진(js/match.js)이 이 표를 읽어 컷인 배너·피치 이펙트·해설을 함께 낸다. */
+  var LEGEND_SKILLS = {
+    FW: { key: 'cannon', group: 'FW', pos: ['ST', 'CF', 'LWF', 'RWF'], name: '캐논 감아차기', icon: '⚡', color: '#ffc93c',
+      desc: '황금 궤적 — 결정력이 폭발한다', fx: '결정력 +14%p · xG ×1.35' },
+    MF: { key: 'maestro', group: 'MF', pos: ['AM', 'CM', 'DM'], name: '마에스트로 킬패스', icon: '🎯', color: '#9ff0c4',
+      desc: '수비 라인을 가르는 원샷 스루패스', fx: '스루패스 성공 + 1:1 찬스 창출' },
+    DF: { key: 'wall', group: 'DF', pos: ['CB', 'LB', 'RB', 'LWB', 'RWB'], name: '절대 방벽 커트', icon: '🛡️', color: '#8fd0ff',
+      desc: '위기 1:1에서 확실한 볼 탈취', fx: '위기 태클 성공 확정' },
+    GK: { key: 'god', group: 'GK', pos: ['GK'], name: '신의 선방', icon: '🧤', color: '#ffd98a',
+      desc: '결정적 유효슈팅을 쳐낸다', fx: '실점 위기 1회 슈퍼 세이브' }
+  };
+  DS.LEGEND_SKILLS = LEGEND_SKILLS;
+  DS.legendSkillOf = function (p, pos) {
+    if (!p || p.rarity !== 'legend') { return null; }
+    var q = pos || p.pos;
+    if (q === 'GK') { return LEGEND_SKILLS.GK; }
+    if (q === 'ST' || q === 'CF' || q === 'LWF' || q === 'RWF') { return LEGEND_SKILLS.FW; }
+    if (q === 'AM' || q === 'CM' || q === 'DM') { return LEGEND_SKILLS.MF; }
+    return LEGEND_SKILLS.DF;
+  };
   DS.storyFor = storyFor;
   DS.pickRarity = pickRarity;
   DS.randName = randName;
@@ -2316,6 +2427,98 @@
     return keys[keys.length - 1];
   }
 
+  /* ═════════════ v54 — 레벨업 보상 (유저 선택 1번) ═════════════
+     v53에서 성장의 중심이 경기당 완숙 곡선(devTick)으로 옮겨 가면서 레벨업(growOnLevel)이
+     0.02~0.03 잔량 수준으로 약해졌다. "그래도 레벨업에 확실한 보상이 있어야 한다"는 지시에 맞춰
+     레벨업을 **특화 세부 스탯 +1~2 · 마일스톤(Lv.3/5/8) 해금**으로 되돌린다.
+     · OVR·잠재 상한(potOf)은 건드리지 않는다 — 잠재는 완숙 곡선이 담당하고, 레벨업은
+       8대 세부 스탯(서브스탯)과 부가 효과로만 보상한다(밸런스 안전).
+     · p.subB 에 세부 스탯 보너스를 누적한다. 옛 세이브는 ensureLevelBonus 로 한 번에 맞춘다. */
+  var KEYSUB_BY_ROLE = {
+    poacher: 'fin', target: 'phy', false9: 'pas', inverted: 'fin', b2b: 'phy',
+    regista: 'pas', mezzala: 'drb', bpd: 'pas', ifb: 'def', wingback: 'cro', sweeper: 'gk'
+  };
+  var KEYSUB_BY_POS = {
+    GK: 'gk', CB: 'def', LB: 'def', RB: 'def', LWB: 'cro', RWB: 'cro',
+    DM: 'def', CM: 'pas', AM: 'pas', LWF: 'drb', RWF: 'drb', CF: 'fin', ST: 'fin'
+  };
+  DS.keySubOf = function (p) {
+    if (!p) { return 'pas'; }
+    if (p.role && KEYSUB_BY_ROLE[p.role]) { return KEYSUB_BY_ROLE[p.role]; }
+    return KEYSUB_BY_POS[p.pos] || 'pas';
+  };
+  DS.LEVEL_MILE = [3, 5, 8];
+  DS.levelRewardText = function (p, short) {
+    var k = DS.subStatOf(DS.keySubOf(p)).name;
+    if (short) { return '레벨업 시 ' + k + ' +1~2 · Lv.3 롤 각성 · Lv.5 특화 +2 · Lv.8 마스터'; }
+    return '레벨업마다 주 스탯(' + k + ') +1~2 · Lv.3 롤 각성(롤 보유 시 집중력·체력) · Lv.5 특화 +2 · Lv.8 마스터 +1';
+  };
+  DS.levelBonusApply = function (p, lv) {
+    if (!p) { return null; }
+    p.subB = p.subB || {};
+    if (!Array.isArray(p.mile)) { p.mile = []; }
+    var key = DS.keySubOf(p), got = [];
+    var n = 1 + (Math.random() < 0.28 ? 1 : 0);
+    p.subB[key] = clamp((p.subB[key] || 0) + n, 0, 14);
+    got.push(DS.subStatOf(key).name + ' +' + n);
+    if (lv >= 3 && p.mile.indexOf(3) < 0) {
+      p.mile.push(3);
+      if (!p.role) {
+        var rk = DS.pickRoleFor(p);
+        if (rk) {
+          p.role = rk;
+          p.playType = playTypeFor(p);
+          got.push('롤 각성 · ' + DS.roleOf(rk).name);
+        }
+      } else {
+        p.role3 = true;
+        got.push('집중력·체력 보너스');
+      }
+    }
+    if (lv >= 5 && p.mile.indexOf(5) < 0) {
+      p.mile.push(5);
+      p.subB[key] = clamp((p.subB[key] || 0) + 2, 0, 14);
+      p.lv5 = true;
+      got.push('특화 +2');
+    }
+    if (lv >= 8 && p.mile.indexOf(8) < 0) {
+      p.mile.push(8);
+      p.subB[key] = clamp((p.subB[key] || 0) + 1, 0, 14);
+      p.lv8 = true;
+      got.push('마스터 +1');
+    }
+    p.stats = statSheet(p);
+    p._sub = null; p._subKey = null;
+    p.lastReward = got;
+    return got;
+  };
+  /* 옛 세이브 보정 — 지금 레벨만큼의 보상(레벨당 +1 상한 8 · 마일스톤)을 한 번만 돌려준다. */
+  DS.ensureLevelBonus = function (p) {
+    if (!p || p.mileV === 54) { return false; }
+    p.mileV = 54;
+    p.subB = p.subB || {};
+    if (!Array.isArray(p.mile)) { p.mile = []; }
+    var lv = p.level || 0, key = DS.keySubOf(p);
+    var gain = Math.min(lv, 8) + (lv >= 5 ? 2 : 0) + (lv >= 8 ? 1 : 0);
+    p.subB[key] = clamp((p.subB[key] || 0) + gain, 0, 14);
+    if (lv >= 3 && p.mile.indexOf(3) < 0) { p.mile.push(3); if (p.role) { p.role3 = true; } }
+    if (lv >= 5 && p.mile.indexOf(5) < 0) { p.mile.push(5); p.lv5 = true; }
+    if (lv >= 8 && p.mile.indexOf(8) < 0) { p.mile.push(8); p.lv8 = true; }
+    p._sub = null; p._subKey = null;
+    return gain > 0;
+  };
+  DS.subBonusOf = function (p, key) {
+    return (p && p.subB && typeof p.subB[key] === 'number') ? p.subB[key] : 0;
+  };
+  /* 다음 레벨에 받을 보상 1줄 */
+  DS.nextLevelReward = function (p) {
+    var lv = (p && p.level || 0) + 1, key = DS.keySubOf(p), kname = DS.subStatOf(key).name;
+    if (lv === 3) { return p && p.role ? ('Lv.3 — 집중력·체력 보너스 (이미 롤 보유)') : 'Lv.3 — 롤 각성 해금 + ' + kname + ' +1'; }
+    if (lv === 5) { return 'Lv.5 — 특화 ' + kname + ' +2 + 전용 배지'; }
+    if (lv === 8) { return 'Lv.8 — 마스터 ' + kname + ' +1'; }
+    return 'Lv.' + lv + ' — ' + kname + ' +1~2';
+  };
+
   /* 레벨업 1회의 능력치 성장 — 감독 growth.bias 가 실제로 분배 확률을 바꾼다.
      mode: 'first'(1군) · 'reserve'(2군/유소년)
      v53 — 성장의 중심은 경기마다 붙는 DS.devTick(완숙 곡선)이고, 레벨업은 보조 성장이다. */
@@ -2327,6 +2530,8 @@
     var best = keys[0];
     for (i = 1; i < keys.length; i++) { if (adj[keys[i]] > adj[best]) { best = keys[i]; } }
     var pot = potOf(p), cur = ratingOf(p), v;
+    /* v54 — 레벨업 보상: 8대 세부 스탯 특화 +1~2 · Lv.3/5/8 마일스톤 (OVR·잠재는 그대로) */
+    DS.levelBonusApply(p, p.level || 0);
     /* v53 — 성장의 중심은 경기마다 붙는 DS.devTick(완숙 곡선)으로 옮겼다.
        레벨업은 '보조'로 남겨, 감독 성장 성향(bias)이 어느 능력치를 밀어 주는지는 그대로 둔다. */
     if (pot - cur > 0) {
@@ -2565,13 +2770,17 @@
      2군 출전으로 2시즌에 걸쳐 1군 전력(OVR 74~78+)까지 자란다.
      v24 — 잠재력 풀을 70~92로 넓히고, 잠재가 높을수록 드물게 뽑는다.
         일반 유망주 70~78 (62%) · 준수한 유망주 79~84 (27%) · 특급 유망주 85~88 (8.5%) · 초특급 원더키드 89~92 (2.5%) */
-  DS.YOUTH_POT_MIN = 70;
+  DS.YOUTH_POT_MIN = 79;
   DS.YOUTH_POT_MAX = 92;
+  /* v54 — 유소년은 **최소 은 등급 이상**만 들어온다. 유저 지시: "그래도 유소년에는 동으로 들어오는 건
+     좀 그런 것 같아" + "유소년이 1년에 3명씩 뽑히면 10년이면 30명이라는 얘긴데, 그러면 이적 시장이
+     필요 없어지지 않나?". 동(70~78) 구간은 확률 0으로 닫고(옛 세이브 표시용으로만 남김),
+     은 68% · 금 27% · 레전드 5%로 뽑는다 → 유소년은 '원석·자금줄', 이적시장은 '즉시전력·땜빵'. */
   DS.YOUTH_POT_TIERS = [
-    { key: 'normal',    name: '일반 유망주',   min: 70, max: 78, pct: 62,  color: '#7d8b99', stars: 2 },
-    { key: 'good',      name: '준수한 유망주', min: 79, max: 84, pct: 27,  color: '#2f8f62', stars: 3 },
-    { key: 'elite',     name: '특급 유망주',   min: 85, max: 88, pct: 8.5, color: '#c1911b', stars: 4 },
-    { key: 'wonderkid', name: '초특급 원더키드', min: 89, max: 92, pct: 2.5, color: '#8248bf', stars: 5 }
+    { key: 'normal',    name: '일반 유망주',   min: 70, max: 78, pct: 0,  color: '#7d8b99', stars: 2, legacy: true },
+    { key: 'good',      name: '준수한 유망주', min: 79, max: 84, pct: 68, color: '#2f8f62', stars: 3 },
+    { key: 'elite',     name: '특급 유망주',   min: 85, max: 88, pct: 27, color: '#c1911b', stars: 4 },
+    { key: 'wonderkid', name: '초특급 원더키드', min: 89, max: 92, pct: 5, color: '#8248bf', stars: 5 }
   ];
   /* 구간 확률 추첨 → 구간 안에서 균등 추첨. rnd 를 넘기면 QA·재현용으로 쓸 수 있다. */
   DS.rollYouthPot = function (rnd) {
@@ -2602,6 +2811,7 @@
      예전에는 등급(동/은)과 잠재(70~92)를 따로 굴려 '동인데 잠재 84' 같은
      불일치가 나왔다. 이제 잠재를 먼저 뽑고 그 구간에서 등급을 정한다. */
   DS.YOUTH_RARITY = { normal: 'dong', good: 'eun', elite: 'geum', wonderkid: 'legend' };
+  DS.YOUTH_MIN_RARITY = 'eun';
   DS.youthRarityForPot = function (pot) {
     var t = DS.youthPotTier(pot);
     return DS.YOUTH_RARITY[t.key] || 'dong';
