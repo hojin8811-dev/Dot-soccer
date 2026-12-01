@@ -25,6 +25,7 @@
 > 이전 기준 — **v39c (`?v=39&b=41`)** 표시 전력 = 경기 전력 · 좌우 균형 · 백패스 억제 · 오프사이드 과다
 > 이전 기능 기준 — **v39b (`?v=39&b=40`)** 유소년 6~7시즌 성장 페이스
 > v62 변경은 **2-31절**, v61 변경은 **2-30절**, v60 변경은 **2-29절**, v59 변경은 **2-28절**, v58 변경은 **2-27절**, v57 변경은 **2-26절**, v56 변경은 **2-25절**, v55 변경은 **2-24절**, v54 변경은 **2-23절**, v53 변경은 **2-22절**, v52 변경은 **2-21절**, v51 변경은 **2-20절**, v50 변경은 **2-19절**, v49 변경은 **2-18절**, v48 변경은 **2-17절**, v47 변경은 **2-16절**, v46 변경은 **2-15절**, v45 변경은 **2-14절**, v44 변경은 **2-13절**, v43 변경은 **2-12절**, v42 변경은 2-11절, v41은 2-10절, v40은 2-9절, v39c는 2-8절, v39b는 2-7절, v39 변경 10건은 2-6절
+> **v62 긴급 수정(2026-12-02) — 모바일 viewport meta 복구는 2-31b절** (버전 문자열은 `?v=62&b=64` 그대로)
 > 버전별 상세 이력은 `README.md`(맨 위가 최신 v62), 화면 캡처는 `preview/v62/` · `preview/v61/` · `preview/v60/`(v59 검증 하네스 산출) · `preview/v58/` · `preview/v57/` · `preview/v56/` · `preview/v55/` · `preview/v54/` · `preview/v53/` · `preview/v52/` · `preview/v51/` · `preview/v50/` · `preview/v49/` · `preview/v48/` · `preview/v47/` · `preview/v46/` · `preview/v45/` · `preview/v43/` · `preview/v42/`에 있습니다.
 
 ---
@@ -1026,6 +1027,26 @@ var ACADEMY_TOP_BONUS = { money: 2000, exp: 150 };      // 득점왕(우리 유�
 - **`#m-wcut` 은 `#m-cutin` 과 별도 호스트** — 겹쳐 쓰면 `hideCutin()` 이 웹툰 카드를 지운다.
 - **`M.qaPause(on)`** 은 멈춤 오버레이(PAUSE)까지 숨기는 하네스 전용 정지다. 실제 유저 정지는 `M.pause()` 를 쓴다.
 - **컷인 이미지를 바꿀 때는 800×533 WebP · 장당 150KB 이하** 를 지키고 `sw.js` 프리캐시 파일명을 함께 고친다.
+- **`index.html` 의 `<meta name="viewport" ...>` 를 지우지 말 것** — 없으면 폰에서 980px 가상 뷰포트로 축소된다(2-31b절).
+
+## 2-31b. v62 긴급 수정 — 모바일 viewport meta 누락 복구 (`?v=62&b=64` 유지, 2026-12-02)
+
+### ① 증상과 원인
+- 폰에서 라이브를 열면 **화면 전체가 작게 축소**되어 글씨·버튼이 손가락보다 작아지는 제보.
+- 원인: `index.html` `<head>` 에 **`<meta name="viewport">` 가 없어서** 모바일 브라우저가 **980px 가상 뷰포트**로 레이아웃한 뒤 화면 폭에 맞춰 축소(safari/크롬 기본 동작). 실측(같은 HTML, 844×390 모바일 에뮬레이션): 메타 없음 → `innerWidth 980` · `visualViewport.scale 0.861` / 메타 있음 → `innerWidth 844` · `scale 1`.
+
+### ② 수정 — `index.html` 한 줄
+```html
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+```
+- `viewport-fit=cover` 는 CSS `:root --safe-b: env(safe-area-inset-bottom)` 와 짝이다(노치 기기 가로에서 하단 탭바가 홈 인디케이터를 피한다). **이 줄을 지우면 폰 화면이 다시 축소된다.**
+- 버전 문자열(`?v=62&b=64`)·`sw.js` 캐시 이름·다른 코드는 그대로. `sw.js` 는 **네트워크 우선**이라 온라인이면 새 `index.html` 이 바로 반영된다(오프라인 캐시는 다음 온라인 방문에 갱신).
+
+### ③ 검증 (2026-12-02, Chrome 159 · Playwright · 844×390 · dpr 3 · is_mobile)
+- `meta[name=viewport]` **존재** · 내용 일치 · `window.innerWidth === 844` · `innerHeight === 390` · `visualViewport.scale 1` · `documentElement.scrollWidth 844`(가로 넘침 0)
+- 콘솔 error **0** · `window.__DS_ERRS` **[]** · pageerror **0** · 회전 안내 `#rotate` **display:none**(가로 정상)
+- 공식전 홈·클럽(유소년) 탭 스크린샷 정상(텍스트·카드가 이전 크기로 꽉 참). 스크린샷: `downloads/dot_soccer_viewport_fix.png` · `..._club.png` · `..._youth.png`
 
 ## 2-30. v61 — 전용 패시브 24종 확장(골키퍼 전용 6종) · 공중볼 고도 연출 (`?v=61&b=63`, 2026-12-01)
 
