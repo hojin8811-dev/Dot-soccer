@@ -1014,11 +1014,13 @@ var ACADEMY_TOP_BONUS = { money: 2000, exp: 150 };      // 득점왕(우리 유�
 - 옛 세이브는 `ensureLevelBonus()` 로 현재 레벨만큼(레벨당 +1 상한 8 + 마일스톤) 한 번만 지급(`p.mileV = 54`).
 
 ### ⑧ 검증 — `scripts/v54_check.py` · `scripts/v54_sim.py`
-- **로컬 `python3 scripts/v54_check.py preview/v54 all`**: stat 7/7 · level 9/9 · youth 8/8 · role 5/5 · legend 10/10 · match 8/8 · oldsave 6/6 · layout 10/10 — **63/63 PASS**.
+- **로컬 `python3 scripts/v54_check.py preview/v54 all` → 58/58 PASS** — stat 7 · level 9 · youth 8 · role 5 · legend 10 · match 8 · oldsave 6 · layout 10 (role+legend 은 role 모드가 함께 돈다).
 - `scripts/v54_sim.py` — 62v62/70v60 득점·0:0·슛·xG + **`M.v54()`**(박스 안 비중·컷백·원터치·포처/타겟/폴스나인·필살기·롤 종류). `BUILD=53 BUST=55` 로 v53 기준선 대조(2.50골 · 0:0 7% · 슛 12.1 · 박스 13.9%).
 - 옛 세이브(v53 흉내: `subB`/`mile` 없음 · `aptV 53` · 레벨 6) → `mileV 54` 보정·세부 스탯 보너스 지급·적성 재계산·유소년 새 필드 보정, 오류 0. **외발 좌우 적성 차이 2점 이상 47/47 통과**.
 - 844×390 5탭·클럽 3서브탭 가로 넘침 0 · 915×412 0 · 390×844 회전 안내 · 90분 완주(실시간 `qaTurbo` + ×3, 하프타임 '그대로 후반 시작' 클릭) · 결과서 · `__DS_ERRS 0` · pageerror 0 · 4xx 0.
-- `preview/v54/` — `v54-detail-sub8` · `v54-detail-level` · `v54-market-sub8` · `v54-youth` · `v54-youth-limit` · `v54-youth-graduate` · `v54-legend-cutin` · `v54-legend-detail` · `v54-match-live` · `v54-match-report` · `v54-rotate-390x844` (+ 라이브).
+- `preview/v54/` — `v54-detail-sub8` · `v54-detail-level` · `v54-market-sub8` · `v54-youth` · `v54-youth-limit` · `v54-youth-graduate` · `v54-legend-cutin` · `v54-legend-detail` · `v54-match-live` · `v54-match-report` · `v54-rotate-390x844` · 라이브 `v54-live-home`
+- **라이브 `URL='https://hojin8811-dev.github.io/Dot-soccer/?v=54&b=56' python3 scripts/v54_check.py preview/v54 live` → 4/4 PASS** — 자산 md5 **8/8 일치** · 8대 스탯·유소년 79~·마일스톤 · sw 캐시 `dot-soccer-v54-20261201` · 콘솔 0.
+- **70v60 실측(20경기)**: 70/20/10% · **1.75:0.20(1.95골)** · 0:0 15% · 슛 7.9:5.9 · xG 1.88:0.41 · 박스 안 67% — v52 기록(70/22/8 · 2.05:0.35 · 2.40골)과 같은 자리.
 
 ### ⑨ 손보는 법 (v54)
 - **박스 안 비중** → `V54.boxD`(박스 깊이) · `assignBoxSlots()` 슬롯 거리 4개 · `V48.penK/penMin` · `V48.shotMid/shotFar`.

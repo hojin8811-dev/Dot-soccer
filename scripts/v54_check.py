@@ -546,7 +546,9 @@ def run_live(pg):
       return d;
     }""")
     ok('live · v54 데이터 로드(8대 스탯·유소년 79~·마일스톤)', info['subs'] == 8 and info['youthMin'] == 79 and info['legend'], info)
-    sw = urllib.request.urlopen(BASE.split('?')[0].rstrip('/').rsplit('/', 1)[0] + '/sw.js', timeout=20).read().decode('utf8')
+    _u = urllib.parse.urlsplit(BASE)
+    _root = _u.scheme + '://' + _u.netloc + _u.path.rstrip('/') + '/'
+    sw = urllib.request.urlopen(_root + 'sw.js', timeout=20).read().decode('utf8')
     ok('live · 서비스워커 캐시 v54', 'dot-soccer-v54' in sw, sw.split('\n')[1][:80])
     ok('live · 콘솔 오류 0', len(ERRS) == 0, ERRS[:3])
     shot(pg, f'{TAG}-live-home')
