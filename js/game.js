@@ -957,7 +957,7 @@
     { k: 'team', n: '①', t: '마이팀 포메이션·적성 확인', d: '선발 11인의 자리와 적성을 본다', tab: 'squad' },
     { k: 'tactic', n: '②', t: '전술·감독실 확인', d: '커스텀 지시와 감독 스킬을 본다', tab: 'squad', book: true },
     { k: 'kickoff', n: '③', t: '공식전 첫 경기 킥오프', d: '첫 경기를 치러 승점을 쌓는다', kick: true },
-    { k: 'club', n: '④', t: '클럽 시설·U-18 아카데미 둘러보기', d: '훈련장과 아카데미를 확인한다', tab: 'club' }
+    { k: 'club', n: '④', t: '클럽 구단·U-18 아카데미 둘러보기', d: '전술 연구소·스폰서와 아카데미를 확인한다', tab: 'club' }
   ];
   function guideState() {
     if (!S.guide) { S.guide = { done: {}, open: true, hidden: false }; }
@@ -1044,17 +1044,17 @@
   function guideBookBody(k) {
     if (k === 'squad') {
       return '<div class="gb-lead">같은 선수라도 <b>제 자리에 세우느냐</b>가 경기력을 바꿉니다.</div>' +
-        gbRow('적성', '주 적성·롤 적성을 맞춘다', '선수를 제 포지션(적성 9)에 세우면 능력치 손실 0. 옆자리로 밀면 적성 차이만큼 OVR이 깎이고, 하프타임 추천서에 <b>[전술 부적응]</b> 태그가 붙습니다. 포메이션을 바꿔도 [자동 배치] 한 번이면 맞춰집니다.') +
+        gbRow('적성', '주 포지션과 자리 적성을 맞춘다', '제 포지션(적성 8~9)에 세우면 페널티 0. 옆자리(적성 7~8)는 패스 오차 ×1.28~1.40·슈팅 정확도 -4~7%p, 비적성(4~6)은 ×1.70~2.05·-12~18%p, 완전 딴 자리·GK↔필드(1~3)은 ×2.40~2.80에 <b>볼 흘림</b>까지 크게 늘어납니다. 포메이션을 바꿔도 [자동 배치] 한 번이면 맞춰집니다.') +
         gbRow('체력', '60% 아래면 교체 후보', '선발 체력이 <b>60% 아래</b>로 떨어지면 교체를 준비하세요. 하프타임 추천서는 <b>체력 62% · 후반 예상 55%</b> 기준으로 같은 포지션 벤치를 1:1로 붙여 제안합니다. 교체는 경기당 최대 <b>5명</b>.') +
         gbRow('성장', '잠재력·각성·전용 패시브', 'OVR은 <b>잠재력</b>에서 멈춥니다. 잠재 상한을 넘기려면 <b>각성</b>(최대 +5), 21세까지는 유소년 EXP ×2.2. 전용 패시브는 2칸 — 포지션에 맞는 것(예: ST는 골문 앞 여우, CB는 철벽 수비)을 끼우세요.') +
         '<div class="gb-note">경기 중 체력은 사이드 [선발 11인] 바에서, 경기 뒤엔 클럽 &gt; 구단 &gt; [팀 컨디션 · 회복]에서 보입니다.</div>';
     }
     if (k === 'grow') {
-      return '<div class="gb-lead">초반에는 <b>성장 시설 → 감독 스킬 → 수입</b> 순서가 가장 효율적입니다.</div>' +
-        gbRow('①', '훈련장 → 메디컬룸 → 아카데미', '훈련장은 특훈 효과(레벨당 +8%), 메디컬룸은 경기 후 컨디션 회복(+7), 아카데미는 유소년 성장(+4%)과 레전드 코치 슬롯. 이 셋이 성장의 뼈대입니다. 나머지 시설은 수입·사기용입니다.') +
-        gbRow('②', '감독 스킬트리 — 공격·수비 먼저, 유소년 다음', '<b>a1 사격 코치(MP 4) → d1 수비 조직(4) → d2 압박 트리거(7) → y1 아카데미 커리큘럼(4) → y2 스카우트 네트워크(7)</b>. 슛 정확도·압박이 먼저 붙으면 2부에서 승점이 빨리 쌓입니다.') +
-        gbRow('③', '스폰서 · 전술 연구소', '팬이 늘면 스폰서가 열립니다(한입 김밥 → 도트 문구점 → 태양 전자…). 전술 연구소는 조각·교본으로 패시브 해금과 <b>전술 카드 정밀화(+12%)</b>를 엽니다.') +
-        '<div class="gb-note">U-18 아카데미 유망주는 자동으로 2군 리그에 출전합니다 — 성장은 클럽 &gt; 유소년에서 확인하세요.</div>';
+      return '<div class="gb-lead">초반에는 <b>감독 스킬 → 전술 연구소 → 스폰서·수입</b> 순서가 가장 효율적입니다.</div>' +
+        gbRow('①', '감독 스킬트리 — 공격·수비 먼저, 유소년 다음', '<b>a1 사격 코치(MP 4) → d1 수비 조직(4) → d2 압박 트리거(7) → y1 아카데미 커리큘럼(4) → y2 스카우트 네트워크(7)</b>. 슛 정확도·압박이 먼저 붙으면 2부에서 승점이 빨리 쌓입니다.') +
+        gbRow('②', '전술 연구소 — 훈련 교본·전술 조각', '경기에서 모은 <b>훈련 교본 📘 · 전술 조각 🧩</b>으로 선수 전용 패시브와 <b>전술 카드 정밀화(+12%)</b>를 엽니다. 위치는 클럽 &gt; 구단 (감독실 바로 아래).') +
+        gbRow('③', '스폰서 계약 · 기본 스폰서', '시즌마다 스폰서 1곳과 계약합니다 — 승리 수당형 / 관중 수익형(명성 [지역 강호]부터) / 유망주 지원형. 팬이 늘면 기본 스폰서도 단계가 올라갑니다.') +
+        '<div class="gb-note">전담 코치(레전드 코치) 슬롯은 구단 명성 [전국구] 2명 · [아시아 명문] 3명. U-18 유망주는 자동으로 2군 리그에 출전합니다 — 클럽 &gt; 유소년에서 확인하세요.</div>';
     }
     return '<div class="gb-lead">상황 → 지시 → 카드, 이 순서만 기억하세요. 카드는 <b>8~26초(주로 16~24초)</b>만 폭발하는 승부처용이라 <b>언제 켜느냐</b>가 전부입니다.</div>' +
       gbRow('①', '리드 지킬 때', '지시 <b>[수비]</b> + 카드 <b>파이브백 잠그기(26초)</b>·<b>오프사이드 트랩(16초)</b>. 라인을 내리고 시간을 흘립니다.') +
@@ -2332,15 +2332,20 @@
       slot = f.slots[i];
       p = byId(S.lineup[i]);
       var tokBadge = master ? slot.pos : DS.posGroup(slot.pos);
+      /* v53 — 주 포지션이 아닌 자리에 서면 토큰에 적성 경고 배지를 단다 */
+      var apTok = p ? DS.aptPenalty(p, slot.pos) : null;
+      var apBad = !!(apTok && apTok.tier > 0);
       /* 가로 전술판: 길이(y) → 화면 x(왼→오른), 폭(x) → 화면 y(먼→가까운)
          v21 — 정규화 좌표를 data-u/data-v 로 들고 다닌다. 리사이즈 때 px로 바뀐
          left/top 을 다시 %로 읽어 토큰이 피치 밖으로 날아가던 버그의 원인 제거. */
-      toks += '<button class="tok ' + (p ? 'r-' + p.rarity : 'empty') + (selId === (p && p.id) ? ' sel' : '') + '" ' +
+      toks += '<button class="tok ' + (p ? 'r-' + p.rarity : 'empty') + (selId === (p && p.id) ? ' sel' : '') +
+        (apBad ? (apTok.tier >= 3 ? ' apt-bad' : ' apt-near') : '') + '" ' +
+        (apBad ? 'title="' + slot.pos + ' 적성 ' + apTok.apt + '/10 · ' + apTok.label + ' (패스 오차 ×' + apTok.err.toFixed(2) + ')" ' : '') +
         'style="left:' + (100 - slot.y).toFixed(1) + '%;top:' + slot.x.toFixed(1) + '%" ' +
         'data-u="' + ((100 - slot.y) / 100).toFixed(4) + '" data-v="' + (slot.x / 100).toFixed(4) + '" ' +
         'data-act="starter" data-slot="' + i + '" data-id="' + (p ? p.id : '') + '">' +
         (slot.k ? '<span class="key">☆</span>' : '') +
-        '<span class="rl' + (master ? ' role' : '') + '">' + tokBadge + '</span>' +
+        '<span class="rl' + (master ? ' role' : '') + '">' + tokBadge + (apBad ? '<i class="apt-w">' + (apTok.tier >= 3 ? '!' : '△') + '</i>' : '') + '</span>' +
         '<span class="ring">' + (p ? '<img src="' + DS.Art.headSrc(p) + '" alt="">' : '') + '</span>' +
         '<span class="nm">' + (p ? esc(shortName(p.name)) : slot.pos) + '</span>' +
         '</button>';
@@ -2362,6 +2367,20 @@
       }
     }
 
+    /* v53 — 자리 적성 경고 수(주 포지션이 아닌 선발) */
+    var aptNear = 0, aptBadN = 0, aptRows = '';
+    for (i = 0; i < f.slots.length; i++) {
+      var pp = byId(S.lineup[i]);
+      if (!pp) { continue; }
+      var apS = DS.aptPenalty(pp, f.slots[i].pos);
+      if (apS.tier >= 3) { aptBadN++; aptRows += '<div class="apt-line bad">' + esc(shortName(pp.name)) + ' · ' + f.slots[i].pos + ' 적성 ' + apS.apt + ' — ' + apS.label + ' (패스 오차 ×' + apS.err.toFixed(2) + ')</div>'; }
+      else if (apS.tier === 2) { aptNear++; aptRows += '<div class="apt-line">' + esc(shortName(pp.name)) + ' · ' + f.slots[i].pos + ' 적성 ' + apS.apt + ' — ' + apS.label + ' (패스 오차 ×' + apS.err.toFixed(2) + ')</div>'; }
+    }
+    var aptHTML = (aptNear || aptBadN)
+      ? '<div class="sq-card sq-apt"><div class="card-head"><b>자리 적성 경고</b><span class="meta">' + (aptBadN ? '비적성 ' + aptBadN + '명' : '') +
+        (aptBadN && aptNear ? ' · ' : '') + (aptNear ? '인접 ' + aptNear + '명' : '') + '</span></div>' + aptRows +
+        '<div class="tiny muted">주 포지션이 아니면 패스 오차·슈팅 정확도·볼 흘림이 커집니다. [자동 배치]로 맞추거나 클럽 &gt; 구단에서 포지션을 바꿀 수 있습니다.</div></div>'
+      : '';
     var st = starters(), syn = DS.lockSynergy(st), synHTML = '';
     var counts = { fight: 0, crea: 0, dev: 0, calm: 0 };
     for (i = 0; i < st.length; i++) { if (st[i].lock) { counts[st[i].lock]++; } }
@@ -2398,7 +2417,7 @@
       hintBarHTML('squad', '💡', '리드하면 [수비]+버스 / 뒤지면 [총공세]+게겐프레싱 · 카드는 16~24초', true) +
       '<div class="mgr-wrap" data-act="mgrmodal">' + managerHTML('strip') + '<span class="mgr-strip-btn" data-act="mgrmodal">감독실 · 상세 ›</span></div>' +
       '<div class="sq-card"><div class="card-head"><b>포메이션</b><span class="meta">' + f.tag + '</span></div>' +
-      '<div class="fwrap">' + chips + '</div></div>' +
+      '<div class="fwrap">' + chips + '</div></div>' + aptHTML +
       '<div class="sq-card">' + kpiHTML + '</div>' +
       '<div class="sq-card sq-ctac"><div class="card-head"><b>커스텀 전술 지시</b><span class="meta">경기 엔진 연동</span></div>' + ctacHTML() + '</div>' +
       '<div class="sq-actions">' +
@@ -2479,7 +2498,7 @@
   function facEffect(fac, lv) { return fac.effect(lv); }
   function facValue(key) {
     var fac = DS.facilityOf(key);
-    return fac ? facEffect(fac, S.facilities[key] || 0) : 0;
+    return fac ? facEffect(fac, facLv(key)) : 0;
   }
 
   /* ═════════════════  v25 — 팀 컨디션 · 무료 휴식  ═════════════════
@@ -2519,16 +2538,14 @@
   }
 
   function conditionModalHTML(inClub) {
-    var med = S.facilities.medical || 0;
     var canStart = !!pendingStart && S.condition >= COND_GATE;
     return '<div class="condbox">' +
       '<div class="cond-row"><span>현재 컨디션</span><b class="' + (S.condition < COND_WARN ? 'coral' : 'lime') + '">' + S.condition + '</b></div>' +
       '<div class="cond-bar"><i class="' + (S.condition < COND_WARN ? 'low' : '') + '" style="width:' + clamp(S.condition, 0, 100) + '%"></i></div>' +
-      '<div class="tiny muted" style="margin:6px 0 8px">경기 1회당 -6~10 · 메디컬룸 Lv.' + med + ' 회복 +' + facValue('medical') +
+      '<div class="tiny muted" style="margin:6px 0 8px">경기 1회당 -6~10 · 구단 컨디션 관리 회복 +' + facValue('medical') +
       ' · 이번 라운드 무료 휴식 ' + (restAvailable() ? '가능' : '사용함') + '</div>' +
       '<button class="btn primary wide" data-act="condrest" ' + (restAvailable() ? '' : 'disabled') + '>팀 휴식 · 무료 (컨디션 +' + restGainNow() + ')</button>' +
       '<button class="btn dark wide" style="margin-top:5px" data-act="conddrink" ' + (S.money < 600 ? 'disabled' : '') + '>컨디션 드링크 · 600 (+20)</button>' +
-      (inClub ? '' : '<button class="btn ghost wide" style="margin-top:5px" data-act="condclub">클럽 → 메디컬룸 업그레이드</button>') +
       (pendingStart ? '<button class="btn ' + (canStart ? 'primary' : 'ghost') + ' wide" style="margin-top:5px" data-act="condgo" ' + (canStart ? '' : 'disabled') + '>' +
         (canStart ? '이 컨디션으로 킥오프' : '컨디션 ' + COND_GATE + ' 이상이어야 킥오프할 수 있습니다') + '</button>' : '') +
       '</div>';
@@ -2878,7 +2895,8 @@
         '<span class="nm">' + tierDot(p) + ' ' + esc(shortName(p.name)) + (inRv ? '<em class="yth-rv">2군</em>' : '') + '</span>' +
         '<span class="mt">' + posBadge(p.pos) + '<span class="chip">' + p.age + '세</span></span>' +
         '<span class="mt">' + footChip(p) + '<span class="ov">' + DS.ratingOf(p) + '</span></span>' +
-        '<span class="pot">' + youthStars(p) + '</span></button>' +
+        '<span class="pot">' + youthStars(p) + '</span>' +
+        '<span class="yth-mat">' + DS.matureText(p) + '</span></button>' +
         '<button class="pinfo" data-act="player" data-id="' + p.id + '" aria-label="' + esc(p.name) + ' 상세">ⓘ</button></div>';
     }
     if (!cards) { cards = '<div class="tiny muted yth-none">이번 시즌 유망주 모두 승격/매각 완료 — 다음 시즌에 새 유망주가 입단합니다.</div>'; }
@@ -2897,6 +2915,7 @@
         (DS.youthPotTier ? ' (' + DS.youthPotTier(sel.pot || 70).name + ')' : '') + '</div>' +
         '<div class="tiny" style="margin-top:2px"><span class="age-badge" style="color:' + stage.color + ';border-color:' + stage.color + '55">' + stage.name + '</span>' +
         '<span class="age-badge youth">유망주 ×' + DS.YOUTH_EXP_MULT.toFixed(1) + '</span>' +
+        '<span class="age-badge mat" style="color:#2a6b97;border-color:#2a6b9755">' + DS.matureText(sel) + '</span>' +
         '<span class="tiny muted">2군 1경기 +' + Math.round((DS.RESERVE_EXP_BASE + 30) * 1.15 * DS.RESERVE_KIND_MULT * DS.YOUTH_EXP_MULT * stage.expMult * (DS.growthOf(mgr()).youthMult || 1)) + ' 내외 · 유소년 배율은 21세까지</span></div>';
     }
     var cost = sel ? youthCost(sel) : 0;
@@ -2934,150 +2953,6 @@
   }
 
   var clubRoleOpen = false;
-
-  function renderClub() {
-    var box = document.getElementById('screen-club');
-    if (!box) { return; }
-    var i, fac, lv, cost, facHTML = '';
-    for (i = 0; i < DS.FACILITIES.length; i++) {
-      fac = DS.FACILITIES[i];
-      lv = S.facilities[fac.key] || 0;
-      cost = DS.facilityCost(fac, lv);
-      var ficon = { training: '🏋️', medical: '🚑', shop: '🛍️', fanclub: '📣', cafe: '☕' }[fac.key] || '🏟️';
-      void ficon;
-      facHTML += '<div class="fac">' +
-        '<div class="fac-top">' +
-        '<canvas class="fac-art" data-fac="' + fac.key + '" data-lv="' + lv + '" width="62" height="50"></canvas>' +
-        '<div class="fac-tt"><span class="fac-name">' + fac.name + '</span>' +
-        '<span class="fac-lv">Lv.' + lv + '/5</span></div></div>' +
-        '<div class="bar" style="margin:4px 0 3px"><i style="width:' + (lv / 5 * 100) + '%"></i></div>' +
-        '<div class="eff">' + fac.target + ' ' + (lv > 0 ? '+' + facEffect(fac, lv) + fac.unit : '—') + '</div>' +
-        '<button class="btn sm wide" data-act="facility" data-k="' + fac.key + '" ' + (lv >= 5 || S.money < cost ? 'disabled' : '') + '>' +
-        (lv >= 5 ? 'MAX' : (lv === 0 ? '건설 ' : '강화 ') + fmt(cost)) + '</button></div>';
-    }
-
-    var tp = trainSel.playerId ? byId(trainSel.playerId) : starters()[0];
-    if (!tp) { tp = starters()[0] || null; }
-    if (tp) { trainSel.playerId = tp.id; }
-    var menuHTML = '', m, on;
-    for (i = 0; i < DS.TRAIN_MENUS.length; i++) {
-      m = DS.TRAIN_MENUS[i];
-      on = trainSel.menus.indexOf(m.key) >= 0;
-      menuHTML += '<button class="' + (on ? 'on' : '') + '" data-act="trainmenu" data-k="' + m.key + '">' +
-        '<span>' + m.icon + '</span><div><b>' + m.name + '</b><em>' + m.desc + '</em></div></button>';
-    }
-    var combo = trainSel.menus.length === 2 ? DS.findCombo(trainSel.menus[0], trainSel.menus[1]) : null;
-    var trainCost = tp ? (300 + tp.level * 120) : 0;
-
-    var st = starters(), roleHTML = '', roleWait = 0, roleWaitHTML = '';
-    for (i = 0; i < st.length; i++) {
-      var r = DS.roleOf(st[i].role);
-      /* v21b ② — 레벨이 모자라 롤을 열 수 없는 선수는 [진화]를 잠근다 */
-      var canEvo = canEvolve(st[i]), needLv = evoNeed(st[i]);
-      /* v25 — 아직 진화할 수 없는(롤도 없는) 선수는 접어서 목록 길이를 줄인다 */
-      if (!canEvo && !r) {
-        roleWait++;
-        roleWaitHTML += '<div class="rw-row pclick" data-act="player" data-id="' + st[i].id + '"><span class="rw-n">' + esc(shortName(st[i].name)) + '</span>' +
-          '<span class="rw-p">' + st[i].pos + ' · Lv.' + (st[i].level || 0) + '</span>' +
-          '<span class="rw-l">Lv.' + needLv + '부터</span></div>';
-        continue;
-      }
-      roleHTML += '<div class="role-row pclick" data-act="player" data-id="' + st[i].id + '">' +
-        '<span class="minihead" style="width:30px;height:30px"><img src="' + DS.Art.headSrc(st[i]) + '"></span>' +
-        '<div style="flex:1 1 auto;min-width:0"><div class="nm">' + tierDot(st[i]) + ' ' + esc(st[i].name) + ' <span class="tiny muted">' + st[i].pos + ' · Lv.' + (st[i].level || 0) + '</span></div>' +
-        '<div class="ds">' + (r ? r.name + ' — ' + r.desc : (canEvo ? '아직 롤 없음 · 진화 가능' : '아직 롤 없음 · Lv.' + needLv + '부터 진화 가능')) + '</div></div>' +
-        '<button class="btn sm ' + (canEvo ? (r ? 'ghost' : 'primary') : 'ghost locked') + '" data-act="evolve" data-id="' + st[i].id + '"' + (canEvo ? '' : ' disabled aria-disabled="true"') + '>' +
-        (canEvo ? (r ? '변경' : '진화') : 'Lv.' + needLv) + '</button>' +
-        '</div>';
-    }
-
-    var spHTML = '', sp, unlockedSp, active;
-    for (i = 0; i < DS.SPONSORS.length; i++) {
-      sp = DS.SPONSORS[i];
-      unlockedSp = S.fans >= sp.fans;
-      active = S.sponsor === sp.id;
-      spHTML += '<div class="row between" style="padding:4px 0;opacity:' + (unlockedSp ? 1 : .5) + '">' +
-        '<div style="min-width:0"><div class="b" style="font-size:10.5px">' + sp.name + (active ? ' <span class="chip lime">계약중</span>' : '') + '</div>' +
-        '<div class="tiny muted">경기당 ' + fmt(sp.bonus) + ' · ' + sp.desc + '</div></div>' +
-        (active ? '' : (unlockedSp ? '<button class="btn sm" data-act="sponsor" data-id="' + sp.id + '">계약</button>' :
-          '<span class="tiny muted">팬 ' + fmt(sp.fans) + '</span>')) +
-        '</div>';
-    }
-
-    var swatches = '', swatches2 = '', e, emb = '';
-    for (i = 0; i < DS.KIT_COLORS.length; i++) {
-      swatches += '<button class="swatch' + (S.club.kit.shirt === DS.KIT_COLORS[i] ? ' on' : '') + '" style="background:' + DS.KIT_COLORS[i] + '" data-act="kit" data-c="' + DS.KIT_COLORS[i] + '"></button>';
-      swatches2 += '<button class="swatch' + (S.club.kit.shorts === DS.KIT_COLORS[i] ? ' on' : '') + '" style="background:' + DS.KIT_COLORS[i] + '" data-act="shorts" data-c="' + DS.KIT_COLORS[i] + '"></button>';
-    }
-    for (i = 0; i < DS.EMBLEMS.length; i++) {
-      e = DS.EMBLEMS[i];
-      emb += '<button class="embpick' + (S.club.emblem === e.id ? ' on' : '') + '" data-act="emblem" data-e="' + e.id + '">' +
-        '<canvas width="26" height="30" data-emblem="' + e.id + '" data-kit="' + S.club.kit.shirt + '|' + S.club.kit.trim + '"></canvas></button>';
-    }
-
-    box.innerHTML =
-      youthHTML() +
-      reserveHTML() +
-      ageNoticeHTML() +
-      boardHTML() +
-      trophyHTML() +
-      hofHTML(5) +
-      '<div class="card"><div class="card-head"><b>라커룸 분위기 · 성향</b><span class="meta">사기 · 연승/연패</span></div>' +
-      moodHTML() +
-      '<div class="tiny muted" style="margin-top:4px">선발 11명 성향: ' + lockSynText() + ' — 같은 성향 3명 이상이면 경기 엔진에 시너지가 붙습니다</div></div>' +
-      rosterHTML() +
-      '<div class="card">' +
-      '<div class="card-head"><span class="dot"></span><b>팀 컨디션 · 회복</b><span class="meta">REST · CONDITION</span></div>' +
-      conditionModalHTML(true) + '</div>' +
-      '<div class="card dark">' +
-      '<div class="card-head"><span class="dot"></span><b style="color:#eaf6dd">클럽 하우스</b><span class="meta">FACILITIES</span></div>' +
-      '<div class="grid2">' + facHTML + '</div></div>' +
-      '<div class="card">' +
-      '<div class="card-head"><b>특훈 콤보</b><span class="meta">훈련 2개 조합 · Lv.상승</span></div>' +
-      '<div class="row between" style="margin-bottom:6px"><span class="tiny muted">대상 선수 ' + (tp ? tierDot(tp) : '') + '</span>' +
-      '<select id="train-player" class="pick" style="max-width:190px;height:28px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:10.5px;font-weight:700;padding:0 6px">' + playerOptions(tp ? tp.id : '') + '</select></div>' +
-      '<div class="menu2">' + menuHTML + '</div>' +
-      (combo ? '<div class="row between" style="margin-top:6px"><span class="chip lime">콤보 ' + combo.name + '</span><span class="tiny muted">' + combo.desc + '</span></div>' : '') +
-      '<button class="btn primary wide" style="margin-top:7px" data-act="trainrun" ' + (trainSel.menus.length !== 2 || !tp || S.money < trainCost ? 'disabled' : '') + '>특훈 실행 · ' + fmt(trainCost) + '</button>' +
-      '</div>' +
-      '<div class="card">' +
-      '<div class="card-head"><b>롤 진화</b><span class="meta">현대 롤 · Lv.3 / Lv.4</span></div>' +
-      roleHTML +
-      (roleWait ? '<button class="btn ghost sm wide" style="margin-top:5px" data-act="roletoggle">' +
-        (clubRoleOpen ? '진화 대기 ' + roleWait + '명 접기 ▲' : '진화 대기 ' + roleWait + '명 펼치기 ▼') + '</button>' +
-        (clubRoleOpen ? '<div class="rw-wrap">' + roleWaitHTML + '</div>' : '') : '') +
-      '</div>' +
-      '<div class="card"><div class="card-head"><b>감독실</b><span class="meta">선임 감독 · 고유 포메이션</span></div>' +
-      managerHTML('club') +
-      '<div class="grid2" style="margin-top:7px">' +
-      '<button class="btn sm ' + (mgrSync() ? 'ghost' : 'primary') + '" data-act="mgrform" ' + (mgrSync() ? 'disabled' : '') + '>' +
-      (mgrSync() ? '고유 포메이션 적용중' : '고유 포메이션 적용') + '</button>' +
-      '<button class="btn sm" data-act="mgrmodal">감독 영입 · 교체</button></div></div>' +
-      '<div class="card"><div class="card-head"><b>스폰서</b><span class="meta">' + divName(S.division) + ' · 경기당</span></div>' +
-      '<div class="tiny muted" style="margin-bottom:4px">중계권 ' + fmt(DIV_TV[S.division] || 0) + ' · 스폰서 배율 ×' + (DIV_SPONSOR[S.division] || 1) +
-      (S.division === 2 ? ' <span class="chip lime">1부 승격 시 ×' + DIV_SPONSOR[1] + ' · 중계권 ' + fmt(DIV_TV[1]) + '</span>' : '') + '</div>' +
-      spHTML + '</div>' +
-      '<div class="card">' +
-      '<div class="card-head"><b>구단 꾸미기</b><span class="meta">이름 · 유니폼 · 엠블럼</span></div>' +
-      '<div class="row" style="margin-bottom:6px"><input id="club-name-input" maxlength="12" value="' + esc(S.club.name) + '" style="flex:1 1 auto;height:32px;border-radius:9px;border:1px solid var(--line);padding:0 8px;font-size:11px;font-weight:700">' +
-      '<button class="btn sm" data-act="rename">저장</button></div>' +
-      '<div class="row" style="gap:4px;flex-wrap:wrap"><span class="tiny muted" style="width:38px">유니폼</span>' + swatches + '</div>' +
-      '<div class="row" style="gap:4px;flex-wrap:wrap;margin-top:4px"><span class="tiny muted" style="width:38px">반바지</span>' + swatches2 + '</div>' +
-      '<div class="row" style="gap:4px;flex-wrap:wrap;margin-top:6px">' + emb + '</div></div>' +
-      '<div class="card tight"><div class="row between"><button class="btn ghost sm" data-act="reset">게임 초기화</button>' +
-      '<span class="tiny muted">저장 데이터가 삭제됩니다</span></div></div>';
-
-    paintEmblems(box);
-    paintFacilities(box);
-  }
-
-  /* v20 — 시설 SD 일러스트 캔버스 페이팅 */
-  function paintFacilities(root) {
-    var list = (root || document).querySelectorAll('canvas[data-fac]'), i;
-    for (i = 0; i < list.length; i++) {
-      DS.Art.paintFacility(list[i], list[i].getAttribute('data-fac'), parseInt(list[i].getAttribute('data-lv'), 10) || 0);
-    }
-  }
   function paintStaffs(root) {
     var list = (root || document).querySelectorAll('canvas[data-staff]'), i;
     for (i = 0; i < list.length; i++) {
@@ -3408,6 +3283,22 @@
       '<span class="num">' + v + '</span></div>';
   }
 
+  /* v53 — 지금 선발 자리(슬롯)에서의 적성과 페널티를 한 줄로 */
+  function aptSlotNote(p) {
+    if (!p) { return ''; }
+    var i, slotPos = null;
+    for (i = 0; i < S.lineup.length; i++) {
+      if (S.lineup[i] === p.id) { slotPos = (DS.FORMATIONS[S.formation] || DS.FORMATIONS['4-4-2']).slots[i]; slotPos = slotPos ? slotPos.pos : null; break; }
+    }
+    if (!slotPos) { return '<div class="tiny muted" style="margin-top:-4px">현재 선발 자리 없음 — 벤치.</div>'; }
+    var ap = DS.aptPenalty(p, slotPos);
+    if (ap.tier === 0) {
+      return '<div class="apt-note main">선발 ' + slotPos + ' — 주 포지션 · 페널티 없음 (적성 ' + ap.apt + ')</div>';
+    }
+    return '<div class="apt-note t' + ap.tier + '">선발 ' + slotPos + ' — ' + ap.label + ' · 적성 ' + ap.apt +
+      ' · 패스 오차 ×' + ap.err.toFixed(2) + ' · 슈팅 정확 ' + Math.round(ap.acc * 100) + '%p</div>';
+  }
+
   function aptMap(p) {
     var html = '', slots = DS.APT_MAP_SLOTS || DS.APT_LIST, slot, code, v, lay, hi, x, y;
     for (var i = 0; i < slots.length; i++) {
@@ -3731,8 +3622,12 @@
     var need = DS.expToNext(p.level || 0), exp = Math.max(0, Math.min(p.exp || 0, need));
     var pct = need ? clamp(exp / need * 100, 0, 100) : 0;
     var st = DS.ageStage(p.age), tm = DS.trainMultOf(p);
+    /* v53 — 등급별 완숙 목표(동 26~27 · 은 25~26 · 금 24~25 · 레전드 22~23)와 지금 단계 */
+    var ms = DS.matureState(p), mt = DS.matureOf(p);
     return '<div class="growth">' +
       '<div class="gr-row"><span>레벨</span><b>Lv.' + (p.level || 0) + '</b><em>' + st.name + ' ×' + st.expMult + '</em></div>' +
+      '<div class="gr-row"><span>완숙 목표</span><b>' + DS.matureText(p) + '</b><em>' + ms.name + (ms.desc ? ' · ' + ms.desc : '') + '</em></div>' +
+      '<div class="gr-bar mar"><i style="width:' + clamp(ms.pct, 0, 100) + '%"></i></div>' +
       '<div class="gr-row"><span>경기 EXP</span><b>' + exp + ' / ' + need + '</b><em>누적 ' + (p.expTotal || 0) + '</em></div>' +
       '<div class="gr-bar"><i style="width:' + pct + '%"></i></div>' +
       '<div class="gr-row"><span>누적 성장</span><b>+' + (Math.round((p.dev || 0) * 10) / 10) + ' 포인트</b><em>훈련 성장 ×' + tm.toFixed(2) + '</em></div>' +
@@ -3890,7 +3785,8 @@
       (function () {
         var st = DS.ageStage(p.age);
         return '<span class="age-badge" style="color:' + st.color + ';border-color:' + st.color + '66">' + st.name + ' ×' + st.expMult + '</span>' +
-          (DS.isYouthOrigin(p) ? '<span class="age-badge youth">유망주 ×' + DS.YOUTH_EXP_MULT.toFixed(1) + '</span>' : '');
+          (DS.isYouthOrigin(p) ? '<span class="age-badge youth">유망주 ×' + DS.YOUTH_EXP_MULT.toFixed(1) + '</span>' : '') +
+          '<span class="age-badge mat" style="color:#2a6b97;border-color:#2a6b9755">' + DS.matureText(p) + '</span>';
       })() + '</div>' +
       '<div class="row" style="align-items:flex-end;gap:8px"><div class="pd-ov">' + rt + '<small>OVR</small></div>' +
       '<div class="tiny" style="color:rgba(233,244,221,.6);padding-bottom:2px">' + DS.RARITY[p.rarity].name + ' · ' + p.tenure + '기수 · Lv.' + (p.level || 0) + '</div></div>' +
@@ -3906,6 +3802,7 @@
       '<div class="band">STATS<span>세부 능력치 3종</span></div>' +
       stat3HTML(p) +
       aptMap(p) +
+      aptSlotNote(p) +
       (inSquad ? posChangeHTML(p) : '') +
 
       '<div class="band">SET<span>세트 특기 · 세트피스</span></div>' +
@@ -5370,6 +5267,8 @@
       });
       var exp = calc.exp;
       var ups = DS.addExp(p, exp, mgr(), 'first');
+      /* v53 — 완숙 곡선: 경기마다 잠재력에 다가간다(등급별 완숙 목표 나이) */
+      DS.devTick(p, { play: 1 });
       p.apps = (p.apps || 0) + 1;
       p.goals = (p.goals || 0) + gl;
       p.assists = (p.assists || 0) + as;
@@ -6287,9 +6186,13 @@
     for (i = 0; i < st.bench.length; i++) {
       it = st.bench[i];
       var fit = outPos ? posFitOf(it.pos, outPos.pos) : null;
+      /* v53 — 그 자리에 넣었을 때의 실제 적성과 패널티(엔진과 같은 표) */
+      var inP = byId(it.id);
+      var apIn = (outPos && inP) ? DS.aptPenalty(inP, outPos.pos) : null;
       inHTML += '<button class="sub-item' + (subState.inId === it.id ? ' on' : '') + (it.used ? ' off' : '') + '" data-act="subpick" data-side="in" data-id="' + it.id + '" ' + (it.used ? 'disabled' : '') + '>' +
         '<span class="sp">' + it.pos + '</span><span class="sn">' + esc(it.name) + '</span>' +
-        (fit ? '<span class="sf ' + fit.c + '" title="' + fit.l + '">' + fit.m + '</span>' : '') +
+        (fit ? '<span class="sf ' + fit.c + '" title="' + fit.l + (apIn ? ' · 적성 ' + apIn.apt + ' (' + apIn.label + ')' : '') + '">' +
+          fit.m + (apIn && apIn.tier > 0 ? apIn.apt : '') + '</span>' : '') +
         '<span class="sr">' + it.rating + '</span></button>';
     }
     ov.innerHTML = '<div class="sub-panel">' +
@@ -6559,6 +6462,9 @@
   /* 선수 1명의 v42 필드 보정 (각성 단계 · 패시브 슬롯 2칸) */
   function ensureV42Player(p) {
     if (!p) { return p; }
+    /* v53 — 옛 세이브의 적성표를 새 기준(주 포지션 9 · 인접 6~8 · 그 외 1~6)으로 한 번 정리 */
+    if (DS.ensureAptitude) { DS.ensureAptitude(p); }
+    if (p.devPlan && (typeof p.devPlan.left !== 'number' || typeof p.devPlan.pot !== 'number')) { p.devPlan = null; }
     if (typeof p.awaken !== 'number' || isNaN(p.awaken)) { p.awaken = 0; }
     p.awaken = clamp(Math.round(p.awaken), 0, 5);
     if (!Array.isArray(p.pass)) { p.pass = []; }
@@ -6608,7 +6514,8 @@
     if (!v.mday || typeof v.mday !== 'object') { v.mday = { matches: 0, revenue: 0 }; }
     if (typeof v.mday.matches !== 'number') { v.mday.matches = 0; }
     if (typeof v.mday.revenue !== 'number') { v.mday.revenue = 0; }
-    if (v.sub !== 'team' && v.sub !== 'house' && v.sub !== 'youth' && v.sub !== 'record') { v.sub = 'team'; }
+    if (v.sub === 'house') { v.sub = 'team'; }            /* v53 — 클럽하우스 탭 제거: 옛 세이브는 구단 탭으로 */
+    if (v.sub !== 'team' && v.sub !== 'youth' && v.sub !== 'record') { v.sub = 'team'; }
     /* 시설(academy) · 선수 v42 필드 */
     if (d.facilities && typeof d.facilities.academy !== 'number') { d.facilities.academy = 0; }
     if (Array.isArray(d.squad)) {
@@ -7239,18 +7146,16 @@
       '<span class="chip">' + V42_ITEM_ICON.core + ' ' + v.items.core + '</span>';
   }
 
-  /* ── 시설: Lv.10 · 명성 게이트 ─────────────────── */
-  function facLv(key) { return (S.facilities && S.facilities[key]) || 0; }
-  function facGateNeed(nextLv) { return DS.FAC_MASTER_TIER[nextLv] || 0; }
-  function facGateOK(nextLv) {
-    var need = facGateNeed(nextLv);
-    return !need || repTier().lv >= need;
-  }
-  function facGateText(nextLv) {
-    var need = facGateNeed(nextLv);
-    if (!need) { return ''; }
-    return '명성 ' + DS.REP_TIERS[need - 1].name;
-  }
+  /* ── v53 — 클럽하우스 '시설 키우기' 제거 ───────────────────
+     시설 건설·증축(Lv.1~10)·명성 해금 UI 와 지출 흐름을 모두 걷어냈다. 예전 시설이 주던 효과는
+     구단에 '기본값'으로 깔아 두어, 시설을 올리던 감독과 새 감독이 같은 조건에서 경기한다.
+     - training Lv.4 : 특훈 효과 +32% · 숙련도/각성 비용 완화(기존 Lv.4 수준)
+     - medical  Lv.2 : 경기 후 컨디션 회복 +14 (Lv.3~4는 회복이 과해 컨디션 관리가 사라졌다)
+     - shop Lv.4 · fanclub Lv.4 : 경기 부수입 +280 · 승리 팬 +48%
+     - academy  Lv.4 : 코치 슬롯은 이제 명성 티어가 연다(아래 coachSlotsNow)
+     옛 세이브의 S.facilities 값은 지우지 않고 읽지도 않는다(되돌릴 수 있게 보존). */
+  var FAC_BASE = { training: 4, medical: 2, shop: 4, fanclub: 4, cafe: 3, academy: 4 };
+  function facLv(key) { return FAC_BASE[key] || 0; }
 
   /* ── 감독 스킬 집계 ─────────────────────────── */
   function skillOwned(k) { return !!(S.v42 && S.v42.skills && S.v42.skills[k]); }
@@ -7301,10 +7206,10 @@
   }
 
   /* ═══════════════ 클럽 서브탭 ═══════════════ */
+  /* v53 — 클럽하우스 탭 제거로 서브탭은 3개. 알짜 내용은 구단(전술 연구소·스폰서)·유소년(1:1 멘토링)으로 옮겼다. */
   function clubSubHTML() {
     var subs = [
       { k: 'team', n: '구단', ico: '🏟' },
-      { k: 'house', n: '클럽하우스', ico: '🏠' },
       { k: 'youth', n: '유소년', ico: '🌱' },
       { k: 'record', n: '기록 · 성장', ico: '📈' }
     ];
@@ -7333,9 +7238,10 @@
     if (nx) { pct = Math.round((repNow() - t.need) / Math.max(1, nx.need - t.need) * 100); }
     else { pct = 100; }
     var unlock = '';
-    if (t.lv >= 2) { unlock += '<span class="chip lime">시설 Lv.6 해금</span>'; }
-    if (t.lv >= 3) { unlock += '<span class="chip lime">시설 Lv.8 해금</span><span class="chip gold">이적시장 특급 매물</span>'; }
-    if (t.lv >= 4) { unlock += '<span class="chip lime">시설 Lv.10 해금</span><span class="chip gold">고액 스폰서</span>'; }
+    /* v53 — 시설 해금을 걷어냈으므로 명성이 실제로 여는 것만 적는다 */
+    if (t.lv >= 2) { unlock += '<span class="chip lime">관중 수익형 스폰서</span>'; }
+    if (t.lv >= 3) { unlock += '<span class="chip gold">이적시장 특급 매물</span><span class="chip lime">전담 코치 2명</span>'; }
+    if (t.lv >= 4) { unlock += '<span class="chip lime">전담 코치 3명</span><span class="chip gold">매치데이 수익 최대</span>'; }
     if (!unlock) { unlock = '<span class="chip">아직 해금된 특권이 없습니다</span>'; }
     return '<div class="card dark">' +
       '<div class="card-head"><span class="dot"></span><b style="color:#eaf6dd">구단 명성</b><span class="meta">REPUTATION · TIER</span></div>' +
@@ -7349,38 +7255,6 @@
       '<div class="row" style="flex-wrap:wrap;gap:4px;margin-top:6px">' + unlock + '</div></div>';
   }
 
-  /* 클럽하우스 시설 카드 (Lv.10 · 명성 게이트) */
-  function facilityCardHTML() {
-    var i, fac, lv, cost, facHTML = '', nextOK, gateTxt;
-    for (i = 0; i < DS.FACILITIES.length; i++) {
-      fac = DS.FACILITIES[i];
-      lv = facLv(fac.key);
-      cost = DS.facilityCost(fac, lv);
-      var maxed = lv >= DS.FAC_LV_MAX;
-      nextOK = !maxed && facGateOK(lv + 1);
-      gateTxt = maxed ? '' : facGateText(lv + 1);
-      facHTML += '<div class="fac">' +
-        '<div class="fac-top">' +
-        '<canvas class="fac-art" data-fac="' + fac.key + '" data-lv="' + lv + '" width="62" height="50"></canvas>' +
-        '<div class="fac-tt"><span class="fac-name">' + fac.name + '</span>' +
-        '<span class="fac-lv">Lv.' + lv + '/' + DS.FAC_LV_MAX + (lv >= 6 ? ' <i class="fac-mst">M</i>' : '') + '</span></div></div>' +
-        '<div class="bar" style="margin:4px 0 3px"><i style="width:' + (lv / DS.FAC_LV_MAX * 100) + '%"' + (lv >= 6 ? ' class="mst"' : '') + '></i></div>' +
-        '<div class="eff">' + fac.target + ' ' + (lv > 0 ? '+' + facEffect(fac, lv) + fac.unit : '—') + '</div>' +
-        (maxed ? '<button class="btn sm wide" disabled>MAX</button>' :
-          (!nextOK ? '<button class="btn sm wide" disabled>🔒 ' + gateTxt + '</button>' :
-            '<button class="btn sm wide" data-act="facility" data-k="' + fac.key + '" ' + (S.money < cost ? 'disabled' : '') + '>' +
-            (lv === 0 ? '건설 ' : '강화 ') + fmt(cost) + '</button>')) +
-        '</div>';
-    }
-    var acLv = facLv('academy');
-    return '<div class="card dark">' +
-      '<div class="card-head"><span class="dot"></span><b style="color:#eaf6dd">클럽하우스 시설</b><span class="meta">Lv.1~10 · 마스터</span></div>' +
-      '<div class="tiny" style="color:rgba(233,244,221,.6);margin-bottom:6px">Lv.1~5는 금화로, <b style="color:#cfe4dd">Lv.6~10(마스터)은 구단 명성 티어</b>가 함께 열립니다. ' +
-      '레전드 코치 슬롯은 아카데미 Lv.6/8에서 1→2→3명.</div>' +
-      '<div class="grid2">' + facHTML + '</div>' +
-      '<div class="tiny" style="color:rgba(233,244,221,.55);margin-top:6px">코치 슬롯 ' + DS.coachSlots(acLv) + '명 · 유소년 잠재 +' + youthPotBonus() + '</div>' +
-      '</div>';
-  }
 
   /* ═══════════════ ② 각성 · 패시브 ═══════════════ */
   function learnedPass(k) {
@@ -7489,7 +7363,12 @@
 
   /* ═══════════════ 세대교체 — 코치 ═══════════════ */
   function coachesNow() { return (S.v42 && S.v42.coaches) ? S.v42.coaches : []; }
-  function coachSlotsNow() { return DS.coachSlots(facLv('academy')); }
+  function coachSlotsNow() {
+    /* v53 — 시설(아카데미 Lv.6/8)이 코치 슬롯을 열던 구조를 명성 티어로 옮겼다.
+       전국구(명성 Lv.3) 2명 · 아시아 명문(Lv.4) 3명. 이미 전직한 코치는 줄지 않게 보존. */
+    var byRep = 1 + (repTier().lv >= 3 ? 1 : 0) + (repTier().lv >= 4 ? 1 : 0);
+    return Math.max(byRep, coachesNow().length);
+  }
   function youthPotBonus() {
     var cs = coachesNow(), i, out = 0;
     for (i = 0; i < cs.length; i++) { out += 2 + Math.min(3, Math.floor((cs[i].ovr || 60) / 12) - 5); }
@@ -7529,7 +7408,7 @@
       '<div class="tiny muted">은퇴식을 열면 명예의 전당에 헌액되고, <b>구단 전담 코치</b>로 남아 유망주를 키웁니다.</div>' +
       '<div class="row between" style="margin-top:6px"><span class="chip lime">유소년 잠재 +' + (2 + Math.min(3, Math.floor(ovr / 12) - 5)) + '</span>' +
       '<span class="chip">' + (DS.COACH_POS_FX[p.pos] || '포지션 훈련 보너스') + '</span></div>' +
-      '<div class="tiny muted" style="margin-top:4px">코치 슬롯 ' + used + '/' + slots + '명' + (full ? ' — 아카데미 Lv.6/Lv.8에서 늘어납니다' : '') + '</div>' +
+      '<div class="tiny muted" style="margin-top:4px">코치 슬롯 ' + used + '/' + slots + '명' + (full ? ' — 명성 [전국구] 2명 · [아시아 명문] 3명' : '') + '</div>' +
       '</div>' +
       '<button class="btn ' + (full ? 'ghost' : 'primary') + ' wide" style="margin-top:8px" data-act="retirego" data-id="' + p.id + '"' +
       (full ? ' disabled aria-disabled="true"' : '') + '>' + (full ? '코치 슬롯이 가득 찼습니다' : '은퇴식 열고 코치로 전직') + '</button>' +
@@ -7539,7 +7418,7 @@
     var p = byId(id);
     if (!p) { return; }
     var slots = coachSlotsNow();
-    if (coachesNow().length >= slots) { toast('코치 슬롯이 가득 찼습니다 — 아카데미 Lv.6/Lv.8에서 늘어납니다.'); return; }
+    if (coachesNow().length >= slots) { toast('코치 슬롯이 가득 찼습니다 — 구단 명성 [전국구] 2명 · [아시아 명문] 3명.'); return; }
     if (S.squad.length <= 11) { toast('선수가 11명 이하일 때는 은퇴시킬 수 없습니다.'); return; }
     var ovr = Math.max(DS.ratingOf(p), p.ovrMax || 0);
     var potGain = 2 + Math.min(3, Math.floor(ovr / 12) - 5);
@@ -8332,7 +8211,7 @@
 
     var out = clubSubHTML();
     /* v47 — 클럽 탭 상단 초보 감독 1줄 힌트(닫으면 기억) */
-    out += hintBarHTML('club', '🏟 초보 루트', '시설은 훈련장 → 메디컬룸 → 아카데미 순. 감독 스킬은 공격·수비 → 유망주 육성 순서가 효율적입니다');
+    out += hintBarHTML('club', '🏟 초보 루트', '감독 스킬은 공격·수비 → 유망주 육성 순. 훈련 교본·전술 조각은 [전술 연구소]에서 패시브로 바뀝니다');
 
     if (clubSub === 'team') {
       out += '<div class="card"><div class="card-head"><b>라커룸 분위기 · 성향</b><span class="meta">사기 · 연승/연패</span></div>' +
@@ -8369,11 +8248,14 @@
         '<button class="btn sm grow ' + (mgrSync() ? 'ghost' : 'primary') + '" data-act="mgrform" ' + (mgrSync() ? 'disabled' : '') + '>' +
         (mgrSync() ? '포메이션 적용중' : '고유 포메이션') + '</button></div>' +
         '<div class="tiny muted" style="margin-top:6px">감독 포인트 교환 — 스킬트리를 다 찍은 뒤 남는 MP를 재료로</div>' +
-        mpExchangeHTML() + '</div>';
-    } else if (clubSub === 'house') {
-      out += facilityCardHTML() + researchHTML() + dealHTML() + clubBasicSponsorHTML(spHTML) + mentorPairsHTML();
+        mpExchangeHTML() + '</div>' +
+        /* v53 — 클럽하우스 탭을 없애고 알짜 기능을 여기로 옮겼다 */
+        researchHTML() +
+        dealHTML() +
+        clubBasicSponsorHTML(spHTML);
     } else if (clubSub === 'youth') {
-      out += academyPanelHTML() + youthHTML() + auditionHTML() + reserveHTML();
+      /* v53 — 1:1 멘토링은 유소년 탭(아카데미 카드 바로 아래)으로 */
+      out += academyPanelHTML() + youthHTML() + mentorPairsHTML() + auditionHTML() + reserveHTML();
     } else {
       out += repHTML() + boardHTML() + raceCardHTML() + coachListHTML() + trophyHTML() + hofHTML(5) + ageNoticeHTML() +
         '<div class="card"><div class="card-head"><b>세대교체</b><span class="meta">은퇴식 · 레전드 코치</span></div>' +
@@ -8404,7 +8286,6 @@
 
     box.innerHTML = out;
     paintEmblems(box);
-    paintFacilities(box);
   }
 
   /* ═══════════════ v42 액션 라우터 ═══════════════ */
@@ -8566,63 +8447,6 @@
     save();
     renderAll();
     toast('자리를 바꿨습니다.');
-  }
-
-  /* ═════════════════  v51 — 시설 건설/증축 확인 모달 ═════════════════
-     이전에는 시설 카드의 [건설 1,400] 버튼을 누르면 확인 없이 바로 금화가 빠졌다.
-     시설 이름·목표 레벨·소요 자금·건설 효과를 한 번 보여 주고 [건설 확인]을 받은 뒤에만 차감한다. */
-  function facilityConfirm(key) {
-    var fac = DS.facilityOf(key);
-    if (!fac) { return; }
-    var lv = S.facilities[key] || 0;
-    if (lv >= DS.FAC_LV_MAX) { toast(fac.name + '는 이미 최고 레벨(Lv.' + DS.FAC_LV_MAX + ')입니다.'); return; }
-    if (!facGateOK(lv + 1)) {
-      toast(fac.name + ' Lv.' + (lv + 1) + ' — 구단 명성 [' + facGateText(lv + 1) + '] 이상이 필요합니다. (현재 ' + repTier().name + ')');
-      return;
-    }
-    var cost = DS.facilityCost(fac, lv), nextLv = lv + 1;
-    var curTxt = lv > 0 ? '+' + facEffect(fac, lv) + fac.unit : '없음';
-    var nextTxt = '+' + facEffect(fac, nextLv) + fac.unit;
-    var gain = facEffect(fac, nextLv) - facEffect(fac, lv);
-    var enough = S.money >= cost;
-    var desc = String(fac.desc || '').replace('{v}', String(facEffect(fac, nextLv)));
-    setSheet((lv === 0 ? '시설 건설 확인 · ' : '시설 증축 확인 · ') + fac.name,
-      '<div class="fac-cf">' +
-      '<div class="fcf-top"><span class="fcf-name">' + fac.name + '</span>' +
-      '<span class="chip lime">Lv.' + lv + ' → Lv.' + nextLv + (nextLv >= 6 ? ' M' : '') + '</span></div>' +
-      '<div class="fcf-row"><span>건설 효과</span><b>' + esc(desc) + '</b></div>' +
-      '<div class="fcf-row"><span>효과 변화</span><b>' + curTxt + ' → ' + nextTxt + '</b><em>이번 단계 +' + gain + fac.unit + '</em></div>' +
-      '<div class="fcf-row"><span>소요 자금</span><b>' + fmt(cost) + '원</b><em>보유 ' + fmt(S.money) + (enough ? '' : ' · 금화 부족') + '</em></div>' +
-      '</div>' +
-      '<button class="btn primary wide" style="margin-top:8px" data-act="facilitygo" data-k="' + key + '"' +
-      (enough ? '' : ' disabled aria-disabled="true"') + '>' +
-      (lv === 0 ? '건설 확인' : '증축 확인') + ' · ' + fmt(cost) + '원</button>' +
-      '<button class="btn ghost wide" style="margin-top:6px" data-act="closemodal">취소</button>');
-  }
-
-  function doFacility(key) {
-    var fac = DS.facilityOf(key);
-    if (!fac) { return; }
-    var lv = S.facilities[key] || 0;
-    if (lv >= DS.FAC_LV_MAX) { toast(fac.name + '는 이미 최고 레벨(Lv.' + DS.FAC_LV_MAX + ')입니다.'); return; }
-    /* v42 — 마스터 구간(Lv.6~10)은 구단 명성 티어가 함께 열려야 한다 */
-    if (!facGateOK(lv + 1)) {
-      toast(fac.name + ' Lv.' + (lv + 1) + ' — 구단 명성 [' + facGateText(lv + 1) + '] 이상이 필요합니다. (현재 ' + repTier().name + ')');
-      return;
-    }
-    var cost = DS.facilityCost(fac, lv);
-    if (S.money < cost) { toast('금화가 부족합니다. (필요 ' + fmt(cost) + ')'); return; }
-    S.money -= cost;
-    var beforeSlots = DS.coachSlots(lv);
-    S.facilities[key] = lv + 1;
-    if (key === 'cafe') { S.morale = clamp(S.morale + 3, 0, 100); }
-    if (key === 'academy' && DS.coachSlots(lv + 1) > beforeSlots) {
-      S.log.push('S' + S.season + ' 유소년 아카데미 Lv.' + (lv + 1) + ' — 레전드 코치 슬롯 ' + DS.coachSlots(lv + 1) + '명');
-    }
-    save();
-    renderClub();
-    toast(fac.name + ' Lv.' + (lv + 1) + (lv === 0 ? ' 건설 완료' : (lv + 1 >= 6 ? ' 마스터 달성!' : ' 강화 완료')) +
-      ' · ' + fac.target + ' +' + facEffect(fac, lv + 1) + fac.unit);
   }
 
   function doTrain() {
@@ -8970,8 +8794,8 @@
     if (act === 'evolvepick') { doEvolve(byId(t.getAttribute('data-p')), t.getAttribute('data-k')); return; }
 
     /* v51 — 시설 버튼은 바로 차감하지 않고 확인 모달을 거친다 */
-    if (act === 'facility') { facilityConfirm(t.getAttribute('data-k')); return; }
-    if (act === 'facilitygo') { var fk = t.getAttribute('data-k'); closeModal(); doFacility(fk); return; }
+    /* v53 — 시설 건설/증축 액션은 없어졌다(클럽하우스 시설 키우기 제거). 옛 버튼·세이브는 조용히 무시 */
+    if (act === 'facility' || act === 'facilitygo') { toast('시설 키우기는 v53에서 정리했습니다. 구단 운영은 감독 스킬·전술 연구소·스폰서로 이뤄집니다.'); return; }
     /* v25 — 컨디션 회복 · 무료 휴식 */
     if (act === 'rest') { restTeam(); return; }
     if (act === 'roletoggle') { clubRoleOpen = !clubRoleOpen; renderClub(); return; }
@@ -9772,7 +9596,7 @@
       var out = [], i, f;
       for (i = 0; i < DS.FACILITIES.length; i++) {
         f = DS.FACILITIES[i];
-        out.push({ key: f.key, name: f.name, lv: facLv(f.key), max: DS.FAC_LV_MAX, gate: facGateText(facLv(f.key) + 1), cost: DS.facilityCost(f, facLv(f.key)) });
+        out.push({ key: f.key, name: f.name, lv: facLv(f.key), max: DS.FAC_LV_MAX, base: true, removed: true });
       }
       return out;
     },

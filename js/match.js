@@ -784,6 +784,16 @@
   }
   var v50t = blankV50();
 
+  /* ── v53 계측기 — 자리 적성 페널티(볼 흘림·GK 실책·포지션별 패스 오차) ── */
+  function blankV53() {
+    return {
+      spill: { home: 0, away: 0 }, gkMiss: { home: 0, away: 0 },
+      tierOn: { home: 0, away: 0 }, tier: { home: [0, 0, 0, 0, 0], away: [0, 0, 0, 0, 0] },
+      pass: { home: 0, away: 0 }, passBad: { home: 0, away: 0 }
+    };
+  }
+  var v53t = blankV53();
+
   /* v50 — 공이 코드에 의해 일부러 옮겨지는 프레임 표시(킥·세트피스·골 리셋·리바운드 재배치).
      v50Watch 가 '물리만으로 튄 프레임'과 구분하는 데 쓴다. */
   var v50Why = '';
@@ -1661,8 +1671,10 @@
   function mkPlayer(side, player, kit, role, pos, x, y) {
     var bx = side === 'home' ? x : 100 - x;
     var by = side === 'home' ? y * 1.2 : WORLD_H - y * 1.2;
+    /* v53 — 자리 적성 페널티(주 포지션 0 · 인접 · 비적성 · 완전 딴 자리)를 경기 내내 들고 다닌다 */
+    var ap = (DS.aptPenalty ? DS.aptPenalty(player, pos) : { tier: 0, err: 1, acc: 0, spill: 0, def: 1, xg: 1, saveMiss: 0, label: '주 포지션', apt: 9, same: true });
     return {
-      side: side, player: player, kit: kit, role: role, pos: pos,
+      side: side, player: player, kit: kit, role: role, pos: pos, aptPen: ap,
       baseX: bx, baseY: by, x: bx, y: by, px: bx, py: by, tx: bx, ty: by,
       vx: 0, vy: 0, phase: Math.random() * 4, frame: 0,
       pose: null, poseT: 0, lean: 0, speed: 0,
@@ -2165,6 +2177,17 @@
     /* v26 — 경기 테마 BGM (로비 테마에서 부드럽게 넘어온다) */
     try { if (DS.Bgm) { DS.Bgm.play('match', 0.4); } } catch (e0) { /* 무시 */ }
     players = makeHomePlayers(cfg.lineup).concat(makeAwayPlayers(cfg.awayPlayers, cfg.awayFormation));
+    /* v53 — 자리 적성 티어 분포(계측·검증용) */
+    v53t = blankV53();
+    (function () {
+      var i3, q3, ap3;
+      for (i3 = 0; i3 < players.length; i3++) {
+        q3 = players[i3]; ap3 = q3.aptPen;
+        if (!ap3) { continue; }
+        v53t.tier[q3.side][ap3.tier] = (v53t.tier[q3.side][ap3.tier] || 0) + 1;
+        if (ap3.tier > 0) { v53t.tierOn[q3.side] += 1; }
+      }
+    })();
     /* v33 — 팀 전력차: 선발 11명 평균 OVR */
     (function () {
       var s = { home: 0, away: 0 }, n = { home: 0, away: 0 }, i2, q2;
@@ -4749,6 +4772,8 @@
   }
 
   function kickPass(p, q, type, origin) {
+    /* v53 — 팀별 패스 시도 수(자리 적성 대조 시뮬용) */
+    if (v53t.pass[p.side] != null) { v53t.pass[p.side] += 1; }
     /* v35 — 측면 돌파 집계: 공격 3분의 1 지역의 터치라인 근처로 공이 들어가면 '측면 진입' */
     if ((q.x < 22 || q.x > 78) && progressOf(p.side, q.y) > 0.66) { v35t.flankEntry[p.side] += 1; }
     var dir = goalDir(p.side);
@@ -4777,6 +4802,8 @@
     err *= clamp(1 - (gE >= 0 ? 1 : -1) * (0.008 * aE + 0.0012 * aE * aE), 0.62, 1.45);
     /* v44 — 전력 우위 팀의 패스 유지(점유 체감) */
     err /= possK(p.side);
+    /* v53 — 자리 적성: 주 포지션이 아니면 패스가 흔들린다(인접 ×1.28~1.40 · 비적성 ×1.70~2.05 · 딴 자리 ×2.40~2.80) */
+    if (p.aptPen) { err *= p.aptPen.err; }
     if (type === 'through') {
       tx = clamp(q.x + (q.baseX < 50 ? 2 : -2) + range(-err, err), q.zone.xMin, q.zone.xMax);
       ty = clamp(q.y + dir * 11, q.zone.yMin, q.zone.yMax);
@@ -5547,6 +5574,8 @@
     if (p.side === 'home' && buffOf('jokersub') > 0 && minute() >= 60) { acc += 0.05 * cardK(p.side); }
     if (p.side === 'home' && buffOf('roar') > 0) { acc += 0.06 * cardK(p.side); }
     if (p.side === 'home' && buffOf('invert') > 0) { acc += 0.05 * cardK(p.side); }
+    /* v53 — 주 포지션이 아니면 마무리 정확도가 떨어진다(인접 -4~7%p · 비적성 -12~18%p · 딴 자리 -20~26%p) */
+    if (p.aptPen) { acc += p.aptPen.acc; }
     var onTarget = chance(clamp(acc, 0.2, 0.9));
     var xg = clamp(0.62 * Math.exp(-dist / 11) + p.player.stats.atk / 2600, 0.02, 0.52) * qk * V39_XG;
     if (dist < 11.5) { xg += 0.075; }
@@ -5570,6 +5599,8 @@
     if (p.side === 'home') { xg += mfx('shoot') * 0.004 + mfx('atk') * 0.002; }
     else { xg -= mfx('def') * 0.005 + mfx('press') * 0.001; }
     if (!onTarget) { xg *= 0.12; }
+    /* v53 — 자리 적성: 슛 마무리 질도 함께 본다 */
+    if (p.aptPen) { xg *= p.aptPen.xg; }
     /* v49 ④ — 골키퍼가 코너에 올라간 팀은 역습에서 빈 골문을 내준다 */
     var gkE = goalkeeper(p.side === 'home' ? 'away' : 'home');
     if (gkE && gkE.recoverT > 0 && Math.abs(gkE.y - ownGoalY(gkE.side)) > 24) { xg *= 1.32; }
@@ -5688,6 +5719,15 @@
       return;
     }
     if (gk) {
+      /* v53 — 자리 적성: 골키퍼 자리에 선 필드 플레이어(또는 비적성 GK)는 선방에 실패한다 */
+      if (gk.aptPen && gk.aptPen.saveMiss > 0 && chance(gk.aptPen.saveMiss)) {
+        v53t.gkMiss[gk.side] += 1;
+        bubble(gk, '\ud83d\ude31 \ub193\uce64\ub2e4!', '#ff9d7a', 1.3);
+        say('\uace8\ud0a4\ud37c \uc790\ub9ac\uc5d0 \uc120 ' + short(gk.name) + ' \u2014 \uacf5\uc744 \uc81c\ub300\ub85c \ucc98\ub9ac\ud558\uc9c0 \ubabb\ud569\ub2c8\ub2e4!', 'goal');
+        lastGoalXg = s.xg;
+        goal(p, p.side);
+        return;
+      }
       /* v49 ① — 선방 중 일부는 잡지 않고 쳐내 박스 앞 세컨드볼 싸움으로 이어진다 */
       if (v49ParryReady(gk, s)) { save(gk, true); v49Parry(gk, s); return; }
       save(gk);
@@ -6741,6 +6781,9 @@
     var atkSkill = carrier.player.stats.spd * 0.7 + carrier.player.stats.atk * 0.3 + 12;
     /* v33 — 팀 전력차: 압박·탈취 성공률에 그대로 반영 */
     defSkill *= duelK(defender.side);
+    /* v53 — 자리 적성: 수비 자리가 아니면 태클·걷어내기가 약해진다 */
+    if (defender.aptPen) { defSkill *= defender.aptPen.def; }
+    if (carrier.aptPen && carrier.aptPen.tier >= 3) { defSkill *= 1.08; }   /* 볼 다루는 쪽도 비적성 */
     atkSkill *= duelK(carrier.side);
     var pT = clamp(0.85 * (defSkill / (defSkill + atkSkill)) * dt * 1.9 * near * 0.30, 0, 0.5);
     /* v44 — 전력 우위 팀의 탈취 성공↑ · 탈취당함↓ (점유 체감) */
@@ -8252,6 +8295,21 @@
         var rv = ball.receiver, wt = oneTwo;
         var ckRecv = ball.crossKind;
         oneTwo = null;
+        /* v53 — 자리 적성: 트래핑·퍼스트터치 실수(볼 흘림). 주 포지션이 아니면 확률이 커진다 */
+        if (rv.aptPen && rv.aptPen.spill > 0 && chance(rv.aptPen.spill)) {
+          v53t.spill[rv.side] += 1;
+          ball.kind = 'idle';
+          ball.aim = null; ball.receiver = null; ball.from = null;
+          ball.x = rv.x + range(-1.8, 1.8);
+          ball.y = rv.y + range(-1.8, 1.8);
+          ball.z = 0; ball.vz = 0; ball.flight = 0;
+          ball.vx = range(-7, 7); ball.vy = range(-7, 7);
+          play.looseT = 0.35;
+          bubble(rv, '\ud83d\ude35 볼 흘림!', '#ffd479', 1.2);
+          if (rv.side === 'home') { addRating(rv, -0.04); }
+          M.phase = 'play';
+          return;
+        }
         giveBall(rv);
         if (ckRecv === 'switch') { noteSwitchDone(rv, true); }
         else if (ckRecv === 'through') { noteThroughDone(rv); }
@@ -11622,6 +11680,22 @@
       tokenScale: tokenScale(), camZ: Math.round(cam.z * 1000) / 1000
     };
   };
+
+  /* v53 — 자리 적성 계측: 팀별 티어 분포·볼 흘림·GK 실책 */
+  M.v53 = function () {
+    var t = v53t, out = { spill: { home: t.spill.home, away: t.spill.away },
+      gkMiss: { home: t.gkMiss.home, away: t.gkMiss.away },
+      pass: { home: t.pass.home, away: t.pass.away },
+      tier: { home: t.tier.home.slice(), away: t.tier.away.slice() }, list: [] }, i, q;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (!q.aptPen) { continue; }
+      out.list.push({ side: q.side, name: q.name, own: q.player.pos, slot: q.pos, apt: q.aptPen.apt,
+        tier: q.aptPen.tier, err: q.aptPen.err, acc: q.aptPen.acc, spill: q.aptPen.spill });
+    }
+    return out;
+  };
+  M.aptPen = function (player, slot) { return DS.aptPenalty(player, slot); };
 
   M.v50 = function () {
     var t = v50t;

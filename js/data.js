@@ -1611,22 +1611,105 @@
     return 'dong';
   }
 
+  /* v53 — 적성도 세분화. 주 포지션(9)과 옆자리 사이를 확실히 벌린다.
+       주 포지션 8~9 · 인접(APT_NEAR: ST↔CF, CB↔LB/RB·DM, CM↔DM/AM …) 6~8
+       같은 줄 다른 자리(예: LWF↔RWF, CB↔LWB) 4~6 · 먼 자리 1~3 · GK↔필드 1~2.
+     경기 엔진(js/match.js)은 이 값을 그대로 4단계 페널티로 읽는다(DS.aptPenalty). */
   function makeAptitude(pos, foot) {
     var apt = {};
     var i, code, base, gp = posGroup(pos);
     for (i = 0; i < APT_LIST.length; i++) {
       code = APT_LIST[i];
       if (code === pos) { apt[code] = clamp(Math.max(7, irange(8, 9) + footAdjust(foot, code)), 1, 9); continue; }
-      if (posGroup(code) === gp) { base = irange(5, 8); }
-      else if (APT_NEAR[pos] && APT_NEAR[pos].indexOf(code) >= 0) { base = irange(4, 7); }
-      else { base = irange(1, 4); }
-      if (gp === 'GK' && code !== 'GK') { base = irange(1, 3); }
-      if (code === 'GK' && gp !== 'GK') { base = irange(1, 2); }
-      apt[code] = clamp(base + footAdjust(foot, code), 1, 9);
+      if (gp === 'GK' && code !== 'GK') { base = irange(1, 2); }
+      else if (code === 'GK' && gp !== 'GK') { base = irange(1, 2); }
+      else if (APT_NEAR[pos] && APT_NEAR[pos].indexOf(code) >= 0) { base = irange(6, 8); }
+      else if (posGroup(code) === gp) { base = irange(4, 6); }
+      else { base = irange(1, 3); }
+      apt[code] = clamp(Math.min(8, base + footAdjust(foot, code)), 1, 8);
     }
     enforceFootOrder(apt, foot);
     return apt;
   }
+  /* 옛 세이브의 적성표를 v53 기준으로 다시 잡는다(한 번만). 5,000원으로 바꾼 포지션은 9 유지. */
+  DS.ensureAptitude = function (p) {
+    if (!p || p.aptV === 53) { return p; }
+    var foot = DS.ensureFoot(p);
+    var log = Array.isArray(p.posLog) ? p.posLog : [];
+    p.apt = makeAptitude(p.pos, foot);
+    if (log.length) {
+      p.apt[p.pos] = 9;
+      var i, from;
+      for (i = 0; i < log.length; i++) {
+        from = log[i] && log[i].from;
+        if (from && from !== p.pos) { p.apt[from] = Math.max(p.apt[from] || 1, 7); }
+      }
+      DS.enforceFootOrder(p.apt, foot, p.pos);
+    }
+    p.aptV = 53;
+    p.playType = playTypeFor(p);
+    return p;
+  };
+
+  /* ─────────────────────────  v53 — 자리 적성 페널티 (4단계)  ─────────────────────────
+     주 포지션(같은 자리)은 페널티 0, 옆자리·먼 자리로 갈수록 실수가 커진다.
+       tier 0 주 포지션(9~10)  : 기준
+       tier 2 인접·유사(7~8)   : 패스 오차 ×1.28~1.40 · 슈팅 정확 -4~7%p · 볼 흘림 소폭
+       tier 3 비적성(4~6)      : 패스 오차 ×1.70~2.05 · 슈팅 정확 -12~18%p · 턴오버 크게
+       tier 4 완전 딴 자리(1~3)·GK↔필드 : 패스 오차 ×2.40~2.80 · 슈팅 정확 -20~26%p · 치명적
+     값은 적성 1점 단위로 선형 보간한다(적성 7과 8이 다르게 느껴지도록). */
+  function lerp(a, b, t) { return a + (b - a) * clamp(t, 0, 1); }
+  DS.APT_TIER_NAME = ['주 포지션', '적성 우수', '인접 자리', '비적성 자리', '완전 다른 자리'];
+  DS.aptPenalty = function (p, slotPos) {
+    var apt = (p && p.apt && typeof p.apt[slotPos] === 'number') ? p.apt[slotPos] : 5;
+    var own = (p && p.pos) || slotPos;
+    var same = own === slotPos;
+    var gkMix = (slotPos === 'GK') !== (own === 'GK');
+    var out = { apt: apt, own: own, slot: slotPos, same: same, gkMix: gkMix, tier: 0,
+      label: '주 포지션', err: 1, acc: 0, spill: 0, def: 1, xg: 1, saveMiss: 0 };
+    if (same && !gkMix) { return out; }
+    if (gkMix) {
+      out.tier = 4; out.label = '골키퍼↔필드';
+      out.err = 2.80; out.acc = -0.26; out.spill = 0.24; out.def = 0.72; out.xg = 0.80; out.saveMiss = 0.58;
+      return out;
+    }
+    if (apt >= 9) {
+      out.tier = 1; out.label = '적성 우수';
+      out.err = 1.02; out.acc = -0.005; out.spill = 0.004; out.def = 0.99; out.xg = 0.998;
+      return out;
+    }
+    if (apt >= 7) {
+      var t2 = (apt - 7);                        /* 0 = 적성 7, 1 = 적성 8 */
+      out.tier = 2; out.label = '인접 자리';
+      out.err = lerp(1.40, 1.28, t2);
+      out.acc = lerp(-0.07, -0.04, t2);
+      out.spill = lerp(0.045, 0.020, t2);
+      out.def = lerp(0.93, 0.96, t2);
+      out.xg = lerp(0.960, 0.980, t2);
+      out.saveMiss = lerp(0.10, 0.05, t2);
+      return out;
+    }
+    if (apt >= 4) {
+      var t3 = (apt - 4) / 2;                    /* 0 = 적성 4, 1 = 적성 6 */
+      out.tier = 3; out.label = '비적성 자리';
+      out.err = lerp(2.05, 1.70, t3);
+      out.acc = lerp(-0.18, -0.12, t3);
+      out.spill = lerp(0.115, 0.060, t3);
+      out.def = lerp(0.84, 0.91, t3);
+      out.xg = lerp(0.885, 0.935, t3);
+      out.saveMiss = lerp(0.34, 0.24, t3);
+      return out;
+    }
+    var t4 = clamp((apt - 1) / 2, 0, 1);         /* 0 = 적성 1, 1 = 적성 3 */
+    out.tier = 4; out.label = '완전 다른 자리';
+    out.err = lerp(2.80, 2.40, t4);
+    out.acc = lerp(-0.26, -0.20, t4);
+    out.spill = lerp(0.220, 0.150, t4);
+    out.def = lerp(0.72, 0.80, t4);
+    out.xg = lerp(0.800, 0.870, t4);
+    out.saveMiss = lerp(0.58, 0.45, t4);
+    return out;
+  };
 
   /* 일러스트(1~32)별 헤어 · 피부 · 유니폼 특징 — SD 스프라이트와 매칭 */
   var PIC_META = [
@@ -2006,10 +2089,11 @@
         p.name = '한지호'; p.nickname = '우리 골문의 마지막 벽';
       }
       p.apt = makeAptitude(p.pos, p.foot);
-      /* 동 등급 신인 — 포지션 적성도 아직 낮다 (기본값의 45% 수준, 2~6) */
+      /* v53 — 동 등급 신인은 자기 자리 적성만 한 단계 낮다(7~8). 나머지는 정규 분포.
+         (v52까지는 적성표 전체를 45%(2~6)로 깎아, v53의 자리 페널티 기준과 어긋났다) */
       var ak;
       for (ak in p.apt) {
-        if (p.apt.hasOwnProperty(ak)) { p.apt[ak] = clamp(Math.round(p.apt[ak] * 0.45), 2, 6); }
+        if (p.apt.hasOwnProperty(ak) && ak === p.pos) { p.apt[ak] = clamp(p.apt[ak] - 1, 7, 9); }
       }
       p.stats = statSheet(p);
       p.role = null;
@@ -2046,8 +2130,8 @@
      v39b — 유저 확정: "유소년이 16세로 시작하는데 6~7시즌 걸려야 풀잠재력". 레벨이 오르는
         간격은 크게 늘리고(경기 EXP 요구치 ×4.6) 레벨 1회가 주는 잔량은 키워서(0.08 → 0.38),
         한 시즌에 OVR +3~5씩 6~7시즌에 걸쳐 완성되는 곡선으로 바꿨다(scripts/v39b_pace.py). */
-  DS.LEVEL_GAIN = 0.38;        /* 1군 레벨당 성장 잔량 (레벨 +1 = OVR 약 +2.1) */
-  DS.RESERVE_LEVEL_GAIN = 0.46;/* 2군·유소년 레벨당 (아카데미도 1군의 절반 수준으로 자란다) */
+  DS.LEVEL_GAIN = 0.38;        /* v39b 1군 레벨당 성장 잔량 — v53부터는 DS.devTick(완숙 곡선)이 중심 */
+  DS.RESERVE_LEVEL_GAIN = 0.46;/* v39b 2군·유소년 레벨당 — v53은 쓰지 않음(호환용으로 남김) */
   DS.TRAIN_GAIN_K = 0.02;      /* v39b — 특훈 메뉴 1점당 잔량 (메뉴 2개 = 0.04) */
   DS.growSoft = function (p, key, amt) {
     if (!p || !key || !(amt > 0)) { return 0; }
@@ -2110,9 +2194,104 @@
     return st.name + ' · ' + st.desc;
   };
 
+  /* ─────────────────────────  v53 — 등급별 완숙 곡선  ─────────────────────────
+     같은 16세 유소년이라도 등급이 높으면 더 빠르고 이르게 완성된다.
+       동 26~27세 (×1.00) · 은 25~26세 (×1.18) · 금 24~25세 (×1.38) · 레전드 22~23세 (×1.75)
+     '×배'는 같은 나이에서의 성장 속도 표기다(18세 기준 완숙까지 걸리는 기간이 그만큼 짧다).
+     실제 곡선은 DS.devTick 이 '완숙 목표 나이'에 맞춰 그린다 — 잠재가 큰 레전드도 잠재가 작은
+     동보다 늦어지지 않는다. 나이 단계(급성장/성숙기/정체기/하락기)와 유소년 ×2.2(21세까지)는 그대로다.
+     하락기는 모든 등급 32세부터 — 레전드는 22~31세 전성기를 동보다 4년 더 누린다. */
+  var MATURE = {
+    dong:   { from: 26, to: 27, mult: 1.00, tag: '표준',   desc: '무난하게 늦게 완성되는 기본 성장' },
+    eun:    { from: 25, to: 26, mult: 1.18, tag: '준조숙', desc: '동보다 1년 빠른 성장' },
+    geum:   { from: 24, to: 25, mult: 1.38, tag: '조숙',   desc: '은보다 1년 더 빠른 성장' },
+    legend: { from: 22, to: 23, mult: 1.75, tag: '초조숙', desc: '20대 초반에 완성되는 천재형 성장' }
+  };
+  DS.MATURE = MATURE;
+  DS.matureOf = function (p) {
+    var k = (p && p.rarity) || 'dong';
+    return MATURE[k] || MATURE.dong;
+  };
+  DS.matureLabel = function (p) { var m = DS.matureOf(p); return m.from + '~' + m.to + '세'; };
+  DS.matureText = function (p) {
+    var m = DS.matureOf(p);
+    return '완숙 ' + m.from + '~' + m.to + '세 (' + m.tag + ')';
+  };
+  /* ─── v53 — 완숙 곡선의 실제 성장(경기 1회마다) ───
+     한 선수의 성장 계획(p.devPlan)을 잡고, '완숙 목표 나이까지 남은 경기 수'에 맞춰
+     잠재력으로 가는 직선을 그어 둔 뒤 매 경기 그 직선에 맞춰 모자란 만큼만 올린다.
+       · 18세 동(잠재 73, 58 시작) : 만 27세까지 342경기 → 시즌 +1.7 (레벨업이 채운 만큼은 건너뛴다)
+       · 18세 레전드(잠재 91, 62 시작) : 만 23세까지 190경기 → 시즌 +5.6
+     레벨업·특훈으로 이미 직선보다 앞서 있으면 성장을 쉬어 간다 — 그래서 '완숙 목표 나이'가
+     지켜지고, 등급이 높아 잠재가 커도 늦어지지 않는다. 한 경기 상승 상한 0.4 OVR(튀지 않게).
+     p.devPlan 은 저장 데이터에 남는다(옛 세이브는 첫 경기에서 그 시점 기준으로 새로 잡힌다). */
+  DS.MATURE_FILL = 0.97;        /* 완숙 목표 나이에 잠재의 97%까지 */
+  DS.DEV_STEP_MAX = 0.40;       /* 경기 1회 OVR 상승 상한 */
+  DS.devTick = function (p, opts) {
+    if (!p) { return 0; }
+    var pot = potOf(p), cur = rawRating(p), gap = pot - cur;
+    if (gap <= 0) { return 0; }
+    var m = DS.matureOf(p), age = (typeof p.age === 'number' && p.age > 0) ? p.age : 20;
+    var plan = p.devPlan;
+    if (!plan || typeof plan.left !== 'number' || plan.pot !== pot) {
+      var years = m.to - age;
+      var st0 = DS.ageStage(age);
+      if (years > 0) {
+        plan = { ovr0: cur, pot: pot, rounds: Math.round(years * 38), left: Math.round(years * 38) };
+      } else {
+        /* 이미 완숙 나이를 지난 선수는 남은 성장을 두 시즌 분량으로 늘어지게 */
+        var k = st0.key === 'decline' ? 0.20 : 0.45;
+        plan = { ovr0: cur, pot: pot, rounds: 76, left: 76, slow: k };
+      }
+      p.devPlan = plan;
+    }
+    plan.left = Math.max(0, plan.left - 1);
+    var span = Math.max(1, plan.rounds);
+    var prog = 1 - plan.left / span;
+    var target = plan.ovr0 + (pot - plan.ovr0) * DS.MATURE_FILL * prog;
+    var diff = target - cur;
+    if (!(diff > 0.015)) { return 0; }
+    if (plan.slow) { diff = Math.min(diff, diff * plan.slow + 0.02); }
+    var up = Math.min(diff, DS.DEV_STEP_MAX);
+    var w = (POS[p.pos] && POS[p.pos].w) || { s: 0.3, t: 0.3, p: 0.4 };
+    /* 상한에 가까우면 '능력치 1점이 옮기는 OVR'이 남은 잠재보다 커서 성장이 막힌다.
+       그래서 남은 잠재에 맞는(=넘지 않는) 능력치 칸을 골라 마무리한다. */
+    var order = ['s', 't', 'p'], cand = [], kk, k2, w2;
+    for (kk = 0; kk < order.length; kk++) {
+      k2 = order[kk]; w2 = w[k2] || 0.3;
+      if ((p[k2] || 1) >= 9.999) { continue; }                /* 이미 10인 능력치는 제외 */
+      cand.push({ k: k2, step: Math.max(0.6, w2 * 7.2), room: 10 - (p[k2] || 1), weight: w2 });
+    }
+    if (!cand.length) { return 0; }
+    /* 성장은 여러 능력치에 고르게 — 남은 여유(room)가 큰 칸을 우선 고른다(한 칸이 10에 막혀 멈추지 않게) */
+    cand.sort(function (a, b) { return (b.weight * b.room) - (a.weight * a.room); });
+    var best = cand[0].k;
+    for (kk = 0; kk < cand.length; kk++) {                    /* 남은 잠재를 넘지 않는 칸으로 마무리 */
+      if (cand[kk].step <= gap + 0.02) { best = cand[kk].k; break; }
+    }
+    var perStat = Math.max(0.6, (w[best] || 0.3) * 7.2);       /* 그 능력치 1점이 옮기는 OVR */
+    var amt = up / perStat;
+    var moved = DS.growSoft(p, best, amt);
+    if (moved || amt) { p.dev = Math.round(((p.dev || 0) + amt) * 100) / 100; }
+    return up;
+  };
+
+  /* 완숙 목표 대비 지금 위치 — 화면 표시용(16세 시작 → 완숙 상한을 100%) */
+  DS.matureState = function (p) {
+    var m = DS.matureOf(p), age = (p && typeof p.age === 'number') ? p.age : 0;
+    var pct = clamp(Math.round((age - 16) / Math.max(1, m.to - 16) * 100), 0, 100);
+    if (!age) { return { key: 'unknown', name: '나이 미상', pct: 0, mature: m }; }
+    if (age < m.from) {
+      return { key: 'grow', name: age <= 21 ? '유소년 성장기' : '성장 중', pct: pct, mature: m,
+        desc: m.from - age + '년 뒤 완숙' };
+    }
+    if (age <= m.to) { return { key: 'peak', name: '완숙 구간', pct: pct, mature: m, desc: '지금이 완성 구간' }; }
+    if (age <= 31) { return { key: 'prime', name: '전성기 유지', pct: 100, mature: m, desc: '완숙 후 전성기' }; }
+    return { key: 'decline', name: '하락기', pct: 100, mature: m, desc: '32세+ 피지컬 하락' };
+  };
+
   /* 유소년(아카데미·승격 후에도 유지) EXP 가중 */
-  DS.YOUTH_EXP_MULT = 2.2;
-  /* v39 — 유소년 EXP 배율(×2.2 · 감독 youthMult)은 '21세까지'만. 22세부터는 일반 선수와 같다.
+  DS.YOUTH_EXP_MULT = 2.2;  /* v39 — 유소년 EXP 배율(×2.2 · 감독 youthMult)은 '21세까지'만. 22세부터는 일반 선수와 같다.
      (유저 확정: "유망주도 21세까지") */
   DS.YOUTH_AGE_MAX = 21;
   DS.isYouthOrigin = function (p) { return !!(p && (p.originYouth || p.youth)); };
@@ -2137,8 +2316,9 @@
     return keys[keys.length - 1];
   }
 
-  /* 레벨업 1회의 능력치 성장 — 감독 growth.bias 가 실제로 분배 확률을 바꿉는다.
-     mode: 'first'(1군) = 기존 v21 속도 유지 · 'reserve'(2군) = 두 시즌 완만 성장 곡선 */
+  /* 레벨업 1회의 능력치 성장 — 감독 growth.bias 가 실제로 분배 확률을 바꾼다.
+     mode: 'first'(1군) · 'reserve'(2군/유소년)
+     v53 — 성장의 중심은 경기마다 붙는 DS.devTick(완숙 곡선)이고, 레벨업은 보조 성장이다. */
   DS.growOnLevel = function (p, mgr, mode) {
     if (!p) { return; }
     var w = (POS[p.pos] && POS[p.pos].w) || { s: 0.3, t: 0.3, p: 0.4 };
@@ -2146,29 +2326,18 @@
     for (i = 0; i < keys.length; i++) { adj[keys[i]] = (w[keys[i]] || 0) * (bias[keys[i]] || 1); }
     var best = keys[0];
     for (i = 1; i < keys.length; i++) { if (adj[keys[i]] > adj[best]) { best = keys[i]; } }
-    var pot = potOf(p), cur = ratingOf(p);
-    var head = clamp((pot - cur) / 40, 0, 1);      /* 잠재력에 가까울수록 더디게 (상한 도달 시 0) */
-    var o, v;
-    /* v33 — 잠재력 도달 뒤에는 어떤 성장에서도 OVR을 넘기지 않는다.
-       (v32까지의 `|| chance(0.35)`가 상한을 무시하고 계속 올렸다) */
-    function bump(key) {
-      if (!key || rawRating(p) >= pot || (p[key] || 1) >= 10) { return false; }
-      var before = p[key];
-      p[key] = clamp(before + 1, 1, 10);
-      if (rawRating(p) > pot) { p[key] = before; return false; }
-      return true;
+    var pot = potOf(p), cur = ratingOf(p), v;
+    /* v53 — 성장의 중심은 경기마다 붙는 DS.devTick(완숙 곡선)으로 옮겼다.
+       레벨업은 '보조'로 남겨, 감독 성장 성향(bias)이 어느 능력치를 밀어 주는지는 그대로 둔다. */
+    if (pot - cur > 0) {
+      DS.growSoft(p, best, (mode === 'reserve' ? 0.03 : 0.02));
+      if (chance(mode === 'reserve' ? 0.30 : 0.20)) {
+        DS.growSoft(p, weightedKey(keys, adj), 0.012);
+      }
     }
-    if (mode === 'reserve') {
-      /* 유소년·2군 — v39b부터는 레벨 간격이 넓어져 한 시즌 +3~4 수준 */
-      DS.growSoft(p, best, DS.RESERVE_LEVEL_GAIN * (0.65 + 0.35 * head));
-      if (chance(0.45)) { DS.growSoft(p, weightedKey(keys, adj), DS.RESERVE_LEVEL_GAIN * 0.45); }
-      if (chance(0.20)) { v = p.set && p.set.cap; if (typeof v === 'number') { p.set.cap = clamp(v + 1, 1, 10); } }
-    } else {
-      /* v39 — 레벨당 성장을 소수 잔량으로.
-         예전엔 레벨 1회에 능력치 1.4점(OVR +8~10)이 붙어 두세 레벨이면 상한을 찍었다.
-         v39b — 잔량을 0.38로 키우고 레벨 자체는 드물게(요구치 ×4.6). 레벨 1회 = OVR 약 +2.1. */
-      DS.growSoft(p, best, DS.LEVEL_GAIN * (0.7 + 0.3 * head));
-      if (chance(0.22)) { v = p.set && p.set.cap; if (typeof v === 'number') { p.set.cap = clamp(v + 1, 1, 10); } }
+    if (chance(mode === 'reserve' ? 0.20 : 0.22)) {
+      v = p.set && p.set.cap;
+      if (typeof v === 'number') { p.set.cap = clamp(v + 1, 1, 10); }
     }
     p.stats = statSheet(p);
   };
@@ -2184,13 +2353,15 @@
     var goals = o.goals || 0, assists = o.assists || 0;
     var raw = base + Math.max(0, rating - 5.5) * 55 + goals * 80 + assists * 45;
     var youthMult = youth ? (DS.YOUTH_EXP_MULT * (g.youthMult || 1)) : 1;
-    var mult = (o.kindMult || 1) * stage.expMult * (g.expMult || 1) * youthMult;
+    /* v53 — 등급별 완숙 속도: 동 ×1.00 · 은 ×1.18 · 금 ×1.38 · 레전드 ×1.75 (경기 EXP 배율) */
+    var rareMult = DS.matureOf(p).mult || 1;
+    var mult = (o.kindMult || 1) * stage.expMult * (g.expMult || 1) * youthMult * rareMult;
     return {
       exp: Math.max(1, Math.round(raw * mult)),
       base: Math.round(raw),
       mult: Math.round(mult * 100) / 100,
       stage: stage.key, stageName: stage.name, stageMult: stage.expMult,
-      youth: youth, youthMult: Math.round(youthMult * 100) / 100,
+      youth: youth, youthMult: Math.round(youthMult * 100) / 100, rareMult: rareMult,
       mgrExp: g.expMult || 1, mgrYouth: youth ? (g.youthMult || 1) : 1,
       headroom: DS.headroom(p)
     };
@@ -2298,6 +2469,8 @@
       var posK = p.pos === 'GK' ? 1.5 : (grp === 'DF' ? 1.45 : (grp === 'MF' ? 1.15 : 1));
       var expGain = Math.max(1, Math.round(calc.exp * posK));
       var ups = DS.addExp(p, expGain, mgr, 'reserve');
+      /* v53 — 2군 경기에도 완숙 곡선 성장이 붙는다(아카데미 2~3시즌도 의미 있는 시간) */
+      DS.devTick(p, { play: 0.92 });
       p.apps = (p.apps || 0) + 1;
       p.goals = (p.goals || 0) + gl;
       p.assists = (p.assists || 0) + as;
