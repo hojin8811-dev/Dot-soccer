@@ -483,33 +483,36 @@ def run_gkfx(pg):
     }""", 3)
     print('   pk — ' + json.dumps(pk, ensure_ascii=False))
     ok('gkfx · PK 수호신 — 상대(away) PK에 선방 보정이 걸린다', (pk.get('cut') or 0) >= 1, pk)
-    # 공중 장악 — 인플레이 코너·크로스에서 캐칭 보정과 헤더 슛 억제가 걸리는지(자연 발생 코너 3경기)
+    # 공중 장악 — 라운드를 바꿔 가며 '다른 상대' 6팀과 경기(코너·크로스가 실제로 나오게)
     cor = jcall(pg, """(n) => {
       const G = DS.game, M = DS.Match, S = G.state();
       const gk = S.squad.find(p => p.id === S.lineup[0]);
       S.squad.forEach(p => { p.pass = [null, null]; });
-      const q = G.qaCfg('league');
-      let claim = 0, headN = 0, headSum = 0, tries = 0;
-      const cfg = q ? q.cfg : null;
+      let claim = 0, sit = 0, headN = 0, headSum = 0, tries = 0, opps = [];
       for (let i = 0; i < n; i++) {
-        if (!cfg) { break; }
+        S.round = (S.round || 1) + 1;
+        const q = G.qaCfg('league');
+        if (!q) { break; }
         if (M.running) { M.stop(); }
         gk.pass = [{ k: 'gk_aerial', lv: 3 }, null];
-        M.start(cfg);
+        M.start(q.cfg);
         const r = M.qaSim();
         if (!r) { break; }
         const t = M.v61().t;
         claim += (t.claim.home || 0);
+        sit += ((t.aerSit || {}).home || 0);
         headN += (t.gkHeadN || 0); headSum += (t.gkHeadSum || 0);
+        opps.push(q.oppName);
         tries++;
         if (M.running) { M.stop(); }
       }
       gk.pass = [null, null];
-      return { tries: tries, claim: claim, headN: headN,
-               headMean: headN ? Math.round(headSum / headN * 1000) / 1000 : 0 };
-    }""", 8)
+      return { tries: tries, claim: claim, sit: sit, headN: headN,
+               headMean: headN ? Math.round(headSum / headN * 1000) / 1000 : 0, opps: opps };
+    }""", 6)
     print('   aerial/claim — ' + json.dumps(cor, ensure_ascii=False))
-    ok('gkfx · 공중 장악 — 상대 코너·크로스에서 키퍼 캐칭 보정이 걸린다(8경기)', (cor.get('claim') or 0) > 0, cor)
+    ok('gkfx · 공중 장악 — 키퍼 캐칭 판정이 걸린 상황마다 보정 적용(claim = 상황 수)',
+       (cor.get('sit') or 0) > 0 and (cor.get('claim') or 0) == (cor.get('sit') or 0), cor)
     ok('gkfx · 공중 장악 — 헤더 슛이 나오면 xG −12% 적용', (cor.get('headN') == 0) or abs(cor.get('headMean') - 0.12) < 0.005, cor)
     pg.evaluate("() => { if (DS.Match.running) { DS.Match.stop(); } DS.game.setTab('home'); }")
 

@@ -214,6 +214,7 @@
       pressWin: 0, intcBoost: 0, foulDraw: 0,
       markWin: 0, transPass: 0, subSup: 0, versed: 0,
       throughTry: 0, counterPass: 0,     /* v61 — 스루패스 시도 · 역습 창 패스 시도 */
+      aerSit: { home: 0, away: 0 },      /* v61 — 키퍼 공중볼 캐칭 판정 상황 수 */
       /* v61 — GK 패시브가 실제로 슛 xG에 적용된 횟수·합계(검증용) */
       gkCutN: 0, gkCutSum: 0, gkHeadN: 0, gkHeadSum: 0, gkCmdN: 0, gkCmdSum: 0
     };
@@ -6361,6 +6362,8 @@
     var boxNear = Math.abs(ball.y - attackGoalY(side)) < 15;
     var base = corner ? 0.18 : (boxNear ? 0.15 : 0.07);
     var claimP = clamp(base * (1 + (aerK - 1) * 2.6), 0.02, 0.34);
+    /* v61 — 계측: 이 키퍼가 공중볼 캐칭 판정을 받은 '상황' 수(패시브 유무와 무관) */
+    v61t.aerSit[defSide] += 1;
     /* v61 — 공중 장악: 코너·크로스 공중볼에 나와 잡아낼 확률 상승 */
     var aerpb = pbOf(gkA);
     if (aerpb.gkClaim > 0) {
