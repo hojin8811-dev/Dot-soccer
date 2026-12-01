@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""v63 검증 — 사선(아이소메트릭) 경기장 · 공 추적 카메라 · 우측 하단 미니맵 · 시점 전환
+"""v63b 검증 — 사선(아이소메트릭) 경기장 **세로 확장** · 공 추적 카메라 · 미니맵 · 시점 전환
 
-① ver    : index/sw/manifest 가 v63(?v=63&b=65) 로 일관 갱신됐는지
-② iso    : 사선 투영(45°·tilt) · 전체뷰에서 피치가 화면 안 · 카메라 네 귀퉁이에서도 배경 누출 0
+① ver    : index/sw/manifest 가 v63b(?v=63&b=66) 로 일관 갱신됐는지
+② iso    : 사선 투영(45°·tilt 0.80) · 전체뷰에서 피치 세로가 화면 세로의 92%↑ · 가로:세로 비율 1.15~1.35
+           · 카메라 네 귀퉁이 × 배율 3종에서 배경 누출 0px (**자홍 센티넬**로 실제 미도색 픽셀 계측)
 ③ cam    : 공 추적 카메라(공이 화면 중심 부근) · 클램프 · 줌 범위
 ④ toggle : HUD [사선/기본] 버튼 · 클릭 즉시 전환 · localStorage 유지 · 새로고침 뒤에도 유지 · 미니맵 on/off
 ⑤ render : 토큰 22 + 공 + 미니맵 점 실제 렌더(스크린샷) · 헤더/컷인 프레임
 ⑥ match  : 실제 루프 24초(×3) — 오류 0 · 시계 진행 · 미니맵 프레임 증가
-⑦ layout : 844×390 넘침 0 · 390×844 회전 안내 · 1920×1080 정상
+⑦ layout : 844×390 상단 36px · 하단 26px · 캔버스 328px(넘침 0) · 844×360 낮은 가로 · 390×844 회전 안내 · 1920×1080
 ⑧ live   : 라이브 URL md5 일치 · 라이브 사선 뷰 스크린샷
 
 사용:
   python3 scripts/v63_check.py [출력폴더] [all|ver|iso|cam|toggle|render|match|layout|live]
-  URL='https://hojin8811-dev.github.io/Dot-soccer/?v=63&b=65' python3 scripts/v63_check.py preview/v63 live
+  URL='https://hojin8811-dev.github.io/Dot-soccer/?v=63&b=66' python3 scripts/v63_check.py preview/v63 live
 """
 import hashlib, json, os, subprocess, sys, time, urllib.parse, urllib.request
 
@@ -27,9 +28,9 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else f'{ROOT}/preview/v63'
 MODE = sys.argv[2] if len(sys.argv) > 2 else 'all'
 os.makedirs(OUT, exist_ok=True)
 LIVE = os.environ.get('URL')
-BASE = LIVE or f'http://127.0.0.1:{PORT}/index.html?v=63&b=65'
-TAG = 'v63-live' if LIVE else 'v63'
-VER = 'v=63&b=65'
+BASE = LIVE or f'http://127.0.0.1:{PORT}/index.html?v=63&b=66'
+TAG = 'v63b-live' if LIVE else 'v63b'
+VER = 'v=63&b=66'
 PAGES = ['index.html', 'js/data.js', 'js/pvp.js', 'js/match.js', 'js/bgm.js', 'js/game.js',
          'css/style.css', 'sw.js', 'manifest.webmanifest']
 
@@ -103,17 +104,16 @@ def v63(pg):
     return get(pg, 'DS.Match.v63()')
 
 
-HOLE_JS = """() => { const c = document.getElementById('m-pitch');
+HOLE_JS = """() => DS.Match.qaHoleScan()"""
+GRASS_JS = """() => { const c = document.getElementById('m-pitch');
     const g = c.getContext('2d'); const d = g.getImageData(0, 0, c.width, c.height).data;
-    let hole = 0, grass = 0, brown = 0, n = d.length / 4;
+    let grass = 0, brown = 0, n = d.length / 4;
     for (let i = 0; i < d.length; i += 4) {
       const r = d[i], gg = d[i + 1], b = d[i + 2];
-      if (r === 7 && gg === 26 && b === 19) { hole++; }
       if (gg > 96 && gg > r + 18 && gg > b + 18) { grass++; }
       if (r > 70 && r > gg + 22 && gg > b) { brown++; }
     }
-    return { hole: hole, grass: Math.round(grass / n * 1000) / 10, brown: Math.round(brown / n * 1000) / 10, n: n }; }"""
-
+    return { grass: Math.round(grass / n * 1000) / 10, brown: Math.round(brown / n * 1000) / 10 }; }"""
 
 # ───────────────────────── ① 버전 ─────────────────────────
 def run_ver(pg):
@@ -123,15 +123,17 @@ def run_ver(pg):
     mf = open(os.path.join(ROOT, 'manifest.webmanifest'), encoding='utf-8').read()
     title = idx.split('<title>')[1].split('</title>')[0]
     ok('ver · index 제목 v63', title.startswith('꼬마일레븐 FC v63'), title)
-    ok('ver · index 모든 자원 ?v=63&b=65 (v62 잔재 0)', idx.count(VER) >= 9 and 'v=62' not in idx,
-       [idx.count(VER), idx.count('v=62')])
-    ok('ver · sw 캐시 이름 v63', 'dot-soccer-v63-' in sw and 'dot-soccer-v62' not in sw, sw.split('\n')[1][:52])
-    ok('ver · sw 프리캐시가 v63 쿼리', sw.count(VER) >= 6, sw.count(VER))
-    ok('ver · manifest start_url v63 · 설명 v63', VER in mf and 'v63' in mf and 'v62' not in mf,
-       [mf.count(VER), 'v62' in mf])
+    ok('ver · index 모든 자원 ?v=63&b=66 (v62·b=65 잔재 0)', idx.count(VER) >= 9 and 'v=62' not in idx and 'b=65' not in idx,
+       [idx.count(VER), idx.count('v=62'), idx.count('b=65')])
+    ok('ver · sw 캐시 이름 v63b', 'dot-soccer-v63b-' in sw and 'dot-soccer-v62' not in sw and 'dot-soccer-v63-' not in sw,
+       sw.split('\n')[1][:56])
+    ok('ver · sw 프리캐시가 v63b 쿼리', sw.count(VER) >= 6, sw.count(VER))
+    ok('ver · manifest start_url v63b · 설명 v63', VER in mf and 'v63' in mf and 'v62' not in mf and 'b=65' not in mf,
+       [mf.count(VER), 'v62' in mf, 'b=65' in mf])
     vers = js(pg, "return { u: [...document.querySelectorAll('link[rel=stylesheet],script[src]')].map(e => e.getAttribute('href') || e.getAttribute('src')) };")
     bad = [u for u in vers.get('u', []) if isinstance(u, str) and u.startswith(('js/', 'css/')) and VER not in u]
-    ok('ver · DOM 에 로드된 js/css 전부 ?v=63', bad == [], bad)
+    ok('ver · DOM 에 로드된 js/css 전부 ?v=63&b=66', bad == [], bad)
+    ok('ver · 모바일 viewport meta 유지', 'width=device-width' in idx and 'user-scalable=no' in idx, 'viewport')
 
 
 # ───────────────────────── ② 사선 투영 ─────────────────────────
@@ -141,38 +143,56 @@ def run_iso(pg):
     st = pg.evaluate("() => DS.Match.isoState()")
     print('   isoState — ' + json.dumps(st, ensure_ascii=False))
     ok('iso · 기본 시점이 사선 뷰(첫 진입에 바로 체감)', st['on'] is True and st['mode'] == 'iso', st)
-    ok('iso · 45° 사선 + 세로 눌림(2.5D)', abs(st['angleDeg'] - 45) <= 1 and 0.5 <= st['tilt'] <= 0.65, st)
+    ok('iso · 45° 사선 + 세로 눌림 0.78~0.84 (v63 0.56 → v63b 0.80)',
+       abs(st['angleDeg'] - 45) <= 1 and 0.78 <= st['tilt'] <= 0.84, st)
+    ok('iso · 사선 바운딩이 tilt 와 일치(extH/extW ≈ tilt)',
+       abs(st['extH'] / st['extW'] - st['tilt']) <= 0.02, [st['extH'], st['extW'], st['tilt']])
     pg.evaluate("() => DS.Match.setView('full')")
     time.sleep(1.2)
     v = v63(pg)
-    print('   full — ' + json.dumps({k: v[k] for k in ('pts', 'canvas', 'extW', 'extH')}, ensure_ascii=False)[:600])
+    print('   full — ' + json.dumps({k: v[k] for k in ('pts', 'canvas', 'extW', 'extH', 'span', 'shell')}, ensure_ascii=False)[:700])
     cw, ch = v['canvas']['w'], v['canvas']['h']
     corners = [v['pts'][k] for k in ('cornerTL', 'cornerTR', 'cornerBL', 'cornerBR')]
     inside = all(-2 <= c['x'] <= cw + 2 and -2 <= c['y'] <= ch + 2 for c in corners)
     ok('iso · 전체뷰에서 피치 네 귀퉁이가 화면 안에 들어온다', inside, corners)
     span_x = max(c['x'] for c in corners) - min(c['x'] for c in corners)
     span_y = max(c['y'] for c in corners) - min(c['y'] for c in corners)
-    ok('iso · 피치가 화면을 크게 쓴다(가로 70%↑ · 세로 80%↑)',
-       span_x >= cw * 0.70 and span_y >= ch * 0.80, [round(span_x), round(span_y), cw, ch])
-    ok('iso · 사선이 실제로 기울었다(대각 비율 1.4~2.2)',
-       1.4 <= span_x / max(1, span_y) <= 2.2, round(span_x / max(1, span_y), 2))
+    # v63b — 사용자 피드백 "세로가 더 길어야": 피치 세로가 캔버스 세로를 92%↑ 쓰고,
+    # 다이아몬드가 납작하게 눕지 않는다(가로:세로 1.15~1.35 · v63 은 1.79).
+    ok('iso · 피치가 화면 세로를 92%↑ 쓴다(세로 확장)', span_y >= ch * 0.92, [round(span_y), ch])
+    ok('iso · 피치 가로:세로 1.15~1.35 (v63 1.79 → 세로로 길어졌다)',
+       1.15 <= span_x / max(1, span_y) <= 1.35, round(span_x / max(1, span_y), 2))
+    ok('iso · 피치가 화면 가로도 55%↑ 쓴다', span_x >= cw * 0.55, [round(span_x), cw])
     ok('iso · 22명 전원이 화면 안', v['players'] == 22 and v['visible'] == 22, [v['players'], v['visible']])
     mm = v['minimap']
     ok('iso · 미니맵이 우측 하단(캔버스 안)', mm['x'] + mm['w'] <= cw and mm['y'] + mm['h'] <= ch
        and mm['x'] > cw * 0.6 and mm['y'] > ch * 0.5, mm)
     shot(pg, f'{TAG}-iso-full-844x390')
-    # 카메라 네 귀퉁이 + 세 배율 — 배경 누출(빈 공간) 0
-    holes = []
-    for tag, (cx, cy) in (('tl', (0, 0)), ('tr', (9999, 0)), ('bl', (0, 9999)), ('br', (9999, 9999))):
+    # 잔디·트랙이 실제로 그려지는지(픽셀) — 센티넬 모드 전에 정상 렌더로 확인
+    drawn = []
+    for tag, (cx, cy) in (('tl', (0, 0)), ('br', (9999, 9999))):
         pg.evaluate("() => DS.Match.qaCam(%f, %f, 1.42)" % (cx, cy))
-        time.sleep(0.45)
-        h = pg.evaluate(HOLE_JS)
-        holes.append((tag, h['hole'], h['grass'], h['brown']))
-        if tag in ('tl', 'br'):
-            shot(pg, f'{TAG}-iso-corner-{tag}-844x390')
+        time.sleep(0.4)
+        drawn.append((tag, pg.evaluate(HOLE_JS), pg.evaluate(GRASS_JS)))
+    print('   drawn — ' + json.dumps(drawn, ensure_ascii=False))
+    ok('iso · 화면에 잔디·트랙이 실제로 그려진다', all(d[2]['grass'] > 8 and d[2]['brown'] > 0.4 for d in drawn),
+       [d[2] for d in drawn])
+    # v63b — 배경 누출: 바닥을 자홍 센티넬로 칠하고 '스타디움이 덮지 못한 픽셀'을 직접 센다
+    pg.evaluate("() => DS.Match.qaHoleBg(true)")
+    holes = []
+    zs = (1.0, 1.42, 1.56)
+    for z in zs:
+        for tag, (cx, cy) in (('tl', (0, 0)), ('tr', (9999, 0)), ('bl', (0, 9999)), ('br', (9999, 9999))):
+            pg.evaluate("() => DS.Match.qaCam(%f, %f, %f)" % (cx, cy, z))
+            time.sleep(0.32)
+            holes.append((f'{tag}@{z}', pg.evaluate(HOLE_JS)['hole']))
+            if tag in ('tl', 'br') and z == 1.42:
+                shot(pg, f'{TAG}-iso-corner-{tag}-844x390')
+    pg.evaluate("() => DS.Match.qaHoleBg(false)")
     print('   holes — ' + json.dumps(holes, ensure_ascii=False))
-    ok('iso · 코너까지 몰아도 배경 누출(빈 공간) 0px', all(h[1] == 0 for h in holes), holes)
-    ok('iso · 화면에 잔디·트랙이 실제로 그려진다', all(h[2] > 8 and h[3] > 0.4 for h in holes), holes)
+    ok('iso · 코너 4방향 × 배율 3종 배경 누출(센티넬 잔존) 0px', all(h[1] == 0 for h in holes), holes)
+    prof = pg.evaluate(HOLE_JS)
+    ok('iso · 센티넬 해제 후 빈 픽셀 0', prof['hole'] == 0, prof)
 
 
 # ───────────────────────── ③ 공 추적 카메라 ─────────────────────────
@@ -354,6 +374,35 @@ def run_layout(pg):
     ok('layout · 844×390 가로 넘침 0', ov['over'] is False, ov)
     ok('layout · 상단 툴바 버튼이 한 줄에 다 들어간다(넘침·잘림 없음)',
        tools['isoRight'] <= tools['vw'] and tools['tw'] < tools['vw'] * 0.62, tools)
+    shell = pg.evaluate("""() => { const t = document.querySelector('.m-top').getBoundingClientRect();
+        const k = document.querySelector('.m-ticker').getBoundingClientRect();
+        const c = document.getElementById('m-pitch').getBoundingClientRect();
+        const b = document.querySelector('.mt-tools .tbtn');
+        return { top: Math.round(t.height), ticker: Math.round(k.height), canvas: Math.round(c.height),
+                 btnH: b ? Math.round(b.getBoundingClientRect().height) : 0 }; }""")
+    print('   shell — ' + json.dumps(shell, ensure_ascii=False))
+    ok('layout · 상단 헤더 36px · 하단 캐스터 바 26px (v63 40/30 → 슬림)',
+       shell['top'] <= 36 and shell['ticker'] <= 26, shell)
+    ok('layout · 피치 캔버스 세로 328px↑ (v63 320 → v63b 328)', shell['canvas'] >= 328, shell)
+    ok('layout · HUD 버튼 터치 영역 30px 유지', shell['btnH'] >= 30, shell)
+    # 844×360 (지원 최소 가로 높이) — 슬림 보정 미디어쿼리
+    pg.set_viewport_size({'width': 844, 'height': 360})
+    time.sleep(0.9)
+    low = pg.evaluate("""() => { const e = document.documentElement;
+        const t = document.querySelector('.m-top').getBoundingClientRect();
+        const k = document.querySelector('.m-ticker').getBoundingClientRect();
+        const c = document.getElementById('m-pitch').getBoundingClientRect();
+        const b = document.querySelector('.mt-tools .tbtn');
+        return { over: e.scrollWidth > innerWidth + 1, top: Math.round(t.height), ticker: Math.round(k.height),
+                 canvas: Math.round(c.height), btnH: b ? Math.round(b.getBoundingClientRect().height) : 0 }; }""")
+    print('   low360 — ' + json.dumps(low, ensure_ascii=False))
+    pg.evaluate("""() => { document.getElementById('m-cutin').className = '';
+        document.getElementById('m-wcut').className = ''; }""")
+    shot(pg, f'{TAG}-iso-844x360')
+    ok('layout · 844×360: 넘침 0 · 헤더 34 · 캐스터 24 · 캔버스 300↑ · 버튼 30px',
+       low['over'] is False and low['top'] <= 34 and low['ticker'] <= 24 and low['canvas'] >= 300 and low['btnH'] >= 30, low)
+    pg.set_viewport_size({'width': 844, 'height': 390})
+    time.sleep(0.7)
     pg.set_viewport_size({'width': 390, 'height': 844})
     time.sleep(0.7)
     rot = pg.evaluate("""() => { const r = document.querySelector('#rotate');
@@ -393,19 +442,27 @@ def run_live(pg):
             diff.append(f'{rel}: {e}'); continue
         if l != md5_local(rel):
             diff.append(rel)
-    ok('live · 라이브 파일 전부 로컬과 md5 일치(?v=63&b=65)', diff == [], diff)
+    ok('live · 라이브 파일 전부 로컬과 md5 일치(?v=63&b=66)', diff == [], diff)
     ok('live · 라이브 타이틀 v63', 'v63' in title and '꼬마일레븐' in title, title)
     fresh(pg, BASE)
     assert open_match(pg), '라이브 경기 시작 실패'
     st = pg.evaluate("() => DS.Match.isoState()")
-    ok('live · 라이브에서도 기본이 사선 뷰', st['on'] is True, st)
-    pg.evaluate("() => { DS.Match.setSpeed(2); }")
+    ok('live · 라이브에서도 기본이 사선 뷰 · tilt 0.80', st['on'] is True and st['tilt'] == 0.8, st)
+    pg.evaluate("() => DS.Match.setSpeed(2)")
     time.sleep(3.2)
     pg.evaluate("""() => { document.getElementById('m-cutin').className = '';
         document.getElementById('m-wcut').className = ''; }""")
     shot(pg, f'{TAG}-play-844x390')
     v = v63(pg)
     ok('live · 라이브 사선 뷰 렌더(토큰·미니맵 프레임)', v['on'] is True and v['minimapFrames'] > 30, [v['minimapFrames'], v['frames']])
+    ok('live · 라이브 캔버스 세로 328 · 헤더 36 · 캐스터 26',
+       v['canvas']['h'] >= 328 and v['shell']['top'] <= 36 and v['shell']['ticker'] <= 26, [v['canvas'], v['shell']])
+    pg.evaluate("() => DS.Match.qaHoleBg(true)")
+    pg.evaluate("() => DS.Match.qaCam(9999, 9999, 1.56)")
+    time.sleep(0.4)
+    hl = pg.evaluate(HOLE_JS)
+    pg.evaluate("() => DS.Match.qaHoleBg(false)")
+    ok('live · 라이브 코너 끝 배경 누출 0px(센티넬)', hl['hole'] == 0, hl)
     pg.evaluate("() => document.getElementById('m-iso').click()")
     time.sleep(1.2)
     shot(pg, f'{TAG}-flat-844x390')
@@ -416,14 +473,45 @@ def run_live(pg):
     pg.evaluate("() => DS.Match.setView('full')")
     time.sleep(1.2)
     shot(pg, f'{TAG}-iso-full-844x390')
-    ok('live · 라이브 전체뷰 스크린샷', v63(pg)['on'] is True, '')
+    vf = v63(pg)
+    ok('live · 라이브 전체뷰 스크린샷 · 세로 92%↑', vf['on'] is True and vf['span']['y'] >= vf['canvas']['h'] * 0.92, vf['span'])
     errs = pg.evaluate("() => window.__DS_ERRS || []")
     ok('live · 라이브 내부 오류 0', errs == [], errs)
     pg.evaluate("() => { if (DS.Match.running) { DS.Match.stop(); } }")
 
 
+# ───────────────────────── ⑥b 90분 완주 ─────────────────────────
+def run_full(pg):
+    fresh(pg)
+    assert open_match(pg), '경기 시작 실패'
+    pg.evaluate("() => DS.Match.setSpeed(3)")
+    t0 = time.time()
+    done = False
+    half = 0
+    while time.time() - t0 < 130:
+        time.sleep(1.0)
+        try:
+            # v40 하프타임 팀 토크 — '그대로 후반 시작(advstart)'을 눌러야 시계가 다시 간다
+            if pg.evaluate("""() => { const b = document.querySelector('[data-act=\"advstart\"], [data-act=\"halftime2\"]');
+                if (b) { b.click(); return true; } return false; }"""):
+                half += 1
+            if not pg.evaluate("() => DS.Match.running"):
+                done = True
+                break
+        except Exception:
+            break
+    clk = pg.evaluate("() => DS.Match.clock")
+    sc = pg.evaluate("() => [DS.Match.homeScore, DS.Match.awayScore]")
+    errs = pg.evaluate("() => window.__DS_ERRS || []")
+    print('   full — ' + json.dumps({'done': done, 'clock': round(clk, 1), 'score': sc, 'halfContinue': half, 'sec': round(time.time() - t0, 1)}))
+    shot(pg, f'{TAG}-iso-fulltime-844x390')
+    ok('full · ×3 로 90분 완주(경기 종료 · clock 89.5↑)', done and isinstance(clk, (int, float)) and clk >= 89.5, [done, round(clk, 1)])
+    ok('full · 완주까지 내부 오류 0', errs == [], errs[:3])
+    ok('full · 결과 점수가 정상(0~15)', isinstance(sc, list) and all(0 <= v <= 15 for v in sc), sc)
+
+
 ALL = {'ver': run_ver, 'iso': run_iso, 'cam': run_cam, 'toggle': run_toggle,
-       'render': run_render, 'match': run_match, 'layout': run_layout, 'live': run_live}
+       'render': run_render, 'match': run_match, 'layout': run_layout, 'full': run_full, 'live': run_live}
 try:
     with sync_playwright() as pw:
         br = pw.chromium.launch()

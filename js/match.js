@@ -1039,19 +1039,21 @@
 
   /* ═════════════ v63 — 사선(아이소메트릭) 경기장 · 공 추적 카메라 · 미니맵 ═════════════
      엔진(패스·슛·AI·전술·완급·헤더·컷인)은 한 줄도 건드리지 않고 **렌더 계층만** 사선 투영을 쓴다.
-     월드(x = 폭 0..100, y = 공격축 0..120)를 45° 돌린 뒤 세로를 tilt(0.56)만큼 눌러
+     월드(x = 폭 0..100, y = 공격축 0..120)를 45° 돌린 뒤 세로를 tilt(0.80)만큼 눌러
      '위에서 비스듬히 내려다본' 경기장을 만든다. 기존 그리기는 전부 scr() 을 지나므로
-     토큰·공·스파크·궤적·세트피스 오버레이가 한 좌표계로 함께 따라온다. */
+     토큰·공·스파크·궤적·세트피스 오버레이가 한 좌표계로 함께 따라온다.
+     v63b — 세로 눌림 0.56 → 0.80: 피치 다이아몬드가 납작하게 눕지 않고 위아래로 길게 서서
+     골라인 끝·코너·박스 깊이가 세로로 읽힌다(사용자 피드백 "세로가 더 길어야 할 것 같다"). */
   var ISO = {
     on: false,
     ang: Math.PI / 4,        /* 45° — 사선 대각 */
-    tilt: 0.56,              /* 세로 눌림(2.5D 아이소메트릭) */
+    tilt: 0.80,              /* 세로 눌림(2.5D 아이소메트릭) — v63b 0.56 → 0.80 */
     k: 4,                    /* 월드 1단위 → 화면 px (resize 때 재계산) */
     cx: 0, cy: 0,            /* 피치 중심의 화면 좌표 */
     ca: 0.7071, sa: 0.7071,
     zpx: 4,                  /* 월드 z(높이) 1단위 → 화면 px */
     extW: 1, extH: 1,        /* 사선 피치의 화면 바운딩(월드 단위) */
-    fit: 0.94                /* 전체뷰에서 피치가 화면 세로를 차지하는 비율 */
+    fit: 0.96                /* 전체뷰에서 피치가 화면 세로를 차지하는 비율 (v63b 0.94 → 0.96) */
   };
   function isoCalc() {
     var ca = Math.cos(ISO.ang), sa = Math.sin(ISO.ang);
@@ -1065,6 +1067,7 @@
   }
   /* 월드 → 사선 화면 좌표. s(원근 크기)는 가까운 쪽(+y)일수록 조금 크다 */  /* v63 계측 — 미니맵이 실제로 그려진 프레임 수(사선 뷰에서만 증가) */
   var v63t = { mm: 0, frames: 0 };
+  var qaHoleBg = false;      /* v63b QA — 스타디움 바닥을 자홍 센티넬로 칠해 '스타디움에 덮이지 않은 픽셀'을 센다 */
   function isoScreen(wx, wy) {
     var dx = wx - WORLD_W / 2, dy = wy - WORLD_H / 2;
     var u = (-dy * ISO.ca + dx * ISO.sa) * ISO.k;
@@ -3552,16 +3555,23 @@
   function drawIsoStadium(g) {
     var k = ISO.k, i, j, o, n, t, wx, wy, pt;
     var dim = Math.max(10, Math.min(W, H));
-    /* ── 1. 바닥 배경 ── */
-    var bg = g.createLinearGradient(0, 0, W * 0.6, H);
-    bg.addColorStop(0, '#03100d');
-    bg.addColorStop(0.5, '#08201a');
-    bg.addColorStop(1, '#020c09');
-    g.fillStyle = bg;
-    g.fillRect(0, 0, W, H);
+    /* ── 1. 바닥 배경 (v63b QA — 배경 누출 측정 때는 자홍 센티넬로 칠한다) ── */
+    if (qaHoleBg) {
+      g.fillStyle = '#ff00ff';
+      g.fillRect(0, 0, W, H);
+    } else {
+      var bg = g.createLinearGradient(0, 0, W * 0.6, H);
+      bg.addColorStop(0, '#03100d');
+      bg.addColorStop(0.5, '#08201a');
+      bg.addColorStop(1, '#020c09');
+      g.fillStyle = bg;
+      g.fillRect(0, 0, W, H);
+    }
 
-    /* ── 2. 관중석 6겹 (바깥 → 안) ── */
-    var tiers = [[64, '#0a2018'], [55, '#0f2a20'], [46, '#143427'], [38, '#193f2e'], [30, '#1f4a36'], [23, '#25553d']];
+    /* ── 2. 관중석 7겹 (바깥 → 안) — v63b: 가장 바깥 120 은 '경기장 밖 어둠'.
+       사선 다이아몬드의 네 귀퉁이가 캔버스 네 모서리까지 덮이도록 넓게 깔아
+       카메라를 어디로 몰아도 바탕 그라데이션이 비치지 않는다(배경 누출 0px). ── */
+    var tiers = [[120, '#04140f'], [64, '#0a2018'], [55, '#0f2a20'], [46, '#143427'], [38, '#193f2e'], [30, '#1f4a36'], [23, '#25553d']];
     for (i = 0; i < tiers.length; i++) {
       isoQuad(g, -tiers[i][0], -tiers[i][0], WORLD_W + tiers[i][0], WORLD_H + tiers[i][0], tiers[i][1]);
     }
@@ -3693,7 +3703,8 @@
     isoFlag(g, 0, WORLD_H, 1);
     isoFlag(g, WORLD_W, WORLD_H, -1);
 
-    /* ── 7. 조명 · 비네트 ── */
+    /* ── 7. 조명 · 비네트 (센티넬 계측 중에는 덮지 않는다 — 자홍이 정확히 남는다) ── */
+    if (!qaHoleBg) {
     for (i = 0; i < 4; i++) {
       var cxo = i % 2 ? W * 0.92 : W * 0.08, cyo = i < 2 ? H * 0.06 : H * 0.96;
       var fl = g.createRadialGradient(cxo, cyo, 0, cxo, cyo, dim * 1.15);
@@ -3707,6 +3718,7 @@
     vg.addColorStop(1, 'rgba(0,12,9,0.34)');
     g.fillStyle = vg;
     g.fillRect(0, 0, W, H);
+    }
   }
 
   function buildPitchLayer() {
@@ -10900,7 +10912,7 @@
     var c = scr(ball.x, ball.y);
     var _s = w2px();
     var rx = ISO.on ? pc.radius * _s.x : pc.radius * (field.w / WORLD_W) * 0.62;
-    var ry = rx * (ISO.on ? 0.62 : 0.42);
+    var ry = rx * (ISO.on ? ISO.tilt : 0.42);   /* v63b — 지면 원의 세로 반지름은 tilt 를 따라간다 */
     ctx.save();
     ctx.globalAlpha = 0.30;
     ctx.strokeStyle = '#ff9f8a';
@@ -13441,6 +13453,17 @@
       cam: { x: Math.round(cam.x * 10) / 10, y: Math.round(cam.y * 10) / 10, z: Math.round(cam.z * 1000) / 1000 },
       minimap: { x: W - mw - 9, y: H - mh - 9, w: mw, h: mh },
       pts: pts, players: players.length, visible: onPitch, drawn: shown,
+      span: (function () {
+        var c = [pts.cornerTL, pts.cornerTR, pts.cornerBL, pts.cornerBR], xs = [], ys = [], i2;
+        for (i2 = 0; i2 < 4; i2++) { xs.push(c[i2].x); ys.push(c[i2].y); }
+        return { x: Math.round(Math.max.apply(null, xs) - Math.min.apply(null, xs)),
+                 y: Math.round(Math.max.apply(null, ys) - Math.min.apply(null, ys)) };
+      })(),
+      shell: (function () {
+        var t = document.querySelector('.m-top'), k2 = document.querySelector('.m-ticker');
+        return { top: t ? Math.round(t.getBoundingClientRect().height) : 0,
+                 ticker: k2 ? Math.round(k2.getBoundingClientRect().height) : 0 };
+      })(),
       frames: v63t.frames, minimapFrames: v63t.mm,
       ball: (function () { var b = scr(ball.x, ball.y); return { x: Math.round(b.x * 10) / 10, y: Math.round(b.y * 10) / 10, z: Math.round(ball.z * 100) / 100, on: b.x >= 0 && b.x <= W && b.y >= 0 && b.y <= H }; })()
     };
@@ -13454,6 +13477,26 @@
     camClampToView();
     draw();
     return { x: Math.round(cam.x * 10) / 10, y: Math.round(cam.y * 10) / 10, z: Math.round(cam.z * 1000) / 1000 };
+  };
+  /* v63b QA — 배경 누출(스타디움이 덮지 못한 화면 픽셀) 측정.
+     바닥 그라데이션을 자홍(#ff00ff) 센티넬로 칠하고, 그 색이 남아 있는 픽셀을 센다.
+     카메라를 코너·골라인 끝까지 몰았을 때 이 값이 0이면 '빈 공간 0px'. */
+  M.qaHoleBg = function (on) {
+    qaHoleBg = !!on;
+    buildPitchLayer();
+    if (M.running) { draw(); }
+    return qaHoleBg;
+  };
+  M.qaHoleScan = function () {
+    if (!canvas) { return { hole: -1, pct: -1, w: 0, h: 0 }; }
+    var g2 = canvas.getContext('2d');
+    var d = g2.getImageData(0, 0, canvas.width, canvas.height).data;
+    var hole = 0, n = d.length / 4;
+    for (var i = 0; i < d.length; i += 4) {
+      var r = d[i], gg = d[i + 1], b = d[i + 2];
+      if (r >= 250 && b >= 250 && gg <= 8) { hole += 1; }
+    }
+    return { hole: hole, pct: Math.round(hole / n * 10000) / 100, w: canvas.width, h: canvas.height };
   };
   /* v62 QA — 컷인·완급을 하네스에서 바로 띄워 보는 훅 */
   M.qaCutin = function (kind, ms) {

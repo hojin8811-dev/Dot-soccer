@@ -1228,10 +1228,10 @@ body.in-match main { margin-left: 0; padding: 0; overflow: hidden; }
 #screen-match.on.idle > .card.tight { display: flex; flex-direction: column; justify-content: center; }
 #screen-match.on.idle > .card.tight .club-line { margin: auto 0; }
 
-/* 상단 슬림 바 */
+/* 상단 슬림 바 (v63b — 40 → 36px: 사선 피치가 세로 픽셀을 더 쓰도록. 버튼은 30px 터치 영역 유지) */
 .m-top {
   flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
-  height: 40px; padding: 0 8px;
+  height: 36px; padding: 0 8px;
   background: linear-gradient(180deg, rgba(13, 44, 37, .99), rgba(6, 24, 20, .99));
   border-bottom: 1px solid rgba(200, 241, 105, .16);
 }
@@ -1337,10 +1337,10 @@ body.in-match main { margin-left: 0; padding: 0; overflow: hidden; }
 .m-live .lv-chip.hot { background: rgba(255, 59, 48, .2); border-color: rgba(255, 90, 78, .55); color: #ffb3ab; }
 .m-live .lv-more { color: rgba(233, 244, 221, .5); }
 
-/* 하단 티커 */
+/* 하단 티커 (v63b — 30 → 26px, 중계 한 줄은 그대로 읽힌다) */
 .m-ticker {
   flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
-  height: 30px; padding: 0 8px;
+  height: 26px; padding: 0 8px;
   background: rgba(4, 18, 15, .98); border-top: 1px solid rgba(200, 241, 105, .16);
 }
 .tk-lbl { flex: 0 0 auto; font-size: 9.5px; font-weight: 900; color: #0d2a24; background: var(--lime); border-radius: 6px; padding: 2px 7px;
@@ -1355,7 +1355,7 @@ body.in-match main { margin-left: 0; padding: 0; overflow: hidden; }
 
 .tbtn.off { color: #ffbdb0; border-color: rgba(255, 120, 100, .4); }
 #m-comm-body.cmt-body {
-  flex: 1 1 auto; max-height: 22px; height: 22px; overflow: hidden;
+  flex: 1 1 auto; max-height: 20px; height: 20px; overflow: hidden;
   display: flex; flex-direction: column; justify-content: flex-end; gap: 0;
 }
 #m-comm-body .cmt-line { font-size: 11px; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1458,9 +1458,9 @@ body.rot { overflow: hidden; }
 /* 아주 낮은 가로 화면(높이 340 이하) 보정 */
 @media (max-height: 360px) {
   .topbar { height: 34px; }
-  .m-top { height: 38px; }
-  .m-ticker { height: 28px; }
-  #m-comm-body.cmt-body { max-height: 20px; height: 20px; }
+  .m-top { height: 34px; }
+  .m-ticker { height: 24px; }
+  #m-comm-body.cmt-body { max-height: 18px; height: 18px; }
   #m-comm-body .cmt-line { font-size: 10.5px; }
   .tabbar button { height: 50px; }
 }

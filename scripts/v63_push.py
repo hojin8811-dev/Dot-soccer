@@ -28,12 +28,12 @@ elif ONLY:
 else:
     FILES = [
         'index.html', 'manifest.webmanifest', 'sw.js',
-        'js/match.js', 'js/game.js',
+        'js/match.js', 'js/game.js', 'css/style.css',
         'HANDOFF.md', 'README.md',
         'scripts/v63_check.py', 'scripts/v63_liveplay.py', 'scripts/v63_push.py',
     ]
     SHOT_DIR = os.path.join(ROOT, 'preview', 'v63')
-    SHOTS = [f for f in sorted(os.listdir(SHOT_DIR)) if f.endswith('.png') and not f.startswith('_')]
+    SHOTS = [f for f in sorted(os.listdir(SHOT_DIR)) if f.endswith('.png') and f.startswith('v63b')]
     FILES += ['preview/v63/' + f for f in SHOTS]
 
 
