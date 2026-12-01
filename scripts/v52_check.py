@@ -297,10 +297,18 @@ def run_live(pg):
     goto(pg, LIVE)
     pg.evaluate('localStorage.clear()')
     goto(pg, LIVE)
+    pg.evaluate("() => { const S = DS.game.state(); S.tut = { done: true, step: 0, runs: 1 }; DS.game.save(); DS.game.renderAll(); }")
     if kickoff(pg):
         pg.wait_for_timeout(2600)
+        for _ in range(10):
+            clicked = pg.evaluate("() => { const b = document.querySelector('[data-act=\"tutskip\"]'); if (b) { b.click(); return true; } return false; }")
+            if clicked:
+                break
+            pg.wait_for_timeout(700)
+        pg.wait_for_timeout(900)
         v = pg.evaluate('() => DS.Match.viewState()')
-        ok('live · 라이브 중계뷰 1.42·토큰 0.62', abs(v['zoom'] - 1.42) < 0.06 and abs(v['tokenScale'] - 0.62) < 0.001, v)
+        ok('live · 라이브 중계뷰 1.42(찬스 줌 포함 1.36~1.58)·토큰 0.62',
+           v['mode'] == 'broadcast' and 1.36 <= v['zoom'] <= 1.58 and abs(v['tokenScale'] - 0.62) < 0.001, v)
         shot(pg, f'{TAG}-match-844x390')
         st = pg.evaluate('() => DS.Match.stats ? DS.Match.stats() : null')
         ok('live · 경기 통계 응답', st is not None, '')

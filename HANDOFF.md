@@ -1019,7 +1019,9 @@ var ACADEMY_TOP_BONUS = { money: 2000, exp: 150 };      // 득점왕(우리 유�
 - `full` **8/8**: 전체뷰 줌 1.0·토큰 0.82·피치 전체 · 중계뷰 복귀 1.42
 - `layout` **17/17**: 844×390·915×412 4탭 + 경기 화면 가로 넘침 0 · 피치가 사이드바 침범 안 함 · 390×844 회전 안내
 - `regress` **11/11**: 4탭 렌더 · 하프타임(46분) · **90분 완주(clock 90, 2:0)** · 끝까지 중계뷰 유지 · pageerror 0 · 콘솔 0 · 4xx 0 · `__DS_ERRS` 0
-- **스크린샷 `preview/v52/`**: `v52-broadcast-844x390` · `v52-play1~3-844x390` · `v52-camera-844x390` · `v52-full-844x390` · `v52-match-844x390` · `v52-match-report-844x390` · `v52-home-844x390` · `v52-rotate-390x844`
+- **스크린샷 `preview/v52/`**: `v52-broadcast-844x390` · `v52-play1~3-844x390` · `v52-camera-844x390` · `v52-full-844x390` · `v52-match-844x390` · `v52-match-report-844x390` · `v52-home-844x390` · `v52-rotate-390x844` · `v52-live-match-844x390`
+- **라이브 검증(`?v=52&b=54`, `v52_check live`)** — **16/16 PASS** · **md5 8/8 일치**(index·data·pvp·match·bgm·game·style·sw) · sw 캐시 **`dot-soccer-v52-20261201`** · 라이브 실동작(중계뷰 **zoom 1.42**(찬스 1.49) · **tokenScale 0.62** · `cam.y` 196.5) · pageerror 0 · 콘솔 0 · 4xx 0 · `__DS_ERRS` 0.
+- **라이브 밸런스(62v62 30경기)**: **2.50골** · 0:0 3% · 승/무/패 40/17/43% · 슈팅 6.6:6.4 · 박스 12.4% · xG 1.07:1.15 · **텔레포트 0** · `nearPair%` 1.0 · `widthAvg` 21.0 · `lineDF/MF/FW` 80.3/58.9/42.3.
 
 ### ⑦ 손보는 법 (다음에 조정할 때)
 - **더 당기고/덜 당기고** → `CAM_Z0`(기본)·`CAM_Z_CHANCE`(찬스)만. 상황별 줌은 `CAM_Z_GOAL`~`CAM_Z_SET`.

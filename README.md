@@ -58,7 +58,9 @@
 - **`python3 scripts/v52_check.py [출력폴더] [all|view|cam|full|layout|regress|live]`**
   - `view` 12/12 · `cam` 8/8 · `full` 8/8 · `layout` 17/17 · `regress` 11/11
   - 실측: 줌 **1.42** · 토큰 0.62(화면 20.5px) · 캔버스 616×320 · 8띠 잔디 **86~100%** · 카메라 팬 폭 **200px**·세로 196.5 고정·줌 1.42~1.49 · **90분 완주(clock 90)** · 가로 넘침 0 · pageerror 0 · 콘솔 0 · 4xx 0 · `__DS_ERRS` 0
-  - 스크린샷 **`preview/v52/`** — `v52-broadcast` · `v52-play1~3` · `v52-camera` · `v52-full` · `v52-match` · `v52-match-report` · `v52-home` · `v52-rotate`
+  - 스크린샷 **`preview/v52/`** — `v52-broadcast` · `v52-play1~3` · `v52-camera` · `v52-full` · `v52-match` · `v52-match-report` · `v52-home` · `v52-rotate` · `v52-live-match`
+  - **라이브 검증(`?v=52&b=54`, `v52_check live`)** — **16/16 PASS** · **md5 8/8 일치** · sw 캐시 `dot-soccer-v52-20261201` · 라이브 중계뷰 zoom 1.42(찬스 1.49)·토큰 0.62 · pageerror 0 · 콘솔 0 · 4xx 0
+  - **라이브 밸런스(62v62 30경기)** — **2.50골** · 0:0 3% · 승/무/패 40/17/43% · 슈팅 6.6:6.4 · 박스 12.4% · xG 1.07:1.15 · 텔레포트 0
 
 ---
 
