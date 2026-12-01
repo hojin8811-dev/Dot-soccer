@@ -1097,6 +1097,8 @@ var ACADEMY_TOP_BONUS = { money: 2000, exp: 150 };      // 득점왕(우리 유�
 - `layout` 12/12 : 844×390 넘침 0 · 툴바 445px 한 줄 · **헤더 36 · 캐스터 26 · 캔버스 328 · 버튼 30** · **844×360 → 34/24/302/30** · 390×844 회전 안내 · 1920×1080(캔버스 1008×567, k 4.374)
 - `full` 6/6 : **×3 로 90분 완주(clock 90, 0:0)** — 61초 · 오류 0 · 점수 정상
 - **스크린샷 `preview/v63/`(v63b-)**: `v63b-iso-kickoff-844x390` · `v63b-iso-full-844x390` · `v63b-iso-box-844x390` · `v63b-iso-corner-tl-844x390` · `v63b-iso-corner-br-844x390` · `v63b-iso-camera-844x390` · `v63b-iso-header-844x390` · `v63b-iso-goal-cutin-844x390` · `v63b-iso-live-844x390` · `v63b-iso-fulltime-844x390` · `v63b-flat-view-844x390` · `v63b-rotate-390x844` · `v63b-iso-844x360` · `v63b-iso-1920x1080` · 라이브 `v63b-live-play-844x390` · `v63b-live-flat-844x390` · `v63b-live-iso-full-844x390`
+- **라이브 실측(`?v=63&b=66`)**: `v63_check live` **12/12 PASS** · **md5 9/9 일치**(index·data·pvp·match·bgm·game·style·sw·manifest) · 라이브 기본값이 사선 뷰 · **tilt 0.80** · 라이브 캔버스 **328 · 헤더 36 · 캐스터 26** · 라이브 코너 끝 배경 누출 **0px(센티넬)** · 시점 전환(사선→기본→사선) · 라이브 전체뷰 피치 세로 **315/328** · 콘솔 0 · pageerror 0 · 4xx 0
+- **스크린샷 `preview/v63/`(v63b-)** — 위 로컬 14장 + 라이브 `v63b-live-play-844x390` · `v63b-live-flat-844x390` · `v63b-live-iso-full-844x390`
 
 ### ④ 주의 (v63b)
 - **`tilt` 를 더 올리면 피치가 세로로 더 서지만 화면 가로를 덜 쓴다** — 844×390 전체뷰 기준 `tilt 0.80` → 가로 394/616(64%), `tilt 0.84` → 376/616(61%). 더 키우면 관중석이 화면 양옆을 크게 차지한다. 반대로 너무 낮추면(0.6 이하) 예전처럼 납작해진다.
