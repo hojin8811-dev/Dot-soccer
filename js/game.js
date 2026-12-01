@@ -3236,6 +3236,27 @@
     toast(p.name + ' 즉시 방출 · ' + fmt(fee) + ' 회수');
   }
 
+  /* v55 — 이적시장 '선수 방출 · 내놓기' 목록에 1군 선발 · 벤치 · 후보를 한눈에 표기.
+     선발 11명은 초록 [선발] 뱃지 + 왼쪽 초록 띠로 강조해 실수로 방출하는 일을 줄인다.
+     (판정은 세이브의 S.lineup / S.bench 그대로 — 옛 세이브도 로드 때 autoBench 로 채워진다) */
+  function squadRoleOf(p) {
+    if (!p) { return 'res'; }
+    if (S.lineup && S.lineup.indexOf(p.id) >= 0) { return 'st'; }
+    if (S.bench && S.bench.indexOf(p.id) >= 0) { return 'bn'; }
+    return 'res';
+  }
+  var ROLE_LABEL = { st: '선발', bn: '벤치', res: '후보' };
+  var ROLE_FULL = { st: '1군 선발', bn: '벤치', res: '후보 (스쿼드 외)' };
+  function roleBadge(p) {
+    var k = squadRoleOf(p);
+    return '<span class="sl-role ' + k + '" title="' + ROLE_FULL[k] + '">' + ROLE_LABEL[k] + '</span>';
+  }
+  function squadRoleCounts() {
+    var i, p, c = { st: 0, bn: 0, res: 0 };
+    for (i = 0; i < S.squad.length; i++) { c[squadRoleOf(S.squad[i])] += 1; }
+    return c;
+  }
+
   /* v27 — 매물 갱신 주기를 화면에 명시한다. 매물은 라운드(경기) 종료 때 자동으로 새로 올라오고,
      골드로 지금 바로 교체할 수도 있다. */
   function mktNextLabel() {
@@ -3281,20 +3302,22 @@
 
     var mine = '', j, myList = t.myListings;
     for (j = 0; j < myList.length; j++) {
-      var ml = myList[j];
-      mine += '<div class="ml-row"><b>' + esc(ml.name) + '</b><span class="tiny muted">' + ml.pos + ' · ' + fmt(ml.fee) + '</span>' +
+      var ml = myList[j], mlp = byId(ml.id);
+      mine += '<div class="ml-row"><b>' + esc(ml.name) + '</b>' + (mlp ? roleBadge(mlp) : '') +
+        '<span class="tiny muted">' + ml.pos + ' · ' + fmt(ml.fee) + '</span>' +
         '<button class="btn ghost sm" data-act="unlist" data-id="' + ml.id + '">철회</button></div>';
     }
     if (!mine) { mine = '<div class="tiny muted">내놓은 선수가 없습니다. 아래에서 선수를 골라 내놓으면 라운드가 끝날 때마다 55% 확률로 다른 구단이 데려갑니다.</div>'; }
 
     var sq = S.squad.slice().sort(function (a, b) { return DS.marketValue(b) - DS.marketValue(a); });
-    var sellRows = '';
+    var sellRows = '', roles = squadRoleCounts();
     for (j = 0; j < sq.length; j++) {
-      var sp = sq[j], listed = false, k;
+      var sp = sq[j], listed = false, k, role = squadRoleOf(sp);
       for (k = 0; k < myList.length; k++) { if (myList[k].id === sp.id) { listed = true; } }
-      sellRows += '<div class="sl-row' + (listed ? ' listed' : '') + '">' +
+      sellRows += '<div class="sl-row r-' + role + (listed ? ' listed' : '') + '">' +
         '<span class="ph"><img src="' + DS.Art.headSrc(sp) + '" alt=""></span>' +
         '<span class="nm">' + tierDot(sp) + ' ' + esc(shortName(sp.name)) + '<em>' + sp.pos + ' · ' + DS.ratingOf(sp) + '</em></span>' +
+        roleBadge(sp) +
         '<span class="val">' + fmt(DS.marketValue(sp)) + '</span>' +
         (listed ? '<span class="tag">매물</span>' :
           '<button class="btn ghost sm" data-act="list" data-id="' + sp.id + '">내놓기</button>' +
@@ -3319,6 +3342,10 @@
       '<div class="mkt-grid">' + cards + '</div></div>' +
       '<div class="card mkt-mine"><div class="card-head"><b>내 매물</b><span class="meta">라운드 종료마다 55% 확률 매각</span></div>' + mine + '</div>' +
       '<div class="card mkt-sell"><div class="card-head"><b>선수 방출 · 내놓기</b><span class="meta">이적료 = OVR·나이·등급</span></div>' +
+      '<div class="sl-legend"><span class="sl-role st">선발</span><span class="sl-count">' + roles.st + '명</span>' +
+      '<span class="sl-role bn">벤치</span><span class="sl-count">' + roles.bn + '명</span>' +
+      (roles.res > 0 ? '<span class="sl-role res">후보</span><span class="sl-count">' + roles.res + '명</span>' : '') +
+      '<span class="sl-warn">선발을 내보내면 전력이 빠집니다</span></div>' +
       '<div class="sl-list">' + sellRows + '</div></div>' +
       '<div class="card tight"><div class="card-head"><b>아이템</b></div>' +
       '<div class="row between" style="margin-bottom:5px"><span class="tiny muted">컨디션 드링크 · 컨디션 +20</span><button class="btn sm" data-act="item" data-k="drink" ' + (S.money < 600 ? 'disabled' : '') + '>600</button></div>' +
@@ -7165,8 +7192,9 @@
     var list = S.squad.slice().sort(function (a, b) { return DS.ratingOf(a) - DS.ratingOf(b); }), i, rows = '', p;
     for (i = 0; i < Math.min(6, list.length); i++) {
       p = list[i];
-      rows += '<div class="sf-row"><span class="ph"><img src="' + DS.Art.headSrc(p) + '" alt=""></span>' +
+      rows += '<div class="sf-row r-' + squadRoleOf(p) + '"><span class="ph"><img src="' + DS.Art.headSrc(p) + '" alt=""></span>' +
         '<span class="nm">' + tierDot(p) + ' ' + esc(shortName(p.name)) + '<em>' + p.pos + ' · OVR ' + DS.ratingOf(p) + '</em></span>' +
+        roleBadge(p) +
         '<span class="val">' + fmt(Math.round(DS.marketValue(p) * 0.92 / 50) * 50) + '</span>' +
         '<button class="btn sm red" data-act="releasefor" data-id="' + p.id + '" data-pending="' + esc(pending ? (pending.kind + ':' + pending.id) : '') + '">방출</button></div>';
     }

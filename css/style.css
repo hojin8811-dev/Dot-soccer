@@ -1768,6 +1768,22 @@ body.rot { overflow: hidden; }
 .sl-row .nm em { display: block; font-style: normal; font-size: 7px; font-weight: 800; color: var(--ink3); }
 .sl-row .val { margin-left: auto; font-size: 8.5px; font-weight: 900; color: #b8492f; }
 .sl-row .tag { font-size: 7px; font-weight: 900; color: var(--ink3); padding: 1px 4px; border-radius: 5px; background: rgba(20,33,28,.08); }
+/* v55 — 방출 목록 1군 선발 · 벤치 · 후보 뱃지 */
+.sl-role {
+  display: inline-block; flex: 0 0 auto; padding: 1px 4px; border-radius: 5px;
+  font-size: 7.5px; font-weight: 900; letter-spacing: -.2px; line-height: 1.3; white-space: nowrap;
+  border: 1px solid transparent;
+}
+.sl-role.st { color: #23470a; background: #c8f169; border-color: #94c62c; box-shadow: 0 1px 0 rgba(35,71,10,.18); }
+.sl-role.bn { color: #7a4700; background: #ffe2a9; border-color: #eeb44b; }
+.sl-role.res { color: #6a736b; background: #e8e2d2; border-color: #d3cbb4; }
+.sl-row.r-st { box-shadow: inset 3px 0 0 #8cc324; background: linear-gradient(90deg, rgba(200,241,105,.20), rgba(200,241,105,0) 46%); }
+.sl-row.r-bn { box-shadow: inset 2px 0 0 #eeb44b; }
+.sl-row.r-res { box-shadow: inset 2px 0 0 #cfc7b0; }
+.sl-legend { display: flex; align-items: center; gap: 3px; margin: 1px 0 4px; }
+.sl-legend .sl-count { font-size: 8px; font-weight: 900; color: var(--ink2); margin-right: 3px; }
+.sl-legend .sl-warn { margin-left: auto; font-size: 7.5px; font-weight: 800; color: #8a5a12; }
+.sf-row.r-st .nm em { color: #4d7414; }
 
 /* ④ 유소년 아카데미 */
 .youth-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }

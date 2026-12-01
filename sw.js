@@ -1,11 +1,11 @@
-/*! 꼬마일레븐 FC v54 — 박스 안 침투·컷백 · 8대 스탯 · 전 롤 특이점 · 레전드 필살기 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v54-20261201';
+/*! 꼬마일레븐 FC v55 — 이적시장 방출 목록 1군 선발 · 벤치 뱃지 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v55-20261201';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=54&b=56', './js/data.js?v=54&b=56', './js/pvp.js?v=54&b=56', './js/match.js?v=54&b=56', './js/bgm.js?v=54&b=56', './js/game.js?v=54&b=56',
+        './css/style.css?v=55&b=57', './js/data.js?v=55&b=57', './js/pvp.js?v=55&b=57', './js/match.js?v=55&b=57', './js/bgm.js?v=55&b=57', './js/game.js?v=55&b=57',
         './assets/hero-banner.jpg'
       ]).catch(function () {});
     }).then(function () { return self.skipWaiting(); })
