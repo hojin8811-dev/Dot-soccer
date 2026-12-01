@@ -1013,7 +1013,12 @@ var ACADEMY_TOP_BONUS = { money: 2000, exp: 150 };      // 득점왕(우리 유�
 - **회귀**: `v54_check layout` **10/10** · `v54_check match` **8/8**(2:0 · 90분 완주 · 결과서 · `__DS_ERRS` 0 · pageerror 0) · `v55_check layout` **11/11**
 - **스크린샷 `preview/v56/`**: `v56-home` · `v56-squad` · `v56-match` · `v56-match-b` · `v56-youth-grad-ask`(졸업 결정 모달) · `v56-youth-card`(아카데미 결정 대기 카드) · `v56-youth-grad-modal`
 
-### ⑥ 후속 후보 (미적용)
+### ⑥ 라이브 검증 (`?v=56&b=58`, commit `ea2d3d2`)
+- **md5 8/8 일치** — index.html `542a2457` · js/data.js `c1c83d62` · js/pvp.js `8e0027f5` · js/match.js `1f002e33` · js/bgm.js `7b39be7a` · js/game.js `2c4dd0af` · css/style.css `a87fc5f2` · sw.js `79c9526f`. `sw` 캐시 **`dot-soccer-v56-20261201`**
+- 라이브 실동작 **14/14 PASS** — URL `?v=56&b=58` · 타이틀 `꼬마일레븐 FC v56 — 경기 중 함성 노이즈 제거 · 경기·로비 BGM 강화` · 로비 BGM **32마디 · 0.68** · 경기 **앰비언스 0(ambSrc false) · BGM 0.82** · 실측 **peak 0.32 · RMS 0.022 · 클리핑 0** · JS 에러 0
+- 라이브 졸업 플로우 확인 — 21세 유망주 → 시즌 전환 후 `gradAsk 1` · 아카데미 2명 · 매각수 0 → **모달 자동 표시**(행 1 · 버튼 2 · 넘침 0) → `2군 잔류` → 대기 0 · 아카데미 3명 · 로그 `S2 유소년 … 2군 잔류 — 계속 육성` · 에러 0. 스크린샷 `preview/v56-live/v56-live-youth-grad.png`
+
+### ⑦ 후속 후보 (미적용)
 - 로비 BGM을 **구단 명성·리그(1부/2부)별 변주**로. 지금은 32마디 한 곡.
 - 졸업 결정에 **`한 번에 모두 매각` / `모두 잔류`** 일괄 버튼(현재는 선수별).
 - 경기 중에도 **골 직전 슈팅 순간에 짧은 함성 스웰**(지금은 골·포스트·미션에만 cheer).

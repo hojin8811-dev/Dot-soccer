@@ -16,7 +16,10 @@ BRANCH = 'main'
 MSG = os.environ.get('MSG') or 'feat(v56): 경기 중 관중 함성 노이즈 제거 + 경기/로비 BGM 강화 + 유소년 졸업 선택(2군 잔류 / 매각 & 새 유소년) (?v=56&b=58)'
 
 ONLY = os.environ.get('ONLY')
-if ONLY:
+EXPLICIT = os.environ.get('FILES')
+if EXPLICIT:
+    FILES = [x.strip() for x in EXPLICIT.split(',') if x.strip()]
+elif ONLY:
     FILES = []
     SHOT_DIR = os.path.join(ROOT, ONLY)
     SHOTS = [f for f in sorted(os.listdir(SHOT_DIR)) if f.endswith('.png') and not f.startswith('_')]
