@@ -56,11 +56,21 @@
   /* ═════════ v17 — TV 생중계 연출 상태 ═════════
      v30 — 기본 프레임을 1.035 → 1.15로 당기고(중계뷰), 선수 원은 13% 축소해
      화면상 얼굴 크기는 v29와 같게 두면서 선수 간 간격·피치 공간감을 넓혔다.
-     전체뷰(토글)는 줌 1.0으로 전술 전체 배치를 한눈에 본다. */
-  var CAM_Z0 = 1.15;                                        /* 중계뷰 기본 프레임 */
+     전체뷰(토글)는 줌 1.0으로 전술 전체 배치를 한눈에 본다.
+     v52 — 중계뷰를 1.42배로 더 당겨 '진짜 중계 카메라'처럼 경기장을 크게 보여 주고,
+     선수 원은 0.62로 줄여(축소된 만큼 잔디가 넓어 보인다) 아기자기한 원경 중계 느낌을 낸다. */
+  var CAM_Z0 = 1.42;                                        /* 중계뷰 기본 프레임 (v52: 1.15 → 1.42) */
   var CAM_Z_FULL = 1.0;                                     /* 전체뷰 — 피치 전체 */
-  var CAM_Z_CHANCE = 1.20;                                  /* 페널티 박스 25m 이내·슈팅 찬스 */
+  var CAM_Z_CHANCE = 1.50;                                  /* 페널티 박스 25m 이내·슈팅 찬스 (v52: 1.20 → 1.50) */
+  /* v52 — 상황별 줌도 기본 프레임 비율에 맞춰 함께 키운다(예전 1.16~1.26 → 1.44~1.56) */
+  var CAM_Z_GOAL = 1.56;                                    /* 골 세리머니 */
+  var CAM_Z_PK = 1.52;                                      /* PK · 코너킥 */
+  var CAM_Z_SHOT = 1.51;                                    /* 슛 궤적 추적 */
+  var CAM_Z_FINAL = 1.48;                                   /* 공격 3분의 1 마무리 */
+  var CAM_Z_FK = 1.46;                                      /* 프리킥 */
+  var CAM_Z_SET = 1.44;                                     /* 그 밖의 세트피스 */
   var cam = { x: W / 2, y: H / 2, z: CAM_Z0 };              /* 방송 카메라 (줌·패닝) */
+  var camLead = { x: 0, y: 0 };                             /* v52 — 공 진행 방향 리드(부드럽게 따라온다) */
   var camMode = 'broadcast';                                /* v30 — 'broadcast' | 'full' */
   var slowmo = { t: 0, t0: 0, k: 1 };                       /* v30 — 골 순간 짧은 슬로우 모션 */
   var goalCutinPend = 0, goalCutinWho = null;               /* v30 — 골 임팩트 뒤 GOAL 컷인 지연 */
@@ -626,6 +636,74 @@
     spinK: 1.40,            /* 공 회전량(라디안/초) 계수 */
     penK: 0.0095            /* 뜬 공 그림자 축소 계수(높이 1당) */
   };
+  /* ── v52 계측기 — 화면에서 선수들이 실제로 얼마나 퍼져 있는가 ──
+     1.42배 중계뷰·선수 원 축소·넓은 포메이션 간격이 '덜 뭉치게' 했는지 수치로 남긴다.
+     화면 픽셀 기준(pxDist)으로 재기 때문에 줌·토큰 크기와 무관하게 체감 밀집도를 반영한다. */
+  var V52 = {
+    nearK: 1.30,            /* 이 배수(토큰 지름)보다 가까운 쌍 = '붙어 있다' */
+    ballK: 2.40,            /* 공 반경 이 배수(토큰 지름) 안에 있는 필드 플레이어 = '공에 몰림' */
+    crowdN: 5,              /* 공 주변 인원이 이 수 이상이면 '몰림 프레임'으로 센다 */
+    sampleEvery: 12         /* 계측 표본 간격(프레임) — 0.2초 */
+  };
+  function blankV52() {
+    return {
+      frames: 0, samples: 0,
+      nnSum: 0, nnN: 0, nnMin: 999,        /* 같은 편 최근접 동료와의 화면 거리(px) */
+      pairN: 0, pairUnder: 0,              /* 토큰 지름×nearK 보다 가까운 (선수,선수) 쌍 */
+      opUnder: 0,                          /* 그중 상대 선수 쌍(수비-공격 붙음) */
+      ballSum: 0, ballMax: 0, crowdFrames: 0,
+      wSum: 0, wN: 0, wMax: 0,             /* 필드 플레이어의 좌우 폭 |x−50| */
+      ddSum: 0, mmSum: 0, ffSum: 0         /* DF/MF/FW 라인 평균 y (전후 간격) */
+    };
+  }
+  var v52t = blankV52();
+  function v52Watch() {
+    v52t.frames += 1;
+    if (!V52.sampleEvery || v52t.frames % V52.sampleEvery !== 0) { return; }
+    if (play.phase !== 'play' || !players.length) { return; }
+    v52t.samples += 1;
+    var i, j, a, b, d, best, n = 0, sum = 0, near = 0, dsum = 0, dn = 0, msum = 0, mn = 0, fsum = 0, fn = 0;
+    var dia = 2 * SPR_H * TOKEN_R;
+    for (i = 0; i < players.length; i++) {
+      a = players[i];
+      if (a.off) { continue; }
+      best = 999;
+      for (j = 0; j < players.length; j++) {
+        if (i === j) { continue; }
+        b = players[j];
+        if (b.off) { continue; }
+        d = pxDist(a.x, a.y, b.x, b.y);
+        v52t.pairN += 1;
+        if (d < dia * V52.nearK) {
+          v52t.pairUnder += 1;
+          if (b.side !== a.side) { v52t.opUnder += 1; }
+        }
+        if (b.side === a.side && d < best) { best = d; }
+      }
+      if (best < 999) {
+        sum += best; n += 1;
+        if (best < v52t.nnMin) { v52t.nnMin = Math.round(best * 10) / 10; }
+      }
+      if (isGK(a)) { continue; }
+      v52t.wSum += Math.abs(a.x - 50); v52t.wN += 1;
+      if (Math.abs(a.x - 50) > v52t.wMax) { v52t.wMax = Math.abs(a.x - 50); }
+      d = pxDist(a.x, a.y, ball.x, ball.y);
+      if (d < dia * V52.ballK) { near += 1; }
+      if (a.side !== 'home') { continue; }     /* 줄 간격은 홈팀 기준으로만(원정은 미러링) */
+      var g = groupOf(a);
+      if (g === 'DF') { dsum += a.y; dn += 1; }
+      else if (g === 'MF') { msum += a.y; mn += 1; }
+      else { fsum += a.y; fn += 1; }
+    }
+    v52t.nnSum += sum; v52t.nnN += n;
+    v52t.ballSum += near;
+    if (near > v52t.ballMax) { v52t.ballMax = near; }
+    if (near >= V52.crowdN) { v52t.crowdFrames += 1; }
+    if (dn) { v52t.ddSum += dsum / dn; }
+    if (mn) { v52t.mmSum += msum / mn; }
+    if (fn) { v52t.ffSum += fsum / fn; }
+  }
+
   /* 공 위치의 좌/중/우 레인 비율 — '가운데만 공격'인지 한눈에 보는 계측 */
   function laneOf(x) { return x < 33.3 ? 'l' : (x > 66.6 ? 'r' : 'c'); }
   function tickLanes() {
@@ -744,10 +822,20 @@
      v14 — 원을 한 단계 더 축소(0.55 → 0.43): 잔디 공간·패스 레인이 넓게 보인다 */
   var TOKEN_R = 0.43;             /* 토큰 원 반지름 / SPR_H (지름 ≈ 0.86 × SPR_H) */
   /* v30 — 중계뷰에서 토큰 원을 13% 축소(0.87). 줌 1.15와 곱해져 화면상 얼굴 크기는
-     v29와 같고, 선수 간 간격만 넓어진다. 전체뷰는 v29 크기(1.0). */
-  var TOKEN_SCALE_BROADCAST = 0.87;
-  var TOKEN_SCALE_FULL = 1.0;
+     v29와 같고, 선수 간 간격만 넓어진다. 전체뷰는 v29 크기(1.0).
+     v52 — 중계뷰 줌을 1.42로 더 당기면서 토큰은 0.62로 줄였다(피치 대비 약 29% 작게).
+     카메라가 가까이 들어와도 선수는 작고 잔디가 넓게 보여 '원경 중계' 느낌이 난다.
+     전체뷰는 0.82(전체를 볼 때도 토큰이 크지 않게). */
+  var TOKEN_SCALE_BROADCAST = 0.62;
+  var TOKEN_SCALE_FULL = 0.82;
   function tokenScale() { return camMode === 'full' ? TOKEN_SCALE_FULL : TOKEN_SCALE_BROADCAST; }
+  /* v52 — 말풍선·이름표 글자는 토큰만큼 줄이지 않는다(읽혀야 하니까).
+     토큰 0.62에 맞춰 글자도 줄이되 화면에서 읽히는 크기를 지키는 비율. */
+  var TXT_SCALE_BROADCAST = 0.84;
+  var TXT_SCALE_FULL = 0.94;
+  function txtScale() { return camMode === 'full' ? TXT_SCALE_FULL : TXT_SCALE_BROADCAST; }
+  /* v52 — 공 반지름도 토큰에 맞춰 줄인다(공이 선수 얼굴만 해지지 않게) */
+  function ballBaseR() { return Math.max(3.1, (W / 108) * 0.66); }
   var heads = {};                 /* pic 번호 → { img, ready } — 피치 원형 토큰 초상화 */
   var headLeft = 0;               /* 아직 안 끝난 두상 로드 수 — 입장 게이트 */
   var ripples = [];               /* 액션 타격감 — 바깥으로 퍼지는 원형 파동 */
@@ -864,6 +952,14 @@
     if (!(cam.z >= CAM_Z_FULL)) { cam.z = CAM_Z_FULL; }
     var hw = W / (2 * cam.z), hh = H / (2 * cam.z);
     cam.x = clamp(cam.x, hw, W - hw);
+    /* v52 — 세로(피치 폭)는 '잔디 구간' 안에서만 움직인다.
+       1.42배로 당기면 화면 높이가 잔디보다 조금 큰 정도라, 공을 따라 위아래로 움직이면
+       관중석이 화면 위쪽 절반을 덮어 버렸다. 잔디가 화면에 꽈 차도록 잠그고 가로로만 팬한다. */
+    if (cam.z > CAM_Z_FULL + 0.001) {
+      var band = { t: field.y + field.h * PROJ.farY - H * 0.03, b: field.y + field.h * PROJ.nearY + H * 0.03 };
+      var lo = band.t + hh, hi = band.b - hh;
+      cam.y = lo > hi ? (lo + hi) / 2 : clamp(cam.y, lo, hi);
+    }
     cam.y = clamp(cam.y, hh, H - hh);
   }
   /* v30 — 공 추적 카메라. 화면 좌표를 Lerp(프레임당 0.08 ≈ exp(-5.0·dt))로 부드럽게 따라가고,
@@ -889,9 +985,14 @@
       return;
     }
     var fx = b.x, fy = b.y, tz = CAM_Z0, g, sh, sp;
-    /* 공 진행 방향으로 살짝 리드 — 롱패스·전환이 화면 밖으로 빨려 나가지 않게 */
-    fx += clamp((ball.vx || 0) * 1.6, -W * 0.055, W * 0.055);
-    fy += clamp((ball.vy || 0) * 0.5, -H * 0.03, H * 0.03);
+    /* v52 — 공 진행 방향 리드. 1.42배 확대 중계뷰에서는 화면이 좁아 롱패스·역습이
+       프레임을 금방 벗어난다. 리드를 조금 키우되 저역통과로 부드럽게 따라가
+       (역습·롱패스에 거리감·속도감) 공이 멈추면 리드도 서서히 풀린다. */
+    var kl = 1 - Math.exp(-Math.max(0, dt) * 3.0);
+    camLead.x += (clamp((ball.vx || 0) * 1.9, -W * 0.070, W * 0.070) - camLead.x) * kl;
+    camLead.y += (clamp((ball.vy || 0) * 0.55, -H * 0.035, H * 0.035) - camLead.y) * kl;
+    fx += camLead.x;
+    fy += camLead.y;
     /* 페널티 박스 25m 이내 · 슈팅 찬스 — 골문 쪽으로 살짝 붙으며 미세 줌인 */
     if (ballChanceZoom() && play.phase !== 'goal' && play.phase !== 'setpiece') {
       tz = CAM_Z_CHANCE;
@@ -901,26 +1002,27 @@
     }
     if (play.phase === 'goal' && cel && cel.scorer) {
       sp = scr(cel.scorer.x, cel.scorer.y);
-      tz = 1.26; fx = sp.x; fy = sp.y;
+      tz = CAM_Z_GOAL; fx = sp.x; fy = sp.y;
     } else if (play.phase === 'setpiece' && play.setpiece) {
       g = goalMouthPt(play.setpiece.side);
       if (play.setpiece.type === 'pk' || play.setpiece.type === 'corner') {
-        tz = 1.24; fx = g.x * 0.58 + b.x * 0.42; fy = g.y * 0.46 + b.y * 0.54;
+        tz = CAM_Z_PK; fx = g.x * 0.58 + b.x * 0.42; fy = g.y * 0.46 + b.y * 0.54;
       } else if (play.setpiece.type === 'fk') {
-        tz = 1.18; fx = g.x * 0.40 + b.x * 0.60; fy = g.y * 0.32 + b.y * 0.68;
-      } else { tz = 1.16; }
+        tz = CAM_Z_FK; fx = g.x * 0.40 + b.x * 0.60; fy = g.y * 0.32 + b.y * 0.68;
+      } else { tz = CAM_Z_SET; }
     } else if (ball.kind === 'shot' && ball.shot) {
       sh = ball.shot;
       g = scr(sh.tx, sh.gy);
-      tz = 1.22; fx = g.x * 0.60 + b.x * 0.40; fy = g.y * 0.52 + b.y * 0.48;
+      tz = CAM_Z_SHOT; fx = g.x * 0.60 + b.x * 0.40; fy = g.y * 0.52 + b.y * 0.48;
     } else if (play.stage === 'final') {
       g = goalMouthPt(ball.carrier ? ball.carrier.side : play.atkSide);
-      tz = 1.19; fx = g.x * 0.40 + b.x * 0.60; fy = g.y * 0.36 + b.y * 0.64;
+      tz = CAM_Z_FINAL; fx = g.x * 0.40 + b.x * 0.60; fy = g.y * 0.36 + b.y * 0.64;
     }
     var hw = W / (2 * tz), hh = H / (2 * tz);
     fx = clamp(fx, hw, W - hw); fy = clamp(fy, hh, H - hh);
-    var k = 1 - Math.exp(-Math.max(0, dt) * 5.0);   /* ≈ 0.08 / 프레임 */
-    var kz = 1 - Math.exp(-Math.max(0, dt) * 3.2);  /* 줌은 더 느리게 */
+    /* v52 — 화면이 좁아진 만큼 패닝을 조금 더 즉각적으로(6.2). 줌은 그대로 느리게. */
+    var k = 1 - Math.exp(-Math.max(0, dt) * 6.2);   /* ≈ 0.10 / 프레임 */
+    var kz = 1 - Math.exp(-Math.max(0, dt) * 3.4);  /* 줌은 더 느리게 */
     cam.z += (tz - cam.z) * kz;
     cam.x += (fx - cam.x) * k;
     cam.y += (fy - cam.y) * k;
@@ -929,6 +1031,7 @@
   function resetCamera() {
     cam.z = camMode === 'full' ? CAM_Z_FULL : CAM_Z0;
     cam.x = W / 2; cam.y = H / 2;
+    camLead.x = 0; camLead.y = 0;
     camClampToView();
   }
 
@@ -1344,9 +1447,10 @@
     var dir = goalDir(side);            /* 공격 방향 */
     /* v14 — 감독 전술: 더블 볼란테·역습형은 두 줄 간격을 좁혀 컴팩트 블록 */
     /* v25 ② — 줄 간격을 조금 넓혀 블록이 세 줄로 또렷하게 서고, 볼 주변에 인원이 몰리는 체감을 줄인다 */
-    var bank = Math.max(8.2, (sh.bank + (styleOf(side).blockBank - 12.6)) * 1.16);
+    /* v52 — 1.16 → 1.30: DF–MF–FW 세 줄 전후 간격을 넓혀 경기장 길이를 넓게 쓴다 */
+    var bank = Math.max(8.2, (sh.bank + (styleOf(side).blockBank - 12.6)) * 1.30);
     if (group === 'MF') { return df + dir * bank; }
-    if (group === 'FW') { return df + dir * (bank * 2.18 + (styleOf(side).fwStay || 0)); }
+    if (group === 'FW') { return df + dir * (bank * 2.34 + (styleOf(side).fwStay || 0)); }
     return df;
   }
 
@@ -1487,8 +1591,8 @@
     if (side === 'home' && touch.mentality === 'allout' && touch.pressing === 'high') { n = 3; }
     /* v45 — 압박·역습 카드가 켜지면 공을 잃는 순간 2~3명이 즉시 달라붙는다 */
     if (side === 'home' && (buffOf('press') > 0 || buffOf('counter') > 0)) { n = Math.max(n, 3); }
-    var radK = (side === 'home' && buffOf('press') > 0) ? 0.185 : 0.165;
-    return { n: Math.min(3, n), radius: 8.2 + press * radK, press: press };
+    var radK = (side === 'home' && buffOf('press') > 0) ? 0.170 : 0.150;
+    return { n: Math.min(3, n), radius: 7.6 + press * radK, press: press };
   }
 
   /* ─────────────────────────  포지션 구역 · 생성  ───────────────────────── */
@@ -3049,7 +3153,7 @@
     list.sort(function (a, b) { return a.d - b.d; });
     var dir = goalDir(carrier.side);
     /* v14 — 감독 전술: 티키타카는 삼각 거리를 좁히고, 직선 롱볼은 넓게 벌린다 */
-    var gap = styleOf(carrier.side).supportGap * 1.16;   /* v25 — 지원 삼각을 조금 더 넓게 */
+    var gap = styleOf(carrier.side).supportGap * 1.26;   /* v25 — 지원 삼각을 조금 더 넓게 (v52 1.16 → 1.26) */
     /* 좌우로 벌린 두 명 + 앞쪽 한 명 — 세 방향이 겹치지 않게 고른다 */
     var wantL = null, wantR = null, wantF = null, j, it;
     for (j = 0; j < list.length; j++) {
@@ -3322,9 +3426,9 @@
     var push = stagePush(p, st);
     var g = groupOf(p);
     /* v25 ② — 공 쪽 압축을 더 줄여 22명이 한 구역에 뭉치는 체감을 완화한다 */
-    var kx = g === 'DF' ? 0.11 : (g === 'MF' ? 0.12 : 0.09);
-    var ky = g === 'DF' ? 0.06 : (g === 'MF' ? 0.08 : 0.09);
-    var spread = 1.00 + clamp(m.width + sty.width, 20, 99) / 100 * 0.52;   /* 폭 지표 + 감독 전술 */
+    var kx = g === 'DF' ? 0.09 : (g === 'MF' ? 0.10 : 0.075);
+    var ky = g === 'DF' ? 0.05 : (g === 'MF' ? 0.065 : 0.075);
+    var spread = 1.06 + clamp(m.width + sty.width, 20, 99) / 100 * 0.60;   /* 폭 지표 + 감독 전술 */
     /* 공에서 먼 선수일수록 자기 구역을 지킨다 (전원이 볼로 몰리지 않게) — v25: 거리 감쇠를 더 급하게 */
     var hold = clamp(1 - (Math.hypot(p.x - ball.x, p.y - ball.y) - 14) / 40, 0.08, 1);
     var tx = 50 + (a.x - 50) * spread + (ball.x - 50) * kx * hold;
@@ -3712,7 +3816,7 @@
     var bank = Math.max(8.2, Math.abs(bankYOf(side, 'MF') - lineYOf(side)));      /* DF↔MF 간격 */
     var fwGap = Math.max(bank * 2.18, Math.abs(bankYOf(side, 'FW') - lineYOf(side)));
     var fwLineY = trap ? clamp(ownY + dir * preTrapDepth, 5, WORLD_H - 5) : lineY;
-    var widthK = clamp(0.93 + (clamp(m.width + sty.width, 20, 99) - 60) / 100 * 0.30, 0.86, 1.04);
+    var widthK = clamp(1.00 + (clamp(m.width + sty.width, 20, 99) - 60) / 100 * 0.36, 0.86, 1.16);
     widthK *= sh.width;                                   /* 수비 전술은 폭을 조금 좁힌다 */
     var b = {
       dir: dir, ownY: ownY, threat: threat,
@@ -3720,8 +3824,8 @@
       mfY: clamp(lineY + dir * bank, 5, WORLD_H - 5),
       fwY: clamp(fwLineY + dir * fwGap, 5, WORLD_H - 5),
       bank: bank, fwGap: fwGap,
-      widthK: clamp(widthK, 0.82, 1.06),
-      pull: trap ? 3 : 6,                /* 좌우로 공 쪽에 붙을 수 있는 한계(월드 단위) */
+      widthK: clamp(widthK, 0.86, 1.18),
+      pull: trap ? 2.6 : 5.2,            /* 좌우로 공 쪽에 붙을 수 있는 한계(월드 단위) — v52 6 → 5.2 */
       flat: trap,                        /* 이 줄(DF)은 일자 하이 라인으로 강제 */
       lanes: { DF: null, MF: null, FW: null }
     };
@@ -3760,7 +3864,7 @@
       if (Math.abs(x.baseX - y.baseX) > 0.01) { return x.baseX - y.baseX; }
       return String(x.name) < String(y.name) ? -1 : 1;
     });
-    var gap = group === 'DF' ? 9.5 : 9.0;
+    var gap = group === 'DF' ? 11.0 : 10.4;     /* v52 — 라인 안 좌우 간격 9.5/9.0 → 11.0/10.4 */
     var lanes = [], k;
     for (i = 0; i < list.length; i++) { lanes.push(clamp(50 + (list[i].baseX - 50) * b.widthK, 6, 94)); }
     for (i = 1; i < lanes.length; i++) {
@@ -3952,7 +4056,9 @@
      v8~v15는 화면 최소 간격을 토큰 지름의 0.70배로 두고, 공 소유자 쌍은 0.26배까지 풀어 줘서
      GK·공격수·수비수가 한 점에서 한 덩어리로 보였다. v16은 예외 없이 모든 쌍을
      '토큰 지름 × 1.18' 이상 벌리고, 3회 relaxation으로 매 틱 끝에서 강제한다. */
-  var SEP_K = 1.30;        /* v25 ② — 최소 중심 거리 = 토큰 지름 × 1.30 (몰려 보이는 체감 완화) */
+  var SEP_K = 1.38;        /* v25 ② — 최소 중심 거리 = 토큰 지름 × 1.30 (몰려 보이는 체감 완화)
+                              v52 — 1.30 → 1.38: 선수 원을 작게 그리면서도 실제 대형 간격도
+                              한 단계 넓혀 다닥다닥 붙어 서는 느낌을 없앤다. */
   var sepMove = 0;         /* 계측: 이번 틱 분리로 밀린 총 거리(월드 단위) */
   function separate() {
     var i, j, a, b, dx, dy, rt, sx, sy, dpx, minPx, push, ux, uy, sa, sb, pass, m;
@@ -7852,6 +7958,7 @@
     updateTargets(dt);
     for (i = 0; i < players.length; i++) { movePlayer(players[i], dt); }
     separate();
+    v52Watch();                     /* v52 — 밀집도 계측(화면 px 기준) */
     updateBall(dt);
     /* v50 — 공 회전(스핀) 누적 + 프레임당 이동 계측(텔레포트 검사) */
     advanceBallSpin(dt);
@@ -9689,11 +9796,11 @@
     var txt = b.text;
     ctx.save();
     ctx.globalAlpha = a;
-    ctx.font = '900 ' + (clamp(SPR_H * 0.28, 7, 9)).toFixed(1) + 'px system-ui, -apple-system, sans-serif';
+    ctx.font = '900 ' + (clamp(SPR_H * 0.28 * txtScale(), 6, 8.6)).toFixed(1) + 'px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     var tw = ctx.measureText(txt).width;
-    var bh = Math.round(clamp(SPR_H * 0.44, 11, 15));
+    var bh = Math.round(clamp(SPR_H * 0.44 * txtScale(), 10, 14));
     var bw = tw + bh * 0.9;
     var rise = (1 - clamp(b.t / b.t0, 0, 1)) * 4;
     var below = false;
@@ -10034,7 +10141,7 @@
 
   /* 공 소유자 이름표 */
   function drawNamePlate(p, cx, y, tf) {
-    var lb = clamp(SPR_H * 0.24, 6, 8.4);
+    var lb = clamp(SPR_H * 0.24 * txtScale(), 5.4, 8.0);
     ctx.font = '800 ' + lb.toFixed(1) + 'px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -10439,7 +10546,7 @@
     var bp = scr(ball.x, ball.y);
     var zpx = depthPx(ball.z);
     /* v50 ③ — 높이 원근감 강화: 뜬 공은 반지름이 조금 커지고, 바닥 그림자는 더 작고 옅어진다 */
-    var r = Math.max(4.4, W / 108) * (1 + Math.min(0.42, zpx * 0.0065));
+    var r = ballBaseR() * (1 + Math.min(0.42, zpx * 0.0065));
     if (ball.z > 0.05 || zpx > 0.6) {
       var shK = clamp(1 - zpx * V50.penK, 0.42, 1);       /* 높을수록 작게 */
       var shA = clamp(0.44 - zpx * 0.0028, 0.09, 0.44);  /* 높을수록 옅게 */
@@ -11086,9 +11193,9 @@
   M.ballScreen = function () {
     var bp = scr(ball.x, ball.y), zpx = depthPx(ball.z), rc = canvas.getBoundingClientRect();
     return {
-      x: Math.round(rc.left + bp.x), y: Math.round(rc.top + bp.y - zpx - Math.max(4.4, W / 108) * 0.35),
+      x: Math.round(rc.left + bp.x), y: Math.round(rc.top + bp.y - zpx - ballBaseR() * 0.35),
       groundY: Math.round(rc.top + bp.y), z: Math.round(ball.z * 10) / 10,
-      kind: ball.kind, r: Math.round(Math.max(4.4, W / 108) * 100) / 100
+      kind: ball.kind, r: Math.round(ballBaseR() * 100) / 100
     };
   };
   /* v38b QA — 대칭 OVR 무조작 밸런스 측정용 동기 시뮬(하네스 전용).
@@ -11495,6 +11602,27 @@
   };
 
   /* v50 QA훅 — 공 물리(프레임당 이동)·텔레포트·트래핑·루즈볼·스핀 */
+  /* v52 계측 — 화면 기준 밀집도(토큰 지름 배수)·좌우 폭·3줄 전후 간격 */
+  M.v52 = function () {
+    var t = v52t;
+    return {
+      samples: t.samples,
+      nnPx: t.nnN ? Math.round(t.nnSum / t.nnN * 10) / 10 : null,     /* 같은 편 최근접 동료 화면 거리 평균(px) */
+      nnMin: t.nnMin === 999 ? null : t.nnMin,
+      nearPairPct: t.pairN ? Math.round(t.pairUnder / t.pairN * 1000) / 10 : null,  /* 붙어 있는 쌍 비율(%) */
+      opPairPct: t.pairN ? Math.round(t.opUnder / t.pairN * 1000) / 10 : null,
+      ballNear: t.samples ? Math.round(t.ballSum / t.samples * 100) / 100 : null,   /* 공 주변 인원 평균 */
+      ballMax: t.ballMax,
+      crowdPct: t.samples ? Math.round(t.crowdFrames / t.samples * 1000) / 10 : null,  /* 공에 5명+ 몰린 표본 비율(%) */
+      widthAvg: t.wN ? Math.round(t.wSum / t.wN * 10) / 10 : null,     /* 필드 플레이어 |x−50| 평균 */
+      widthMax: Math.round(t.wMax * 10) / 10,
+      lineDF: t.samples ? Math.round(t.ddSum / t.samples * 10) / 10 : null,
+      lineMF: t.samples ? Math.round(t.mmSum / t.samples * 10) / 10 : null,
+      lineFW: t.samples ? Math.round(t.ffSum / t.samples * 10) / 10 : null,
+      tokenScale: tokenScale(), camZ: Math.round(cam.z * 1000) / 1000
+    };
+  };
+
   M.v50 = function () {
     var t = v50t;
     return {

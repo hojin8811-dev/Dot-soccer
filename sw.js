@@ -1,11 +1,11 @@
-/*! 꼬마일레븐 FC v51 — 1군 포지션 변경(5,000원) 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v51-20261130';
+/*! 꼬마일레븐 FC v52 — 1.42배 중계뷰 · 선수 원 축소 · 넓은 대형 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v52-20261201';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=51&b=53', './js/data.js?v=51&b=53', './js/pvp.js?v=51&b=53', './js/match.js?v=51&b=53', './js/bgm.js?v=51&b=53', './js/game.js?v=51&b=53',
+        './css/style.css?v=52&b=54', './js/data.js?v=52&b=54', './js/pvp.js?v=52&b=54', './js/match.js?v=52&b=54', './js/bgm.js?v=52&b=54', './js/game.js?v=52&b=54',
         './assets/hero-banner.jpg'
       ]).catch(function () {});
     }).then(function () { return self.skipWaiting(); })
