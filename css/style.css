@@ -2947,6 +2947,17 @@ body.rot { overflow: hidden; }
 .pr-txt span { display: block; font-size: 8.5px; color: var(--ink3); }
 .pr-fit { font-style: normal; font-size: 7.5px; font-weight: 900; color: #2f6a12; background: rgba(200,241,105,.5);
   border-radius: 5px; padding: 0 3px; }
+/* v61 — 패시브 24종 필터 · GK 전용 배지 */
+.pr-fit.gk { color: #1c5a74; background: rgba(87,169,224,.26); }
+.pfl { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 5px; }
+.pfchip { border: 1px solid var(--line); background: var(--card2); color: var(--ink3); border-radius: 8px;
+  font-size: 9px; font-weight: 900; padding: 3px 7px; display: inline-flex; align-items: center; gap: 3px; }
+.pfchip b { font-size: 8px; font-weight: 900; opacity: .7; }
+.pfchip.on { background: rgba(47,143,98,.9); border-color: rgba(47,143,98,.9); color: #f4ffe6; }
+.pfchip.on b { opacity: .85; }
+.rs-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 7px 0 2px;
+  font-size: 9.5px; font-weight: 900; color: #2f6a12; letter-spacing: .2px; }
+.rs-head span { font-size: 8.5px; font-weight: 900; color: var(--ink3); }
 .pr-state { flex: 0 0 auto; font-size: 8.5px; font-weight: 900; color: var(--ink3); }
 /* 감독 스킬트리 */
 .sk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }

@@ -7854,23 +7854,70 @@
     toast('한계 돌파 +' + p.awaken + ' · ' + p.name + ' 잠재 상한 ' + DS.potOf(p) + ' · 패시브 강화 상한 Lv.' + DS.PASS_LV_CAP(p.awaken));
   }
 
-  function passPickModal(p, slot) {
-    var i, list = '', used = {};
+  /* v61 — 패시브 24종: 포지션 적합을 먼저 보여 주고, 전체/GK/공격/미드/수비 필터로 좁힌다 */
+  var passFilter = 'all';
+  function passFilterCount(grp, pos) {
+    var i, ps, n = 0;
+    for (i = 0; i < DS.PASSIVES.length; i++) {
+      ps = DS.PASSIVES[i];
+      if (ps.gk && pos !== 'GK') { continue; }        /* GK 전용은 GK 선수에게만 센다 */
+      if (grp === 'gk') { if (ps.gk) { n += 1; } continue; }
+      if (DS.passInGroup(ps, grp)) { n += 1; }
+    }
+    return n;
+  }
+  function passModalBody(p, slot) {
+    var i, ps, rows = [], used = {}, isGKp = p.pos === 'GK';
     used[passSlotOf(p, 1 - slot) ? p.pass[1 - slot].k : ''] = 1;
     for (i = 0; i < DS.PASSIVES.length; i++) {
-      var ps = DS.PASSIVES[i];
+      ps = DS.PASSIVES[i];
+      /* rank: 0 = 포지션 명시 적합 · 1 = 공용(누구나) · 2 = GK 전용(GK 아닌 선수) · 3 = 부적합 */
+      var fit = !!ps.want && ps.want.indexOf(p.pos) >= 0;
+      var gkOnly = !!ps.gk, gkBlocked = gkOnly && !isGKp;
+      var rank = fit ? 0 : (!ps.want ? 1 : 3);
+      if (gkBlocked) { rank = 2; }
       var learned = learnedPass(ps.k), dup = !!used[ps.k];
-      var fit = !ps.want || ps.want.indexOf(p.pos) >= 0;
-      list += '<button class="passrow' + (learned ? '' : ' locked') + '" data-act="passset" data-id="' + p.id + '" data-slot="' + slot + '" data-k="' + ps.k + '"' +
-        ((!learned || dup) ? ' disabled aria-disabled="true"' : '') + '>' +
-        '<span class="pr-ico" style="background:' + ps.color + '22;color:' + ps.color + '">' + ps.icon + '</span>' +
-        '<span class="pr-txt"><b>' + ps.name + (fit ? ' <i class="pr-fit">적합</i>' : '') + '</b><span>' + ps.desc + '</span></span>' +
-        '<span class="pr-state">' + (dup ? '다른 슬롯' : (learned ? '장착' : '🔒 연구소')) + '</span></button>';
+      rows.push({
+        ps: ps, fit: fit, gkOnly: gkOnly, gkBlocked: gkBlocked, learned: learned, dup: dup,
+        key: rank * 1000 + (learned ? 0 : 100) + i
+      });
     }
-    setSheet('패시브 슬롯 ' + (slot + 1) + ' · ' + esc(p.name),
-      '<div class="tiny muted" style="margin-bottom:6px">전용 패시브는 경기 엔진(js/match.js)에 그대로 반영됩니다. 한 선수당 2칸, 같은 패시브 중복 장착은 안 됩니다.</div>' +
+    rows.sort(function (a, b) { return a.key - b.key; });
+    var list = '', shown = 0;
+    for (i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      ps = r.ps;
+      if (!r.gkBlocked && !DS.passInGroup(ps, passFilter)) { continue; }
+      if (r.gkBlocked && passFilter !== 'all' && passFilter !== 'gk') { continue; }
+      shown += 1;
+      var dis = !r.learned || r.dup || r.gkBlocked;
+      list += '<button class="passrow' + (r.learned && !r.gkBlocked ? '' : ' locked') + '" data-act="passset" data-id="' + p.id + '" data-slot="' + slot + '" data-k="' + ps.k + '"' +
+        (dis ? ' disabled aria-disabled="true"' : '') + '>' +
+        '<span class="pr-ico" style="background:' + ps.color + '22;color:' + ps.color + '">' + ps.icon + '</span>' +
+        '<span class="pr-txt"><b>' + ps.name +
+        (r.fit ? ' <i class="pr-fit">적합</i>' : '') +
+        (r.gkOnly ? ' <i class="pr-fit gk">GK 전용</i>' : '') + '</b><span>' + ps.desc + '</span></span>' +
+        '<span class="pr-state">' + (r.gkBlocked ? 'GK 선수만' : (r.dup ? '다른 슬롯' : (r.learned ? '장착' : '🔒 연구소'))) + '</span></button>';
+    }
+    if (!shown) { list = '<div class="tiny muted" style="padding:8px 2px">이 필터에 맞는 패시브가 없습니다.</div>'; }
+    var chips = '', grps = DS.PASS_GROUPS, g;
+    for (i = 0; i < grps.length; i++) {
+      g = grps[i];
+      var n = passFilterCount(g.k, p.pos);
+      if (g.k !== 'all' && g.k !== 'gk' && n === 0) { continue; }
+      chips += '<button class="pfchip' + (passFilter === g.k ? ' on' : '') + '" data-act="passfilter" data-k="' + g.k + '" data-id="' + p.id + '" data-slot="' + slot + '">' +
+        g.name + ' <b>' + n + '</b></button>';
+    }
+    return '<div class="pfl">' + chips + '</div>' +
+      '<div class="tiny muted" style="margin-bottom:5px">전용 패시브 ' + DS.PASSIVES.length + '종 — 포지션 <b>적합</b>이 위로 정렬됩니다. 한 선수당 2칸, 같은 패시브 중복 장착은 안 됩니다. 경기 엔진(js/match.js)에 그대로 반영됩니다.' +
+      (isGKp ? '' : ' <b>GK 전용 6종은 골키퍼만</b> 쓸 수 있습니다.') + '</div>' +
       list +
-      '<button class="btn ghost wide" style="margin-top:6px" data-act="passclear" data-id="' + p.id + '" data-slot="' + slot + '">슬롯 비우기</button>');
+      '<button class="btn ghost wide" style="margin-top:6px" data-act="passclear" data-id="' + p.id + '" data-slot="' + slot + '">슬롯 비우기</button>';
+  }
+  function passPickModal(p, slot) {
+    /* v61 — 모달을 열 때는 항상 '전체'에서 시작(GK 선수 → 필드 선수로 넘어가는 혼동 방지) */
+    passFilter = 'all';
+    setSheet('패시브 슬롯 ' + (slot + 1) + ' · ' + esc(p.name), passModalBody(p, slot));
   }
 
   function passiveHTML(p) {
@@ -8289,9 +8336,21 @@
 
   /* ═══════════════ 클럽하우스 ① 전술 연구소 ═══════════════ */
   function researchHTML() {
-    var i, rows = '', r, done, can;
+    var i, rows = '', r, done, can, lastKind = '';
     for (i = 0; i < DS.RESEARCH.length; i++) {
       r = DS.RESEARCH[i];
+      /* v61 — 패시브 해금 19종 · 전술 효과 3종을 구역으로 나눠 24종 시대에도 찾기 쉽게 */
+      if (r.kind !== lastKind) {
+        lastKind = r.kind;
+        var nAll = 0, nDone = 0, j;
+        for (j = 0; j < DS.RESEARCH.length; j++) {
+          if (DS.RESEARCH[j].kind !== r.kind) { continue; }
+          nAll += 1;
+          if (S.v42.research[DS.RESEARCH[j].k]) { nDone += 1; }
+        }
+        rows += '<div class="rs-head">' + (r.kind === 'passive' ? '🎖 선수 전용 패시브' : '🃏 전술 효과') +
+          '<span>' + nDone + '/' + nAll + '</span></div>';
+      }
       done = !!(S.v42.research[r.k]);
       can = !done && S.v42.items.shard >= r.cost.shard && S.v42.items.book >= r.cost.book;
       rows += '<div class="rs-row' + (done ? ' done' : '') + '">' +
@@ -8451,8 +8510,14 @@
     if (m.transferKind === 'pass' && m.passive) {
       /* 빈 슬롯이 있으면 장착, 없으면 2번 슬롯 교체 */
       var slot = pupil.pass[0] ? (pupil.pass[1] ? 1 : 1) : 0;
-      pupil.pass[slot] = { k: m.passive, lv: Math.max(1, pupil.pass[slot] ? pupil.pass[slot].lv : 1) };
-      msg = DS.passiveOf(m.passive).name + ' 전수';
+      /* v61 — 골키퍼 전용 패시브는 GK 유망주에게만 전수한다 */
+      var mps = DS.passiveOf(m.passive);
+      if (mps && mps.gk && pupil.pos !== 'GK') {
+        msg = DS.lockOf(pupil.lock) ? DS.lockOf(pupil.lock).name + ' 성향 유지' : '전수 보류(GK 전용)';
+      } else {
+        pupil.pass[slot] = { k: m.passive, lv: Math.max(1, pupil.pass[slot] ? pupil.pass[slot].lv : 1) };
+        msg = (mps ? mps.name : m.passive) + ' 전수';
+      }
     } else {
       var mentorP = byId(m.mId);
       var lock = m.lock || (mentorP ? mentorP.lock : null);
@@ -8898,6 +8963,21 @@
       if (p) { passPickModal(p, parseInt(t.getAttribute('data-slot'), 10) || 0); }
       return true;
     }
+    /* v61 — 패시브 필터(전체/GK/공격/미드/수비): 모달을 다시 그린다 */
+    if (act === 'passfilter') {
+      passFilter = t.getAttribute('data-k') || 'all';
+      p = byId(t.getAttribute('data-id')) || youthById(t.getAttribute('data-id'));
+      if (p) {
+        var fslot = parseInt(t.getAttribute('data-slot'), 10) || 0;
+        var sheetBody = document.getElementById('modal');
+        if (sheetBody && sheetBody.querySelector('.pfl')) {
+          var holder = sheetBody.querySelector('.sheet-body');
+          if (holder) { holder.innerHTML = passModalBody(p, fslot); }
+          else { passPickModal(p, fslot); }
+        } else { passPickModal(p, fslot); }
+      }
+      return true;
+    }
     if (act === 'passset') {
       id = t.getAttribute('data-id');
       p = byId(id) || youthById(id);
@@ -8905,6 +8985,8 @@
       if (!p) { return true; }
       var ps = DS.passiveOf(k);
       if (!ps) { return true; }
+      /* v61 — GK 전용 6종은 골키퍼 선수만 장착 */
+      if (ps.gk && p.pos !== 'GK') { toast('골키퍼 전용 패시브입니다 — GK 선수만 장착할 수 있습니다.'); return true; }
       if (!learnedPass(k)) { toast('전술 연구소에서 먼저 해금해야 합니다.'); return true; }
       ensureV42Player(p);
       var other = p.pass[1 - slot];

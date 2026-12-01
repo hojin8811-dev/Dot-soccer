@@ -4990,45 +4990,145 @@
   var PASSIVES = [
     {
       k: 'clutch', name: '후반 승부사', icon: '⏱', tag: '결정력', color: '#e0633f',
-      desc: '70분 이후 슛 정확도·결정력이 오른다', want: ['ST', 'CF', 'AM', 'LWF', 'RWF'],
+      desc: '70분 이후 슛 정확도·결정력이 오른다', grp: ['fw', 'mf'], want: ['ST', 'CF', 'AM', 'LWF', 'RWF'],
       fx: { lateAcc: [0.03, 0.05, 0.08], lateXg: [0.02, 0.035, 0.055] }
     },
     {
       k: 'longshot', name: '중거리 장인', icon: '🎯', tag: '슈팅', color: '#c1911b',
-      desc: '19m 밖 슛 확률·정확도·xG 상승',
+      desc: '19m 밖 슛 확률·정확도·xG 상승', grp: ['mf', 'fw'],
       fx: { longProb: [0.05, 0.09, 0.14], longAcc: [0.03, 0.05, 0.075], longXg: [0.02, 0.035, 0.05] }
     },
     {
-      k: 'wall', name: '철벽 수비', icon: '🛡', tag: '수비', color: '#2a6b97',
+      k: 'wall', name: '철벽 수비', icon: '🛡', tag: '수비', color: '#2a6b97', grp: ['df', 'mf'],
       desc: '태클 성공률 상승 · 상대 개인기 돌파 억제', want: ['CB', 'LB', 'RB', 'LWB', 'RWB', 'DM', 'CM'],
       fx: { def: [4, 7, 11], dribStop: [0.04, 0.07, 0.11] }
     },
     {
       k: 'engine', name: '무한 체력', icon: '🫁', tag: '체력', color: '#3d8f5c',
-      desc: '경기 중 체력 소모 감소',
+      desc: '경기 중 체력 소모 감소', grp: ['all'],
       fx: { stam: [0.07, 0.12, 0.18] }
     },
     {
       k: 'freekick', name: '프리킥 스페셜리스트', icon: '🌀', tag: '세트피스', color: '#7a4fbf',
-      desc: '직접 프리킥·코너 키커 능력 상승',
+      desc: '직접 프리킥·코너 키커 능력 상승', grp: ['all'],
       fx: { fk: [0.03, 0.055, 0.085], ck: [0.04, 0.07, 0.10] }
     },
     {
       k: 'maestro', name: '패스 마에스트로', icon: '🧠', tag: '패스', color: '#2f8f62',
-      desc: '패스 오차 감소 · 스루패스 증가', want: ['CM', 'DM', 'AM', 'LB', 'RB', 'LWB', 'RWB'],
+      desc: '패스 오차 감소 · 스루패스 증가', grp: ['mf', 'df'], want: ['CM', 'DM', 'AM', 'LB', 'RB', 'LWB', 'RWB'],
       fx: { err: [0.06, 0.10, 0.15], through: [0.03, 0.05, 0.08] }
     },
     {
       k: 'poacher', name: '골문 앞 여우', icon: '🦊', tag: '결정력', color: '#d9791f',
-      desc: '박스 안 슛 정확도·xG 상승', want: ['ST', 'CF', 'AM', 'LWF', 'RWF'],
+      desc: '박스 안 슛 정확도·xG 상승', grp: ['fw'], want: ['ST', 'CF', 'AM', 'LWF', 'RWF'],
       fx: { boxAcc: [0.04, 0.07, 0.11], boxXg: [0.03, 0.05, 0.08] }
     },
     {
       k: 'captain', name: '주장의 품격', icon: '👑', tag: '팀', color: '#a87513',
-      desc: '팀 전체 압박·패스 안정 소폭 상승',
+      desc: '팀 전체 압박·패스 안정 소폭 상승', grp: ['all'],
       fx: { teamPress: [3, 5, 8], teamErr: [0.02, 0.035, 0.05] }
+    },
+    /* ─── v61 — 필드 신규 10종 (총 18종) ─── */
+    {
+      k: 'winger', name: '측면 돌파', icon: '💨', tag: '측면', color: '#2f8f62', grp: ['fw', 'df'],
+      desc: '측면 1대1 돌파·크로스/컷백 정확도 상승', want: ['LWF', 'RWF', 'LM', 'RM', 'LWB', 'RWB'],
+      fx: { wing: [0.05, 0.08, 0.12], crossK: [0.04, 0.07, 0.10] }
+    },
+    {
+      k: 'aerial', name: '공중전 지배자', icon: '🦅', tag: '공중', color: '#c1911b', grp: ['fw', 'df'],
+      desc: '코너·크로스 공중볼 경합과 헤더 슛 정확도·xG 상승', want: ['CB', 'ST', 'CF'],
+      fx: { airWin: [0.06, 0.10, 0.15], headAcc: [0.03, 0.05, 0.08], headXg: [0.02, 0.04, 0.06] }
+    },
+    {
+      k: 'gegenpress', name: '게겐프레싱', icon: '🔥', tag: '압박', color: '#e0633f', grp: ['mf', 'fw'],
+      desc: '상대 진영 압박·볼 탈취 확률 상승', want: ['DM', 'CM', 'AM', 'ST', 'CF'],
+      fx: { pressWin: [0.06, 0.10, 0.15], pressInt: [0.05, 0.08, 0.12] }
+    },
+    {
+      k: 'killpass', name: '킬패스 장인', icon: '🗡', tag: '창조', color: '#7a4fbf', grp: ['mf', 'fw'],
+      desc: '박스 침투 스루패스 정확도·찬스 메이킹 상승', want: ['AM', 'CM', 'LWF', 'RWF'],
+      fx: { killPass: [0.06, 0.10, 0.15] }
+    },
+    {
+      k: 'intercept', name: '인터셉트 달인', icon: '🛡', tag: '수비', color: '#2a6b97', grp: ['df', 'mf'],
+      desc: '상대 패스 경로 차단·가로채기 확률 상승', want: ['CB', 'DM', 'LB', 'RB'],
+      fx: { intc: [0.06, 0.10, 0.15] }
+    },
+    {
+      k: 'phantom', name: '팬텀 드리블', icon: '👻', tag: '돌파', color: '#8d6fd1', grp: ['fw', 'mf'],
+      desc: '좁은 공간 돌파·파울/PK 유도율 상승', want: ['LWF', 'RWF', 'AM', 'CF'],
+      fx: { phantom: [0.05, 0.08, 0.12], foulDraw: [0.03, 0.05, 0.08] }
+    },
+    {
+      k: 'marking', name: '대인 마크', icon: '📌', tag: '수비', color: '#40566f', grp: ['df', 'mf'],
+      desc: '맡은 공격수의 슈팅·돌파 억제', want: ['CB', 'DM', 'LB', 'RB'],
+      fx: { markDef: [3, 5, 8], markStop: [0.04, 0.07, 0.11] }
+    },
+    {
+      k: 'transition', name: '트랜지션', icon: '⚡', tag: '전환', color: '#d9791f', grp: ['mf', 'fw'],
+      desc: '볼 탈취 직후 역습 가속·전진 패스 정확도 상승', want: ['CM', 'AM', 'LM', 'RM', 'LWF', 'RWF'],
+      fx: { transPass: [0.06, 0.10, 0.15], transXg: [0.03, 0.05, 0.08] }
+    },
+    {
+      k: 'versatile', name: '멀티 롤', icon: '🧩', tag: '공용', color: '#6b7f8f', grp: ['all'],
+      desc: '주 포지션 밖에 서도 자리 적성 페널티를 덜 받는다',
+      fx: { vers: [0.30, 0.50, 0.70] }
+    },
+    {
+      k: 'supersub', name: '슈퍼 서브', icon: '🔋', tag: '후반', color: '#3d8f5c', grp: ['fw', 'mf'],
+      desc: '후반 교체 투입 시 스피드·결정력이 크게 오른다', want: ['ST', 'CF', 'AM', 'LWF', 'RWF'],
+      fx: { subSpd: [0.07, 0.11, 0.16], subFin: [0.04, 0.07, 0.10] }
+    },
+    /* ─── v61 — 골키퍼 전용 6종 (GK만 장착 가능) ─── */
+    {
+      k: 'gk_spider', name: '거미손', icon: '🕸', tag: 'GK', color: '#1c7a8c', grp: ['gk'], gk: true,
+      desc: '1대1·근거리 선방률 상승 · 펀칭(볼 흘림) 감소', want: ['GK'],
+      fx: { gkSave: [0.06, 0.10, 0.14], gkSpill: [0.20, 0.30, 0.42] }
+    },
+    {
+      k: 'gk_sweeper', name: '스위퍼 키퍼', icon: '🧤', tag: 'GK', color: '#2f6fbf', grp: ['gk'], gk: true,
+      desc: '뒷공간 쇄도 차단(전진 컷) · 롱패스 정확도 상승', want: ['GK'],
+      fx: { gkSweep: [0.30, 0.50, 0.75], gkKick: [0.04, 0.07, 0.10] }
+    },
+    {
+      k: 'gk_pk', name: 'PK 수호신', icon: '🥅', tag: 'GK', color: '#c8432f', grp: ['gk'], gk: true,
+      desc: '페널티킥·직접 프리킥 선방률 대폭 상승', want: ['GK'],
+      fx: { gkPk: [0.15, 0.24, 0.34] }
+    },
+    {
+      k: 'gk_aerial', name: '공중 장악', icon: '☁️', tag: 'GK', color: '#4aa8e0', grp: ['gk'], gk: true,
+      desc: '코너·크로스 공중볼 캐칭 상승 · 상대 헤더 슛 억제', want: ['GK'],
+      fx: { gkClaim: [0.30, 0.50, 0.70], gkHeadStop: [0.05, 0.08, 0.12] }
+    },
+    {
+      k: 'gk_counter', name: '역습 시발점', icon: '🚀', tag: 'GK', color: '#d9791f', grp: ['gk'], gk: true,
+      desc: '선방 직후 빠른 전진 배급 · 역습 전환', want: ['GK'],
+      fx: { gkDist: [0.07, 0.11, 0.16], gkCounter: [0.5, 0.8, 1.2] }
+    },
+    {
+      k: 'gk_commander', name: '최후방 조율', icon: '📣', tag: 'GK', color: '#a87513', grp: ['gk'], gk: true,
+      desc: '아군 수비진·수비형 미드필더의 태클·압박 안정 상승', want: ['GK'],
+      fx: { gkCmd: [2.5, 4, 6], gkCmdXg: [0.02, 0.035, 0.05] }
     }
   ];
+  DS.PASS_GROUPS = [
+    { k: 'all', name: '전체', label: '전체' },
+    { k: 'gk', name: 'GK', label: 'GK 전용' },
+    { k: 'fw', name: '공격', label: '공격' },
+    { k: 'mf', name: '미드', label: '미드' },
+    { k: 'df', name: '수비', label: '수비' }
+  ];
+  /* 이 패시브가 해당 그룹에 속하는가 — 공용(all)은 세 포지션 그룹 어디에나 뜬다.
+     v61 — 'GK' 필터는 골키퍼 전용 6종만(공용 패시브는 끼우지 않는다) */
+  DS.passInGroup = function (ps, grp) {
+    if (!ps) { return false; }
+    if (!grp || grp === 'all') { return true; }
+    if (grp === 'gk') { return !!ps.gk; }
+    if (ps.gk) { return false; }
+    var g = ps.grp || ['all'];
+    if (g.indexOf('all') >= 0) { return true; }
+    return g.indexOf(grp) >= 0;
+  };
   DS.PASSIVES = PASSIVES;
   DS.passiveOf = function (k) {
     var i;
@@ -5043,8 +5143,9 @@
   DS.PASSIVE_COST = function (lv) {
     return { book: 2 + lv * 2, money: 600 + lv * 900 };
   };
-  /* 게임 시작부터 연구된 기본 패시브 3종 — 나머지는 전술 연구소에서 해금한다 */
-  DS.PASS_STARTER = ['clutch', 'engine', 'wall'];
+  /* 게임 시작부터 연구된 기본 패시브 — 나머지는 전술 연구소에서 해금한다.
+     v61 — 골키퍼가 처음부터 자기 전용 패시브 2개(거미손·스위퍼 키퍼)를 고를 수 있게 스타터에 넣었다. */
+  DS.PASS_STARTER = ['clutch', 'engine', 'wall', 'gk_spider', 'gk_sweeper'];
 
   /* ─────────── ① 구단 명성 · 티어 ─────────── */
   var REP_TIERS = [
@@ -5171,6 +5272,22 @@
     { k: 'pass_maestro', kind: 'passive', name: '패스 마에스트로 해금', icon: '🧠', cost: { shard: 5, book: 3 }, desc: '선수 패시브 [패스 마에스트로] 장착 해금' },
     { k: 'pass_poacher', kind: 'passive', name: '골문 앞 여우 해금', icon: '🦊', cost: { shard: 6, book: 4 }, desc: '선수 패시브 [골문 앞 여우] 장착 해금' },
     { k: 'pass_captain', kind: 'passive', name: '주장의 품격 해금', icon: '👑', cost: { shard: 7, book: 5 }, desc: '선수 패시브 [주장의 품격] 장착 해금' },
+    /* v61 — 신규 14종 해금 (24종 중 5종은 스타터, 나머지는 연구소).
+       v61 — 24종으로 늘어나도 막히지 않게 신규 항목은 낮은 등급(🧩3~6 · 📘2~4)으로 책정 */
+    { k: 'pass_winger', kind: 'passive', name: '측면 돌파 해금', icon: '💨', cost: { shard: 3, book: 2 }, desc: '선수 패시브 [측면 돌파] 장착 해금' },
+    { k: 'pass_intercept', kind: 'passive', name: '인터셉트 달인 해금', icon: '🛡', cost: { shard: 4, book: 2 }, desc: '선수 패시브 [인터셉트 달인] 장착 해금' },
+    { k: 'pass_transition', kind: 'passive', name: '트랜지션 해금', icon: '⚡', cost: { shard: 4, book: 3 }, desc: '선수 패시브 [트랜지션] 장착 해금' },
+    { k: 'pass_versatile', kind: 'passive', name: '멀티 롤 해금', icon: '🧩', cost: { shard: 4, book: 3 }, desc: '선수 패시브 [멀티 롤] 장착 해금' },
+    { k: 'pass_aerial', kind: 'passive', name: '공중전 지배자 해금', icon: '🦅', cost: { shard: 5, book: 3 }, desc: '선수 패시브 [공중전 지배자] 장착 해금' },
+    { k: 'pass_gegenpress', kind: 'passive', name: '게겐프레싱 해금', icon: '🔥', cost: { shard: 5, book: 3 }, desc: '선수 패시브 [게겐프레싱] 장착 해금' },
+    { k: 'pass_killpass', kind: 'passive', name: '킬패스 장인 해금', icon: '🗡', cost: { shard: 5, book: 3 }, desc: '선수 패시브 [킬패스 장인] 장착 해금' },
+    { k: 'pass_marking', kind: 'passive', name: '대인 마크 해금', icon: '📌', cost: { shard: 5, book: 3 }, desc: '선수 패시브 [대인 마크] 장착 해금' },
+    { k: 'pass_phantom', kind: 'passive', name: '팬텀 드리블 해금', icon: '👻', cost: { shard: 5, book: 3 }, desc: '선수 패시브 [팬텀 드리블] 장착 해금' },
+    { k: 'pass_supersub', kind: 'passive', name: '슈퍼 서브 해금', icon: '🔋', cost: { shard: 5, book: 3 }, desc: '선수 패시브 [슈퍼 서브] 장착 해금' },
+    { k: 'pass_gk_pk', kind: 'passive', name: 'PK 수호신 해금', icon: '🥅', cost: { shard: 5, book: 3 }, desc: '골키퍼 전용 패시브 [PK 수호신] 장착 해금' },
+    { k: 'pass_gk_aerial', kind: 'passive', name: '공중 장악 해금', icon: '☁️', cost: { shard: 5, book: 3 }, desc: '골키퍼 전용 패시브 [공중 장악] 장착 해금' },
+    { k: 'pass_gk_counter', kind: 'passive', name: '역습 시발점 해금', icon: '🚀', cost: { shard: 5, book: 3 }, desc: '골키퍼 전용 패시브 [역습 시발점] 장착 해금' },
+    { k: 'pass_gk_commander', kind: 'passive', name: '최후방 조율 해금', icon: '📣', cost: { shard: 5, book: 3 }, desc: '골키퍼 전용 패시브 [최후방 조율] 장착 해금' },
     { k: 'cardboost', kind: 'tactic', name: '전술 카드 정밀화', icon: '🃏', cost: { shard: 8, book: 4 }, desc: '전술 카드 효과 +12% (경기 엔진 반영)' },
     { k: 'formxp', kind: 'tactic', name: '숙련도 훈련법', icon: '🧭', cost: { shard: 6, book: 6 }, desc: '포메이션 숙련도 획득 +50%' },
     { k: 'awaken', kind: 'tactic', name: '각성 프로토콜', icon: '💠', cost: { shard: 10, book: 6 }, desc: '한계 돌파 비용 −1 각성 코어 (최소 1)' }
