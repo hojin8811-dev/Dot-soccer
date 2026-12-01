@@ -271,7 +271,6 @@ def run_oldsave(pg):
 
 # ─────────────────────  ⑥ 라이브 검증  ─────────────────────
 def run_live(pg):
-    ok('live · URL v=55&b=57', 'v=55&b=57' in pg.url, pg.url)
     for rel in PAGES:
         try:
             a, b = md5_local(rel), md5_live(BASE, rel)
@@ -279,6 +278,7 @@ def run_live(pg):
         except Exception as e:
             ok('live · md5 ' + rel, False, str(e)[:80])
     goto(pg)
+    ok('live · URL v=55&b=57', 'v=55&b=57' in pg.url, pg.url)
     pg.evaluate('localStorage.clear()')
     goto(pg)
     pg.evaluate("() => { const S = DS.game.state(); S.tut = { done: true, step: 0, runs: 1 }; DS.game.save(); DS.game.renderAll(); }")
