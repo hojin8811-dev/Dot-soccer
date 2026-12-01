@@ -11557,14 +11557,23 @@
     var c = goalMouthPt(netFx.side);
     var dir = netFx.side === 'home' ? 1 : -1;    /* 홈은 화면 오른쪽 골대를 공격 */
     var hw = Math.min(W * 0.06, H * 0.13), hh = hw * 1.55;
-    var bulge = Math.sin(k * Math.PI) * hw * 0.42 * dir;
     var i, j;
+    /* v63 — 사선 뷰의 골은 화면 대각(폭 20~40px)이라 예전 크기(W*0.06)로 그리면 골대보다
+       네 배 커진다. 골 폭을 실제로 재서 그 크기에 맞추고, 세로는 화면 수직으로 세운다. */
+    if (ISO.on) {
+      var gy2 = netFx.side === 'home' ? 0 : WORLD_H;
+      var gA = isoP(ISO_PITCH.goalX0, gy2), gB = isoP(ISO_PITCH.goalX1, gy2);
+      var gwpx = Math.hypot(gB.x - gA.x, gB.y - gA.y) || 24;
+      hw = gwpx * 0.62;
+      hh = gwpx * 0.46;
+    }
+    var bulge = Math.sin(k * Math.PI) * hw * 0.42 * dir;
     ctx.save();
     ctx.translate(c.x, c.y);
-    /* v63 — 사선 뷰에서는 골라인이 화면 대각이므로 망을 그 각도로 돌린다 */
-    if (ISO.on) { ctx.rotate(Math.atan2(ISO.ca * ISO.tilt, ISO.sa)); }
+    /* v63 — 사선 뷰: 골라인 방향으로 가로를 눕히고 세로는 화면 수직으로 (기울인 평면) */
+    if (ISO.on) { var ga2 = Math.atan2(ISO.ca * ISO.tilt, ISO.sa); ctx.transform(Math.cos(ga2), Math.sin(ga2), 0, 1, 0, 0); }
     ctx.globalAlpha = a;
-    ctx.strokeStyle = 'rgba(244,255,250,0.72)';
+    ctx.strokeStyle = ISO.on ? 'rgba(244,255,250,0.58)' : 'rgba(244,255,250,0.72)';
     ctx.lineWidth = Math.max(0.8, W / 560);
     for (i = -3; i <= 3; i++) {
       var off = (i / 3) * hw * 0.94;
@@ -11615,7 +11624,7 @@
     }
     ctx.save();
     roundRect(x, y, mw, mh, 7);
-    ctx.fillStyle = 'rgba(5,20,16,0.68)';
+    ctx.fillStyle = 'rgba(5,20,16,0.56)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(200,241,105,0.40)';
     ctx.lineWidth = 1;

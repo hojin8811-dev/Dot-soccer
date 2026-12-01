@@ -1051,6 +1051,10 @@ var ACADEMY_TOP_BONUS = { money: 2000, exp: 150 };      // 득점왕(우리 유�
 - **스크린샷 `preview/v63/`**: `v63-iso-kickoff-844x390` · `v63-iso-full-844x390` · `v63-iso-box-844x390` ·
   `v63-iso-corner-tl-844x390` · `v63-iso-corner-br-844x390` · `v63-iso-camera-844x390` · `v63-iso-header-844x390` ·
   `v63-iso-goal-cutin-844x390` · `v63-iso-live-844x390` · `v63-flat-view-844x390` · `v63-rotate-390x844` · `v63-iso-1920x1080`
+  · 라이브 `v63-live-play-844x390` · `v63-live-flat-844x390` · `v63-live-iso-full-844x390`
+- **라이브 실측(`?v=63&b=65`)**: `v63_check live` **10/10 PASS** · **md5 9/9 일치**(index·data·pvp·match·bgm·game·style·sw·manifest)
+  · 라이브 기본값이 사선 뷰 · 라이브 시점 전환(사선→기본→사선) 동작 · 라이브 미니맵 313프레임 · 콘솔 0 · pageerror 0 · 4xx 0
+  (첫 시도에서 `assets/tactics/manifest.json` 503 은 GitHub Pages CDN 일시 오류 — 재시도에서 0)
 
 ### ⑨ 주의 (v63)
 - **스타디움은 정적 캔버스다** — 그림·색·오프셋을 바꾸면 `buildPitchLayer()` 를 다시 불러야 화면에 반영된다(리사이즈·시점 전환 때 자동).
