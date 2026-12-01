@@ -293,10 +293,12 @@ def run_live(pg):
     }""")
     ok('live · 방출 목록 뱃지 선발 11 · 벤치 7', info['st'] == 11 and info['bn'] == 7, info)
     ok('live · 가로 넘침 0 · JS 에러 0', not info['over'] and info['errs'] == 0 and not ERRS, info)
+    pg.evaluate("() => { const s = document.getElementById('screen-shop'); if (s) { s.scrollTop = 0; } }")
+    time.sleep(0.3)
+    shot(pg, f'{TAG}-market')
     pg.evaluate("() => { const e = document.querySelector('.mkt-sell'); if (e) { e.scrollIntoView({ block: 'center' }); } }")
     time.sleep(0.4)
     shot(pg, f'{TAG}-release-list')
-    shot(pg, f'{TAG}-market')
 
 
 def main():
