@@ -1046,7 +1046,8 @@ var ACADEMY_TOP_BONUS = { money: 2000, exp: 150 };      // 득점왕(우리 유�
 ### ③ 검증 (2026-12-02, Chrome 159 · Playwright · 844×390 · dpr 3 · is_mobile)
 - `meta[name=viewport]` **존재** · 내용 일치 · `window.innerWidth === 844` · `innerHeight === 390` · `visualViewport.scale 1` · `documentElement.scrollWidth 844`(가로 넘침 0)
 - 콘솔 error **0** · `window.__DS_ERRS` **[]** · pageerror **0** · 회전 안내 `#rotate` **display:none**(가로 정상)
-- 공식전 홈·클럽(유소년) 탭 스크린샷 정상(텍스트·카드가 이전 크기로 꽉 참). 스크린샷: `downloads/dot_soccer_viewport_fix.png` · `..._club.png` · `..._youth.png`
+- 공식전 홈·클럽(유소년) 탭 스크린샷 정상(텍스트·카드가 이전 크기로 꽉 참). 스크린샷 `preview/v62/`: `v62-viewport-fix-844x390` · `v62-viewport-fix-club-844x390` · `v62-viewport-fix-youth-844x390`
+- 추가 확인: 390×844 세로 → 회전 안내(`#rotate` display:flex, scale 1) · 780×360 · 915×412 가로 → 넘침 0 · 공식전 진입 후 경기 화면 정상 · 전 구간 콘솔·`__DS_ERRS` 0
 
 ## 2-30. v61 — 전용 패시브 24종 확장(골키퍼 전용 6종) · 공중볼 고도 연출 (`?v=61&b=63`, 2026-12-01)
 
