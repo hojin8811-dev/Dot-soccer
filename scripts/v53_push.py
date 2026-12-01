@@ -19,7 +19,7 @@ FILES = [
     'js/data.js', 'js/match.js', 'js/game.js', 'css/style.css',
     'HANDOFF.md', 'README.md',
     'scripts/v53_check.py', 'scripts/v53_pace.py', 'scripts/v53_regress.py',
-    'scripts/v53_smoke.py', 'scripts/v53_shot.py', 'scripts/v53_push.py',
+    'scripts/v53_smoke.py', 'scripts/v53_shot.py', 'scripts/v53_live.py', 'scripts/v53_push.py',
 ]
 SHOT_DIR = os.path.join(ROOT, 'preview', 'v53')
 SHOTS = [f for f in sorted(os.listdir(SHOT_DIR)) if f.endswith('.png') and not f.startswith('_')]

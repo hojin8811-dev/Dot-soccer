@@ -5,7 +5,7 @@
   python3 scripts/v53_check.py [출력폴더] [all|club|youth|apt|regress|layout|live]
   URL='https://hojin8811-dev.github.io/Dot-soccer/?v=53&b=55' python3 scripts/v53_check.py out live
 """
-import hashlib, json, os, subprocess, sys, time, urllib.request
+import hashlib, json, os, subprocess, sys, time, urllib.parse, urllib.request
 
 os.environ.setdefault('PLAYWRIGHT_BROWSERS_PATH', '/workspace/.cache/ms-playwright')
 os.environ['LD_LIBRARY_PATH'] = ('/workspace/.cache/syslibs/usr/lib/x86_64-linux-gnu:'
@@ -81,7 +81,10 @@ def md5_local(rel):
 
 
 def md5_live(base, rel):
-    req = urllib.request.Request(f'{base.rstrip("/")}/{rel}', headers={'Cache-Control': 'no-cache'})
+    # base 에는 ?v=53&b=55 가 붙어 있으므로 쿼리를 떼고 경로만 쓴다
+    u = urllib.parse.urlsplit(base)
+    root = u.scheme + '://' + u.netloc + u.path.rstrip('/') + '/'
+    req = urllib.request.Request(root + rel, headers={'Cache-Control': 'no-cache'})
     with urllib.request.urlopen(req, timeout=25) as r:
         return hashlib.md5(r.read()).hexdigest()
 
