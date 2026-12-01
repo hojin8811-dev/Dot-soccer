@@ -561,6 +561,8 @@
       if (d.youth && typeof d.youth.promoN !== 'number') { d.youth.promoN = 0; }
       if (d.youth && typeof d.youth.promoSeason !== 'number') { d.youth.promoSeason = 0; }
       if (d.youth && !Array.isArray(d.youth.gradLog)) { d.youth.gradLog = []; }
+      /* v56 — 졸업 결정 대기 목록(자동 매각 대신 유저가 고른다) */
+      if (d.youth && !Array.isArray(d.youth.gradAsk)) { d.youth.gradAsk = []; }
       /* v23 — 2군 · 나이 · 유소년 출신 표식 마이그레이션 */
       if (!d.reserve || !d.reserve.ids) { d.reserve = { ids: [], log: [], last: null, played: 0 }; }
       if (!d.reserve.log) { d.reserve.log = []; }
@@ -2578,6 +2580,7 @@
     if (typeof y.promoN !== 'number') { y.promoN = 0; }
     if (typeof y.promoSeason !== 'number') { y.promoSeason = 0; }
     if (!Array.isArray(y.gradLog)) { y.gradLog = []; }
+    if (!Array.isArray(y.gradAsk)) { y.gradAsk = []; }   /* v56 — 졸업 결정 대기 */
     /* v28 — 유망주는 '한 시즌 3명 고정'.
        시즌이 바뀔 때(또는 첫 초기화)만 졸업 처리 뒤 3명까지 채우고,
        같은 시즌 안에서는 매각·승격으로 빈자리가 생겨도 절대 다시 채우지 않는다(무한 매각 파밍 방지).
@@ -2595,16 +2598,19 @@
       if (S.reserve && S.reserve.ids) {
         S.reserve.ids = S.reserve.ids.filter(function (id) { return keep.some(function (q) { return q.id === id; }); });
       }
-      if (grads.length) { youthGraduate(grads); }
+      if (grads.length) { youthGraduateAsk(y, grads); }   /* v56 — 자동 매각 대신 유저가 결정 */
       /* v46 — 새로 채워지는 유망주는 곧바로 U-18 2군 출전 등록(다음 라운드부터 출전).
-         남아 있던 유망주(keep)는 손대지 않으므로 유저가 '대기'로 돌린 선택은 유지된다. */
+         남아 있던 유망주(keep)는 손대지 않으므로 유저가 '대기'로 돌린 선택은 유지된다.
+         v56 — 졸업 결정 대기 중이면 3명 보충을 미룬다(잔류/매각을 정한 뒤 그 자리를 채운다). */
       var freshY = [];
-      while (y.intake.length < YOUTH_SIZE) {
-        var newcomer = applyYouthBonus(DS.makeYouthProspect({}));
-        y.intake.push(newcomer);
-        freshY.push(newcomer);
+      if (!y.gradAsk.length) {
+        while (y.intake.length < YOUTH_SIZE) {
+          var newcomer = applyYouthBonus(DS.makeYouthProspect({}));
+          y.intake.push(newcomer);
+          freshY.push(newcomer);
+        }
+        autoReserveProspects(freshY, '아카데미 입단');
       }
-      autoReserveProspects(freshY, '아카데미 입단');
     }
     if (!youthSel.id || !y.intake.some(function (q) { return q.id === youthSel.id; })) {
       youthSel.id = y.intake.length ? y.intake[0].id : null;
@@ -2650,7 +2656,7 @@
     var f = (ovr - 40) * (ovr - 40) * 4.2 + Math.max(0, pot - ovr) * 70 + (p.goals || 0) * 60;
     return Math.max(600, Math.round(f / 100) * 100);
   }
-  function youthGraduate(list) {
+  function youthGraduate(list, silent) {
     var y = ensureYouth(), i, p, fee, total = 0, names = [];
     if (!S.log) { S.log = []; }
     for (i = 0; i < list.length; i++) {
@@ -2666,11 +2672,114 @@
     S.money += total;
     if (S.transfer) { S.transfer.sold = (S.transfer.sold || 0) + list.length; }
     y.gradSeason = S.season;
-    S.log.push('S' + S.season + ' 유소년 졸업 자동 매각 ' + list.length + '명 · ' + fmt(total) + ' (' + names.join(', ') + ')');
+    S.log.push('S' + S.season + ' 유소년 졸업 매각 ' + list.length + '명 · ' + fmt(total) + ' (' + names.join(', ') + ')');
     /* 시즌 시작 팝업은 다음 렌더에서 한 번만 — 토스트만으로 놓치기 쉬워서 */
     S.gradNotice = { season: S.season, n: list.length, fee: total, names: names.slice(0, 3) };
-    toast('🎓 유소년 ' + list.length + '명 졸업 · 자동 매각 ' + fmt(total) + ' — 구단 자금으로 전환');
+    if (!silent) { toast('🎓 유소년 ' + list.length + '명 졸업 · 매각 ' + fmt(total) + ' — 구단 자금으로 전환'); }
     return total;
+  }
+
+  /* ═════════════════  v56 — 유소년 졸업 결정 (자동 매각 → 시즌 끝 선택)  ═════════════════
+     호진님 지시: "무조건 매각할건지. 매각하고 새로 유소년을 받을건지 시즌 끝나고 결정" /
+                  "유소년에서 계속 키워야 하니까"
+     · 2군 잔류 : 아카데미에 그대로 남아 다음 시즌에도 U-18·2군에서 계속 육성(이후 1군 승격 가능)
+     · 매각 & 새 유소년 : 졸업 이적료를 받고 자리를 비워 새 유소년(은 등급 이상)을 충원 */
+  function youthGradList() {
+    var y = ensureYouth();
+    if (!Array.isArray(y.gradAsk)) { y.gradAsk = []; }
+    return y.gradAsk;
+  }
+  function youthGradPending() { return youthGradList().length; }
+  function youthGraduateAsk(y, list) {
+    var i, p;
+    if (!Array.isArray(y.gradAsk)) { y.gradAsk = []; }
+    for (i = 0; i < list.length; i++) {
+      p = list[i];
+      if (!p || !p.id) { continue; }
+      if (y.gradAsk.some(function (q) { return q.id === p.id; })) { continue; }
+      p.gradAskSeason = S.season;
+      y.gradAsk.push(p);
+    }
+    if (!S.log) { S.log = []; }
+    if (list.length) {
+      S.log.push('S' + S.season + ' 유소년 졸업 대상 ' + list.length + '명 — 2군 잔류 / 매각 결정 대기');
+      toast('🎓 유소년 ' + list.length + '명이 21세가 되었습니다 · 클럽 > 유소년에서 잔류/매각을 정하세요');
+    }
+  }
+  function youthGradFind(id) {
+    var l = youthGradList(), i;
+    for (i = 0; i < l.length; i++) { if (l[i].id === id) { return { p: l[i], i: i }; } }
+    return null;
+  }
+  /* 아카데미 정원(3명) 보충 — 결정 대기가 남아 있으면 미룬다 */
+  function fillYouthSlots() {
+    var y = ensureYouth(), fresh = [];
+    if (y.gradAsk && y.gradAsk.length) { return fresh; }
+    while (y.intake.length < YOUTH_SIZE) {
+      var np = applyYouthBonus(DS.makeYouthProspect({}));
+      y.intake.push(np);
+      fresh.push(np);
+    }
+    if (fresh.length) { autoReserveProspects(fresh, '아카데미 입단'); }
+    return fresh;
+  }
+  function youthGradFee(p) { return youthGraduateFee(p); }
+  function doYouthGradKeep(id) {
+    var y = ensureYouth(), hit = youthGradFind(id), p = hit ? hit.p : null;
+    if (!p) { toast('졸업 대상 선수를 찾을 수 없습니다.'); return; }
+    y.gradAsk.splice(hit.i, 1);
+    p.gradKeep = (p.gradKeep || 0) + 1;
+    p.gradSeason = S.season;
+    y.intake.push(p);
+    autoReserveProspects([p], '졸업 2군 잔류');
+    if (!S.log) { S.log = []; }
+    S.log.push('S' + S.season + ' 유소년 ' + p.name + ' (' + DS.ratingOf(p) + ') 2군 잔류 — 계속 육성');
+    fillYouthSlots();
+    save();
+    renderClub();
+    toast('🎓 ' + p.name + ' 2군 잔류 — ' + (p.age || YOUTH_GRAD_AGE) + '세, 아카데미에서 계속 키웁니다');
+    openYouthGrad();
+  }
+  function doYouthGradSell(id) {
+    var y = ensureYouth(), hit = youthGradFind(id), p = hit ? hit.p : null;
+    if (!p) { toast('졸업 대상 선수를 찾을 수 없습니다.'); return; }
+    y.gradAsk.splice(hit.i, 1);
+    var fee = youthGraduate([p], true);
+    if (!S.log) { S.log = []; }
+    S.log.push('S' + S.season + ' 유소년 ' + p.name + ' 졸업 매각 +' + fmt(fee));
+    var fresh = fillYouthSlots();
+    save();
+    renderClub();
+    toast('🎓 ' + p.name + ' 졸업 매각 +' + fmt(fee) + (fresh.length ? ' · 새 유소년 ' + fresh[0].name + ' 입단' : ''));
+    openYouthGrad();
+  }
+  /* 졸업 결정 모달 — 선수별 2군 잔류 / 매각 & 새 유소년 */
+  function youthGradHTML() {
+    var list = youthGradList(), i, p, rows = '';
+    for (i = 0; i < list.length; i++) {
+      p = list[i];
+      rows += '<div class="yg-row">' +
+        '<div class="yg-who"><b>' + esc(p.name) + '</b>' +
+        '<span>' + (p.pos || '') + ' · ' + (p.age || YOUTH_GRAD_AGE) + '세 · OVR ' + DS.ratingOf(p) + ' · 잠재 ' + (p.pot || 0) + '</span></div>' +
+        '<div class="yg-fee"><span class="tiny muted">매각 시</span><b>' + fmt(youthGradFee(p)) + '</b></div>' +
+        '<div class="yg-btns">' +
+        '<button class="btn sm" data-act="ygrad" data-k="keep" data-id="' + esc(p.id) + '">2군 잔류 · 계속 키우기</button>' +
+        '<button class="btn primary sm" data-act="ygrad" data-k="sell" data-id="' + esc(p.id) + '">매각 &amp; 새 유소년</button>' +
+        '</div></div>';
+    }
+    return rows;
+  }
+  function openYouthGrad() {
+    var list = youthGradList();
+    if (!list.length) { closeModal(); return false; }
+    var y = ensureYouth();
+    setSheet('🎓 유소년 졸업 결정 <span>' + list.length + '명 · S' + S.season + '</span>',
+      '<div class="yg-lead">21세가 된 유망주입니다. <b>2군 잔류</b>는 아카데미에 남겨 다음 시즌에도 계속 육성하고(이후 1군 승격 가능), ' +
+      '<b>매각 &amp; 새 유소년</b>은 졸업 이적료를 받고 그 자리에 새 유소년(은 등급 이상)을 받습니다.</div>' +
+      '<div class="yg-list">' + youthGradHTML() + '</div>' +
+      '<div class="yg-foot tiny muted">시즌 1명 1군 승격 제한은 그대로 · 이번 시즌 승격 ' + youthPromoUsed() + '/' + YOUTH_PROMO_MAX +
+      ' · 아카데미 ' + y.intake.length + '/' + YOUTH_SIZE + '명 · 결정하지 않으면 다음 시즌에 다시 물어봅니다.</div>', 'ygrad');
+    return true;
   }
 
   function doYouthReroll() {
@@ -2993,9 +3102,19 @@
         '<span>' + gl[gi].pos + ' · OVR ' + gl[gi].ovr + ' · 잠재 ' + gl[gi].pot + '</span>' +
         '<em>' + fmt(gl[gi].fee) + '</em></div>';
     }
-    var gradBox = '<div class="yth-grad"><div class="yth-grad-h">🎓 졸업 자동 매각 <span>' +
-      '21세가 되면 2군에서 자란 OVR에 비례한 이적료로 자동 매각 — 구단 자금이 됩니다</span></div>' +
-      (gradRows || '<div class="tiny muted">아직 졸업한 유망주가 없습니다.</div>') + '</div>';
+    var gradBox = '<div class="yth-grad"><div class="yth-grad-h">🎓 졸업 결정 기록 <span>' +
+      '21세 유망주는 시즌 시작에 2군 잔류 / 매각을 직접 고릅니다 — 매각하면 OVR·잠재에 비례한 이적료, 잔류하면 계속 육성</span></div>' +
+      (gradRows || '<div class="tiny muted">아직 졸업 기록이 없습니다.</div>') + '</div>';
+    /* v56 — 졸업 결정 대기 카드(자동 매각 대신 선택) */
+    var pend = youthGradList(), pendBox = '';
+    if (pend.length) {
+      var pendNames = [];
+      for (var pj = 0; pj < pend.length; pj++) { pendNames.push(pend[pj].name + '(' + DS.ratingOf(pend[pj]) + ')'); }
+      pendBox = '<div class="yth-grad ask"><div class="yth-grad-h">🎓 졸업 결정 대기 <b>' + pend.length + '명</b>' +
+        '<span>' + esc(pendNames.slice(0, 3).join(', ')) + (pend.length > 3 ? ' 외' : '') +
+        ' — 21세, 2군에 남겨 계속 키우거나 매각하고 새 유소년을 받을 수 있습니다</span></div>' +
+        '<button class="btn primary sm" data-act="ygradopen">졸업 결정하기 · ' + pend.length + '명</button></div>';
+    }
 
     return '<div class="card">' +
       '<div class="card-head"><b>유소년 아카데미</b><span class="meta">U-18 · ' + y.intake.length + '명 · 시즌 ' + S.season + ' · 승격 ' + pUsed + '/' + YOUTH_PROMO_MAX + '</span></div>' +
@@ -3012,7 +3131,7 @@
       (pLeft > 0 ? '1군 승격 (' + pLeft + '명 남음)' : '승격 마감 ' + pUsed + '/' + YOUTH_PROMO_MAX) + '</button>' +
       '<button class="btn ghost sm" data-act="youthsell" ' + (!sel ? 'disabled' : '') + '>이적시장 매각</button>' +
       '<button class="btn ghost sm" data-act="youthreroll" ' + (S.money < YOUTH_REROLL || !y.intake.length ? 'disabled' : '') + '>새 후보 · ' + fmt(YOUTH_REROLL) + '</button>' +
-      '</div>' + gradBox + '</div>';
+      '</div>' + pendBox + gradBox + '</div>';
   }
 
   /* 시즌 전환 때 나이를 먹으며 피지컬이 빠진 선수 — 클럽 화면에 간단히 알린다 */
@@ -5765,6 +5884,8 @@
     if (yAfter > yBefore) {
       S.log.push('S' + S.season + ' 유소년 아카데미 보충 — ' + (yAfter - yBefore) + '명 (총 ' + yAfter + '/' + YOUTH_SIZE + '명)');
     }
+    /* v56 — 21세 졸업 대상이 있으면 새 시즌 시작에 결정 모달을 띄운다(자동 매각 아님) */
+    var gradAskN = youthGradPending();
     /* v23 — 시즌이 바뀌면 전원이 한 살을 먹는다 (32세 이상은 피지컬 하락) */
     var aged = ageSeason();
     S.fans += 120;
@@ -5778,6 +5899,8 @@
     if (aged && aged.count) { msg += ' · 노화 ' + aged.count + '명 피지컬 하락'; }
     toast(msg);
     renderAll();
+    /* v56 — 졸업 대상이 있으면 시즌 시작 직후 결정 화면 */
+    if (gradAskN > 0) { global.setTimeout(function () { openYouthGrad(); }, 380); }
   }
 
   /* 시즌 결산 모달 — 승격/잔류/강등 결과 · 플레이오프 · 1부 진출 보상 상향 */
@@ -9051,6 +9174,13 @@
     if (act === 'youthreserve') { doYouthReserve(t.getAttribute('data-id') || youthSel.id); return; }
     if (act === 'youthsell') { doYouthSell(youthSel.id); return; }
     if (act === 'youthreroll') { doYouthReroll(); return; }
+    /* v56 — 유소년 졸업 결정(2군 잔류 / 매각 & 새 유소년) */
+    if (act === 'ygradopen') { openYouthGrad(); return; }
+    if (act === 'ygrad') {
+      if (t.getAttribute('data-k') === 'keep') { doYouthGradKeep(t.getAttribute('data-id')); }
+      else { doYouthGradSell(t.getAttribute('data-id')); }
+      return;
+    }
     if (act === 'trainmenu') {
       var key = t.getAttribute('data-k'), idx = trainSel.menus.indexOf(key);
       if (idx >= 0) { trainSel.menus.splice(idx, 1); }

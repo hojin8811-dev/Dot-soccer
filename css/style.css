@@ -3289,3 +3289,31 @@ body.rot { overflow: hidden; }
 
 /* v54 — 레벨 마일스톤 배지 */
 .chip.mile { background: rgba(63,127,184,.16); color: #2a5f8a; border: 1px solid rgba(63,127,184,.4); font-weight: 900; }
+
+/* ═════════ v56 — 유소년 졸업 결정 (2군 잔류 / 매각 & 새 유소년) ═════════ */
+.sheet.ygrad { max-width: 700px; }
+.yg-lead { font-size: 9.5px; line-height: 1.45; color: var(--ink2); background: rgba(255,201,60,.10);
+  border: 1px solid rgba(255,201,60,.30); border-radius: 8px; padding: 5px 7px; margin-bottom: 6px; }
+.yg-lead b { color: var(--ink); }
+.yg-list { display: flex; flex-direction: column; gap: 5px; }
+.yg-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 9px;
+  background: rgba(255,255,255,.55); border: 1px solid var(--line); }
+.yg-who { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.yg-who b { font-size: 11px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yg-who span { font-size: 8.5px; color: var(--ink2); }
+.yg-fee { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+.yg-fee b { font-size: 10px; font-weight: 900; color: #2f8f62; }
+.yg-btns { flex: 0 0 auto; display: flex; gap: 4px; }
+.yg-btns .btn { font-size: 8.5px; padding: 0 8px; height: 26px; white-space: nowrap; }
+.yg-foot { margin-top: 6px; font-size: 8.5px; }
+/* 아카데미 카드의 졸업 결정 대기 안내 */
+.yth-grad.ask { border-top: 0; margin-top: 4px; padding: 6px 7px; border-radius: 9px;
+  background: rgba(255,201,60,.13); border: 1px solid rgba(255,201,60,.38); }
+.yth-grad.ask .yth-grad-h { display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; margin-bottom: 4px; }
+.yth-grad.ask .yth-grad-h span { font-size: 8px; opacity: .85; }
+.yth-grad.ask .btn { font-size: 8.5px; height: 24px; padding: 0 9px; }
+
+@media (max-width: 900px) and (orientation: portrait) {
+  .yg-row { flex-wrap: wrap; }
+  .yg-btns { flex: 1 1 100%; }
+}

@@ -1231,30 +1231,18 @@
         try { var pr = A.resume(); if (pr && pr['catch']) { pr['catch'](function () {}); } } catch (e) { /* 무시 */ }
       }
     }
+    /* v56 — 상시 관중 함성 노이즈 제거. 호진님 "함성소리보다 BGM이 나은거 같아"
+       v55까지 경기 내내 루프되던 저역 화이트노이즈(ambSrc 0.30)와 고역 쉬쉬(amb2Src 0.05)가
+       BGM의 중저역을 계속 덮고 있었다. v56은 상시 루프를 **아예 만들지 않고**(ambOn 플래그만 두고),
+       골 함성(cheer) · 휘슬(whistle) · 킥/패스(kick·pass) 같은 순간 효과음만 남겨 타격감을 살린다. */
+    var ambOn = false;                       /* v56 — 경기 중 표시용 · 노이즈 루프는 생성하지 않는다 */
     function ambientOn() {
-      if (!ready || ambSrc) { return; }
-      try {
-        ambSrc = A.createBufferSource();
-        ambSrc.buffer = noiseBuf(); ambSrc.loop = true;
-        var lp = A.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520; lp.Q.value = 0.6;
-        ambGain = A.createGain(); ambGain.gain.value = 0.0;
-        ambSrc.connect(lp); lp.connect(ambGain); ambGain.connect(master);
-        ambSrc.start(0);
-        ambGain.gain.setValueAtTime(0.0, A.currentTime);
-        ambGain.gain.linearRampToValueAtTime(0.30, A.currentTime + 2.2);
-        /* 아주 느린 숨쉬기 — 관중석이 살아 있게 */
-        var lfo = A.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 0.09;
-        var lg = A.createGain(); lg.gain.value = 0.07;
-        lfo.connect(lg); lg.connect(ambGain.gain); lfo.start(0);
-        amb2Src = A.createBufferSource();
-        amb2Src.buffer = noiseBuf(); amb2Src.loop = true;
-        var hp = A.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2400;
-        var g2 = A.createGain(); g2.gain.value = 0.05;
-        amb2Src.connect(hp); hp.connect(g2); g2.connect(master);
-        amb2Src.start(0, 0.6);
-      } catch (e) { /* 오디오 미지원 */ }
+      if (!ready) { return; }
+      ambOn = true;
+      noiseBuf();                            /* 첫 휘슬·킥에서 버퍼를 만드는 지연을 미리 없앤다 */
     }
     function ambientOff() {
+      ambOn = false;
       try {
         if (ambSrc) { ambSrc.stop(0); ambSrc.disconnect(); ambSrc = null; }
         if (amb2Src) { amb2Src.stop(0); amb2Src.disconnect(); amb2Src = null; }
@@ -1407,6 +1395,15 @@
       init: init, resume: resume, ambientOn: ambientOn, ambientOff: ambientOff,
       whistle: whistle, kick: kick, pass: pass, post: post, cheer: cheer, groan: groan,
       tackle: tackle, setMuted: setMuted,
+      /* v56 — 검증용 오디오 상태(상시 앰비언스 0 확인) */
+      audio: function () {
+        return {
+          ready: ready, muted: muted, matchOn: matchOn,
+          amb: ambOn, ambSrc: !!ambSrc, amb2Src: !!amb2Src,
+          ambGain: ambGain ? Math.round(ambGain.gain.value * 1000) / 1000 : 0,
+          ctx: A ? A.state : 'none', master: master ? Math.round(master.gain.value * 100) / 100 : 0
+        };
+      },
       matchOn: function (v) { matchOn = !!v; },
       bus: function () { return (ready && A) ? { ctx: A, dest: master } : null; },
       isMuted: function () { return muted; },
@@ -2691,6 +2688,18 @@
   M.audioUnlock = function () { SND.init(); SND.resume(); };
   /* v26 — BGM(bgm.js)이 같은 AudioContext·마스터 게인을 빌려 쓴다(중복 컨텍스트 없음) */
   M.audioBus = function () { return SND.bus(); };
+  M.audioState = function () { return SND.audio(); };   /* v56 — 앰비언스 0 · BGM 상태 확인용 */
+  /* v56 — 검증용 순간 효과음 트리거 (관중 함성·휘슬·킥만 남겼는지 확인) */
+  M.sfx = function (name, a, b) {
+    switch (name) {
+      case 'cheer': SND.cheer(a, b); return true;
+      case 'whistle': SND.whistle(a); return true;
+      case 'kick': SND.kick(a); return true;
+      case 'pass': SND.pass(); return true;
+      case 'groan': SND.groan(); return true;
+      default: return false;
+    }
+  };
   /* v17 QA — 방송 연출 상태 스냅샷 */
   M.broadcast = function () {
     return {

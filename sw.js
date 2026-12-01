@@ -1,11 +1,11 @@
-/*! 꼬마일레븐 FC v55 — 이적시장 방출 목록 1군 선발 · 벤치 뱃지 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v55-20261201';
+/*! 꼬마일레븐 FC v56 — 경기 중 관중 함성 노이즈 제거 · BGM 강화(경기·로비) 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v56-20261201';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=55&b=57', './js/data.js?v=55&b=57', './js/pvp.js?v=55&b=57', './js/match.js?v=55&b=57', './js/bgm.js?v=55&b=57', './js/game.js?v=55&b=57',
+        './css/style.css?v=56&b=58', './js/data.js?v=56&b=58', './js/pvp.js?v=56&b=58', './js/match.js?v=56&b=58', './js/bgm.js?v=56&b=58', './js/game.js?v=56&b=58',
         './assets/hero-banner.jpg'
       ]).catch(function () {});
     }).then(function () { return self.skipWaiting(); })

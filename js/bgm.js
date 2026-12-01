@@ -1,9 +1,9 @@
-/*! 꼬마일레븐 FC v27 — BGM (Web Audio 합성 · 외부 음원 0)
+/*! 꼬마일레븐 FC v56 — BGM (Web Audio 합성 · 외부 음원 0)
     ─ 오디오 엔진: 마스터 컴프레서(DynamicsCompressor) + 핑퐁 딜레이 · 짧은 스테레오 리버브 샌드 버스
       → 음압이 균형 잡히고 평평한 전자음 대신 공간감 있는 사운드트랙이 된다.
     ─ 드럼: 킥(피치 스윕 + 클릭/바디) · 스네어(필터드 노이즈 + 톤 바디) · 하이햇(고역 노이즈 엔벨로프)
-    ─ 로비 테마: F장조 100BPM **16마디 A-B**(1~8 A · 9~16 브리지/변주)
-      로우패스 엔벨로프가 걸린 FM 일렉트릭 피아노 + 따뜻한 패드 + 워킹 베이스 + 맑은 플럭 멜로디
+    ─ 로비 테마: F장조 100BPM **32마디 A-B-C-A'** — 따뜻한 9th 패드 + 일렉피아노 컴핑·8분 아르페지오
+      + 부드러운 베이스/림/셰이커 + 귀에 감기는 플럭·벨 멜로디(4마디 프레이즈 4개). C구간은 브레이크다운.
     ─ 경기 테마: A단조 132BPM **16마디 A-B**, 드라이빙 신스 베이스 + 리듬 기타/플럭 아르페지오
       + 옥타브 스타디움 리드. 하프타임엔 필터를 부드럽게 내리고 편성을 가볍게 한다.
     ─ AudioContext는 경기 사운드(match.js SND)가 만든 것을 그대로 빌려 쓴다(중복 생성·누수 없음).
@@ -15,10 +15,13 @@
 
   var DS = global.DS = global.DS || {};
 
-  /* 테마별 기본 음량 — 경기 사운드(SFX)보다 한 단계 아래로 박혀 들리기 */
-  var BASE = { lobby: 0.60, match: 0.62 };
+  /* 테마별 기본 음량 — v56: 경기 BGM을 또렷하게 올리고(0.62→0.82), 로비도 피로 없이
+     들리도록 살짝 올린다(0.60→0.68). 경기 사운드(SFX)는 master 0.85 그대로. */
+  var BASE = { lobby: 0.68, match: 0.82 };
   var BPM = { lobby: 100, match: 132 };
-  var LEN = 256;                 /* 16분음표 × 16 × 16마디 = 루프 한 바퀴 */
+  var LEN = 256;                 /* 경기: 16분음표 × 16 × 16마디 = 루프 한 바퀴 */
+  var LOB_BARS = 32;             /* v56 로비: A(8) - B(8) - C(8) - A'(8) 32마디 = 512스텝 */
+  function lenOf() { return want === 'lobby' ? LOB_BARS * 16 : LEN; }
 
   var A = null, dest = null;     /* 빌려 쓴 AudioContext · 마스터 게인(음소거 담당) */
   var busIn = null, comp = null, tone = null, duckN = null, bgN = null;
@@ -47,26 +50,56 @@
   }
 
   /* ═════════════════ 악보 ═════════════════ */
-  /* 로비 — F장조 16마디: A(1~8) F△7 Dm7 B♭△7 C7 F△7 Am7 Gm7 C7
-     B(9~16) B♭△7 Am7 Gm7 C7 F△7 Dm7 Gm7 C7 (브리지 + 변주) */
+  /* v56 로비 — F장조 32마디 A-B-C-A'
+       A (1~8)   Fmaj9 · Dm9 · B♭maj9 · C13 · Am9 · Dm9 · Gm9 · C13
+                 따뜻한 9th 패드 + 일렉피아노 컴핑 + 부드러운 베이스 + 8분 아르페지오 + 4마디 멜로디
+       B (9~16)  같은 화성을 한 옥타브 위 멜로디로 → B♭maj9 · Am7 · Gm9 · C9 · Fmaj9 · Dm9 · Gm9 · C13
+                 드럼·아르페지오가 살아나고 멜로디에 옥타브 아래 겹침(두껍게)
+       C (17~24) 브레이크다운 — Dm9 · B♭maj9 · F/A · C9 · Gm9 · Am7 · B♭maj9 · C13
+                 패드 + 벨 멜로디만 남기는 숨 고르기(오래 들어도 지겹지 않게)
+       A' (25~32) 풀 편성 + 멜로디 옥타브 겹침 + 마지막 두 마디 턴어라운드          */
   var LOB = [
-    { c: chord(['F3', 'A3', 'C4', 'E4']), w: ['F2', 'A2', 'C3', 'A2'], m: seq('A4 C5 F5 - E5 C5 A4 -') },
-    { c: chord(['D3', 'F3', 'A3', 'C4']), w: ['D2', 'A2', 'F2', 'A2'], m: seq('D5 F5 A5 - G5 F5 D5 -') },
-    { c: chord(['Bb2', 'D3', 'F3', 'A3']), w: ['Bb1', 'F2', 'D2', 'F2'], m: seq('F5 Bb5 D6 - C6 Bb5 F5 -') },
-    { c: chord(['C3', 'E3', 'G3', 'Bb3']), w: ['C2', 'G2', 'E2', 'G2'], m: seq('E5 G5 Bb5 - C6 - G5 E5') },
-    { c: chord(['E3', 'A3', 'C4', 'F4']), w: ['F2', 'A2', 'C3', 'A2'], m: seq('F5 A5 C6 - F6 C6 A5 -') },
-    { c: chord(['A2', 'C3', 'E3', 'G3']), w: ['A1', 'E2', 'C3', 'E2'], m: seq('E5 A5 C6 - B5 A5 E5 -') },
-    { c: chord(['G2', 'Bb2', 'D3', 'F3']), w: ['G1', 'D2', 'Bb1', 'D2'], m: seq('D5 G5 Bb5 - A5 G5 D5 -') },
-    { c: chord(['Bb2', 'D3', 'E3', 'G3']), w: ['C2', 'G2', 'E2', 'Bb1'], m: seq('C5 E5 G5 Bb5 C6 - G5 -') },
-    { c: chord(['D3', 'F3', 'A3', 'C4']), w: ['Bb1', 'F2', 'D2', 'F2'], m: seq('D5 F5 Bb5 - A5 F5 D5 -') },
-    { c: chord(['C3', 'E3', 'G3', 'A3']), w: ['A1', 'E2', 'C3', 'E2'], m: seq('C5 E5 A5 - G5 E5 C5 -') },
-    { c: chord(['Bb2', 'D3', 'F3', 'G3']), w: ['G1', 'D2', 'Bb1', 'G1'], m: seq('Bb4 D5 G5 - F5 D5 Bb4 -') },
-    { c: chord(['C3', 'E3', 'G3', 'Bb3']), w: ['C2', 'E2', 'G2', 'Bb2'], m: seq('C5 E5 G5 - C6 - G5 E5') },
-    { c: chord(['F3', 'A3', 'C4', 'E4']), w: ['F2', 'A2', 'C3', 'A2'], m: seq('A5 C6 F6 - E6 C6 A5 -') },
-    { c: chord(['A3', 'C4', 'D4', 'F4']), w: ['D2', 'A2', 'F2', 'A2'], m: seq('D6 A5 F5 - A5 D5 F5 -') },
-    { c: chord(['G3', 'Bb3', 'D4', 'F4']), w: ['G1', 'D2', 'Bb1', 'D2'], m: seq('Bb5 G5 D5 - G5 Bb5 D6 -') },
-    { c: chord(['Bb3', 'C4', 'E4', 'G4']), w: ['C2', 'G2', 'Bb2', 'C3'], m: seq('C6 Bb5 G5 E5 C5 - - -') }
+    /* A — 1~8 */
+    { b: 'F2', c: chord(['F3', 'A3', 'C4', 'E4', 'G4']), m: seq('A4 - C5 E5 - D5 C5 -') },
+    { b: 'D2', c: chord(['D3', 'F3', 'A3', 'C4', 'E4']), m: seq('D5 - F5 A5 - G5 F5 -') },
+    { b: 'Bb1', c: chord(['Bb2', 'D3', 'F3', 'A3', 'C4']), m: seq('F5 - D5 Bb4 - D5 F5 -') },
+    { b: 'C2', c: chord(['C3', 'E3', 'G3', 'Bb3', 'D4']), m: seq('E5 - G5 Bb5 - A5 G5 -') },
+    { b: 'A1', c: chord(['A2', 'C3', 'E3', 'G3', 'B3']), m: seq('C5 - E5 A5 - G5 E5 -') },
+    { b: 'D2', c: chord(['D3', 'F3', 'A3', 'C4', 'E4']), m: seq('F5 - A5 D6 - C6 A5 -') },
+    { b: 'G1', c: chord(['G2', 'Bb2', 'D3', 'F3', 'A3']), m: seq('Bb5 - A5 G5 - F5 D5 -') },
+    { b: 'C2', c: chord(['C3', 'E3', 'G3', 'Bb3', 'D4']), m: seq('E5 - G5 - C6 - - -') },
+    /* B — 9~16 */
+    { b: 'Bb1', c: chord(['Bb2', 'D3', 'F3', 'A3', 'C4']), m: seq('D6 - C6 A5 - F5 A5 -') },
+    { b: 'A1', c: chord(['A2', 'C3', 'E3', 'G3', 'B3']), m: seq('C6 - A5 E5 - C5 E5 -') },
+    { b: 'G1', c: chord(['G2', 'Bb2', 'D3', 'F3', 'A3']), m: seq('D6 - Bb5 G5 - D5 G5 -') },
+    { b: 'C2', c: chord(['C3', 'E3', 'G3', 'Bb3', 'D4']), m: seq('E6 - D6 Bb5 - G5 E5 -') },
+    { b: 'F2', c: chord(['F3', 'A3', 'C4', 'E4', 'G4']), m: seq('F6 - E6 C6 - A5 C6 -') },
+    { b: 'D2', c: chord(['D3', 'F3', 'A3', 'C4', 'E4']), m: seq('D6 - A5 F5 - D5 F5 -') },
+    { b: 'G1', c: chord(['G2', 'Bb2', 'D3', 'F3', 'A3']), m: seq('Bb5 - D6 G5 - Bb5 D6 -') },
+    { b: 'C2', c: chord(['C3', 'E3', 'G3', 'Bb3', 'D4']), m: seq('C6 - - E6 - D6 C6 -') },
+    /* C — 17~24 브레이크다운(벨 멜로디) */
+    { b: 'D2', c: chord(['D3', 'F3', 'A3', 'E4']), m: seq('A5 - - - F5 - D5 -') },
+    { b: 'Bb1', c: chord(['Bb2', 'D3', 'F3', 'C4']), m: seq('F5 - - - D5 - Bb4 -') },
+    { b: 'A1', c: chord(['A2', 'C3', 'F3', 'E4']), m: seq('C5 - - - A4 - F4 -') },
+    { b: 'C2', c: chord(['C3', 'E3', 'G3', 'Bb3']), m: seq('G4 - - - C5 - E5 -') },
+    { b: 'G1', c: chord(['G2', 'Bb2', 'D3', 'F3']), m: seq('D5 - - - Bb4 - G4 -') },
+    { b: 'A1', c: chord(['A2', 'C3', 'E3', 'G3']), m: seq('A4 - - - C5 - E5 -') },
+    { b: 'Bb1', c: chord(['Bb2', 'D3', 'F3', 'A3']), m: seq('F5 - - - D5 - Bb4 -') },
+    { b: 'C2', c: chord(['C3', 'E3', 'G3', 'Bb3']), m: seq('E5 - - G5 - - C6 -') },
+    /* A' — 25~32 (A를 다시, 더 두껍게 · 마지막 두 마디 턴어라운드) */
+    { b: 'F2', c: chord(['F3', 'A3', 'C4', 'E4', 'G4']), m: seq('A4 - C5 E5 - D5 C5 -') },
+    { b: 'D2', c: chord(['D3', 'F3', 'A3', 'C4', 'E4']), m: seq('D5 - F5 A5 - G5 F5 -') },
+    { b: 'Bb1', c: chord(['Bb2', 'D3', 'F3', 'A3', 'C4']), m: seq('F5 - D5 Bb4 - D5 F5 -') },
+    { b: 'C2', c: chord(['C3', 'E3', 'G3', 'Bb3', 'D4']), m: seq('E5 - G5 Bb5 - A5 G5 -') },
+    { b: 'A1', c: chord(['A2', 'C3', 'E3', 'G3', 'B3']), m: seq('C5 - E5 A5 - C6 A5 -') },
+    { b: 'D2', c: chord(['D3', 'F3', 'A3', 'C4', 'E4']), m: seq('D6 - C6 A5 - F5 A5 -') },
+    { b: 'G1', c: chord(['G2', 'Bb2', 'D3', 'F3', 'A3']), m: seq('G5 - Bb5 D6 - C6 Bb5 -') },
+    { b: 'C2', c: chord(['C3', 'E3', 'G3', 'Bb3', 'D4']), m: seq('A5 - G5 E5 - C5 - -') }
   ];
+  /* 구간 — 8마디씩 A · B · C(브레이크다운) · A' */
+  var LOB_SEC = 'AAAAAAAABBBBBBBBCCCCCCCCDDDDDDDD';
+  /* 8분 아르페지오 순서(화음 인덱스) — 9th까지 훑고 내려온다 */
+  var LOB_ARP = [0, 2, 1, 3, 2, 4, 3, 1];
 
   /* 경기 — A단조 16마디: A(1~8) Am Am F G Am C F G
      B(9~16) Dm Am F G Am F G E (긴장 → Am 복귀) */
@@ -184,7 +217,8 @@
   }
   function level() {
     var base = BASE[want] || 0.2;
-    if (want === 'match' && half) { base *= 0.82; }
+    /* v56 — 하프타임 감쇠 완화(0.82 → 0.94): 전반·후반 내내 BGM이 시원하게 들린다 */
+    if (want === 'match' && half) { base *= 0.94; }
     return base;
   }
   function fadedIn(sec) {
@@ -403,74 +437,110 @@
     s.start(when, Math.random() * 0.5); s.stop(when + 0.19);
   }
 
+  /* v56 — 부드러운 림(스틱) — 얇은 노이즈 + 짧은 몸통. 로비 그루브의 2·4박 */
+  function rim(when, gain) {
+    var s = A.createBufferSource(), bp = A.createBiquadFilter(), g = A.createGain();
+    s.buffer = nb;
+    bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 1.6;
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(gain, when + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.075);
+    s.connect(bp); bp.connect(g); g.connect(busIn);
+    if (sendR) { g.connect(sendR); }
+    s.start(when, Math.random() * 0.4); s.stop(when + 0.09);
+  }
+  /* v56 — 셰이커 — 아주 짧고 부드러운 고역 노이즈(8분 뒤박) */
+  function shaker(when, gain) {
+    var s = A.createBufferSource(), hp = A.createBiquadFilter(), g = A.createGain();
+    s.buffer = nb;
+    hp.type = 'highpass'; hp.frequency.value = 5600; hp.Q.value = 0.4;
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(gain, when + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.085);
+    s.connect(hp); hp.connect(g); g.connect(busIn);
+    s.start(when, Math.random() * 0.6); s.stop(when + 0.10);
+  }
+  /* v56 — 벨 — 사인 캐리어 + 2.76배 FM 부분음(종소리 계열), 긴 여운. 브레이크다운 멜로디 */
+  function bell(freq, when, dur, gain) {
+    var o = A.createOscillator(), mod = A.createOscillator(), mg = A.createGain(), g = A.createGain();
+    var pan = panner(((when * 37) % 1) * 0.6 - 0.3);
+    o.type = 'sine'; o.frequency.value = freq;
+    mod.type = 'sine'; mod.frequency.value = freq * 2.76;
+    mg.gain.setValueAtTime(freq * 0.5, when);
+    mg.gain.exponentialRampToValueAtTime(freq * 0.012, when + Math.max(0.2, dur * 0.55));
+    mod.connect(mg); mg.connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.linearRampToValueAtTime(gain, when + 0.012);
+    g.gain.exponentialRampToValueAtTime(gain * 0.30, when + dynSwell(dur, when));
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    o.connect(g);
+    if (pan) { g.connect(pan); pan.connect(busIn); } else { g.connect(busIn); }
+    if (sendR) { g.connect(sendR); }
+    o.start(when); o.stop(when + dur + 0.05);
+    mod.start(when); mod.stop(when + dur + 0.05);
+  }
+  /* 벨 감쇠 중간 지점 — dur 의 40% (최소 0.05초) */
+  function dynSwell(dur) { return Math.max(0.05, dur * 0.4); }
+
   /* ═════════════════ 한 스텝(16분음표) ═════════════════ */
   function stepLobby(when, bar, i, sd) {
-    var L = LOB[bar % 16];
-    /* 드럼 — 가볍게 굴러가는 4/4 */
-    if (i === 0) { kick(when, 0.30); }
-    if (i === 8) { kick(when, 0.15); }
-    if (bar % 2 === 1 && (i === 4 || i === 12)) { snare(when, 0.052); }
-    if (i % 2 === 0) { hat(when, i % 4 === 0 ? 0.028 : 0.017); }
-    if (i === 14 && bar % 8 === 7) { openHat(when, 0.05); }
-    /* 화음 — 마디마다 패드 1회 + 일렉피아노 (3박에 한 번 더 톡) */
-    if (i === 0) {
-      pad(L.c, when, sd * 16.2, 0.030);
-      epiano(L.c, when, sd * 14.5, 0.040);
-    }
-    if (i === 8) { epiano(L.c, when, sd * 6.6, 0.026); }
-    /* 워킹 베이스 — 4분음표 */
-    if (i % 4 === 0) {
-      bass(mtof(nn(L.w[i / 4])), when, sd * 3.3, 0.27);
-    }
-    /* 맑은 플럭 멜로디 — 8분음표 */
-    if (i % 2 === 0) {
-      var m = L.m[i / 2];
-      if (m) { pluck(mtof(m), when, sd * 3.4, 0.072); }
-    }
-    /* A→B 넘어가는 마디 끝 필 */
-    if (i === 13 && bar === 7) { snare(when, 0.040); }
-    if (i === 15 && bar === 7) { snare(when, 0.055); }
-    /* B 섹션은 살짝 더 밝게 — 멜로디 옥타브를 겹친다 */
-    if (bar >= 8 && i % 4 === 0 && L.m[i / 4]) { pluck(mtof(L.m[i / 4] + 12), when, sd * 2.2, 0.022); }
-  }
-
-  function stepMatch(when, bar, i, sd) {
-    var L = MAT[bar % 16], c = L.c, k, ai, n2;
-    /* 드럼 — 하프타임엔 성기고 부드럽게 */
-    if (!half) {
-      if (i === 0 || i === 6 || i === 10) { kick(when, 0.34); }
-      if (i === 8) { kick(when, 0.24); }
-      if (i === 4 || i === 12) { snare(when, 0.115); }
-      if (i % 2 === 0) { hat(when, i % 4 === 0 ? 0.036 : 0.019); }
-      if (i === 14 && bar % 2 === 1) { openHat(when, 0.045); }
+    var b = bar % LOB_BARS, sec = LOB_SEC.charAt(b), L = LOB[b], c = L.c, k, arp, m, cl = c.length;
+    var full = (sec === 'B' || sec === 'D');        /* 멜로디·아르페지오가 두꺼운 구간 */
+    var calm = (sec === 'C');                       /* 브레이크다운 — 벨 멜로디만 */
+    /* ── 드럼: 부드러운 4/4 그루브 (킥은 1·3박, 림은 2·4박) ── */
+    if (!calm) {
+      if (i === 0) { kick(when, full ? 0.30 : 0.24); }
+      if (i === 8) { kick(when, full ? 0.20 : 0.15); }
+      if (i === 6 && b % 2 === 1) { kick(when, 0.11); }
+      if (i === 4 || i === 12) { rim(when, full ? 0.085 : 0.060); }
+      if (full && i === 14 && b % 4 === 3) { rim(when, 0.042); }
+      if (i % 2 === 0) { hat(when, i % 4 === 0 ? (full ? 0.024 : 0.017) : 0.011); }
+      if (i % 2 === 1) { shaker(when, full ? 0.010 : 0.007); }
+      if (i === 14 && b % 8 === 7) { openHat(when, 0.030); }
+      if (i === 15 && (b % 8 === 7)) { shaker(when, 0.013); }
     } else {
-      if (i === 0) { kick(when, 0.26); }
-      if (i === 12) { snare(when, 0.06); }
-      if (i % 4 === 0) { hat(when, 0.014); }
+      /* 브레이크다운 — 킥 하나와 아주 성긴 셰이커로 공간을 남긴다 */
+      if (i === 0) { kick(when, 0.15); }
+      if (i % 4 === 2) { shaker(when, 0.008); }
+      if (i === 12 && b % 4 === 3) { hat(when, 0.010); }
     }
-    /* 패드 — 마디마다 한 번, 하프타임엔 더 낮게 */
-    if (i === 0) { pad(c, when, sd * 16.2, half ? 0.021 : 0.028); }
-    /* 드라이빙 신스 베이스 — 8분음표 */
+    /* ── 패드: 마디마다 9th 포함 5화음, 브레이크다운은 조금 크게(비어 있어도 따뜻하게) ── */
+    if (i === 0) { pad(c, when, sd * 16.4, calm ? 0.030 : 0.024); }
+    /* ── 일렉트릭 피아노: 컴핑 + 8분 아르페지오 ── */
+    if (calm) {
+      if (i === 0) { epiano(c, when, sd * 9.0, 0.032); }
+    } else {
+      if (i === 0) { epiano(c, when, sd * 5.6, 0.030); }
+      if (i === 11) { epiano(c, when, sd * 3.4, 0.022); }          /* 살짝 늦게 떨어지는 컴핑 */
+      if (full && i === 6) { epiano(c, when, sd * 2.0, 0.017); }
+      if (i % 2 === 0) {
+        arp = LOB_ARP[i / 2];
+        k = c[arp % cl] + Math.floor(arp / cl) * 12 + 12;
+        pluck(mtof(k), when, sd * 1.9, i % 4 === 0 ? 0.033 : 0.021);
+      }
+    }
+    /* ── 베이스: 루트(1박) · 5도 · 루트 · 옥타브 · (풀 구간) 패싱 ── */
+    if (i === 0) { bass(mtof(nn(L.b)), when, sd * 6.0, 0.26); }
+    if (i === 6) { bass(mtof(nn(L.b) + 7), when, sd * 2.4, 0.17); }
+    if (i === 8) { bass(mtof(nn(L.b)), when, sd * 3.2, 0.21); }
+    if (i === 12) { bass(mtof(nn(L.b) + 12), when, sd * 2.0, 0.14); }
+    if (full && i === 14) { bass(mtof(nn(L.b) + 10), when, sd * 1.4, 0.11); }
+    /* ── 메인 멜로디: 4마디 프레이즈 (A · B · C · A' 서로 다른 흐름) ── */
     if (i % 2 === 0) {
-      bassSyn(mtof(L.r + MAT_BS[i / 2]), when, sd * 1.7, 0.22);
+      m = L.m[i / 2];
+      if (m) {
+        if (calm) {
+          bell(mtof(m), when, sd * (i % 8 === 0 ? 8.0 : 5.0), i % 8 === 0 ? 0.075 : 0.055);
+        } else {
+          pluck(mtof(m), when, sd * (i === 0 ? 5.2 : 3.4), i === 0 ? 0.070 : 0.052);
+          if (full) { pluck(mtof(m - 12), when, sd * 2.6, 0.019); }              /* 옥타브 아래로 두껍게 */
+          if (sec === 'D' && i % 8 === 0) { bell(mtof(m + 12), when, sd * 6, 0.025); }  /* 위쪽 반짝임 */
+        }
+      }
     }
-    /* 플럭 아르페지오 — 16분(하프타임엔 8분으로 성기게) */
-    if (!half || i % 2 === 0) {
-      ai = MAT_ARP[i];
-      n2 = c[ai % c.length] + (ai >= c.length ? 12 : 0) + 12;
-      pluck(mtof(n2), when, sd * 1.35, i % 4 === 0 ? 0.070 : 0.042);
-    }
-    /* 옥타브 스타디움 리드 — 마디 머리 + 3박 */
-    if (i === 0 || i === 8) {
-      var ln = L.l[i === 0 ? 0 : 1];
-      if (ln) { lead(mtof(ln), when, sd * (i === 0 ? 7.6 : 6.2), 0.080); }
-    }
-    /* 리듬 기타 — 오프비트 스탭 */
-    if (!half && (i === 2 || i === 6 || i === 10 || i === 14)) {
-      var gf = [];
-      for (k = 0; k < c.length; k++) { gf.push(mtof(c[k] + 12)); }
-      guitar(gf, when, 0.05);
-    }
+    /* ── 구간 경계 필인 (A→B · B→C · C→A') ── */
+    if (i === 13 && (b === 7 || b === 15 || b === 23)) { rim(when, 0.045); }
+    if (i === 15 && (b === 7 || b === 15 || b === 23)) { rim(when, 0.055); shaker(when, 0.010); }
   }
 
   function tick() {
@@ -483,7 +553,7 @@
         else { stepMatch(nextT, bar, i, sd); }
         notes++;
       } catch (e) { /* 오디오 미지원 · 무시 */ }
-      step = (step + 1) % LEN;
+      step = (step + 1) % lenOf();
       nextT += sd;
     }
     if (nextT < A.currentTime - 1) { nextT = A.currentTime + 0.05; }   /* 백그라운드에서 밀렸을 때 */
@@ -560,7 +630,7 @@
     try {
       tone.frequency.cancelScheduledValues(now);
       tone.frequency.setValueAtTime(tone.frequency.value, now);
-      tone.frequency.linearRampToValueAtTime(half ? 980 : 5200, now + 0.60);
+      tone.frequency.linearRampToValueAtTime(half ? 2400 : 5200, now + 0.60);
       if (bgN) {
         bgN.gain.cancelScheduledValues(now);
         bgN.gain.setTargetAtTime(playing ? level() : 0.0001, now, 0.18);
@@ -574,8 +644,8 @@
       /* 지금 값이 아니라 '덕킹 레벨'을 기준으로 다시 건다 — 연속 덕킹에서도 값이 튀지 않는다 */
       duckN.gain.cancelScheduledValues(now);
       duckN.gain.setValueAtTime(duckN.gain.value > 0.9 ? 1 : duckN.gain.value, now);
-      duckN.gain.linearRampToValueAtTime(0.26, now + 0.06);
-      duckN.gain.setValueAtTime(0.26, now + hold);
+      duckN.gain.linearRampToValueAtTime(0.34, now + 0.06);
+      duckN.gain.setValueAtTime(0.34, now + hold);
       duckN.gain.linearRampToValueAtTime(1, now + hold + 0.35);
     } catch (e) { /* 무시 */ }
   }
@@ -627,7 +697,7 @@
       ctx: A ? A.state : 'none', gain: bgN ? Math.round(bgN.gain.value * 100) / 100 : 0,
       duck: duckN ? Math.round(duckN.gain.value * 100) / 100 : 0,
       step: step, notes: notes, unlocked: unlocked, hidden: hidden,
-      bars: 16, comp: comp ? Math.round(comp.reduction * 10) / 10 : 0
+      bars: want === 'lobby' ? LOB_BARS : 16, comp: comp ? Math.round(comp.reduction * 10) / 10 : 0
     };
   }
   /* QA — 지금 BGM이 실제로 소리를 내고 있는지 수치로 본다 (RMS/피크) */
@@ -640,9 +710,26 @@
     return { rms: Math.round(Math.sqrt(sum / buf.length) * 10000) / 10000, peak: Math.round(pk * 1000) / 1000 };
   }
 
+  /* QA — v56 로비 편곡 구조(32마디 4구간 · 화성 · 멜로디 밀도) */
+  function score() {
+    var i, s2, n2, sizes = [], mel = [], secs = {};
+    for (i = 0; i < LOB.length; i++) {
+      sizes.push(LOB[i].c.length);
+      n2 = 0;
+      for (s2 = 0; s2 < LOB[i].m.length; s2++) { if (LOB[i].m[s2]) { n2++; } }
+      mel.push(n2);
+      secs[LOB_SEC.charAt(i)] = (secs[LOB_SEC.charAt(i)] || 0) + 1;
+    }
+    return {
+      bars: LOB.length, lobbyBars: LOB_BARS, matchBars: MAT.length, bpm: BPM,
+      secs: secs, chordSizes: sizes, melNotes: mel, base: BASE,
+      uniqMel: (function () { var seen = {}, u = 0, j; for (j = 0; j < LOB.length; j++) { var k = LOB[j].m.join(','); if (!seen[k]) { seen[k] = 1; u++; } } return u; })()
+    };
+  }
+
   DS.Bgm = {
     play: play, stop: stop, setHalf: setHalf, duck: duck, refreshMute: refreshMute,
-    unlock: unlock, onHide: onHide, onShow: onShow, state: state, meter: meter
+    unlock: unlock, onHide: onHide, onShow: onShow, state: state, meter: meter, score: score
   };
 
   /* 첫 사용자 제스처에서 오디오 문을 연다 (모바일 자동재생 정책) */
