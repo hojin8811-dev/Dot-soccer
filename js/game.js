@@ -6307,11 +6307,11 @@
       /* v30 — 중계뷰 / 전체뷰 토글 */
       '<button class="tbtn view' + ((DS.Match && DS.Match.viewState && DS.Match.viewState().mode === 'full') ? ' on' : '') + '" data-act="viewmode" id="m-view" title="중계뷰 / 전체뷰">' +
       ((DS.Match && DS.Match.viewState && DS.Match.viewState().mode === 'full') ? '🗺 전체' : '📺 중계') + '</button>' +
-            /* v63 — 시점 전환: 사선(아이소메트릭) ↔ 기본(1.42배 중계) */
+      /* v63 — 시점 전환: 사선(아이소메트릭) ↔ 기본(1.42배 중계) */
       '<button class="tbtn view iso' + ((!DS.Match || !DS.Match.isoState || DS.Match.isoState().on) ? ' on' : '') + '" data-act="isotoggle" id="m-iso" title="시점: 사선 뷰 / 기본 뷰">' +
       ((!DS.Match || !DS.Match.isoState || DS.Match.isoState().on) ? '📐 사선' : '▭ 기본') +
       '</button>' +
-'<button class="tbtn ico" data-act="mute" id="m-mute" title="음소거">' +
+      '<button class="tbtn ico" data-act="mute" id="m-mute" title="음소거">' +
       ((DS.Match && DS.Match.isMuted && DS.Match.isMuted()) ? '🔇' : '🔊') + '</button>' +
       /* v62 — 스포츠 웹툰 컷인 ON/OFF (기본 ON, 터치 스킵은 카드 위에서) */
       '<button class="tbtn' + ((DS.Match && DS.Match.cutinState && DS.Match.cutinState()) ? ' on' : '') + '" data-act="cutintoggle" id="m-cutin-on" title="웹툰 컷인 켜기/끄기">' +
