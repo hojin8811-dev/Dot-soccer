@@ -1044,7 +1044,7 @@ v57까지는 필드 선수에게도 `gk`(GK 선방) 세부 스탯이 8종 중 �
   - md5 **8/8 일치**(index.html · data.js · pvp.js · match.js · bgm.js · game.js · style.css · sw.js) · 타이틀 v58
   - 필드 7종 / GK 6종 · GK 상세 **6줄 + 전담 배지 + 포지션 잠금** · 필드 상세 **7줄 · 적성도 GK 칸 없음 · 칩 12** · 가로 넘침 0 · JS 에러 0
 - 라이브 실경기: 90분 완주(슈팅 5:6 · xG 0.99:0.33) · `qaSim` 8경기 합계 **1.88골**(0:0 1/8 · 슈팅 10.5)
-- 스크린샷 `preview/v58-live/` — `v58-live-gk-detail` · `v58-live-match`
+- 스크린샷 `preview/v58-live/` — `v58-live-field` · `v58-live-gk` · `v58-live-gk-detail` · `v58-live-match`
 
 ### ⑧ 파일
 `js/data.js`(SUBSTATS·GK_SUBSTATS·subStats·subStatOf·keySubOf·ROLE_GAIN_LABEL) · `js/match.js`(v58t·M.v58·shoot·v49ParryReady·v58GkClaim·resolveContest·resolveAirCross·kickPass·v49SweepDuel) · `js/game.js`(subStatLine·subStatHTML·subStatName·aptMap·gkPosHTML·posChangeHTML·posState·doPosChange·fieldPosList·gainLabelFor) · `css/style.css`(GK 배지·잠금) · `scripts/v58_check.py` · `scripts/v58_push.py` · `preview/v58/`(field-detail · field-aptmap · field-poschg · gk-detail · gk-badge · gk-poslock · gk-evolve · market-gk-vs-field · market-card-gk · market-card-field · market-gk-detail · squad · match)
