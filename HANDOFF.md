@@ -1016,7 +1016,7 @@ var ACADEMY_TOP_BONUS = { money: 2000, exp: 150 };      // 득점왕(우리 유�
 - `match` 6/6 : 실제 루프 22초(×3) — 완급·헤더 발동, clock 36분, `__DS_ERRS` 0
 - `layout` 6/6 : 844×390 넘침 0 · HUD 토글 상단 바 안(56×30) · 390×844 회전 안내
 - `live` : 라이브 md5 전 파일 일치 · 라이브 컷인 4종 스크린샷
-- **라이브 실측(`?v=62&b=64`)**: `v62_check live` **10/10 PASS** · **md5 13/13 일치**(index·data·pvp·match·bgm·game·style·sw·manifest + `assets/cutin/*.webp` 4장) · 컷인 4종 **naturalWidth 800** · HTTP 200(`image/webp`) · 콘솔 0 · pageerror 0 · 4xx 0. 실경기 ×3 **46분**: 박스 완급 2회(`slowTag.box`), 슈퍼세이브 컷인 1회(한현우 43'), 오류 0.
+- **라이브 실측(`?v=62&b=64`)**: `v62_check live` **10/10 PASS** · **md5 13/13 일치**(index·data·pvp·match·bgm·game·style·sw·manifest + `assets/cutin/*.webp` 4장) · 컷인 4종 **naturalWidth 800** · HTTP 200(`image/webp`) · 콘솔 0 · pageerror 0 · 4xx 0. 실경기 ×3 두 판 — ① 46분: 박스 완급 2회(`slowTag.box`), 슈퍼세이브 컷인 1회(한현우 43') ② 39분(1:0): 결정적 슛 **골 컷인**(차도훈 22'), 헤더 경합 2회, 박스 완급 1회 · 오류 0.
 - **스크린샷 `preview/v62/`**: `v62-cutin-goal-844x390` · `v62-cutin-save-844x390` · `v62-cutin-header-844x390` · `v62-cutin-cele-844x390` · `v62-cutin-off-844x390` · `v62-header-clash-844x390` · `v62-header-clash-rise-844x390` · `v62-header-clash-peak-844x390` · `v62-header-clash-closeup-844x390` · `v62-pk-cutin-0-844x390` · `v62-goal-card-844x390` · `v62-goal-header-card-844x390` · `v62-goal-late-card-844x390` · `v62-slow-3x-844x390` · `v62-liveplay-844x390` · `v62-hud-844x390` · `v62-rotate-390x844` · 라이브 `v62-live-cutin-goal/save/header/cele-844x390` · `v62-live-play-844x390`
 
 ### ⑥ 주의 (v62)
