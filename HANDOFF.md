@@ -1011,7 +1011,8 @@ DS.posChangeCostFor = function (p) {  // p.rarity 로 비용 반환
 - `charge` **14/14**: 실제 차감 **2,500 / 4,000 / 6,000 / 9,000**(50,000 → 47,500 / 46,000 / 44,000 / 41,000) · 적성 9 · `posLog` · 토스트 금액 · 보유 3,000에서 **레전드 차단·금화 불변** vs **동 허용(2,500) → 500**
 - `guide` 2/2 · `regress` 3/3(필드 7종/GK 6종 · GK↔필드 차단) · `layout` 5/5(844×390·915×412 비용표 한 줄 · 넘침 0 · 390×844 회전 안내) · `balance` 4/4(12경기 **2.25골** · 슛 11.2 · 0:0 0) · `console` 0
 - **v58 회귀** `python3 scripts/v58_check.py … all` → **70/70 PASS**. v58 하네스의 단언 하나(`비용 5,000원 차감`)는 v59 규칙에 맞춰 **"등급별 비용 차감(동 2,500 ~ 레전드 9,000)"** 으로 교체했다(그 표본 CB는 은 등급이라 실제 4,000 차감 — 값이 아니라 하네스가 5,000을 박아 둔 것이었다).
-- **스크린샷 `preview/v59/`**: `v59-poschg-dong`(2,500 강조) · `v59-poschg-eun`(4,000) · `v59-poschg-geum`(6,000) · `v59-poschg-legend`(9,000) · `v59-poschg-poor-legend`(금화 부족) · `v59-poschg-gk-lock` · `v59-poschg-915x412` · `v59-guide-poscost` · `v59-home` · `v59-squad` · `v59-match` · `v59-rotate`
+- **스크린샷 `preview/v59/`**: `v59-poschg-dong`(2,500 강조) · `v59-poschg-eun`(4,000) · `v59-poschg-geum`(6,000) · `v59-poschg-legend`(9,000) · `v59-poschg-poor-legend`(금화 부족) · `v59-poschg-gk-lock` · `v59-poschg-915x412` · `v59-guide-poscost` · `v59-home` · `v59-squad` · `v59-match` · `v59-rotate` · `v59-live-legend`(라이브)
+- **라이브 검증(`?v=59&b=61`, `v59_check live`)** — 커밋 **`7a6ec44`** → **md5 8/8 일치**(index · data · pvp · match · bgm · game · style · sw) · 타이틀 `꼬마일레븐 FC v59 — 포지션 변경 비용 등급별 차등` · 라이브 `DS.POS_CHANGE_COSTS` `{동 2500 · 은 4000 · 금 6000 · 레전드 9000}` · 동 2,500 / 은 4,000 / 레전드 9,000 훅 값 · 레전드 상세창 `🔄 포지션 변경 · 9,000원 (레전드 등급)` + 비용표 4칸 + 레전드 칸 강조 + 넘침 0 · 콘솔/pageerror/4xx **0**
 
 ## 2-27. v58 — 골키퍼 전용 6대 세부 능력치 · 필드 선수 GK 능력 제거 · 1군 포지션 변경 필드 전용 (`?v=58&b=60`, 2026-12-01)
 
