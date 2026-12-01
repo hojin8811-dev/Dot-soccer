@@ -1037,8 +1037,53 @@
   var artGateOn = false;          /* 22명 초상화가 준비될 때까지 킥오프를 잠깐 미룬다 */
   var artGateT = 0;
 
+  /* ═════════════ v63 — 사선(아이소메트릭) 경기장 · 공 추적 카메라 · 미니맵 ═════════════
+     엔진(패스·슛·AI·전술·완급·헤더·컷인)은 한 줄도 건드리지 않고 **렌더 계층만** 사선 투영을 쓴다.
+     월드(x = 폭 0..100, y = 공격축 0..120)를 45° 돌린 뒤 세로를 tilt(0.56)만큼 눌러
+     '위에서 비스듬히 내려다본' 경기장을 만든다. 기존 그리기는 전부 scr() 을 지나므로
+     토큰·공·스파크·궤적·세트피스 오버레이가 한 좌표계로 함께 따라온다. */
+  var ISO = {
+    on: false,
+    ang: Math.PI / 4,        /* 45° — 사선 대각 */
+    tilt: 0.56,              /* 세로 눌림(2.5D 아이소메트릭) */
+    k: 4,                    /* 월드 1단위 → 화면 px (resize 때 재계산) */
+    cx: 0, cy: 0,            /* 피치 중심의 화면 좌표 */
+    ca: 0.7071, sa: 0.7071,
+    zpx: 4,                  /* 월드 z(높이) 1단위 → 화면 px */
+    extW: 1, extH: 1,        /* 사선 피치의 화면 바운딩(월드 단위) */
+    fit: 0.94                /* 전체뷰에서 피치가 화면 세로를 차지하는 비율 */
+  };
+  function isoCalc() {
+    var ca = Math.cos(ISO.ang), sa = Math.sin(ISO.ang);
+    ISO.ca = ca; ISO.sa = sa;
+    ISO.extW = WORLD_H * ca + WORLD_W * sa;
+    ISO.extH = (WORLD_H * sa + WORLD_W * ca) * ISO.tilt;
+    ISO.k = Math.min((W * 0.995) / ISO.extW, (H * ISO.fit) / ISO.extH);
+    ISO.cx = W / 2;
+    ISO.cy = H / 2;
+    ISO.zpx = ISO.k * 1.22;
+  }
+  /* 월드 → 사선 화면 좌표. s(원근 크기)는 가까운 쪽(+y)일수록 조금 크다 */  /* v63 계측 — 미니맵이 실제로 그려진 프레임 수(사선 뷰에서만 증가) */
+  var v63t = { mm: 0, frames: 0 };
+  function isoScreen(wx, wy) {
+    var dx = wx - WORLD_W / 2, dy = wy - WORLD_H / 2;
+    var u = (-dy * ISO.ca + dx * ISO.sa) * ISO.k;
+    var v = (dy * ISO.sa + dx * ISO.ca) * ISO.k * ISO.tilt;
+    var n = dy / WORLD_H;                         /* -0.5(먼쪽) ~ +0.5(가까운쪽) */
+    return { x: ISO.cx + u, y: ISO.cy + v, v: clamp(0.5 + n, 0, 1), s: 1 + n * 0.16 };
+  }
+  /* 사선 화면 좌표 → 월드 (미니맵에 카메라 사각형을 그릴 때만 쓴다) */
+  function isoUnproject(sx, sy) {
+    var u = (sx - ISO.cx) / ISO.k;
+    var v = (sy - ISO.cy) / (ISO.k * ISO.tilt);
+    var dx = u * ISO.sa + v * ISO.ca;
+    var dy = -u * ISO.ca + v * ISO.sa;
+    return { x: dx + WORLD_W / 2, y: dy + WORLD_H / 2 };
+  }
+
   /* 월드 좌표 → 화면 좌표 (사다리꼴 원근 투영) */
   function scr(wx, wy) {
+    if (ISO.on) { return isoScreen(wx, wy); }
     var u = clamp((WORLD_H - wy) / WORLD_H, -0.03, 1.03);
     var v = clamp(wx / WORLD_W, 0, 1);
     var l = field.x + field.w * (PROJ.farL + (PROJ.nearL - PROJ.farL) * v);
@@ -1046,7 +1091,7 @@
     var yy = field.y + field.h * (PROJ.farY + (PROJ.nearY - PROJ.farY) * (0.52 * v + 0.48 * v * v));
     return { x: l + u * (r - l), y: yy, v: v, s: PROJ.s0 + (PROJ.s1 - PROJ.s0) * v };
   }
-  function depthPx(z) { return z * (field.h / WORLD_H) * 1.5; }
+  function depthPx(z) { return ISO.on ? z * ISO.zpx : z * (field.h / WORLD_H) * 1.5; }
   /* v61 — 공중볼 고도 연출 계산 한곳: 화면 그리기(draw)와 검증용 M.v61Ball()이 같은 값을 쓴다.
      · 공 반지름: 고도에 비례해 최대 +45%(원근 크기)
      · 바닥 그림자: 높을수록 넓게 퍼지고(spread↑) 옅어지며(alpha↓), 지면에 가까우면 좁고 진해진다
@@ -1187,6 +1232,12 @@
     if (!(cam.z >= CAM_Z_FULL)) { cam.z = CAM_Z_FULL; }
     var hw = W / (2 * cam.z), hh = H / (2 * cam.z);
     cam.x = clamp(cam.x, hw, W - hw);
+    /* v63 — 사선 뷰는 스타디움(관중석·트랙)이 화면 네 귀퉁이까지 채워져 있으므로
+       화면 사각형 안에서만 움직이면 빈 공간이 드러나지 않는다. */
+    if (ISO.on) {
+      cam.y = clamp(cam.y, hh, H - hh);
+      return;
+    }
     /* v52 — 세로(피치 폭)는 '잔디 구간' 안에서만 움직인다.
        1.42배로 당기면 화면 높이가 잔디보다 조금 큰 정도라, 공을 따라 위아래로 움직이면
        관중석이 화면 위쪽 절반을 덮어 버렸다. 잔디가 화면에 꽈 차도록 잠그고 가로로만 팬한다. */
@@ -2507,6 +2558,8 @@
 
   M.start = function (config) {
     cfg = config;
+    /* v63 — 시점 설정(사선/기본)은 기기에 남는다. 새 경기는 저장된 시점으로 시작 */
+    isoLoadPref();
     /* v44 (B1) — cfg.v42 를 스코어/핸디캡 초기화보다 **앞에서** 확정한다.
        예전에는 아래(감독 스킬 집계)에서야 v42cfg 를 채워, 타워 2·5·9·10층의 0:1 핸디캡이
        그 경기에는 적용되지 않고 **다음 경기로 새어 나갔다**(리그가 0:1로 시작). */
@@ -2786,6 +2839,38 @@
     return camMode;
   };
   M.toggleView = function () { return M.setView(camMode === 'full' ? 'broadcast' : 'full'); };
+  /* ═════════════ v63 ③ — 시점 전환(사선 ↔ 기본) ═════════════
+     버튼 하나로 렌더 계층 전체를 바꾼다. 엔진 상태는 그대로라 경기 흐름·판정·기록에 영향이 없다.
+     설정은 localStorage('ds63.view')에 남아 다음 경기·새로고침에도 유지된다. */
+  var ISO_LS_KEY = 'ds63.view';
+  function isoLoadPref() {
+    var v = null;
+    try { v = global.localStorage ? global.localStorage.getItem(ISO_LS_KEY) : null; } catch (e) { v = null; }
+    ISO.on = v !== 'flat';          /* 기본값 = 사선 뷰 (바로 체감) */
+    isoCalc();
+    return ISO.on;
+  }
+  M.setIso = function (v) {
+    var want = (v == null) ? !ISO.on : !!v;
+    if (want === ISO.on) { return ISO.on; }
+    ISO.on = want;
+    try { if (global.localStorage) { global.localStorage.setItem(ISO_LS_KEY, want ? 'iso' : 'flat'); } } catch (e) { /* 저장 불가 기기 */ }
+    isoCalc();
+    buildPitchLayer();
+    resetCamera();
+    if (cfg && cfg.onIso) { cfg.onIso(M.isoState()); }
+    return ISO.on;
+  };
+  M.toggleIso = function () { return M.setIso(!ISO.on); };
+  M.isoState = function () {
+    return {
+      on: ISO.on, mode: ISO.on ? 'iso' : 'flat',
+      angleDeg: Math.round(ISO.ang * 180 / Math.PI), tilt: ISO.tilt,
+      k: Math.round(ISO.k * 1000) / 1000, view: camMode,
+      zoom: Math.round(cam.z * 1000) / 1000,
+      extW: Math.round(ISO.extW * 10) / 10, extH: Math.round(ISO.extH * 10) / 10
+    };
+  };
   M.viewState = function () {
     return {
       mode: camMode, zoom: Math.round(cam.z * 1000) / 1000, zoomBase: CAM_Z0, zoomFull: CAM_Z_FULL,
@@ -3301,6 +3386,7 @@
     /* 가로 피치 — 스타디움 이미지가 캔버스를 꽉 채운다 */
     field = { x: 0, y: 0, w: W, h: H };
     SPR_H = Math.round(clamp(H * 0.084, 20, 42));   /* v8: v7(0.168)의 정확히 절반 크기 */
+    isoCalc();                                      /* v63 — 사선 투영 배율은 캔버스 크기에 종속 */
     if (camMode === 'full') { cam.z = CAM_Z_FULL; }
     else if (!(cam.z >= CAM_Z_FULL + 0.0005)) { cam.z = CAM_Z0; }
     camClampToView();
@@ -3327,6 +3413,302 @@
   /* 페이지가 뜨자마자 피치 이미지를 미리 받아 둔다 (경기 시작 시 대기 없음) */
   loadPitchImage();
 
+  /* ═════════════ v63 ① — 사선(아이소메트릭) 스타디움 ═════════════
+     정적 레이어(한 번만 그린다)에 잔디 줄무늬·터치라인·박스·아크·코너 아크·
+     입체 골대(포스트+크로스바+그물)·코너 플래그·트랙·펜스·관중석을 사선으로 그린다.
+     카메라가 코너·골라인까지 가도 화면 사각형이 온통 스타디움이라 빈 공간이 없다. */
+  var ISO_PITCH = {
+    boxD: 18.9, boxX0: 20.35, boxX1: 79.65,      /* 40.32m × 16.5m */
+    sixD: 6.3, sixX0: 36.53, sixX1: 63.47,       /* 18.32m × 5.5m */
+    spotD: 12.57,                                 /* 11m */
+    goalX0: 44.62, goalX1: 55.38,                /* 7.32m */
+    circX: 13.46, circY: 10.46,                  /* 9.15m 원 */
+    cornerX: 1.47, cornerY: 1.14                 /* 1m 코너 아크 */
+  };
+  function isoP(x, y) { return isoScreen(x, y); }
+  function isoQuad(g, x0, y0, x1, y1, fill) {
+    var a = isoP(x0, y0), b = isoP(x1, y0), c = isoP(x1, y1), d = isoP(x0, y1);
+    g.beginPath();
+    g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(d.x, d.y); g.closePath();
+    if (fill) { g.fillStyle = fill; g.fill(); }
+    return [a, b, c, d];
+  }
+  function isoLine(g, x0, y0, x1, y1) {
+    var a = isoP(x0, y0), b = isoP(x1, y1);
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+  }
+  function isoEll(g, cx, cy, rx, ry, a0, a1, steps) {
+    var i, t, p, n = steps || 44;
+    g.beginPath();
+    for (i = 0; i <= n; i++) {
+      t = a0 + (a1 - a0) * (i / n);
+      p = isoP(cx + rx * Math.cos(t), cy + ry * Math.sin(t));
+      if (i === 0) { g.moveTo(p.x, p.y); } else { g.lineTo(p.x, p.y); }
+    }
+  }
+
+  /* 입체 골대 — 화면 좌표에 직접 그려 배율·각도가 피치와 항상 맞는다 */
+  function isoGoal(g, top) {
+    var gy = top ? 0 : WORLD_H;
+    var backY = top ? -2.9 : WORLD_H + 2.9;
+    var P = ISO_PITCH;
+    var f0 = isoP(P.goalX0, gy), f1 = isoP(P.goalX1, gy);
+    var b0 = isoP(P.goalX0, backY), b1 = isoP(P.goalX1, backY);
+    var gw = Math.hypot(f1.x - f0.x, f1.y - f0.y) || 1;
+    var gh = gw * 0.40;                       /* 실제 비율(2.44/7.32=0.33)보다 조금 높게 — 사선에서 또렷하게 */
+    var bw = Math.hypot(b1.x - b0.x, b1.y - b0.y);
+    var bh = bw * 0.40;
+    var ft0 = { x: f0.x, y: f0.y - gh }, ft1 = { x: f1.x, y: f1.y - gh };
+    var bt0 = { x: b0.x, y: b0.y - bh }, bt1 = { x: b1.x, y: b1.y - bh };
+    var i, t, a, b;
+    /* 잔디에 드리우는 골대 그림자 */
+    g.save();
+    g.globalAlpha = 0.26;
+    g.fillStyle = '#03130e';
+    g.beginPath();
+    g.moveTo(f0.x, f0.y); g.lineTo(f1.x, f1.y); g.lineTo(b1.x, b1.y); g.lineTo(b0.x, b0.y);
+    g.closePath(); g.fill();
+    g.restore();
+    /* 그물 면 — 뒤판·지붕·옆판을 옅게 채워 '입체 상자'로 읽히게 */
+    g.save();
+    g.fillStyle = 'rgba(14,34,28,0.20)';
+    g.beginPath();
+    g.moveTo(b0.x, b0.y); g.lineTo(b1.x, b1.y); g.lineTo(bt1.x, bt1.y); g.lineTo(bt0.x, bt0.y);
+    g.closePath(); g.fill();
+    g.fillStyle = 'rgba(14,34,28,0.14)';
+    g.beginPath();
+    g.moveTo(ft0.x, ft0.y); g.lineTo(ft1.x, ft1.y); g.lineTo(bt1.x, bt1.y); g.lineTo(bt0.x, bt0.y);
+    g.closePath(); g.fill();
+    g.restore();
+    /* 그물 — 뒤판 · 지붕 · 옆판 */
+    g.save();
+    g.strokeStyle = 'rgba(238,252,255,0.62)';
+    g.lineWidth = Math.max(0.5, gw * 0.020);
+    for (i = 0; i <= 4; i++) {                       /* 뒤판 세로 */
+      t = i / 4;
+      a = { x: b0.x + (b1.x - b0.x) * t, y: b0.y + (b1.y - b0.y) * t };
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(a.x, a.y - bh); g.stroke();
+    }
+    for (i = 1; i <= 2; i++) {                       /* 뒤판 가로 */
+      t = i / 3;
+      g.beginPath();
+      g.moveTo(b0.x, b0.y - bh * t); g.lineTo(b1.x, b1.y - bh * t);
+      g.stroke();
+    }
+    for (i = 1; i <= 4; i++) {                       /* 지붕(크로스바 → 뒤 크로스바) */
+      t = i / 5;
+      g.beginPath();
+      g.moveTo(ft0.x + (ft1.x - ft0.x) * t, ft0.y + (ft1.y - ft0.y) * t);
+      g.lineTo(bt0.x + (bt1.x - bt0.x) * t, bt0.y + (bt1.y - bt0.y) * t);
+      g.stroke();
+    }
+    for (i = 0; i <= 3; i++) {                       /* 옆판 2장 */
+      t = i / 3;
+      g.beginPath(); g.moveTo(ft0.x, ft0.y + (bt0.y - ft0.y) * t); g.lineTo(f0.x, f0.y + (b0.y - f0.y) * t); g.stroke();
+      g.beginPath(); g.moveTo(ft1.x, ft1.y + (bt1.y - ft1.y) * t); g.lineTo(f1.x, f1.y + (b1.y - f1.y) * t); g.stroke();
+    }
+    g.restore();
+    /* 포스트 2 + 크로스바 — 굵은 흰색 */
+    g.save();
+    g.strokeStyle = 'rgba(250,255,253,1)';
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.lineWidth = Math.max(2.0, gw * 0.10);
+    g.shadowColor = 'rgba(0,0,0,0.35)';
+    g.shadowBlur = 2;
+    g.beginPath();
+    g.moveTo(f0.x, f0.y); g.lineTo(ft0.x, ft0.y);
+    g.moveTo(f1.x, f1.y); g.lineTo(ft1.x, ft1.y);
+    g.moveTo(ft0.x, ft0.y); g.lineTo(ft1.x, ft1.y);
+    g.stroke();
+    g.strokeStyle = 'rgba(205,225,218,0.75)';        /* 뒤 포스트는 얋게 */
+    g.shadowBlur = 0;
+    g.lineWidth = Math.max(0.9, gw * 0.04);
+    g.beginPath();
+    g.moveTo(b0.x, b0.y); g.lineTo(bt0.x, bt0.y);
+    g.moveTo(b1.x, b1.y); g.lineTo(bt1.x, bt1.y);
+    g.moveTo(bt0.x, bt0.y); g.lineTo(bt1.x, bt1.y);
+    g.stroke();
+    g.restore();
+  }
+
+  /* 코너 플래그 */
+  function isoFlag(g, wx, wy, dir) {
+    var p = isoP(wx, wy);
+    var h = Math.max(7, ISO.k * 2.6);
+    g.save();
+    g.strokeStyle = 'rgba(240,248,255,0.9)';
+    g.lineWidth = 1.1;
+    g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x, p.y - h); g.stroke();
+    g.fillStyle = 'rgba(255,116,86,0.95)';
+    g.beginPath();
+    g.moveTo(p.x, p.y - h);
+    g.lineTo(p.x + h * 0.66 * dir, p.y - h + h * 0.24);
+    g.lineTo(p.x, p.y - h + h * 0.46);
+    g.closePath(); g.fill();
+    g.restore();
+  }
+
+  function drawIsoStadium(g) {
+    var k = ISO.k, i, j, o, n, t, wx, wy, pt;
+    var dim = Math.max(10, Math.min(W, H));
+    /* ── 1. 바닥 배경 ── */
+    var bg = g.createLinearGradient(0, 0, W * 0.6, H);
+    bg.addColorStop(0, '#03100d');
+    bg.addColorStop(0.5, '#08201a');
+    bg.addColorStop(1, '#020c09');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, W, H);
+
+    /* ── 2. 관중석 6겹 (바깥 → 안) ── */
+    var tiers = [[64, '#0a2018'], [55, '#0f2a20'], [46, '#143427'], [38, '#193f2e'], [30, '#1f4a36'], [23, '#25553d']];
+    for (i = 0; i < tiers.length; i++) {
+      isoQuad(g, -tiers[i][0], -tiers[i][0], WORLD_W + tiers[i][0], WORLD_H + tiers[i][0], tiers[i][1]);
+    }
+    /* 좌석 점 — 관중석 질감 (유니폼 색 점을 섞어 '사람' 느낌) */
+    var seatCols = ['rgba(160,206,214,0.40)', 'rgba(112,176,140,0.40)', 'rgba(232,244,250,0.30)',
+                    'rgba(72,126,146,0.46)', 'rgba(255,116,100,0.30)', 'rgba(118,178,255,0.30)',
+                    'rgba(244,244,236,0.24)'];
+    for (i = 0; i < 4; i++) {
+      for (o = 24; o < 62; o += 3.0) {
+        n = Math.max(8, Math.round(((i % 2 === 0 ? WORLD_W : WORLD_H) + 2 * o) / 1.65));
+        for (j = 0; j < n; j++) {
+          t = j / (n - 1);
+          if (i === 0) { wx = -o + t * (WORLD_W + 2 * o); wy = -o; }
+          else if (i === 1) { wx = WORLD_W + o; wy = -o + t * (WORLD_H + 2 * o); }
+          else if (i === 2) { wx = WORLD_W + o - t * (WORLD_W + 2 * o); wy = WORLD_H + o; }
+          else { wx = -o; wy = WORLD_H + o - t * (WORLD_H + 2 * o); }
+          pt = isoP(wx, wy);
+          var jh1 = (j * 73 + Math.round(o * 17)) % 97;            /* 좌석 지터 — 규칙적인 모어레 제거 */
+          var jh2 = (j * 41 + Math.round(o * 29)) % 89;
+          g.fillStyle = seatCols[(j * 3 + Math.round(o * 2)) % seatCols.length];
+          g.fillRect(pt.x + (jh1 % 7 - 3) * 0.5, pt.y + (jh2 % 5 - 2) * 0.45,
+                     2.0 + (jh1 % 4) * 0.3, 1.5 + (jh2 % 3) * 0.25);
+        }
+      }
+    }
+    /* 스탊드 계단(띄) */
+    g.strokeStyle = 'rgba(0,0,0,0.18)';
+    g.lineWidth = 1;
+    for (o = 25; o < 62; o += 6.2) {
+      isoQuad(g, -o, -o, WORLD_W + o, WORLD_H + o);
+      g.stroke();
+    }
+
+    /* ── 3. 펜스 + 트랙 + 광고판 ── */
+    isoQuad(g, -21, -21, WORLD_W + 21, WORLD_H + 21, '#0c1f19');            /* 펜스 틈 */
+    isoQuad(g, -17, -17, WORLD_W + 17, WORLD_H + 17, '#5c3a30');            /* 트랙 바닥 */
+    isoQuad(g, -16, -16, WORLD_W + 16, WORLD_H + 16, '#6b4136');
+    g.strokeStyle = 'rgba(245,240,232,0.22)';
+    g.lineWidth = Math.max(0.6, k * 0.08);
+    for (o = 8; o <= 15; o += 3.2) {
+      isoQuad(g, -o, -o, WORLD_W + o, WORLD_H + o);
+      g.stroke();
+    }
+    /* 펜스 기둥 */
+    g.strokeStyle = 'rgba(196,220,212,0.42)';
+    g.lineWidth = 1;
+    for (i = 0; i < 4; i++) {
+      n = i % 2 === 0 ? 26 : 30;
+      for (j = 0; j <= n; j++) {
+        t = j / n;
+        if (i === 0) { wx = t * WORLD_W; wy = -19; }
+        else if (i === 1) { wx = WORLD_W + 19; wy = t * WORLD_H; }
+        else if (i === 2) { wx = WORLD_W - t * WORLD_W; wy = WORLD_H + 19; }
+        else { wx = -19; wy = WORLD_H - t * WORLD_H; }
+        pt = isoP(wx, wy);
+        g.beginPath(); g.moveTo(pt.x, pt.y); g.lineTo(pt.x, pt.y - Math.max(3, k * 0.9)); g.stroke();
+      }
+    }
+    /* 피치 사이드 광고판(LED) — 잔디와 트랙 사이의 밝은 띠 */
+    isoQuad(g, -6.4, -6.4, WORLD_W + 6.4, WORLD_H + 6.4, '#d6e2d9');
+    isoQuad(g, -2.4, -2.4, WORLD_W + 2.4, WORLD_H + 2.4, '#2a6640');
+    g.fillStyle = 'rgba(16,44,34,0.62)';
+    for (i = 0; i < 4; i++) {
+      n = i % 2 === 0 ? 9 : 11;
+      for (j = 0; j < n; j++) {
+        t = (j + 0.5) / n;
+        var seg = 0.062;
+        if (i === 0) { isoQuad(g, t * WORLD_W - WORLD_W * seg, -6.0, t * WORLD_W + WORLD_W * seg, -2.9); }
+        else if (i === 1) { isoQuad(g, WORLD_W + 2.9, t * WORLD_H - WORLD_H * seg, WORLD_W + 6.0, t * WORLD_H + WORLD_H * seg); }
+        else if (i === 2) { isoQuad(g, WORLD_W - t * WORLD_W - WORLD_W * seg, WORLD_H + 2.9, WORLD_W - t * WORLD_W + WORLD_W * seg, WORLD_H + 6.0); }
+        else { isoQuad(g, -6.0, WORLD_H - t * WORLD_H - WORLD_H * seg, -2.9, WORLD_H - t * WORLD_H + WORLD_H * seg); }
+        g.fill();
+      }
+    }
+
+    /* ── 4. 잔디 ── */
+    isoQuad(g, -2.4, -2.4, WORLD_W + 2.4, WORLD_H + 2.4, '#1f5c35');         /* 잔디 바깥 여유 */
+    for (i = 0; i < 12; i++) {                                         /* 줄무늬 12단 */
+      isoQuad(g, 0, i * 10, WORLD_W, (i + 1) * 10, i % 2 ? '#2f7d47' : '#36884f');
+    }
+    /* 잔디 위 조명 그라데이션 — 위(먼 쪽)가 밝고 아래가 어둡다 */
+    var lit = g.createLinearGradient(ISO.cx - ISO.extW * k * 0.22, ISO.cy - ISO.extH * k * 0.55,
+                                     ISO.cx + ISO.extW * k * 0.18, ISO.cy + ISO.extH * k * 0.62);
+    lit.addColorStop(0, 'rgba(210,255,210,0.10)');
+    lit.addColorStop(0.55, 'rgba(255,255,255,0.0)');
+    lit.addColorStop(1, 'rgba(0,26,14,0.20)');
+    isoQuad(g, 0, 0, WORLD_W, WORLD_H);
+    g.fillStyle = lit;
+    g.fill();
+
+    /* ── 5. 라인 ── */
+    g.save();
+    g.strokeStyle = 'rgba(240,255,246,0.88)';
+    g.lineWidth = Math.max(1.1, k * 0.17);
+    g.lineJoin = 'round';
+    g.lineCap = 'round';
+    isoQuad(g, 0, 0, WORLD_W, WORLD_H); g.stroke();                     /* 터치라인·골라인 */
+    isoLine(g, 0, 60, WORLD_W, 60);                                    /* 하프라인 */
+    isoEll(g, 50, 60, ISO_PITCH.circX, ISO_PITCH.circY, 0, Math.PI * 2);
+    g.stroke();
+    isoEll(g, 50, 60, 0.9, 0.7, 0, Math.PI * 2); g.fillStyle = 'rgba(240,255,246,0.9)'; g.fill();
+    var P = ISO_PITCH, side, gy, dir, sgn;
+    for (side = 0; side < 2; side++) {
+      gy = side === 0 ? 0 : WORLD_H;
+      dir = side === 0 ? 1 : -1;                                       /* 골문에서 피치 안쪽 방향 */
+      /* 페널티 박스 · 골 에어리어 */
+      isoQuad(g, P.boxX0, gy, P.boxX1, gy + dir * P.boxD); g.stroke();
+      isoQuad(g, P.sixX0, gy, P.sixX1, gy + dir * P.sixD); g.stroke();
+      /* 페널티 스팟 */
+      pt = isoP(50, gy + dir * P.spotD);
+      g.beginPath(); g.ellipse(pt.x, pt.y, 2.1, 1.3, 0, 0, Math.PI * 2); g.fill();
+      /* 페널티 아크 — 박스 밖 부분만 */
+      var a0 = side === 0 ? -Math.PI / 2 : Math.PI / 2;
+      isoEll(g, 50, gy + dir * P.spotD, P.circX, P.circY, a0, a0 + Math.PI, 30);
+      g.stroke();
+    }
+    /* 코너 아크 */
+    isoEll(g, 0, 0, P.cornerX, P.cornerY, 0, Math.PI / 2); g.stroke();
+    isoEll(g, WORLD_W, 0, P.cornerX, P.cornerY, Math.PI / 2, Math.PI); g.stroke();
+    isoEll(g, WORLD_W, WORLD_H, P.cornerX, P.cornerY, Math.PI, Math.PI * 1.5); g.stroke();
+    isoEll(g, 0, WORLD_H, P.cornerX, P.cornerY, Math.PI * 1.5, Math.PI * 2); g.stroke();
+    g.restore();
+
+    /* ── 6. 입체 골대 · 코너 플래그 ── */
+    isoGoal(g, true);
+    isoGoal(g, false);
+    isoFlag(g, 0, 0, 1);
+    isoFlag(g, WORLD_W, 0, -1);
+    isoFlag(g, 0, WORLD_H, 1);
+    isoFlag(g, WORLD_W, WORLD_H, -1);
+
+    /* ── 7. 조명 · 비네트 ── */
+    for (i = 0; i < 4; i++) {
+      var cxo = i % 2 ? W * 0.92 : W * 0.08, cyo = i < 2 ? H * 0.06 : H * 0.96;
+      var fl = g.createRadialGradient(cxo, cyo, 0, cxo, cyo, dim * 1.15);
+      fl.addColorStop(0, 'rgba(255,252,220,0.14)');
+      fl.addColorStop(1, 'rgba(255,252,220,0)');
+      g.fillStyle = fl;
+      g.fillRect(0, 0, W, H);
+    }
+    var vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.max(W, H) * 0.78);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,12,9,0.34)');
+    g.fillStyle = vg;
+    g.fillRect(0, 0, W, H);
+  }
+
   function buildPitchLayer() {
     pitchLayer = document.createElement('canvas');
     pitchLayer.width = Math.round(W * dpr);
@@ -3334,6 +3716,7 @@
     var g = pitchLayer.getContext('2d');
     if (!g) { return; }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (ISO.on) { drawIsoStadium(g); return; }     /* v63 — 사선 스타디움 */
     if (pitchImg && pitchImg.naturalWidth) {
       /* 16:9 스타디움 이미지를 cover 로 — 남는 쪽만 살짝 잘라낸다 */
       var iw = pitchImg.naturalWidth, ih = pitchImg.naturalHeight;
@@ -9782,11 +10165,15 @@
       k = clamp(t / 0.55, 0, 1);                       /* 끝날 때 부드럽게 사라짐 */
       a = (0.55 + 0.28 * Math.sin(simTime * 7.2 + i)) * k;
       if (a <= 0.04) { continue; }
-      sx = dir > 0 ? -1 : 1;   /* 화면 x는 공격축 y와 반대 — 홈은 오른쪽으로 공격 */
+      /* v63 — v30~v62 는 '공격축 = 화면 x' 를 전제로 화살표를 좌/우로 그렸다.
+         사선 뷰에서는 공격 방향이 화면 대각이므로, 월드 전진 방향을 투영해 그 각도로 돌린다. */
+      var fwdG = scr(p.x, p.y + dir * 6);
+      sx = 1;
       var ac = p.side === 'home' ? '214,255,168' : '255,214,168';
       ctx.save();
       ctx.translate(g.x, g.y);
-      ctx.scale(1, 0.64);                             /* 지면에 눌린 화살표 */
+      ctx.rotate(Math.atan2(fwdG.y - g.y, fwdG.x - g.x));
+      ctx.scale(1, 0.82);                             /* 지면에 눌린 화살표 */
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.shadowColor = 'rgba(' + ac + ',0.6)';
@@ -9794,15 +10181,15 @@
       for (j = 0; j < 2; j++) {
         var ph = ((simTime * 1.6 + j * 0.5) % 1);       /* 앞으로 흐르는 위상 */
         /* 토큰 밖에서 시작해 앞으로 흘러가야 보인다 (원 안에 가리지 않게) */
-        var ox = sx * (rr * 0.95 + len * (0.15 + ph * 0.85));
+        var ox = rr * 0.95 + len * (0.15 + ph * 0.85);
         var al = a * (1 - ph * 0.45) * (j === 0 ? 1 : 0.62);
         if (al <= 0.02) { continue; }
         ctx.strokeStyle = 'rgba(' + ac + ',' + al.toFixed(3) + ')';
         ctx.lineWidth = Math.max(2.0, len * 0.24);
         ctx.beginPath();
-        ctx.moveTo(ox - sx * len * 0.42, -len * 0.40);
+        ctx.moveTo(ox - len * 0.42, -len * 0.40);
         ctx.lineTo(ox, 0);
-        ctx.lineTo(ox - sx * len * 0.42, len * 0.40);
+        ctx.lineTo(ox - len * 0.42, len * 0.40);
         ctx.stroke();
       }
       ctx.restore();
@@ -10511,8 +10898,9 @@
     if (buffOf('press') <= 0) { return; }
     var pc = pressConfig('home');
     var c = scr(ball.x, ball.y);
-    var rx = pc.radius * (field.w / WORLD_W) * 0.62;
-    var ry = rx * 0.42;
+    var _s = w2px();
+    var rx = ISO.on ? pc.radius * _s.x : pc.radius * (field.w / WORLD_W) * 0.62;
+    var ry = rx * (ISO.on ? 0.62 : 0.42);
     ctx.save();
     ctx.globalAlpha = 0.30;
     ctx.strokeStyle = '#ff9f8a';
@@ -11173,6 +11561,8 @@
     var i, j;
     ctx.save();
     ctx.translate(c.x, c.y);
+    /* v63 — 사선 뷰에서는 골라인이 화면 대각이므로 망을 그 각도로 돌린다 */
+    if (ISO.on) { ctx.rotate(Math.atan2(ISO.ca * ISO.tilt, ISO.sa)); }
     ctx.globalAlpha = a;
     ctx.strokeStyle = 'rgba(244,255,250,0.72)';
     ctx.lineWidth = Math.max(0.8, W / 560);
@@ -11202,6 +11592,89 @@
     gr.addColorStop(1, 'rgba(180,255,230,0)');
     ctx.fillStyle = gr;
     ctx.beginPath(); ctx.arc(bulge, 0, hw * 2.1, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  /* ═════════════ v63 ② — 우측 하단 전체 미니맵(레이더) ═════════════
+     사선 뷰일 때만 캔버스 우측 하단에 반투명 전체 피치를 그리고 양 팀 22명 점과
+     공을 실시간으로 표시한다. 지금 카메라가 보는 사각형도 가는 라임 사각형으로 보인다. */
+  function drawIsoMinimap() {
+    if (!ISO.on || !ctx) { return; }
+    v63t.mm += 1;
+    var mw = clamp(W * 0.172, 96, 140), mh = Math.round(mw * 0.60);
+    var x = W - mw - 8, y = H - mh - 8;
+    var i, p, pt, q;
+    var cxm = x + mw / 2, cym = y + mh / 2;
+    var sc = Math.min((mw - 16) / ISO.extW, (mh - 13) / ISO.extH);
+    function mmP(wx, wy) {
+      var dx = wx - WORLD_W / 2, dy = wy - WORLD_H / 2;
+      return {
+        x: cxm + (-dy * ISO.ca + dx * ISO.sa) * sc,
+        y: cym + (dy * ISO.sa + dx * ISO.ca) * sc * ISO.tilt
+      };
+    }
+    ctx.save();
+    roundRect(x, y, mw, mh, 7);
+    ctx.fillStyle = 'rgba(5,20,16,0.68)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(200,241,105,0.40)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.beginPath();
+    roundRect(x + 1, y + 1, mw - 2, mh - 2, 6);
+    ctx.clip();
+    /* 피치 · 하프라인 · 센터 서클 */
+    var a = mmP(0, 0), b = mmP(WORLD_W, 0), c = mmP(WORLD_W, WORLD_H), d = mmP(0, WORLD_H);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(42,116,72,0.62)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(226,252,238,0.50)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    var h0 = mmP(0, 60), h1 = mmP(WORLD_W, 60);
+    ctx.beginPath(); ctx.moveTo(h0.x, h0.y); ctx.lineTo(h1.x, h1.y); ctx.stroke();
+    ctx.beginPath();
+    for (i = 0; i <= 22; i++) {
+      q = mmP(50 + ISO_PITCH.circX * Math.cos(i / 22 * Math.PI * 2), 60 + ISO_PITCH.circY * Math.sin(i / 22 * Math.PI * 2));
+      if (i === 0) { ctx.moveTo(q.x, q.y); } else { ctx.lineTo(q.x, q.y); }
+    }
+    ctx.stroke();
+    /* 22명 점 — 우리 팀 파랑 · 상대 빨강 */
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.off) { continue; }
+      pt = mmP(p.x, p.y);
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, ball.carrier === p ? 2.2 : 1.6, 0, TAU);
+      ctx.fillStyle = p.side === 'home' ? '#4ea6ff' : '#ff5b5b';
+      ctx.fill();
+      if (ball.carrier === p) { ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 0.9; ctx.stroke(); }
+    }
+    /* 공 */
+    pt = mmP(ball.x, ball.y);
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, 2.1, 0, TAU);
+    ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.strokeStyle = 'rgba(8,26,20,0.9)'; ctx.lineWidth = 0.8; ctx.stroke();
+    /* 지금 카메라가 보는 사각형 */
+    var hw = W / (2 * cam.z), hh = H / (2 * cam.z);
+    var cc = [[cam.x - hw, cam.y - hh], [cam.x + hw, cam.y - hh], [cam.x + hw, cam.y + hh], [cam.x - hw, cam.y + hh]];
+    ctx.beginPath();
+    for (i = 0; i < 4; i++) {
+      q = isoUnproject(cc[i][0], cc[i][1]);
+      pt = mmP(q.x, q.y);
+      if (i === 0) { ctx.moveTo(pt.x, pt.y); } else { ctx.lineTo(pt.x, pt.y); }
+    }
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(200,241,105,0.55)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    /* 라벨 */
+    ctx.fillStyle = 'rgba(200,241,105,0.78)';
+    ctx.font = '800 7.5px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('MINIMAP', x + 6, y + 10);
     ctx.restore();
   }
 
@@ -11361,6 +11834,7 @@
 
   function draw() {
     if (!ctx) { return; }
+    v63t.frames += 1;
     ctx.clearRect(0, 0, W, H);
 
     /* v21 ③ — 서브프레임 보간: 그리기 직전에만 좌표를 보간값으로 바꿓고 끝나면 되돌린다.
@@ -11420,6 +11894,9 @@
     drawRipples();
 
     var arr = players.slice().sort(function (a, b) {
+      if (ISO.on) {                     /* v63 — 사선 뷰는 화면 깊이(먼 쪽 → 가까운 쪽) 순서로 */
+        return (a.x * ISO.ca + a.y * ISO.sa) - (b.x * ISO.ca + b.y * ISO.sa);
+      }
       if (Math.abs(a.x - b.x) > 0.6) { return a.x - b.x; }
       return b.y - a.y;
     });
@@ -11528,6 +12005,9 @@
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
     }
+
+    /* v63 ② — 사선 뷰 우측 하단 전체 미니맵(레이더) */
+    drawIsoMinimap();
 
     /* v17 — 관중석 반짝임·깃발 (화면 고정 레이어) */
     drawCrowdFx();
@@ -12929,6 +13409,43 @@
     return v62t.on;
   };
   M.cutinState = function () { return v62t.on; };
+  /* v63 QA — 사선 뷰 계측: 투영 상수 · 핵심 지점 화면좌표 · 미니맵 박스 · 카메라 */
+  M.v63 = function () {
+    var i, p, pts = {}, keys = [['kickoffMouth', 50, 0], ['ownMouth', 50, WORLD_H], ['center', 50, 60],
+      ['cornerTL', 0, 0], ['cornerTR', WORLD_W, 0], ['cornerBL', 0, WORLD_H], ['cornerBR', WORLD_W, WORLD_H]];
+    for (i = 0; i < keys.length; i++) {
+      p = scr(keys[i][1], keys[i][2]);
+      pts[keys[i][0]] = { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, s: Math.round(p.s * 1000) / 1000 };
+    }
+    var mw = clamp(W * 0.172, 96, 140), mh = Math.round(mw * 0.60);
+    var onPitch = 0, shown = 0;
+    for (i = 0; i < players.length; i++) {
+      if (players[i].off) { continue; }
+      p = scr(players[i].x, players[i].y);
+      if (p.x >= 0 && p.x <= W && p.y >= 0 && p.y <= H) { onPitch += 1; }
+      shown += 1;
+    }
+    return {
+      on: ISO.on, view: camMode, angleDeg: Math.round(ISO.ang * 180 / Math.PI), tilt: ISO.tilt,
+      k: Math.round(ISO.k * 1000) / 1000, zpx: Math.round(ISO.zpx * 100) / 100,
+      canvas: { w: W, h: H }, extW: Math.round(ISO.extW * 10) / 10, extH: Math.round(ISO.extH * 10) / 10,
+      cam: { x: Math.round(cam.x * 10) / 10, y: Math.round(cam.y * 10) / 10, z: Math.round(cam.z * 1000) / 1000 },
+      minimap: { x: W - mw - 9, y: H - mh - 9, w: mw, h: mh },
+      pts: pts, players: players.length, visible: onPitch, drawn: shown,
+      frames: v63t.frames, minimapFrames: v63t.mm,
+      ball: (function () { var b = scr(ball.x, ball.y); return { x: Math.round(b.x * 10) / 10, y: Math.round(b.y * 10) / 10, z: Math.round(ball.z * 100) / 100, on: b.x >= 0 && b.x <= W && b.y >= 0 && b.y <= H }; })()
+    };
+  };
+  M.qaView = function (on) { return M.setIso(on); };
+  /* v63 QA — 카메라를 강제로 끝까지 몰아 빈 공간(배경 누출)이 없는지 확인할 때 */
+  M.qaCam = function (x, y, z) {
+    if (typeof x === 'number') { cam.x = x; }
+    if (typeof y === 'number') { cam.y = y; }
+    if (typeof z === 'number') { cam.z = z; }
+    camClampToView();
+    draw();
+    return { x: Math.round(cam.x * 10) / 10, y: Math.round(cam.y * 10) / 10, z: Math.round(cam.z * 1000) / 1000 };
+  };
   /* v62 QA — 컷인·완급을 하네스에서 바로 띄워 보는 훅 */
   M.qaCutin = function (kind, ms) {
     if (!M.running) { return false; }
@@ -12972,6 +13489,10 @@
     v62HeadClash(a, b, 1.15);
     return { a: a.name, b: b.name, lift: !!a.v62lift, was: l0, count: v62t.head, shake: Math.round(shake.t * 100) / 100 };
   };
+
+  /* v63 — 시점 설정은 스크립트 로드 시점에 읽는다. 경기 HUD(사선/기본 버튼)가
+     경기 시작(M.start) 전에 그려지므로, 여기서 한 번 반영해야 첫 렌더부터 라벨이 맞다. */
+  isoLoadPref();
 
   DS.Match = M;
 

@@ -1,11 +1,11 @@
-/*! 꼬마일레븐 FC v62 — 결정적 순간 완급 조절(슬로우/불릿 타임) · 헤더 경합 타격감 · 스포츠 웹툰 컷인 4종 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v62-20261201';
+/*! 꼬마일레븐 FC v63 — 사선(아이소메트릭) 경기장 · 공 추적 카메라 · 우측 하단 미니맵 · 시점 전환 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v63-20261202';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=62&b=64', './js/data.js?v=62&b=64', './js/pvp.js?v=62&b=64', './js/match.js?v=62&b=64', './js/bgm.js?v=62&b=64', './js/game.js?v=62&b=64',
+        './css/style.css?v=63&b=65', './js/data.js?v=63&b=65', './js/pvp.js?v=63&b=65', './js/match.js?v=63&b=65', './js/bgm.js?v=63&b=65', './js/game.js?v=63&b=65',
         './assets/hero-banner.jpg',
         './assets/cutin/cutin-goal-shot.webp', './assets/cutin/cutin-gk-save.webp',
         './assets/cutin/cutin-header.webp', './assets/cutin/cutin-celebration.webp'

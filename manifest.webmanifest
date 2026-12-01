@@ -1,10 +1,10 @@
 {
-  "name": "꼬마일레븐 FC — 결정적 순간 완급 조절 · 헤더 경합 타격감 · 스포츠 웹툰 컷인 축구 구단 경영 RPG",
+  "name": "꼬마일레븐 FC — 사선(아이소메트릭) 경기장 · 공 추적 카메라 · 미니맵 축구 구단 경영 RPG",
   "short_name": "꼬마일레븐 FC",
-  "description": "꼬마일레븐 FC v62 — 페널티박스 안 결정적 슛·1:1·PK 순간에 0.5초 완급(불릿 타임)이 걸리고 ×2/×3 배속에서도 슬로우가 체감되도록 배속을 보정했습니다. 크로스·코너킥 공중볼 경합에서는 두 도트가 솟구쳐 머리를 맞대는 순간 임팩트 링·스파크·미세한 셰이크가 터지고, 골·슈퍼세이브/PK 선방·결정적 헤더·극장골에는 한국 스포츠 웹툰 화풍 컷인 카드 4종이 1초간 뜹니다(터치 스킵, HUD 컷인 ON/OFF). 500명 고유 초상화가 원형 토큰이 되어 16:9 가로 스타디움을 누비는 오리지널 축구 구단 RPG",
+  "description": "꼬마일레븐 FC v63 — 경기장을 45° 사선(아이소메트릭)으로 내려다봅니다. 잔디 줄무늬·터치라인·페널티박스·코너 아크·입체 골대(포스트·크로스바·그물)·관중석·트랙이 사선으로 그려지고, 공을 부드럽게 따라가는 카메라와 우측 하단 전체 미니맵(양 팀 22명+공)이 실시간으로 움직입니다. 상단 HUD [사선/기본] 버튼으로 익숙한 1.42배 중계뷰와 즉시 전환(설정 저장). 500명 고유 초상화가 원형 토큰이 되는 오리지널 축구 구단 RPG",
   "lang": "ko",
   "dir": "ltr",
-  "start_url": "./index.html?v=62&b=64",
+  "start_url": "./index.html?v=63&b=65",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
@@ -16,19 +16,19 @@
   ],
   "icons": [
     {
-      "src": "icons/icon-192.png?v=62&b=64",
+      "src": "icons/icon-192.png?v=63&b=65",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png?v=62&b=64",
+      "src": "icons/icon-512.png?v=63&b=65",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-maskable-512.png?v=62&b=64",
+      "src": "icons/icon-maskable-512.png?v=63&b=65",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
