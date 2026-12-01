@@ -6309,6 +6309,9 @@
       ((DS.Match && DS.Match.viewState && DS.Match.viewState().mode === 'full') ? '🗺 전체' : '📺 중계') + '</button>' +
       '<button class="tbtn ico" data-act="mute" id="m-mute" title="음소거">' +
       ((DS.Match && DS.Match.isMuted && DS.Match.isMuted()) ? '🔇' : '🔊') + '</button>' +
+      /* v62 — 스포츠 웹툰 컷인 ON/OFF (기본 ON, 터치 스킵은 카드 위에서) */
+      '<button class="tbtn' + ((DS.Match && DS.Match.cutinState && DS.Match.cutinState()) ? ' on' : '') + '" data-act="cutintoggle" id="m-cutin-on" title="웹툰 컷인 켜기/끄기">' +
+      '컷인 ' + ((DS.Match && DS.Match.cutinState && DS.Match.cutinState()) ? 'ON' : 'OFF') + '</button>' +
       '<button class="tbtn" data-act="auto" id="m-auto" title="자동 개입">자동</button>' +
       '<div class="seg mini" id="m-speeds">' +
       '<button data-act="speed" data-v="1" class="on">×1</button>' +
@@ -9729,6 +9732,16 @@
       if (DS.Match) { DS.Match.setSpeed(v); }
       var sib = document.querySelectorAll('#m-speeds button');
       for (j = 0; j < sib.length; j++) { sib[j].classList.toggle('on', sib[j] === t); }
+      return;
+    }
+    if (act === 'cutintoggle') {
+      /* v62 — 원치 않는 유저는 끌 수 있다. 설정은 localStorage 에 남아 다음 경기에도 유지 */
+      var cOn = DS.Match && DS.Match.setCutin ? DS.Match.setCutin() : true;
+      if (t && t.textContent !== undefined) {
+        t.textContent = '컷인 ' + (cOn ? 'ON' : 'OFF');
+        t.classList.toggle('on', cOn);
+      }
+      toast(cOn ? '웹툰 컷인 ON — 골·선방·헤더 순간에 카드가 뜹니다.' : '웹툰 컷인 OFF — 경기 화면만 봅니다.');
       return;
     }
     if (act === 'touchdrawer') {

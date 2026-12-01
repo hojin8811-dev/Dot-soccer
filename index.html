@@ -2,18 +2,18 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>꼬마일레븐 FC v61 — 전용 패시브 24종(골키퍼 6종) · 공중볼 고도 연출</title>
-<meta name="description" content="꼬마일레븐 FC v61 — 선수 전용 패시브를 8종에서 24종으로 확장했습니다. 골키퍼 전용 6종(거미손·스위퍼 키퍼·PK 수호신·공중 장악·역습 시발점·최후방 조율)과 필드 18종을 경기 엔진이 실제 수치로 처리하고, 패시브 선택 모달에 전체/GK/공격/미드/수비 필터와 포지션 적합 우선 정렬을 넣었습니다. 공중볼은 높이에 따라 공 크기·바닥 그림자 퍼짐·착지 링이 함께 움직입니다. 844×390 가로 기준.">
+<title>꼬마일레븐 FC v62 — 결정적 순간 완급 조절 · 헤더 경합 타격감 · 스포츠 웹툰 컷인</title>
+<meta name="description" content="꼬마일레븐 FC v62 — 페널티박스 안 결정적 슛·1:1·PK 순간에 0.5초 완급(불릿 타임)이 걸리고, ×2/×3 배속에서도 슬로우가 실제로 체감되도록 배속 영향을 보정했습니다. 크로스·코너킥 공중볼 경합에서는 두 도트가 솟구쳐 머리를 맞대는 순간 임팩트 링·스파크·미세한 카메라 셰이크가 터집니다. 골·슈퍼세이브/PK 선방·결정적 헤더·극장골에는 한국 스포츠 웹툰 화풍 컷인 카드 4종이 1초간 뜨고, 터치로 즉시 넘기거나 HUD의 컷인 ON/OFF로 끌 수 있습니다. 844×390 가로 기준.">
 <meta name="theme-color" content="#0b332c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="꼬마일레븐 FC">
 <meta name="application-name" content="꼬마일레븐 FC">
-<link rel="manifest" href="manifest.webmanifest?v=61&b=63">
-<link rel="icon" href="icons/icon-192.png?v=61&b=63">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=61&b=63">
-<link rel="stylesheet" href="css/style.css?v=61&b=63">
+<link rel="manifest" href="manifest.webmanifest?v=62&b=64">
+<link rel="icon" href="icons/icon-192.png?v=62&b=64">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=62&b=64">
+<link rel="stylesheet" href="css/style.css?v=62&b=64">
 </head>
 <body>
 <div id="app">
@@ -45,6 +45,7 @@
   </nav>
   <div id="m-overlay"></div>
   <div id="m-cutin"></div>
+  <div id="m-wcut"></div>
   <div id="modal"></div>
   <div id="toast" class="toast"></div>
   <div id="rotate" class="rotate">
@@ -60,16 +61,16 @@
   </div>
 </div>
 <script>window.__DS_ERRS=[];window.addEventListener('error',function(e){window.__DS_ERRS.push(String((e&&e.message)||(e&&e.error)||'error'));});</script>
-<script src="js/data.js?v=61&b=63"></script>
-<script src="js/pvp.js?v=61&b=63"></script>
-<script src="js/match.js?v=61&b=63"></script>
-<script src="js/bgm.js?v=61&b=63"></script>
-<script src="js/game.js?v=61&b=63"></script>
+<script src="js/data.js?v=62&b=64"></script>
+<script src="js/pvp.js?v=62&b=64"></script>
+<script src="js/match.js?v=62&b=64"></script>
+<script src="js/bgm.js?v=62&b=64"></script>
+<script src="js/game.js?v=62&b=64"></script>
 <script>
 (function () {
   if (!('serviceWorker' in navigator)) { return; }
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=61&b=63').then(function (reg) {
+    navigator.serviceWorker.register('sw.js?v=62&b=64').then(function (reg) {
       if (reg && reg.update) { reg.update(); }
     }).catch(function () { /* 오프라인 캐시는 선택 */ });
   });

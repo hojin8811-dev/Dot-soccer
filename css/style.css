@@ -627,6 +627,57 @@ main {
 }
 .cutin-desc { margin-top: 7px; font-size: 9.5px; font-weight: 600; line-height: 1.5; color: rgba(238,248,228,.8); max-width: 92%; }
 
+/* ═════════════ v62 — 스포츠 웹툰 컷인 카드 (골·슈퍼세이브·헤더·극장골) ═════════════ */
+#m-wcut { position: absolute; inset: 0; z-index: 62; display: none; overflow: hidden; pointer-events: none; }
+#m-wcut.on { display: block; }
+.wcut { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: auto; }
+.wcut::before {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(72% 64% at 50% 50%, rgba(0,0,0,.06), rgba(1,7,5,.58));
+  animation: wcutVeil .18s ease-out;
+}
+.wcut-lines {
+  position: absolute; inset: -34%;
+  background: repeating-linear-gradient(102deg, rgba(255,255,255,.20) 0 1.6px, transparent 1.6px 12px);
+  opacity: .45; mix-blend-mode: screen; animation: wcutLines .9s linear forwards;
+}
+.wcut-card {
+  position: relative; width: 94%; height: 74%; overflow: hidden;
+  border: 2px solid rgba(255,255,255,.5); border-radius: 4px; background: #06120f;
+  box-shadow: 0 18px 46px rgba(0,0,0,.62), 0 0 0 5px rgba(0,0,0,.34), 0 0 26px rgba(255,210,120,.22);
+  animation: wcutIn .26s cubic-bezier(.16,.9,.24,1.02);
+}
+.wcut-card::after {          /* 사선 이중 테두리 — 웹툰 칸 느낌 */
+  content: ""; position: absolute; inset: 5px; border: 1px solid rgba(255,255,255,.28);
+  pointer-events: none; transform: skewX(-7deg);
+}
+.wcut-card img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 26%;
+  animation: wcutZoom 1.1s ease-out forwards;
+}
+.wcut-shade {
+  position: absolute; inset: 0;
+  background: linear-gradient(96deg, rgba(2,10,8,.93) 0%, rgba(2,10,8,.76) 33%, rgba(2,10,8,.08) 62%, rgba(2,10,8,.52) 100%);
+}
+.wcut-body { position: absolute; left: 6%; top: 50%; transform: translateY(-50%); z-index: 2; max-width: 64%; color: #fff; }
+.wcut-tag { font-size: 9px; font-weight: 900; letter-spacing: 1.5px; color: var(--wc, #ffd166); text-shadow: 0 2px 10px rgba(0,0,0,.85); }
+.wcut-word {
+  display: block; margin-top: 1px; font-size: 34px; font-weight: 900; font-style: italic;
+  letter-spacing: -1.2px; line-height: 1.04; color: #fff;
+  text-shadow: 0 0 18px var(--wc, #ffd166), 0 4px 16px rgba(0,0,0,.85);
+  animation: wcutWord .3s cubic-bezier(.2,1.5,.4,1);
+}
+.wcut-sub { display: block; margin-top: 5px; font-size: 10px; font-weight: 800; font-style: normal; color: rgba(255,255,255,.88); text-shadow: 0 2px 8px rgba(0,0,0,.8); }
+.wcut-tap {
+  position: absolute; right: 16px; bottom: 9px; font-size: 8px; font-style: normal;
+  font-weight: 700; letter-spacing: .3px; color: rgba(255,255,255,.46);
+}
+@keyframes wcutIn { from { opacity: 0; transform: translateX(-16%) skewX(-13deg) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes wcutZoom { from { transform: scale(1.14); } to { transform: scale(1.03); } }
+@keyframes wcutWord { from { opacity: 0; transform: translateX(-14px) scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes wcutLines { from { opacity: .8; transform: translateX(0); } to { opacity: .26; transform: translateX(-10px); } }
+@keyframes wcutVeil { from { opacity: 0; } to { opacity: 1; } }
+
 /* 교체 패널 */
 #m-overlay { position: absolute; inset: 0; z-index: 55; display: none; background: rgba(3, 16, 13, .74); backdrop-filter: blur(3px); }
 #m-overlay.on { display: block; }

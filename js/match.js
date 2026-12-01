@@ -220,6 +220,33 @@
     };
   }
   var v61t = blankV61();
+  /* ═════════════ v62 — 결정적 순간 완급 조절 · 헤더 경합 타격감 · 스포츠 웹툰 컷인 ═════════════
+     ① 완급: 박스 안 결정적 슛·1:1 칩·PK에서 0.45~0.55초 슬로우. ×2/×3 배속에서도 배속 영향을
+        6분의 1로 눌러(v62EffK) '멈칫'이 실제로 느껴진다. 쿨다운 6초로 남발하지 않는다.
+     ② 헤더 경합: 두 도트가 솟구치고(그림자는 잔디에 남는다) 머리 지점에 임팩트 링·스파크·미세 셰이크.
+     ③ 웹툰 컷인: 골·슈퍼세이브/PK 선방·헤더/극장 슛 순간에 1.0초 와이드 카드(터치 스킵·ON/OFF).
+     모든 계측은 0에서 시작하며 M.v62() 로 읽는다(하네스 전용). */
+  function wcutPref() {
+    try {
+      var v = global.localStorage ? global.localStorage.getItem('ds62.cutin') : null;
+      return (v === null || v === undefined) ? true : v === '1';
+    } catch (e) { return true; }
+  }
+  var WCUT = {
+    goal: { img: 'assets/cutin/cutin-goal-shot.webp', word: '🔥 GOAL!', tag: '결정적 한 방', color: '#ffd166' },
+    save: { img: 'assets/cutin/cutin-gk-save.webp', word: '⚡ SUPER SAVE!', tag: '골문을 닫았다', color: '#7ee0ff' },
+    header: { img: 'assets/cutin/cutin-header.webp', word: '🦅 HEADER!', tag: '공중제압', color: '#ffe28a' },
+    cele: { img: 'assets/cutin/cutin-celebration.webp', word: '🏆 CELEBRATION!', tag: '극장골', color: '#ffb066' }
+  };
+  function blankV62() {
+    return {
+      slow: 0, slowTag: {}, slowLast: null, slowCool: 0,      /* ① 완급 조절 */
+      head: 0, lift: 0,                                       /* ② 헤더 경합 */
+      wcut: 0, wcutTag: {}, wcutLast: null, wcutCool: 0, skip: 0,   /* ③ 웹툰 컷인 */
+      suppress: 0, shot: null, on: wcutPref()
+    };
+  }
+  var v62t = blankV62();
   /* ── v44 — 경기 중 미션 카드(모멘텀 챌린지) · 숙적전 ──
      기존 계측기(코너·유효슈팅·사이드 전환·실점 시각)를 그대로 재사용한다.
      미션은 킥오프에 1개 정해지고, 달성하면 즉시 모멘텀 +25 와 재료 1개를 준다. */
@@ -1107,6 +1134,46 @@
     shake.mag = Math.max(shake.mag, mag);
     shake.t = Math.max(shake.t, dur || 0.24);
     shake.t0 = shake.t;
+  }
+
+  /* ═════════════ v62 — 완급 조절 · 헤더 경합 타격감 ═════════════ */
+  /* 배속 보정 계수: ×1이면 k 그대로, ×2는 약 0.45배, ×3도 약 0.46배로 떨어져
+     고배속에서도 '불릿 타임'이 눈에 보인다. (배속 영향은 6분의 1만 남긴다) */
+  function v62EffK(speed, k) { return (1 + ((speed || 1) - 1) * 0.15) * (k || 1); }
+
+  /* 결정적 순간 슬로우 모션 — tag: 'box' | 'onone' | 'pk' | 'late' */
+  function v62Slowmo(tag, sec, k) {
+    if (!M.running || cutinHold > 0) { return false; }
+    if (slowmo.t > 0 || v62t.slowCool > 0) { return false; }
+    var t0 = sec || 0.5;
+    slowmo = { t: t0, t0: t0, k: clamp(k || 0.35, 0.22, 0.6) };
+    v62t.slowCool = 6.0;
+    v62t.slow += 1;
+    v62t.slowTag[tag || 'qa'] = (v62t.slowTag[tag || 'qa'] || 0) + 1;
+    v62t.slowLast = { tag: tag || 'qa', k: slowmo.k, sec: t0, min: minute(), speed: M.speed };
+    return true;
+  }
+
+  /* 헤더 공중 경합 — 두 도트가 솟구치고, 머리가 맞는 지점에 임팩트 링·스파크 + 미세한 셰이크.
+     lift 값은 drawPlayer 가 hop 에 더한다(그림자는 잔디에 그대로 남는다). */
+  function v62HeadClash(a, b, power) {
+    if (!a) { return false; }
+    var w = clamp(power || 1, 0.6, 1.7);
+    setPose(a, 'jump', 0.62);
+    a.v62lift = { t: 0.62, t0: 0.62, h: 1.15 * w };
+    if (b) {
+      setPose(b, 'jump', 0.58);
+      b.v62lift = { t: 0.58, t0: 0.58, h: 0.95 * w };
+    }
+    var mx = b ? (a.x + b.x) / 2 : a.x, my = b ? (a.y + b.y) / 2 : a.y;
+    /* 머리 높이의 임팩트 링(화면상 공중) + 잔디에 남는 충격파 링 */
+    spawnPart({ kind: 'ring', x: mx, y: my, z: 1.95, size: 2.3 * w, color: '#fff2bd', a0: 0.95, t0: 0.36, front: true });
+    spawnPart({ kind: 'wave', x: mx, y: my, z: 0.02, size: 2.8 * w, color: '#ffe28a', a0: 0.5, t0: 0.4, flat: 0.42 });
+    fxSparks(mx, my, Math.round(8 + 4 * w), '#fff0b8', 8, 1.7);
+    if (b) { kickCam(1.15 * w, 0.15 + 0.03 * w); }   /* 머리가 맞는 순간만 미세한 셰이크 */
+    v62t.head += 1;
+    v62t.lift += 1;
+    return true;
   }
 
   /* ───────────── v17 방송 카메라 ─────────────
@@ -2186,6 +2253,64 @@
     }, 1600);
   }
 
+  /* ═════════════ v62 — 스포츠 웹툰 컷인 카드 ═════════════
+     골·슈퍼세이브/PK 선방·결정적 헤더·극장 슛 같은 진짜 극적인 순간에만
+     0.9~1.2초 와이드 사선 카드를 띄운다. 경기 시뮬을 멈추지 않아(기존 골 컷인과 달리)
+     배속을 올려 둔 유저의 흐름도 끊지 않고, 화면을 터치하면 즉시 사라진다. */
+  var wcutSeq = 0;
+  function wcutEl() { return global.document ? global.document.getElementById('m-wcut') : null; }
+  function wcutVisible() { var h = wcutEl(); return !!(h && h.classList.contains('on')); }
+  function hideWCut() {
+    wcutSeq += 1;
+    var h = wcutEl();
+    if (!h) { return; }
+    h.classList.remove('on');
+    h.innerHTML = '';
+  }
+  function wcutHost() {
+    var h = wcutEl();
+    if (h && !h._v62tap) {
+      h._v62tap = true;
+      h.addEventListener('pointerdown', function (e) {
+        if (e && e.preventDefault) { e.preventDefault(); }
+        if (wcutVisible()) { v62t.skip += 1; hideWCut(); }
+      }, { passive: false });
+    }
+    return h;
+  }
+  function webtoonCutin(kind, sub, opts) {
+    opts = opts || {};
+    var def = WCUT[kind];
+    if (!def || !v62t.on) { return false; }
+    if (opts.force !== true) {
+      if (v62t.wcutCool > 0 || cutinHold > 0 || wcutVisible()) { return false; }
+      if (v62t.wcut >= 18) { return false; }        /* 경기당 상한 — 남발 방지 */
+    }
+    var host = wcutHost();
+    if (!host) { return false; }
+    var mySeq = ++wcutSeq;
+    v62t.wcut += 1;
+    v62t.wcutTag[kind] = (v62t.wcutTag[kind] || 0) + 1;
+    v62t.wcutCool = 5.0;
+    v62t.wcutLast = { kind: kind, min: minute(), name: opts.name || '', sub: sub || '' };
+    host.innerHTML =
+      '<div class="wcut" style="--wc:' + def.color + '">' +
+      '<div class="wcut-lines"></div>' +
+      '<div class="wcut-card">' +
+      '<img src="' + def.img + '" alt="">' +
+      '<div class="wcut-shade"></div>' +
+      '<div class="wcut-body">' +
+      '<div class="wcut-tag">' + def.tag + (opts.name ? ' · ' + opts.name : '') + '</div>' +
+      '<b class="wcut-word">' + def.word + '</b>' +
+      '<em class="wcut-sub">' + (sub || '') + '</em>' +
+      '</div></div>' +
+      '<i class="wcut-tap">화면을 터치하면 넘어갑니다</i>' +
+      '</div>';
+    host.classList.add('on');
+    global.setTimeout(function () { if (mySeq === wcutSeq) { hideWCut(); } }, opts.ms || 1000);
+    return true;
+  }
+
   /* v60 계측 — 현재 걸려 있는 카드 버프(남은 초)를 하네스가 읽는다 */
   M.buffs = function () { var o = {}, k; for (k in buffs) { if (buffs.hasOwnProperty(k)) { o[k] = Math.round(buffs[k] * 100) / 100; } } return o; };
 
@@ -2529,6 +2654,7 @@
     v42cfg = (cfg && cfg.v42) ? cfg.v42 : {};
     v42t = { captainPress: 0, captainErr: 0 };
     v61t = blankV61();
+    v62t = blankV62();                           /* v62 — 완급·헤더 경합·웹툰 컷인 계측 초기화 */
     (function () {
       var i2, b2;
       for (i2 = 0; i2 < players.length; i2++) {
@@ -2578,6 +2704,7 @@
     lastGoalXg = 0; lastGoalAssist = '';
     cmtQ = []; cmtT = 0;
     hideCutin();
+    hideWCut();                                  /* v62 — 새 경기에는 남은 웹툰 카드도 없다 */
     setupDeck(cfg.deck);
     /* v44 — 초반 모멘텀 개입: 경기 시작 기본 모멘텀 18(감독 스킬 보너스와 합산).
        v43까지는 0에서 시작해 전반 60분 가까이 지나야 첫 카드가 열렸다(전반은 카드 없이 방치). */
@@ -6112,6 +6239,26 @@
     var sdur = clamp(travel / 46, 0.34, 0.95);      /* v15 — 슛 궤적이 눈으로 읽히게 */
     var speed = travel / sdur;
 
+    /* v62 ① — 결정적 순간 완급: 박스 안 결정적 슛·1:1 칩·후반 막판 슛에 0.45~0.55초 슬로우.
+       아무 슛에나 걸리지 않도록 쿨다운(6초)을 두고, 박스 안 슛도 확률을 둔다. */
+    v62t.suppress = 0;
+    var v62pick = (fin && fin.kind === 'chip') ? 'onone'
+      : (dist < V54.boxD ? 'box' : (minute() >= 85 ? 'late' : null));
+    if (v62pick && (v62pick !== 'box' || xg >= 0.16 || chance(0.55))) {
+      v62Slowmo(v62pick, v62pick === 'onone' ? 0.55 : 0.5, v62pick === 'onone' ? 0.32 : 0.35);
+    }
+    /* v62 ③④ — 결정적 헤더 찬스·85분 이후 극장 슛은 발사 순간에 웹툰 컷인을 깐다.
+       컷인이 이미 떠 있으면 이 슛의 골/선방 컷인은 생략해 두 카드가 겹치지 않는다. */
+    if (v62t.on && v62t.wcutCool <= 0 && cutinHold <= 0) {
+      var v62wk = null, v62ws = '';
+      if (fin && (fin.kind === 'header' || fin.kind === 'dive') && xg >= 0.24) {
+        v62wk = 'header'; v62ws = '결정적 헤더 챈스 · ' + minute() + "'";
+      } else if (minute() >= 85 && xg >= 0.18) {
+        v62wk = 'goal'; v62ws = '극장 슛 · ' + minute() + "'";
+      }
+      if (v62wk && webtoonCutin(v62wk, v62ws, { name: short(p.name) })) { v62t.suppress = 1; }
+    }
+
     ball.x = p.x;
     ball.y = p.y;
     kickBall(p, tx, gy, speed, 'shot', null, longshot ? 1 : 0);
@@ -6120,7 +6267,7 @@
     ball.shot = {
       by: p, xg: xg, onTarget: onTarget, isGoal: isGoal,
       long: longshot, tx: tx, gy: gy, ox: p.x, oy: p.y,
-      fin: fin ? fin.kind : null, legend: lsk ? lsk.key : null
+      fin: fin ? fin.kind : null, legend: lsk ? lsk.key : null, pk: false
     };
     M.phase = 'shot';
     countShot(p.side, xg);
@@ -6156,6 +6303,7 @@
     var s = ball.shot;
     ball.shot = null;
     if (!s) { ball.kind = 'idle'; return; }
+    v62t.shot = s;                       /* v62 — 이 슛의 종류(fin·xg·pk)를 컷인 판정에 넘긴다 */
     var p = s.by;
     var defSide = p.side === 'home' ? 'away' : 'home';
     var gk = goalkeeper(defSide);
@@ -6453,7 +6601,8 @@
     fxRing(atkBest, '#ffe28a', 1.05);
     fxRing(defBest, '#bfe8ff', 1.0);
     bubbleUnique(defBest, '💪 공중볼 경합!', '#bfe8ff', 1.1);
-    kickCam(0.7, 0.12);
+    /* v62 ② — 둘 다 공중으로 솟구치고, 머리가 맞는 지점에 임팩트 링·스파크 + 미세 셰이크 */
+    v62HeadClash(atkBest, defBest, 1.15);
     SND.kick(0.5);
     if (chance(aWin)) {
       /* 공격 승리 — 헤더 슛 */
@@ -6620,6 +6769,9 @@
       fxRing(defBest, '#bfe8ff', 0.95);
       bubbleUnique(defBest, '💪 공중볼 경합!', '#bfe8ff', 1.0);
     }
+    /* v62 ② — 헤더가 맞부딪히면 솟구침 + 충돌 링/스파크 + 미세 셰이크(둘 다 가까울 때) */
+    v62HeadClash(atkBest, (defBest && Math.hypot(atkBest.x - defBest.x, atkBest.y - defBest.y) < 9) ? defBest : null,
+      defBest ? 1.05 : 0.9);
     SND.kick(0.45);
     if (!chance(aWin)) {
       /* 수비 승리 — 헤더 클리어런스: 공이 필드로 살아 나가 세컨볼·역습이 된다 */
@@ -6713,6 +6865,11 @@
     SND.cheer(0.34, 1.0);
     crowdUp(0.42);
     setSit('save', short(gk.name) + (parry ? ' 쳐내기' : ' 선방'), true);
+    /* v62 ② — 슈퍼세이브·PK 선방 순간에만 웹툰 컷인(모든 선방에 띄우지 않는다) */
+    if (v62t.on && v62t.suppress === 0 && (parry || (v62t.shot && (v62t.shot.pk || v62t.shot.xg >= 0.30)))) {
+      webtoonCutin('save', (v62t.shot && v62t.shot.pk ? 'PK 선방' : (parry ? '쳐냈다' : '슈퍼세이브')) + ' · ' + minute() + "'",
+        { name: short(gk.name) });
+    }
     /* v61 — 역습 시발점: 선방 직후 곧바로 전진 배급·역습 창이 열린다 */
     var svpb = pbOf(gk);
     if (svpb.gkCounter > 0) {
@@ -7228,6 +7385,23 @@
     spawnPart({ kind: 'wave', x: scorer.x, y: scorer.y, t0: 0.7, size: 16, color: '#ffe98a', a0: 0.8, flat: 0.45 });
     for (i = 0; i < cel.joins.length; i++) { fxConfetti(cel.joins[i].x, cel.joins[i].y, 6); }
     v25t.confetti++;
+    /* v62 ③ — 골 순간 웹툰 컷인: 헤더 골=HEADER · 85분 이후=세리머니(극장골) · 그 밖=GOAL.
+       발사 순간에 이미 컷인이 떴으면(헤더 찬스·극장 슛) 새 카드를 깔지 않고
+       초상화 골 컷인도 생략해 두 카드가 겹치지 않게 한다. */
+    if (v62t.on) {
+      var v62fin = v62t.shot ? v62t.shot.fin : null;
+      var v62isHead = v62fin === 'header' || v62fin === 'dive';
+      var v62late = minute() >= 85;
+      var v62card = false;
+      if (v62t.suppress > 0 || wcutVisible()) {
+        v62card = true;
+      } else {
+        var v62kind = v62isHead ? 'header' : (v62late ? 'cele' : 'goal');
+        v62card = webtoonCutin(v62kind, (v62isHead ? '머리로 꽂았다' : (v62late ? '경기 끝자락, 골망이 흔들린다' : '완벽한 마무리')) + ' · ' + minute() + "'",
+          { name: short(scorer.name) });
+      }
+      if (v62card) { goalCutinPend = 0; goalCutinWho = null; }
+    }
   }
 
   /* v17 — 세레모니 목표 좌표 (득점자 코너 · 동료 추종) */
@@ -8179,6 +8353,8 @@
     ball.x = originX; ball.y = originY;
     if (by) { by.x = originX; by.y = originY + dir * 0.6; }
     if (by) { separate(); }      /* v16 — 키커를 공 위치로 순간이동시킨 뒤 인접 선수와 겹치지 않게 */
+    /* v62 ① — PK는 가장 결정적인 순간: 키커의 발이 닿는 순간 0.55초 완급 조절 */
+    if (sp.type === 'pk') { v62t.suppress = 0; v62Slowmo('pk', 0.55, 0.33); }
     markLaunch(sp, originX, originY);
     kickBall(by, tx, ty, speed, 'shot', null, 1);
     ball.dur = dur;
@@ -8188,7 +8364,7 @@
     if (sp.type === 'pk') { onT = 0.90; }
     ball.shot = {
       by: by, xg: xg, onTarget: chance(clamp(onT, 0.2, 0.94)), isGoal: chance(clamp(xg, 0.02, 0.8)),
-      long: dist > 26, tx: tx, gy: gy, ox: originX, oy: originY
+      long: dist > 26, tx: tx, gy: gy, ox: originX, oy: originY, pk: sp.type === 'pk'
     };
     if (sp.type === 'pk') {
       var gkPk = goalkeeper(side === 'home' ? 'away' : 'home');
@@ -8214,7 +8390,7 @@
       p.tx = p.x; p.ty = p.y;
       p.vx = 0; p.vy = 0; p.moving = false; p.speed = 0; p.frame = 0;
       p.stun = 0; p.diveT = 0; p.bubble = null; p.throughRun = null;
-      p.mark = null; p.dribbleT = 0; p.setPos = null; p.pose = null; p.poseT = 0;
+      p.mark = null; p.dribbleT = 0; p.setPos = null; p.pose = null; p.poseT = 0; p.v62lift = null;
       p.popT = 0; p.kind = isGK(p) ? 'gk' : 'keep';
     }
     /* 수비 팀은 센터 서클(반지름 9.15) 밖으로 물러난다 */
@@ -8362,6 +8538,9 @@
       }
       /* v30 — 슬로우 모션은 실시간으로 깍는다(배속과 무관하게 0.42초) */
       if (slowmo.t > 0) { slowmo.t -= realDt; if (slowmo.t < 0) { slowmo.t = 0; } }
+      /* v62 — 완급·컷인 쿨다운은 실제 시간으로 깎아 배속과 무관하게 유지한다 */
+      if (v62t.slowCool > 0) { v62t.slowCool -= realDt; if (v62t.slowCool < 0) { v62t.slowCool = 0; } }
+      if (v62t.wcutCool > 0) { v62t.wcutCool -= realDt; if (v62t.wcutCool < 0) { v62t.wcutCool = 0; } }
       if (cutinHold > 0) {
         /* v26c ② — 기술/골 컷인 정지. 배속(×1/×2/×3)과 무관하게 실제 시간으로만 깎고,
            이 동안 step()은 한 번도 돌지 않아 경기 시계·선수 이동·손패 쿨다운이 모두 멈춘다.
@@ -8371,7 +8550,11 @@
         acc = 0;
         renderAlpha = 1;
       } else {
-        var dt = realDt * M.speed * (slowmo.t > 0 ? slowmo.k : 1);
+        /* v62 — 완급 조절: 슬로우 중에는 배속 영향을 1/6만 남긴다(쿨다운 6초).
+           ×3 배속에서도 실효 시간배율이 0.46배까지 떨어져 잠깐 멈칫하는 게 보인다. */
+        var spdNow = M.speed;
+        if (slowmo.t > 0) { spdNow = v62EffK(M.speed, slowmo.k); }
+        var dt = realDt * spdNow;
         acc += dt;
         var stepDt = 1 / 60, guard = 0;
         while (acc >= stepDt && guard < 14) { step(stepDt); acc -= stepDt; guard++; }
@@ -8507,6 +8690,7 @@
       if (pp.glow > 0) { pp.glow -= dt; }
       if (pp.diveT > 0) { pp.diveT -= dt; }
       if (pp.poseT > 0) { pp.poseT -= dt; if (pp.poseT <= 0) { pp.pose = null; } }
+      if (pp.v62lift) { pp.v62lift.t -= dt; if (pp.v62lift.t <= 0) { pp.v62lift = null; } }
       if (pp.dribbleT > 0) { pp.dribbleT -= dt; }
       if (pp.throughRun) { pp.throughRun.t -= dt; if (pp.throughRun.t <= 0) { pp.throughRun = null; } }
       if (pp.supportT > 0) { pp.supportT -= dt; }
@@ -9485,12 +9669,12 @@
     }
   }
 
-  function fxSparks(x, y, n, color, spd) {
+  function fxSparks(x, y, n, color, spd, z0) {
     var i, s = spd || 7;
     for (i = 0; i < n; i++) {
       var a = Math.random() * TAU;
       spawnPart({
-        kind: 'spark', x: x, y: y, z: range(0.2, 1.2),
+        kind: 'spark', x: x, y: y, z: (z0 == null ? range(0.2, 1.2) : z0 + range(-0.25, 0.55)),
         vx: Math.cos(a) * range(0.5, s), vy: Math.sin(a) * range(0.5, s), vz: range(0.6, 4.2),
         g: 24, drag: 2.2, t0: 0.24 + Math.random() * 0.22,
         size: 1.2 + Math.random() * 1.2, color: color || '#ffe28a', a0: 1, front: true
@@ -10646,6 +10830,10 @@
       hop = -r * Math.sin(akk * Math.PI) * 1.95;
       tilt = (p.facing || 1) * Math.sin(akk * Math.PI) * 0.85;
     }
+    if (p.v62lift && p.v62lift.t > 0) {         /* v62 — 헤더 경합 솟구침(그림자는 잔디에 남는다) */
+      var v62lk = clamp(1 - p.v62lift.t / p.v62lift.t0, 0, 1);
+      hop -= r * Math.sin(v62lk * Math.PI) * (p.v62lift.h || 1);
+    }
     if (p.popT > 0) {                          /* 액션 탄 — 슛·패스·태클·선방 순간 가볍게 튀어 오른다 */
       var pk = 1 - clamp(p.popT / (p.popT0 || 0.3), 0, 1);
       hop -= Math.sin(pk * Math.PI) * r * 0.7;
@@ -11386,7 +11574,7 @@
       ctx.fillText('HALF TIME', W / 2, H / 2 + 6);
       ctx.textAlign = 'left';
     }
-    if (M.paused && M.running && !M.halftime && !artGateOn) {
+    if (M.paused && M.running && !M.halftime && !artGateOn && !qaPauseHide) {
       ctx.fillStyle = 'rgba(4,20,16,0.45)';
       ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = '#eaffd0';
@@ -12711,6 +12899,80 @@
       reb: v49t.reb ? { t: Math.round(v49t.reb.t * 100) / 100 } : null,
       duel: v49t.sweepDuel };
   };
+  /* ═════════════ v62 — 완급·헤더 경합·웹툰 컷인 검증 훅 ═════════════ */
+  M.v62 = function () {
+    return {
+      slow: v62t.slow, slowTag: v62t.slowTag, slowLast: v62t.slowLast,
+      slowCool: Math.round(v62t.slowCool * 100) / 100,
+      slowNow: {
+        active: slowmo.t > 0, t: Math.round(slowmo.t * 1000) / 1000, k: slowmo.k,
+        speed: M.speed, eff: Math.round(v62EffK(M.speed, slowmo.t > 0 ? slowmo.k : 1) * 1000) / 1000
+      },
+      head: v62t.head, lift: v62t.lift,
+      lifters: (function () {
+        var i2, o = [];
+        for (i2 = 0; i2 < players.length; i2++) {
+          if (players[i2].v62lift) { o.push({ name: players[i2].name, side: players[i2].side, t: Math.round(players[i2].v62lift.t * 100) / 100, h: players[i2].v62lift.h, pose: players[i2].pose }); }
+        }
+        return o;
+      })(),
+      wcut: v62t.wcut, wcutTag: v62t.wcutTag, wcutLast: v62t.wcutLast,
+      skip: v62t.skip, on: v62t.on, visible: wcutVisible(), cool: Math.round(v62t.wcutCool * 100) / 100,
+      suppress: v62t.suppress, art: ['goal', 'save', 'header', 'cele'].map(function (k) { return WCUT[k].img; })
+    };
+  };
+  /* v62 — 컷인 ON/OFF (HUD 토글·설정 공용). localStorage 에 남겨 다음 경기에도 유지 */
+  M.setCutin = function (on) {
+    v62t.on = (on === undefined) ? !v62t.on : !!on;
+    try { if (global.localStorage) { global.localStorage.setItem('ds62.cutin', v62t.on ? '1' : '0'); } } catch (e) { /* 무시 */ }
+    if (!v62t.on) { hideWCut(); }
+    return v62t.on;
+  };
+  M.cutinState = function () { return v62t.on; };
+  /* v62 QA — 컷인·완급을 하네스에서 바로 띄워 보는 훅 */
+  M.qaCutin = function (kind, ms) {
+    if (!M.running) { return false; }
+    v62t.wcutCool = 0;
+    return webtoonCutin(kind || 'goal', 'QA 리허설 · ' + minute() + "'", { force: true, ms: ms || 1000, name: '테스트' });
+  };
+  /* v62 QA — 멈춤 화면에서 연출을 한 프레임씩 끊어 찍기 위한 하네스용 정지(PAUSE 오버레이 숨김) */
+  var qaPauseHide = false;
+  M.qaPause = function (on) {
+    qaPauseHide = !!on;
+    M.paused = !!on;
+    return qaPauseHide;
+  };
+  M.qaSlow = function (tag) { return v62Slowmo(tag || 'qa', 0.5, 0.35); };
+  /* v62 QA — 골 이벤트를 직접 일으켜 카드 매핑(일반/헤더/극장골)을 확인한다 */
+  M.qaGoal = function (side, fin) {
+    if (!M.running) { return null; }
+    var i, p = null, sd = side === 'away' ? 'away' : 'home';
+    for (i = 0; i < players.length; i++) {
+      if (players[i].side === sd && !players[i].off && !isGK(players[i])) { p = players[i]; break; }
+    }
+    if (!p) { return null; }
+    v62t.wcutCool = 0;
+    v62t.shot = { fin: (fin === 'header' ? 'header' : null), xg: 0.42, pk: false, late: fin === 'late' };
+    if (fin === 'late') { simTime = Math.max(simTime, 86 * PER_MIN); M.clock = Math.max(M.clock, 86); }
+    v62t.suppress = 0;
+    goal(p, p.side);
+    return { scorer: p.name, kind: (v62t.wcutLast || {}).kind, wcut: v62t.wcut, visible: wcutVisible() };
+  };
+  M.qaHeadClash = function () {
+    var a = null, b = null, i, p;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.off) { continue; }
+      if (!a && p.side === 'home' && !isGK(p)) { a = p; }
+      if (!b && p.side === 'away' && !isGK(p)) { b = p; }
+    }
+    if (!a || !b) { return null; }
+    b.x = a.x + 1.6; b.y = a.y - 1.2;
+    var l0 = a.v62lift ? 1 : 0;
+    v62HeadClash(a, b, 1.15);
+    return { a: a.name, b: b.name, lift: !!a.v62lift, was: l0, count: v62t.head, shake: Math.round(shake.t * 100) / 100 };
+  };
+
   DS.Match = M;
 
 })(window);
