@@ -894,6 +894,19 @@
   }
   var v54t = blankV54();
 
+  /* ═════════════ v58 — 골키퍼 전용 6대 능력치 계측 ═════════════
+     GK 6종이 경기 판정에 정말 들어갔는지 세는 표. M.v58() 로 읽는다(하네스 전용). */
+  function blankV58() {
+    return {
+      refN: 0, refMul: 0, posN: 0, posMul: 0,             /* 반사신경·위치선정 → xG 저감 */
+      hanN: 0, hanMul: 0, hanParry: { home: 0, away: 0 },  /* 핸들링 → 쳐내기(세컨드볼) 비율 */
+      aerTry: 0, aerCatch: { home: 0, away: 0 }, aerPunch: { home: 0, away: 0 },  /* 공중볼 */
+      oneN: 0, oneMul: 0, oneWin: { home: 0, away: 0 },    /* 1:1 저지 */
+      kckN: 0, kckMul: 0                                   /* 킥·배급 */
+    };
+  }
+  var v58t = blankV58();
+
   /* v50 — 공이 코드에 의해 일부러 옮겨지는 프레임 표시(킥·세트피스·골 리셋·리바운드 재배치).
      v50Watch 가 '물리만으로 튄 프레임'과 구분하는 데 쓴다. */
   var v50Why = '';
@@ -2277,6 +2290,7 @@
     /* v53 — 자리 적성 티어 분포(계측·검증용) */
     v53t = blankV53();
     v54t = blankV54();
+    v58t = blankV58();
     (function () {
       var i3, q3, ap3;
       for (i3 = 0; i3 < players.length; i3++) {
@@ -4976,8 +4990,10 @@
     if (p.aptPen) { err *= p.aptPen.err; }
     /* v54 — Lv.3 마일스톤(이미 롤 보유): 패스 집중력(실수 감소) */
     if (p.player && p.player.role3) { err *= 0.96; }
-    /* v54 — 8대 스탯: 패스·시야(×0.88~1.12) */
-    err *= 2 - DS.subK(p.player, 'pas', 0.24);
+    /* v54 — 세부 스탯: 패스·시야(×0.88~1.12) — v58 골키퍼는 킥·배급(kck)을 쓴다(골킥·롱패스 정확도) */
+    var passKey = (p.player && p.player.pos === 'GK') ? 'kck' : 'pas';
+    err *= 2 - DS.subK(p.player, passKey, 0.24);
+    if (passKey === 'kck') { v58t.kckN += 1; v58t.kckMul += 2 - DS.subK(p.player, 'kck', 0.24); }
     if (type === 'through') {
       /* v54 — 미드필더 레전드 필살기: 🎯 마에스트로 킬패스 (라인을 가르는 정확한 원샷) */
       var msk = legendReady(p);
@@ -5864,6 +5880,22 @@
       xg *= 1.03;
       if (p.side === 'home') { v49OneOnOne(p); }
     }
+    /* v58 — GK 6대 능력치: 반사신경(근거리·박스 안 순간 선방) · 위치선정(중거리·각도 좁히기).
+       수비팀 키퍼의 세부 능력치가 높을수록 같은 슛의 xG 가 낮아진다(최대 ±10% 수준). */
+    if (gkE && gkE.player) {
+      var gkRefK = DS.subK(gkE.player, 'ref', 0.26), gkPosK = DS.subK(gkE.player, 'pos', 0.26);
+      var refW = dist < V54.spotD ? 1 : (dist < V54.boxD ? 0.55 : 0);
+      if (refW > 0) {
+        var refMul = 1 - (gkRefK - 1) * 0.85 * refW;
+        xg *= refMul;
+        v58t.refN += 1; v58t.refMul += refMul;
+      }
+      if (dist >= V54.boxD) {
+        var posMul = 1 - (gkPosK - 1) * 1.0;
+        xg *= posMul;
+        v58t.posN += 1; v58t.posMul += posMul;
+      }
+    }
     xg *= finishBase(p.side);
     /* v48 — 거리별 마무리 보정. v43의 V39_XG 1.90은 슈팅이 22~30m에 몰려 있던 시절의 값이라,
        슈팅이 박스 안·15m 앞으로 내려오면 같은 xG로는 골이 폭증한다(실제 시뮬 2.67골).
@@ -6122,6 +6154,43 @@
     dead(0.4);
   }
 
+  /* ═════════════ v58 — 골키퍼 6대 능력치 ②: 공중볼(aer)·핸들링(han) ═════════════
+     코너킥·크로스가 박스로 날아오면 키퍼가 나와 두 손으로 잡거나(캐칭) 주먹으로 쳐낸다(펀칭).
+     · 공중볼(aer)이 높을수록 나올 확률이 올라간다(최대 34%).
+     · 잡을지 쳐낼지는 핸들링(han)이 가른다 — 캐칭은 세컨드볼을 만들지 않고, 펀칭은 세컨볼 싸움이 된다.
+     · true 를 돌려주면 이 경합은 키퍼가 정리했으니 호출부는 즉시 빠져나간다. */
+  function v58GkClaim(side, defSide, corner) {
+    var gkA = goalkeeper(defSide);
+    if (!gkA || gkA.off || !gkA.player || v49t.reb) { return false; }
+    var aerK = DS.subK(gkA.player, 'aer', 0.30);
+    var hanA = DS.subK(gkA.player, 'han', 0.26);
+    var boxNear = Math.abs(ball.y - attackGoalY(side)) < 15;
+    var base = corner ? 0.18 : (boxNear ? 0.15 : 0.07);
+    var claimP = clamp(base * (1 + (aerK - 1) * 2.6), 0.02, 0.34);
+    v58t.aerTry += 1;
+    if (!chance(claimP)) { return false; }
+    stats.saves += 1;
+    addRating(gkA, 0.3);
+    setPose(gkA, 'jump', 0.5);
+    fxRing(gkA, '#9fe8ff', 1.0);
+    if (chance(clamp(0.55 + (hanA - 1) * 1.8, 0.25, 0.88))) {
+      v58t.aerCatch[defSide] += 1;
+      giveBall(gkA);
+      bubbleUnique(gkA, '🧤 잡아냈다!', '#9fe8ff', 1.5);
+      tacCall('🧤 골키퍼 잡기!', '#9fe8ff');
+      say('🧤 ' + U.josa(short(gkA.name), '이/가') + ' 높이 오는 공을 두 손으로 잡아냅니다 — 세컨볼 없이 정리!', 'save');
+      crowdUp(0.22);
+      return true;
+    }
+    v58t.aerPunch[defSide] += 1;
+    v49LiveRebound(side, defSide, clamp(ball.x, 30, 70), clamp(ball.y - goalDir(defSide) * 4, 8, WORLD_H - 8), 'punch');
+    bubbleUnique(gkA, '🧤 펀칭!', '#9fe8ff', 1.5);
+    tacCall('🧤 펀칭!', '#9fe8ff');
+    say('🧤 ' + U.josa(short(gkA.name), '이/가') + ' 공을 주먹으로 쳐냅니다! 박스 밖으로 흐른 공 — 세컨볼 싸움입니다.', 'save');
+    crowdUp(0.28);
+    return true;
+  }
+
   function resolveContest() {
     var ct = ball.contest;
     ball.contest = null;
@@ -6135,6 +6204,8 @@
     /* 경합 지점은 항상 피치 안쪽 — v18 아웃오브플레이 불변식 유지 */
     ball.x = clamp(ball.x, 6, WORLD_W - 6);
     ball.y = clamp(ball.y, 4, WORLD_H - 4);
+    /* v58 — 코너킥·프리킥 크로스도 키퍼가 먼저 나와 잡거나 쳐낼 수 있다(공중볼·핸들링) */
+    if (v58GkClaim(side, defSide, ct.type === 'corner')) { return; }
     var atkBest = null, aV = -1e9, defBest = null, dV = -1e9, i, q;
     /* v49 ④ — 공격 가담한 골키퍼도 헤더 경합에 뛰어든다 */
     var gkUpAtt = (v49t.gkUp && v49t.gkUp.side === side && v49t.gkUp.gk && !v49t.gkUp.gk.off) ? v49t.gkUp.gk : null;
@@ -6305,6 +6376,8 @@
     var gy = attackGoalY(side);
     ball.x = clamp(ball.x, 6, WORLD_W - 6);
     ball.y = clamp(ball.y, 4, WORLD_H - 4);
+    /* v58 — 공중볼(aer): 코너·크로스에 키퍼가 나와 잡거나 쳐낸다 */
+    if (v58GkClaim(side, defSide, false)) { return; }
     var atkBest = null, aV = -1e9, defBest = null, dV = -1e9, i, q, av, dv, near;
     for (i = 0; i < players.length; i++) {
       q = players[i];
@@ -6458,7 +6531,13 @@
     var ox = (s.ox != null) ? s.ox : 50, oy = (s.oy != null) ? s.oy : s.gy;
     var d = Math.hypot(ox - 50, oy - s.gy);
     if (d > 24) { return false; }              /* 근거리·박스 앞 슛만 쳐낸다 */
-    return chance(V49.parry);
+    /* v58 — 핸들링: 두 손으로 잡아낼 수 있는 공은 쳐내지 않는다(세컨드볼 발생이 줄어든다).
+       핸들링이 낮은 키퍼는 위험한 자리에서도 공을 튕겨낸다. */
+    var hanK = (gk.player && DS.subK) ? DS.subK(gk.player, 'han', 0.26) : 1;
+    var pParry = clamp(V49.parry * (1 - (hanK - 1) * 2.2), 0.05, 0.46);
+    v58t.hanN += 1; v58t.hanMul += pParry / (V49.parry || 1);
+    if (chance(pParry)) { v58t.hanParry[defSide] += 1; return true; }
+    return false;
   }
 
   function v49LiveRebound(atkSide, gkSide, x, y, tag) {
@@ -6627,6 +6706,8 @@
     var defSide = gk.side;
     v49t.sweepDuel += 1;
     var gkP = clamp(0.30 + ((gk.player.stats.spd || 45) / 100) * 0.22 + ((gk.player.t || 5) / 10) * 0.12, 0.24, 0.64);
+    gkP = clamp(gkP + (DS.subK(gk.player, 'one', 0.30) - 1) * 0.55, 0.16, 0.74);
+    v58t.oneN += 1; v58t.oneMul += gkP;
     var atkP = clamp(dribbleSkill(car) * 0.95, 0.15, 0.75);
     setPose(gk, 'tackle', 0.4);
     fxSparks(gk.x, gk.y, 7, '#9fe8ff', 8);
@@ -6634,6 +6715,7 @@
     if (chance(gkP / (gkP + atkP))) {
       /* 키퍼 승리 — 과감한 전진 클리어 */
       v49t.sweepClear[defSide] += 1;
+      v58t.oneWin[defSide] += 1;
       var dirD = goalDir(defSide);
       ball.x = car.x; ball.y = car.y;
       kickBall(gk, clamp(50 + range(-26, 26), 8, 92), clamp(car.y + dirD * range(28, 44), 6, WORLD_H - 6), 60, 'pass', null, 1);
@@ -11991,6 +12073,27 @@
   M.aptPen = function (player, slot) { return DS.aptPenalty(player, slot); };
 
   /* v54 계측 — 박스 안 슈팅 비중 · 컷백 · 롤 특이점 · 레전드 필살기 */
+  /* v58 — 골키퍼 6대 능력치 계측: 실제 경기 판정에 얼마나·어떻게 들어갔는지 */
+  M.v58 = function () {
+    var t = v58t;
+    return {
+      ref: { n: t.refN, avgMul: t.refN ? Math.round(t.refMul / t.refN * 1000) / 1000 : 1 },
+      pos: { n: t.posN, avgMul: t.posN ? Math.round(t.posMul / t.posN * 1000) / 1000 : 1 },
+      han: { n: t.hanN, avgMul: t.hanN ? Math.round(t.hanMul / t.hanN * 1000) / 1000 : 1, parry: { home: t.hanParry.home, away: t.hanParry.away } },
+      aer: { tryN: t.aerTry, catch: { home: t.aerCatch.home, away: t.aerCatch.away }, punch: { home: t.aerPunch.home, away: t.aerPunch.away } },
+      one: { n: t.oneN, avgMul: t.oneN ? Math.round(t.oneMul / t.oneN * 1000) / 1000 : 1, win: { home: t.oneWin.home, away: t.oneWin.away } },
+      kck: { n: t.kckN, avgMul: t.kckN ? Math.round(t.kckMul / t.kckN * 1000) / 1000 : 1 },
+      gkSubs: (function () {
+        var o = { home: null, away: null }, i, q;
+        for (i = 0; i < players.length; i++) {
+          q = players[i];
+          if (isGK(q) && q.player) { o[q.side] = DS.subStats(q.player); }
+        }
+        return o;
+      })()
+    };
+  };
+
   M.v54 = function () {
     var t = v54t, out = {
       shot: { home: t.shot.home, away: t.shot.away },

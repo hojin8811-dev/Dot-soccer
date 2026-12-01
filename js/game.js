@@ -3523,11 +3523,32 @@
       ' · 패스 오차 ×' + ap.err.toFixed(2) + ' · 슈팅 정확 ' + Math.round(ap.acc * 100) + '%p</div>';
   }
 
+  /* ═════════════ v58 — 골키퍼 전담 배지 (적성도 미니맵 대신) ═════════════
+     호진님 확정: 골키퍼는 "따로 빼서" 관리한다. 필드 포지션 적성도는 의미가 없으므로
+     GK 상세창에서는 미니맵 대신 ‘골키퍼 전담 · 필드 포지션 변경 불가’ 배지와
+     6대 능력치 설명을 보여 준다. */
+  function gkPosHTML(p) {
+    var g = DS.GK_SUBSTATS || [], chips = '', i;
+    for (i = 0; i < g.length; i++) {
+      chips += '<span class="gk-chip" title="' + g[i].desc + '" style="--gc:' + g[i].color + '">' +
+        '<b>' + g[i].short + '</b>' + g[i].name + '</span>';
+    }
+    return '<div class="gk-role">' +
+      '<span class="gk-ico">🧤</span>' +
+      '<span class="gk-tx"><b>골키퍼 전담 · 필드 포지션 변경 불가</b>' +
+      '<em>골문 앞에서만 뛰는 전담 자리입니다 — GK 전용 6대 능력치로 선방·공중볼·배급·1:1을 계산합니다.</em>' +
+      '<span class="gk-chips">' + chips + '</span></span>' +
+      '<span class="gk-badge">GK ONLY</span></div>';
+  }
+
   function aptMap(p) {
     var html = '', slots = DS.APT_MAP_SLOTS || DS.APT_LIST, slot, code, v, lay, hi, x, y;
     for (var i = 0; i < slots.length; i++) {
       slot = slots[i];
       code = slot.code || slot;
+      /* v58 — 일반 필드 선수의 적성도에는 GK 칸을 그리지 않는다(필드 선수에게 GK 능력이 없다).
+         GK 선수는 이 미니맵 대신 GK 전담 배지(gkPosHTML)를 본다. */
+      if (code === 'GK' && !(DS.isGK && DS.isGK(p))) { continue; }
       v = p.apt[code] || 1;
       lay = DS.APT_LAYOUT[code];
       if (!lay) { continue; }
@@ -3544,10 +3565,19 @@
 
   /* ═════════════════  v51 — 1군 포지션 변경 (5,000원) ═════════════════
      1군 선수 상세 모달에서만 보인다(이적시장 비교·유소년 제외).
-     · 비용 5,000원 1회 차감 · GK 를 포함한 전 포지션 제한 없음
+     · 비용 5,000원 1회 차감 · **v58부터 GK는 제외 — 필드 포지션끼리만 변경**(호진님 확정)
      · 새 포지션 적성 9 / 기존 포지션 적성은 7 이상 유지
      · 새 포지션에 맞춰 롤 · 플레이 타입 · 세부 능력치 재계산 */
   function posChangeCost() { return DS.POS_CHANGE_COST || 5000; }
+  /* v58 — 골키퍼 전용 자리: 필드 선수에게는 이 자리를 보여 주지 않는다 */
+  var POS_CHANGE_LOCK = '골키퍼는 포지션을 변경할 수 없습니다';
+  function fieldPosList() {
+    var out = [], i;
+    for (i = 0; i < DS.POS_ORDER.length; i++) {
+      if (DS.POS_ORDER[i] !== 'GK') { out.push(DS.POS_ORDER[i]); }
+    }
+    return out;
+  }
   /* 바꾼 뒤 OVR 미리보기 — rawRating 은 POS 가중치만 쓰므로 얕은 복사로 계산한다 */
   function posPreviewOvr(p, newPos) {
     var q = {}, k;
@@ -3557,16 +3587,22 @@
   }
   function posState(p, sel) {
     var cost = posChangeCost();
-    return { cost: cost, same: sel === p.pos, poor: S.money < cost, can: sel !== p.pos && S.money >= cost };
+    var lock = (DS.isGK && DS.isGK(p)) || sel === 'GK';
+    return { cost: cost, same: sel === p.pos, poor: S.money < cost, lock: lock,
+             can: !lock && sel !== p.pos && S.money >= cost };
   }
   function posBtnLabel(p, sel) {
     var st = posState(p, sel);
+    if (st.lock) { return POS_CHANGE_LOCK; }
     if (st.same) { return '지금 포지션 · ' + p.pos; }
     if (st.poor) { return '금화 부족 · ' + fmt(st.cost) + '원 필요'; }
     return fmt(st.cost) + '원으로 ' + sel + ' 변경';
   }
   function posNoteHTML(p, sel) {
     var st = posState(p, sel), oldName = DS.POS[p.pos] ? DS.POS[p.pos].name : p.pos;
+    if (st.lock) {
+      return '<b>' + POS_CHANGE_LOCK + '</b> — 골키퍼는 골문 앞에서만 뜨는 전담 자리입니다. 필드 포지션끼리만 변경할 수 있습니다.';
+    }
     if (st.same) {
       return '<b>' + p.pos + ' ' + oldName + '</b> 지금 포지션입니다. 바꿀 포지션을 고르면 예상 OVR과 함께 확인 버튼이 열립니다.';
     }
@@ -3581,10 +3617,17 @@
       ' · 포지션 가중치 차이로 OVR·세부 능력치가 소폭 바뀔 수 있습니다.';
   }
   function posChangeHTML(p) {
+    /* v58 — GK는 포지션 변경 불가: 칩 대신 잠금 안내(필드끼리만 변경) */
+    if (DS.isGK && DS.isGK(p)) {
+      return '<div class="band">POSITION<span>🔄 포지션 변경 · 골키퍼 전담</span></div>' +
+        '<div class="pc-box locked"><div class="pc-lock">🧤 <b>' + POS_CHANGE_LOCK + '</b>' +
+        '<span>필드 포지션끼리만 바꿀 수 있습니다 — GK는 골키퍼 전용 6대 능력치(반사신경·핸들링·공중볼·위치선정·킥·배급·1:1 저지)로만 뜁니다.</span></div></div>';
+    }
     var sel = (posPick && posPick.id === p.id) ? posPick.pos : p.pos;
-    var st = posState(p, sel), chips = '', i, code;
-    for (i = 0; i < DS.POS_ORDER.length; i++) {
-      code = DS.POS_ORDER[i];
+    if (sel === 'GK') { sel = p.pos; }
+    var st = posState(p, sel), chips = '', i, code, list = fieldPosList();
+    for (i = 0; i < list.length; i++) {
+      code = list[i];
       chips += '<button class="pc-chip' + (code === sel ? ' on' : '') + (code === p.pos ? ' cur' : '') + '"' +
         ' data-act="pospick" data-id="' + p.id + '" data-pos="' + code + '"' +
         ' aria-pressed="' + (code === sel ? 'true' : 'false') + '" title="' + DS.POS[code].name + '">' +
@@ -3628,6 +3671,8 @@
   function doPosChange(p, newPos) {
     if (!p || !DS.POS[newPos]) { return; }
     if (S.squad.indexOf(p) < 0) { toast('1군 선수만 포지션을 바꿀 수 있습니다.'); return; }
+    /* v58 — GK는 포지션 변경 불가. 골키퍼를 필드로, 필드를 GK로 옮길 수 없다(필드끼리만). */
+    if ((DS.isGK && DS.isGK(p)) || newPos === 'GK') { toast(POS_CHANGE_LOCK + ' — 필드 포지션끼리만 변경됩니다.'); return; }
     if (newPos === p.pos) { toast('이미 ' + newPos + ' 포지션입니다. 다른 포지션을 고르세요.'); return; }
     var cost = posChangeCost();
     if (S.money < cost) {
@@ -3830,32 +3875,43 @@
         ? '상한에 닿았습니다 — 경기 EXP로는 능력치가 더 오르지 않고, 롤 진화·훈련 콤보 특기만 남습니다'
         : '잠재력까지 ' + g.gap + ' 남았습니다 — 출전·특훈으로 채우세요') + '</div></div>';
   }
-  /* v54 — 8대 세부 스탯 (2열 × 4형) — 844×390 에서 스크롤 없이 읽히도록 압축 */
-  /* v54 — 이적시장 매물 카드용 8대 스탯 한 줄(2줄 감김) */
+  /* v54 — 세부 세부 스탯 (2열) — 844×390 에서 스크롤 없이 읽히도록 압축
+     v58 — 필드 7종 / GK 6종으로 목록이 갈린다(DS.subStatList). */
+  /* v54 — 이적시장 매물 카드용 세부 스탯 한 줄(2줄 감김) */
   function subStatLine(p) {
-    var s = DS.subStats(p), i, list = DS.SUBSTATS || [], out = '';
+    var s = DS.subStats(p), i, list = (DS.subStatList ? DS.subStatList(p) : (DS.SUBSTATS || [])), out = '';
     for (i = 0; i < list.length; i++) {
       out += '<span title="' + list[i].name + '">' + list[i].short + '<b>' + ((s && s[list[i].key]) || 0) + '</b></span>';
     }
-    return '<div class="msub">' + out + '</div>';
+    return '<div class="msub' + (DS.isGK && DS.isGK(p) ? ' gk' : '') + '">' + out + '</div>';
   }
-  function subStatHTML(p) {    var s = DS.subStats(p), i, key, row, cols = [[], []];
-    var list = DS.SUBSTATS || [];
+  /* 옛 세이브의 p.subB 키(gk 등)도 제 이름으로 보여 준다 */
+  function subStatName(key) {
+    var st = DS.subStatOf ? DS.subStatOf(key) : null;
+    return st ? st.name : key;
+  }
+  function subStatHTML(p) {
+    var s = DS.subStats(p), i, key, row, cols = [[], []];
+    var list = (DS.subStatList ? DS.subStatList(p) : (DS.SUBSTATS || []));
+    var half = Math.ceil(list.length / 2), legend = [], lb = '';
     for (i = 0; i < list.length; i++) {
       key = list[i].key;
       var v = s ? (s[key] || 0) : 0;
+      legend.push(list[i].short + ' ' + list[i].name);
       row = '<div class="sub8-row"><span class="sub8-lb" title="' + list[i].name + '">' + list[i].short + '</span>' +
         '<span class="sub8-bar"><i style="width:' + clamp(v, 0, 99) + '%;background:' + list[i].color + '"></i></span>' +
         '<span class="sub8-num">' + v + '</span></div>';
-      cols[i < 4 ? 0 : 1].push(row);
+      cols[i < half ? 0 : 1].push(row);
     }
-    return '<div class="sub8"><div class="sub8-col">' + cols[0].join('') + '</div>' +
+    /* 세부 이름 풀이 — 필드 7종 · GK 6종 모두 한 줄에 넣는다(844×390 에서 넘치지 않게 폰트 8px) */
+    lb = legend.join(' · ');
+    return '<div class="sub8' + (DS.isGK && DS.isGK(p) ? ' gk' : '') + '"><div class="sub8-col">' + cols[0].join('') + '</div>' +
       '<div class="sub8-col">' + cols[1].join('') + '</div></div>' +
-      '<div class="tiny muted" style="margin-top:2px">속 스피드 · 체 체력·몸싸움 · 결 결정력 · 패 패스·시야 · 드 드리블 · 크 크로스 · 수 수비·태클 · GK 선방' +
+      '<div class="tiny muted" style="margin-top:2px">' + lb +
       (function () {
         var b = p.subB || {}, tot = 0, best = null;
         for (var bk in b) { if (b.hasOwnProperty(bk)) { tot += b[bk]; if (!best || b[bk] > b[best]) { best = bk; } } }
-        return tot ? ' · <b>레벨 보너스 +' + tot + '</b> (' + DS.subStatOf(best).name + ' +' + b[best] + ')' : '';
+        return tot ? ' · <b>레벨 보너스 +' + tot + '</b> (' + subStatName(best) + ' +' + b[best] + ')' : '';
       })() + '</div>';
   }
   /* v54 — 레전드 전용 필살기 배지 (선수 상세) */
@@ -4071,11 +4127,11 @@
 
       (opts.cmp || opts.market ? compareCardHTML(p) : '') +
 
-      '<div class="band">STATS<span>세부 능력치 8종</span></div>' +
+      '<div class="band">STATS<span>' + (DS.isGK && DS.isGK(p) ? '골키퍼 전용 6대 능력치' : '세부 능력치 7종') + '</span></div>' +
       stat3HTML(p) +
       subStatHTML(p) +
       legendSkillHTML(p) +
-      aptMap(p) +
+      (DS.isGK && DS.isGK(p) ? gkPosHTML(p) : aptMap(p)) +
       aptSlotNote(p) +
       (inSquad ? posChangeHTML(p) : '') +
 
@@ -4089,7 +4145,7 @@
 
       '<div class="band">ROLE<span>현대 롤 · 라커룸 성향</span></div>' +
       '<div class="tiny muted" style="line-height:1.55">' + (role ? '<b>' + role.name + '</b> — ' + role.desc : '아직 롤이 없습니다. Lv.3이 되면 롤을 선택해 진화할 수 있습니다.') +
-      (role && DS.roleBonusOf(p) ? evoGainHTML(role, true) +
+      (role && DS.roleBonusOf(p) ? evoGainHTML(role, true, p) +
         '<span style="font-size:8px;color:#3c6414">롤 진화 상승치 — 레벨업·시즌 전환에도 유지됩니다</span>' : '') +
       '<br><b style="color:' + L.color + '">' + L.name + '</b> — ' + L.desc + ' <span style="color:#3c6414">(' + DS.lockFxOf(p.lock).label + ')</span></div>' +
 
@@ -4158,11 +4214,20 @@
        ① "롤 진화시 뭐가 플러스 되는지 알고싶어" — 모든 롤 행에 **영구 상승치 칩**과 **진화 비용**을 붙였다.
        ② "움직임 설명도 모르는 사람이 많으니" — 어려운 용어 대신 "경기 중 이 선수가 어디로 뛰고
           무엇을 하는지"를 쉽게 적은 설명(DS.ROLES desc · run)을 붙였다. */
-  function evoGainHTML(r, on) {
+  /* v58 — 롤 상승치 이름은 선수에 따라 달라진다: GK 는 def→위치선정 · pas→킥·배급 · gk→반사신경 */
+  function gainLabelFor(p, key, defLabel) {
+    if (DS.isGK && DS.isGK(p)) {
+      if (key === 'def') { return '위치선정'; }
+      if (key === 'pas') { return '킥·배급'; }
+      if (key === 'gk') { return '반사신경'; }
+    }
+    return defLabel;
+  }
+  function evoGainHTML(r, on, p) {
     var list = DS.roleGainList(r), out = '', i, g;
     for (i = 0; i < list.length; i++) {
       g = list[i];
-      out += '<span class="evo-chip' + (on ? ' on' : '') + '">+' + g.label + ' ' + g.v + '</span>';
+      out += '<span class="evo-chip' + (on ? ' on' : '') + '">+' + gainLabelFor(p, g.k, g.label) + ' ' + g.v + '</span>';
     }
     return out ? '<div class="evo-gain">' + out + '</div>' : '';
   }
@@ -4181,7 +4246,7 @@
         (owned ? ' <span class="evo-tag">지금 롤</span>' : '') + '</div>' +
         '<div class="evo-desc">' + r.desc + '</div>' +
         '<div class="evo-run">🏃 경기 중 — ' + r.run + '</div>' +
-        evoGainHTML(r, owned) +
+        evoGainHTML(r, owned, p) +
         '</div>' +
         '<div class="evo-side">' +
         '<button class="btn sm ' + (owned ? 'ghost' : (can ? 'primary' : 'ghost')) + '" data-act="evolvepick" data-p="' + p.id + '" data-k="' + r.key + '" ' + (can ? '' : 'disabled') + '>' + reason + '</button>' +
@@ -4190,7 +4255,7 @@
     }
     var nowTxt = '';
     if (cur && now) {
-      nowTxt = '<div class="evo-now"><b>지금 적용 중 · ' + cur.name + '</b>' + evoGainHTML(cur, true) +
+      nowTxt = '<div class="evo-now"><b>지금 적용 중 · ' + cur.name + '</b>' + evoGainHTML(cur, true, p) +
         '<span class="tiny muted">레벨업·시즌이 바뀌어도 이 상승치는 그대로 남습니다.</span></div>';
     } else if (cur) {
       nowTxt = '<div class="evo-now"><b>지금 롤 · ' + cur.name + '</b><span class="tiny muted">아직 상승치가 없습니다. 진화하면 아래 상승치가 붙습니다.</span></div>';
@@ -4202,7 +4267,9 @@
       nowTxt +
       html +
       '<div class="evo-note">' +
-      '<div>· 진화하면 <b>스피드·공격·수비</b>와 <b>세부 능력치</b>(결정력·패스·드리블·크로스·몸싸움·GK선방)가 올라가고, <b>레벨업·시즌이 바뀌어도 계속 유지</b>됩니다.</div>' +
+      '<div>· 진화하면 <b>스피드·공격·수비</b>와 <b>세부 능력치</b>' +
+      (DS.isGK && DS.isGK(p) ? '(반사신경·킥·배급·위치선정)' : '(결정력·패스·드리블·크로스·몸싸움)') +
+      '가 올라가고, <b>레벨업·시즌이 바뀌어도 계속 유지</b>됩니다.</div>' +
       '<div>· 다른 롤로 다시 진화하면 상승치는 <b>새 롤의 것으로 바뀝니다</b>(여러 번 진화해도 겹쳐 쌓이지 않습니다).</div>' +
       '<div>· 종합 능력치(OVR)·잠재력은 그대로입니다 — 상승치는 경기력(슛 정확도·태클·패스 등)에 직접 반영됩니다.</div>' +
       '<div>· 금화 ' + fmt(EVO_COST) + '원이 <b>진화할 때마다</b> 차감됩니다. 특훈으로 레벨을 올리면 더 많은 롤이 열립니다(Lv.3 · Lv.4).</div>' +

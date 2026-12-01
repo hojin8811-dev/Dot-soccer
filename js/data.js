@@ -694,7 +694,7 @@
     { key: 'sweeper',   name: '스위퍼 키퍼',      en: 'Sweeper Keeper', pos: ['GK'],                need: 3,
       desc: '골문을 비우고 수비 라인 뒤까지 나와 공을 쓸어내며, 짧은 패스로 공격을 시작합니다.',
       run: '골문 앞에만 있지 않고 수비수 뒤 빈 공간까지 나와 걷어내고, 잡은 공은 짧게 넘겨 공격을 시작합니다.',
-      gain: { def: 4, pas: 8, gk: 6 } }
+      gain: { def: 4, pas: 8, gk: 6 } }   /* v58 — GK 는 이 세 상승치를 위치선정(def)·킥·배급(pas)·반사신경(gk)으로 받는다 */
   ];
   DS.ROLES = ROLES;
   DS.roleOf = function (key) {
@@ -719,7 +719,8 @@
        무한히 쌓는 악용이 불가능하다. */
   var ROLE_GAIN_LABEL = {
     atk: '공격', def: '수비',
-    fin: '결정력', pas: '패스', drb: '드리블', cro: '크로스', phy: '몸싸움', gk: 'GK선방'
+    fin: '결정력', pas: '패스', drb: '드리블', cro: '크로스', phy: '몸싸움',
+    gk: '반사신경'   /* v58 — GK 스탯이 'GK선방' 1종에서 6종으로 나뉘어, 롤 gk 상승치는 반사신경으로 들어간다 */
   };
   DS.ROLE_GAIN_LABEL = ROLE_GAIN_LABEL;
   DS.ROLE_GAIN_ORDER = ['atk', 'def', 'fin', 'pas', 'drb', 'cro', 'phy', 'gk'];
@@ -2299,13 +2300,15 @@
   DS.starsOf = starsOf;
   DS.statSheet = statSheet;
 
-  /* ═════════════ v54 — 8대 세부 스탯 ═════════════
-     기존 기본기 3종(s·t·p)과 3종 요약(스피드·공격·수비) 사이를 채우는 8개 세부 능력치.
+  /* ═════════════ v54 — 8대 세부 스탯 ═════════════ (v58 — 필드 7종 / GK 6종 분리)
+     기존 기본기 3종(s·t·p)과 3종 요약(스피드·공격·수비) 사이를 채우는 세부 능력치.
      · **저장하지 않고 계산한다** — s·t·p·포지션·tough·stamina·set.ck 에서 결정적으로 나오므로
        옛 세이브도 그대로 같은 값이 나오고(마이그레이션 불필요), 성장·훈련·포지션 변경이
        자동으로 반영된다. 화면·경기 엔진이 같은 함수를 읽는다.
      · 값은 20~99. 경기 엔진은 DS.subK()(0.86~1.14)로만 곱해서, 스탯 하나가 밸런스를
-       뒤집지 않게 한다. */
+       뒤집지 않게 한다.
+     · v58 — 호진님 확정: **일반 필드 선수에게 GK 능력은 주지 않는다**(필드 7종),
+       **골키퍼는 GK 전용 6종**(GK_SUBSTATS)으로 따로 계산한다. */
   var SUBSTATS = [
     { key: 'spd', name: '스피드',     short: '속', color: '#4aa8e0', desc: '달리는 속도·뒷공간 침투' },
     { key: 'phy', name: '체력·몸싸움', short: '체', color: '#d08a1e', desc: '공중볼·등지기·후반 체력' },
@@ -2313,13 +2316,32 @@
     { key: 'pas', name: '패스·시야',  short: '패', color: '#3f7fb8', desc: '패스 정확도·스루패스 시야' },
     { key: 'drb', name: '드리블',     short: '드', color: '#8a5cd6', desc: '1:1 탈압박·개인기 돌파' },
     { key: 'cro', name: '크로스',     short: '크', color: '#2f8f62', desc: '측면 크로스·컷백 정확도' },
-    { key: 'def', name: '수비·태클',  short: '수', color: '#5b7a3a', desc: '태클·걷어내기·자리 선정' },
-    { key: 'gk',  name: 'GK 선방',    short: 'GK', color: '#c1911b', desc: '골키퍼 선방·공중볼 처리' }
+    { key: 'def', name: '수비·태클',  short: '수', color: '#5b7a3a', desc: '태클·걷어내기·자리 선정' }
   ];
   DS.SUBSTATS = SUBSTATS;
+  /* v58 — 골키퍼(GK) 전용 6대 세부 능력치.
+     필드 능력치(결정력·드리블·크로스…) 대신 골키퍼가 실제로 하는 일 6가지로 나눈다.
+     경기 엔진(js/match.js)이 이 6종을 그대로 읽어 선방·리바운드·공중볼·배급·1:1 판정에 쓴다. */
+  var GK_SUBSTATS = [
+    { key: 'ref', name: '반사신경', short: '반', color: '#4aa8e0', desc: '근거리·강슛 순간 선방' },
+    { key: 'han', name: '핸들링',   short: '핸', color: '#d08a1e', desc: '튕기지 않고 한 번에 잡기' },
+    { key: 'aer', name: '공중볼',   short: '공', color: '#2f8f62', desc: '코너·크로스 캐칭·펀칭' },
+    { key: 'pos', name: '위치선정', short: '위', color: '#3f7fb8', desc: '각도 좁히기·중거리 방어' },
+    { key: 'kck', name: '킥·배급',  short: '킥', color: '#8a5cd6', desc: '골킥·롱패스 정확도' },
+    { key: 'one', name: '1:1 저지', short: '일', color: '#e2553f', desc: '뒷공간 돌파·1:1 방어' }
+  ];
+  DS.GK_SUBSTATS = GK_SUBSTATS;
+  DS.isGK = function (p) { return !!(p && p.pos === 'GK'); };
+  /* 선수에게 맞는 세부 능력치 목록 — GK 6종 / 필드 7종 */
+  DS.subStatList = function (p) { return DS.isGK(p) ? GK_SUBSTATS : SUBSTATS; };
+  /* 옛 세이브의 p.subB·p.roleBonus 키(gk·pas·def…)를 GK 6종으로 옮기는 표 */
+  var GK_SUBB_MAP = { gk: 'ref', fin: 'ref', pas: 'kck', def: 'pos', phy: 'aer', cro: 'aer', drb: 'one', spd: 'one' };
+  DS.GK_SUBB_MAP = GK_SUBB_MAP;
   DS.subStatOf = function (key) {
     var i;
     for (i = 0; i < SUBSTATS.length; i++) { if (SUBSTATS[i].key === key) { return SUBSTATS[i]; } }
+    for (i = 0; i < GK_SUBSTATS.length; i++) { if (GK_SUBSTATS[i].key === key) { return GK_SUBSTATS[i]; } }
+    if (GK_SUBB_MAP[key]) { return DS.subStatOf(GK_SUBB_MAP[key]); }   /* 옛 GK 보너스 키(gk) 표시용 */
     return SUBSTATS[0];
   };
   function subStats(p) {
@@ -2331,33 +2353,64 @@
     var st = typeof p.stamina === 'number' ? p.stamina : 5;
     var ck = (p.set && typeof p.set.ck === 'number') ? p.set.ck : 5;
     var base = p.stats || statSheet(p);
-    var key = [s, t, pw, pos, tg, st, ck, JSON.stringify(p.subB || 0), JSON.stringify(p.roleBonus || 0)].join('|');
+    var hgt = typeof p.height === 'number' ? p.height : 180;
+    var key = [s, t, pw, pos, tg, st, ck, hgt, JSON.stringify(p.subB || 0), JSON.stringify(p.roleBonus || 0)].join('|');
     if (p._subKey === key && p._sub) { return p._sub; }
-    var o = {
+    var o, bk, sk;
+    if (pos === 'GK') {
+      /* v58 — GK 전용 6종. 필드 스탯(결정력·드리블·크로스…)은 만들지 않는다. */
+      o = {
+        ref: clamp(Math.round(26 + t * 5.4 + s * 2.0 + (tg - 5) * 0.8), 20, 99),
+        han: clamp(Math.round(28 + pw * 4.6 + t * 2.2 + (st - 5) * 0.6), 20, 99),
+        aer: clamp(Math.round(24 + pw * 3.4 + tg * 2.0 + (hgt - 180) * 0.35), 20, 99),
+        pos: clamp(Math.round(24 + t * 4.4 + pw * 2.2 + (tg - 5) * 1.0), 20, 99),
+        kck: clamp(Math.round(22 + pw * 5.0 + t * 1.6 + (ck - 5) * 1.4), 20, 99),
+        one: clamp(Math.round(22 + s * 5.2 + tg * 1.8 + (st - 5) * 0.8), 20, 99)
+      };
+      /* 레벨업·마일스톤 보너스(p.subB)와 롤 진화 상승치(p.roleBonus)를 GK 키로 매핑해 더한다.
+         옛 세이브의 subB.gk(선방)는 반사신경으로, 롤 sweeper 의 pas·def·gk 는
+         킥·배급(kck)·위치선정(pos)·반사신경(ref)으로 옮긴다. */
+      if (p.subB) {
+        for (bk in p.subB) {
+          if (!p.subB.hasOwnProperty(bk) || !p.subB[bk]) { continue; }
+          var mk = GK_SUBB_MAP[bk] || (o[bk] != null ? bk : null);
+          if (mk && typeof o[mk] === 'number') { o[mk] = clamp(o[mk] + p.subB[bk], 1, 99); }
+        }
+      }
+      if (p.roleBonus) {
+        for (sk in p.roleBonus) {
+          if (!p.roleBonus.hasOwnProperty(sk) || !p.roleBonus[sk]) { continue; }
+          var rk = GK_SUBB_MAP[sk] || (o[sk] != null ? sk : null);
+          if (rk && typeof o[rk] === 'number') { o[rk] = clamp(o[rk] + p.roleBonus[sk], 1, 99); }
+        }
+      }
+      p._subKey = key;
+      p._sub = o;
+      return o;
+    }
+    o = {
       spd: clamp(Math.round(30 + s * 6.4 + t * 0.8), 20, 99),
       phy: clamp(Math.round(30 + pw * 4.6 + s * 1.1 + (tg - 5) * 1.4 + (st - 5) * 1.2), 20, 99),
       fin: clamp(Math.round(26 + t * 5.2 + (w.t || 0) * 12 + (w.s || 0) * 4), 20, 99),
       pas: clamp(Math.round(28 + t * 2.6 + pw * 4.4 + (w.t || 0) * 6), 20, 99),
       drb: clamp(Math.round(30 + t * 5.0 + s * 1.9), 20, 99),
       cro: clamp(Math.round(26 + t * 3.0 + s * 2.6 + ck * 1.0), 20, 99),
-      def: clamp(Math.round((base.def || 40) * 0.72 + pw * 2.2 + s * 0.6), 20, 99),
-      gk:  (pos === 'GK')
-        ? clamp(Math.round(30 + pw * 4.2 + t * 2.4 + s * 0.6), 20, 99)
-        : clamp(Math.round(10 + pw * 1.6 + t * 0.7), 8, 40)
+      def: clamp(Math.round((base.def || 40) * 0.72 + pw * 2.2 + s * 0.6), 20, 99)
     };
-    /* v54 — 레벨업·마일스톤으로 쌓인 특화 보너스(p.subB)를 더한다 */
+    /* v54 — 레벨업·마일스톤으로 쌓인 특화 보너스(p.subB)를 더한다.
+       v58 — 필드 선수는 GK 키(gk)를 만들지 않는다(옛 세이브에 남은 gk 보너스는 무시). */
     if (p.subB) {
-      for (var bk in p.subB) {
+      for (bk in p.subB) {
         if (p.subB.hasOwnProperty(bk) && typeof o[bk] === 'number') {
           o[bk] = clamp(o[bk] + p.subB[bk], 1, 99);
         }
       }
     }
-    /* v57 — 롤 진화 상승치 중 세부 스탯(결정력·패스·드리블·크로스·몸싸움·GK선방)을 더한다.
+    /* v57 — 롤 진화 상승치 중 세부 스탯(결정력·패스·드리블·크로스·몸싸움)을 더한다.
        atk·def 는 statSheet 가 이미 반영했으므로 여기서 또 더하지 않는다(이중 가산 방지). */
     if (p.roleBonus) {
       var rg = p.roleBonus;
-      for (var sk in rg) {
+      for (sk in rg) {
         if (rg.hasOwnProperty(sk) && sk !== 'atk' && sk !== 'def' && typeof o[sk] === 'number' && rg[sk]) {
           o[sk] = clamp(o[sk] + rg[sk], 1, 99);
         }
@@ -2562,10 +2615,10 @@
      · p.subB 에 세부 스탯 보너스를 누적한다. 옛 세이브는 ensureLevelBonus 로 한 번에 맞춘다. */
   var KEYSUB_BY_ROLE = {
     poacher: 'fin', target: 'phy', false9: 'pas', inverted: 'fin', b2b: 'phy',
-    regista: 'pas', mezzala: 'drb', bpd: 'pas', ifb: 'def', wingback: 'cro', sweeper: 'gk'
+    regista: 'pas', mezzala: 'drb', bpd: 'pas', ifb: 'def', wingback: 'cro', sweeper: 'ref'
   };
   var KEYSUB_BY_POS = {
-    GK: 'gk', CB: 'def', LB: 'def', RB: 'def', LWB: 'cro', RWB: 'cro',
+    GK: 'ref', CB: 'def', LB: 'def', RB: 'def', LWB: 'cro', RWB: 'cro',
     DM: 'def', CM: 'pas', AM: 'pas', LWF: 'drb', RWF: 'drb', CF: 'fin', ST: 'fin'
   };
   DS.keySubOf = function (p) {
