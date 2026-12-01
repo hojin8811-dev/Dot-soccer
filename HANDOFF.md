@@ -1034,7 +1034,8 @@ var ACADEMY_TOP_BONUS = { money: 2000, exp: 150 };      // 득점왕(우리 유�
 | `oldsave` | 롤만 있는 세이브 보정 · 공격 +5 · 몸싸움 +10 · 재로드 중복 0 | **5/5** |
 | `layout` | 홈·스쿼드·클럽 목록(64px)·상세창 칩·롤 진화 목록 11행 · 390×844 회전 · 90분 완주 · 콘솔 0 | **12/12** |
 | `balance` | 12경기 완주 · 합계 골 **2.33**(1.58:0.75) · 슛팅 **7.3/5.0** · 0:0 1/12 · 상승치 ON/OFF 차이 **0.25골** | **6/6** |
-| `live` | md5 8/8 · v57 타이틀 · 롤 11종·금지어 0 · 라이브 모달 칩·비용·넘침 0 | (배포 후 기록) |
+| `live` | md5 **8/8** 일치 · `?v=57&b=59` · v57 타이틀 · 롤 11종·금지어 0 · 라이브 모달 칩·비용·넘침 0 · JS 에러 0 | **13/13** |
+- **라이브 검증(`?v=57&b=59`, `v57_check live`)** — **md5 8/8 일치**(index·data·pvp·match·bgm·game·style·sw) · 서비스워커 캐시 **`dot-soccer-v57-20261201`** · 라이브 진화 모달 실동작(상승치 칩 `+공격 7 · +결정력 8` · `💰 900` · 가로 넘침 0 · JS 에러 0) · 라이브 스크린샷 `preview/v57-live/v57-live-modal.png`.
 - **스크린샷 `preview/v57/`**: `v57-evolve-modal` · `v57-evolve-modal-active` · `v57-evolve-modal-note` · `v57-evolve-modal-915x412` · `v57-after-evolve` · `v57-persist-season` · `v57-evolve-list` · `v57-player-role` · `v57-home` · `v57-squad` · `v57-club-roles` · `v57-match` · `v57-rotate`
 
 ### ⑦ 관찰 — 폰 실기로 볼 것
