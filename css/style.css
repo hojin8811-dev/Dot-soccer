@@ -3270,3 +3270,6 @@ body.rot { overflow: hidden; }
 /* v54 — 레전드 컷인: 얼굴이 화면 아래로 잘리지 않게 조금 올린다 */
 .lcutin .cutin-art { height: 86%; bottom: 7%; }
 .lcutin .cutin-face b { font-size: 8px; }
+
+/* v54 — 레벨 마일스톤 배지 */
+.chip.mile { background: rgba(63,127,184,.16); color: #2a5f8a; border: 1px solid rgba(63,127,184,.4); font-weight: 900; }

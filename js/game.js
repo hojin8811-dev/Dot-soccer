@@ -3903,6 +3903,8 @@
       '<span class="chip" style="background:' + L.color + '26;color:' + L.color + '">성향 ' + L.name + '</span>' +
       (role ? '<span class="chip lime">' + role.name + '</span>' : '') +
       (function () { var ls = DS.legendSkillOf(p); return ls ? '<span class="chip legend">' + ls.icon + ' ' + ls.name + '</span>' : ''; })() +
+      (p.lv5 ? '<span class="chip mile">Lv.5 특화</span>' : '') +
+      (p.lv8 ? '<span class="chip mile">Lv.8 마스터</span>' : '') +
       (function () {
         var st = DS.ageStage(p.age);
         return '<span class="age-badge" style="color:' + st.color + ';border-color:' + st.color + '66">' + st.name + ' ×' + st.expMult + '</span>' +
