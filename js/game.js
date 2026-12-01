@@ -1027,7 +1027,7 @@
      상단바의 [? 가이드] 한 번으로 어느 탭에서든 열린다. 3개 탭:
        전술·카드 공략 / 스쿼드·체력 관리 / 구단 육성 순서.
      수치는 모두 지금 빌드의 실제 값에서 가져온다 — 카드 지속 8~26초(주로 16~24초),
-     하프타임 추천 기준 체력 62%·후반 예상 55%, 교체 최대 5명, 시설 6종·감독 스킬 4계열. */
+     하프타임 추천 기준 체력 62%·후반 예상 55%, 교체 최대 5명, 감독 스킬 4계열. */
   var guideBookTab = 'tac';
   var GUIDE_BOOK = [
     { k: 'tac', n: '전술·카드 공략' },
@@ -2274,7 +2274,7 @@
         '<div class="vs-team"><canvas data-emblem="' + opp.emblem + '" data-kit="' + opp.kit.shirt + '|' + opp.kit.trim + '" width="34" height="40"></canvas><span class="nm">' + esc(opp.short) + '</span></div>' +
         '</div>' +
         '<div class="tiny muted" style="margin-bottom:6px">' + it.desc + ' · 승리 시 기본 ' + fmt(it.reward) +
-        ' <span style="opacity:.8">(득점·스폰서·시설 보너스 별도' + (S.smatchStreak >= 3 ? ' · 연승 3연속 +25% 적용' : '') + ')</span></div>' +
+        ' <span style="opacity:.8">(득점·스폰서 보너스 별도' + (S.smatchStreak >= 3 ? ' · 연승 3연속 +25% 적용' : '') + ')</span></div>' +
         /* v21b ① — 1판 소모량(1장)과 보유량을 분리해 표기 (3장 보유 = 3판 아님) */
         '<button class="btn ' + (i === 2 ? 'red' : '') + ' wide" data-act="smatch" data-k="' + it.key + '" ' + (S.smatchTickets <= 0 ? 'disabled' : '') + ' title="이용권 1장을 쓰고 1판을 치릅니다">' +
         'S매치 시작 · 1장 (보유 ' + S.smatchTickets + ')</button>' +
