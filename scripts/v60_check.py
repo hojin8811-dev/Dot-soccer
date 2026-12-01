@@ -850,6 +850,23 @@ def run_live(pg):
     ok('live · 3축 로드(압박/루트/대형)', t['axes'] == 'press/wing/high', t['axes'])
     ok('live · 클럽 월드컵 8팀 · 특수 룰 3종', t['cwc'] == 8 and t['rules'] == 3, [t['cwc'], t['rules']])
     ok('live · 3년 계약 로드', bool(t['ct']) and t['ct']['end'] >= t['ct']['start'], t['ct'])
+    fm = get(pg, """(() => ({ total: Object.keys(DS.FORMATIONS).length,
+        variants: Object.keys(DS.FORMATIONS).filter(k => DS.FORMATIONS[k].variant).length,
+        m442d: DS.formationLineup('4-4-2D'), m442w: DS.formationLineup('4-4-2W'),
+        mgrVar: DS.MANAGERS.filter(m => DS.FORMATIONS[m.formation].variant).length,
+        fams: Object.keys(DS.FORMATIONS).reduce((a, k) => { a[DS.familyOf(k)] = 1; return a; }, {}) }))()""")
+    ok('live · 포메이션 42종(가족 14) · 변형 28종', fm['total'] == 42 and fm['variants'] == 28 and len(fm['fams']) == 14, fm['total'])
+    ok('live · 4-4-2D/W 11명 구성 라이브 일치',
+       fm['m442d'] == 'ST2 · CM2 · DM2 · CB2 · LB · RB' and fm['m442w'] == 'ST2 · AM2 · DM2 · CB2 · LWB · RWB',
+       [fm['m442d'], fm['m442w']])
+    ok('live · 감독 50명 전원 변형 포메이션 배치', fm['mgrVar'] == 50, fm['mgrVar'])
+    pg.evaluate("() => { const S = DS.game.state(); S.formation = '4-4-2W'; DS.game.save(); DS.game.setTab('squad'); DS.game.renderAll(); }")
+    time.sleep(0.6)
+    ui = get(pg, """(() => { const box = document.getElementById('screen-squad');
+        return { fam: box.querySelectorAll('.fchip.fam').length, vars: box.querySelectorAll('.fchip.var').length,
+                 line: (box.querySelector('.fln') || {}).textContent || '' }; })()""")
+    ok('live · 마이팀 가족 칩 8 · 변형 칩 3 · 구성 줄', ui['fam'] == 8 and ui['vars'] == 3 and 'LWB' in ui['line'], ui)
+    shot(pg, f'{TAG}-form')
     pg.evaluate("() => DS.game.managerRoom()")
     time.sleep(0.5)
     mm = get(pg, """(() => { const mo = document.getElementById('modal');
