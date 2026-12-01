@@ -1,11 +1,11 @@
-/*! 꼬마일레븐 FC v56 — 경기 중 관중 함성 노이즈 제거 · BGM 강화(경기·로비) 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v56-20261201';
+/*! 꼬마일레븐 FC v57 — 롤 진화 상승 스탯·비용 표기 · 쉬운 움직임 설명 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v57-20261201';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=56&b=58', './js/data.js?v=56&b=58', './js/pvp.js?v=56&b=58', './js/match.js?v=56&b=58', './js/bgm.js?v=56&b=58', './js/game.js?v=56&b=58',
+        './css/style.css?v=57&b=59', './js/data.js?v=57&b=59', './js/pvp.js?v=57&b=59', './js/match.js?v=57&b=59', './js/bgm.js?v=57&b=59', './js/game.js?v=57&b=59',
         './assets/hero-banner.jpg'
       ]).catch(function () {});
     }).then(function () { return self.skipWaiting(); })

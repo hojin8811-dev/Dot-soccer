@@ -3643,6 +3643,9 @@
     p.apt[newPos] = 9;
     p.role = DS.roleForPos(p, newPos);
     p.playType = DS.playTypeFor(p);
+    /* v57 — 롤이 바뀌면 진화 상승치도 새 롤 것으로 교체한다(예전 롤 상승치가 남지 않게) */
+    if (p.role && DS.roleBonusOf(p)) { DS.applyRole(p, p.role); }
+    else if (!p.role) { p.roleBonus = null; p._sub = null; p._subKey = null; }
     p.stats = DS.statSheet(p);
     /* 성장 이력에 남긴다 — 최근 3건만 */
     p.posLog = (p.posLog || []).slice(0, 2);
@@ -4086,6 +4089,8 @@
 
       '<div class="band">ROLE<span>현대 롤 · 라커룸 성향</span></div>' +
       '<div class="tiny muted" style="line-height:1.55">' + (role ? '<b>' + role.name + '</b> — ' + role.desc : '아직 롤이 없습니다. Lv.3이 되면 롤을 선택해 진화할 수 있습니다.') +
+      (role && DS.roleBonusOf(p) ? evoGainHTML(role, true) +
+        '<span style="font-size:8px;color:#3c6414">롤 진화 상승치 — 레벨업·시즌 전환에도 유지됩니다</span>' : '') +
       '<br><b style="color:' + L.color + '">' + L.name + '</b> — ' + L.desc + ' <span style="color:#3c6414">(' + DS.lockFxOf(p.lock).label + ')</span></div>' +
 
       '<div class="band">PLAYER STORY<span>' + esc(p.nickname) + '</span></div>' +
@@ -4148,25 +4153,60 @@
     return need;
   }
 
+  /* v57 — 롤 진화 모달.
+     유저 요청 두 가지를 같이 해결했다:
+       ① "롤 진화시 뭐가 플러스 되는지 알고싶어" — 모든 롤 행에 **영구 상승치 칩**과 **진화 비용**을 붙였다.
+       ② "움직임 설명도 모르는 사람이 많으니" — 어려운 용어 대신 "경기 중 이 선수가 어디로 뛰고
+          무엇을 하는지"를 쉽게 적은 설명(DS.ROLES desc · run)을 붙였다. */
+  function evoGainHTML(r, on) {
+    var list = DS.roleGainList(r), out = '', i, g;
+    for (i = 0; i < list.length; i++) {
+      g = list[i];
+      out += '<span class="evo-chip' + (on ? ' on' : '') + '">+' + g.label + ' ' + g.v + '</span>';
+    }
+    return out ? '<div class="evo-gain">' + out + '</div>' : '';
+  }
+
   function evolveModal(p) {
-    var list = DS.rolesFor(p.pos), html = '', i, r, owned, can, reason;
+    var list = DS.rolesFor(p.pos), html = '', i, r, owned, can, reason, now = DS.roleBonusOf(p);
+    var cur = DS.roleOf(p.role);
     for (i = 0; i < list.length; i++) {
       r = list[i];
       owned = p.role === r.key;
       can = (p.level || 0) >= r.need && S.money >= EVO_COST && !owned;
-      reason = owned ? '적용 중' : ((p.level || 0) < r.need ? 'Lv.' + r.need + ' 필요' : (S.money < EVO_COST ? '금화 부족' : '진화 가능'));
-      html += '<div class="role-row">' +
-        '<div style="flex:1 1 auto;min-width:0"><div class="nm">' + r.name + ' <span class="tiny muted">' + r.en + '</span></div>' +
-        '<div class="ds">' + r.desc + '</div></div>' +
+      reason = owned ? '적용 중' : ((p.level || 0) < r.need ? 'Lv.' + r.need + ' 필요' : (S.money < EVO_COST ? '금화 부족' : '진화하기'));
+      html += '<div class="evo-row' + (owned ? ' on' : '') + '">' +
+        '<div class="evo-main">' +
+        '<div class="evo-nm">' + r.name + ' <span class="tiny muted">' + r.en + '</span>' +
+        (owned ? ' <span class="evo-tag">지금 롤</span>' : '') + '</div>' +
+        '<div class="evo-desc">' + r.desc + '</div>' +
+        '<div class="evo-run">🏃 경기 중 — ' + r.run + '</div>' +
+        evoGainHTML(r, owned) +
+        '</div>' +
+        '<div class="evo-side">' +
         '<button class="btn sm ' + (owned ? 'ghost' : (can ? 'primary' : 'ghost')) + '" data-act="evolvepick" data-p="' + p.id + '" data-k="' + r.key + '" ' + (can ? '' : 'disabled') + '>' + reason + '</button>' +
-        '</div>';
+        '<span class="evo-cost">💰 ' + fmt(EVO_COST) + '</span>' +
+        '</div></div>';
+    }
+    var nowTxt = '';
+    if (cur && now) {
+      nowTxt = '<div class="evo-now"><b>지금 적용 중 · ' + cur.name + '</b>' + evoGainHTML(cur, true) +
+        '<span class="tiny muted">레벨업·시즌이 바뀌어도 이 상승치는 그대로 남습니다.</span></div>';
+    } else if (cur) {
+      nowTxt = '<div class="evo-now"><b>지금 롤 · ' + cur.name + '</b><span class="tiny muted">아직 상승치가 없습니다. 진화하면 아래 상승치가 붙습니다.</span></div>';
     }
     setSheet('롤 진화 · ' + esc(p.name),
       '<div class="row" style="margin-bottom:8px;gap:8px"><span style="width:54px;height:54px;border-radius:50%;overflow:hidden;background:#e6e1d1;flex:0 0 auto"><img src="' + DS.Art.headSrc(p) + '" style="width:100%;height:100%;object-fit:cover"></span>' +
       '<div><div class="b" style="font-size:13px">' + esc(p.name) + ' · ' + p.pos + '</div>' +
-      '<div class="tiny muted">Lv.' + (p.level || 0) + ' · 보유 ' + fmt(S.money) + '</div></div></div>' +
+      '<div class="tiny muted">Lv.' + (p.level || 0) + ' · 보유 ' + fmt(S.money) + ' · 진화 1회 ' + fmt(EVO_COST) + '</div></div></div>' +
+      nowTxt +
       html +
-      '<div class="empty-note" style="margin-top:8px">롤 진화는 능력치를 영구히 올립니다. 특훈으로 레벨을 올려 더 많은 롤을 열어 보세요.</div>');
+      '<div class="evo-note">' +
+      '<div>· 진화하면 <b>스피드·공격·수비</b>와 <b>세부 능력치</b>(결정력·패스·드리블·크로스·몸싸움·GK선방)가 올라가고, <b>레벨업·시즌이 바뀌어도 계속 유지</b>됩니다.</div>' +
+      '<div>· 다른 롤로 다시 진화하면 상승치는 <b>새 롤의 것으로 바뀝니다</b>(여러 번 진화해도 겹쳐 쌓이지 않습니다).</div>' +
+      '<div>· 종합 능력치(OVR)·잠재력은 그대로입니다 — 상승치는 경기력(슛 정확도·태클·패스 등)에 직접 반영됩니다.</div>' +
+      '<div>· 금화 ' + fmt(EVO_COST) + '원이 <b>진화할 때마다</b> 차감됩니다. 특훈으로 레벨을 올리면 더 많은 롤이 열립니다(Lv.3 · Lv.4).</div>' +
+      '</div>');
   }
 
   function roleModal() {
@@ -5069,7 +5109,9 @@
         p.t = clamp(Math.round(p.t * k), 1, 10);
         p.p = clamp(Math.round(p.p * k), 1, 10);
         p.stats = DS.statSheet(p);
-        /* v54 — 상대 AI도 현대 롤을 갖고 나온다(포처·타겟맨·폴스나인 등 11종의 움직임이 경기에 보임) */
+        /* v54 — 상대 AI도 현대 롤을 갖고 나온다(포처·타겟맨·폴스나인 등 11종의 움직임이 경기에 보임)
+           v57 — 단, AI 롤에는 진화 상승치(p.roleBonus)를 주지 않는다. 롤 상승치는 유저가 금화를 내고
+           진화해 키우는 보상이므로 상대는 기본 능력치로 둔다(유저 구단만 상승치를 갖는다). */
         p.role = DS.pickRoleFor(p);
         out.push(p);
       }
@@ -6783,6 +6825,8 @@
     while (p.pass.length < 2) { p.pass.push(null); }
     /* v54 — 레벨업 보상(특화 세부 스탯·마일스톤)을 옛 세이브에 한 번만 돌려준다 */
     if (DS.ensureLevelBonus) { DS.ensureLevelBonus(p); }
+    /* v57 — 롤이 있는데 진화 상승치(p.roleBonus)가 없는 세이브는 지금 롤 기준으로 한 번 채운다 */
+    if (DS.ensureRoleBonus) { DS.ensureRoleBonus(p); }
     return p;
   }
 
@@ -8821,19 +8865,15 @@
     if ((p.level || 0) < r.need) { toast('Lv.' + r.need + ' 이상이어야 합니다.'); return; }
     if (S.money < EVO_COST) { toast('금화가 부족합니다.'); return; }
     S.money -= EVO_COST;
-    p.role = key;
-    var g = r.gain;
-    if (g.s) { DS.growAttr(p, 's', g.s); }
-    if (g.t) { DS.growAttr(p, 't', g.t); }
-    if (g.p) { DS.growAttr(p, 'p', g.p); }
-    p.stats = DS.statSheet(p);
-    if (g.atk) { p.stats.atk = clamp(p.stats.atk + g.atk, 10, 99); }
-    if (g.def) { p.stats.def = clamp(p.stats.def + g.def, 10, 99); }
-    if (g.pass) { p.stats.spd = clamp(p.stats.spd + 1, 10, 99); }
+    /* v57 — 상승치는 p.roleBonus 에 담는다(교체 방식). 예전처럼 p.stats.atk/def 를 직접 더하면
+       다음 DS.statSheet(레벨업·특훈·포지션 변경)에서 덮어써져 사라졌다. */
+    var was = DS.roleBonusOf(p), now = DS.applyRole(p, key);
     save();
     closeModal();
     renderAll();
-    toast(p.name + ' → ' + r.name + ' 진화 완료');
+    var gainTxt = DS.roleGainList(r).map(function (g) { return '+' + g.label + ' ' + g.v; }).join(' · ');
+    toast(p.name + ' → ' + r.name + ' 진화 완료' + (gainTxt ? ' · ' + gainTxt : '') + ' (상승치는 계속 유지됩니다)');
+    return { was: was, now: now };
   }
 
   function doScoutNormal() {

@@ -641,18 +641,60 @@
   };
 
   /* ─────────────────────────  현대 롤  ───────────────────────── */
+  /* v57 — 초보자용 롤 설명.
+     유저 요청: "움직임 설명도 모르는 사람이 많으니". '하프스페이스·수적 우위·빌드업·레지스타'
+     같은 축구 용어 대신 **경기 중 그 선수가 어디로 뛰고 무엇을 하는지**를 그대로 적는다.
+       desc — 한두 문장 요약(클럽 롤 목록·진화 모달 공용)
+       run  — 진화 모달의 '경기 중 움직임' 한 줄(더 구체적인 장면)
+       gain — 진화로 영구히 오르는 능력치(스피드/공격/수비 3종 + 8대 세부 스탯).
+              v57부터 **기본기(s·t·p)와 OVR·잠재력은 건드리지 않는다**(v54 설계 그대로 —
+              잠재 상한·성장 곡선·전력 밸런스가 흔들리지 않고, 반복 진화로 OVR을 파밍할 수 없다).
+              p.roleBonus 에 담겨 레벨업·시즌 전환·statSheet 재계산에도 그대로 남는다. */
   var ROLES = [
-    { key: 'poacher',   name: '포처',            en: 'Poacher',        pos: ['ST', 'CF'],          need: 3, desc: '골문 앞에서만 산다. 슈팅·결정력 급상승.', gain: { atk: 7, s: 1 } },
-    { key: 'false9',    name: '폴스 나인',        en: 'False 9',        pos: ['CF', 'ST', 'AM'],    need: 3, desc: '내려와서 중원을 만들고 다시 침투한다.', gain: { t: 1, atk: 4, pass: 8 } },
-    { key: 'target',    name: '타겟맨',           en: 'Target Man',     pos: ['ST', 'CF'],          need: 3, desc: '공중볼과 등지는 플레이의 정점.', gain: { p: 1, atk: 5, hold: 8 } },
-    { key: 'inverted',  name: '인버티드 윙어',    en: 'Inverted Winger', pos: ['LWF', 'RWF'],       need: 3, desc: '측면에서 안쪽으로 접어 들어와 슛을 노린다.', gain: { t: 1, atk: 6 } },
-    { key: 'b2b',       name: '박스 투 박스',     en: 'Box to Box',     pos: ['CM', 'DM', 'AM'],    need: 3, desc: '양쪽 박스를 오가는 엔진.', gain: { p: 1, s: 1, atk: 2, def: 3 } },
-    { key: 'regista',   name: '레지스타',         en: 'Regista',        pos: ['DM', 'CM'],          need: 3, desc: '경기의 템포를 혼자서 지휘한다.', gain: { t: 1, pass: 10 } },
-    { key: 'mezzala',   name: '메짤라',           en: 'Mezzala',        pos: ['CM', 'AM'],          need: 4, desc: '하프스페이스로 흘러들어 수적 우위를 만든다.', gain: { t: 1, s: 1, atk: 3 } },
-    { key: 'bpd',       name: '볼플레잉 수비수',  en: 'Ball-Playing CB', pos: ['CB'],               need: 3, desc: '후방에서 빌드업을 시작하는 수비수.', gain: { t: 1, pass: 8, def: 3 } },
-    { key: 'ifb',       name: '인버티드 풀백',    en: 'Inverted Full-back', pos: ['LB', 'RB', 'LWB', 'RWB'], need: 4, desc: '중원으로 접혀 들어와 수적 우위를 만든다.', gain: { t: 1, def: 3, pass: 5 } },
-    { key: 'wingback',  name: '공격형 윙백',      en: 'Attacking Wing-back', pos: ['LWB', 'RWB', 'LB', 'RB'], need: 3, desc: '터치라인을 따라 끝까지 올라간다.', gain: { s: 1, atk: 4, pass: 4 } },
-    { key: 'sweeper',   name: '스위퍼 키퍼',      en: 'Sweeper Keeper', pos: ['GK'],                need: 3, desc: '수비 라인 뒤를 쓸어담고 발밑으로도 시작한다.', gain: { s: 2, pass: 8, def: 4 } }
+    { key: 'poacher',   name: '포처',            en: 'Poacher',        pos: ['ST', 'CF'],          need: 3,
+      desc: '골문 바로 앞에서만 기다리다가, 마지막 패스가 오면 문전에서 바로 슛을 때립니다.',
+      run: '상대 수비 어깨 뒤에 붙어 있다가 골문 앞으로 쇄도합니다 — 우리 진영 수비에는 거의 내려오지 않습니다.',
+      gain: { atk: 7, fin: 8 } },
+    { key: 'false9',    name: '폴스 나인',        en: 'False 9',        pos: ['CF', 'ST', 'AM'],    need: 3,
+      desc: '최전방에서 미드필드까지 내려와 공을 돌린 뒤, 수비수 뒤 빈 공간으로 다시 뛰어듭니다.',
+      run: '공을 받으러 중앙까지 내려왔다가, 동료가 공을 잡으면 곧바로 골문 쪽으로 다시 달립니다.',
+      gain: { atk: 4, pas: 9 } },
+    { key: 'target',    name: '타겟맨',           en: 'Target Man',     pos: ['ST', 'CF'],          need: 3,
+      desc: '수비수를 등으로 밀어내고 서서, 높이 오는 공을 머리로 동료에게 떨어뜨려 줍니다.',
+      run: '골문 앞 중앙에 서서 수비수와 몸으로 버티고, 높은 공이 오면 머리로 떨어뜨리거나 돌려 줍니다.',
+      gain: { atk: 5, phy: 10 } },
+    { key: 'inverted',  name: '인버티드 윙어',    en: 'Inverted Winger', pos: ['LWF', 'RWF'],       need: 3,
+      desc: '측면에서 시작해 안쪽으로 접어 들어와, 골문 근처에서 슛을 노립니다.',
+      run: '측면에서 출발해 중앙으로 접어 들어오며, 골문 근처에서 오른발(왼발)로 감아차기를 노립니다.',
+      gain: { atk: 6, drb: 6 } },
+    { key: 'b2b',       name: '박스 투 박스',     en: 'Box to Box',     pos: ['CM', 'DM', 'AM'],    need: 3,
+      desc: '우리 진영부터 상대 골문 앞까지 쉬지 않고 오르내리며, 공을 빼앗고 다시 받습니다.',
+      run: '상대 공격을 우리 진영까지 따라 내려가 막고, 공을 잡으면 상대 골문 앞까지 다시 올라갑니다.',
+      gain: { atk: 2, def: 3, phy: 7 } },
+    { key: 'regista',   name: '레지스타',         en: 'Regista',        pos: ['DM', 'CM'],          need: 3,
+      desc: '수비수 바로 앞에서 공을 가장 많이 받아, 한 박자 쉬고 앞으로 긴 패스를 넣습니다.',
+      run: '중앙 뒤쪽에 서서 동료에게 공을 넘겨주고, 앞으로 길게 찔러주는 패스를 담당합니다.',
+      gain: { pas: 12, def: 2 } },
+    { key: 'mezzala',   name: '메짤라',           en: 'Mezzala',        pos: ['CM', 'AM'],          need: 4,
+      desc: '중앙에서 측면 빈 공간으로 빠져나와 패스를 연결하고 중거리·침투 슛을 노립니다.',
+      run: '중앙과 측면 사이를 오가며, 빈 곳으로 뛰어나가 공을 받고 중거리 슛·골문 침투를 노립니다.',
+      gain: { atk: 3, pas: 6, drb: 4 } },
+    { key: 'bpd',       name: '볼플레잉 수비수',  en: 'Ball-Playing CB', pos: ['CB'],               need: 3,
+      desc: '수비수지만 공을 직접 몰고 나와, 골키퍼 대신 첫 패스를 시작합니다.',
+      run: '우리 골문 앞에서 공을 받아 직접 앞으로 운반하고, 압박을 받으면 옆·앞으로 안전하게 넘깁니다.',
+      gain: { def: 3, pas: 8 } },
+    { key: 'ifb',       name: '인버티드 풀백',    en: 'Inverted Full-back', pos: ['LB', 'RB', 'LWB', 'RWB'], need: 4,
+      desc: '측면 수비수인데, 공을 잡을 때는 중앙으로 들어와 미드필더처럼 패스를 받아 줍니다.',
+      run: '수비할 때는 측면에 서고, 공격할 때는 중앙으로 접혀 들어가 미드필더처럼 패스를 받아 줍니다.',
+      gain: { def: 3, pas: 5 } },
+    { key: 'wingback',  name: '공격형 윙백',      en: 'Attacking Wing-back', pos: ['LWB', 'RWB', 'LB', 'RB'], need: 3,
+      desc: '터치라인을 따라 상대 진영 끝까지 올라가 크로스를 올립니다.',
+      run: '측면 끝까지 올라가 크로스를 올리고, 공을 잃으면 곧바로 자기 진영 측면으로 내려옵니다.',
+      gain: { atk: 4, cro: 6 } },
+    { key: 'sweeper',   name: '스위퍼 키퍼',      en: 'Sweeper Keeper', pos: ['GK'],                need: 3,
+      desc: '골문을 비우고 수비 라인 뒤까지 나와 공을 쓸어내며, 짧은 패스로 공격을 시작합니다.',
+      run: '골문 앞에만 있지 않고 수비수 뒤 빈 공간까지 나와 걷어내고, 잡은 공은 짧게 넘겨 공격을 시작합니다.',
+      gain: { def: 4, pas: 8, gk: 6 } }
   ];
   DS.ROLES = ROLES;
   DS.roleOf = function (key) {
@@ -664,6 +706,72 @@
     var out = [], i;
     for (i = 0; i < ROLES.length; i++) { if (ROLES[i].pos.indexOf(pos) >= 0) { out.push(ROLES[i]); } }
     return out;
+  };
+
+  /* ── v57 — 롤 진화 상승치(영구 보너스) ──
+     유저 요청: "롤 진화시 뭐가 플러스 되는지 알고싶어".
+     · 상승치는 **스피드/공격/수비 3종(atk·def)** 과 **8대 세부 스탯(fin·pas·drb·cro·phy·gk)** 에만 붙는다.
+       기본기(s·t·p)·OVR·잠재력은 건드리지 않는다 — v54 설계(롤 gain 은 OVR·전력을 흔들지 않는다) 그대로.
+     · 저장 위치는 `p.roleBonus` 하나. `DS.statSheet()`·`DS.subStats()` 가 읽으므로 레벨업·특훈·
+       시즌 전환·포지션 변경으로 능력치를 다시 계산해도 사라지지 않는다(v56까지는 p.stats.atk/def 를
+       직접 더해 다음 재계산에 덮어써졌다).
+     · 진화할 때마다 **새 롤의 상승치로 교체**한다(누적하지 않음) → 롤을 오가며 능력치를
+       무한히 쌓는 악용이 불가능하다. */
+  var ROLE_GAIN_LABEL = {
+    atk: '공격', def: '수비',
+    fin: '결정력', pas: '패스', drb: '드리블', cro: '크로스', phy: '몸싸움', gk: 'GK선방'
+  };
+  DS.ROLE_GAIN_LABEL = ROLE_GAIN_LABEL;
+  DS.ROLE_GAIN_ORDER = ['atk', 'def', 'fin', 'pas', 'drb', 'cro', 'phy', 'gk'];
+  /* 롤 gain 을 고정 키 순서의 {키: 0} 객체로 정규화한다(옛 세이브의 부분 필드도 안전) */
+  function roleGainNorm(g) {
+    var o = {}, i, k;
+    for (i = 0; i < DS.ROLE_GAIN_ORDER.length; i++) {
+      k = DS.ROLE_GAIN_ORDER[i];
+      o[k] = (g && typeof g[k] === 'number' && isFinite(g[k])) ? g[k] : 0;
+    }
+    return o;
+  }
+  DS.roleGainNorm = roleGainNorm;
+  /* 진화 모달용 — [{ k, label, v }] (0 제외) */
+  DS.roleGainList = function (r) {
+    var g = roleGainNorm(r && r.gain), out = [], i, k;
+    for (i = 0; i < DS.ROLE_GAIN_ORDER.length; i++) {
+      k = DS.ROLE_GAIN_ORDER[i];
+      if (g[k]) { out.push({ k: k, label: ROLE_GAIN_LABEL[k] || k, v: g[k] }); }
+    }
+    return out;
+  };
+  /* 지금 선수에게 적용 중인 롤 보너스(없으면 null) */
+  DS.roleBonusOf = function (p) {
+    if (!p || !p.roleBonus) { return null; }
+    return roleGainNorm(p.roleBonus);
+  };
+  DS.roleBonusTotal = function (p) {
+    var b = DS.roleBonusOf(p), t = 0, i, k;
+    if (!b) { return 0; }
+    for (i = 0; i < DS.ROLE_GAIN_ORDER.length; i++) { k = DS.ROLE_GAIN_ORDER[i]; t += Math.abs(b[k]); }
+    return t;
+  };
+  /* 진화 — 롤을 바꾸고 상승치를 새 롤 것으로 교체한다(누적 없음). */
+  DS.applyRole = function (p, key) {
+    var r = DS.roleOf(key);
+    if (!p || !r) { return null; }
+    p.role = key;
+    p.roleBonus = roleGainNorm(r.gain);
+    p._sub = null; p._subKey = null;
+    p.stats = statSheet(p);
+    return p.roleBonus;
+  };
+  /* 옛 세이브 보정 — 롤이 있는데 상승치가 없으면 지금 롤 기준으로 한 번 채운다(없을 때만). */
+  DS.ensureRoleBonus = function (p) {
+    if (!p || !p.role || p.roleBonus) { return false; }
+    var r = DS.roleOf(p.role);
+    if (!r) { return false; }
+    p.roleBonus = roleGainNorm(r.gain);
+    p._sub = null; p._subKey = null;
+    p.stats = statSheet(p);
+    return true;
   };
   /* v23 — 이적시장 매물은 포지션·등급·나이에 맞는 롤을 달고 나온다 (전부 '롤 없음'이던 문제 수정).
      등급이 높고 경험이 많을수록 상위 롤(need 높은 롤)이 붙는다. */
@@ -1904,6 +2012,13 @@
       atk = clamp(Math.round(16 + t0 * 2.0), 20, 60);
       spd = clamp(Math.round(24 + s0 * 4.0), 20, 80);
     }
+    /* v57 — 롤 진화 상승치(atk·def)를 여기서 더한다. p.stats 를 다시 계산해도 유지되고,
+       진화할 때마다 새 롤 값으로 **교체**되므로 반복 진화로 누적되지 않는다. */
+    var rb = p.roleBonus;
+    if (rb) {
+      if (rb.atk) { atk = clamp(atk + rb.atk, 20, 99); }
+      if (rb.def) { def = clamp(def + rb.def, 20, 99); }
+    }
     return { spd: spd, atk: atk, def: def };
   }
 
@@ -2074,7 +2189,8 @@
      ▸ 기존 세이브는 makeInitialSquad 를 타지 않으므로 진행 중인 구단에는 영향이 없다. */
   var INITIAL_EUN = { 1: [5, 5, 6], 7: [5, 6, 5], 9: [6, 6, 5] };
   /* v54 — 초기 1군 베테랑은 이미 현대 롤을 갖고 있다. 11종 롤이 첫 경기부터 실제 움직임으로
-     보이도록 포지션별로 하나씩 나쉬 준다(롤은 OVR·능력치에 영향이 없다 — 연출·움직임만).
+     보이도록 포지션별로 하나씩 나쉬 준다(롤은 OVR·잠재력을 바꾸지 않는다 — 움직임 + v57부터
+     롤 상승치(공격·수비·세부 능력치)만).
      벤치·유소년은 롤이 없고, Lv.3에 자동 각성(v54 레벨업 보상)으로 열린다. */
   var INITIAL_ROLE_MAP = ['sweeper', 'bpd', null, 'wingback', 'ifb', 'regista', 'b2b', 'false9',
     'inverted', 'poacher', 'inverted', null, null, null, null, 'mezzala', null, 'target'];
@@ -2215,7 +2331,7 @@
     var st = typeof p.stamina === 'number' ? p.stamina : 5;
     var ck = (p.set && typeof p.set.ck === 'number') ? p.set.ck : 5;
     var base = p.stats || statSheet(p);
-    var key = [s, t, pw, pos, tg, st, ck, JSON.stringify(p.subB || 0)].join('|');
+    var key = [s, t, pw, pos, tg, st, ck, JSON.stringify(p.subB || 0), JSON.stringify(p.roleBonus || 0)].join('|');
     if (p._subKey === key && p._sub) { return p._sub; }
     var o = {
       spd: clamp(Math.round(30 + s * 6.4 + t * 0.8), 20, 99),
@@ -2234,6 +2350,16 @@
       for (var bk in p.subB) {
         if (p.subB.hasOwnProperty(bk) && typeof o[bk] === 'number') {
           o[bk] = clamp(o[bk] + p.subB[bk], 1, 99);
+        }
+      }
+    }
+    /* v57 — 롤 진화 상승치 중 세부 스탯(결정력·패스·드리블·크로스·몸싸움·GK선방)을 더한다.
+       atk·def 는 statSheet 가 이미 반영했으므로 여기서 또 더하지 않는다(이중 가산 방지). */
+    if (p.roleBonus) {
+      var rg = p.roleBonus;
+      for (var sk in rg) {
+        if (rg.hasOwnProperty(sk) && sk !== 'atk' && sk !== 'def' && typeof o[sk] === 'number' && rg[sk]) {
+          o[sk] = clamp(o[sk] + rg[sk], 1, 99);
         }
       }
     }
@@ -2468,7 +2594,9 @@
         if (rk) {
           p.role = rk;
           p.playType = playTypeFor(p);
-          got.push('롤 각성 · ' + DS.roleOf(rk).name);
+          if (DS.ensureRoleBonus) { DS.ensureRoleBonus(p); }   /* v57 — 롤을 얻은 순간 상승치도 붙인다 */
+          got.push('롤 각성 · ' + DS.roleOf(rk).name +
+            (DS.roleGainList(DS.roleOf(rk)).length ? ' (' + DS.roleGainList(DS.roleOf(rk)).map(function (c) { return '+' + c.label + ' ' + c.v; }).join(' · ') + ')' : ''));
         }
       } else {
         p.role3 = true;
@@ -2756,6 +2884,7 @@
       from = teams[Math.floor(R() * teams.length)];
       /* v23 — 매물도 포지션·등급에 맞는 롤을 달고 나온다 */
       if (!p.role) { p.role = DS.pickRoleFor(p); }
+      if (p.role && DS.ensureRoleBonus) { DS.ensureRoleBonus(p); }   /* v57 — 롤 상승치(공격·수비·세부)도 함께 */
       out.push({
         id: p.id, player: p, fee: Math.max(300, fee),
         wage: DS.wageOf(p), fromId: from.id || 'fa', fromName: from.short || from.name,
