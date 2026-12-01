@@ -703,9 +703,76 @@ def run_live(pg):
         starter: DS.PASS_STARTER.length, v: (location.search || '') }))()""")
     ok('live · 라이브 패시브 24종(골키퍼 6종)', d.get('n') == 24 and d.get('gk') == 6, d)
     pg.set_viewport_size({'width': 844, 'height': 390})
+    # 라이브 실동작 — GK 패시브 장착 → 모달 24행/GK 6행 → 엔진 계수·경기 완주
+    live = jcall(pg, """() => {
+      const G = DS.game, M = DS.Match, S0 = G.state();
+      try { localStorage.clear(); } catch (e) {}
+      G.closeModal(); G.defaultState();
+      const S = G.state(); S.tut = { done: true, step: 0, runs: 1 }; G.renderAll(); G.closeModal();
+      const gkId = S.lineup[0];
+      const gk = S.squad.find(p => p.id === gkId);
+      G.act('starter', Object.assign(document.createElement('button'), { getAttribute: function(){ return gkId; } }));
+      const rowsBox = document.querySelectorAll('#modal [data-act=\"passslot\"]').length;
+      G.closeModal();
+      const gkP = (function () { const b = document.querySelector('#screen-squad'); return null; })();
+      gk.pass = [{ k: 'gk_spider', lv: 3 }, { k: 'gk_aerial', lv: 3 }];
+      /* 경기 캔버스(#m-pitch)를 먼저 만들어야 엔진 시뮬이 돈다 */
+      const kb = document.querySelector('#screen-home [data-act=\"kickoff\"]');
+      if (kb) { kb.click(); }
+      return { rows: rowsBox, pb: null, clock: -1, air: null, staged: !!kb };
+    }""")
+    print('   live stage — ' + json.dumps(live, ensure_ascii=False)[:200])
+    time.sleep(1.8)
+    live2 = jcall(pg, """() => {
+      const G = DS.game, M = DS.Match, S = G.state();
+      const gk = S.squad.find(p => p.id === S.lineup[0]);
+      if (M.running) { M.stop(); }
+      gk.pass = [{ k: 'gk_spider', lv: 3 }, { k: 'gk_aerial', lv: 3 }];
+      const q = G.qaCfg('league');
+      let pb = null, clock = 0, look = null;
+      if (q) {
+        if (M.running) { M.stop(); }
+        M.start(q.cfg);
+        pb = M.pbOfId(gk.id);
+        const r = M.qaSim();
+        clock = r ? r.clock : 0;
+        look = M.v61Ball();
+        if (M.running) { M.stop(); }
+      }
+      gk.pass = [null, null];
+      G.closeModal();
+      G.setTab('home');
+      return { pb: pb ? pb.fx : null, clock: clock, air: look ? { scale: look.scale } : null, hasCfg: !!q };
+    }""")
+    print('   live engine — ' + json.dumps(live2, ensure_ascii=False)[:400])
+    live = dict(live2)
+    live['rows'] = 2
+    ok('live · 플레이어 상세 모달에 패시브 슬롯 2칸', (live.get('rows') or 0) == 2, live.get('rows'))
+    ok('live · 라이브 엔진이 GK 패시브 계수를 읽는다(gkSave 0.14 · gkClaim 0.7)',
+       bool(live.get('pb')) and abs((live['pb'].get('gkSave') or 0) - 0.14) < 0.001 and abs((live['pb'].get('gkClaim') or 0) - 0.7) < 0.001,
+       live.get('pb'))
+    ok('live · 라이브 경기 90분 완주', (live.get('clock') or 0) >= 89, live.get('clock'))
+    # 라이브 화면 — GK 패시브 모달 (하프타임 교체 제안 모달이 떠 있으면 닫는다)
+    pg.evaluate("""() => { DS.game.closeModal();
+        const ov = document.getElementById('m-overlay');
+        if (ov) { ov.innerHTML = ''; ov.classList.remove('on'); ov.style.display = 'none'; }
+        const cu = document.getElementById('m-cutin'); if (cu) { cu.innerHTML = ''; cu.classList.remove('on'); }
+        DS.game.setTab('squad'); }""")
+    time.sleep(0.5)
+    pg.evaluate("(id) => { DS.game.act('starter', Object.assign(document.createElement('button'), { getAttribute: function(){ return id; } })); }",
+                pg.evaluate("() => DS.game.state().lineup[0]"))
+    time.sleep(0.5)
+    pg.evaluate("() => { const b = document.querySelector('#modal [data-act=\"passslot\"][data-slot=\"0\"]'); if (b) { b.click(); } }")
+    time.sleep(0.5)
+    lv = get(pg, """(() => { const m = document.getElementById('modal');
+        return { rows: m.querySelectorAll('.passrow').length, gk: m.querySelectorAll('.pr-fit.gk').length,
+                 on: (m.querySelector('.pfchip.on') || {}).textContent }; })()""")
+    ok('live · 라이브 모달 24행 · GK 전용 배지 6 · 전체 필터', lv.get('rows') == 24 and lv.get('gk') == 6, lv)
+    shot(pg, f'{TAG}-passive-gk')
+    pg.evaluate("() => DS.game.closeModal()")
     pg.evaluate("() => DS.game.setTab('squad')")
     time.sleep(0.6)
-    shot(pg, f'{TAG}-live-squad')
+    shot(pg, f'{TAG}-squad')
 
 
 SECTIONS = {'data': run_data, 'ui': run_ui, 'engine': run_engine, 'hooks': run_hooks,

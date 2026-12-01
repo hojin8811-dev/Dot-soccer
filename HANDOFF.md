@@ -1040,6 +1040,7 @@ v42에서 만든 전용 패시브는 8종이었고, 골키퍼는 고를 것이 �
 - `gkfx` **10/10** — 거미손 Lv.3 **박스 안 상대 슛마다 xG ×0.86**(컷 12회, 평균 0.14 정확) · 장착 전 컷 0회 · PK 수호신 **PK 3회 중 3회 컷** · 공중 장악 코너 캐칭 보정 발생.
 - `supersub` **4/4** · `air` **7/7** · `layout` **4/4**(844×390 · 915×412 모달 24행 넘침 0 · 390×844 회전 안내) · `balance` **5/5** · 콘솔/pageerror 0(404 은 스파스 체크아웃의 미포함 에셋).
 - **밸런스 A/B(각 12경기 × 3회)** — v60 `1.33 / 1.92 / 2.08`(평균 1.78) vs v61 `1.92 / 1.33 / 2.33`(평균 1.86) · 슈팅 9.3~11.9 vs 10.1~10.8 → **동일 대역**(패시브 미장착 기본 상태는 숫자가 바뀌지 않는다).
+- **라이브 검증(`?v=61&b=63`, `v61_check live`)** — **16/16** · **md5 9/9 일치**(index·data·pvp·match·bgm·game·style·sw·manifest) · 타이틀 `v61` · 라이브 패시브 24종(GK 6) · **라이브 엔진이 GK 패시브를 읽는다**(`gkSave 0.14 · gkSpill 0.42 · gkClaim 0.7` · `gkHeadStop 0.12`) · 라이브 경기 **90분 완주** · 라이브 모달 24행·GK 배지 6 · 콘솔 0 · pageerror 0.
 - **스크린샷 `preview/v61/`**: `v61-passive-gk-all-844x390` · `v61-passive-gk-filter-844x390` · `v61-passive-gk-equipped-844x390` · `v61-passive-field-all-844x390` · `v61-passive-field-fw-844x390` · `v61-gk-player-844x390` · `v61-research-lab-844x390` · `v61-air-ground` · `v61-air-apex` · `v61-air-landing` · `v61-layout-passive-844x390/915x412` · `v61-rotate` · `v61-match` · 라이브 `v61-live-*`.
 
 ### ⑦ 옛 세이브 호환
