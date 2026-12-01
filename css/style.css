@@ -1374,6 +1374,28 @@ body.in-match main { margin-left: 0; padding: 0; overflow: hidden; }
 .sq-mode .modehint { font-size: 9px; color: rgba(233, 244, 221, .55); white-space: nowrap; }
 .sq-org { margin-left: auto; font-size: 9.5px; font-weight: 700; color: rgba(233, 244, 221, .72); white-space: nowrap; }
 .sq-org em { font-style: normal; color: var(--lime); font-weight: 900; }
+/* v64 — 라운드당 1군 주급(순수 OVR 기준) */
+.sq-wage {
+  flex: 0 0 auto; display: inline-flex; align-items: baseline; gap: 3px;
+  font-size: 9px; font-weight: 900; letter-spacing: .2px;
+  color: #ffd9a8; background: rgba(255, 176, 92, .13);
+  border: 1px solid rgba(255, 176, 92, .32); border-radius: 999px; padding: 1px 7px;
+  white-space: nowrap;
+}
+.sq-wage em { font-style: normal; color: #ffb85c; font-weight: 900; }
+.sq-wage-line {
+  display: flex; align-items: baseline; gap: 5px; margin-top: 5px;
+  padding-top: 5px; border-top: 1px dashed var(--line);
+  font-size: 9.5px; font-weight: 700; color: var(--ink2);
+}
+.sq-wage-line b { font-size: 11px; font-weight: 900; color: #c9662c; }
+.sq-wage-line span { margin-left: auto; font-size: 8px; font-weight: 600; color: var(--ink3); }
+.wage-set .w-in { color: #3d6b12; }
+.wage-set .w-out { color: #b8452f; }
+.wage-set .w-net { border-top: 1px dashed var(--line); margin-top: 2px; padding-top: 3px; }
+.wage-set .w-net b { font-weight: 900; }
+.wage-set .w-net b.pos { color: #3d6b12; }
+.wage-set .w-net b.neg { color: #b8452f; }
 .sq-pitch {
   position: relative; flex: 1 1 auto; min-height: 140px; width: 100%;
   aspect-ratio: auto; max-height: none;

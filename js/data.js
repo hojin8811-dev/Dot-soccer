@@ -3072,10 +3072,28 @@
     var fee = base * ageK * rarK * band * (1 + (p.level || 0) * 0.035);
     return Math.max(260, Math.round(fee / 50) * 50);
   };
-  /* 주급 — 이적료의 3.5% 수준(경기당이 아니라 시즌 주급 감각) */
+  /* 주급 — v64: 등급(동·은·금·레전드)도 나이도 보지 않고 **순수 오버롤(OVR)** 로만 계산한다.
+     v63까지는 이적료의 3.5%라 등급 배율(rarK 0.85~1.55)·나이 보정이 그대로 주급에 묻어,
+     같은 능력이라도 레전드가 1.8배를 받았다. 이제 '능력치가 곧 주급'이다.
+     · 곡선: (OVR/55)^3.1 — 초반은 완만하고, 80을 넘으면 가파르게 치솟는다.
+     · balance(pre) 0.34: 실측 2부 리그 수입이 라운드당 1,827원이라, 이 값에서
+       초반(OVR 53~65 · 18명) 1시즌 주급 ≈ 4.3만 · 수입 ≈ 6.9만 → **+2.6만 흑자**(지시 범위 +1.5~4.5만).
+       OVR 85+ 18명이면 3,400원/R 로 치솟아 1부 수입(≈2,350/R)으로는 1시즌 -4만 적자 — 스쿼드 관리가 필요해진다. */
+  DS.WAGE_CFG = { base: 4200, exp: 3.1, fee: 0.035, pre: 0.34, min: 30 };
   DS.wageOf = function (p) {
     if (!p) { return 0; }
-    return Math.max(40, Math.round(DS.marketValue(p) * 0.035 / 10) * 10);
+    var c = DS.WAGE_CFG;
+    var ovr = Math.max(20, ratingOf(p));
+    var raw = Math.pow(ovr / 55, c.exp) * c.base * c.fee * c.pre;
+    return Math.max(c.min, Math.round(raw / 10) * 10);
+  };
+  /* 1군 선수단(선발 11 + 벤치 7) 라운드당 주급 합계.
+     리스트를 주지 않으면 '지금 이 세이브의 1군'을 game 이 넘겨 준다(아래 totalWageOf). */
+  DS.totalWage = function (list) {
+    if (!list || !list.length) { return 0; }
+    var i, sum = 0;
+    for (i = 0; i < list.length; i++) { if (list[i]) { sum += DS.wageOf(list[i]); } }
+    return sum;
   };
   /* 라운드마다 같은 목록이 보이도록 고정 시드 난수 */
   function seedRnd(seed) {

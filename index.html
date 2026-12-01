@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>꼬마일레븐 FC v63 — 사선(아이소메트릭) 경기장 · 공 추적 카메라 · 미니맵</title>
-<meta name="description" content="꼬마일레븐 FC v63 — 경기장을 45° 사선(아이소메트릭)으로 내려다보는 새 시점. 잔디 줄무늬·페널티박스·코너 아크·입체 골대(포스트+크로스바+그물)·관중석·트랙까지 사선으로 그려지고, 공을 부드럽게 따라가는 카메라와 우측 하단 전체 미니맵(22명+공)이 함께 움직입니다. 상단 HUD의 [사선/기본] 버튼으로 익숙한 1.42배 중계뷰와 즉시 전환할 수 있고 설정은 저장됩니다. 844×390 가로 기준.">
+<title>꼬마일레븐 FC v64 — 순수 OVR 주급 · 매 라운드 정산</title>
+<meta name="description" content="꼬마일레븐 FC v64 — 주급을 등급(동·은·금·레전드)이 아니라 순수 오버롤(OVR)로 계산합니다. 능력치가 오르면 주급도 오르고, 리그 라운드마다 1군 18명 주급이 실제로 차감됩니다. 경기 결과서에 '경기 수입 · 선수단 주급 · 순수익'이 한눈에 나오고, 마이팀 상단에 라운드당 주급 부담이 표시됩니다. 844×390 가로 기준.">
 <meta name="theme-color" content="#0b332c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="꼬마일레븐 FC">
 <meta name="application-name" content="꼬마일레븐 FC">
-<link rel="manifest" href="manifest.webmanifest?v=63&b=66">
-<link rel="icon" href="icons/icon-192.png?v=63&b=66">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=63&b=66">
-<link rel="stylesheet" href="css/style.css?v=63&b=66">
+<link rel="manifest" href="manifest.webmanifest?v=64&b=67">
+<link rel="icon" href="icons/icon-192.png?v=64&b=67">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=64&b=67">
+<link rel="stylesheet" href="css/style.css?v=64&b=67">
 </head>
 <body>
 <div id="app">
@@ -62,16 +62,16 @@
   </div>
 </div>
 <script>window.__DS_ERRS=[];window.addEventListener('error',function(e){window.__DS_ERRS.push(String((e&&e.message)||(e&&e.error)||'error'));});</script>
-<script src="js/data.js?v=63&b=66"></script>
-<script src="js/pvp.js?v=63&b=66"></script>
-<script src="js/match.js?v=63&b=66"></script>
-<script src="js/bgm.js?v=63&b=66"></script>
-<script src="js/game.js?v=63&b=66"></script>
+<script src="js/data.js?v=64&b=67"></script>
+<script src="js/pvp.js?v=64&b=67"></script>
+<script src="js/match.js?v=64&b=67"></script>
+<script src="js/bgm.js?v=64&b=67"></script>
+<script src="js/game.js?v=64&b=67"></script>
 <script>
 (function () {
   if (!('serviceWorker' in navigator)) { return; }
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=63&b=66').then(function (reg) {
+    navigator.serviceWorker.register('sw.js?v=64&b=67').then(function (reg) {
       if (reg && reg.update) { reg.update(); }
     }).catch(function () { /* 오프라인 캐시는 선택 */ });
   });

@@ -755,6 +755,18 @@
     return S.squad.filter(function (p) { return !used[p.id]; });
   }
 
+  /* ═════════════════  v64 — 1군 주급(라운드당) ═════════════════
+     주급은 등급이 아니라 순수 OVR 로 계산한다(DS.wageOf). 여기서는 '지금 1군'이 누구인지만
+     정해서 합계를 낸다 — 선발 11 + 벤치 7 = 18명. 2군·유소년은 주급을 받지 않는다. */
+  function wageSquad() {
+    var out = starters(), bp = benchPlayers(), i;
+    for (i = 0; i < bp.length && out.length < 18; i++) { out.push(bp[i]); }
+    return out;
+  }
+  function wageBill() {
+    return DS.totalWage(wageSquad());
+  }
+
   /* ═════════════════  지표 ═════════════════ */
   function teamPower() {
     var f = DS.FORMATIONS[S.formation], sum = 0, n = 0, i, p, ov, apt;
@@ -2460,7 +2472,8 @@
       '<div class="kpi"><b class="lime">' + xgEstimate().toFixed(1) + '</b><span>기대득점 xG</span></div>' +
       '<div class="kpi"><b>' + pressLevel() + '</b><span>압박</span></div>' +
       '<div class="kpi"><b class="coral">-' + staminaCost() + '%</b><span>체력</span></div></div>';
-
+    /* v64 — 라운드당 1군 주급(선발 11 + 벤치 7). 매 리그 라운드에 실제로 차감된다. */
+    var wb = wageBill();
     box.innerHTML =
       '<div class="sq">' +
       '<div class="sq-left">' +
@@ -2470,6 +2483,7 @@
       '<button data-act="uimode" data-v="master" class="' + (master ? 'on' : '') + '">마스터</button></div>' +
       '<span class="modehint">' + (master ? '세부 포지션 · 롤 · xG' : '직관 포지션 · 핵심 전력') + '</span>' +
       '<span class="sq-org">' + S.formation + ' · 조직력 <em>' + chemistry() + '</em> · 전력 <em>' + teamPower() + '</em></span>' +
+      '<span class="sq-wage" data-wage="' + wb + '" title="리그 라운드가 돌 때마다 1군 ' + wageSquad().length + '명의 주급이 빠져나갑니다">주급 <em>-' + fmt(wb) + '</em></span>' +
       '</div>' +
       '<div class="pitch sq-pitch" id="pitch-squad">' +
       '<canvas id="pitch-bg"></canvas>' + toks + '</div>' +
@@ -2485,7 +2499,8 @@
       '<div class="fvwrap">' + varChips + '</div>' +
       '<div class="tiny muted" style="margin-top:2px">' + esc(curDef.desc || '') +
       (curDef.variant ? ' · <b>' + (curDef.kind === 'D' ? '수비형' : '공격형') + ' 특화</b>' : '') + '</div></div>' + aptHTML +
-      '<div class="sq-card">' + kpiHTML + '</div>' +
+      '<div class="sq-card">' + kpiHTML +
+      '<div class="sq-wage-line">라운드당 주급 <b data-wage="' + wb + '">-' + fmt(wb) + '원</b><span>1군 ' + wageSquad().length + '명 · 매 리그 라운드 차감</span></div></div>' +
       '<div class="sq-card sq-ctac"><div class="card-head"><b>커스텀 전술 지시</b><span class="meta">경기 엔진 연동</span></div>' + ctacHTML() + '</div>' +
       '<div class="sq-actions">' +
       '<button class="btn dark sm" data-act="autolineup">자동 배치</button>' +
@@ -4939,6 +4954,14 @@
       '<div class="kpi"><b>' + r.cards + '</b><span>전술 카드</span></div>' +
       '</div>' +
       coachOneLine(r) +
+      (r.wage ? '<div class="band">주급 정산 <span>1군 ' + r.wage.count + '명 · 라운드당 주급</span></div>' +
+        '<div class="card tight wage-set" data-wage="' + r.wage.bill + '" style="margin:0 0 8px">' +
+        '<div class="rline"><span>경기 수입</span><b class="w-in" style="margin-left:auto">+' + fmt(r.reward) + '</b></div>' +
+        '<div class="rline"><span>선수단 주급</span><b class="w-out" style="margin-left:auto">-' + fmt(r.wage.bill) + '</b></div>' +
+        '<div class="rline w-net"><span>순수익</span><b class="' + (r.wage.net >= 0 ? 'pos' : 'neg') + '" style="margin-left:auto">' +
+        (r.wage.net >= 0 ? '+' : '-') + fmt(Math.abs(r.wage.net)) + '</b></div>' +
+        (r.wage.short > 0 ? '<div class="tiny w-short" style="color:#b8452f">자금 부족 — 주급 ' + fmt(r.wage.short) + '원 일부 미지급(잔액 0)</div>' : '') +
+        '</div>' : '') +
       '<div class="band">SCORE<span>' + esc(r.competition) + ' · ' + r.roundLabel + '</span></div>' +
       (r.pvp ? '<div class="band">유저 대전 <span>' + (r.pvp.res === 'W' ? '승리' : (r.pvp.res === 'D' ? '무승부' : '패배')) +
         ' · ' + r.pvp.record + (r.pvp.streak > 1 ? ' · ' + r.pvp.streak + '연승' : '') + '</span></div>' +
@@ -5021,7 +5044,9 @@
         '<div class="tiny muted" style="margin-top:3px">2군 경기는 리그 라운드마다 자동으로 치러집니다. 클럽 > 유소년에서 확인하세요.</div></div>' : '') +
       '<div class="band">CAREER</div><div class="card tight" style="margin:0 0 8px">' +
       '<table class="tbl"><thead><tr><th>시즌</th><th>순위</th><th>경기</th><th>승</th><th>무</th><th>패</th><th>득실</th><th>승점</th></tr></thead><tbody>' + car + '</tbody></table></div>' +
-      '<div class="row between"><span class="tiny muted">보상 ' + fmt(r.reward) + (r.points ? ' · 승점 +' + r.points : '') + '</span>' +
+      '<div class="row between"><span class="tiny muted">' + +
+      (r.wage ? '순수익 ' + (r.wage.net >= 0 ? '+' : '-') + fmt(Math.abs(r.wage.net)) + (r.points ? ' · 승점 +' + r.points : '')
+              : '보상 ' + fmt(r.reward) + (r.points ? ' · 승점 +' + r.points : '')) + '</span>' +
       '<button class="btn primary" data-act="closemodal">확인</button></div>';
   }
 
@@ -5623,6 +5648,18 @@
     }
     S.condition = clamp(S.condition - U.irange(6, 10) + facValue('medical'), 12, 100);
     S.money += reward;
+    /* v64 — 공식전 리그 라운드마다 1군 주급을 실제로 정산한다.
+       경기 수입을 먼저 넣고, 그 돈에서 1군(선발 11 + 벤치 7) 주급을 뺀다.
+       잔액이 모자라면 0원까지만 나가고 '일부 미지급'을 알린다(파산 락 없음).
+       PvP·S매치·FA컵·타워는 리그 라운드를 쓰지 않으므로 주급도 받지 않는다. */
+    var wageOut = null;
+    if (kind === 'league') {
+      var bill = wageBill();
+      var pay = Math.min(bill, Math.max(0, S.money));
+      S.money = Math.max(0, S.money - bill);
+      wageOut = { bill: bill, paid: pay, short: bill - pay, net: reward - bill, count: wageSquad().length };
+      if (wageOut.short > 0) { toast('자금 부족 · 주급 일부 미지급 (-' + fmt(wageOut.short) + '원)'); }
+    }
     /* v24 — 유저 대전(PvP)은 시즌 기록(전적·득실)에 넣지 않고 별도 PvP 전적에만 남긴다 */
     if (kind !== 'pvp') {
       S.totals.matches++;
@@ -5732,6 +5769,7 @@
         traits: DS.managerTraitText(mgr()), sync: mgrSync()
       },
       reward: reward,
+      wage: wageOut,
       points: points,
       expGain: expGain,
       reserve: reserveOut,
