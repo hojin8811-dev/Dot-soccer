@@ -1,4 +1,4 @@
-/*! 꼬마일레븐 FC v29 — 진짜 축구 AI · 실시간 경기 엔진 (match.js)
+/*! 꼬마일레븐 FC v65 — 진짜 축구 AI · 실시간 경기 엔진 (match.js · 공격 루트 다양화 · 전환 패스 · 스페이싱)
     v16: 전 프레임 Hard Separation(겹침 0) · 박스 타겟 슬롯 분산 · GK 보호 · 수비 복귀
     v17: TV 생중계 카메라(패닝·찬스 줌인) · 골 세레모니·Net Ripple(3초 리플레이는 v27에서 삭제) ·
          Web Audio 경기장 사운드 · 살아있는 관중석 · 캐스터/해설 2인 중계
@@ -35,6 +35,44 @@
   var CARD_LIMIT = 6;          /* 경기당 전술 카드 개입 최대 횟수 */
   /* v60 계측 — 3축이 실제 피치 움직임에 걸렸는지 하네스가 센다 */
   var v60t = { roleSyn: { home: 0, away: 0 }, cardSyn: 0, routePass: { home: {}, away: {} } };
+  /* v65 계측 — 패스맵(출발·도착 좌표) · 선수별 리시브(볼 터치) · 공격 루트 분기.
+     전 버전과 같은 잣대로 비교하려고 v64 에도 같은 계측만 얹은 기준본을 따로 둔다. */
+  function blankV65() {
+    return {
+      pass: { home: [], away: [] },                            /* {f,t,x1,y1,x2,y2,k} 최대 4000 */
+      touch: { home: {}, away: {} },                           /* 이름 → 리시브 횟수 */
+      route: { home: { flank: 0, through: 0, arc: 0, box21: 0 }, away: { flank: 0, through: 0, arc: 0, box21: 0 } },
+      lastArc: { home: -99, away: -99 },                       /* 아크 컷백 쿨타임 */
+      try: { home: { box21: 0, box21Mate: 0, arc: 0, arcPass: 0 }, away: { box21: 0, box21Mate: 0, arc: 0, arcPass: 0 } },
+      lastBox21: { home: -99, away: -99 },                     /* 박스 2:1 쿨타임 */
+      isoBoost: { home: 0, away: 0 },                          /* 고립 보정이 실제로 걸린 횟수 */
+      switchSide: { home: 0, away: 0 },                        /* 반대편(30+) 전환 패스 성사 */
+      sepOver: 0, sepN: 0, sepMinPx: 999                       /* 분리 하한 실측 */
+    };
+  }
+  var v65t = blankV65();
+
+  /* ═════════ v65 — 공격 루트 다양화 · 전환 패스 · 스페이싱 ═════════
+     호진님 작업지시서(키링 · 2026-12-02): ① 고립 선수 방지와 반대편 전환 패스
+     ② 윙백·2선 오버래핑 침투 ③ 네 가지 공격 루트(측면 돌파·뒷공간 스루·아크 중거리·박스 2:1)
+     ④ 선수 간 스페이싱 강화. 값은 이 표 한 곳에 모아 두었다(밸런스 조정은 여기만 만진다). */
+  var V65 = {
+    sideK: 8.5,            /* 반대편(|Δx| > 30) + 열린 공간(open > 8) 전환 패스 가산 */
+    lateralK: 0.12,        /* 횡방향 전개 가산(패스 목표의 x 이동 × 계수) */
+    fwdMid: 1.15,          /* mid 단계 종방향 편중 완화(1.35 → 1.15) */
+    fwdFinal: 1.75,        /* final 단계는 v64의 직선성 유지(1.75). mid만 1.35 → 1.15로 완화한다 */
+    isoK: 1.8, isoMax: 6.0,   /* 고립 보정: 팀 평균 리시브보다 적게 받은 선수에게 */
+    sepK: 1.62,            /* v52 1.38 → 1.62(＋17%) 최소 중심 거리 */
+    arcK: 0.34,            /* 박스 측면 → 아크 정면 컷백 시도 확률 */
+    arcShotK: 0.62,        /* 아크에서 받은 첫 터치 중거리 슛 확률 */
+    arcDirectK: 0.40,      /* 아크 정면에서 직접 중거리를 노릴 확률(쿨타임과 함께) */
+    arcCool: 22,           /* 초 단위 쿨타임(양 팀 각각) */
+    box21K: 0.34,          /* 박스 안 2:1 원투 시도 확률 */
+    box21Cool: 20,
+    boxSepK: 0.84,         /* 박스 안 쌍의 분리 하한 배율(좁게 서는 것이 정상) */
+    box21Press: 12,        /* 박스 부근에서 2:1·아크 컷백을 볼 압박 범위(이보다 붙으면 슛 우선) */
+    flankRunSide: 10       /* 측면 오버래핑 침투 판정: 가장 가까운 수비수 거리 기준 */
+  };
 
   var M = {
     running: false,
@@ -2705,6 +2743,7 @@
     mgrFx = cfg.managerFx || {};
     axStyleCache = { home: null, away: null };
     v60t.routePass = { home: {}, away: {} };
+    v65t = blankV65();                           /* v65 — 패스맵·터치·루트 계측 초기화 */
     v60RoleBoot();
     /* v42 — 감독 스킬·숙련도·타워 룰 · 우리 팀 주장(팀 전체 패시브) 집계 */
     v42cfg = (cfg && cfg.v42) ? cfg.v42 : {};
@@ -2715,6 +2754,7 @@
       var i2, b2;
       for (i2 = 0; i2 < players.length; i2++) {
         players[i2].pbv = null;                 /* v42 — 패시브 캐시는 경기마다 새로 계산 */
+        players[i2].recvN = 0;                  /* v65 — 경기마다 리시브 횟수를 새로 센다 */
         if (players[i2].side !== 'home') { continue; }
         b2 = pbOf(players[i2]);
         if (b2.teamPress > v42t.captainPress) { v42t.captainPress = b2.teamPress; }
@@ -3939,7 +3979,7 @@
     list.sort(function (a, b) { return a.d - b.d; });
     var dir = goalDir(carrier.side);
     /* v14 — 감독 전술: 티키타카는 삼각 거리를 좁히고, 직선 롱볼은 넓게 벌린다 */
-    var gap = styleOf(carrier.side).supportGap * 1.26;   /* v25 — 지원 삼각을 조금 더 넓게 (v52 1.16 → 1.26) */
+    var gap = styleOf(carrier.side).supportGap * 1.32;   /* v25 — 지원 삼각을 조금 더 넓게 (v52 1.16 → v65 1.36) */
     /* 좌우로 벌린 두 명 + 앞쪽 한 명 — 세 방향이 겹치지 않게 고른다 */
     var wantL = null, wantR = null, wantF = null, j, it;
     for (j = 0; j < list.length; j++) {
@@ -4004,8 +4044,17 @@
           v += (fdist < 16 ? 14 : (fdist < 30 ? 4 : -6));
         }
         /* v20 ② — 포처(ST)는 뒷공간 침투가 잦고, 폴스나인(CF)은 내려오는 역할이라 덜는다 */
-        if (p.pos === 'ST') { v += 8; }
-        else if (p.pos === 'CF') { v -= 4; }
+        if (p.pos === 'ST') { v += 5; }
+        else if (p.pos === 'CF') { v += 2; }
+        else if (p.pos === 'LWB' || p.pos === 'RWB' || p.pos === 'LM' || p.pos === 'RM' ||
+          p.pos === 'LB' || p.pos === 'RB') {
+          /* v65 — 측면 자원이 비어 있으면 오버래핑 침투(sideOpen > 10이면 +8) */
+          var sideOpen = nearestOpponent(p, 20).dist;
+          v += (sideOpen > V65.flankRunSide ? 8 : 2) + Math.random() * 6;
+        } else if (p.pos === 'AM' || p.pos === 'CM') {
+          /* v65 — 2선의 박스 침투 분기 */
+          v += (Math.random() > 0.5 ? 6 : 0);
+        }
         if (v > bv) { bv = v; best = p; }
       }
       if (!best) { return; }
@@ -4896,10 +4945,16 @@
      v8~v15는 화면 최소 간격을 토큰 지름의 0.70배로 두고, 공 소유자 쌍은 0.26배까지 풀어 줘서
      GK·공격수·수비수가 한 점에서 한 덩어리로 보였다. v16은 예외 없이 모든 쌍을
      '토큰 지름 × 1.18' 이상 벌리고, 3회 relaxation으로 매 틱 끝에서 강제한다. */
-  var SEP_K = 1.38;        /* v25 ② — 최소 중심 거리 = 토큰 지름 × 1.30 (몰려 보이는 체감 완화)
+  var SEP_K = V65.sepK;    /* v25 ② — 최소 중심 거리 = 토큰 지름 × 1.30 (몰려 보이는 체감 완화)
                               v52 — 1.30 → 1.38: 선수 원을 작게 그리면서도 실제 대형 간격도
-                              한 단계 넓혀 다닥다닥 붙어 서는 느낌을 없앤다. */
+                              한 단계 넓혀 다닥다닥 붙어 서는 느낌을 없앴다.
+                              v65 — 1.38 → 1.62(＋17%): v52에서 TOKEN_SCALE_BROADCAST를 0.62로 줄이며
+                              화면 간격이 다시 좁아 보인 부분을 되돌린다. 아군·상대 모든 쌍에 적욕된다. */
   var sepMove = 0;         /* 계측: 이번 틱 분리로 밀린 총 거리(월드 단위) */
+  function boxPairLoose(a, b) {
+    var gy = attackGoalY(play.atkSide || 'home');
+    return Math.abs(a.y - gy) < V54.boxD + 3 && Math.abs(b.y - gy) < V54.boxD + 3;
+  }
   function separate() {
     var i, j, a, b, dx, dy, rt, sx, sy, dpx, minPx, push, ux, uy, sa, sb, pass, m;
     sepMove = 0;
@@ -4939,6 +4994,9 @@
           sa = PROJ.s0 + (PROJ.s1 - PROJ.s0) * clamp(a.x / WORLD_W, 0, 1);
           sb = PROJ.s0 + (PROJ.s1 - PROJ.s0) * clamp(b.x / WORLD_W, 0, 1);
           minPx = 2 * SPR_H * TOKEN_R * (sa + sb) / 2 * SEP_K;
+          /* v65 — 박스 안에서는 좁게 서는 것이 축구다: 두 선수 모두 공격 방향 박스 근처면
+             분리 하한을 조금 풀어, 스페이싱을 넓히면서도 박스 안 공격 숫자가 줄지 않게 한다 */
+          if (boxPairLoose(a, b)) { minPx *= V65.boxSepK; }
           if (dpx < 0.0001) {              /* 완전히 같은 점 — 결정적 방향으로 갈라놓는다 */
             dx = 0.4 * (i % 2 ? 1 : -1); dy = 0.4 * (j % 2 ? 1 : -1);
             sx = -dy * rt.ky; sy = dx * rt.kx; dpx = Math.hypot(sx, sy);
@@ -4994,6 +5052,9 @@
     var prev = ball.carrier ? ball.carrier.side : ball.from ? ball.from.side : null;
     if (ball.carrier && ball.carrier !== p) { ball.carrier.stun = Math.max(ball.carrier.stun, 0.15); }
     ball.carrier = p;
+    /* v65 계측 — 이 선수가 공을 받은 횟수(볼 터치 분포) */
+    v65t.touch[p.side][p.name] = (v65t.touch[p.side][p.name] || 0) + 1;
+    p.recvN = (p.recvN || 0) + 1;
     ball.from = null;
     ball.receiver = null;
     ball.kind = 'idle';
@@ -5014,6 +5075,24 @@
       p.oneT = simTime + 0.8;
       v54t.cutRecv[p.side] += 1;
       bubbleUnique(p, '⚡ 원터치!', '#ffe28a', 0.9);
+    }
+    /* v65 ④ — 박스 부근에서 공을 받았고 동료가 곁에 있으면 2:1 원투를 준비한다.
+       (받자마자 벽패스 → 돌아온 공을 원터치 슛. 박스 안 2:1 장면이 경기마다 실제로 나오게) */
+    if (!isGK(p) && play.phase === 'play' && v65t.route[p.side].box21 < 6) {
+      var gyR = attackGoalY(p.side), dR = Math.abs(p.y - gyR);
+      if (dR < V54.boxD + 9) {
+        var mateR = null, bvR = -1e9, iR, qR, dQR, vR;
+        for (iR = 0; iR < players.length; iR++) {
+          qR = players[iR];
+          if (qR === p || qR.side !== p.side || qR.off || isGK(qR)) { continue; }
+          dQR = Math.hypot(qR.x - p.x, qR.y - p.y);
+          if (dQR < 4 || dQR > 20) { continue; }
+          if (isOffsidePos(qR)) { continue; }
+          vR = 22 - dQR + (isFwdGroup(qR) ? 3 : 0) + (nearestOpponent(qR, 8).dist < 3 ? 2 : 0);
+          if (vR > bvR) { bvR = vR; mateR = qR; }
+        }
+        if (mateR) { p.box21Mate = mateR; p.box21T = simTime + 1.3; }
+      }
     }
     /* v50 ① — 쿠션 트래핑 창: 공을 받은 순간부터 0.16초 동안 '지금 공 위치 → 발 앞 목표'로
        감속 합류한다. 예전엔 받는 순간 공이 발밑으로 스냅해 자석처럼 보였다. */
@@ -5430,6 +5509,16 @@
     var switchUrge = (pressed && onFlank && play.stage !== 'build') ||
       (centralCrowd >= 4 && play.stage !== 'build' && (p.x < 42 || p.x > 58 || p.y > 30));
     var best = null, bestScore = -1e9, i, q, d, fwd, open, score;
+    /* v65 — 고립 선수 보정: 우리 팀 필드 플레이어의 평균 리시브(볼 터치) 횟수를 기준으로
+       훨씬 적게 공을 받은 동료(LWB·DM 등)에게 가산점을 준다. 볼이 한쪽 레일에서만 돌던
+       '고립 선수' 현상을 패스 대상 선정 단계에서 구조적으로 풀어 준다. */
+    var recvSum = 0, recvCnt = 0, tq, ti;
+    for (ti = 0; ti < players.length; ti++) {
+      tq = players[ti];
+      if (tq.side !== p.side || tq.off || isGK(tq)) { continue; }
+      recvSum += (tq.recvN || 0); recvCnt += 1;
+    }
+    var recvAvg = recvCnt ? recvSum / recvCnt : 0;
     /* v39c — 공격 진영 후진 패스는 '전진 옵션이 하나도 없을 때만' 쓰는 예비 후보로 분리한다 */
     var atkHalfNow = progressOf(p.side, p.y) > 0.50, bestBack = null, bestBackScore = -1e9, backPick;
     /* v39c — 후진 패스를 분리하는 구간: 공격 3분의 1(골문 42 앞). 중원까지 묶으면 빌드업이 죽는다
@@ -5448,13 +5537,25 @@
       }
       fwd = (p.y - q.y) * (p.side === 'home' ? 1 : -1);
       open = nearestOpponent(q, 26).dist;
+      /* v65 — 반대편 전환(switch) · 횡방향 전개 · 고립 보정 */
+      var isOppositeSide = Math.abs(q.x - p.x) > 30;
+      var sideBonus = (isOppositeSide && open > 8) ? V65.sideK : 0;
+      var lateralProg = Math.abs(q.x - p.x) * V65.lateralK;
+      var isoBonus = (recvAvg >= 2) ? clamp((recvAvg - (q.recvN || 0)) * V65.isoK, 0, V65.isoMax) : 0;
+      if (sideBonus > 0) { v65t.switchSide[p.side] += 1; }
+      if (isoBonus > 0.5) { v65t.isoBoost[p.side] += 1; }
       if (play.stage === 'build') {
         score = -Math.abs(d - 17) * 0.55 + open * 1.35 - Math.max(0, fwd - 6) * 0.5
-          + (isMidGroup(q) ? 7 : 0) + (isDefGroup(q) ? 4 : 0);
+          + (isMidGroup(q) ? 7 : 0) + (isDefGroup(q) ? 4 : 0) + sideBonus + isoBonus * 0.6;
       } else if (play.stage === 'mid') {
-        score = fwd * 1.35 - d * 0.16 + open * 1.3 - (fwd < -7 ? 12 : 0);
+        score = fwd * V65.fwdMid + lateralProg - d * 0.14 + open * 1.4 + sideBonus + isoBonus - (fwd < -7 ? 12 : 0);
       } else {
-        score = fwd * 1.75 - d * 0.10 + open * 1.35 - (fwd < -10 ? 22 : 0);
+        /* v65 — 마무리 구간에서는 횡·전환 가산을 절반으로 줄인다.
+           넓게 벌리는 건 빌드업·중원에서 하고, 박스 앞에서는 골문으로 향하는 패스를 먼저 본다 */
+        /* v65 — 마무리(final) 구간은 v64의 직선성을 유지한다.
+           전환·횡 전개 가산(sideBonus·lateralProg)은 빌드업·중원에서만 걸어,
+           골문 앞에서 공이 옆으로만 돌아 슈팅이 줄던 부작용을 막는다. */
+        score = fwd * V65.fwdFinal - d * 0.10 + open * 1.35 - (fwd < -10 ? 22 : 0);
       }
       if (tiki && d < 18) { score += 9; }
       if (tiki && d > 30) { score -= 6; }
@@ -5478,6 +5579,8 @@
       if (q.mark && q.mark === p) { score -= 4; }
       /* v49 ③ — 오버래핑 중인 풀백·윙백을 먼저 본다 */
       if (q.overlapT > 0) { score += 16; }
+      /* v65 — 달리는 동료(침투·오버래핑·원투)에게 주는 패스 가산 */
+      if (q.runT > 0.2 && fwd > -2 && !isOffsidePos(q)) { score += 5; }
       /* v29 ① — 측면 압박 탈출: 반대편 넓은 동료에게 주는 비용을 크게 낮춘다 */
       if (switchUrge) {
         var crossD = Math.abs(q.x - p.x);
@@ -5739,6 +5842,16 @@
       if (pn[pkey]) { pn[pkey].n += 1; pn[pkey].from = p.name; pn[pkey].to = q.name; }
       else { pn[pkey] = { from: p.name, to: q.name, fromId: p.player.id, toId: q.player.id, n: 1 }; }
     }
+    /* v65 계측 — 패스맵: 출발·도착 좌표와 패스 종류(분산·좌우 비중 계산용) */
+    if (q && p) {
+      var plog = v65t.pass[p.side];
+      if (plog.length < 4000) {
+        plog.push({ f: p.name, t: q.name, x1: Math.round(p.x * 10) / 10, y1: Math.round(p.y * 10) / 10,
+          x2: Math.round(q.x * 10) / 10, y2: Math.round(q.y * 10) / 10, k: type });
+      }
+      if (type === 'through') { v65t.route[p.side].through += 1; }
+      if (type === 'cross' || type === 'cutback') { v65t.route[p.side].flank += 1; }
+    }
     /* v20 ① 계측: 공이 실제로 어느 레인으로 갔는가 */
     if (p.side === 'home' && q) {
       var laneKey = q.x < 40 ? 'left' : (q.x > 60 ? 'right' : 'center');
@@ -5834,6 +5947,11 @@
         U.josa(short(rv.name), '의') + ' 리턴을 받습니다 — 수비가 둘만 남았습니다!', 'tactic');
       play.oneTwoLine = { x1: rv.x, y1: rv.y, x2: p.x, y2: p.y, t: 1.1, t0: 1.1, side: p.side, ret: true };
       p.runT = Math.max(p.runT || 0, 1.2);
+      /* v65 ④ — 박스 2:1 원투의 마무리: 돌아온 공을 원터치로 때린다 */
+      if (wt.box21) {
+        p.oneT = simTime + 0.85;
+        bubbleUnique(p, '💥 원투 슛!', '#ffe28a', 1.0);
+      }
     } else {
       say('👟 원투 패스! ' + U.josa(short(p.name), '이/가') + ' 벽을 만들고 돌아 들어갑니다!', 'normal');
     }
@@ -5886,6 +6004,49 @@
     v39t.soloBy[p.side] = (v39t.soloBy[p.side] || 0) + 1;
   }
 
+  /* v65 ③ — 아크 정면 타깃: 박스 바깥(18.9~23) 중앙에서 중거리를 때릴 수 있는 동료.
+     측면 컷백이 골문 앞에만 몰리지 않고 아크로 빠져 중거리로 이어지게 한다. */
+  function arcFrontTarget(p) {
+    var best = null, bv = -1e9, i, q, d, open, v;
+    var gy = attackGoalY(p.side);
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q === p || q.side !== p.side || q.off || isGK(q)) { continue; }
+      if (Math.abs(q.x - 50) > 20) { continue; }
+      var distQ = Math.abs(q.y - gy);
+      if (distQ < V54.boxD - 5 || distQ > V54.boxD + 9) { continue; }
+      d = Math.hypot(q.x - p.x, q.y - p.y);
+      if (d < 5 || d > 26) { continue; }
+      if (isOffsidePos(q)) { continue; }
+      open = nearestOpponent(q, 18).dist;
+      if (open < 3.5) { continue; }
+      v = open * 1.2 + (isMidGroup(q) ? 6 : 0) + (pbOf(q).longProb > 0 ? 9 : 0) + Math.random() * 3;
+      if (v > bv) { bv = v; best = q; }
+    }
+    return best;
+  }
+
+  /* v65 ④ — 박스 안 2:1 짝: 바로 옆에서 원투 벽을 서 줄 동료 */
+  function boxPairTarget(p) {
+    var best = null, bv = -1e9, i, q, d, open, v;
+    var gy = attackGoalY(p.side);
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q === p || q.side !== p.side || q.off || isGK(q)) { continue; }
+      var inBoxZone = Math.abs(q.y - gy) <= V54.boxD + 12;
+      if (!inBoxZone && !q.boxSlot && progressOf(q.side, q.y) < progressOf(p.side, p.y) + 0.02) { continue; }
+      if (Math.abs(q.x - p.x) > 24) { continue; }
+      d = Math.hypot(q.x - p.x, q.y - p.y);
+      if (d < 5 || d > 24) { continue; }
+      if (isOffsidePos(q)) { continue; }
+      open = nearestOpponent(q, 12).dist;
+      if (open < 1.6) { continue; }
+      v = open * 1.4 + (isFwdGroup(q) ? 5 : 0) + Math.random() * 3;
+      if (v > bv) { bv = v; best = q; }
+    }
+    return best;
+  }
+
   function dribble(p) {
     /* v18 ① — GK는 절대 드리블하지 않는다 (안전장치: 다른 경로로 불려도 막힌다) */
     if (isGK(p)) { v18t.gkDribble += 1; return; }
@@ -5895,6 +6056,14 @@
     p.dribbleX = p.x + side * range(3, 8);
     p.dribbleY = p.y + dir * range(6, 12);
     p.dribbleT = 0.55;
+    /* v65 ① — 측면 자원은 공간이 열려 있으면 터치라인을 따라 내려가 크로스·컷백 각을 만든다 */
+    if ((isWingerPos(p) || p.pos === 'LWB' || p.pos === 'RWB' || p.pos === 'LB' || p.pos === 'RB') &&
+        progressOf(p.side, p.y) > 0.28 && nearestOpponent(p, 10).dist > 3.2) {
+      var hugX = p.x < 50 ? 6.5 : 93.5;
+      p.dribbleX = clamp(p.x + (hugX - p.x) * 0.5, 4, 96);
+      p.dribbleY = clamp(p.y + dir * range(8, 13), 4, WORLD_H - 4);
+      bubbleUnique(p, '↗ 측면 떨어!', '#ffe28a', 0.9);
+    }
     if (chance(0.5)) { bubble(p, '💨 돌파!', '#ffe28a', 1.0); }
     p.kind = 'dribble';
   }
@@ -6171,13 +6340,42 @@
 
   function decide() {
     var p = ball.carrier;
-    if (!p) { return; }    /* v18 ① — GK는 이 함수의 나머지 분기를 타지 않는다 (드리블 금지) */
+    if (!p) { return; }
+    /* v18 ① — GK는 이 함수의 나머지 분기를 타지 않는다 (드리블 금지) */
     if (isGK(p)) {
       v18t.gkDecision += 1;
       if (gkDistribute(p)) { actionTimer = 0.42 + Math.random() * 0.22; return; }
       v18t.gkClear += 1;
       actionTimer = 0.5;
       return;
+    }
+    /* v65 ④ — 박스 2:1 원투: 벽이 된 동료가 바로 돌려준다 */
+    if (oneTwo && oneTwo.box21 && ball.carrier === oneTwo.receiver && oneTwo.t > 0) {
+      if (wallReturn(ball.carrier, oneTwo, true)) { actionTimer = 0.10; return; }
+      oneTwo = null;
+    }
+    /* v65 ③ — 아크 정면에서 받아 곧바로 중거리 (받은 자리가 아크 정면이면 이 한 방) */
+    if (p.arcShotT && simTime < p.arcShotT) {
+      p.arcShotT = 0;
+      var aR = Math.abs(p.y - attackGoalY(p.side));
+      if (aR > 14 && aR < 30 && chance(V65.arcShotK)) {
+        v65t.route[p.side].arc += 1;
+        bubbleUnique(p, '💥 아크 정면 중거리!', '#ffe28a', 1.0);
+        shoot(p, aR);
+        return;
+      }
+    }
+    /* v65 ③ — 아크 정면에서 받은 첫 터치 중거리 슛 */
+    if (p.oneArc && simTime < p.oneArc) {
+      p.oneArc = 0;
+      var aDist = Math.abs(p.y - attackGoalY(p.side));
+      if (aDist > 6 && aDist < 32 && chance(p.arcShotT && simTime < p.arcShotT ? 0.88 : V65.arcShotK)) {
+        v65t.route[p.side].arc += 1;
+        v65t.lastArc[p.side] = simTime;
+        bubbleUnique(p, '💥 아크 정면 중거리!', '#ffe28a', 1.0);
+        shoot(p, aDist);
+        return;
+      }
     }
     /* v54 — 컷백 원터치: 박스 안에서 받자마자 때린다 */
     if (p.oneT && simTime < p.oneT) {
@@ -6293,6 +6491,77 @@
         chance(clamp(V48.penK * (0.85 + dribbleSkill(p) * 0.4) * (dist < 20 ? 1.55 : 1), 0.18, 0.90))) {
       v48t.penetrateTry += 1;
       if (penetrate(p, dist, pressure, opp)) { return; }
+    }
+    /* v65 ④ — 받자마자 2:1: 박스 부근에서 공을 받았고 곁에 동료가 있으면 벽패스로 수비를 지운다 */
+    if (p.box21Mate && simTime < (p.box21T || 0)) {
+      var m21 = p.box21Mate;
+      p.box21Mate = null;
+      if (m21 && !m21.off && m21.side === p.side &&
+          Math.hypot(m21.x - p.x, m21.y - p.y) < 22 &&
+          simTime - v65t.lastBox21[p.side] > V65.box21Cool && chance(0.62)) {
+        if (kickPass(p, m21, 'short')) {
+          var gx21b = clamp(m21.x + (p.x - m21.x) * -0.1 + range(-2, 2), 36, 64);
+          var gy21b = clamp(attackGoalY(p.side) - goalDir(p.side) * range(9, 13), 4, WORLD_H - 4);
+          oneTwo = { passer: p, receiver: m21, x: gx21b, y: gy21b, t: 1.5, v49: true, box21: true };
+          p.runTo = { x: gx21b, y: gy21b }; p.runT = 1.45;
+          v65t.lastBox21[p.side] = simTime;
+          v65t.route[p.side].box21 += 1;
+          play.oneTwoLine = { x1: p.x, y1: p.y, x2: gx21b, y2: gy21b, t: 1.1, t0: 1.1, side: p.side };
+          bubbleUnique(p, '🔁 박스 2:1!', '#8ff0b6', 1.1);
+          actionTimer = 0.10;
+          return;
+        }
+      }
+    }
+    /* v65 ④ — 박스 안 2:1 원투: 박스 앞에서 박스 안 동료에게 넣고, 그 동료가 벽이 되어 돌려준다.
+       받은 쪽은 원터치로 때린다. (박스 안에서 공을 잡았을 때만 보던 v48~v64의 원투를
+       '박스로 들어가는 마지막 패스' 구간까지 넓혀, 실제 2:1 장면이 경기마다 나오게 했다) */
+    if (dist < V54.boxD + 12 && progressOf(p.side, p.y) > 0.58 && pressure < V65.box21Press &&
+        simTime - v65t.lastBox21[p.side] > V65.box21Cool &&
+        v65t.route[p.side].box21 < 6 && chance(V65.box21K)) {
+      v65t.try[p.side].box21 += 1;
+      var mate21 = boxPairTarget(p);
+      if (mate21) { v65t.try[p.side].box21Mate += 1; }
+      if (mate21 && kickPass(p, mate21, 'short')) {
+        var gx21 = clamp(mate21.x + (p.x - mate21.x) * -0.15 + range(-2, 2), 36, 64);
+        var gy21 = clamp(attackGoalY(p.side) - goalDir(p.side) * range(8, 12), 4, WORLD_H - 4);
+        oneTwo = { passer: p, receiver: mate21, x: gx21, y: gy21, t: 1.5, v49: true, box21: true };
+        p.runTo = { x: gx21, y: gy21 }; p.runT = 1.45;
+        v65t.lastBox21[p.side] = simTime;
+        v65t.route[p.side].box21 += 1;
+        play.oneTwoLine = { x1: p.x, y1: p.y, x2: gx21, y2: gy21, t: 1.1, t0: 1.1, side: p.side };
+        bubbleUnique(p, '🔁 박스 2:1!', '#8ff0b6', 1.1);
+        actionTimer = 0.12;
+        return;
+      }
+    }
+    /* v65 ③ — 컷백 → 아크 정면 중거리: 박스 측면에서 골문 각이 없으면 아크로 낮게 깔아 준다 */
+    if (inBox && Math.abs(p.x - 50) > 11 && dist < V54.boxD && pressure < V65.box21Press &&
+        simTime - v65t.lastArc[p.side] > V65.arcCool && chance(V65.arcK)) {
+      v65t.try[p.side].arc += 1;
+      var arcT = arcFrontTarget(p);
+      if (arcT && kickPass(p, arcT, 'short')) {
+        v65t.try[p.side].arcPass += 1;
+        arcT.oneArc = simTime + 1.7;
+        arcT.arcShotT = simTime + 1.5;
+        arcT.runTo = { x: arcT.x, y: attackGoalY(arcT.side) - goalDir(arcT.side) * (V54.boxD + 2) };
+        arcT.runT = 1.3;
+        v65t.lastArc[p.side] = simTime;
+        bubbleUnique(p, '↩ 아크로 컷백', '#ffd98a', 1.1);
+        actionTimer = 0.12;
+        return;
+      }
+    }
+    /* v65 ③ — 아크 정면 중거리: 박스 바로 앞(아크)에서 공을 잡고 앞이 열려 있으면 중거리를 노린다.
+       (측면 컷백이 아크로 빠지면 이 한 방으로 이어지고, 스스로 아크까지 몰고 와서도 때린다) */
+    if (dist > V54.boxD - 3.5 && dist < 27 && Math.abs(p.x - 50) < 20 && pressure > 3.5 &&
+        simTime - v65t.lastArc[p.side] > V65.arcCool && chance(V65.arcDirectK)) {
+      v65t.route[p.side].arc += 1;
+      v65t.lastArc[p.side] = simTime;
+      v65t.try[p.side].arc = (v65t.try[p.side].arc || 0) + 1;
+      bubbleUnique(p, '💥 아크 정면 중거리!', '#ffe28a', 1.0);
+      shoot(p, dist);
+      return;
     }
     /* 1) 슛 */
     if (dist < shootRange) {
@@ -6415,12 +6684,14 @@
     /* v48 — 박스로 들어가는 동료가 있으면 폭이 조금 덜 깊어도 공중 크로스를 올린다(인플레이 헤더의 입구) */
     var airT = boxRunTarget(p, 0.66);
     if ((play.stage === 'wide' || play.stage === 'final' ||
+        (Math.abs(p.x - 50) > 26 && progressOf(p.side, p.y) > 0.62) ||
         (Math.abs(p.x - 50) > 22 && progressOf(p.side, p.y) > 0.55)) &&
         deepWide && dist < 38 + Math.max(0, xBias - 1) * 4) {
       v48t.diag.crossBlock += 1;
       if (airT) { v48t.diag.boxT += 1; }
       if (airT && Math.abs(p.x - 50) > 20 && chance(clamp(V48.airCross * xBias, 0.20, 0.85))) {
         v48t.diag.airTry += 1;
+        v65t.route[p.side].flank += 1;
         launchAirCross(p, airT);
         return;
       }
@@ -6429,6 +6700,22 @@
          v54 — 박스 안 슈팅을 늘리는 핵심 입구. 컷백 확률을 올리고(0.18→0.30 · 깊은 측면 0.40→0.62),
          받는 동료가 박스 안에서 **원터치 슛**으로 마무리하도록 표식을 남긴다. */
       var deepFlank = p.x < 16 || p.x > 84;
+      /* v65 ③ — 컷백 → 아크 정면: 박스가 붐비면 골문 앞 대신 아크로 낮게 깔아 중거리로 잇는다 */
+      if (simTime - v65t.lastArc[p.side] > V65.arcCool && chance(V65.arcK)) {
+        v65t.try[p.side].arc += 1;
+        var arcT2 = arcFrontTarget(p);
+        if (arcT2 && kickPass(p, arcT2, 'short')) {
+          v65t.try[p.side].arcPass += 1;
+          arcT2.oneArc = simTime + 1.7;
+          arcT2.arcShotT = simTime + 1.5;
+          arcT2.runTo = { x: arcT2.x, y: attackGoalY(arcT2.side) - goalDir(arcT2.side) * (V54.boxD + 2) };
+          arcT2.runT = 1.3;
+          v65t.lastArc[p.side] = simTime;
+          bubbleUnique(p, '↩ 아크로 컷백', '#ffd98a', 1.1);
+          actionTimer = 0.12;
+          return;
+        }
+      }
       var cutF = sty.key === 'wingplay' ? 0.74 : (deepFlank ? V54.cutKDeep : V54.cutK);
       if (box && chance(cutF)) {
         if (kickPass(p, box, 'cutback')) {
@@ -12689,6 +12976,67 @@
   };
 
   /* v35 QA — 양 사이드 활용도 계측: 레인 분포·윙 폭·전환/크로스/컷백/측면 진입 */
+  /* v65 계측 — 패스맵(평균·분산) · 선수별 터치 분포 · 공격 루트 분기 (QA 전용) */
+  M.v65 = function () {
+    function mean(a) { var m = 0, i; for (i = 0; i < a.length; i++) { m += a[i]; } return a.length ? m / a.length : 0; }
+    function sdev(a) {
+      if (a.length < 2) { return 0; }
+      var m = mean(a), s = 0, i;
+      for (i = 0; i < a.length; i++) { s += (a[i] - m) * (a[i] - m); }
+      return Math.sqrt(s / a.length);
+    }
+    var out = { touch: {}, pass: {}, route: { home: {}, away: {} }, secSep: v65t.secSep || null };
+    var sides = ['home', 'away'], i, j, s2, p2;
+    for (i = 0; i < sides.length; i++) {
+      s2 = sides[i];
+      var rows = [], k, tot = 0;
+      for (k in v65t.touch[s2]) {
+        if (!v65t.touch[s2].hasOwnProperty(k)) { continue; }
+        rows.push({ name: k, n: v65t.touch[s2][k], pos: '' });
+        tot += v65t.touch[s2][k];
+      }
+      for (j = 0; j < players.length; j++) {
+        p2 = players[j];
+        if (p2.side !== s2) { continue; }
+        for (var r = 0; r < rows.length; r++) { if (rows[r].name === p2.name) { rows[r].pos = p2.pos; } }
+      }
+      rows.sort(function (a, b) { return b.n - a.n; });
+      var mn = rows.length ? rows[rows.length - 1].n : 0, mx = rows.length ? rows[0].n : 0;
+      var avg = rows.length ? tot / rows.length : 0;
+      var cv = (avg > 0) ? Math.round(sdev(rows.map(function (x) { return x.n; })) / avg * 1000) / 1000 : 0;
+      out.touch[s2] = { n: tot, players: rows, min: mn, max: mx, avg: Math.round(avg * 10) / 10, cv: cv, fieldN: rows.length };
+      var log = v65t.pass[s2] || [];
+      var tx = [], ty = [], fx = [], fy = [], lane = { left: 0, center: 0, right: 0 }, dir = { fwd: 0, flat: 0, back: 0 };
+      var types = {};
+      for (j = 0; j < log.length; j++) {
+        var e = log[j];
+        tx.push(e.x2); ty.push(e.y2); fx.push(e.x1); fy.push(e.y1);
+        if (e.x2 < 40) { lane.left += 1; } else if (e.x2 > 60) { lane.right += 1; } else { lane.center += 1; }
+        var dy = e.y2 - e.y1;
+        /* 홈은 y=0 골문 쪽으로 공격한다 → 전진은 dy < 0, 원정은 dy > 0 */
+        var fwdDy = (s2 === 'home') ? -dy : dy;
+        if (fwdDy > 1) { dir.fwd += 1; } else if (fwdDy < -1) { dir.back += 1; } else { dir.flat += 1; }
+        types[e.k] = (types[e.k] || 0) + 1;
+      }
+      var n2 = log.length || 1;
+      out.pass[s2] = {
+        n: log.length,
+        tgtX: Math.round(mean(tx) * 10) / 10, tgtY: Math.round(mean(ty) * 10) / 10,
+        sdX: Math.round(sdev(tx) * 10) / 10, sdY: Math.round(sdev(ty) * 10) / 10,
+        sdFx: Math.round(sdev(fx) * 10) / 10,
+        lane: { left: Math.round(lane.left / n2 * 1000) / 10, center: Math.round(lane.center / n2 * 1000) / 10, right: Math.round(lane.right / n2 * 1000) / 10 },
+        dir: { fwd: Math.round(dir.fwd / n2 * 1000) / 10, flat: Math.round(dir.flat / n2 * 1000) / 10, back: Math.round(dir.back / n2 * 1000) / 10 },
+        types: types
+      };
+      out.route[s2] = { flank: v65t.route[s2].flank, through: v65t.route[s2].through, arc: v65t.route[s2].arc, box21: v65t.route[s2].box21 };
+      out.isoBoost = { home: v65t.isoBoost.home, away: v65t.isoBoost.away };
+      out.switchSide = { home: v65t.switchSide.home, away: v65t.switchSide.away };
+      out.cfg = V65;
+      out.try = v65t.try;
+    }
+    return out;
+  };
+
   M.v35 = function () {
     var t = v35t.laneTicks.home, tot = t.l + t.c + t.r || 1;
     var pct = function (v) { return Math.round(v / tot * 1000) / 10; };
