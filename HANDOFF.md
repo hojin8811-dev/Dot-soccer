@@ -1020,7 +1020,7 @@ v59까지 감독은 등급이 높을수록 특기 수치가 컸다(동 3 · 은 
 - `cwc` 8 / `legacy` 5 / `contract` 9 / `record` 6 / `layout` 8 / `balance` 5 — 클럽 월드컵 3라운드 우승, 결번 +1%, 오퍼 3장·이적 새 챕터, 기록실 연대기·TOP, 844×390·915×412 넘침 0, 12경기 **1.4~2.2골**
 - **기존 회귀**: `v59_check` **59/59** · `v58_check` **70/70**
 - **라이브 검증(`?v=60&b=62`, `v60_check live`)** — **23/23 PASS**: md5 **9/9 일치**(index · data · pvp · match · bgm · game · style · sw · manifest) · 타이틀 `꼬마일레븐 FC v60 — 감독 전술 3축 · 100시즌 장기 순환` · 라이브 특기 총합 `[6]` · 3축 `press/wing/high` · **포메이션 42종 · 변형 28종 · 감독 50명 전원 변형 배치** · `4-4-2D` `ST2 · CM2 · DM2 · CB2 · LB · RB` / `4-4-2W` `ST2 · AM2 · DM2 · CB2 · LWB · RWB` · 마이팀 가족 8 + 변형 3칩 · 감독실 3축 카드 · 기록실 · 콘솔 0
-- **스크린샷 `preview/v60/`**: `v60-form-442d`(수비형 4-4-2) · `v60-form-442w`(공격형 4-4-2) · `v60-live-form`(라이브) · `v60-mgrroom` · `v60-mgrroom-formation` · `v60-squad` · `v60-squad-m03` · `v60-cwc` · `v60-cwc-champion` · `v60-contract-offer` · `v60-legacy` · `v60-record` · `v60-home-season` · `v60-layout-844x390` · `v60-layout-915x412` · `v60-match` · `v60-rotate`
+- **스크린샷 `preview/v60/`**: `v60-form-442d`(수비형 4-4-2) · `v60-form-442w`(공격형 4-4-2) · `v60-form-352d`(3-5-2 더블DM) · `v60-live-form`(라이브) · `v60-live-mgrroom` · `v60-live-record` · `v60-mgrroom` · `v60-mgrroom-formation` · `v60-squad` · `v60-squad-m03` · `v60-cwc` · `v60-cwc-champion` · `v60-contract-offer` · `v60-legacy` · `v60-record` · `v60-home-season` · `v60-layout-844x390` · `v60-layout-915x412` · `v60-match` · `v60-rotate`
 
 ## 2-28. v59 — 1군 포지션 변경 비용 등급별 차등 (`?v=59&b=61`, 2026-12-01)
 
