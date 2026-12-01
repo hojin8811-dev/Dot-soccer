@@ -1051,6 +1051,7 @@
     if (k === 'squad') {
       return '<div class="gb-lead">같은 선수라도 <b>제 자리에 세우느냐</b>가 경기력을 바꿉니다.</div>' +
         gbRow('적성', '주 포지션과 자리 적성을 맞춘다', '제 포지션(적성 8~9)에 세우면 페널티 0. 옆자리(적성 7~8)는 패스 오차 ×1.28~1.40·슈팅 정확도 -4~7%p, 비적성(4~6)은 ×1.70~2.05·-12~18%p, 완전 딴 자리·GK↔필드(1~3)은 ×2.40~2.80에 <b>볼 흘림</b>까지 크게 늘어납니다. 포메이션을 바꿔도 [자동 배치] 한 번이면 맞춰집니다.') +
+        gbRow('포지션', '포지션 변경 비용은 등급별', '1군 선수 상세창의 <b>🔄 포지션 변경</b>에서 바꿉니다. 등급이 높을수록 비싸고(동 2,500 · 은 4,000 · 금 6,000 · 레전드 9,000원), 바꾸면 <b>새 포지션 적성 9</b>·기존 적성은 7 이상 유지되며 롤·세부 능력치가 다시 맞춰집니다. 골키퍼는 필드로 나갈 수 없습니다.') +
         gbRow('체력', '60% 아래면 교체 후보', '선발 체력이 <b>60% 아래</b>로 떨어지면 교체를 준비하세요. 하프타임 추천서는 <b>체력 62% · 후반 예상 55%</b> 기준으로 같은 포지션 벤치를 1:1로 붙여 제안합니다. 교체는 경기당 최대 <b>5명</b>.') +
         gbRow('성장', '잠재력·각성·전용 패시브', 'OVR은 <b>잠재력</b>에서 멈춥니다. 잠재 상한을 넘기려면 <b>각성</b>(최대 +5), 21세까지는 유소년 EXP ×2.2. 전용 패시브는 2칸 — 포지션에 맞는 것(예: ST는 골문 앞 여우, CB는 철벽 수비)을 끼우세요.') +
         '<div class="gb-note">경기 중 체력은 사이드 [선발 11인] 바에서, 경기 뒤엔 클럽 &gt; 구단 &gt; [팀 컨디션 · 회복]에서 보입니다.</div>';
@@ -3563,12 +3564,31 @@
     return '<div class="aptmap">' + html + '</div>';
   }
 
-  /* ═════════════════  v51 — 1군 포지션 변경 (5,000원) ═════════════════
+  /* ═════════════════  v51 — 1군 포지션 변경 (v59부터 등급별 차등) ═════════════════
      1군 선수 상세 모달에서만 보인다(이적시장 비교·유소년 제외).
-     · 비용 5,000원 1회 차감 · **v58부터 GK는 제외 — 필드 포지션끼리만 변경**(호진님 확정)
+     · 비용은 선수 등급에 따라 다르다 — 동 2,500 · 은 4,000 · 금 6,000 · 레전드 9,000원 1회 차감
+     · **v58부터 GK는 제외 — 필드 포지션끼리만 변경**(호진님 확정)
      · 새 포지션 적성 9 / 기존 포지션 적성은 7 이상 유지
      · 새 포지션에 맞춰 롤 · 플레이 타입 · 세부 능력치 재계산 */
-  function posChangeCost() { return DS.POS_CHANGE_COST || 5000; }
+  function posChangeCost(p) {
+    return (DS.posChangeCostFor ? DS.posChangeCostFor(p) : (DS.POS_CHANGE_COST || 5000));
+  }
+  /* v59 — 등급 이름(동/은/금/레전드) */
+  function rarNameOf(p) {
+    var r = DS.RARITY && DS.RARITY[p && p.rarity];
+    return r ? r.name : '동';
+  }
+  /* v59 — 등급별 비용표 한 줄. 지금 선수 등급을 강조해 왜 이 값인지 보이게 한다 */
+  function posCostTableHTML(p) {
+    var keys = DS.RARITY_ORDER || ['dong', 'eun', 'geum', 'legend'], i, k, nm, out = '';
+    for (i = 0; i < keys.length; i++) {
+      k = keys[i];
+      nm = (DS.RARITY && DS.RARITY[k]) ? DS.RARITY[k].name : k;
+      out += '<span class="pc-cost' + (p && p.rarity === k ? ' on' : '') + '">' +
+        '<em>' + nm + '</em> ' + fmt(posChangeCost({ rarity: k })) + '</span>';
+    }
+    return '<div class="pc-costs">' + out + '</div>';
+  }
   /* v58 — 골키퍼 전용 자리: 필드 선수에게는 이 자리를 보여 주지 않는다 */
   var POS_CHANGE_LOCK = '골키퍼는 포지션을 변경할 수 없습니다';
   function fieldPosList() {
@@ -3586,7 +3606,7 @@
     return DS.ratingOf(q);
   }
   function posState(p, sel) {
-    var cost = posChangeCost();
+    var cost = posChangeCost(p);
     var lock = (DS.isGK && DS.isGK(p)) || sel === 'GK';
     return { cost: cost, same: sel === p.pos, poor: S.money < cost, lock: lock,
              can: !lock && sel !== p.pos && S.money >= cost };
@@ -3609,7 +3629,8 @@
     var keep = Math.max(p.apt[p.pos] || 7, 7);
     var nm = DS.POS[sel] ? DS.POS[sel].name : sel;
     if (st.poor) {
-      return '<b>' + p.pos + ' → ' + sel + ' ' + nm + '</b> 금화가 부족합니다 — 이 변경은 ' + fmt(st.cost) + '원, 보유 ' + fmt(S.money) + '. 금화를 모은 뒤 다시 시도하세요.';
+      return '<b>' + p.pos + ' → ' + sel + ' ' + nm + '</b> 금화가 부족합니다 — 이 변경은 ' + fmt(st.cost) + '원(' + rarNameOf(p) +
+        ' 등급), 보유 ' + fmt(S.money) + '. 금화를 모은 뒤 다시 시도하세요.';
     }
     var cur = DS.ratingOf(p), nxt = posPreviewOvr(p, sel), d = nxt - cur;
     return '<b>' + p.pos + ' ' + oldName + ' → ' + sel + ' ' + nm + '</b> · 새 포지션 적성 <b>9</b>, 기존 ' + p.pos +
@@ -3634,8 +3655,9 @@
         '<b>' + code + '</b><span>' + DS.POS[code].name + '</span>' +
         (code === p.pos ? '<em>현재</em>' : '') + '</button>';
     }
-    return '<div class="band">POSITION<span>🔄 포지션 변경 · ' + fmt(posChangeCost()) + '원</span></div>' +
+    return '<div class="band">POSITION<span>🔄 포지션 변경 · ' + fmt(posChangeCost(p)) + '원 (' + rarNameOf(p) + ' 등급)</span></div>' +
       '<div class="pc-box">' +
+      posCostTableHTML(p) +
       '<div class="pc-chips">' + chips + '</div>' +
       '<div class="pc-note" id="pc-note">' + posNoteHTML(p, sel) + '</div>' +
       '<button class="btn primary wide pc-go" id="pc-go" data-act="poschange" data-id="' + p.id + '" data-pos="' + sel + '"' +
@@ -3674,9 +3696,9 @@
     /* v58 — GK는 포지션 변경 불가. 골키퍼를 필드로, 필드를 GK로 옮길 수 없다(필드끼리만). */
     if ((DS.isGK && DS.isGK(p)) || newPos === 'GK') { toast(POS_CHANGE_LOCK + ' — 필드 포지션끼리만 변경됩니다.'); return; }
     if (newPos === p.pos) { toast('이미 ' + newPos + ' 포지션입니다. 다른 포지션을 고르세요.'); return; }
-    var cost = posChangeCost();
+    var cost = posChangeCost(p);
     if (S.money < cost) {
-      toast('금화가 부족합니다. 포지션 변경 ' + fmt(cost) + '원 · 보유 ' + fmt(S.money));
+      toast('금화가 부족합니다. 포지션 변경 ' + fmt(cost) + '원(' + rarNameOf(p) + ' 등급) · 보유 ' + fmt(S.money));
       return;
     }
     var oldPos = p.pos;
@@ -9802,9 +9824,10 @@
     roundInfo: roundInfo,
     ensureMarket: ensureMarket,
     ensureYouth: ensureYouth,
-    /* v51 — 1군 포지션 변경(5,000원) QA 훅 */
+    /* v51 — 1군 포지션 변경(v59 등급별 차등) QA 훅 */
     posChange: function (id, pos) { doPosChange(byId(id), pos); },
-    posChangeCost: posChangeCost,
+    posChangeCost: function (p) { return posChangeCost(typeof p === 'string' ? byId(p) : p); },
+    posChangeCosts: function () { return DS.POS_CHANGE_COSTS; },
     posLog: function (id) { var p = byId(id); return p && p.posLog ? p.posLog.slice() : []; },
     /* v39 — 유소년 승격/매각 흐름 검증용 */
     youthPromote: doYouthPromote,

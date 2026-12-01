@@ -795,11 +795,19 @@
     return pool[Math.floor(Math.random() * pool.length)].key;
   };
 
-  /* ── v51 — 1군 포지션 변경(5,000원) ──
+  /* ── v51 — 1군 포지션 변경 · v59부터 등급별 차등 비용 ──
      새 포지션에 맞는 전술 롤을 다시 고른다. 지금 롤이 새 포지션에서도 쓸 수 있으면 그대로 두고,
      아니면 기존 pickRoleFor 규칙(등급·나이)으로 새 포지션 롤을 고른다.
      롤이 없던 선수(Lv.3 미만)는 롤 없이 둔다 — 레벨업 후 진화 흐름을 건드리지 않는다. */
-  DS.POS_CHANGE_COST = 5000;
+  /* v59 — 등급별 포지션 변경 비용(호진님 지시). 등급이 높을수록 비싸다.
+     동 2,500 · 은 4,000 · 금 6,000 · 레전드 9,000 — 게임 안에서 포지션 변경 1회에 내는 금화. */
+  DS.POS_CHANGE_COSTS = { dong: 2500, eun: 4000, geum: 6000, legend: 9000 };
+  DS.POS_CHANGE_COST = 5000;   /* v51 값 — 등급을 모르는 선수·옛 세이브의 fallback */
+  DS.posChangeCostFor = function (p) {
+    var c = DS.POS_CHANGE_COSTS, k = p && p.rarity, v = c ? c[k] : null;
+    if (typeof v === 'number' && v > 0) { return v; }
+    return DS.POS_CHANGE_COST || 5000;
+  };
   DS.roleForPos = function (p, pos) {
     if (!p || !p.role) { return null; }
     var list = DS.rolesFor(pos) || [], i;

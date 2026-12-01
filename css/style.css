@@ -3288,6 +3288,19 @@ body.rot { overflow: hidden; }
 .gk-chip b { font-size: 8px; font-weight: 900; color: var(--gc, #c1911b); }
 .gk-role .gk-badge { flex: 0 0 auto; font-size: 7px; font-weight: 900; letter-spacing: .4px; color: #6b4f06;
   border: 1px solid rgba(107,79,6,.45); border-radius: 5px; padding: 1px 4px; background: rgba(255,255,255,.6); }
+/* ═══ v59 — 포지션 변경 등급별 비용표 (동 2,500 · 은 4,000 · 금 6,000 · 레전드 9,000) ═══ */
+.pc-costs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; }
+.pc-cost {
+  display: inline-flex; align-items: baseline; gap: 3px; padding: 1px 5px; border-radius: 6px;
+  border: 1px solid var(--line); background: #fff; font-size: 9px; font-weight: 900; color: var(--ink3);
+  letter-spacing: -.2px; line-height: 1.5; white-space: nowrap;
+}
+.pc-cost em { font-style: normal; font-size: 8px; font-weight: 800; color: var(--ink3); opacity: .85; }
+.pc-cost.on {
+  color: #1d3b07; background: linear-gradient(170deg, #d6fb8a, #a8da4e);
+  border-color: var(--lime2); box-shadow: 0 2px 7px rgba(166,216,76,.26);
+}
+.pc-cost.on em { color: #2f5410; opacity: 1; }
 /* 포지션 변경 잠금 (GK) */
 .pc-box.locked { background: #f6efdc; border-color: rgba(193,145,27,.5); }
 .pc-lock { display: flex; flex-direction: column; gap: 3px; font-size: 10px; line-height: 1.5; color: #6b4f06; }

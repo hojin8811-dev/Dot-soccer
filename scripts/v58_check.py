@@ -7,7 +7,7 @@
    · 상세창은 적성도 미니맵 대신 '골키퍼 전담 · 필드 포지션 변경 불가' 배지
 ③ 경기 엔진: 6종이 실제 판정에 들어가는지(반사신경 xG · 핸들링 쳐내기 · 공중볼 캐칭/펀칭 ·
    위치선정 중거리 · 킥·배급 골킥 · 1:1 저지 스위퍼)
-④ 1군 포지션 변경: GK↔필드 차단 · 필드끼리만 가능 · 5,000원 차감
+④ 1군 포지션 변경: GK↔필드 차단 · 필드끼리만 가능 · 등급별 비용 차감(v59: 동 2,500 ~ 레전드 9,000)
 ⑤ 옛 세이브 호환: subB.gk → 반사신경, sweeper 상승치 → GK 키로 매핑(중복 가산 없음)
 ⑥ 화면 회귀: 이적시장 GK/필드 카드 구분 · 844×390 넘침 0 · 915×412 · 390×844 회전 안내
 ⑦ 밸런스: 12경기 득점 대역·슈팅·0:0 유지 · 콘솔 에러 0
@@ -390,9 +390,10 @@ def run_poschange(pg):
     r3 = pg.evaluate("""(a) => { const S = DS.game.state();
         DS.game.posChange(a.fid, 'DM');
         const p = S.squad.find(x => x.id === a.fid);
-        return { pos: p.pos, money: S.money, apt: p.apt[p.pos], role: p.role }; }""", st)
+        return { pos: p.pos, money: S.money, apt: p.apt[p.pos], role: p.role, cost: DS.game.posChangeCost(p) }; }""", st)
     ok('poschange · 필드끼리(DM) 변경 허용 · 새 적성 9', r3['pos'] == 'DM' and r3['apt'] == 9, r3)
-    ok('poschange · 비용 5,000원 차감', r3['money'] == st['money'] - 5000, {'before': st['money'], 'after': r3['money']})
+    ok('poschange · 등급별 비용 차감(v59 — 동 2,500 ~ 레전드 9,000)', r3['cost'] in (2500, 4000, 6000, 9000)
+       and r3['money'] == st['money'] - r3['cost'], {'before': st['money'], 'after': r3['money'], 'cost': r3['cost']})
     ch = pg.evaluate("""() => ({ list: (function () {
           const out = []; for (const k of DS.POS_ORDER) { if (k !== 'GK') out.push(k); } return out; })() })""")
     ok('poschange · 필드 포지션 목록 12종(GK 제외)', len(ch['list']) == 12 and 'GK' not in ch['list'], ch['list'])

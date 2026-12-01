@@ -1,11 +1,11 @@
-/*! 꼬마일레븐 FC v58 — 골키퍼 전용 6대 능력치 · 필드 GK 능력 제거 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v58-20261201';
+/*! 꼬마일레븐 FC v59 — 포지션 변경 비용 등급별 차등 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v59-20261201';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=58&b=60', './js/data.js?v=58&b=60', './js/pvp.js?v=58&b=60', './js/match.js?v=58&b=60', './js/bgm.js?v=58&b=60', './js/game.js?v=58&b=60',
+        './css/style.css?v=59&b=61', './js/data.js?v=59&b=61', './js/pvp.js?v=59&b=61', './js/match.js?v=59&b=61', './js/bgm.js?v=59&b=61', './js/game.js?v=59&b=61',
         './assets/hero-banner.jpg'
       ]).catch(function () {});
     }).then(function () { return self.skipWaiting(); })
