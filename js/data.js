@@ -470,6 +470,169 @@
   };
 
   DS.FORMATIONS = FORMATIONS;
+  /* ═══════════════════════════════════════════════════════════════════════════
+     v60 ④ — 포메이션 세분화 (호진님 추가 지시)
+       "442도 st.2 cm.2 dm.2 cb.2 lb.1 rb.1 이렇게랑 st.2 am.2 dm.2 cb.2 wlb.1 wrb.1 이렇게 세분화"
+       "442 뿐만이 아니라 모든 포메이션에 특화"
+     → 가족(4-4-2 · 4-3-3 · 4-2-3-1 · 3-5-2 · 5-3-2 · 4-1-4-1 · 4-2-2-2 · 3-4-2-1 · 변칙)마다
+       **포지션 구성이 분명히 다른 변형 2종**을 두고, 각 변형은 고유 전술 특화(metrics)를 갖는다.
+       키 규칙: 같은 가족 안에서 `-D`(수비형 · 더블 볼란치/풀백) · `-W`(공격형 · 윙백/공미/투톱).
+     ═══════════════════════════════════════════════════════════════════════════ */
+  var POS_Y = { GK: 93, LB: 76, RB: 76, LWB: 60, RWB: 60, CB: 81, DM: 62, CM: 51, AM: 37, LWF: 40, RWF: 40, ST: 18, CF: 24 };
+  var POS_XS = {
+    GK: [50], LB: [12], RB: [88], LWB: [8], RWB: [92],
+    CB: [36, 64], DM: [38, 62], CM: [30, 70], AM: [36, 64], LWF: [16], RWF: [84],
+    ST: [38, 62], CF: [50]
+  };
+  /* 포지션 코드 배열 → 슬롯 좌표. 같은 포지션이 여럿이면 좌우 대칭으로 편다(3 CB는 26·50·74). */
+  function v60Slots(spec) {
+    var cnt = {}, i, p, out = [];
+    for (i = 0; i < spec.length; i++) { cnt[spec[i]] = (cnt[spec[i]] || 0) + 1; }
+    var seen = {};
+    for (i = 0; i < spec.length; i++) {
+      p = spec[i];
+      var xs = POS_XS[p] || [50], k = seen[p] || 0, x;
+      seen[p] = k + 1;
+      if (cnt[p] >= 3 && (p === 'CB')) { xs = [26, 50, 74]; }
+      else if (cnt[p] === 1) { xs = p === 'LWF' ? [16] : (p === 'RWF' ? [84] : [50]); }
+      x = xs[Math.min(k, xs.length - 1)];
+      var y = POS_Y[p] != null ? POS_Y[p] : 50;
+      if (p === 'CB' && cnt[p] >= 3) { y = (k === 1) ? 84 : 82; }
+      if (p === 'ST' && cnt[p] === 1) { y = 16; }
+      out.push({ pos: p, role: p, x: x, y: y });
+    }
+    /* 주장(☆) 표시 — 첫 CB · 중원 1명 · 최전방 1명 */
+    var capIdx = [], j;
+    for (j = 0; j < out.length; j++) { if (out[j].pos === 'CB' && !capIdx.length) { capIdx.push(j); } }
+    for (j = 0; j < out.length; j++) { if ((out[j].pos === 'DM' || out[j].pos === 'CM' || out[j].pos === 'AM') && capIdx.length < 2) { capIdx.push(j); } }
+    for (j = out.length - 1; j >= 0; j--) { if ((out[j].pos === 'ST' || out[j].pos === 'CF') && capIdx.length < 3) { capIdx.push(j); break; } }
+    for (j = 0; j < capIdx.length; j++) { out[capIdx[j]].k = true; }
+    return out;
+  }
+  /* 변형 정의 — fam: 가족 키 / kind: 'D'(수비형) 'W'(공격형) / spec: 11명 포지션 */
+  var V60_VARIANTS = {
+    '4-4-2D':   { fam: '4-4-2', kind: 'D', name: '4-4-2 더블DM', tag: '더블 볼란치', desc: '두 명의 6번이 수비 앞을 잠그고 투톱으로 한 번에',
+      spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'CM', 'CM', 'ST', 'ST'] },
+    '4-4-2W':   { fam: '4-4-2', kind: 'W', name: '4-4-2 윙백·AM', tag: '윙백·공미', desc: '윙백이 터치라인을 타고 공미 두 명이 박스로 침투',
+      spec: ['GK', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'DM', 'AM', 'AM', 'ST', 'ST'] },
+    '4-3-3D':   { fam: '4-3-3', kind: 'D', name: '4-3-3 정통 1DM', tag: '원볼란치·윙어', desc: '한 명의 6번과 두 명의 8번, 윙어가 폭을 지킨다',
+      spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'CM', 'CM', 'LWF', 'ST', 'RWF'] },
+    '4-3-3W':   { fam: '4-3-3', kind: 'W', name: '4-3-3 2AM·윙백', tag: '공미 2명·윙백', desc: '풀백 대신 윙백, 중원에 공미 두 명을 세운 초공격',
+      spec: ['GK', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'AM', 'AM', 'LWF', 'CF', 'RWF'] },
+    '4-2-3-1D': { fam: '4-2-3-1', kind: 'D', name: '4-2-3-1 더블DM', tag: '볼란치 안정', desc: '두 명의 6번과 중원 두 명 — 실점 없이 경기를 누른다',
+      spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'CM', 'CM', 'AM', 'ST'] },
+    '4-2-3-1W': { fam: '4-2-3-1', kind: 'W', name: '4-2-3-1 윙백·3AM', tag: '3AM 공격', desc: '윙백이 올라가고 2선에 세 명 — 박스 침투 경로가 셋',
+      spec: ['GK', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'DM', 'AM', 'LWF', 'RWF', 'ST'] },
+    '3-5-2D':   { fam: '3-5-2', kind: 'D', name: '3-5-2 더블DM', tag: '더블DM·CF', desc: '스리백 앞에 6번 둘 · 처진 공격수와 원톱',
+      spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'DM', 'AM', 'ST', 'CF'] },
+    '3-5-2W':   { fam: '3-5-2', kind: 'W', name: '3-5-2 윙백·2ST', tag: '윙백·투톱', desc: '윙백이 측면을 모두 쓰고 공미가 투톱을 받친다',
+      spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'CM', 'CM', 'AM', 'ST', 'ST'] },
+    '5-3-2D':   { fam: '5-3-2', kind: 'D', name: '5-3-2 수비형 풀백', tag: '풀백·더블DM', desc: '윙백 대신 풀백 — 다섯 수비를 최대한 낮게',
+      spec: ['GK', 'LB', 'CB', 'CB', 'CB', 'RB', 'DM', 'DM', 'CM', 'ST', 'ST'] },
+    '5-3-2W':   { fam: '5-3-2', kind: 'W', name: '5-3-2 윙백·공미', tag: '윙백·공미', desc: '측면 윙백이 올라가 역습의 폭을 만든다',
+      spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'CM', 'AM', 'ST', 'ST'] },
+    '4-1-4-1D': { fam: '4-1-4-1', kind: 'D', name: '4-1-4-1 더블 피벗', tag: '더블 피벗', desc: '홀딩 한 명을 둘로 늘려 중원을 잠근다',
+      spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'CM', 'CM', 'AM', 'ST'] },
+    '4-1-4-1W': { fam: '4-1-4-1', kind: 'W', name: '4-1-4-1 윙백·2AM', tag: '윙백·2AM', desc: '윙백과 공미 둘로 4-1-4-1을 공격적으로',
+      spec: ['GK', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'CM', 'CM', 'AM', 'AM', 'ST'] },
+    '4-2-2-2D': { fam: '4-2-2-2', kind: 'D', name: '4-2-2-2 더블DM', tag: '더블DM·2CM', desc: '하프스페이스 대신 중원 두 명으로 균형',
+      spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'CM', 'CM', 'ST', 'ST'] },
+    '4-2-2-2W': { fam: '4-2-2-2', kind: 'W', name: '4-2-2-2 윙백·2AM', tag: '윙백·하프스페이스', desc: '윙백이 폭을 만들고 하프스페이스 두 명이 침투',
+      spec: ['GK', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'DM', 'AM', 'AM', 'ST', 'CF'] },
+    '3-4-2-1D': { fam: '3-4-2-1', kind: 'D', name: '3-4-2-1 더블DM', tag: '스리백·더블DM', desc: '스리백 앞에 6번 둘 — 실점 억제형',
+      spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'DM', 'AM', 'AM', 'ST'] },
+    '3-4-2-1W': { fam: '3-4-2-1', kind: 'W', name: '3-4-2-1 투톱 공격', tag: '스리백·투톱', desc: '공미 둘을 투톱으로 올려 두 명이 박스를 공유',
+      spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'CM', 'CM', 'AM', 'ST', 'ST'] },
+    '4-2-4D':   { fam: '4-2-4', kind: 'D', name: '4-2-4 더블DM', tag: '더블DM·포포', desc: '공격수 넷은 두고 뒤를 6번 둘로 받친다',
+      spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'LWF', 'RWF', 'ST', 'ST'] },
+    '4-2-4W':   { fam: '4-2-4', kind: 'W', name: '4-2-4 윙백·CF', tag: '윙백·포포', desc: '윙백과 윙어로 측면을 두 줄로 겹쳐 올린다',
+      spec: ['GK', 'CB', 'CB', 'LWB', 'RWB', 'CM', 'CM', 'LWF', 'RWF', 'ST', 'CF'] },
+    '4-1-3-2D': { fam: '4-1-3-2', kind: 'D', name: '4-1-3-2 더블DM', tag: '다이아·더블DM', desc: '전방 다이아 아래에 6번 두 명을 깐다',
+      spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'CM', 'AM', 'ST', 'ST'] },
+    '4-1-3-2W': { fam: '4-1-3-2', kind: 'W', name: '4-1-3-2 윙백·2AM', tag: '다이아·윙백', desc: '윙백과 공미 둘로 다이아를 위로 밀어 올린다',
+      spec: ['GK', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'LWF', 'AM', 'RWF', 'ST', 'CF'] },
+    '3-2-4-1D': { fam: '3-2-4-1', kind: 'D', name: '3-2-4-1 더블DM', tag: '박스 미드필더·안정', desc: '박스 미드필더 대신 6번 둘로 중앙을 잠근다',
+      spec: ['GK', 'CB', 'CB', 'CB', 'DM', 'DM', 'CM', 'LWB', 'RWB', 'AM', 'ST'] },
+    '3-2-4-1W': { fam: '3-2-4-1', kind: 'W', name: '3-2-4-1 투톱', tag: '박스 미드필더·투톱', desc: '윙백 둘과 투톱으로 박스에 인원을 최대로',
+      spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'DM', 'AM', 'ST', 'CF'] },
+    '3-4-1-2D': { fam: '3-4-1-2', kind: 'D', name: '3-4-1-2 더블DM', tag: '볼란테·안정', desc: '두 명의 6번과 처진 공격수로 실점을 줄인다',
+      spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'DM', 'AM', 'ST', 'CF'] },
+    '3-4-1-2W': { fam: '3-4-1-2', kind: 'W', name: '3-4-1-2 2CM·투톱', tag: '볼란테·투톱', desc: '중원 두 명을 8번으로 올려 투톱을 받친다',
+      spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'CM', 'CM', 'AM', 'ST', 'ST'] },
+    '5-2-2-1D': { fam: '5-2-2-1', kind: 'D', name: '5-2-2-1 풀백·더블DM', tag: '5백 수비형', desc: '풀백 다섯에 6번 둘 — 골문 앞을 두껍게',
+      spec: ['GK', 'LB', 'CB', 'CB', 'CB', 'RB', 'DM', 'DM', 'AM', 'AM', 'ST'] },
+    '5-2-2-1W': { fam: '5-2-2-1', kind: 'W', name: '5-2-2-1 윙백·2AM', tag: '5백 공격형', desc: '윙백이 올라가 10번 둘을 받친다',
+      spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'CM', 'DM', 'AM', 'AM', 'ST'] },
+    '3-3-1-3D': { fam: '3-3-1-3', kind: 'D', name: '3-3-1-3 더블DM', tag: '초공격·안정', desc: '최전방 셋은 두고 중원에 6번 둘을 깐다',
+      spec: ['GK', 'CB', 'CB', 'CB', 'DM', 'DM', 'CM', 'AM', 'LWF', 'ST', 'RWF'] },
+    '3-3-1-3W': { fam: '3-3-1-3', kind: 'W', name: '3-3-1-3 2AM', tag: '초공격·2AM', desc: '공미 둘을 세워 최전방 셋을 더 강하게 받친다',
+      spec: ['GK', 'CB', 'CB', 'CB', 'CM', 'CM', 'AM', 'AM', 'LWF', 'ST', 'RWF'] }
+  };
+  /* 가족 지표에서 변형 지표를 만든다 — 수비형은 라인·압박을 낮추고, 공격형은 폭·템포를 올린다 */
+  function v60Metrics(base, kind) {
+    var d = kind === 'D' ? { press: -5, line: -4, width: -3, tempo: -3 } : { press: 4, line: 3, width: 4, tempo: 4 };
+    return {
+      press: clamp(base.press + d.press, 20, 99), line: clamp(base.line + d.line, 20, 99),
+      width: clamp(base.width + d.width, 20, 99), tempo: clamp(base.tempo + d.tempo, 20, 99)
+    };
+  }
+  (function () {
+    var k, V, fam, slots;
+    for (k in V60_VARIANTS) {
+      if (!V60_VARIANTS.hasOwnProperty(k)) { continue; }
+      V = V60_VARIANTS[k];
+      fam = FORMATIONS[V.fam];
+      slots = v60Slots(V.spec);
+      FORMATIONS[k] = {
+        name: V.name, tag: V.tag, desc: V.desc, key: fam ? fam.key : 4,
+        variant: true, variantOf: V.fam, kind: V.kind, spec: V.spec.slice(),
+        metrics: fam ? v60Metrics(fam.metrics, V.kind) : { press: 66, line: 62, width: 62, tempo: 68 },
+        morph: fam && fam.morph ? fam.morph : null,
+        slots: slots
+      };
+    }
+  })();
+  DS.VARIANT_FORMATIONS = V60_VARIANTS;
+  /* 가족 키 — 변형이면 원래 가족을 돌려준다 */
+  DS.familyOf = function (key) {
+    var f = FORMATIONS[key];
+    if (!f) { return '4-4-2'; }
+    return f.variantOf || key;
+  };
+  /* 한 가족의 포메이션 목록 — [원형, ...변형] */
+  DS.variantsOf = function (fam) {
+    var out = [], k;
+    fam = DS.familyOf(fam);
+    if (FORMATIONS[fam]) { out.push(fam); }
+    for (k in FORMATIONS) {
+      if (FORMATIONS.hasOwnProperty(k) && FORMATIONS[k].variant && FORMATIONS[k].variantOf === fam) { out.push(k); }
+    }
+    return out;
+  };
+  /* 11명 포지션 구성 요약 — 'ST2 · CM2 · DM2 · CB2 · LB · RB' (공격 → 수비) */
+  DS.formationLineup = function (key) {
+    var f = FORMATIONS[key] || FORMATIONS['4-4-2'], cnt = {}, order = ['ST', 'CF', 'LWF', 'RWF', 'AM', 'CM', 'DM', 'CB', 'LWB', 'RWB', 'LB', 'RB'], i, out = [];
+    for (i = 0; i < f.slots.length; i++) { cnt[f.slots[i].pos] = (cnt[f.slots[i].pos] || 0) + 1; }
+    for (i = 0; i < order.length; i++) {
+      if (cnt[order[i]]) { out.push(order[i] + (cnt[order[i]] > 1 ? cnt[order[i]] : '')); }
+    }
+    return out.join(' · ');
+  };
+  DS.formationCounts = function (key) {
+    var f = FORMATIONS[key] || FORMATIONS['4-4-2'], cnt = {}, i;
+    for (i = 0; i < f.slots.length; i++) { cnt[f.slots[i].pos] = (cnt[f.slots[i].pos] || 0) + 1; }
+    return cnt;
+  };
+  /* 감독의 3축에 맞는 변형 — 압박/직선형은 공격형(-W), 역습/점유형은 수비형(-D) */
+  DS.variantFor = function (fam, axes) {
+    fam = DS.familyOf(fam);
+    var want = (axes && (axes.press === 'press' || axes.press === 'direct')) ? 'W' : 'D';
+    var k = fam + want;
+    if (FORMATIONS[k]) { return k; }
+    var vs = DS.variantsOf(fam);
+    return vs.length > 1 ? vs[1] : fam;
+  };
+
   DS.FORMATION_KEYS = ['4-2-3-1', '3-4-2-1', '4-3-3', '4-1-4-1', '4-4-2', '3-5-2', '5-3-2', '4-2-2-2'];
   DS.ANOMALY_KEYS = ['3-2-4-1', '3-4-1-2', '4-1-3-2', '5-2-2-1', '3-3-1-3', '4-2-4'];
   DS.ALL_FORMATION_KEYS = DS.FORMATION_KEYS.concat(DS.ANOMALY_KEYS);
@@ -5063,6 +5226,398 @@
     if (pos === 'CB' || pos === 'LB' || pos === 'RB' || pos === 'LWB' || pos === 'RWB') { return 'DF'; }
     if (pos === 'DM' || pos === 'CM' || pos === 'AM') { return 'MF'; }
     return 'FW';
+  };
+
+
+  /* ═══════════════════════════════════════════════════════════════════════════
+     v60 ① — 감독 전술 개성화: 능력치 동등화 + 전술 3축
+     호진님 지시(2026-12-01): "이 게임은 내가 감독이 되는거니까.. 감독의 능력치를 다
+     동등하게 하고 포메이션만 세분화 해서 442 전술을 쓰는 감독들중 압박을 하느냐 아니면
+     역습을 쓰느냐 주 공격루트 이런걸로 차이점을 두고 거기에 좋은 선수들 전략카드 조합으로
+     게임을 해가면 어떨까?"
+     → 등급(동·은·금·레전드)은 이제 '경력 표시'일 뿐이다. 경기 능력치는 50명 전원 동등.
+       차이는 오직 ① 주 포메이션 + 변형 대형(shape) ② 수비/압박 스타일 ③ 주 공격 루트.
+     ═══════════════════════════════════════════════════════════════════════════ */
+
+  /* ── ①-a 능력치 동등화 ──
+     기존 특기 값은 등급이 높을수록 컸다(동 3 · 은 4 · 금 6 · 레전드 8).
+     v60부터 모든 감독은 **특기 2종 × 3 = 총 6점**으로 똑같다.
+     등급은 특기를 '더 세게' 만들지 않고, 어떤 특기를 갖는지(성향)만 남긴다.
+     특기가 1개뿐이던 감독은 철학에 맞는 두 번째 특기를 붙여 2종을 맞춘다. */
+  var MGR_TRAIT_PT = 3, MGR_TRAIT_N = 2;
+  var MGR_PARTNER = {
+    org: 'pass', pass: 'org', def: 'jump', jump: 'def', press: 'speed', speed: 'press',
+    atk: 'shoot', shoot: 'atk'
+  };
+  (function () {
+    var i, j, m, keys, t;
+    for (i = 0; i < MANAGERS.length; i++) {
+      m = MANAGERS[i];
+      keys = [];
+      for (j = 0; j < (m.traits || []).length && keys.length < MGR_TRAIT_N; j++) {
+        t = m.traits[j] && m.traits[j].k;
+        if (t && keys.indexOf(t) < 0) { keys.push(t); }
+      }
+      if (keys.length < MGR_TRAIT_N) {
+        for (j = 0; j < keys.length; j++) {
+          t = MGR_PARTNER[keys[j]];
+          if (t && keys.indexOf(t) < 0) { keys.push(t); break; }
+        }
+      }
+      while (keys.length < MGR_TRAIT_N) { keys.push(keys.length ? 'org' : 'pass'); }
+      m.rawTraits = m.traits;
+      m.traits = [];
+      for (j = 0; j < keys.length; j++) { m.traits.push({ k: keys[j], v: MGR_TRAIT_PT }); }
+    }
+  })();
+  DS.MGR_TRAIT_PT = MGR_TRAIT_PT;
+  DS.MGR_TRAIT_N = MGR_TRAIT_N;
+  /* 육성 배율도 동등화 — 등급이 오르면 성장이 빨라지던 구조를 없앤다.
+     남는 차이는 '육성 유형'(어떤 능력치가 오르는가) 하나뿐이다. */
+  DS.MGR_EXP_MULT = 1.12;
+  DS.MGR_YOUTH_MULT = 1.28;
+  (function () {
+    var i, g;
+    for (i = 0; i < MANAGERS.length; i++) {
+      g = MANAGERS[i].growth;
+      if (!g) { continue; }
+      g.expMult = DS.MGR_EXP_MULT;
+      g.youthMult = DS.MGR_YOUTH_MULT;
+    }
+  })();
+
+  /* ── ①-b 3축 — ② 수비/압박 스타일 (press · counter · possession · direct) ──
+     수치는 js/match.js 가 그대로 읽어 라인 높이·압박 인원/반경·블록 간격·패스 취향을 바꾼다.
+       press  : 압박 지표 가산 (그 팀 press = 포메이션 + 전술철학 + 이 값)
+       line   : 수비 라인 높이 가산 (depth = 12 + line×0.44 + 이 값)
+       block  : 두 줄 블록 간격 가산 (blockBank)
+       through/long/short/maxPass/tempo/width : 패스 성향 가산
+       tackle : 태클 판정 가산 (수비수·미드필더)
+       drain  : 체력 소모 배율 */
+  var PRESS_STYLES = {
+    press: {
+      key: 'press', name: '전방 압박', short: 'PRESS', icon: '🔥', color: '#e2553f',
+      line: '상대 진영부터 물고 늘어진다 — 라인이 높고 압박 인원이 많다',
+      press: 11, line: 5, block: 1.0, width: 1, tempo: 4,
+      through: -0.06, long: -0.12, short: 0.08, maxPass: -2,
+      tackle: 2.4, drain: 1.05, fwStay: 2
+    },
+    counter: {
+      key: 'counter', name: '선수비 후역습', short: 'COUNTER', icon: '🧱', color: '#3f7fb8',
+      line: '두 줄로 내려앉아 버티다가, 한 번에 세로로 찌른다',
+      press: -10, line: -7, block: -2.0, width: -3, tempo: -2,
+      through: 0.22, long: 0.22, short: -0.12, maxPass: 3,
+      tackle: 0.6, drain: 0.96, fwStay: 8
+    },
+    possession: {
+      key: 'possession', name: '점유 조르기', short: 'POSSESSION', icon: '🎼', color: '#38a86b',
+      line: '공을 오래 잡고 짧게 돌리며 상대를 지치게 한다',
+      press: 2, line: 3, block: 0.6, width: -2, tempo: -4,
+      through: -0.04, long: -0.35, short: 0.28, maxPass: -4,
+      tackle: 0.8, drain: 0.98, fwStay: 0
+    },
+    direct: {
+      key: 'direct', name: '직선 롱볼', short: 'DIRECT', icon: '➡️', color: '#4aa8e0',
+      line: '중원을 건너뛰고 최전방·측면으로 곧장 보낸다',
+      press: -2, line: -1, block: 0.2, width: 3, tempo: 6,
+      through: 0.08, long: 0.55, short: -0.28, maxPass: 4,
+      tackle: 0.4, drain: 1.02, fwStay: 5
+    }
+  };
+  DS.PRESS_STYLES = PRESS_STYLES;
+  DS.PRESS_STYLE_KEYS = ['press', 'counter', 'possession', 'direct'];
+  DS.pressStyleOf = function (k) { return PRESS_STYLES[k] || PRESS_STYLES.possession; };
+
+  /* ── ①-c 3축 — ③ 주 공격 루트 (center · wing · half · target) ── */
+  var ATTACK_ROUTES = {
+    center: {
+      key: 'center', name: '중앙 2:1 침투', short: 'CENTER', icon: '🎯', color: '#8a5cd6',
+      line: '중앙에서 2:1 벽패스·스루패스로 수비 라인 사이를 찢는다',
+      through: 0.32, cross: -0.14, long: -0.14, short: 0.16, width: -2, shoot: 0.02, fwStay: 1
+    },
+    wing: {
+      key: 'wing', name: '좌·우 측면 크로스', short: 'WING', icon: '📐', color: '#c8a83a',
+      line: '터치라인까지 벌린 뒤 크로스로 골문 앞을 노린다',
+      through: -0.12, cross: 0.60, long: 0.15, short: -0.08, width: 4, shoot: 0, fwStay: 3
+    },
+    half: {
+      key: 'half', name: '하프스페이스·컷백', short: 'HALF-SPACE', icon: '↩️', color: '#2f8f62',
+      line: '중앙과 측면 사이로 접어 들어가 컷백·감아차기를 만든다',
+      through: 0.15, cross: 0.30, long: -0.10, short: 0.08, width: 2, shoot: 0.03, fwStay: 2
+    },
+    target: {
+      key: 'target', name: '타겟맨 롱볼', short: 'TARGET', icon: '💪', color: '#a8762f',
+      line: '최전방에 긴 공을 얹어 두 번째 공과 헤더로 끝낸다',
+      through: -0.18, cross: 0.32, long: 0.55, short: -0.12, width: 2, shoot: -0.01, fwStay: 4
+    }
+  };
+  DS.ATTACK_ROUTES = ATTACK_ROUTES;
+  DS.ATTACK_ROUTE_KEYS = ['center', 'wing', 'half', 'target'];
+  DS.attackRouteOf = function (k) { return ATTACK_ROUTES[k] || ATTACK_ROUTES.center; };
+
+  /* ── ①-d 변형 대형(shape) — 같은 4-4-2라도 좁은 다이아 / 측면 플랫처럼 세부 성향이 다르다 ── */
+  var MGR_SHAPES = {
+    flat:    { key: 'flat',    name: '측면 플랫',   width: 6,  bank: 0,    line: 0,  desc: '4선을 넓게 펴고 터치라인에서 공을 받는다' },
+    diamond: { key: 'diamond', name: '좁은 다이아', width: -7, bank: 1.2,  line: 1,  desc: '중원을 다이아로 좁혀 중앙 숫자로 누른다' },
+    narrow:  { key: 'narrow',  name: '좁은 블록',   width: -5, bank: -1.4, line: -2, desc: '간격을 좁혀 두 줄 블록을 단단하게 세운다' },
+    wide:    { key: 'wide',    name: '넓은 대형',   width: 9,  bank: 0.6,  line: 1,  desc: '좌우로 최대한 벌려 측면 공간을 크게 쓴다' },
+    high:    { key: 'high',    name: '하이 라인',   width: 2,  bank: 2.0,  line: 4,  desc: '수비 라인을 높여 상대를 자기 진영에 가둔다' },
+    low:     { key: 'low',     name: '로우 블록',   width: -2, bank: -2.0, line: -6, desc: '라인을 내려 박스 앞을 두껍게 막는다' },
+    two:     { key: 'two',     name: '두 줄 간격',  width: 1,  bank: 1.6,  line: 0,  desc: '두 줄 간격을 벌려 두 번째 공을 잡는다' },
+    box:     { key: 'box',     name: '박스 미드필더', width: -2, bank: 0.8, line: 2, desc: '미드필더가 박스 안까지 들어가 숫자를 만든다' }
+  };
+  DS.MGR_SHAPES = MGR_SHAPES;
+  DS.shapeOf = function (k) { return MGR_SHAPES[k] || MGR_SHAPES.flat; };
+
+  /* ── ①-e 50명 감독별 3축 ──
+     [ 압박 스타일, 주 공격 루트, 변형 대형 ] — 주 포메이션/변형 포메이션은 기존 formation·alt 그대로.
+     같은 4-4-2 감독도(m01 · m08 · m18 · m32 · m33 · m39) 압박/역습/점유, 중앙/측면/하프스페이스로
+     서로 다른 축을 갖는다. */
+  var MGR_AXES = {
+    m01: ['possession', 'center', 'flat'],
+    m02: ['counter', 'half', 'low'],
+    m03: ['press', 'wing', 'high'],
+    m04: ['possession', 'half', 'diamond'],
+    m05: ['direct', 'target', 'low'],
+    m06: ['direct', 'center', 'two'],
+    m07: ['press', 'wing', 'high'],
+    m08: ['direct', 'wing', 'wide'],
+    m09: ['press', 'half', 'high'],
+    m10: ['counter', 'center', 'diamond'],
+    m11: ['possession', 'center', 'diamond'],
+    m12: ['counter', 'target', 'low'],
+    m13: ['direct', 'wing', 'wide'],
+    m14: ['direct', 'wing', 'wide'],
+    m15: ['possession', 'half', 'narrow'],
+    m16: ['possession', 'center', 'box'],
+    m17: ['press', 'wing', 'high'],
+    m18: ['press', 'half', 'flat'],
+    m19: ['press', 'center', 'high'],
+    m20: ['direct', 'wing', 'wide'],
+    m21: ['possession', 'half', 'box'],
+    m22: ['counter', 'target', 'low'],
+    m23: ['direct', 'wing', 'wide'],
+    m24: ['direct', 'target', 'wide'],
+    m25: ['possession', 'center', 'narrow'],
+    m26: ['possession', 'half', 'two'],
+    m27: ['press', 'wing', 'high'],
+    m28: ['possession', 'half', 'diamond'],
+    m29: ['counter', 'target', 'low'],
+    m30: ['direct', 'center', 'wide'],
+    m31: ['press', 'wing', 'high'],
+    m32: ['possession', 'half', 'flat'],
+    m33: ['counter', 'center', 'narrow'],
+    m34: ['counter', 'half', 'low'],
+    m35: ['press', 'center', 'high'],
+    m36: ['possession', 'center', 'diamond'],
+    m37: ['direct', 'target', 'low'],
+    m38: ['possession', 'half', 'box'],
+    m39: ['direct', 'wing', 'flat'],
+    m40: ['possession', 'center', 'narrow'],
+    m41: ['direct', 'target', 'two'],
+    m42: ['counter', 'wing', 'low'],
+    m43: ['press', 'half', 'two'],
+    m44: ['direct', 'wing', 'wide'],
+    m45: ['possession', 'center', 'box'],
+    m46: ['possession', 'half', 'diamond'],
+    m47: ['counter', 'center', 'low'],
+    m48: ['direct', 'center', 'wide'],
+    m49: ['possession', 'half', 'diamond'],
+    m50: ['press', 'wing', 'high']
+  };
+  /* 추천 롤·카드 — 축에서 자동으로 뽑는다(감독별로 손으로 적지 않아 50명이 서로 어긋나지 않는다) */
+  var ROUTE_ROLES = {
+    center: ['false9', 'mezzala'], wing: ['wingback', 'inverted'],
+    half: ['mezzala', 'regista'], target: ['target', 'poacher']
+  };
+  var PRESS_ROLES = { press: ['b2b'], counter: ['bpd', 'poacher'], possession: ['regista'], direct: ['target'] };
+  var ROUTE_CARDS = {
+    center: ['false9', 'linebreak'], wing: ['target', 'halfspace'],
+    half: ['halfspace', 'linebreak'], target: ['target', 'longshot']
+  };
+  var PRESS_CARDS = {
+    press: ['gegen', 'trigger'], counter: ['counter', 'parkbus'],
+    possession: ['tikitaka', 'build'], direct: ['longshot', 'joker']
+  };
+  /* 감독의 3축을 한 객체로 — 없거나 옛 데이터면 철학(tacticStyle)에서 유추한다 */
+  DS.mgrAxes = function (m) {
+    if (!m) { return DS.mgrAxes(DS.MANAGERS[0]); }
+    if (m.axes && m.axes.press && m.axes.route) { return m.axes; }
+    var row = MGR_AXES[m.id];
+    if (!row) {
+      var st = m.tacticStyle || 'balanced';
+      row = [
+        st === 'gegenpress' ? 'press' : (st === 'counter' ? 'counter' : (st === 'direct' || st === 'wingplay' ? 'direct' : 'possession')),
+        st === 'wingplay' ? 'wing' : (st === 'direct' ? 'target' : (st === 'tikitaka' ? 'half' : 'center')),
+        'flat'
+      ];
+    }
+    var roles = [], cards = [], i;
+    var pr = ROUTE_ROLES[row[1]] || [], pp = PRESS_ROLES[row[0]] || [];
+    for (i = 0; i < pp.length; i++) { if (roles.indexOf(pp[i]) < 0) { roles.push(pp[i]); } }
+    for (i = 0; i < pr.length; i++) { if (roles.indexOf(pr[i]) < 0) { roles.push(pr[i]); } }
+    var cr = ROUTE_CARDS[row[1]] || [], cp = PRESS_CARDS[row[0]] || [];
+    for (i = 0; i < cr.length && cards.length < 2; i++) { if (cards.indexOf(cr[i]) < 0) { cards.push(cr[i]); } }
+    for (i = 0; i < cp.length && cards.length < 3; i++) { if (cards.indexOf(cp[i]) < 0) { cards.push(cp[i]); } }
+    m.axes = {
+      press: row[0], route: row[1], shape: row[2],
+      roles: roles.slice(0, 3), cards: cards.slice(0, 3)
+    };
+    return m.axes;
+  };
+  /* 3축 칩 — UI가 그대로 그린다 (포메이션 · 압박/역습 · 주 공격 루트 · 변형 대형) */
+  DS.mgrAxisChips = function (m) {
+    var ax = DS.mgrAxes(m), p = DS.pressStyleOf(ax.press), r = DS.attackRouteOf(ax.route), sh = DS.shapeOf(ax.shape), out = [];
+    out.push({ k: 'press', label: p.name, icon: p.icon, color: p.color, t: p.line });
+    out.push({ k: 'route', label: r.name, icon: r.icon, color: r.color, t: r.line });
+    out.push({ k: 'shape', label: sh.name, icon: '🧩', color: '#6b7f8a', t: sh.desc });
+    return out;
+  };
+  /* 3축을 기존 전술 철학(TACTIC_STYLES) 위에 얹는다.
+     js/match.js 의 styleOf(side) 한 곳만 거치면 라인·압박·블록·패스 취향·크로스가 전부 따라온다. */
+  DS.applyAxes = function (base, ax) {
+    if (!ax || !base) { return base; }
+    if (base.__ax && base.__ax === ax) { return base; }
+    var p = DS.pressStyleOf(ax.press), r = DS.attackRouteOf(ax.route), sh = DS.shapeOf(ax.shape), out = {}, k;
+    for (k in base) { if (base.hasOwnProperty(k)) { out[k] = base[k]; } }
+    out.press = base.press + p.press + (sh.press || 0);
+    out.line = base.line + p.line + (sh.line || 0);
+    out.width = base.width + p.width + sh.width + (r.width || 0);
+    out.tempo = base.tempo + p.tempo;
+    out.blockBank = clamp(base.blockBank + p.block + sh.bank, 7.0, 16.0);
+    out.fwStay = (base.fwStay || 0) + p.fwStay + r.fwStay;
+    out.throughBias = clamp(base.throughBias + p.through + r.through, 0.35, 3.2);
+    out.crossBias = clamp(base.crossBias + r.cross + (p.key === 'direct' ? 0.15 : 0), 0.25, 3.4);
+    out.longBias = clamp(base.longBias + p.long + r.long, -1.6, 3.0);
+    out.shortBias = clamp(base.shortBias + p.short + r.short, -1.4, 2.4);
+    out.maxPass = clamp(base.maxPass + p.maxPass, 36, 74);
+    out.shootBias = clamp(base.shootBias + (r.shoot || 0) + (p.key === 'press' ? 0.04 : 0), 0.8, 1.3);
+    out.key = base.key;
+    out.name = base.name;
+    out.__ax = ax;
+    out.axPress = p;
+    out.axRoute = r;
+    out.axShape = sh;
+    return out;
+  };
+  DS.mgrAxisLine = function (m) {
+    var ax = DS.mgrAxes(m), p = DS.pressStyleOf(ax.press), r = DS.attackRouteOf(ax.route), sh = DS.shapeOf(ax.shape);
+    return p.name + ' · ' + r.name + ' · ' + sh.name;
+  };
+  /* ── ④-b 50명 감독을 세분화 포메이션 변형에 배치 ──
+     감독의 3축이 공격형(압박·직선)이면 윙백·공미(-W) 변형, 수비형(역습·점유)이면 더블 볼란치·풀백(-D) 변형을
+     주 포메이션으로 갖는다. 두 번째 포메이션(alt)은 원래 가족을 유지하되 반대 성향 변형을 쓴다.
+     → 같은 4-4-2 감독도 '4-4-2D(더블DM)' / '4-4-2W(윙백·AM)' 로 갈리고, 압박/루트까지 겹치지 않는다. */
+  (function () {
+    var i, j, m, fam, fam2, ax, want, prim, alt, vs;
+    for (i = 0; i < MANAGERS.length; i++) {
+      m = MANAGERS[i];
+      fam = DS.familyOf(m.formation);
+      fam2 = DS.familyOf(m.alt || m.formation);
+      ax = DS.mgrAxes(m);
+      want = (ax.press === 'press' || ax.press === 'direct') ? 'W' : 'D';
+      prim = FORMATIONS[fam + want] ? (fam + want) : fam;
+      alt = FORMATIONS[fam2 + (want === 'W' ? 'D' : 'W')] ? (fam2 + (want === 'W' ? 'D' : 'W')) : fam2;
+      m.formationBase = m.formation;
+      m.altBase = m.alt;
+      m.formation = prim;
+      m.alt = alt;
+    }
+  })();
+  /* 감독이 대표하는 변형 — 화면에서 '감독 고유 포메이션'으로 보인다 */
+  DS.mgrFormationText = function (m) {
+    var f = m ? FORMATIONS[m.formation] : null;
+    if (!f) { return ''; }
+    return (f.name || m.formation) + ' · ' + DS.formationLineup(m.formation);
+  };
+
+  /* ═══════════════════════════════════════════════════════════════════════════
+     v60 ② — 100시즌 장기 순환: 세계 클럽 월드컵 · 특수 룰 시즌
+     ═══════════════════════════════════════════════════════════════════════════ */
+
+  /* ── ②-a 세계 클럽 월드컵 — 대륙 챔피언스 우승/결승 진출 시 다음 시즌 해금 ──
+     유럽·남미·아프리카·북중미 최강 구단 8팀 + 우리 구단(대륙 대표) 8강 단판 토너먼트. */
+  var CWC_CLUBS = [
+    { id: 'cwc_eu1', name: '레알 아스텔', short: '아스텔', region: '유럽', strength: 92, formation: '4-3-3', emblem: 'crown', kit: { shirt: '#f4f1e4', shorts: '#1b2430', trim: '#c8a83a' } },
+    { id: 'cwc_eu2', name: '노르드 하이드', short: '하이드', region: '유럽', strength: 90, formation: '4-2-3-1', emblem: 'shield', kit: { shirt: '#2f5fa8', shorts: '#101a2c', trim: '#d8e8ff' } },
+    { id: 'cwc_sa1', name: '리베르타드 델 수르', short: '리베르타드', region: '남미', strength: 89, formation: '4-2-2-2', emblem: 'star', kit: { shirt: '#e0c020', shorts: '#1d2418', trim: '#2f6f4a' } },
+    { id: 'cwc_sa2', name: '상파울루 아우루', short: '아우루', region: '남미', strength: 87, formation: '3-4-1-2', emblem: 'flame', kit: { shirt: '#c8432f', shorts: '#1d1d1d', trim: '#f6e6c8' } },
+    { id: 'cwc_af1', name: '카이로 피라미드', short: '피라미드', region: '아프리카', strength: 86, formation: '4-4-2', emblem: 'sun', kit: { shirt: '#d08a1e', shorts: '#241a10', trim: '#fff0c0' } },
+    { id: 'cwc_af2', name: '라고스 라이언스', short: '라이언스', region: '아프리카', strength: 85, formation: '5-3-2', emblem: 'claw', kit: { shirt: '#2a7a45', shorts: '#12241c', trim: '#e6f6c0' } },
+    { id: 'cwc_na1', name: '몬테레이 아길라', short: '아길라', region: '북중미', strength: 86, formation: '4-2-3-1', emblem: 'bolt', kit: { shirt: '#2f7a8a', shorts: '#10202a', trim: '#c8f0f6' } },
+    { id: 'cwc_na2', name: 'LA 선셋', short: '선셋', region: '북중미', strength: 84, formation: '4-3-3', emblem: 'wave', kit: { shirt: '#b8461e', shorts: '#1a1512', trim: '#ffd0a0' } }
+  ];
+  DS.CWC_CLUBS = CWC_CLUBS;
+  DS.cwcClubOf = function (id) {
+    var i;
+    for (i = 0; i < CWC_CLUBS.length; i++) { if (CWC_CLUBS[i].id === id) { return CWC_CLUBS[i]; } }
+    return null;
+  };
+  DS.CWC_ROUNDS = ['8강', '4강', '결승'];
+  DS.CWC_GATES = [12, 20, 30];
+  DS.CWC_PRIZE = [9000, 16000, 32000];
+  DS.CWC_FANS = [260, 380, 700];
+  DS.CWC_REP = [24, 36, 70];
+  DS.CWC_CHAMP = 48000;
+  DS.CWC_CHAMP_REP = 110;
+
+  /* ── ②-b 특수 룰 시즌 (5시즌 마일스톤 · 10시즌마다 큰 보상) ──
+     시즌 테마 룰 2개 중 하나를 골라 그 시즌을 치른다. 룰은 경기 엔진에도 걸린다(위반 시 xG·패스 손해).
+     목표를 지키면 시즌 결산에서 특별 보상. */
+  var SEASON_RULES = [
+    {
+      key: 'u21', name: 'U-21 3명 선발 의무', icon: '🌱', color: '#3d8f5c',
+      line: '21세 이하 선수를 선발 3명 이상 내보내야 합니다',
+      desc: '어린 선수를 키우는 시즌. 21세 이하 선발 3명을 지키면 전 경기에 유소년 성장 보너스, 시즌 결산에 특별 보상.',
+      reward: { money: 18000, rep: 30, shard: 3, core: 1 },
+      check: function (st, S) {
+        var i, n = 0, p;
+        for (i = 0; i < st.length; i++) { p = st[i]; if (p && p.age <= 21) { n++; } }
+        return n >= 3 ? n : 0;
+      },
+      need: 3, human: '21세 이하'
+    },
+    {
+      key: 'veteran', name: '베테랑 2명 선발', icon: '🎖️', color: '#a87513',
+      line: '30세 이상 선수를 선발 2명 이상 내보내야 합니다',
+      desc: '경험의 시즌. 30세 이상 베테랑 2명을 세우면 후반 집중력 보너스, 시즌 결산에 특별 보상.',
+      reward: { money: 16000, rep: 26, shard: 3, core: 1 },
+      check: function (st, S) {
+        var i, n = 0, p;
+        for (i = 0; i < st.length; i++) { p = st[i]; if (p && p.age >= 30) { n++; } }
+        return n >= 2 ? n : 0;
+      },
+      need: 2, human: '30세 이상'
+    },
+    {
+      key: 'academy', name: '유소년 출신 2명 선발', icon: '🏫', color: '#2f6f9e',
+      line: '우리 아카데미 출신을 선발 2명 이상 내보내야 합니다',
+      desc: '클럽 철학의 시즌. 아카데미에서 키운 선수 2명을 선발에 올리면 홈 팬 보너스, 시즌 결산에 특별 보상.',
+      reward: { money: 17000, rep: 28, shard: 3, core: 1 },
+      check: function (st, S) {
+        var i, n = 0, p;
+        for (i = 0; i < st.length; i++) {
+          p = st[i];
+          if (p && (DS.isYouthOrigin(p) || p.academy || p.fromYouth)) { n++; }
+        }
+        return n >= 2 ? n : 0;
+      },
+      need: 2, human: '아카데미 출신'
+    }
+  ];
+  DS.SEASON_RULES = SEASON_RULES;
+  DS.seasonRuleOf = function (k) {
+    var i;
+    for (i = 0; i < SEASON_RULES.length; i++) { if (SEASON_RULES[i].key === k) { return SEASON_RULES[i]; } }
+    return null;
+  };
+  /* 마일스톤: 5시즌마다 룰 시즌, 10시즌마다 큰 보상(보상 ×1.6) */
+  DS.isRuleSeason = function (season) { return season >= 5 && season % 5 === 0; };
+  DS.isGrandSeason = function (season) { return season >= 10 && season % 10 === 0; };
+  /* 룰 위반 시 경기 엔진 손해 — 타워 룰과 같은 형식(v42cfg.rule)을 그대로 쓴다 */
+  DS.rulePenalty = function (ok) {
+    if (ok) { return null; }
+    return { xg: 0.92, passErr: 1.05, tag: '룰 위반' };
   };
 
   DS.Art = Art;

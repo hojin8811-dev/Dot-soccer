@@ -1,11 +1,11 @@
-/*! 꼬마일레븐 FC v59 — 포지션 변경 비용 등급별 차등 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v59-20261201';
+/*! 꼬마일레븐 FC v60 — 감독 전술 3축 · 100시즌 장기 순환 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v60-20261201';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=59&b=61', './js/data.js?v=59&b=61', './js/pvp.js?v=59&b=61', './js/match.js?v=59&b=61', './js/bgm.js?v=59&b=61', './js/game.js?v=59&b=61',
+        './css/style.css?v=60&b=62', './js/data.js?v=60&b=62', './js/pvp.js?v=60&b=62', './js/match.js?v=60&b=62', './js/bgm.js?v=60&b=62', './js/game.js?v=60&b=62',
         './assets/hero-banner.jpg'
       ]).catch(function () {});
     }).then(function () { return self.skipWaiting(); })

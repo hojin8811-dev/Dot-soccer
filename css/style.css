@@ -3380,3 +3380,104 @@ body.rot { overflow: hidden; }
   .yg-row { flex-wrap: wrap; }
   .yg-btns { flex: 1 1 100%; }
 }
+
+/* ═══════════════════════ v60 — 감독 전술 3축 · 100시즌 장기 순환 ═══════════════════════ */
+/* 감독 3축 칩 (압박 스타일 · 주 공격 루트 · 변형 대형) */
+.axchips { display: flex; flex-wrap: wrap; gap: 3px; }
+.axchip { display: inline-flex; align-items: center; gap: 2px; height: 17px; padding: 0 6px;
+  border-radius: 999px; font-size: 8.5px; font-weight: 900; letter-spacing: -.2px; white-space: nowrap;
+  color: var(--ax); background: #fff; border: 1px solid var(--line); border-left: 3px solid var(--ax); }
+.axchip.k-shape { color: #5c6b62; background: #eef0e8; border-color: #dfe2d6; }
+.axchip.strip { height: 16px; font-size: 8px; padding: 0 5px; }
+.axchip.row { height: 16px; font-size: 8px; padding: 0 5px; }
+.axchip.card { height: 17px; font-size: 8.5px; }
+/* 감독실 히어로의 3축 카드 */
+.axbox { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 5px 0 4px; }
+.axcard { display: flex; flex-direction: column; gap: 1px; padding: 5px 6px 5px 7px; border-radius: 9px;
+  background: #fff; border: 1px solid var(--line); border-left: 3px solid var(--ax); min-width: 0; }
+.axcard .axk { font-size: 7.5px; font-weight: 800; color: var(--ink3); letter-spacing: -.2px; }
+.axcard b { font-size: 10.5px; font-weight: 900; color: var(--ax); letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.axcard em { font-style: normal; font-size: 7.5px; line-height: 1.32; color: var(--ink2);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.axpick { font-size: 8.5px; color: var(--ink2); padding: 4px 6px; margin-top: 4px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.axpick b { color: var(--ink); font-weight: 900; }
+.axeq { font-size: 8px; color: #33540f; background: #eef7d6;
+  border: 1px solid #cbe39a; border-radius: 8px; padding: 4px 6px; margin-top: 4px; line-height: 1.35; }
+.axeq b { font-weight: 900; }
+
+/* 100시즌 장기 순환 — 별 · 기록실 · 영구 결번 · 계약 */
+.lg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.lg-kpi { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 3px;
+  border-radius: 9px; background: #f4f2e8; border: 1px solid var(--line); }
+.lg-kpi b { font-size: 13px; font-weight: 900; letter-spacing: -.5px; }
+.lg-kpi span { font-size: 7.5px; color: var(--ink3); font-weight: 800; }
+.lg-stars { font-size: 12px; letter-spacing: 1px; color: #c1911b; line-height: 1; }
+.lg-row { display: flex; align-items: center; gap: 5px; padding: 3px 0; border-top: 1px dashed var(--line); font-size: 9px; }
+.lg-row:first-child { border-top: 0; }
+.lg-row .s { flex: 0 0 auto; font-weight: 900; color: var(--ink3); min-width: 26px; }
+.lg-row .t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-row .v { flex: 0 0 auto; font-weight: 900; }
+.lg-row .v.gold { color: #b07d1f; }
+.lg-row .v.lime { color: #2f8f62; }
+.lg-row .v.coral { color: var(--coral); }
+.lg-relic { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-top: 1px dashed var(--line); }
+.lg-relic:first-child { border-top: 0; }
+.lg-no { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 7px; background: #1f2430; color: #ffd34d;
+  font-size: 11px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+.lg-relic .nm { flex: 1 1 auto; min-width: 0; font-size: 9.5px; font-weight: 900; }
+.lg-relic .nm em { display: block; font-style: normal; font-size: 8px; font-weight: 700; color: var(--ink3); }
+.lg-buff { font-size: 8.5px; color: var(--lime-d); font-weight: 900; }
+
+/* 클럽 월드컵 · 특수 룰 시즌 카드 */
+.cwc-card { background: linear-gradient(135deg, #1b2f5f 0%, #2a1a4a 100%); border: 0; color: #eef2ff; }
+.cwc-card .card-head b { color: #eef2ff; }
+.cwc-card .card-head .meta { color: rgba(238, 242, 255, .62); }
+.cwc-row { display: flex; align-items: center; gap: 5px; margin-top: 5px; }
+.cwc-chip { font-size: 8px; font-weight: 900; padding: 2px 6px; border-radius: 999px;
+  background: rgba(255, 255, 255, .12); color: #dfe6ff; white-space: nowrap; }
+.cwc-chip.w { background: rgba(200, 241, 105, .22); color: #dcffa8; }
+.cwc-chip.l { background: rgba(239, 106, 82, .24); color: #ffc6b8; }
+.cwc-trophy { font-size: 20px; line-height: 1; }
+.rule-card { background: linear-gradient(135deg, #3a2a12 0%, #2b1f10 100%); border: 0; color: #fdf3d8; }
+.rule-card .card-head b { color: #fdf3d8; }
+.rule-card .card-head .meta { color: rgba(253, 243, 216, .6); }
+.rule-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-top: 5px; }
+.rule-opt { display: flex; flex-direction: column; gap: 2px; padding: 7px; border-radius: 10px; text-align: left;
+  background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .16); color: #fdf3d8; }
+.rule-opt.on { background: rgba(240, 193, 90, .22); border-color: rgba(240, 193, 90, .66); }
+.rule-opt b { font-size: 10.5px; font-weight: 900; }
+.rule-opt em { font-style: normal; font-size: 8px; line-height: 1.35; color: rgba(253, 243, 216, .78); }
+.rule-opt .rw { font-size: 8px; font-weight: 900; color: var(--gold); }
+.contract-card { background: linear-gradient(135deg, #102e28 0%, #1c3a2c 100%); border: 0; color: #eaf6dd; }
+.contract-card .card-head b { color: #eaf6dd; }
+.contract-card .card-head .meta { color: rgba(234, 246, 221, .6); }
+.ct-years { display: flex; gap: 3px; margin: 4px 0; }
+.ct-year { flex: 1 1 0; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .16); }
+.ct-year.on { background: var(--lime); }
+.offer-card { display: flex; flex-direction: column; gap: 3px; padding: 8px; border-radius: 11px;
+  background: #fff; border: 1px solid var(--line); margin-top: 5px; }
+.offer-card b { font-size: 11px; font-weight: 900; }
+.offer-card .sub { font-size: 8.5px; color: var(--ink2); }
+.offer-card .tags { display: flex; gap: 3px; flex-wrap: wrap; }
+.offer-card .btn { align-self: flex-start; margin-top: 3px; }
+@media (max-width: 900px) and (orientation: portrait) {
+  .axbox, .lg-grid, .rule-pick { grid-template-columns: 1fr; }
+}
+
+/* v60 ④ — 포메이션 세분화: 가족 칩 · 변형 칩 · 11명 구성 */
+.fchip.fam { min-width: 0; }
+.fchip.var { display: flex; flex-direction: column; align-items: flex-start; gap: 0; height: auto; padding: 3px 6px; }
+.fchip.var b { font-size: 9px; font-weight: 900; letter-spacing: -.3px; white-space: nowrap; }
+.fchip.var span.fl { font-size: 7.5px; font-weight: 800; color: var(--ink3); letter-spacing: -.2px; white-space: nowrap; }
+.fchip.var.d { border-color: #b9cfe4; background: #eef4fa; }
+.fchip.var.w { border-color: #e8cfa4; background: #fdf5e8; }
+.fchip.var.on { border-color: var(--green); background: #eaf7e6; }
+.fchip.var.on span.fl { color: #2f6f4a; }
+.fchip.var .own { font-style: normal; font-size: 7px; font-weight: 900; color: #8a5cd6; }
+.fchip.var.anom { border-color: #d8cfe8; background: #f6f2fc; }
+.fln { display: flex; align-items: baseline; gap: 5px; margin: 4px 0 3px; padding: 4px 6px;
+  border-radius: 8px; background: #f4f2e8; border: 1px solid var(--line); }
+.fln b { font-size: 10px; font-weight: 900; letter-spacing: -.3px; }
+.fln span { font-size: 8px; font-weight: 800; color: var(--ink2); letter-spacing: -.2px; }
+.fvwrap { display: flex; flex-wrap: wrap; gap: 3px; }

@@ -33,6 +33,8 @@
   var MAX_SUBS = 5;
   var HAND_SIZE = 3;
   var CARD_LIMIT = 6;          /* 경기당 전술 카드 개입 최대 횟수 */
+  /* v60 계측 — 3축이 실제 피치 움직임에 걸렸는지 하네스가 센다 */
+  var v60t = { roleSyn: { home: 0, away: 0 }, cardSyn: 0, routePass: { home: {}, away: {} } };
 
   var M = {
     running: false,
@@ -1600,7 +1602,53 @@
   function styleKeyOf(side) {
     return (side === 'home' ? (cfg && cfg.homeTacticStyle) : (cfg && cfg.awayTacticStyle)) || 'balanced';
   }
-  function styleOf(side) { return DS.tacticStyle(styleKeyOf(side)); }
+  /* ═════════ v60 — 감독 전술 3축 (수비/압박 스타일 · 주 공격 루트 · 변형 대형) ═════════
+     우리 감독(cfg.homeAxes)과 상대 AI 감독(cfg.awayAxes) 모두 같은 경로로 들어온다.
+     전술 철학(TACTIC_STYLES) 위에 3축을 얹은 결과를 styleOf 하나가 돌려주므로,
+     라인 높이(lineYOf) · 압박 인원/반경(pressConfig) · 두 줄 블록(bankYOf) ·
+     패스 선택(passBall: short/long/through/cross) · 크로스 확률 · 슈팅 성향이 전부 따라온다. */
+  function axesOf(side) {
+    if (!cfg) { return null; }
+    return side === 'home' ? (cfg.homeAxes || null) : (cfg.awayAxes || null);
+  }
+  var axStyleCache = { home: null, away: null };
+  function styleOf(side) {
+    var base = DS.tacticStyle(styleKeyOf(side));
+    var ax = axesOf(side);
+    if (!ax || !DS.applyAxes) { return base; }
+    var hit = axStyleCache[side];
+    if (hit && hit.base === base && hit.ax === ax) { return hit.style; }
+    var merged = DS.applyAxes(base, ax);
+    axStyleCache[side] = { base: base, ax: ax, style: merged };
+    return merged;
+  }
+  /* v60 — 추천 롤·전략카드 시너지: 감독 3축이 권하는 롤을 선발이 쓰면 +, 추천 카드를 덱에 넣으면 지속 +
+     roleSyn[side] = 추천 롤을 쓴 선발 수 (0~11), cardSyn[key] = 추천 카드 */
+  var roleSyn = { home: 0, away: 0 };
+  var cardSyn = {};
+  function roleSynOf(side) { return roleSyn[side] || 0; }
+  function v60RoleBoot() {
+    var i, p, ax, roles, n;
+    roleSyn = { home: 0, away: 0 };
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      ax = axesOf(p.side);
+      if (!ax || !ax.roles) { continue; }
+      roles = ax.roles;
+      var rk = mroleOf(p);
+      if (rk && roles.indexOf(rk) >= 0) { roleSyn[p.side] = (roleSyn[p.side] || 0) + 1; }
+    }
+    cardSyn = {};
+    if (cfg && cfg.deck && cfg.homeAxes && cfg.homeAxes.cards) {
+      for (i = 0; i < cfg.deck.length; i++) {
+        if (cfg.homeAxes.cards.indexOf(cfg.deck[i]) >= 0) { cardSyn[cfg.deck[i]] = 1; }
+      }
+    }
+    n = 0;
+    for (i in cardSyn) { if (cardSyn.hasOwnProperty(i)) { n++; } }
+    v60t.roleSyn = { home: roleSyn.home, away: roleSyn.away };
+    v60t.cardSyn = n;
+  }
   /* v19 ② — 그 팀에 지금 적용되는 전술 버튼.
      홈은 사용자가 누르는 수비/균형/공격, 원정은 AI 감독이 경기 중에 바꾸는 포스처. */
   /* 홈팀은 터치라인 지시(성향)가 곧 전술 형태다. setTactics(수비/균형/공격)도 같은 값을 쓴다. */
@@ -2082,6 +2130,9 @@
     }, 1600);
   }
 
+  /* v60 계측 — 현재 걸려 있는 카드 버프(남은 초)를 하네스가 읽는다 */
+  M.buffs = function () { var o = {}, k; for (k in buffs) { if (buffs.hasOwnProperty(k)) { o[k] = Math.round(buffs[k] * 100) / 100; } } return o; };
+
   M.playCard = function (key) {
     if (!M.running) { return false; }
     var idx = -1, i;
@@ -2116,7 +2167,10 @@
 
   function applyCard(def) {
     var fx = def.fx;
-    buffs[fx] = Math.max(buffs[fx] || 0, def.dur);
+    /* v60 — 감독 3축이 권하는 추천 카드(예: 압박 감독의 게겐프레싱)는 지속시간 +18% */
+    var synDur = cardSyn[def.key] ? Math.round(def.dur * 1.18) : def.dur;
+    buffs[fx] = Math.max(buffs[fx] || 0, synDur);
+    v60t.cardPlayed = (v60t.cardPlayed || 0) + (cardSyn[def.key] ? 1 : 0);
     var ace = aceFor(fx);
     if (ace) { ace.glow = 2.4; addRating(ace, 0.12); }
     cardAce[fx] = ace;
@@ -2412,6 +2466,9 @@
     ownHalfSide = null;
     renderAlpha = 1;
     mgrFx = cfg.managerFx || {};
+    axStyleCache = { home: null, away: null };
+    v60t.routePass = { home: {}, away: {} };
+    v60RoleBoot();
     /* v42 — 감독 스킬·숙련도·타워 룰 · 우리 팀 주장(팀 전체 패시브) 집계 */
     v42cfg = (cfg && cfg.v42) ? cfg.v42 : {};
     v42t = { captainPress: 0, captainErr: 0 };
@@ -4940,6 +4997,10 @@
       else { pd.flat += 1; }
     })();
     var type = 'short';
+    (function () {   /* v60 — 주 공격 루트가 실제로 어떤 패스를 고르는지 계측 */
+      var rp = v60t.routePass[p.side], axR = axesOf(p.side);
+      if (axR) { rp.n = (rp.n || 0) + 1; }
+    })();
     /* v29 ① — 압박 받는 측면 볼은 사이드 전환 롱패스가 우선 후보 */
     var switchPick = switchUrge && best && Math.abs(best.q.x - p.x) > 26 && best.open > 6.5;
     if (switchPick) { type = 'switchLong'; v35t.switchPass[p.side] += 1; }
@@ -4952,6 +5013,7 @@
     if (type === 'cross' && !chance(clamp(0.62 * sty.crossBias * (1 + lockVal(p, 'cross')), 0.12, 0.98))) { type = 'progressive'; }
     /* v14 — 스루패스 성향이 강한 감독(역습·직선)은 중원에서도 뒤공간을 먼저 본다 */
     if (type === 'progressive' && sty.throughBias > 1.2 && best.open > 5 && chance(clamp((sty.throughBias - 1) * 0.5, 0, 0.6))) { type = 'through'; }
+    (function () { var rp = v60t.routePass[p.side]; rp[type] = (rp[type] || 0) + 1; })();
     return kickPass(p, best.q, type);
   }
 
@@ -5841,6 +5903,7 @@
     /* v39 — 득점 상향: 경기당 0.96골 · 0:0 48.6%을 1.9~2.5골 · 0:0 15% 이하로 끌어올린다.
        (슛 자체도 늘었지만 마무리가 너무 무뎌 xG 대비 실제 득점이 모자랐다) */
     acc += V39_ACC;
+    if (axesOf(p.side)) { acc += Math.min(3, roleSynOf(p.side)) * 0.008; }
     if (p.side === 'home' && buffOf('jokersub') > 0 && minute() >= 45) { acc += 0.11 * cardK(p.side); }
     if (p.side === 'home' && buffOf('jokersub') > 0 && minute() >= 60) { acc += 0.05 * cardK(p.side); }
     if (p.side === 'home' && buffOf('roar') > 0) { acc += 0.06 * cardK(p.side); }
@@ -5869,6 +5932,8 @@
     if (p.side === 'away' && buffOf('parkbus') > 0) { xg -= V45.busXg; }
     if (p.side === 'home') { xg += mfx('shoot') * 0.004 + mfx('atk') * 0.002; }
     else { xg -= mfx('def') * 0.005 + mfx('press') * 0.001; }
+    /* v60 — 추천 롤·카드 시너지: 감독이 권하는 롤로 뛰는 선발이 많을수록 마무리가 좋아진다 */
+    if (axesOf(p.side)) { xg *= 1 + Math.min(3, roleSynOf(p.side)) * 0.008; }
     if (!onTarget) { xg *= 0.12; }
     /* v53 — 자리 적성: 슛 마무리 질도 함께 본다 */
     if (p.aptPen) { xg *= p.aptPen.xg; }
@@ -7147,6 +7212,9 @@
     /* 가까울수록 성공 확률이 높다 (화면 거리 기준) */
     var near = clamp(1.18 - (dpx - dLim * 0.75) / (dLim * 0.75) * 0.80, 0.35, 1.18);
     var defSkill = defender.player.stats.def + 8 + (defender.side === 'home' && buffOf('press') > 0 ? V45.pressDef * cardK(defender.side) : 0);
+    /* v60 — 감독 3축: 압박 스타일(press/counter/possession/direct)의 태클 계수 + 추천 롤을 쓴 선발 수 시너지 */
+    var axD = axesOf(defender.side);
+    if (axD) { defSkill += (DS.pressStyleOf(axD.press).tackle || 0) + Math.min(3, roleSynOf(defender.side)) * 0.9; }
     /* v38 — 라커룸 성향: 헌신·승부욕·냉정형 수비수의 태클 성공률 */
     defSkill += lockVal(defender, 'tackle') * 30 + synOf(defender.side, 'dev') * 40;
     /* v42 — 철벽 수비 패시브 · 감독 [수비 조직] */
@@ -12092,6 +12160,32 @@
         return o;
       })()
     };
+  };
+
+  /* v60 계측 — 감독 3축이 피치에 실제로 걸렸는지 (라인·압박·블록·패스 취향·롤/카드 시너지) */
+  M.v60 = function () {
+    var out = {
+      axes: { home: cfg && cfg.homeAxes ? { press: cfg.homeAxes.press, route: cfg.homeAxes.route, shape: cfg.homeAxes.shape } : null,
+              away: cfg && cfg.awayAxes ? { press: cfg.awayAxes.press, route: cfg.awayAxes.route, shape: cfg.awayAxes.shape } : null },
+      style: {}, line: {}, press: {}, block: { home: 0, away: 0 },
+      routes: { home: v60t.routePass.home, away: v60t.routePass.away },
+      roleSyn: { home: v60t.roleSyn.home, away: v60t.roleSyn.away },
+      cardSyn: v60t.cardSyn, cardSynPlayed: v60t.cardPlayed || 0
+    };
+    var sides = ['home', 'away'], i, s2, st, pc;
+    for (i = 0; i < sides.length; i++) {
+      s2 = sides[i];
+      st = styleOf(s2);
+      out.style[s2] = { press: st.press, line: st.line, width: st.width, blockBank: Math.round(st.blockBank * 100) / 100,
+        throughBias: Math.round(st.throughBias * 100) / 100, crossBias: Math.round(st.crossBias * 100) / 100,
+        longBias: Math.round(st.longBias * 100) / 100, shortBias: Math.round(st.shortBias * 100) / 100,
+        maxPass: st.maxPass, fwStay: st.fwStay };
+      out.line[s2] = Math.round(lineYOf(s2) * 100) / 100;
+      pc = pressConfig(s2);
+      out.press[s2] = { n: pc.n, radius: Math.round(pc.radius * 100) / 100, press: Math.round(pc.press * 10) / 10 };
+      out.block[s2] = Math.round(bankYOf(s2, 'MF') * 100) / 100;
+    }
+    return out;
   };
 
   M.v54 = function () {
