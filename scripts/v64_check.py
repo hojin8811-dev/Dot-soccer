@@ -261,8 +261,10 @@ def run_settle(pg):
        [before['money'], after['reward'], after['wage']['bill'], after['money']])
     ok('settle · report.wage.net = 수입 - 주급', after['wage']['net'] == after['reward'] - after['wage']['bill'], after['wage'])
     # 결과서 화면(하프타임 패널을 닫고 다시 띄운다)
-    pg.evaluate("() => { DS.game.closeModal(); DS.game.showReport(DS.game.state().lastReport); }")
+    pg.evaluate("() => { const b = document.querySelector('[data-act=\"advstart\"], [data-act=\"halftime2\"]'); if (b) { b.click(); } }")
     time.sleep(0.6)
+    pg.evaluate("() => { DS.game.closeModal(); DS.game.showReport(DS.game.state().lastReport); }")
+    time.sleep(0.7)
     txt = js(pg, "const m=document.getElementById('modal'); return m ? m.innerText : '';" ) or ''
     ok('settle · 결과서에 경기 수입/선수단 주급/순수익', all(k in txt for k in ['경기 수입', '선수단 주급', '순수익']), txt[:80].replace('\n', ' '))
     ok('settle · 결과서 금액이 report 와 일치',
