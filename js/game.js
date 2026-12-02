@@ -6418,7 +6418,7 @@
       /* v30 — 중계뷰 / 전체뷰 토글 */
       '<button class="tbtn view' + ((DS.Match && DS.Match.viewState && DS.Match.viewState().mode === 'full') ? ' on' : '') + '" data-act="viewmode" id="m-view" title="중계뷰 / 전체뷰">' +
       ((DS.Match && DS.Match.viewState && DS.Match.viewState().mode === 'full') ? '🗺 전체' : '📺 중계') + '</button>' +
-      /* v63 — 시점 전환: 사선(아이소메트릭) ↔ 기본(1.42배 중계) */
+      /* v63 — 시점 전환: 사선(아이소메트릭) ↔ 기본(정면 중계). v70 — 두 뷰 모두 초대형 피치 */
       '<button class="tbtn view iso' + ((!DS.Match || !DS.Match.isoState || DS.Match.isoState().on) ? ' on' : '') + '" data-act="isotoggle" id="m-iso" title="시점: 사선 뷰 / 기본 뷰">' +
       ((!DS.Match || !DS.Match.isoState || DS.Match.isoState().on) ? '📐 사선' : '▭ 기본') +
       '</button>' +
@@ -9980,8 +9980,8 @@
           ib.innerHTML = isoOn2 ? '📐 사선' : '▭ 기본';
           ib.classList.toggle('on', isoOn2);
         }
-        toast(isoOn2 ? '사선 뷰 — 비스듬히 내려다보는 경기장 + 우측 하단 미니맵'
-                     : '기본 뷰 — 익숙한 1.42배 중계 카메라');
+        toast(isoOn2 ? '사선 뷰 — 비스듬히 내려다보는 대형 피치'
+                     : '기본 뷰 — 정면에서 보는 대형 중계 카메라');
       }
       return;
     }
@@ -9993,7 +9993,7 @@
           vb.innerHTML = vm === 'full' ? '🗺 전체' : '📺 중계';
           vb.classList.toggle('on', vm === 'full');
         }
-        toast(vm === 'full' ? '전체뷰 — 피치 전체·전술 배치를 한눈에' : '중계뷰 — 공을 따라가는 카메라');
+        toast(vm === 'full' ? '전체뷰 — 피치 전체·전술 배치를 한눈에' : '중계뷰 — 공을 따라가는 대형 클로즈업 카메라');
       }
       return;
     }

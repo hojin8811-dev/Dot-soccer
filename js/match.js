@@ -1,4 +1,4 @@
-/*! 꼬마일레븐 FC v69 — 진짜 축구 AI · 실시간 경기 엔진 (match.js · 퇴장 10v11 현실화 · PL 강팀급 포메이션·전술 움직임)
+/*! 꼬마일레븐 FC v70 — 진짜 축구 AI · 실시간 경기 엔진 (match.js · 초대형 피치 중계뷰 · 공 중심 2축 카메라 트래킹 · v69 퇴장·포메이션·전술 보존)
     v16: 전 프레임 Hard Separation(겹침 0) · 박스 타겟 슬롯 분산 · GK 보호 · 수비 복귀
     v17: TV 생중계 카메라(패닝·찬스 줌인) · 골 세레모니·Net Ripple(3초 리플레이는 v27에서 삭제) ·
          Web Audio 경기장 사운드 · 살아있는 관중석 · 캐스터/해설 2인 중계
@@ -419,16 +419,25 @@
      전체뷰(토글)는 줌 1.0으로 전술 전체 배치를 한눈에 본다.
      v52 — 중계뷰를 1.42배로 더 당겨 '진짜 중계 카메라'처럼 경기장을 크게 보여 주고,
      선수 원은 0.62로 줄여(축소된 만큼 잔디가 넓어 보인다) 아기자기한 원경 중계 느낌을 낸다. */
-  var CAM_Z0 = 1.42;                                        /* 중계뷰 기본 프레임 (v52: 1.15 → 1.42) */
+  /* v70 — 초대형 피치 중계뷰: 화면이 경기장 전체가 아니라 '공 주변 3분의 1~2분의 1'만
+     크게 담는다(카이로소프트 《포켓 리그 스토리》식 클로즈업 중계). v69의 1.42배는 피치
+     전체가 한 화면에 들어와 선수·라인이 조막만했는데, 2.6배로 당기면 페널티박스·센터서클·
+     터치라인이 화면을 꽉 채우고 선수 사이가 화면상 1.8배로 벌어진다.
+     전체뷰(토글)는 그대로 1.0배 — 22명 포메이션을 한눈에 본다. */
+  var CAM_Z0 = 2.60;                                        /* 중계뷰 기본 프레임 (v69: 1.42 → 2.60) */
   var CAM_Z_FULL = 1.0;                                     /* 전체뷰 — 피치 전체 */
-  var CAM_Z_CHANCE = 1.50;                                  /* 페널티 박스 25m 이내·슈팅 찬스 (v52: 1.20 → 1.50) */
-  /* v52 — 상황별 줌도 기본 프레임 비율에 맞춰 함께 키운다(예전 1.16~1.26 → 1.44~1.56) */
-  var CAM_Z_GOAL = 1.56;                                    /* 골 세리머니 */
-  var CAM_Z_PK = 1.52;                                      /* PK · 코너킥 */
-  var CAM_Z_SHOT = 1.51;                                    /* 슛 궤적 추적 */
-  var CAM_Z_FINAL = 1.48;                                   /* 공격 3분의 1 마무리 */
-  var CAM_Z_FK = 1.46;                                      /* 프리킥 */
-  var CAM_Z_SET = 1.44;                                     /* 그 밖의 세트피스 */
+  var CAM_Z_CHANCE = 2.80;                                  /* 페널티 박스 25m 이내·슈팅 찬스 */
+  /* 상황별 줌도 기본 프레임 비율에 맞춰 함께 키운다(v69 1.44~1.56 → 2.70~2.90) */
+  var CAM_Z_GOAL = 2.90;                                    /* 골 세리머니 */
+  var CAM_Z_PK = 2.86;                                      /* PK · 코너킥 */
+  var CAM_Z_SHOT = 2.82;                                    /* 슛 궤적 추적 */
+  var CAM_Z_FINAL = 2.78;                                   /* 공격 3분의 1 마무리 */
+  var CAM_Z_FK = 2.74;                                      /* 프리킥 */
+  var CAM_Z_SET = 2.70;                                     /* 그 밖의 세트피스 */
+  /* v70 — 카메라가 피치 다이아몬드 안에서 움직일 수 있는 여유(1.0 = 화면 창이 정확히 피치 안).
+     1.12면 화면 네 귀퉁이가 잔디 밖으로 12%만큼만 나가고, 공을 코너까지 따라가도 관중석이
+     화면 절반을 덮지 않는다. */
+  var CAM_PAN = 1.12;                                       /* v70 — 2축 트래킹 클램프(마름모) */
   var cam = { x: W / 2, y: H / 2, z: CAM_Z0 };              /* 방송 카메라 (줌·패닝) */
   var camLead = { x: 0, y: 0 };                             /* v52 — 공 진행 방향 리드(부드럽게 따라온다) */
   var camMode = 'broadcast';                                /* v30 — 'broadcast' | 'full' */
@@ -1372,16 +1381,20 @@
      v52 — 중계뷰 줌을 1.42로 더 당기면서 토큰은 0.62로 줄였다(피치 대비 약 29% 작게).
      카메라가 가까이 들어와도 선수는 작고 잔디가 넓게 보여 '원경 중계' 느낌이 난다.
      전체뷰는 0.82(전체를 볼 때도 토큰이 크지 않게). */
-  var TOKEN_SCALE_BROADCAST = 0.49;   /* v66: 0.62 → 0.49 (−21%) — 선수는 조막만하게, 경기장은 크게 */
-  var TOKEN_SCALE_FULL = 0.66;        /* v66: 0.82 → 0.66 (−20%) — 전체뷰도 같은 비율로 */
+  /* v70 — 초대형 중계뷰: 줌이 2.60배가 되면 같은 토큰도 화면에서 1.8배로 커진다.
+     그래서 토큰 배율을 0.49 → 0.30 으로 줄여 '화면상 선수 지름 18~19px'을 유지한다
+     (v69: 1.42 × 0.49 = 화면 지름 16.8px). 선수는 조막만하고 선수 사이·잔디가 넓게 보인다. */
+  var TOKEN_SCALE_BROADCAST = 0.30;   /* v70: 0.49 → 0.30 — 줌 1.83배를 토큰으로 상쇄 */
+  var TOKEN_SCALE_FULL = 0.66;        /* 전체뷰는 v66 그대로(줌 1.0 · 지름 15.8px) */
   function tokenScale() { return camMode === 'full' ? TOKEN_SCALE_FULL : TOKEN_SCALE_BROADCAST; }
   /* v52 — 말풍선·이름표 글자는 토큰만큼 줄이지 않는다(읽혀야 하니까).
-     토큰 0.62에 맞춰 글자도 줄이되 화면에서 읽히는 크기를 지키는 비율. */
-  var TXT_SCALE_BROADCAST = 0.84;
+     v70 — 줌이 커진 만큼 글자 배율도 0.84 → 0.46 으로 내려 화면상 크기를 예전처럼 유지하고,
+     최소값(flooor)도 같이 낮춰 이름표가 토큰보다 거대해지지 않게 했다. */
+  var TXT_SCALE_BROADCAST = 0.46;     /* v70: 0.84 → 0.46 */
   var TXT_SCALE_FULL = 0.94;
   function txtScale() { return camMode === 'full' ? TXT_SCALE_FULL : TXT_SCALE_BROADCAST; }
-  /* v52 — 공 반지름도 토큰에 맞춰 줄인다(공이 선수 얼굴만 해지지 않게) */
-  function ballBaseR() { return Math.max(3.1, (W / 108) * 0.66); }
+  /* v52 — 공 반지름도 토큰에 맞춰 줄인다(공이 선수 얼굴만 해지지 않게). */
+  function ballBaseR() { return Math.max(1.9, (W / 108) * 0.30); }   /* v70: 0.66 → 0.30 */
   var heads = {};                 /* pic 번호 → { img, ready } — 피치 원형 토큰 초상화 */
   var headLeft = 0;               /* 아직 안 끝난 두상 로드 수 — 입장 게이트 */
   var ripples = [];               /* 액션 타격감 — 바깥으로 퍼지는 원형 파동 */
@@ -1603,17 +1616,34 @@
   function camClampToView() {
     if (!(cam.z >= CAM_Z_FULL)) { cam.z = CAM_Z_FULL; }
     var hw = W / (2 * cam.z), hh = H / (2 * cam.z);
-    cam.x = clamp(cam.x, hw, W - hw);
-    /* v63 — 사선 뷰는 스타디움(관중석·트랙)이 화면 네 귀퉁이까지 채워져 있으므로
-       화면 사각형 안에서만 움직이면 빈 공간이 드러나지 않는다. */
+    /* v70 — 사선 뷰 초대형 피치: 카메라는 피치 다이아몬드(관중석으로 둘러싸인 잔디)를
+       벗어나지 않는다. CAM_PAN(0.62) 만큼만 다이아몬드 중심에서 벗어나므로 ⑴ 화면
+       가장자리에 헛공간(관중석만 보이는 곳)이 생기지 않고 ⑵ 공은 언제나 화면 안에 남는다.
+       전체뷰(1.0배)는 중앙 고정 — 예전 그대로. */
     if (ISO.on) {
-      cam.y = clamp(cam.y, hh, H - hh);
+      if (cam.z > CAM_Z_FULL + 0.001) {
+        /* v70 — 화면 창이 피치 다이아몬드(마름모) 안에 들어가는 중심 범위로 클램프.
+           다이아몬드가 45°라 x·y를 따로 자르는 대신 마름모 경계(|dx|/ax + |dy|/ay ≤ 1)를 쓴다.
+           이러면 화면이 거의 항상 잔디로 차고(관중석은 모서리만), 동시에 2축으로 따라간다. */
+        var ex = (ISO.extW * ISO.k) / 2, ey = (ISO.extH * ISO.k) / 2;
+        var ax = Math.max(6, (ex - hw) * CAM_PAN), ay = Math.max(6, (ey - hh) * CAM_PAN);
+        var dx = cam.x - ISO.cx, dy = cam.y - ISO.cy;
+        var t = Math.abs(dx) / ax + Math.abs(dy) / ay;
+        if (t > 1) { cam.x = ISO.cx + dx / t; cam.y = ISO.cy + dy / t; }
+        /* 그래도 공이 화면 밖으로 나가지 않게 최소한만 밀어 준다(코너·골라인 끝) */
+        var bp = isoScreen(ball.x, ball.y), mgn = 8;
+        cam.x = clamp(cam.x, bp.x - hw + mgn, bp.x + hw - mgn);
+        cam.y = clamp(cam.y, bp.y - hh + mgn, bp.y + hh - mgn);
+        return;
+      }
+      cam.x = ISO.cx; cam.y = ISO.cy;
       return;
     }
-    /* v52 — 세로(피치 폭)는 '잔디 구간' 안에서만 움직인다.
+    /* v52 — 중계 뷰(기본). 세로(피치 폭)는 '잔디 구간' 안에서만 움직인다.
        1.42배로 당기면 화면 높이가 잔디보다 조금 큰 정도라, 공을 따라 위아래로 움직이면
        관중석이 화면 위쪽 절반을 덮어 버렸다. 잔디가 화면에 꽈 차도록 잠그고 가로로만 팬한다. */
     if (cam.z > CAM_Z_FULL + 0.001) {
+      cam.x = clamp(cam.x, hw, W - hw);
       var band = { t: field.y + field.h * PROJ.farY - H * 0.03, b: field.y + field.h * PROJ.nearY + H * 0.03 };
       var lo = band.t + hh, hi = band.b - hh;
       cam.y = lo > hi ? (lo + hi) / 2 : clamp(cam.y, lo, hi);
@@ -1643,12 +1673,14 @@
       return;
     }
     var fx = b.x, fy = b.y, tz = CAM_Z0, g, sh, sp;
-    /* v52 — 공 진행 방향 리드. 1.42배 확대 중계뷰에서는 화면이 좁아 롱패스·역습이
+    /* v52 — 공 진행 방향 리드. 확대 중계뷰에서는 화면이 좁아 롱패스·역습이
        프레임을 금방 벗어난다. 리드를 조금 키우되 저역통과로 부드럽게 따라가
-       (역습·롱패스에 거리감·속도감) 공이 멈추면 리드도 서서히 풀린다. */
+       (역습·롱패스에 거리감·속도감) 공이 멈추면 리드도 서서히 풀린다.
+       v70 — 줌이 1.8배로 커진 만큼 리드 상한을 같은 비율로 줄여, 화면상 리드가
+       v69와 같아지게 했다(45px → 29px). */
     var kl = 1 - Math.exp(-Math.max(0, dt) * 3.0);
-    camLead.x += (clamp((ball.vx || 0) * 1.9, -W * 0.070, W * 0.070) - camLead.x) * kl;
-    camLead.y += (clamp((ball.vy || 0) * 0.55, -H * 0.035, H * 0.035) - camLead.y) * kl;
+    camLead.x += (clamp((ball.vx || 0) * 1.9, -W * 0.045, W * 0.045) - camLead.x) * kl;
+    camLead.y += (clamp((ball.vy || 0) * 0.55, -H * 0.022, H * 0.022) - camLead.y) * kl;
     fx += camLead.x;
     fy += camLead.y;
     /* 페널티 박스 25m 이내 · 슈팅 찬스 — 골문 쪽으로 살짝 붙으며 미세 줌인 */
@@ -1678,8 +1710,9 @@
     }
     var hw = W / (2 * tz), hh = H / (2 * tz);
     fx = clamp(fx, hw, W - hw); fy = clamp(fy, hh, H - hh);
-    /* v52 — 화면이 좁아진 만큼 패닝을 조금 더 즉각적으로(6.2). 줌은 그대로 느리게. */
-    var k = 1 - Math.exp(-Math.max(0, dt) * 6.2);   /* ≈ 0.10 / 프레임 */
+    /* v52 — 화면이 좁아진 만큼 패닝을 조금 더 즉각적으로. 줌은 그대로 느리게.
+       v70 — 줌이 커져 공의 화면 이동이 1.8배 빨라졌으므로 추종을 조금 더 붙인다(6.2 → 7.0). */
+    var k = 1 - Math.exp(-Math.max(0, dt) * 7.0);   /* ≈ 0.11 / 프레임 */
     var kz = 1 - Math.exp(-Math.max(0, dt) * 3.4);  /* 줌은 더 느리게 */
     cam.z += (tz - cam.z) * kz;
     cam.x += (fx - cam.x) * k;
@@ -3294,8 +3327,12 @@
   M.viewState = function () {
     return {
       mode: camMode, zoom: Math.round(cam.z * 1000) / 1000, zoomBase: CAM_Z0, zoomFull: CAM_Z_FULL,
+      zoomChance: CAM_Z_CHANCE, panK: CAM_PAN,
       camX: Math.round(cam.x * 10) / 10, camY: Math.round(cam.y * 10) / 10,
-      tokenScale: tokenScale(), viewW: W / cam.z, viewH: H / cam.z
+      tokenScale: tokenScale(), viewW: W / cam.z, viewH: H / cam.z,
+      layerPL: Math.round(pitchLayerScale() * 100) / 100,
+      ballR: Math.round(ballBaseR() * 100) / 100,
+      uiK: Math.round(uiK() * 1000) / 1000
     };
   };
   /* v30 QA — 골 임팩트·슬로모션·침투 화살표 계측 */
@@ -4138,13 +4175,25 @@
     }
   }
 
+  /* v70 — 정적 레이어 해상도 배율. 최대 줌(CAM_Z_GOAL 2.90)에서도 1:1 에 가깝게. */
+  var PL = 1;
+  function pitchLayerScale() {
+    var w = Math.max(320, W) * dpr, h = Math.max(180, H) * dpr;
+    var byW = 4096 / w, byPx = Math.sqrt(9.0e6 / (w * h));
+    return Math.max(1, Math.min(2.8, byW, byPx));
+  }
   function buildPitchLayer() {
     pitchLayer = document.createElement('canvas');
-    pitchLayer.width = Math.round(W * dpr);
-    pitchLayer.height = Math.round(H * dpr);
+    /* v70 — 초대형 피치(2.6배)에서는 정적 스타디움 레이어도 그만큼 확대된다.
+       1배로 그려 두면 잔디 줄무늬·라인·관중석이 뭉개지므로, 화면 픽셀의
+       약 2.8배 해상도로 한 번만 그려 두고 확대해도 선명하게 보이게 했다.
+       (기기 메모리 보호를 위해 가로 4096px · 총 9M 픽셀을 넘지 않게 제한) */
+    PL = pitchLayerScale();
+    pitchLayer.width = Math.round(W * dpr * PL);
+    pitchLayer.height = Math.round(H * dpr * PL);
     var g = pitchLayer.getContext('2d');
     if (!g) { return; }
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.setTransform(dpr * PL, 0, 0, dpr * PL, 0, 0);
     if (ISO.on) { drawIsoStadium(g); return; }     /* v63 — 사선 스타디움 */
     if (pitchImg && pitchImg.naturalWidth) {
       /* 16:9 스타디움 이미지를 cover 로 — 남는 쪽만 살짝 잘라낸다 */
@@ -11418,7 +11467,7 @@
       if (lsp.aim) {
         ctx.globalAlpha = 0.75;
         ctx.fillStyle = '#ffe28a';
-        ctx.font = '900 9.5px system-ui, sans-serif';
+        ctx.font = '900 ' + (9.5 * uiK()).toFixed(1) + 'px system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(short(lsp.aim.name || '타깃'), lg.x, lg.y - s.y * 3.2);
       }
@@ -11438,23 +11487,23 @@
     ];
     var pulse = 0.5 + 0.5 * Math.sin(simTime * 5.2);
     ctx.save();
-    var i, it, g, wpx, hpx;
-    ctx.font = '900 9.5px system-ui, sans-serif';
+    var i, it, g, wpx, hpx, uk = uiK();
+    ctx.font = '900 ' + (9.5 * uk).toFixed(1) + 'px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (i = 0; i < items.length; i++) {
       it = items[i];
       g = scr(it.x, it.y);
       var ty = g.y - s.y * 2.9;
-      wpx = ctx.measureText(it.label).width + 10;
-      hpx = 13;
+      wpx = ctx.measureText(it.label).width + 10 * uk;
+      hpx = 13 * uk;
       ctx.globalAlpha = 0.86 + pulse * 0.12;
       ctx.fillStyle = 'rgba(6,24,18,0.92)';
       roundRect(g.x - wpx / 2, ty - hpx / 2, wpx, hpx, 6);
       ctx.fill();
       ctx.strokeStyle = it.c;
-      ctx.lineWidth = 1.1;
-      roundRect(g.x - wpx / 2, ty - hpx / 2, wpx, hpx, 6);
+      ctx.lineWidth = 1.1 * uk;
+      roundRect(g.x - wpx / 2, ty - hpx / 2, wpx, hpx, 6 * uk);
       ctx.stroke();
       ctx.fillStyle = it.c;
       ctx.fillText(it.label, g.x, ty + 0.5);
@@ -11467,14 +11516,14 @@
         if (wp.role !== 'wall') { continue; }
         wg = scr(wp.x, wp.y);
         wty = wg.y - s.y * 2.7;
-        wpx = ctx.measureText('벽').width + 8;
+        wpx = ctx.measureText('벽').width + 8 * uk;
         ctx.globalAlpha = 0.9;
         ctx.fillStyle = 'rgba(6,24,34,0.92)';
-        roundRect(wg.x - wpx / 2, wty - 6, wpx, 12, 5);
+        roundRect(wg.x - wpx / 2, wty - 6 * uk, wpx, 12 * uk, 5 * uk);
         ctx.fill();
         ctx.strokeStyle = 'rgba(160,214,255,0.95)';
-        ctx.lineWidth = 1;
-        roundRect(wg.x - wpx / 2, wty - 6, wpx, 12, 5);
+        ctx.lineWidth = 1 * uk;
+        roundRect(wg.x - wpx / 2, wty - 6 * uk, wpx, 12 * uk, 5 * uk);
         ctx.stroke();
         ctx.fillStyle = '#bfe8ff';
         ctx.fillText('벽', wg.x, wty + 0.5);
@@ -11543,7 +11592,7 @@
       ctx.save();
       ctx.globalAlpha = a * 0.9;
       ctx.fillStyle = hexA(col, 0.95);
-      ctx.font = '900 7px system-ui, sans-serif';
+      ctx.font = '900 ' + (7 * uiK()).toFixed(1) + 'px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('PRESS ×2', g.x, g.y - s.y * 9.5);
       ctx.textAlign = 'left';
@@ -11749,7 +11798,7 @@
     }
     ctx.globalAlpha = a * 0.72;
     ctx.fillStyle = hexA(col, 0.9);
-    ctx.font = '900 7px system-ui, sans-serif';
+    ctx.font = '900 ' + (7 * uiK()).toFixed(1) + 'px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('ISOLATED', g.x, g.y - s.y * 10.5);
     ctx.textAlign = 'left';
@@ -11851,7 +11900,7 @@
       ctx.fill();
       ctx.restore();
     }
-    var R = Math.max(3.8, r);
+    var R = Math.max(3.8 * uiK(), r);   /* v70 — 최소 반지름도 화면 배율에 맞춘다(중계뷰 2.33) */
     /* v50 ② — 구르는 방향·속도·커브에 따라 실제로 도는 무늬 (좌표 유도 → 회전각 누적) */
     var spin = (ball.rot || 0);
     /* 슛 순간만 따뜻한 잔광 (부드러운 원) */
@@ -11989,10 +12038,10 @@
     if (ctx.setLineDash) { ctx.setLineDash([]); }
     ctx.globalAlpha = 0.35 + a * 0.65;
     ctx.fillStyle = 'rgba(8,20,16,0.72)';
-    var lx = l.x + (r.x - l.x) * (flagShow.side === 'home' ? 0.08 : 0.92), ly = l.y - 9;
-    roundRect(lx - 30, ly - 9, 60, 14, 6); ctx.fill();
+    var lx = l.x + (r.x - l.x) * (flagShow.side === 'home' ? 0.08 : 0.92), ly = l.y - 9 * uiK();
+    roundRect(lx - 30 * uiK(), ly - 9 * uiK(), 60 * uiK(), 14 * uiK(), 6 * uiK()); ctx.fill();
     ctx.fillStyle = '#ffd85a';
-    ctx.font = '900 8.5px system-ui, sans-serif';
+    ctx.font = '900 ' + (8.5 * uiK()).toFixed(1) + 'px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('🚩 오프사이드 라인', lx, ly + 2);
     ctx.textAlign = 'left';
@@ -12018,9 +12067,9 @@
     if (ctx.setLineDash) { ctx.setLineDash([]); }
     ctx.globalAlpha = 0.9;
     ctx.fillStyle = '#9fd8ff';
-    ctx.font = '900 8px system-ui, sans-serif';
+    ctx.font = '900 ' + (8 * uiK()).toFixed(1) + 'px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('🚩 OFFSIDE TRAP · 일자 하이 라인', l.x + (r.x - l.x) * 0.5, l.y - 5);
+    ctx.fillText('🚩 OFFSIDE TRAP · 일자 하이 라인', l.x + (r.x - l.x) * 0.5, l.y - 5 * uiK());
     ctx.textAlign = 'left';
     ctx.restore();
   }
@@ -12145,16 +12194,17 @@
     var txt = b.text;
     ctx.save();
     ctx.globalAlpha = a;
-    ctx.font = '900 ' + (clamp(SPR_H * 0.28 * txtScale(), 6, 8.6)).toFixed(1) + 'px system-ui, -apple-system, sans-serif';
+    var uk = uiK();
+    ctx.font = '900 ' + (clamp(SPR_H * 0.28 * txtScale(), 3.2 * uk, 8.6 * uk)).toFixed(1) + 'px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     var tw = ctx.measureText(txt).width;
-    var bh = Math.round(clamp(SPR_H * 0.44 * txtScale(), 10, 14));
+    var bh = Math.round(clamp(SPR_H * 0.44 * txtScale(), 5.4 * uk, 14 * uk));
     var bw = tw + bh * 0.9;
-    var rise = (1 - clamp(b.t / b.t0, 0, 1)) * 4;
+    var rise = (1 - clamp(b.t / b.t0, 0, 1)) * 4 * uk;
     var below = false;
-    var by = py - sprH - 5 - rise - (extraUp || 0);
-    if (by < 3) { by = py + 6 + (extraUp || 0); below = true; }
+    var by = py - sprH - 5 * uk - rise - (extraUp || 0);
+    if (by < 3) { by = py + 6 * uk + (extraUp || 0); below = true; }
     var bx = px - bw / 2;
     if (bx < 3) { bx = 3; }
     if (bx + bw > W - 3) { bx = W - 3 - bw; }
@@ -12289,7 +12339,10 @@
 
     var cx = g.x + slide;
     var cy = g.y - r * 0.96 + hop;             /* 원 아래가 잔디에 닿는다 */
-    var ringW = Math.max(1.7, rBase * 0.22);   /* v30 — 원을 13% 줄여도 팀 링 두께는 v29 그대로 (시인성 유지) */
+    /* v70 — 토큰은 0.30으로 작아졌지만 링·테두리·배지는 '화면에서 보이던 두께'를 유지한다.
+       lk = 지금 토큰 반지름 / v69 토큰 반지름(5.9) → 절대 px 로 쓰인 선·글자를 이 배율로 줄인다. */
+    var lk = r / 5.9;
+    var ringW = Math.max(0.55, r * 0.22);      /* v70: rBase 기준 → r 기준으로 바꿔 화면 두께 유지 */
 
     /* ── 지면 그림자 (떠 있는 높이만큼 짙고 넓게) ── */
     var air = clamp(Math.abs(hop) / (r * 2.2), 0, 1);
@@ -12312,11 +12365,11 @@
       ctx.save();
       ctx.beginPath(); ctx.arc(0, 0, r * (1.15 + 0.05 * pz), 0, PI2);
       ctx.strokeStyle = 'rgba(120,242,255,' + (0.55 + 0.35 * pz) + ')';
-      ctx.lineWidth = 1.15;
+      ctx.lineWidth = 1.15 * lk;
       ctx.stroke();
       ctx.beginPath(); ctx.arc(0, 0, r * (1.29 + 0.08 * pz), 0, PI2);
       ctx.strokeStyle = 'rgba(255,222,126,' + (0.35 + 0.45 * pz) + ')';
-      ctx.lineWidth = 1.35;
+      ctx.lineWidth = 1.35 * lk;
       ctx.shadowColor = 'rgba(255,214,90,0.9)';
       ctx.shadowBlur = 6;
       ctx.stroke();
@@ -12329,7 +12382,7 @@
       ctx.setLineDash([3, 3]);
       ctx.lineDashOffset = -t * 14;
       ctx.strokeStyle = 'rgba(255,232,150,0.9)';
-      ctx.lineWidth = 1.3;
+      ctx.lineWidth = 1.3 * lk;
       ctx.shadowColor = 'rgba(255,214,90,0.85)';
       ctx.shadowBlur = 6;
       ctx.stroke();
@@ -12381,7 +12434,7 @@
     /* 원 안쪽 흰 하이라이트 선 */
     ctx.beginPath(); ctx.arc(0, 0, r - 0.7, 0, PI2);
     ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 1 * lk;
     ctx.stroke();
 
     /* ★ 팀 구분 두까운 링 — 홈 파랑 / 원정 빨강 (은은한 글로우) */
@@ -12411,13 +12464,13 @@
     if (aceNow) {
       ctx.save();
       ctx.strokeStyle = 'rgba(255,232,150,0.98)';
-      ctx.lineWidth = 1.7;
+      ctx.lineWidth = 1.7 * lk;
       ctx.setLineDash([5, 4]);
       ctx.lineDashOffset = -t * 22;
       ctx.beginPath(); ctx.arc(0, 0, r + ringW * 2.4, 0, PI2); ctx.stroke();
       ctx.setLineDash([]);
       ctx.strokeStyle = 'rgba(255,252,230,0.72)';
-      ctx.lineWidth = 0.9;
+      ctx.lineWidth = 0.9 * lk;
       ctx.beginPath(); ctx.arc(0, 0, r + ringW * 2.0, 0, PI2); ctx.stroke();
       ctx.restore();
     }
@@ -12460,7 +12513,7 @@
       ctx.save();
       ctx.globalAlpha = 0.32 + 0.22 * Math.sin(t * 7);
       ctx.strokeStyle = 'rgba(255,233,138,0.95)';
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.6 * lk;
       ctx.beginPath();
       ctx.ellipse(g.x, g.y + 1.2, r * (1.6 + 0.28 * Math.sin(t * 5)), r * (1.6 + 0.28 * Math.sin(t * 5)) * 0.5, 0, 0, PI2);
       ctx.stroke();
@@ -12472,44 +12525,48 @@
 
     /* ── GK 뱃지 · 공 소유자 이름표 ── */
     if (isCarrier) {
-      drawNamePlate(p, cx, g.y + 4.2, tf);
+      drawNamePlate(p, cx, g.y + 4.2 * lk, tf);
     } else if (gk) {
-      var gb = clamp(r * 0.50, 2.9, 4.2);
-      var gw = Math.max(10, gb * 3.0);
+      var gb = clamp(r * 0.62, 1.9, 4.2 * lk);
+      var gw = Math.max(6.2, gb * 3.0);
       ctx.font = '900 ' + gb.toFixed(1) + 'px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(6,20,16,0.82)';
-      roundRect(cx - gw / 2, g.y + 2.4, gw, gb * 1.9, gb * 0.7);
+      roundRect(cx - gw / 2, g.y + 3.4 * lk, gw, gb * 1.9, gb * 0.7);
       ctx.fill();
       ctx.strokeStyle = 'rgba(246,201,69,0.95)';
-      ctx.lineWidth = 0.9;
-      roundRect(cx - gw / 2, g.y + 2.4, gw, gb * 1.9, gb * 0.7);
+      ctx.lineWidth = 0.9 * lk;
+      roundRect(cx - gw / 2, g.y + 3.4 * lk, gw, gb * 1.9, gb * 0.7);
       ctx.stroke();
       ctx.fillStyle = '#ffdf7e';
-      ctx.fillText('GK', cx, g.y + 2.4 + gb * 0.95 + 0.3);
+      ctx.fillText('GK', cx, g.y + 3.4 * lk + gb * 0.95 + 0.3);
       ctx.textAlign = 'left';
     }
   }
 
+  /* v70 — 절대 px 로 쓰는 UI(링 두께·글자·뱃지)를 화면상 같은 크기로 유지하는 배율.
+     중계뷰 토큰이 v69의 0.30/0.49 로 작아진 만큼 같은 비율로 줄인다. 전체뷰는 1. */
+  function uiK() { return camMode === 'full' ? 1 : (TOKEN_SCALE_BROADCAST / 0.49); }
   /* 공 소유자 이름표 */
   function drawNamePlate(p, cx, y, tf) {
-    var lb = clamp(SPR_H * 0.24 * txtScale(), 5.4, 8.0);
+    var uk = uiK();
+    var lb = clamp(SPR_H * 0.24 * txtScale(), 2.9 * uk, 8.0 * uk);
     ctx.font = '800 ' + lb.toFixed(1) + 'px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     var label = short(p.name);
-    var lh = lb + 3.1;
+    var lh = lb + 3.1 * uk;
     var tw2 = ctx.measureText(label).width + lh * 0.9;
     ctx.fillStyle = 'rgba(6,26,22,0.82)';
     roundRect(cx - tw2 / 2, y, tw2, lh, lh / 2);
     ctx.fill();
     ctx.strokeStyle = tf.ring2;
-    ctx.lineWidth = 0.9;
+    ctx.lineWidth = 0.9 * uk;
     roundRect(cx - tw2 / 2, y, tw2, lh, lh / 2);
     ctx.stroke();
     ctx.fillStyle = tf.text;
-    ctx.fillText(label, cx, y + lh / 2 + 0.4);
+    ctx.fillText(label, cx, y + lh / 2 + 0.4 * uk);
     ctx.textAlign = 'left';
   }
 
@@ -12907,10 +12964,10 @@
       var g = scr(p.x, p.y);
       var up = 0, guard = 0, q;
       for (q = 0; q < placed.length && guard < 4; q++) {
-        if (Math.abs(placed[q].x - g.x) < 62 && Math.abs(placed[q].y - g.y) < 26) { up += 16; guard++; }
+        if (Math.abs(placed[q].x - g.x) < 62 * uiK() && Math.abs(placed[q].y - g.y) < 26 * uiK()) { up += 16 * uiK(); guard++; }
       }
       placed.push({ x: g.x, y: g.y, up: up });
-      drawBubble(p, g.x, g.y, SPR_H * g.s, up);
+      drawBubble(p, g.x, g.y, (SPR_H * g.s) / 3.4, up);
     }
 
     /* 볼 — 높이(z)에 따라 지면 그림자와 분리된다. v30 — 그림자가 고도에 비례해
@@ -14712,9 +14769,19 @@
     };
   };
   M.qaView = function (on) { return M.setIso(on); };
+  /* v70 QA — 공을 지정한 월드 좌표로 옮긴 뒤 카메라가 따라가는지 확인할 때.
+     (시뮬레이션 좌표를 바꾸는 테스트 전용 훅 — 실경기 흐름은 건드리지 않는다) */
+  M.qaBallTo = function (x, y) {
+    ball.x = clamp(x, 0, WORLD_W); ball.y = clamp(y, 0, WORLD_H);
+    ball.z = 0; ball.vx = 0; ball.vy = 0; ball.vz = 0;
+    ball.kind = 'loose'; ball.carrier = null; ball.trail = [];
+    play.passLine = null;
+    updateCamera(0.5);
+    if (M.running) { draw(); }
+    return { x: ball.x, y: ball.y, cam: { x: cam.x, y: cam.y, z: cam.z } };
+  };
   /* v63 QA — 카메라를 강제로 끝까지 몰아 빈 공간(배경 누출)이 없는지 확인할 때 */
-  M.qaCam = function (x, y, z) {
-    if (typeof x === 'number') { cam.x = x; }
+  M.qaCam = function (x, y, z) {    if (typeof x === 'number') { cam.x = x; }
     if (typeof y === 'number') { cam.y = y; }
     if (typeof z === 'number') { cam.z = z; }
     camClampToView();
