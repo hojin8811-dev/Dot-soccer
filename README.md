@@ -12,7 +12,7 @@
 | ④ 전술 화살표 | alpha 0.88 → **0.46** · 두께 **1.25/cam.z**(화면 1.25px, v71은 4.6px) · 화살촉 5.6 → 5.0/cam.z · 출발점 발끝 앞 2.2월드 · 표적 실선+점선 링 |
 | ⑤ 말풍선 | 머리 위 여백 6 → **11·uk** · 배경 0.92 → **0.74** · 테두리 0.9 · 높이 1.70 (글자 잘림 0 유지) |
 | ⑥ 경기 BGM | `js/bgm.js` **`stepMatch` 정의 누락으로 v56~v71 무음** → 복구. notes 3→**152** / peak **0.579** / gain 0.82 (A단조 132BPM, 4온더플로어·신스 베이스·리듬기타·아르페지오·리드) |
-| ⑦ 검증 | 로컬·라이브 844×390 **콘솔 error 0 · pageerror 0 · 4xx 0** · 밸런스 **2.10골**(v71 1.60골) · `preview/v72_qa/` |
+| ⑦ 검증 | 로컬·라이브 844×390 **콘솔 error 0 · pageerror 0 · 4xx 0** · 밸런스 **2.10골**(v71 1.60골) · `preview/v72/` |
 
 ## 1. v72 실측 (로컬 + 라이브 · 844×390 · Playwright Chromium)
 
@@ -23,7 +23,7 @@
 | 경기 BGM | notes **+132**/10초 · 순간 peak **0.579** · rms 0.0296 · comp −0.8dB · gain 0.82 · `unlocked:true` |
 | 밸런스 (새 세이브 90분 ×10) | **2.10골** · 슛 8.7 · xG 1.75 (같은 하네스 v71: 1.60골 · 9.0 · 1.81) |
 | 콘솔/네트워크 | error 0 · pageerror 0 · HTTP 4xx 0 |
-| 스크린샷 | `preview/v72_qa/after_dribble_0~3.png` · `after_tac_1~9.png` · `crop_arrow_after.png` (before 대조: `before_*`) |
+| 스크린샷 | `preview/v72/v72-dribble-closeup.png` · `v72-tactic-844x390.png` · `v72-arrow-after-closeup.png` · `v72-ball-before-after.png` · 라이브 `v72-live-dribble-closeup.png` · `v72-live-tactic-844x390.png` |
 
 ---
 
