@@ -1160,7 +1160,7 @@ python3 scripts/v69_check.py preview/v69 [all|ver|red|shape|balance|regress|ui|l
 | `balance` | 62v62 12경기 1.5~2.45골 · 0:0 ≤25% · 슛 7~16 · xG 1.2~3.0 | **4/4** |
 | `regress` | v67 라인·스페이싱 · v66 크로스존 · 90분 완주 | **7/7** |
 | `ui` | 로비·마이팀·클럽·이적시장 3해상도 넘침 0 · 회전 안내 · 경기 HUD | **15/15** |
-| `live` | 자산 md5 8/8 · 타이틀 · 90분 완주 · 콘솔 0 | — |
+| `live` | 자산 md5 8/8 · 타이틀 · 90분 완주 · 콘솔 0 | **5/5** |
 
 ### ⑧ 손보는 법 (v69)
 - **퇴장 강도** → `V69.numK`(0.13) · `V69.shortDrain`(1.18) · `V69.shortPress`(−16) · `V69.shortErr`(1.22) · `V69.shortPushK`(0.55) · `V69.shortBankK`(0.70) · `V69.shortBox`(2) · `V69.shortClear`(0.16).

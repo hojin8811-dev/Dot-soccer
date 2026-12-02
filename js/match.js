@@ -9130,6 +9130,7 @@
   function redCard(p, reason, secondYellow) {
     if (!p || p.off) { return; }
     p.off = true;
+    v69Count.frame = -1;                 /* 인원 캐시 무효화 — 스냅샷의 active 가 10명으로 찍힌다 */
     if (v15) { v15.reds += 1; }
     /* v69 계측 — 퇴장 시점의 점유·슈팅·xG 스냅샷(이후 구간만 따로 비교).
        A/B 대조를 위해 V69.on 과 무관하게 항상 기록한다. */
