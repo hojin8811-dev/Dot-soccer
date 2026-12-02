@@ -1137,7 +1137,7 @@ x·y를 따로 자르면 코너에서 창이 다이아몬드 밖으로 크게 �
 `v70-mid-844x390`(중원·센터서클이 화면 절반) · `v70-box-844x390`(박스 앞) · `v70-flip-844x390`(반대편 전환·코너 플래그) ·
 `v70-mid-915x412` · `v70-mid-844x360` · `v70-view-broadcast` · `v70-view-full`(전체뷰) · `v70-view-flat`(기본 뷰) ·
 `v70-setpiece`(골킥·세트피스 라벨) · `v70-corner`(터치라인 끝) · `v70-nav-full` · `v70-nav-flat` · `v70-match-844x390`(UI 하니스) ·
-`v70-match-915x412` · `v70-home-*` · `v70-live-match-844x390`(라이브)
+`v70-match-915x412` · `v70-home-*` · `v70-live-mid-844x390` · `v70-live-box-844x390` · `v70-live-full-844x390`(라이브)
 
 ### ⑥ 손보는 법
 - **배율** → `CAM_Z0`(2.60) · `CAM_Z_CHANCE`(2.80) · `CAM_Z_GOAL/PK/SHOT/FINAL/FK/SET`.
