@@ -323,7 +323,8 @@ def check_live(pg):
     import urllib.request
     ok = 0
     for f in files:
-        r = urllib.request.urlopen(f'https://raw.githubusercontent.com/hojin8811-dev/Dot-soccer/main/{f}', timeout=30).read()
+        r = urllib.request.urlopen('https://hojin8811-dev.github.io/Dot-soccer/' + f +
+                                   '?cb=' + str(int(time.time())), timeout=30).read()
         same = hashlib.md5(r).hexdigest() == md5local(f)
         ok += 1 if same else 0
         if not same:
