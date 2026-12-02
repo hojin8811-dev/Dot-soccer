@@ -1,4 +1,4 @@
-/*! 꼬마일레븐 FC v29 — 우리만의 현대 전술 축구 RPG · 게임 상태 · UI (game.js) */
+/*! 꼬마일레븐 FC v68 — 우리만의 현대 전술 축구 RPG · 게임 상태 · UI (game.js · v68 에메랄드 나이트 로비) */
 (function (global) {
   'use strict';
 
@@ -987,7 +987,9 @@
       '<span class="tb-chip gold" title="보유 금화"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10h5M9.5 14h5"/></svg><em>금화</em>' + fmt(S.money) + '</span>' +
       '<span class="tb-chip" title="팬 수"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 7a3 3 0 0 1 0 6M18 20c0-2.4-1-4.5-2.6-5.6"/></svg><em>팬</em>' + fmt(S.fans) + '</span>' +
       /* v47 — 어느 탭에서든 한 번에 여는 초보 감독 도감 */
-      '<button class="tb-chip tb-guide" data-act="guidebook" aria-label="초보 감독 도감 열기" title="초보 감독 도감 — 전술·스쿼드·육성 공략"><b>?</b><em>가이드</em></button>' +
+      /* v68 — 4단계 진행 배지(n/4)를 버튼 안에 접어 두고, 누르면 4단계 가이드 모달이 열린다 */
+      '<button class="tb-chip tb-guide" data-act="guidesheet" aria-label="초보자 가이드 4단계 열기" title="처음 오셨나요? 4단계 가이드"><b>?</b><em>가이드</em>' +
+      '<i class="tb-gb' + (guideProgress().done >= 4 ? ' all' : '') + '">' + guideProgress().done + '/' + guideProgress().total + '</i></button>' +
       /* v26 — 로비에서도 BGM·소리를 바로 끄고 켜는 토글 */
       '<button class="tb-chip tb-snd" data-act="snd" aria-label="소리 끄기" title="소리 끄기"></button>' +
       '</div>';
@@ -1044,6 +1046,7 @@
     var g = guideState(), was = guideDone(key);
     g.done[key] = 1;
     save();
+    if (!was) { renderHeader(); }
     if (!was && currentTab === 'home') { renderHome(); }
   }
   function guideStepBtns(s, on) {
@@ -1053,6 +1056,32 @@
     if (s.book) { h += '<button class="btn ghost sm" data-act="guidebook">? 도감</button>'; }
     return h;
   }
+  /* v68 — 가이드는 로비를 덮지 않는다. 상단 [? 가이드] 버튼의 진행 배지(n/4)를 누르면 모달로 열린다. */
+  function guideProgress() {
+    var i, done = 0;
+    for (i = 0; i < GUIDE_STEPS.length; i++) { if (guideDone(GUIDE_STEPS[i].k)) { done++; } }
+    return { done: done, total: GUIDE_STEPS.length };
+  }
+  function guideSheet() {
+    var g = guideState(), i, s, on, rows = '', pg = guideProgress();
+    g.open = true;
+    save();
+    for (i = 0; i < GUIDE_STEPS.length; i++) {
+      s = GUIDE_STEPS[i]; on = guideDone(s.k);
+      rows += '<div class="gd-step' + (on ? ' done' : '') + '">' +
+        '<span class="gd-no">' + (on ? '✓' : s.n) + '</span>' +
+        '<span class="gd-tx"><b>' + s.t + '</b><em>' + s.d + '</em></span>' +
+        guideStepBtns(s, on) +
+        '</div>';
+    }
+    setSheet('초보자 가이드 · ' + pg.done + '/' + pg.total,
+      '<div class="gd-lead">처음 오셨나요? <b>4단계면 끝</b> — 순서대로 하면 첫 시즌이 편해집니다.</div>' +
+      '<div class="gd-steps">' + rows + '</div>' +
+      '<div class="gd-foot2"><button class="btn sm gd-book" data-act="guidebook">? 초보 감독 도감 열기</button>' +
+      '<span>' + (pg.done >= pg.total ? '모두 끝냈습니다. 이제 원하는 대로 즐기세요' : '막히면 이 가이드 — 전술·체력·육성 공략이 한곳에') + '</span></div>',
+      'gd-sheet');
+  }
+
   function guideHTML() {
     var g = guideState(), i, done = 0, s, on, rows = '', total = GUIDE_STEPS.length;
     if (g.hidden) { return ''; }
@@ -2157,39 +2186,98 @@
       '<button data-act="divview" data-v="1" class="' + (view === 1 ? 'on' : '') + '">1부' + (S.division === 1 ? ' ·우리' : '') + '</button>' +
       '<button data-act="divview" data-v="2" class="' + (view === 2 ? 'on' : '') + '">2부' + (S.division === 2 ? ' ·우리' : '') + '</button></div>';
 
-    var nextHTML = '';
+    /* ═════════ v68 — 에메랄드 나이트 스타디움 로비 ═════════
+       844×390 한 화면에 들어가는 벤토 대시보드. 왼쪽 큰 '다음 경기' 히어로 + 오른쪽 2×2 카드 4장.
+       나머지 정보 카드(순위표·스카우팅·덱·컵·기록…)는 아래 '구단 정보' 시트로 내려 기능은 하나도 잃지 않는다.
+       초보 4단계 가이드는 상단 [? 가이드] 배지(n/4) → 모달로 옮겼다(guideSheet). */
+    var rinfo = roundInfo();
+    var prepH = next ? prepareOpp('league') : null;
+    var heroHTML, tileHTML;
     if (S.seasonOver) {
       var w = S.table[0];
       var rv = S.seasonReview;
       var outcome = rv ? rv.outcome : (S.division === 2 ? '잔류' : '잔류');
       var outCls = outcome === '승격' ? 'lime' : (outcome === '강등' ? 'coral' : '');
-      nextHTML = '<div class="card">' +
-        '<div class="card-head"><span class="dot"></span><b>시즌 ' + S.season + ' 종료</b><span class="meta">FINAL · ' + divName(S.division) + '</span></div>' +
-        '<div class="row between"><div><div class="b" style="font-size:12.5px">우승 · ' + esc(w.id === 'me' ? S.club.name : w.name) + ' · <b class="' + outCls + '">' + outcome + '</b></div>' +
-        '<div class="tiny muted">최종 ' + rank + '위 · 승점 ' + tableRow('me').pts + (rv && rv.playoffText ? ' · ' + rv.playoffText : '') + '</div></div>' +
-        '<div class="row" style="gap:4px"><button class="btn sm" data-act="seasonreview">결산 보기</button>' +
-        (youthCeremonyReady() ? '<button class="btn sm" data-act="youthceremony">유소년 MVP 승격식</button>' : '') +
-        '<button class="btn primary sm" data-act="newseason">새 시즌</button></div></div></div>';
+      heroHTML = '<div class="lb-hero season">' +
+        '<div class="lb-hero-art"></div><div class="lb-hero-fig"></div>' +
+        '<div class="lb-hero-in"><div class="lb-hero-copy">' +
+        '<div class="lb-top"><span class="lb-kick">시즌 ' + S.season + ' 종료</span>' +
+        '<b class="lb-rnd">FINAL<em> · ' + divName(S.division) + '</em></b></div>' +
+        '<div class="lb-fin"><b>' + rank + '<em>위</em></b><span>우승 <b>' + esc(w.id === 'me' ? S.club.name : w.name) + '</b> · <b class="' + outCls + '">' + outcome + '</b><br>' +
+        '승점 ' + tableRow('me').pts + (rv && rv.playoffText ? ' · ' + rv.playoffText : '') + ' · 시즌 ' + S.season + '</span></div>' +
+        '</div><div class="lb-cta"><button class="lb-kickbtn" data-act="newseason">새 시즌 시작 <i>›</i></button>' +
+        '<div class="lb-mini"><button data-act="seasonreview">결산 보기</button>' +
+        (youthCeremonyReady() ? '<button data-act="youthceremony">유소년 MVP 승격식</button>' : '') +
+        '<button data-act="scrollto" data-to="home-table">리그 순위표</button></div></div>' +
+        '</div></div>';
     } else if (next) {
       var opp = opponentTeam(next.id);
-      nextHTML = '<div class="card">' +
-        '<div class="card-head"><span class="dot"></span><b>다음 경기 · ' + roundLabel() + '</b><span class="meta">' + (next.home ? '홈' : '원정') + ' · ' + nextLabel() + '</span></div>' +
-        '<div class="vs">' +
-        '<div class="vs-team"><canvas data-emblem="' + S.club.emblem + '" data-kit="' + S.club.kit.shirt + '|' + S.club.kit.trim + '" width="38" height="44"></canvas><span class="nm">' + esc(S.club.name) + '</span><span class="st">전력 ' + power + '</span></div>' +
-        '<div class="vs-mid"><b>VS</b><span>' + oppFormation(opp) + ' · ' + DS.tacticStyle(oppManager(opp).tacticStyle).name + '</span></div>' +
-        '<div class="vs-team"><canvas data-emblem="' + opp.emblem + '" data-kit="' + opp.kit.shirt + '|' + opp.kit.trim + '" width="38" height="44"></canvas><span class="nm">' + esc(opp.name) + '</span><span class="st">전력 ' + opp.strength + '</span></div>' +
+      var scH = (prepH && prepH.scout) ? prepH.scout : null;
+      heroHTML = '<div class="lb-hero">' +
+        '<div class="lb-hero-art"></div><div class="lb-hero-fig"></div>' +
+        '<div class="lb-hero-in"><div class="lb-hero-copy">' +
+        '<div class="lb-top"><span class="lb-kick">다음 경기</span>' +
+        '<b class="lb-rnd">' + rinfo.cur + '<em>/' + rinfo.total + 'R</em></b>' +
+        '<span class="lb-venue">' + (next.home ? '홈' : '원정') + ' · ' + nextLabel() + '</span></div>' +
+        '<div class="lb-teams">' +
+        '<div class="lb-team"><canvas class="lb-em" data-emblem="' + S.club.emblem + '" data-kit="' + S.club.kit.shirt + '|' + S.club.kit.trim + '" width="34" height="40"></canvas>' +
+        '<b>' + esc(S.club.name) + '</b><span>전력 ' + power + '</span></div>' +
+        '<div class="lb-vs"><b>VS</b><span>' + (scH ? esc(scH.styleName) : '') + '</span></div>' +
+        '<div class="lb-team r"><canvas class="lb-em" data-emblem="' + opp.emblem + '" data-kit="' + opp.kit.shirt + '|' + opp.kit.trim + '" width="34" height="40"></canvas>' +
+        '<b>' + esc(opp.short) + '</b><span>전력 ' + opp.strength + '</span></div>' +
         '</div>' +
-        '<div class="kpis" style="margin-bottom:8px">' +
-        '<div class="kpi"><b class="lime">' + xgEstimate(opp.strength).toFixed(1) + '</b><span>기대 득점 xG</span></div>' +
-        '<div class="kpi"><b>' + pressLevel() + '</b><span>압박 강도</span></div>' +
-        '<div class="kpi"><b class="coral">-' + staminaCost() + '%</b><span>체력 소모</span></div>' +
-        '<div class="kpi"><b class="' + (S.condition < COND_WARN ? 'coral' : '') + '">' + S.condition + '</b><span>팀 컨디션</span></div>' +
+        '<div class="lb-badges">' +
+        '<span class="b-gold">전력 <b>' + power + '</b></span>' +
+        '<span class="b-lime">조직력 <b>' + chem + '</b></span>' +
+        '<span>' + S.formation + '</span>' +
+        '<span class="' + (S.condition < COND_WARN ? 'b-coral' : '') + '">컨디션 <b>' + S.condition + '</b></span>' +
         '</div>' +
-        (S.condition < COND_WARN ? '<div class="cond-warn">⚠ 컨디션 ' + S.condition + ' — 경기 후 -6~10. <b>팀 휴식</b>으로 회복할 수 있습니다.' +
-          (restAvailable() ? ' <button class="btn sm" data-act="rest">무료 휴식 +' + restGainNow() + '</button>' : ' <span class="tiny muted">이번 라운드 휴식 사용함</span>') + '</div>' : '') +
-        '<button class="btn primary wide" data-act="kickoff">' + (S.condition < COND_GATE ? '컨디션 회복 후 킥오프 · ' + S.condition : '공식전 킥오프') + '</button></div>' +
-        scoutHTML(prepareOpp('league'));
+        '<div class="lb-scout">상대 ' + esc(oppFormation(opp)) + (scH ? ' · ' + esc(scH.styleName) + ' · 압박 ' + scH.press + ' · 주 루트 ' + esc(scH.mainLaneKo) : ' · 전력 ' + opp.strength) + '</div>' +
+        '</div><div class="lb-cta"><button class="lb-kickbtn" data-act="kickoff">⚽ ' +
+        (S.condition < COND_GATE ? '컨디션 회복 후 킥오프 · ' + S.condition : '킥오프') + ' <i>›</i></button>' +
+        '<div class="lb-mini">' +
+        '<button data-act="scrollto" data-to="home-table">리그 순위표</button>' +
+        '<button data-act="scrollto" data-to="home-scout">상대 스카우팅</button>' +
+        '<button data-act="deck">전술 카드</button>' +
+        (S.events && S.events.pending ? '<button class="ev" data-act="eventopen">🎉 라커룸 이벤트</button>' : '') +
+        (S.condition < COND_WARN && restAvailable() ? '<button class="ev" data-act="rest">무료 휴식 +' + restGainNow() + '</button>' : '') +
+        '</div></div></div></div>';
+    } else {
+      heroHTML = '<div class="lb-hero"><div class="lb-hero-art"></div><div class="lb-hero-in">' +
+        '<div class="lb-top"><span class="lb-kick">다음 경기</span></div>' +
+        '<div class="lb-empty">대진표를 준비하고 있습니다</div></div></div>';
     }
+
+    /* 오른쪽 2×2 — 각 카드는 제목 · 한 줄 요약 · › 만 */
+    var yNow = (S.youth && S.youth.intake) ? S.youth.intake.length : 0;
+    var yPot = 0, yi;
+    if (yNow) { for (yi = 0; yi < S.youth.intake.length; yi++) { yPot = Math.max(yPot, DS.potOf(S.youth.intake[yi])); } }
+    var gradAskN = (S.youth && S.youth.gradAsk) ? S.youth.gradAsk.length : 0;
+    tileHTML =
+      '<button class="lb-tile t-squad" data-act="lobbygo" data-tab="squad">' +
+      '<i class="lb-art" style="background-image:url(assets/lobby/locker-tactics.webp)"></i>' +
+      '<span class="lb-shade"></span>' +
+      '<b class="lb-ttl">나의 팀 · 전술</b>' +
+      '<span class="lb-sub">' + S.formation + ' · 전력 ' + power + ' · 조직력 ' + chem + '</span>' +
+      '<em class="lb-go">›</em></button>' +
+      '<button class="lb-tile t-youth" data-act="lobbygo" data-tab="club" data-sub="youth">' +
+      '<i class="lb-art" style="background-image:url(assets/lobby/youth-night.webp)"></i>' +
+      '<span class="lb-shade"></span>' +
+      '<b class="lb-ttl">유소년 아카데미</b>' +
+      '<span class="lb-sub">' + (gradAskN ? '졸업 결정 대기 ' + gradAskN + '명' : '유망주 ' + yNow + '명' + (yPot ? ' · 최고 잠재 ' + yPot : '')) + '</span>' +
+      '<em class="lb-go">›</em></button>' +
+      '<button class="lb-tile t-record" data-act="lobbygo" data-tab="club" data-sub="record">' +
+      '<i class="lb-art" style="background-image:url(assets/lobby/trophy-room.webp)"></i>' +
+      '<span class="lb-shade"></span>' +
+      '<b class="lb-ttl">명예의 전당 · 기록</b>' +
+      '<span class="lb-sub">' + divName(S.division) + ' ' + rank + '위 · 통산 ' + S.totals.matches + '경기</span>' +
+      '<em class="lb-go">›</em></button>' +
+      '<button class="lb-tile t-market" data-act="lobbygo" data-tab="shop">' +
+      '<i class="lb-art" style="background-image:url(assets/lobby/transfer-stage.webp)"></i>' +
+      '<span class="lb-shade"></span>' +
+      '<b class="lb-ttl">이적시장 · 스카우트</b>' +
+      '<span class="lb-sub">영입 · 방출 · 스카우트</span>' +
+      '<em class="lb-go">›</em></button>';
 
     var deckHTML = '';
     var dcs = deckCards();
@@ -2218,37 +2306,20 @@
     }
 
     box.innerHTML =
-      guideHTML() +
+      '<div class="lobby">' + heroHTML + '<div class="lb-tiles">' + tileHTML + '</div></div>' +
+      '<div class="lobby-more">' +
+      '<div class="lm-head"><b>구단 정보</b><span>순위표 · 컵대회 · 전술 카드 · 시즌 기록</span></div>' +
+      (prepH ? '<div class="lm-item" id="home-scout">' + scoutHTML(prepH) + '</div>' : '') +
       eventHTML() +
-      '<div class="hero">' +
-      '<img class="hero-img" src="assets/hero-banner.jpg" alt="">' +
-      '<div class="hero-badge"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6l7-3Z"/></svg>' + S.formation + ' · ' + DS.FORMATIONS[S.formation].tag + '</div>' +
-      '<div class="hero-in">' +
-      '<div class="hero-kicker">MODERN TACTICAL SOCCER RPG</div>' +
-      '<div class="hero-title">' + esc(S.club.name) + '</div>' +
-      '<div class="hero-sub">' + divName(S.division) + ' 리그 ' + rank + '위 · 전력 ' + power + ' · 조직력 ' + chem + ' · 시즌 ' + S.season + '</div>' +
-      '</div></div>' +
-
-      '<div class="card tight">' +
-      '<div class="club-line">' +
-      '<canvas class="club-emblem" data-emblem="' + S.club.emblem + '" data-kit="' + S.club.kit.shirt + '|' + S.club.kit.trim + '" width="46" height="52"></canvas>' +
-      '<div class="club-meta"><div class="nm">' + esc(S.club.name) + ' ' + stars(powerStars(power)) + '</div>' +
-      '<div class="sub">' + divName(S.division) + ' ' + rank + '위 · 사기 ' + S.morale + ' · 컨디션 ' + S.condition + ' · 팬 ' + fmt(S.fans) + '</div></div>' +
-      '<div class="rank-badge">' + rank + '<span>RANK</span></div>' +
-      '</div></div>' +
-
-      nextHTML + (next ? rivalCardHTML(opp) : '') + contHTML() + lgCwcHTML() + lgRuleHTML() + cupHTML() + deckHTML +
-      '<div class="card">' +
+      '<div class="card lm-item" id="home-table">' +
       '<div class="card-head"><b>' + divName(view) + ' 리그 순위</b>' + divTabs + '</div>' +
       ((function () { for (var q = 0; q < vrows.length; q++) { if (vrows[q].p > 0) { return ''; } } return '<div class="tiny muted tbl-note">0R — 직전 시즌 최종 순위 기준 (승격·강등 팀은 맨 아래)</div>'; })()) +
       '<table class="tbl"><thead><tr><th>#</th><th style="text-align:left">구단</th><th>경기</th><th>득실</th><th>승점</th></tr></thead><tbody>' + rows + '</tbody></table>' +
       '<div class="zlegend">' + legendInner + '</div>' +
       '<div class="tiny muted" style="margin-top:3px">' + (view === S.division ? '우리 리그' : '관전용 · ' + divName(view) + ' 다른 리그') + ' · ' + totalTeams + '팀 · ' + roundInfo().total + '라운드 · ' + roundLabel() + '</div>' +
       '</div>' +
-      raceCardHTML() +
-      lgCycleHTML() +
-      lastHTML +
-      '<div class="card">' +
+      deckHTML +
+      '<div class="card lm-item">' +
       '<div class="card-head"><b>시즌 기록</b><span class="meta">시즌 ' + S.season + ' · ' + divName(S.division) + ' 리그</span></div>' +
       (raceBadgeHTML() ? '<div class="row" style="gap:4px;margin-bottom:5px">' + raceBadgeHTML() + '</div>' : '') +
       '<div class="kpis">' +
@@ -2259,17 +2330,19 @@
       '<div class="kpi"><b>' + tableRow('me').gf + '</b><span>득점</span></div>' +
       '<div class="kpi"><b>' + tableRow('me').ga + '</b><span>실점</span></div>' +
       '</div>' +
-      /* v25 — 라벨을 내용에 맞춘다: 위는 이번 시즌 리그 기록, 아래는 통산(전 시즌 누적) */
       '<div class="tiny muted" style="margin-top:5px">통산 전적 · ' + S.totals.matches + '경기 ' +
       S.totals.wins + '승 ' + S.totals.draws + '무 ' + S.totals.losses + '패 · ' +
       S.totals.goals + '득 ' + S.totals.conceded + '실</div></div>' +
-      '<div class="card tight"><div class="row between"><div><div class="b" style="font-size:11.5px">유저 대전 · 비동기 PvP</div>' +
+      lastHTML + cupHTML() + contHTML() + lgCwcHTML() + lgRuleHTML() + raceCardHTML() + lgCycleHTML() +
+      (next ? rivalCardHTML(opp) : '') +
+      '<div class="card lm-item tight"><div class="row between"><div><div class="b" style="font-size:11.5px">유저 대전 · 비동기 PvP</div>' +
       '<div class="tiny muted">내 구단 코드를 보내 친구와 붙기 · 전적 ' + ensurePvp().w + '-' + ensurePvp().d + '-' + ensurePvp().l + '</div></div>' +
       '<div class="row" style="gap:4px"><button class="btn sm" data-act="pvpmycode">코드 복사</button>' +
       '<button class="btn sm primary" data-act="pvpenter">도전</button></div></div></div>' +
-      '<div class="card tight"><div class="row between"><div><div class="b" style="font-size:11.5px">챌린지 매치</div>' +
+      '<div class="card lm-item tight"><div class="row between"><div><div class="b" style="font-size:11.5px">챌린지 매치</div>' +
       '<div class="tiny muted">최강 구단과 붙어 보상 2배 · 이번 시즌 ' + S.challengeLeft + '회</div></div>' +
-      '<button class="btn sm" data-act="challenge" ' + (S.challengeLeft <= 0 ? 'disabled' : '') + '>도전</button></div></div>';
+      '<button class="btn sm" data-act="challenge" ' + (S.challengeLeft <= 0 ? 'disabled' : '') + '>도전</button></div></div>' +
+      '</div>';
 
     paintEmblems(box);
   }
@@ -9335,6 +9408,30 @@
       return;
     }
     if (act === 'tab') { closeModal(); setTab(t.getAttribute('data-tab')); return; }
+    /* v68 — 로비 벤토 카드 → 탭(선택한 클럽 서브탭 포함) 이동 */
+    if (act === 'lobbygo') {
+      var ltab = t.getAttribute('data-tab'), lsub = t.getAttribute('data-sub');
+      if (lsub) {
+        clubSub = lsub;
+        var lv42 = ensureV42();
+        if (lv42) { lv42.sub = lsub; }
+        save();
+      }
+      closeModal();
+      if (ltab) { setTab(ltab); }
+      return;
+    }
+    /* v68 — 히어로 보조 버튼: 아래 '구단 정보' 섬의 순위표·스카우팅 카드로 부드럽게 이동 */
+    if (act === 'scrollto') {
+      var scId = t.getAttribute('data-to'), scEl = scId ? document.getElementById(scId) : null;
+      var scMain = document.getElementById('main');
+      if (scEl && scMain) {
+        var scR = scEl.getBoundingClientRect(), scM = scMain.getBoundingClientRect();
+        var scTop = Math.max(0, scMain.scrollTop + scR.top - scM.top - 6);
+        if (scMain.scrollTo) { scMain.scrollTo({ top: scTop, behavior: 'smooth' }); } else { scMain.scrollTop = scTop; }
+      }
+      return;
+    }
     /* v21b ⑥ — 초보자 가이드: 열기 / 접기 / 다시 보지 않기 */
     if (act === 'guidego') {
       var gtab = t.getAttribute('data-tab'), gmk = t.getAttribute('data-k');
@@ -9343,6 +9440,7 @@
       return;
     }
     /* v47 — 초보 감독 도감(3탭) · 경기 중 전술 팁 토글 · 1줄 힌트 닫기 */
+    if (act === 'guidesheet') { guideSheet(); return; }
     if (act === 'guidebook') { guideBookModal(); return; }
     if (act === 'gbtab') { guideBookModal(t.getAttribute('data-t') || 'tac'); return; }
     if (act === 'tiptoggle') {
@@ -9675,6 +9773,8 @@
     if (act === 'kickoff') {
       /* v17 — 첫 사용자 터치에서 오디오 문을 연다 (모바일 자동재생 정책) */
       if (DS.Match && DS.Match.audioUnlock) { DS.Match.audioUnlock(); }
+      /* v68 — 가이드 모달 등 시트에서 바로 킥오프해도 경기 화면을 가리지 않게 */
+      closeModal();
       startMatch('league'); return;
     }
     if (act === 'challenge') { startMatch('challenge'); return; }
