@@ -1,11 +1,11 @@
-/*! 꼬마일레븐 FC v65 — 공격 루트 다양화 · 전환 패스 · 스페이싱 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v65-20261202';
+/*! 꼬마일레븐 FC v66 — 크로스 존 슛 금지 · 미니맵 제거 · 경기장 확대 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v66-20261202';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=65&b=68', './js/data.js?v=65&b=68', './js/pvp.js?v=65&b=68', './js/match.js?v=65&b=68', './js/bgm.js?v=65&b=68', './js/game.js?v=65&b=68',
+        './css/style.css?v=66&b=69', './js/data.js?v=66&b=69', './js/pvp.js?v=66&b=69', './js/match.js?v=66&b=69', './js/bgm.js?v=66&b=69', './js/game.js?v=66&b=69',
         './assets/hero-banner.jpg',
         './assets/cutin/cutin-goal-shot.webp', './assets/cutin/cutin-gk-save.webp',
         './assets/cutin/cutin-header.webp', './assets/cutin/cutin-celebration.webp'

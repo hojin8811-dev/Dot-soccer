@@ -1,4 +1,4 @@
-/*! 꼬마일레븐 FC v65 — 현대 전술 축구 RPG · 모바일 UI (style.css · 엔진은 js/match.js v65) */
+/*! 꼬마일레븐 FC v66 — 현대 전술 축구 RPG · 모바일 UI (style.css · 엔진은 js/match.js v66) */
 :root {
   --bg: #08231e;
   --bg2: #0d332c;
@@ -1228,10 +1228,10 @@ body.in-match main { margin-left: 0; padding: 0; overflow: hidden; }
 #screen-match.on.idle > .card.tight { display: flex; flex-direction: column; justify-content: center; }
 #screen-match.on.idle > .card.tight .club-line { margin: auto 0; }
 
-/* 상단 슬림 바 (v63b — 40 → 36px: 사선 피치가 세로 픽셀을 더 쓰도록. 버튼은 30px 터치 영역 유지) */
+/* 상단 슬림 바 (v66 — 36 → 32px: 사선 피치가 세로 픽셀을 더 쓰도록. 버튼은 30px 터치 영역 유지) */
 .m-top {
   flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
-  height: 36px; padding: 0 8px;
+  height: 32px; padding: 0 8px;
   background: linear-gradient(180deg, rgba(13, 44, 37, .99), rgba(6, 24, 20, .99));
   border-bottom: 1px solid rgba(200, 241, 105, .16);
 }
@@ -1270,8 +1270,9 @@ body.in-match main { margin-left: 0; padding: 0; overflow: hidden; }
 #m-pitch { display: block; width: 100%; height: 100%; }
 .pitch-wrap .sit { position: absolute; left: 7px; top: 5px; z-index: 5; margin: 0; min-height: 21px; padding: 3px 8px; }
 
+/* v66 — 사이드 패널을 살짝 슬림하게(27% → 24%, 228 → 203px): 남긴 폭을 경기장이 쓴다 */
 .m-side {
-  flex: 0 0 27%; min-width: 198px; max-width: 272px;
+  flex: 0 0 24%; min-width: 192px; max-width: 264px;
   display: flex; flex-direction: column; gap: 5px;
   padding: 5px 6px 6px;
   background: linear-gradient(180deg, rgba(9, 33, 28, .97), rgba(5, 20, 17, .99));
@@ -1337,10 +1338,10 @@ body.in-match main { margin-left: 0; padding: 0; overflow: hidden; }
 .m-live .lv-chip.hot { background: rgba(255, 59, 48, .2); border-color: rgba(255, 90, 78, .55); color: #ffb3ab; }
 .m-live .lv-more { color: rgba(233, 244, 221, .5); }
 
-/* 하단 티커 (v63b — 30 → 26px, 중계 한 줄은 그대로 읽힌다) */
+/* 하단 티커 (v66 — 26 → 24px, 중계 한 줄 20px 는 그대로) */
 .m-ticker {
   flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
-  height: 26px; padding: 0 8px;
+  height: 24px; padding: 0 8px;
   background: rgba(4, 18, 15, .98); border-top: 1px solid rgba(200, 241, 105, .16);
 }
 .tk-lbl { flex: 0 0 auto; font-size: 9.5px; font-weight: 900; color: #0d2a24; background: var(--lime); border-radius: 6px; padding: 2px 7px;
@@ -1480,8 +1481,8 @@ body.rot { overflow: hidden; }
 /* 아주 낮은 가로 화면(높이 340 이하) 보정 */
 @media (max-height: 360px) {
   .topbar { height: 34px; }
-  .m-top { height: 34px; }
-  .m-ticker { height: 24px; }
+  .m-top { height: 30px; }
+  .m-ticker { height: 22px; }
   #m-comm-body.cmt-body { max-height: 18px; height: 18px; }
   #m-comm-body .cmt-line { font-size: 10.5px; }
   .tabbar button { height: 50px; }

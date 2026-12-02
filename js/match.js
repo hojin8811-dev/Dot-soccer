@@ -74,6 +74,38 @@
     flankRunSide: 10       /* 측면 오버래핑 침투 판정: 가장 가까운 수비수 거리 기준 */
   };
 
+  /* ═════════════ v66 ① — 크로스 존(사각지대): 슛 금지 · 크로스/컷백/컷인 ═════════════
+     호진님: "크로스 자리에서 그냥 슛을 때려.. 정말 축구같지가 않아ㅜ"
+     골라인 쪽 측면(|x−50| > 21 ≈ 14m)에서 골문까지 26 이내는 골문이 좁게만 보이는
+     사각지대다. 여기서는 발 슛을 원천 차단하고 ① 골문 앞 컷백 ② 공중 크로스
+     ③ 안쪽 컷인 드리블로 이어 간다. (헤더·발리 같은 공중 마무리는 그대로 살린다) */
+  var V66 = {
+    zoneX: 21,             /* 골문 중앙에서 이만큼 벗어나면 측면(월드 21 ≈ 14m) */
+    zoneY: 26,             /* 골라인까지 이 거리 안쪽 = 사각지대 */
+    zoneEdgeY: 1.1,        /* 골라인 바로 앞(문전 다툼)은 각도와 무관하게 그대로 둔다 */
+    cutK: 0.72,            /* ① 골문 앞 컷백 시도 확률 */
+    crossK: 0.90,          /* ② 공중 크로스 시도 확률(컷백이 안 될 때) */
+    cutinK: 0.55,          /* ③ 안쪽 컷인 때 중앙 쪽으로 접는 비율(한 번에 사각지대를 벗어난다) */
+    cutinCool: 2.2,        /* ③ 같은 선수가 연달아 컷인만 하지 않도록 두는 초 */
+    emptyK: 0.75,          /* 빈 골문 5m — 밀어 넣는 확률 */
+    oneFinXg: 0.10,        /* 컷백 원터치 마무리 보정 — 골문 앞 한 박자 슛의 질 */
+    oneFinAcc: 0.02,
+    emptyNetD: 5.7,        /* 예외 — 빈 골문 5m 이내(거의 골라인)는 밀어 넣는다 */
+    emptyNetGk: 11,        /* 골키퍼가 골라인에서 이만큼 떨어져 있으면 '빈 골문' */
+    logMax: 400            /* QA — 발 슛 위치 로그 상한 */
+  };
+  function blankV66() {
+    return {
+      zone: { home: 0, away: 0 }, cut: { home: 0, away: 0 }, cross: { home: 0, away: 0 },
+      cutin: { home: 0, away: 0 }, mate: { home: 0, away: 0 }, cutinCool: 0, empty: 0, crossShot: 0, oneFin: 0,
+      cutTry: { home: 0, away: 0 }, cutFail: { home: 0, away: 0 }, cutRecv: { home: 0, away: 0 }, cutGive: 0,
+      cutinShot: { home: 0, away: 0 },
+      crossTry: { home: 0, away: 0 }, crossFail: { home: 0, away: 0 },
+      foot: { home: 0, away: 0 }, wideFoot: { home: 0, away: 0 }, log: []
+    };
+  }
+  var v66t = blankV66();
+
   var M = {
     running: false,
     paused: false,
@@ -1041,8 +1073,8 @@
      v52 — 중계뷰 줌을 1.42로 더 당기면서 토큰은 0.62로 줄였다(피치 대비 약 29% 작게).
      카메라가 가까이 들어와도 선수는 작고 잔디가 넓게 보여 '원경 중계' 느낌이 난다.
      전체뷰는 0.82(전체를 볼 때도 토큰이 크지 않게). */
-  var TOKEN_SCALE_BROADCAST = 0.62;
-  var TOKEN_SCALE_FULL = 0.82;
+  var TOKEN_SCALE_BROADCAST = 0.49;   /* v66: 0.62 → 0.49 (−21%) — 선수는 조막만하게, 경기장은 크게 */
+  var TOKEN_SCALE_FULL = 0.66;        /* v66: 0.82 → 0.66 (−20%) — 전체뷰도 같은 비율로 */
   function tokenScale() { return camMode === 'full' ? TOKEN_SCALE_FULL : TOKEN_SCALE_BROADCAST; }
   /* v52 — 말풍선·이름표 글자는 토큰만큼 줄이지 않는다(읽혀야 하니까).
      토큰 0.62에 맞춰 글자도 줄이되 화면에서 읽히는 크기를 지키는 비율. */
@@ -1091,7 +1123,7 @@
     ca: 0.7071, sa: 0.7071,
     zpx: 4,                  /* 월드 z(높이) 1단위 → 화면 px */
     extW: 1, extH: 1,        /* 사선 피치의 화면 바운딩(월드 단위) */
-    fit: 0.96                /* 전체뷰에서 피치가 화면 세로를 차지하는 비율 (v63b 0.94 → 0.96) */
+    fit: 0.985               /* v66: 0.96 → 0.985 — 피치가 화면 세로를 98.5%까지 쓴다(잘림 0) */
   };
   function isoCalc() {
     var ca = Math.cos(ISO.ang), sa = Math.sin(ISO.ang);
@@ -2744,6 +2776,7 @@
     axStyleCache = { home: null, away: null };
     v60t.routePass = { home: {}, away: {} };
     v65t = blankV65();                           /* v65 — 패스맵·터치·루트 계측 초기화 */
+    v66t = blankV66();                           /* v66 — 크로스 존(사각지대) 계측 초기화 */
     v60RoleBoot();
     /* v42 — 감독 스킬·숙련도·타워 룰 · 우리 팀 주장(팀 전체 패시브) 집계 */
     v42cfg = (cfg && cfg.v42) ? cfg.v42 : {};
@@ -3611,7 +3644,7 @@
     /* ── 2. 관중석 7겹 (바깥 → 안) — v63b: 가장 바깥 120 은 '경기장 밖 어둠'.
        사선 다이아몬드의 네 귀퉁이가 캔버스 네 모서리까지 덮이도록 넓게 깔아
        카메라를 어디로 몰아도 바탕 그라데이션이 비치지 않는다(배경 누출 0px). ── */
-    var tiers = [[120, '#04140f'], [64, '#0a2018'], [55, '#0f2a20'], [46, '#143427'], [38, '#193f2e'], [30, '#1f4a36'], [23, '#25553d']];
+    var tiers = [[120, '#04140f'], [54, '#0a2018'], [46, '#0f2a20'], [38, '#143427'], [31, '#193f2e'], [25, '#1f4a36'], [19, '#25553d']];
     for (i = 0; i < tiers.length; i++) {
       isoQuad(g, -tiers[i][0], -tiers[i][0], WORLD_W + tiers[i][0], WORLD_H + tiers[i][0], tiers[i][1]);
     }
@@ -3620,7 +3653,7 @@
                     'rgba(72,126,146,0.46)', 'rgba(255,116,100,0.30)', 'rgba(118,178,255,0.30)',
                     'rgba(244,244,236,0.24)'];
     for (i = 0; i < 4; i++) {
-      for (o = 24; o < 62; o += 3.0) {
+      for (o = 20; o < 53; o += 2.8) {
         n = Math.max(8, Math.round(((i % 2 === 0 ? WORLD_W : WORLD_H) + 2 * o) / 1.65));
         for (j = 0; j < n; j++) {
           t = j / (n - 1);
@@ -3640,18 +3673,18 @@
     /* 스탊드 계단(띄) */
     g.strokeStyle = 'rgba(0,0,0,0.18)';
     g.lineWidth = 1;
-    for (o = 25; o < 62; o += 6.2) {
+    for (o = 21; o < 53; o += 5.6) {
       isoQuad(g, -o, -o, WORLD_W + o, WORLD_H + o);
       g.stroke();
     }
 
     /* ── 3. 펜스 + 트랙 + 광고판 ── */
-    isoQuad(g, -21, -21, WORLD_W + 21, WORLD_H + 21, '#0c1f19');            /* 펜스 틈 */
-    isoQuad(g, -17, -17, WORLD_W + 17, WORLD_H + 17, '#5c3a30');            /* 트랙 바닥 */
-    isoQuad(g, -16, -16, WORLD_W + 16, WORLD_H + 16, '#6b4136');
+    isoQuad(g, -17.5, -17.5, WORLD_W + 17.5, WORLD_H + 17.5, '#0c1f19');    /* 펜스 틈 */
+    isoQuad(g, -14, -14, WORLD_W + 14, WORLD_H + 14, '#5c3a30');            /* 트랙 바닥 */
+    isoQuad(g, -13.2, -13.2, WORLD_W + 13.2, WORLD_H + 13.2, '#6b4136');
     g.strokeStyle = 'rgba(245,240,232,0.22)';
     g.lineWidth = Math.max(0.6, k * 0.08);
-    for (o = 8; o <= 15; o += 3.2) {
+    for (o = 7; o <= 12.4; o += 2.8) {
       isoQuad(g, -o, -o, WORLD_W + o, WORLD_H + o);
       g.stroke();
     }
@@ -3662,33 +3695,33 @@
       n = i % 2 === 0 ? 26 : 30;
       for (j = 0; j <= n; j++) {
         t = j / n;
-        if (i === 0) { wx = t * WORLD_W; wy = -19; }
-        else if (i === 1) { wx = WORLD_W + 19; wy = t * WORLD_H; }
-        else if (i === 2) { wx = WORLD_W - t * WORLD_W; wy = WORLD_H + 19; }
-        else { wx = -19; wy = WORLD_H - t * WORLD_H; }
+        if (i === 0) { wx = t * WORLD_W; wy = -16.2; }
+        else if (i === 1) { wx = WORLD_W + 16.2; wy = t * WORLD_H; }
+        else if (i === 2) { wx = WORLD_W - t * WORLD_W; wy = WORLD_H + 16.2; }
+        else { wx = -16.2; wy = WORLD_H - t * WORLD_H; }
         pt = isoP(wx, wy);
         g.beginPath(); g.moveTo(pt.x, pt.y); g.lineTo(pt.x, pt.y - Math.max(3, k * 0.9)); g.stroke();
       }
     }
     /* 피치 사이드 광고판(LED) — 잔디와 트랙 사이의 밝은 띠 */
-    isoQuad(g, -6.4, -6.4, WORLD_W + 6.4, WORLD_H + 6.4, '#d6e2d9');
-    isoQuad(g, -2.4, -2.4, WORLD_W + 2.4, WORLD_H + 2.4, '#2a6640');
+    isoQuad(g, -5.4, -5.4, WORLD_W + 5.4, WORLD_H + 5.4, '#d6e2d9');
+    isoQuad(g, -2.0, -2.0, WORLD_W + 2.0, WORLD_H + 2.0, '#2a6640');
     g.fillStyle = 'rgba(16,44,34,0.62)';
     for (i = 0; i < 4; i++) {
       n = i % 2 === 0 ? 9 : 11;
       for (j = 0; j < n; j++) {
         t = (j + 0.5) / n;
         var seg = 0.062;
-        if (i === 0) { isoQuad(g, t * WORLD_W - WORLD_W * seg, -6.0, t * WORLD_W + WORLD_W * seg, -2.9); }
-        else if (i === 1) { isoQuad(g, WORLD_W + 2.9, t * WORLD_H - WORLD_H * seg, WORLD_W + 6.0, t * WORLD_H + WORLD_H * seg); }
-        else if (i === 2) { isoQuad(g, WORLD_W - t * WORLD_W - WORLD_W * seg, WORLD_H + 2.9, WORLD_W - t * WORLD_W + WORLD_W * seg, WORLD_H + 6.0); }
-        else { isoQuad(g, -6.0, WORLD_H - t * WORLD_H - WORLD_H * seg, -2.9, WORLD_H - t * WORLD_H + WORLD_H * seg); }
+        if (i === 0) { isoQuad(g, t * WORLD_W - WORLD_W * seg, -5.1, t * WORLD_W + WORLD_W * seg, -2.5); }
+        else if (i === 1) { isoQuad(g, WORLD_W + 2.5, t * WORLD_H - WORLD_H * seg, WORLD_W + 5.1, t * WORLD_H + WORLD_H * seg); }
+        else if (i === 2) { isoQuad(g, WORLD_W - t * WORLD_W - WORLD_W * seg, WORLD_H + 2.5, WORLD_W - t * WORLD_W + WORLD_W * seg, WORLD_H + 5.1); }
+        else { isoQuad(g, -5.1, WORLD_H - t * WORLD_H - WORLD_H * seg, -2.5, WORLD_H - t * WORLD_H + WORLD_H * seg); }
         g.fill();
       }
     }
 
     /* ── 4. 잔디 ── */
-    isoQuad(g, -2.4, -2.4, WORLD_W + 2.4, WORLD_H + 2.4, '#1f5c35');         /* 잔디 바깥 여유 */
+    isoQuad(g, -2.0, -2.0, WORLD_W + 2.0, WORLD_H + 2.0, '#1f5c35');         /* 잔디 바깥 여유 */
     for (i = 0; i < 12; i++) {                                         /* 줄무늬 12단 */
       isoQuad(g, 0, i * 10, WORLD_W, (i + 1) * 10, i % 2 ? '#2f7d47' : '#36884f');
     }
@@ -5076,6 +5109,16 @@
       v54t.cutRecv[p.side] += 1;
       bubbleUnique(p, '⚡ 원터치!', '#ffe28a', 0.9);
     }
+    /* v66 — 사각지대 컷백은 지정한 동료가 아니어도, 골문 앞에서 받은 선수에게
+       한 박자 원터치 찬스를 준다(컷백이 그냥 패스로 끝나지 않게). */
+    if (ball.v66cut) { v66t.cutGive += 1; }
+    if (ball.v66cut && simTime < ball.v66cut && p.side === ball.v66cutSide && !isGK(p) &&
+        Math.abs(p.y - attackGoalY(p.side)) < 15) {
+      ball.v66cut = 0;
+      p.oneT = simTime + 0.9;
+      v66t.cutRecv[p.side] += 1;
+      bubbleUnique(p, '⚡ 원터치!', '#ffe28a', 0.9);
+    }
     /* v65 ④ — 박스 부근에서 공을 받았고 동료가 곁에 있으면 2:1 원투를 준비한다.
        (받자마자 벽패스 → 돌아온 공을 원터치 슛. 박스 안 2:1 장면이 경기마다 실제로 나오게) */
     if (!isGK(p) && play.phase === 'play' && v65t.route[p.side].box21 < 6) {
@@ -6338,6 +6381,49 @@
     return best;
   }
 
+  /* v66 QA — 크로스 존 폭을 잠시 바꿔 A/B 비교(999 = 사실상 해제) */
+  M.qaCrossX = function (v) { V66.zoneX = (typeof v === 'number') ? v : 21; return V66.zoneX; };
+  /* v66 QA — 컷인 후 슛 보정을 끄고 켜서 A/B (0 = 끔) */
+  M.qaCutShot = function (v) { V66.cutinShotK = (typeof v === 'number') ? v : 0.92; return V66.cutinShotK; };
+
+  /* ═════════════ v66 ① — 크로스 존(사각지대) 판정 ═════════════
+     골라인 쪽 측면에서 골문이 좁게만 보이는 자리를 '크로스 존'으로 본다.
+     여기서는 발 슈팅을 막고 컷백·크로스·안쪽 컷인으로 이어 간다(호진님 지시). */
+  function crossZoneOf(p, dist) {
+    if (!p || isGK(p)) { return 0; }
+    var wide = Math.abs(p.x - 50);
+    if (wide <= V66.zoneX) { return 0; }
+    var d = (typeof dist === 'number') ? dist : Math.abs(p.y - attackGoalY(p.side));
+    if (d > V66.zoneY || d < V66.zoneEdgeY) { return 0; }
+    return 1;
+  }
+  /* 빈 골문 — 상대 골키퍼가 없거나 골라인에서 크게 벗어나 있으면 골문이 비었다 */
+  function emptyNetAhead(p) {
+    var gk = goalkeeper(p.side === 'home' ? 'away' : 'home');
+    if (!gk || gk.off) { return true; }
+    if (gk.recoverT > 0) { return true; }
+    return Math.abs(gk.y - ownGoalY(gk.side)) > V66.emptyNetGk;
+  }
+  /* 크로스 존에서 컷백·크로스를 받을 동료 — 박스 안(골문 18.9 이내)에서 가장 열린 선수 */
+  function crossZoneMate(p) {
+    var best = null, bv = -1e9, i, q, d, opn, qd, v;
+    var gy = attackGoalY(p.side);
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q === p || q.side !== p.side || q.off || isGK(q)) { continue; }
+      qd = Math.abs(q.y - gy);
+      if (qd > V54.boxD + 3.0) { continue; }
+      if (Math.abs(q.x - 50) > 26) { continue; }
+      d = Math.hypot(q.x - p.x, q.y - p.y);
+      if (d < 4.5 || d > 34) { continue; }
+      opn = nearestOpponent(q, 16).dist;
+      v = opn * 1.2 - qd * 0.5 - Math.abs(q.x - 50) * 0.35 + (isFwdGroup(q) ? 8 : 0) +
+        (isOffsidePos(q) ? -6 : 5) + Math.random() * 3;    /* v66 — 오프사이드 위치면 감점만 */
+      if (v > bv) { bv = v; best = q; }
+    }
+    return best;
+  }
+
   function decide() {
     var p = ball.carrier;
     if (!p) { return; }
@@ -6358,7 +6444,7 @@
     if (p.arcShotT && simTime < p.arcShotT) {
       p.arcShotT = 0;
       var aR = Math.abs(p.y - attackGoalY(p.side));
-      if (aR > 14 && aR < 30 && chance(V65.arcShotK)) {
+      if (aR > 14 && aR < 30 && !crossZoneOf(p, aR) && chance(V65.arcShotK)) {
         v65t.route[p.side].arc += 1;
         bubbleUnique(p, '💥 아크 정면 중거리!', '#ffe28a', 1.0);
         shoot(p, aR);
@@ -6369,7 +6455,7 @@
     if (p.oneArc && simTime < p.oneArc) {
       p.oneArc = 0;
       var aDist = Math.abs(p.y - attackGoalY(p.side));
-      if (aDist > 6 && aDist < 32 && chance(p.arcShotT && simTime < p.arcShotT ? 0.88 : V65.arcShotK)) {
+      if (aDist > 6 && aDist < 32 && !crossZoneOf(p, aDist) && chance(p.arcShotT && simTime < p.arcShotT ? 0.88 : V65.arcShotK)) {
         v65t.route[p.side].arc += 1;
         v65t.lastArc[p.side] = simTime;
         bubbleUnique(p, '💥 아크 정면 중거리!', '#ffe28a', 1.0);
@@ -6381,8 +6467,10 @@
     if (p.oneT && simTime < p.oneT) {
       p.oneT = 0;
       var od = Math.abs(p.y - attackGoalY(p.side));
-      if (od < 13.5 && chance(V54.cutShot)) {
+      /* v66 — 크로스 존(사각지대)에서 받은 원터치는 슛이 아니라 컷백/크로스로 이어 간다 */
+      if (od < 13.5 && !crossZoneOf(p, od) && chance(V54.cutShot)) {
         v54t.cutShot[p.side] += 1;
+        p.oneFinT = simTime + 0.4;            /* v66 — 컷백 원터치 마무리 표식 */
         shoot(p, od);
         return;
       }
@@ -6460,8 +6548,68 @@
     v48t.diag.dec += 1;
     if (inBox) { v48t.diag.boxDec += 1; } else if (dist < 24) { v48t.diag.nearDec += 1; }
 
+    /* ═════════ v66 ① — 크로스 존(사각지대): 슛 금지 → 컷백 · 크로스 · 안쪽 컷인 ═════════
+       골라인 쪽 측면(|x−50| > 21)에서 골문이 좁게만 보이는 자리다. 여기서 발 슛을 때리던
+       v65까지의 비현실적인 장면을 없애고, 실제 축구처럼 ① 골문 앞 컷백 ② 공중 크로스
+       ③ 안쪽 컷인 드리블로 이어 간다. (예외: 골키퍼가 비어 있는 5m 이내 빈 골문) */
+    var cz = crossZoneOf(p, dist);
+    if (cz) {
+      v66t.zone[p.side] += 1;
+      /* 예외 — 골키퍼가 나가 있고 골문이 비었으면 5m 앞에서 그냥 밀어 넣는다 */
+      if (dist < V66.emptyNetD && emptyNetAhead(p) && chance(V66.emptyK)) {
+        v66t.empty += 1; v48t.diag.boxShotTry += 1; v39t.act[p.side].shot += 1;
+        p.v66empty = simTime + 0.3;              /* 계측 — 허용된 빈 골문 슛 */
+        shoot(p, dist);
+        return;
+      }
+      var czMate = crossZoneMate(p);
+      if (czMate) { v66t.mate[p.side] += 1; }
+      /* ① 컷백 — 골문 앞으로 낮게 깔아 준다. 받는 동료는 원터치로 마무리한다 */
+      if (czMate && chance(V66.cutK)) {
+        v66t.cutTry[p.side] += 1;
+        if (kickPass(p, czMate, 'cutback')) {
+          v66t.cut[p.side] += 1;
+          v19t.cutback += 1; v35t.cutback[p.side] += 1; v54t.cutback[p.side] += 1;
+          czMate.oneShot = { until: simTime + 1.6, by: p.name };
+          ball.v66cut = simTime + 1.8; ball.v66cutSide = p.side;   /* v66 — 누가 받든 한 박자 원터치 */
+          bubbleUnique(p, p.x < 50 ? '→ 사각지대 컷백!' : '← 사각지대 컷백!', '#ffd98a', 1.2);
+          actionTimer = 0.14;
+          return;
+        }
+        v66t.cutFail[p.side] += 1;
+      }
+      /* ② 공중 크로스 — 박스로 들어가는 동료에게 올려 헤더·발리로 마무리한다 */
+      if (czMate && chance(V66.crossK)) {
+        v66t.crossTry[p.side] += 1;
+        if (kickPass(p, czMate, 'cross')) {
+          v66t.cross[p.side] += 1;
+          v35t.cross[p.side] += 1;
+          bubbleUnique(p, '🎯 사각지대 크로스!', '#ffd98a', 1.2);
+          actionTimer = 0.16;
+          return;
+        }
+        v66t.crossFail[p.side] += 1;
+      }
+      /* ③ 안쪽 컷인 — 각을 만들러 골문 중앙 쪽으로 크게 접는다(골라인으로 더 파고들지 않는다).
+         같은 선수가 연달아 컷인만 하지 않도록 2.2초 쿨타임을 두고, 쿨타임 중에는
+         아래의 정상 전개(패스·드리블)로 넘긴다. */
+      if (!p.czCutT || simTime > p.czCutT) {
+        p.czCutT = simTime + V66.cutinCool;
+        v66t.cutin[p.side] += 1;
+        p.dribbleX = clamp(p.x + (50 - p.x) * V66.cutinK, 7, 93);
+        p.dribbleY = clamp(p.y + goalDir(p.side) * range(0.5, 3.0), 5, WORLD_H - 5);
+        p.dribbleT = 0.58;
+        p.kind = 'dribble';
+        p.czShotT = simTime + V66.cutinShotT;      /* 접어 들어간 뒤 각이 열리면 바로 때린다 */
+        bubbleUnique(p, '↩ 안쪽 컷인', '#9fd8ff', 1.0);
+        actionTimer = 0.34;
+        return;
+      }
+      v66t.cutinCool += 1;
+    }
+
     /* v54 — 포처: 박스 안에서 공을 받으면 주우지 않고 원터치로 때린다(골문 앞에서만 사는 공격수) */
-    if (mroleOf(p) === 'poacher' && dist < 13.5 && chance(0.62)) {
+    if (mroleOf(p) === 'poacher' && dist < 13.5 && !cz && chance(0.62)) {
       v54t.poachShot[p.side] += 1;
       shoot(p, dist);
       return;
@@ -6563,8 +6711,8 @@
       shoot(p, dist);
       return;
     }
-    /* 1) 슛 */
-    if (dist < shootRange) {
+    /* 1) 슛 — v66: 크로스 존(사각지대)에서는 발 슛을 하지 않는다 */
+    if (dist < shootRange && !cz) {
       /* v21 ① — 박스 안·1:1·하프스페이스의 명확한 찬스는 주저 없이 때린다.
          (예전에는 근접 압박(pressure<2.2)이면 0.45배로 깎여 찬스가 패스로 샜다) */
       /* v48 — 중거리 기본 확률 대폭 하향 (박스 안 1.0 · 11.5~15.5 0.48~0.58 ·
@@ -6617,6 +6765,13 @@
          v44까지는 라인 높이·침투 인원만 바뀌어 "지시를 바꿔도 슈팅 수가 그대로"였다. */
       if (p.side === 'home') {
         pShot *= TOUCH_SHOT[touch.mentality] || 1;
+      }
+      /* v66 — 사각지대에서 안쪽으로 접어 들어온 직후, 각이 열렸으면 주저 없이 때린다
+         (사각지대 발 슛을 없앤 대신 실제 축구의 '컷인 후 슛'으로 마무리한다) */
+      if (p.czShotT && simTime < p.czShotT) {
+        p.czShotT = 0;
+        pShot = Math.max(pShot, inBox ? V66.cutinShotK : (dist < 22 ? 0.45 : pShot));
+        v66t.cutinShot[p.side] += 1;
       }
       v48t.shotTry[p.side] += 1;
       if (inBox) { v48t.diag.boxShotTry += 1; }
@@ -6763,6 +6918,22 @@
   }
   function shoot(p, dist, fin) {
     var gy = attackGoalY(p.side);
+    /* v66 계측 — 발 슛 위치. 크로스 존(사각지대)에서 나간 발 슛은 0 이어야 한다
+       (헤더·발리·아크로바틱 같은 공중 마무리는 크로스의 결과라 제외) */
+    /* v66 — 컷백·사각지대 크로스를 받은 원터치 마무리인가(사각지대 발 슛을 없앤 대신
+       실제 축구의 마무리 루트로 득점을 되돌리는 보정). 한 번 읽고 지운다. */
+    var v66oneFin = !!(p.oneFinT && simTime < p.oneFinT);
+    if (v66oneFin) { p.oneFinT = 0; v66t.oneFin += 1; }
+    if (!fin) {
+      var wz = Math.abs(p.x - 50), dz = Math.abs(p.y - gy);
+      v66t.foot[p.side] += 1;
+      if (wz > V66.zoneX) { v66t.wideFoot[p.side] += 1; }
+      if (crossZoneOf(p, dz) && !(p.v66empty && simTime < p.v66empty)) { v66t.crossShot += 1; }
+      if (v66t.log.length < V66.logMax) {
+        v66t.log.push({ s: p.side, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10,
+                        d: Math.round(dz * 10) / 10, w: Math.round(wz * 10) / 10 });
+      }
+    }
     /* v54 — 박스 안 슈팅 비중 계측(모든 슛 경로가 이 함수를 지난다). 박스 깊이는 V54.boxD(≈16.5m) */
     v54t.shot[p.side] += 1;
     if (dist < V54.boxD) { v54t.boxShot[p.side] += 1; v21t.boxShots += 1; }
@@ -6817,6 +6988,7 @@
     /* v39 — 득점 상향: 경기당 0.96골 · 0:0 48.6%을 1.9~2.5골 · 0:0 15% 이하로 끌어올린다.
        (슛 자체도 늘었지만 마무리가 너무 무뎌 xG 대비 실제 득점이 모자랐다) */
     acc += V39_ACC;
+    if (v66oneFin) { acc += V66.oneFinAcc; }          /* v66 — 컷백 원터치 */
     if (axesOf(p.side)) { acc += Math.min(3, roleSynOf(p.side)) * 0.008; }
     if (p.side === 'home' && buffOf('jokersub') > 0 && minute() >= 45) { acc += 0.11 * cardK(p.side); }
     if (p.side === 'home' && buffOf('jokersub') > 0 && minute() >= 60) { acc += 0.05 * cardK(p.side); }
@@ -6855,6 +7027,7 @@
     if (!onTarget) { xg *= 0.12; }
     /* v53 — 자리 적성: 슛 마무리 질도 함께 본다 */
     if (p.aptPen) { xg *= p.aptPen.xg; }
+    if (v66oneFin) { xg *= 1 + V66.oneFinXg; }
     /* v49 ④ — 골키퍼가 코너에 올라간 팀은 역습에서 빈 골문을 내준다 */
     var gkE = goalkeeper(p.side === 'home' ? 'away' : 'home');
     if (gkE && gkE.recoverT > 0 && Math.abs(gkE.y - ownGoalY(gkE.side)) > 24) { xg *= 1.32; }
@@ -11903,88 +12076,9 @@
     ctx.restore();
   }
 
-  /* ═════════════ v63 ② — 우측 하단 전체 미니맵(레이더) ═════════════
-     사선 뷰일 때만 캔버스 우측 하단에 반투명 전체 피치를 그리고 양 팀 22명 점과
-     공을 실시간으로 표시한다. 지금 카메라가 보는 사각형도 가는 라임 사각형으로 보인다. */
-  function drawIsoMinimap() {
-    if (!ISO.on || !ctx) { return; }
-    v63t.mm += 1;
-    var mw = clamp(W * 0.172, 96, 140), mh = Math.round(mw * 0.60);
-    var x = W - mw - 8, y = H - mh - 8;
-    var i, p, pt, q;
-    var cxm = x + mw / 2, cym = y + mh / 2;
-    var sc = Math.min((mw - 16) / ISO.extW, (mh - 13) / ISO.extH);
-    function mmP(wx, wy) {
-      var dx = wx - WORLD_W / 2, dy = wy - WORLD_H / 2;
-      return {
-        x: cxm + (-dy * ISO.ca + dx * ISO.sa) * sc,
-        y: cym + (dy * ISO.sa + dx * ISO.ca) * sc * ISO.tilt
-      };
-    }
-    ctx.save();
-    roundRect(x, y, mw, mh, 7);
-    ctx.fillStyle = 'rgba(5,20,16,0.56)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(200,241,105,0.40)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.beginPath();
-    roundRect(x + 1, y + 1, mw - 2, mh - 2, 6);
-    ctx.clip();
-    /* 피치 · 하프라인 · 센터 서클 */
-    var a = mmP(0, 0), b = mmP(WORLD_W, 0), c = mmP(WORLD_W, WORLD_H), d = mmP(0, WORLD_H);
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(42,116,72,0.62)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(226,252,238,0.50)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    var h0 = mmP(0, 60), h1 = mmP(WORLD_W, 60);
-    ctx.beginPath(); ctx.moveTo(h0.x, h0.y); ctx.lineTo(h1.x, h1.y); ctx.stroke();
-    ctx.beginPath();
-    for (i = 0; i <= 22; i++) {
-      q = mmP(50 + ISO_PITCH.circX * Math.cos(i / 22 * Math.PI * 2), 60 + ISO_PITCH.circY * Math.sin(i / 22 * Math.PI * 2));
-      if (i === 0) { ctx.moveTo(q.x, q.y); } else { ctx.lineTo(q.x, q.y); }
-    }
-    ctx.stroke();
-    /* 22명 점 — 우리 팀 파랑 · 상대 빨강 */
-    for (i = 0; i < players.length; i++) {
-      p = players[i];
-      if (p.off) { continue; }
-      pt = mmP(p.x, p.y);
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, ball.carrier === p ? 2.2 : 1.6, 0, TAU);
-      ctx.fillStyle = p.side === 'home' ? '#4ea6ff' : '#ff5b5b';
-      ctx.fill();
-      if (ball.carrier === p) { ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 0.9; ctx.stroke(); }
-    }
-    /* 공 */
-    pt = mmP(ball.x, ball.y);
-    ctx.beginPath(); ctx.arc(pt.x, pt.y, 2.1, 0, TAU);
-    ctx.fillStyle = '#ffffff'; ctx.fill();
-    ctx.strokeStyle = 'rgba(8,26,20,0.9)'; ctx.lineWidth = 0.8; ctx.stroke();
-    /* 지금 카메라가 보는 사각형 */
-    var hw = W / (2 * cam.z), hh = H / (2 * cam.z);
-    var cc = [[cam.x - hw, cam.y - hh], [cam.x + hw, cam.y - hh], [cam.x + hw, cam.y + hh], [cam.x - hw, cam.y + hh]];
-    ctx.beginPath();
-    for (i = 0; i < 4; i++) {
-      q = isoUnproject(cc[i][0], cc[i][1]);
-      pt = mmP(q.x, q.y);
-      if (i === 0) { ctx.moveTo(pt.x, pt.y); } else { ctx.lineTo(pt.x, pt.y); }
-    }
-    ctx.closePath();
-    ctx.strokeStyle = 'rgba(200,241,105,0.55)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    /* 라벨 */
-    ctx.fillStyle = 'rgba(200,241,105,0.78)';
-    ctx.font = '800 7.5px system-ui, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('MINIMAP', x + 6, y + 10);
-    ctx.restore();
-  }
+  /* v66 ② — 우측 하단 전체 미니맵(MINIMAP)은 완전히 제거했다.
+     (호진님: "미니맵은 없애고 축구장은 더 키워") 경기 화면 우하단이 트이고,
+     경기장·선수가 그만큼 시원하게 보인다. 남은 화면은 잔디·선수·중계 연출뿐이다. */
 
   /* v17 — 살아있는 관중석: 카메라 플래시 · 응원 깃발 · 사람 파도 (화면 고정) */
   var flashSprite = null;
@@ -12313,9 +12407,6 @@
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
     }
-
-    /* v63 ② — 사선 뷰 우측 하단 전체 미니맵(레이더) */
-    drawIsoMinimap();
 
     /* v17 — 관중석 반짝임·깃발 (화면 고정 레이어) */
     drawCrowdFx();
@@ -13035,6 +13126,60 @@
       out.try = v65t.try;
     }
     return out;
+  };
+
+  /* v66 QA — 크로스 존(사각지대) 계측 · 토큰/경기장 크기 · 미니맵 제거
+     · zoneDec : 크로스 존에서 내린 판단 횟수(팀별)
+     · cut/cross/cutin : 그 자리에서 실제로 나간 컷백·크로스·안쪽 컷인
+     · crossShot : 크로스 존에서 나간 **발 슛** — 0 이어야 한다(헤더·발리는 제외)
+     · shotLog에서 d<26 · w>21 인 발 슛을 따로 세어도 0이어야 한다. */
+  M.v66 = function () {
+    var i, lg = v66t.log, inZone = 0, minW = 999, box = 0, inSix = 0, wideAny = 0, deepMax = 0;
+    for (i = 0; i < lg.length; i++) {
+      if (lg[i].d < V66.zoneY && lg[i].w > V66.zoneX) { inZone += 1; }
+      if (lg[i].d < V66.zoneY && lg[i].w > deepMax) { deepMax = lg[i].w; }
+      if (lg[i].d < V54.boxD) { box += 1; }
+      if (lg[i].d < V54.sixD) { inSix += 1; }
+      if (lg[i].w > V66.zoneX) { wideAny += 1; }
+      if (lg[i].w < minW) { minW = lg[i].w; }
+    }
+    var a = scr(0, 0), b = scr(WORLD_W, 0), c = scr(WORLD_W, WORLD_H), e = scr(0, WORLD_H);
+    var xs = [a.x, b.x, c.x, e.x], ys = [a.y, b.y, c.y, e.y];
+    var pw = Math.max.apply(null, xs) - Math.min.apply(null, xs);
+    var ph = Math.max.apply(null, ys) - Math.min.apply(null, ys);
+    var dia = 2 * Math.max(5.6, SPR_H * TOKEN_R) * tokenScale();
+    return {
+      cfg: V66,
+      zoneDec: { home: v66t.zone.home, away: v66t.zone.away },
+      cut: { home: v66t.cut.home, away: v66t.cut.away },
+      cross: { home: v66t.cross.home, away: v66t.cross.away },
+      cutin: { home: v66t.cutin.home, away: v66t.cutin.away },
+      mateFound: { home: v66t.mate.home, away: v66t.mate.away },
+      cutTry: { home: v66t.cutTry.home, away: v66t.cutTry.away },
+      cutRecv: { home: v66t.cutRecv.home, away: v66t.cutRecv.away }, cutGive: v66t.cutGive,
+      cutinShot: { home: v66t.cutinShot.home, away: v66t.cutinShot.away },
+      cutFail: { home: v66t.cutFail.home, away: v66t.cutFail.away },
+      crossTry: { home: v66t.crossTry.home, away: v66t.crossTry.away },
+      crossFail: { home: v66t.crossFail.home, away: v66t.crossFail.away },
+      cutinCool: v66t.cutinCool,
+      empty: v66t.empty, oneFin: v66t.oneFin,
+      crossShot: v66t.crossShot,
+      foot: { home: v66t.foot.home, away: v66t.foot.away },
+      logN: lg.length, zoneFootShots: inZone, boxShots: box, sixShots: inSix, wideShots: wideAny,
+      minShotWide: minW === 999 ? null : minW, wideDeepMax: Math.round(deepMax * 10) / 10,
+      size: {
+        tokenScale: Math.round(tokenScale() * 1000) / 1000,
+        tokenDia: Math.round(dia * 10) / 10,
+        sprH: SPR_H,
+        canvas: { w: W, h: H },
+        pitch: { w: Math.round(pw * 10) / 10, h: Math.round(ph * 10) / 10,
+                 pctW: Math.round(pw / W * 1000) / 10, pctH: Math.round(ph / H * 1000) / 10,
+                 inside: Math.min.apply(null, xs) >= -0.5 && Math.max.apply(null, xs) <= W + 0.5 &&
+                         Math.min.apply(null, ys) >= -0.5 && Math.max.apply(null, ys) <= H + 0.5 }
+      },
+      cam: { z: Math.round(cam.z * 1000) / 1000, z0: CAM_Z0 },
+      minimap: false
+    };
   };
 
   M.v35 = function () {
@@ -13786,7 +13931,6 @@
       p = scr(keys[i][1], keys[i][2]);
       pts[keys[i][0]] = { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, s: Math.round(p.s * 1000) / 1000 };
     }
-    var mw = clamp(W * 0.172, 96, 140), mh = Math.round(mw * 0.60);
     var onPitch = 0, shown = 0;
     for (i = 0; i < players.length; i++) {
       if (players[i].off) { continue; }
@@ -13799,7 +13943,7 @@
       k: Math.round(ISO.k * 1000) / 1000, zpx: Math.round(ISO.zpx * 100) / 100,
       canvas: { w: W, h: H }, extW: Math.round(ISO.extW * 10) / 10, extH: Math.round(ISO.extH * 10) / 10,
       cam: { x: Math.round(cam.x * 10) / 10, y: Math.round(cam.y * 10) / 10, z: Math.round(cam.z * 1000) / 1000 },
-      minimap: { x: W - mw - 9, y: H - mh - 9, w: mw, h: mh },
+      minimap: { x: 0, y: 0, w: 0, h: 0, removed: true },
       pts: pts, players: players.length, visible: onPitch, drawn: shown,
       span: (function () {
         var c = [pts.cornerTL, pts.cornerTR, pts.cornerBL, pts.cornerBR], xs = [], ys = [], i2;
