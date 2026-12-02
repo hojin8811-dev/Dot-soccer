@@ -332,6 +332,46 @@
     };
   }
   var v71t = blankV71();
+  /* ═════════ v73 — 톡-롤-따라잡기 드리블 물리 ═════════
+     v72는 공을 발 앞 고정 좌표에 스프링(exD*6.4)으로 매달아 끌고 갔다 → 투명 막대기에
+     매달린 공. v73은 자석을 끊고 이산적 터치(톡) + 자유 굴림(잔디 마찰) + 중력 바운스로
+     '차고 → 굴러가고 → 따라가서 다시 차는' 포켓리그식 리듬을 만든다. */
+  var V73 = {
+    tapLead: 1.45, tapAdd: 4.2,          /* 톡 속도 = 선수 속도 × 1.45 + 4.2 */
+    tapCoolMin: 0.28, tapCoolMax: 0.36,  /* 다음 터치까지 쿨다운 */
+    tapLoftMin: 2.6, tapLoftMax: 3.4,    /* 톡의 미세 수직 바운스 */
+    tapReach: 1.55,                      /* 이 거리 안에 공이 들어와야 발이 닿는다 */
+    tapReachSide: 2.5,                   /* 옆·뒤로 흐른 공은 발을 뻗어 걷어찬다(사이드 터치) */
+    tapCloseDot: 1.15,                   /* 발 앞 1.15 아래로 붙으면 쿨다운 무관하게 톡 */
+    tapLooseDot: 0.35,                   /* 진행 방향에서 옆·뒤로 흘렀을 때 회수 터치 */
+    grassK: 3.6,                         /* 잔디 마찰 exp(-3.6 dt) */
+    passG: 62,                           /* v73 — 로프트 패스 전용 중력(포물선을 화면에 읽히는 높이로) */
+    airK: 2.0,                           /* 공중 저항(지면 마찰보다 훨씬 약하다) */
+    grav: 26, bounce: 0.32,              /* 중력·지면 반발 */
+    idleAhead: 1.6, idleSide: 0.85,      /* 정지 시 발 앞·옆 */
+    leash: 3.8                           /* 이보다 벌어지면 발 방향 속도를 보태 회수 */
+  };
+  var v73t = { taps: 0, minD: 99, maxD: 0, d: 0, tapT: 0, z: 0, trace: [], cap: 3000, ev: [] };
+  function blankV73() { return { taps: 0, minD: 99, maxD: 0, d: 0, tapT: 0, z: 0, trace: [], cap: 3000, ev: [] }; }
+  /* v73 — 한 번의 톡: 선수 진행 방향으로 선수보다 빠르게 찬다(좌우 발 교대 미세 흔들림). */
+  function v73Tap(dirX, dirY, pspeed) {
+    var side = (ball.tapSide === 1) ? -1 : 1;          /* 왼발↔오른발 교대 */
+    ball.tapSide = side;
+    var sp = pspeed * V73.tapLead + V73.tapAdd;
+    var perpX = -dirY, perpY = dirX;
+    var lat = side * 0.35 * 2.6;                        /* 좌우 ±0.35 목표의 속도 환산 */
+    ball.vx = dirX * sp + perpX * lat;
+    ball.vy = dirY * sp + perpY * lat;
+    ball.vz = V73.tapLoftMin + Math.random() * (V73.tapLoftMax - V73.tapLoftMin);
+    if (ball.z < 0.02) { ball.z = 0.02; }
+    ball.bounces = 0;
+    ball.tapT = V73.tapCoolMin + Math.random() * (V73.tapCoolMax - V73.tapCoolMin);
+    v73t.taps += 1;
+    if (v73t.ev.length < 400 && ball.carrier) {
+      v73t.ev.push({ t: Math.round(simTime * 1000) / 1000, d: Math.round(Math.hypot(ball.x - ball.carrier.x, ball.y - ball.carrier.y) * 100) / 100,
+        pv: Math.round(pspeed * 10) / 10, v: Math.round(Math.hypot(ball.vx, ball.vy) * 10) / 10, side: side });
+    }
+  }
   var v69t = blankV69();
   var v69Count = { frame: -1, home: 0, away: 0 };
   /* v69 ④ — 선수비 후역습 팀의 탈취 직후 전방 스프린트 창 */
@@ -3176,6 +3216,8 @@
     v67t = blankV67();                           /* v67 — 수비라인·스페이싱·뭉침 계측 초기화 */
     v69t = blankV69();                           /* v69 — 평균 좌표·패스·삼각·퇴장 계측 초기화 */
     v71t = blankV71();                           /* v71 — 박스·GK 계측 초기화 */
+    v73t = blankV73();                           /* v73 — 톡·롤 드리블 계측 초기화 */
+    ball.tapT = 0; ball.tapSide = 0; ball.vz = 0;
     v69Count.frame = -1;
     v60RoleBoot();
     /* v42 — 감독 스킬·숙련도·타워 룰 · 우리 팀 주장(팀 전체 패시브) 집계 */
@@ -3260,7 +3302,8 @@
     ball = {
       x: 50, y: 60, vx: 0, vy: 0, z: 0, vz: 0, carrier: null, from: null, receiver: null,
       kind: 'idle', flight: 0, dur: 0, aim: null, shot: null, trail: [], assist: null,
-      lastTouch: null, offside: null, exempt: false, contest: null
+      lastTouch: null, offside: null, exempt: false, contest: null,
+      tapT: 0, tapSide: 0                                        /* v73 — 톡 쿨다운·좌우발 교대 */
     };
     updateScoreboard();
     clearCommentary();
@@ -5598,6 +5641,21 @@
       wantVX = (dx / d) * spd * ak;
       wantVY = (dy / d) * spd * ak;
     }
+    /* v73 — 톡-롤 드리블의 '따라잡기': 공이 발끝(1.5유닛) 밖으로 굴러가 있으면 진행 방향을
+       공 쪽으로 돌린다. 거리에 따라 비중을 키우고(3.7유닛이면 완전히 공 쪽), 목표를 바꾸는 게
+       아니라 속도 벡터를 돌리는 방식이라 도착 감속(어프로치)에 걸리지 않고 달리는 채로 따라붙는다. */
+    if (ball.carrier === p && !isGK(p)) {
+      var cbx = ball.x - p.x, cby = ball.y - p.y, cbd = Math.hypot(cbx, cby);
+      if (cbd > 1.5 && cbd > 0.001) {
+        var wBall = clamp((cbd - 1.5) / 2.2, 0, 1);
+        var ux2 = cbx / cbd, uy2 = cby / cbd;
+        /* 공이 멀어졌을 때는 한 박자 죽여 따라붙는다 — 전속력으로 돌면 공을 중심으로 선회만 한다 */
+        var spdChase = spd * (cbd > 2.4 ? 0.86 : 1);
+        wantVX = wantVX * (1 - wBall) + ux2 * spdChase * wBall;
+        wantVY = wantVY * (1 - wBall) + uy2 * spdChase * wBall;
+        p.chaseD = cbd;                  /* 이동 상한 계산이 목표(드리블 지점)에 붙어 0이 되지 않게 */
+      } else { p.chaseD = 0; }
+    } else { p.chaseD = 0; }
     var accel = 8.2;
     var sp0 = Math.hypot(p.svx, p.svy), sw0 = Math.hypot(wantVX, wantVY);
     if (sp0 > 0.6 && sw0 > 0.6) {
@@ -5613,7 +5671,7 @@
     /* 데드존 — 목표에 거의 닿았고 속도도 죽었으면 미세 떨림 없이 선다 */
     if (d < 0.30 && vm < 0.55) { p.svx = 0; p.svy = 0; vm = 0; }
     if (vm > 0.45) {
-      var step = Math.min(d, vm * dt);
+      var step = Math.min(Math.max(d, p.chaseD || 0), vm * dt);
       if (step > 0.0001) { p.x += (p.svx / vm) * step; p.y += (p.svy / vm) * step; }
       p.vx = p.svx;
       p.vy = p.svy;
@@ -5823,6 +5881,7 @@
     /* v65 계측 — 이 선수가 공을 받은 횟수(볼 터치 분포) */
     v65t.touch[p.side][p.name] = (v65t.touch[p.side][p.name] || 0) + 1;
     p.recvN = (p.recvN || 0) + 1;
+    ball.gz = 0;
     ball.from = null;
     ball.receiver = null;
     ball.kind = 'idle';
@@ -5833,6 +5892,8 @@
     ball.vx = 0; ball.vy = 0;
     ball.trail = [];
     ball.bounces = 0;
+    /* v73 — 새로 받은 공은 바닥에서 시작하고, 첫 터치는 트래핑이 끝난 뒤 나간다 */
+    ball.tapT = 0; ball.tapSide = 0; ball.vz = 0; ball.z = 0;
     p.throughRun = null;
     p.dribbleT = 0;
     play.swarmed = false;
@@ -6107,7 +6168,7 @@
         : '상대가 다시 균형을 잡았습니다. 서두를 필요 없습니다.'));
   }
 
-  function kickBall(from, tx, ty, speed, kind, receiver, loft) {
+  function kickBall(from, tx, ty, speed, kind, receiver, loft, arcH) {
     v50ScriptedMove();                      /* v50 — 킥은 코드가 공을 옮기는 프레임 */
     var dx = tx - ball.x, dy = ty - ball.y;
     var d = Math.max(1.2, Math.hypot(dx, dy));
@@ -6132,11 +6193,20 @@
     ball.bounces = 0;
     ball.crossKind = null;
     ball.trail = [{ x: ball.x, y: ball.y, z: 0 }];
-    /* 높이: 로프트가 있으면 발을 떠나 포물선을 그린다 (땅볼 패스는 z=0) */
+    /* 높이: v73 — '체공 시간'으로 탄도를 정한다(중력 62 — 로프트 전용).
+       예전엔 vz = g·dur·(0.48~0.70) 이라 체공 시간이 이동 시간의 0.96~1.40배였고,
+       크로스가 목표에 닿고도 20유닛(화면 80px) 높이에 떠 있었다 — 포켓리그처럼
+       예리하게 내려꽂히는 궤적으로 바꿨다. 땅볼 패스는 z=0 그대로. */
     if (loft) {
-      ball.vz = BALL_G * ball.dur * (0.48 + 0.22 * Math.min(1, d / 45));
+      /* v73 — 체공 시간배율(airK): 1.38이면 공은 목표 지점에서 이미 내려오는 중이다
+         (짧은 크로스는 낮게 깔리고, 긴 전환패스·클리어링은 자연스럽게 높아진다). */
+      var airK2 = (arcH == null ? 1.38 : arcH);
+      var airT2 = Math.max(0.16, ball.dur * airK2);
+      ball.gz = V73.passG;
+      ball.vz = V73.passG * airT2 / 2;
       ball.z = 0.8;
     } else {
+      ball.gz = 0;
       ball.vz = 0;
       ball.z = 0;
     }
@@ -6654,7 +6724,9 @@
     ty = clamp(ty, 4, 116);
     if (tx !== txRaw || ty !== tyRaw) { v18t.passClamp += 1; }
     var dist = Math.hypot(tx - p.x, ty - p.y);
-    speed = clamp(dist * 2.15, 30, 66) * (buffOf('tiki') > 0 ? V45.tikiSpeed : (buffOf('build') > 0 ? 1.08 : 1));
+    /* v73 — 발끝을 떠나 시원하게 미끄러지는 속도: 계수 2.15 → 2.35, 상한 66 → 74.
+       리시버 발밑에서 급하게 꺾지 않고 마지막에 부드럽게 감속한다. */
+    speed = clamp(dist * 2.35, 34, 74) * (buffOf('tiki') > 0 ? V45.tikiSpeed : (buffOf('build') > 0 ? 1.08 : 1));
     /* v14 계측: 패스 종류별 카운트 */
     var bucket = type === 'through' ? 'through' : ((type === 'cross' || type === 'cutback') ? 'cross' : (type === 'switch' ? 'switch' : (type === 'longkick' ? 'long' : (dist > 25 ? 'long' : 'short'))));
     if (tele.pass[p.side]) { tele.pass[p.side][bucket] += 1; }
@@ -6697,8 +6769,13 @@
       ball.x = p.x;
       ball.y = p.y + goalDir(p.side) * 0.8;
     }
-    /* v33 — 땅볼 패스는 지면을 따라 직선으로(짧은·전진·벽·컷백), 띄우는 공만 포물선 */
-    kickBall(p, tx, ty, speed, 'pass', q, (type === 'short' || type === 'progressive' || type === 'cutback' || type === 'wall') ? 0 : 1);
+    /* v33 — 땅볼 패스는 지면을 따라 직선으로(짧은·전진·벽·컷백), 띄우는 공만 포물선
+       v73 — 종류별 체공 시간배율(airK, 이동 시간 대비): 크로스 1.40(예리하게 내려꽂힘) ·
+       스루 1.22(낮게 깔림) · 사이드 전환 1.45~1.55(크게 띄움). */
+    var lofted = !(type === 'short' || type === 'progressive' || type === 'cutback' || type === 'wall');
+    var arcH = type === 'cross' ? 1.40 : (type === 'through' ? 1.22 :
+      (type === 'switchLong' ? 1.55 : (type === 'switch' ? 1.45 : 1.42)));
+    kickBall(p, tx, ty, speed, 'pass', q, lofted ? 1 : 0, arcH);
     /* v29 ① — 전환 롱패스·크로스는 감기는 곡선 궤적, 스루패스는 침투 보정 */
     if (type === 'switchLong') { ball.bend = range(7, 11); ball.crossKind = 'switch'; }
     else if (type === 'switch') { ball.bend = range(3, 6); ball.crossKind = 'switch'; }
@@ -7901,7 +7978,7 @@
     ball.y = p.y;
     kickBall(p, tx, gy, speed, 'shot', null, longshot ? 1 : 0);
     ball.dur = sdur;
-    if (longshot) { ball.vz = BALL_G * ball.dur * 0.46; ball.z = 1.0; }
+    if (longshot) { ball.vz = V73.passG * (ball.dur * 1.2) / 2; ball.z = 1.0; ball.gz = V73.passG; }
     ball.shot = {
       by: p, xg: xg, onTarget: onTarget, isGoal: isGoal,
       long: longshot, tx: tx, gy: gy, ox: p.x, oy: p.y,
@@ -8114,11 +8191,11 @@
     ball.carrier = null;
     ball.shot = null;
     var dist = Math.hypot(tx - ball.x, ty - ball.y);
-    var dur = clamp(dist / 26, 0.72, 1.35);
-    kickBall(by, tx, ty, dist / dur, 'contest', null, 1);
+    var dur = clamp(dist / 46, 0.42, 0.78);
+    kickBall(by, tx, ty, dist / dur, 'contest', null, 1, 1.45);
     ball.dur = dur;
     ball.z = 1.0;
-    ball.vz = BALL_G * dur * 0.42;                       /* v29 — 화면 안에서 읽히는 크로스 포물선 */
+    ball.vz = V73.passG * (dur * 1.45) / 2;              /* v73 — 코너·프리킥 크로스도 이동 시간에 맞는 탄도 */
     ball.bend = range(6, 11) * (ball.x < 50 ? 1 : -1);   /* v29 — 감기는 곡선 */
     ball.crossKind = 'contest';
     ball.contest = { side: side, type: sp.type, x: tx, y: ty, xg: xg, q: spk, taker: by ? by.name : '' };
@@ -10636,26 +10713,22 @@
     var c = ball.carrier, i, q, d;
     if (c) {
       possession[c.side] += dt;
-      /* ── v33 — 드리볼: 공이 발 앞에 목석처럼 붙어 순간이동하던 것을
-         '진행 방향 발 앞 + 걸음 위상에 맞는 톡톡 튀는 리듬'으로 따라오게 한다. */
-      var gd = goalDir(c.side), mv, dirX = 0, dirY = gd, ahead, bob, sway, txb, tyb, rate;
+      /* ── v73 — 톡-롤-따라잡기 드리블 ──
+         v72까지는 공을 '발 앞 고정 좌표(txb,tyb)'에 스프링(exD*6.4)으로 매달아 끌고 갔다.
+         공이 발에 차여 굴러가는 게 아니라 투명한 막대기에 매달린 채 선수와 같은 속도로
+         미끄러졌다. v73은 자석을 끊는다: 톡(임펄스) → 자유 굴림(잔디 마찰) → 따라잡으면 또 톡. */
+      var gd = goalDir(c.side), mv, dirX = 0, dirY = gd, ahead, sway, txb, tyb;
       mv = Math.hypot(c.vx || 0, c.vy || 0);
       if (c.moving && mv > 1.2) { dirX = c.vx / mv; dirY = c.vy / mv; }
-      /* v72 — 포켓리그처럼 '발끝에 톡톡' 붙는 드리블.
-         v71은 5.0(+최대 1.35) 유닛 = 화면 12~17px이라 공이 한 뼘 앞에서 맴돌았다.
-         이동 2.5(+최대 0.65) · 정지 1.8 · 옆 오프셋 0.95 로 줄여 공 중심이 토큰 가장자리에
-         닿는다(화면 6.5~8.8px · 토큰 반지름 9.4px). 몸에 파묻히지도, 떨어지지도 않는다. */
+      /* v72 — 발끝에 닿는 거리: 이동 2.5(+최대 0.65) · 정지 1.8 · 옆 0.95
+         (트래핑 합류 목표로만 쓴다 — 일반 드리블은 이제 목표를 따라가지 않는다) */
       ahead = c.moving ? (2.5 + Math.min(0.65, (c.gaitV || 0) * 0.045)) : 1.8;
       txb = c.x + dirX * ahead + (50 - c.x) * 0.008;
       tyb = c.y + dirY * ahead;
       if (c.moving) {
-        /* v71 — 발을 디딜 때마다 살짝 뜨고(세로) 좌우로 터치(가로) — 공이 발등에 맞아 굴러가는 리듬 */
-        bob = Math.abs(Math.sin(c.gait || 0)) * 0.30;
         sway = Math.sin(c.gait || 0) * 0.16;
         txb += -dirY * sway; tyb += dirX * sway;
       } else {
-        bob = 0.04 + Math.sin(simTime * 2.2) * 0.02;
-        /* 서 있을 때는 공이 발 옆(오른발 쪽)에 놓인다 — v72: 1.5 → 0.95(발에 붙는다) */
         txb += -dirY * 0.95; tyb += dirX * 0.95;
       }
       /* v71 — 첫 터치: 받은 공이 곧바로 멈추지 않고 진행 방향으로 반 박자 흘러간다 */
@@ -10665,16 +10738,14 @@
         txb += (ball.touchVX || 0) * 0.055 * tk;
         tyb += (ball.touchVY || 0) * 0.055 * tk;
       }
-      rate = 1 - Math.exp(-18 * dt);
       /* v50 ③ — 방향을 틀 때 공이 몸 뒤에서 직선으로 뚫고 오지 않게, 뒤에 있으면
-         옆으로 살짝 비켜 도는 목표를 씁다(공이 발 옆을 따라 돌아온다). */
+         옆으로 살짝 비켜 도는 목표를 쓴다(트래핑 경로 전용). */
       var rbx = ball.x - c.x, rby = ball.y - c.y;
       var backDot = rbx * dirX + rby * dirY;
       if (backDot < -0.15) {
         var perpX = -dirY, perpY = dirX;
         var sideS = (rbx * perpX + rby * perpY) >= 0 ? 1 : -1;
         var detour = Math.min(1, -backDot / 1.7);
-        /* v72 — 우회 거리 0.85 → 0.55: 방향 전환 때 공이 크게 돌지 않고 발 주위만 스친다 */
         txb += perpX * sideS * 0.55 * detour;
         tyb += perpY * sideS * 0.55 * detour;
       }
@@ -10691,38 +10762,90 @@
         ball.vx = (ntx - ball.x) / Math.max(0.001, dt);
         ball.vy = (nty - ball.y) / Math.max(0.001, dt);
         ball.x = ntx; ball.y = nty;
-      } else {
-        /* ── v71 — 터치 & 롤 ──
-           v70은 매 프레임 '발 앞 목표'로 위치를 지수 보간(rate 18/s)했다. 목표가 걸음마다
-           흔들리니 공이 발밑에서 스프링처럼 덜덜 떨렸다. 이제 공은 자기 속도로 굴러가고,
-           목표는 속도장(선수 속도 + 위치 오차)으로만 당긴다. 속도 자체를 한 번 더 부드럽게
-           만들어(10/s) 톡 차고 → 굴러가고 → 따라가서 또 톡 치는 리듬만 남는다. */
-        var pvx = c.vx || 0, pvy = c.vy || 0;
-        var exD = txb - ball.x, eyD = tyb - ball.y;
-        var wantVX = pvx * 0.98 + exD * 6.4;
-        var wantVY = pvy * 0.98 + eyD * 6.4;
-        var kv = 1 - Math.exp(-10 * dt);
-        ball.vx += (wantVX - ball.vx) * kv;
-        ball.vy += (wantVY - ball.vy) * kv;
-        /* 톡 치는 순간에도 선수보다 훨씬 빨리 튀어나가지 않는다 */
-        var bsp = Math.hypot(ball.vx, ball.vy);
-        var capS = Math.hypot(pvx, pvy) * 1.15 + 1.4;
-        if (bsp > capS && bsp > 0.001) { ball.vx *= capS / bsp; ball.vy *= capS / bsp; }
+        ball.tapT = 0;                               /* 트래핑이 끝나면 첫 톡이 바로 나간다 */
+        /* v73 — 트래핑이 끝난 첫 터치: 받은 공을 그대로 두지 않고 진행 방향으로 밀어놓는다.
+           (이게 없으면 받은 공이 2.5유닛 앞에 멈춰 서서 사거리 밖에 머문다) */
+        if (c.trapT <= 0 && c.moving && mv > 1.2) { v73Tap(dirX, dirY, mv); }
+      } else if (c.moving) {
+        /* ── v73 ① 이동 중: 톡 → 자유 굴림 → 따라잡으면 또 톡 ──
+           자석(스프링) 없음. 선수가 공을 차면 공은 선수보다 빠르게 튀어나가 살짝 뜨고,
+           중력으로 떨어져 잔디에 튄 뒤 마찰로 느려진다. 선수가 따라가 거리가 좁혀지면 다음 톡. */
+        var pvx = c.vx || 0, pvy = c.vy || 0, pspeed = Math.hypot(pvx, pvy);
+        var relX = ball.x - c.x, relY = ball.y - c.y;
+        var bd = Math.hypot(relX, relY);
+        var dotAhead = relX * dirX + relY * dirY;      /* 진행 방향으로 공이 얼마나 앞에 있나 */
+        if (ball.tapT > 0) { ball.tapT = Math.max(0, ball.tapT - dt); }
+        var coolDone = ball.tapT <= 0;                 /* 다음 터치 쿨다운 끝 */
+        var tooClose = dotAhead < V73.tapCloseDot;     /* 따라잡아 발끝에 붙었다 */
+        var offLine = dotAhead < V73.tapLooseDot;      /* 옆·뒤로 흘렀다 */
+        var grounded = ball.z < 0.45;                  /* 공중에 뜬 공은 발이 닿지 않는다 */
+        var reachOk = (bd <= V73.tapReach) || (offLine && bd <= V73.tapReachSide);
+        if (pspeed > 0.8 && reachOk && grounded && (coolDone || tooClose || offLine)) {
+          v73Tap(dirX, dirY, pspeed);
+        } else {
+          /* 터치 사이 — 아무도 잡아당기지 않는다. 지면이면 잔디 마찰, 공중이면 공기 저항만. */
+          var fDamp = Math.exp(-(ball.z > 0.02 ? V73.airK : V73.grassK) * dt);
+          ball.vx *= fDamp; ball.vy *= fDamp;
+        }
+        /* 이탈 방지 — 태클·급선회로 3.8유닛 넘게 벌어지면 발 방향 속도를 보태 회수한다.
+           위치를 옮기는 게 아니라 속도만 더하므로 순간이동은 없다. */
+        if (bd > V73.leash) {
+          var fx = c.x + dirX * 1.8, fy = c.y + dirY * 1.8;
+          var rvx = fx - ball.x, rvy = fy - ball.y, rl = Math.hypot(rvx, rvy) || 0.001;
+          var gain = clamp((bd - V73.leash) / 1.4, 0, 1);
+          var recS = Math.max(pspeed * 1.1, 8);
+          var kL = (1 - Math.exp(-9 * dt)) * gain;
+          ball.vx += ((rvx / rl) * recS - ball.vx) * kL;
+          ball.vy += ((rvy / rl) * recS - ball.vy) * kL;
+        }
         var mvx = ball.vx * dt, mvy = ball.vy * dt;
         var mvl = Math.hypot(mvx, mvy);
-        if (mvl > 1.05) { mvx *= 1.05 / mvl; mvy *= 1.05 / mvl; }
+        if (mvl > 1.15) { mvx *= 1.15 / mvl; mvy *= 1.15 / mvl; }
         ball.x += mvx;
         ball.y += mvy;
-        /* 크게 벗어난 경우(태클·충돌 직후)만 완만하게 복귀 — 순간이동 없음 */
-        if (Math.hypot(ball.x - c.x, ball.y - c.y) > 9.5) {
-          ball.x += (txb - ball.x) * 0.30;
-          ball.y += (tyb - ball.y) * 0.30;
+      } else {
+        /* ── v73 ② 정지: 잔디 마찰로 발 앞(1.6)·옆(0.85) 근처에서 부드럽게 감속해 멈춘다 ── */
+        var hx = c.x + dirX * V73.idleAhead - dirY * V73.idleSide;
+        var hy = c.y + dirY * V73.idleAhead + dirX * V73.idleSide;
+        var hdx = hx - ball.x, hdy = hy - ball.y, hd = Math.hypot(hdx, hdy);
+        ball.tapT = 0;
+        var iDamp = Math.exp(-V73.grassK * dt);
+        ball.vx *= iDamp; ball.vy *= iDamp;
+        if (Math.hypot(ball.vx, ball.vy) < 1.0 && hd > 0.05) {
+          /* 거의 멈춘 공만 발밑으로 살짝 굴린다(발등으로 굴리는 느낌) */
+          var wantS = Math.min(1.5, hd * 1.6);
+          var kI = 1 - Math.exp(-4.0 * dt);
+          ball.vx += ((hdx / hd) * wantS - ball.vx) * kI;
+          ball.vy += ((hdy / hd) * wantS - ball.vy) * kI;
         }
+        ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+        if (hd < 0.18 && Math.hypot(ball.vx, ball.vy) < 0.30) { ball.vx = 0; ball.vy = 0; }
       }
       /* v50 — 드리블 중 공의 실제 이동 속도(스핀·연출용) */
       ball.vx = (ball.x - ball.px) / Math.max(0.001, dt);
       ball.vy = (ball.y - ball.py) / Math.max(0.001, dt);
-      ball.z = bob; ball.vz = 0;
+      /* v73 — 수직 바운스: 톡 칠 때 뜬 공이 중력(26)으로 떨어져 잔디 반발(0.32)로 튄다.
+         v72까지의 고정 bob 대신 실제 낙하·반발이라 공이 잔디 위에서 살아 움직인다. */
+      if (ball.vz !== 0 || ball.z > 0) {
+        ball.z += ball.vz * dt;
+        ball.vz -= V73.grav * dt;
+        if (ball.z <= 0) {
+          ball.z = 0;
+          if (ball.vz < -1.4) { ball.vz = -ball.vz * V73.bounce; }
+          else { ball.vz = 0; }
+        }
+      }
+      /* v73 QA — 이 프레임의 공-선수 거리(파형 검증용) */
+      v73t.d = Math.hypot(ball.x - c.x, ball.y - c.y);
+      if (v73t.d > v73t.maxD) { v73t.maxD = v73t.d; }
+      if (v73t.d < v73t.minD) { v73t.minD = v73t.d; }
+      v73t.tapT = ball.tapT || 0; v73t.z = ball.z;
+      if (v73t.trace.length < v73t.cap) {
+        v73t.trace.push({ t: Math.round(simTime * 1000) / 1000, d: Math.round(v73t.d * 100) / 100,
+          tapT: Math.round((ball.tapT || 0) * 1000) / 1000, z: Math.round(ball.z * 100) / 100,
+          bv: Math.round(Math.hypot(ball.vx, ball.vy) * 10) / 10, mv: c.moving ? 1 : 0,
+          pv: Math.round(Math.hypot(c.vx || 0, c.vy || 0) * 10) / 10 });
+      }
       ball.flight = 0;
       ball.trail = [];
       var near = nearestOpponentPx(c, tacklePx());
@@ -10750,7 +10873,7 @@
       /* v50 ② — 땅볼 패스는 도착할 때까지 탄력이 살아 있고(끝 속도 > 0),
          슈팅은 초반 임팩트가 강하고 공기 저항으로 살짝 감속한다. */
       var prog, dprog;
-      if (ball.kind === 'pass') { prog = u * (1.42 - 0.42 * u); dprog = 1.42 - 0.84 * u; }
+      if (ball.kind === 'pass') { prog = u * (1.34 - 0.34 * u); dprog = 1.34 - 0.68 * u; }
       else if (ball.kind === 'shot') { prog = u * (1.22 - 0.22 * u); dprog = 1.22 - 0.44 * u; }
       else { prog = u; dprog = 1; }
       var sx0 = (ball.bx0 == null ? prevX : ball.bx0), sy0 = (ball.by0 == null ? prevY : ball.by0);
@@ -10779,10 +10902,12 @@
       }
       ball.flight += dt;
     }
-    /* v33 — 띄운 공만 포물선, 땅에 닿을 때 vz = -vz * 0.45로 1~2회 바운드 */
+    /* v33 — 띄운 공만 포물선, 땅에 닿을 때 vz = -vz * 0.45로 1~2회 바운드
+       v73 — 로프트 패스·크로스는 전용 중력(62)으로 낮고 예리한 탄도를 그리고,
+       착지한 뒤에는 기본 중력(150)으로 돌아온다. */
     if (ball.z > 0 || ball.vz > 0) {
       ball.z += ball.vz * dt;
-      ball.vz -= BALL_G * dt;
+      ball.vz -= ((ball.gz || BALL_G) * dt);
       if (ball.z <= 0) {
         ball.z = 0;
         if (ball.vz < -8 && (ball.bounces || 0) < 2) {
@@ -10792,6 +10917,7 @@
         } else {
           ball.vz = 0;
         }
+        ball.gz = 0;
       }
     }
     if (ball.trail.length === 0) { ball.trail.push({ x: ball.x, y: ball.y, z: ball.z }); }
@@ -15107,15 +15233,38 @@
       vx: Math.round((ball.vx || 0) * 100) / 100,
       vy: Math.round((ball.vy || 0) * 100) / 100,
       kind: ball.kind,
+      ck: ball.crossKind || null,
       carry: c ? (c.side + ':' + c.name) : null,
       cx: c ? Math.round(c.x * 1000) / 1000 : null,
       cy: c ? Math.round(c.y * 1000) / 1000 : null,
       cvx: c ? Math.round((c.vx || 0) * 100) / 100 : null,
       cvy: c ? Math.round((c.vy || 0) * 100) / 100 : null,
       rot: Math.round((ball.rot || 0) * 1000) / 1000,
+      tapT: Math.round((ball.tapT || 0) * 1000) / 1000,
+      tapSide: ball.tapSide || 0,
+      bd: c ? Math.round(Math.hypot(ball.x - c.x, ball.y - c.y) * 1000) / 1000 : null,
       trap: c ? Math.round((c.trapT || 0) * 1000) / 1000 : null
     });
   }
+  /* v73 QA — 톡-롤 드리블 계측: 발동 횟수·공-선수 거리 파형·프레임 추적 */
+  M.qaV73 = function () {
+    return { taps: v73t.taps, d: Math.round(v73t.d * 100) / 100,
+      minD: Math.round(v73t.minD * 100) / 100, maxD: Math.round(v73t.maxD * 100) / 100,
+      tapT: Math.round(v73t.tapT * 1000) / 1000, z: Math.round(v73t.z * 100) / 100,
+      vz: Math.round((ball.vz || 0) * 100) / 100, tapSide: ball.tapSide || 0,
+      carrier: ball.carrier ? ball.carrier.name : null, moving: ball.carrier ? !!ball.carrier.moving : null,
+      pv: ball.carrier ? Math.round(Math.hypot(ball.carrier.vx || 0, ball.carrier.vy || 0) * 10) / 10 : null,
+      trace: v73t.trace.length, ev: v73t.ev.slice(-40) };
+  };
+  M.qaV73Reset = function () { v73t = blankV73(); return true; };
+  M.qaV73Trace = function (sinceT) {
+    var out = [], i, f;
+    for (i = 0; i < v73t.trace.length; i++) {
+      f = v73t.trace[i];
+      if (sinceT == null || f.t >= sinceT) { out.push(f); }
+    }
+    return out;
+  };
 
   /* v71 QA — 드리블 장면을 결정적으로 만든다(공을 최전방에 붙이고 앞으로 몬다) */
   M.qaDrawBall = function () { return v71t.drawBall || null; };
@@ -15223,7 +15372,7 @@
       gk: gk, ownBox: ownBox, atkBox: atkBox, swarm12: swarm, carrierOffset: off,
       ball: { x: Math.round(ball.x * 10) / 10, y: Math.round(ball.y * 10) / 10,
         z: Math.round(ball.z * 100) / 100, vx: Math.round((ball.vx || 0) * 10) / 10,
-        vy: Math.round((ball.vy || 0) * 10) / 10, kind: ball.kind },
+        vy: Math.round((ball.vy || 0) * 10) / 10, kind: ball.kind, ck: ball.crossKind || null, gz: ball.gz || 0 },
       air: ballAirLook(), bubbles: bubbleLog.slice(-8), box: v71t,
       v71: { on: V71.on, gkNarrow: V71.gkNarrow }, view: M.viewState()
     };

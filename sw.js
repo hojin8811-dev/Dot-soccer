@@ -1,11 +1,11 @@
-/*! 꼬마일레븐 FC v72 — 포켓리그 공·발끝 드리블 · 전술 시야 · 경기 BGM 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v72-20261202';
+/*! 꼬마일레븐 FC v73 — 포켓리그 톡-롤 드리블 · 크로스/패스 궤적 · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v73-20261202';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=72&b=75', './js/data.js?v=72&b=75', './js/pvp.js?v=72&b=75', './js/match.js?v=72&b=75', './js/bgm.js?v=72&b=75', './js/game.js?v=72&b=75',
+        './css/style.css?v=73&b=76', './js/data.js?v=73&b=76', './js/pvp.js?v=73&b=76', './js/match.js?v=73&b=76', './js/bgm.js?v=73&b=76', './js/game.js?v=73&b=76',
         './assets/hero-banner.jpg',
         './assets/lobby/stadium-night.webp', './assets/lobby/locker-tactics.webp',
         './assets/lobby/youth-night.webp', './assets/lobby/trophy-room.webp',
