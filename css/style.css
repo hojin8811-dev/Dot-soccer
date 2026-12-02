@@ -3754,8 +3754,8 @@ main { margin-left: 64px; padding: 7px 8px 8px; }
   transition: border-color .15s ease, transform .12s ease;
 }
 .lb-tile:active { transform: translateY(1px); border-color: rgba(242,201,106,.55); }
-.lb-art { position: absolute; inset: 0; background-position: center; background-size: cover; filter: saturate(.95) brightness(.94); }
-.lb-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(3,14,11,.52) 0%, rgba(3,14,11,.10) 42%, rgba(2,10,9,.88) 100%); }
+.lb-art { position: absolute; inset: 0; background-position: center; background-size: cover; filter: saturate(1.02) brightness(1.02); }
+.lb-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(3,14,11,.44) 0%, rgba(3,14,11,.06) 44%, rgba(2,10,9,.86) 100%); }
 .lb-ttl {
   position: absolute; left: 9px; top: 8px; right: 20px;
   font-size: 11px; font-weight: 900; letter-spacing: -.3px; color: #fdf8ea;
