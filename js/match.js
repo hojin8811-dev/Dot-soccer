@@ -1411,7 +1411,10 @@
   /* v52 — 공 반지름도 토큰에 맞춰 줄인다(공이 선수 얼굴만 해지지 않게). */
   /* v71 — 공을 조금 키우고 밝게: 2.6배 중계뷰에서 지름 5px는 '검은 점'으로 보였다.
      화면 지름 6~7px(레퍼런스 영상의 공 비율)로 올려 공이 어디 있는지 한눈에 읽히게. */
-  function ballBaseR() { return Math.max(2.15, (W / 108) * 0.36); }   /* v70: 0.30 → 0.36 (선수 원의 약 55%) */
+  /* v72 — 포켓리그 스토리 영상(공이 발끝에 딱 붙어 다니는 느낌)에 맞춰 축소.
+     v71 2.15(선수 원의 약 55% · 화면 지름 11~12px) → 1.6(약 40% · 8~9px).
+     선수 토큰(화면 18.8px)보다 확실히 작아 '큰 공을 밀고 간다'는 느낌이 사라진다. */
+  function ballBaseR() { return Math.max(1.6, (W / 108) * 0.26); }    /* v72: 0.36 → 0.26 (−28%) */
   var heads = {};                 /* pic 번호 → { img, ready } — 피치 원형 토큰 초상화 */
   var headLeft = 0;               /* 아직 안 끝난 두상 로드 수 — 입장 게이트 */
   var ripples = [];               /* 액션 타격감 — 바깥으로 퍼지는 원형 파동 */
@@ -10638,10 +10641,11 @@
       var gd = goalDir(c.side), mv, dirX = 0, dirY = gd, ahead, bob, sway, txb, tyb, rate;
       mv = Math.hypot(c.vx || 0, c.vy || 0);
       if (c.moving && mv > 1.2) { dirX = c.vx / mv; dirY = c.vy / mv; }
-      /* v71 — 발 앞 오프셋을 키웠다(1.5 → 2.35). 2.6배 중계뷰에서 토큰이 화면 18.8px인데
-         공이 1.5 유닛이면 화면 6~7px = 토큰 안쪽이라 '몸에 파묻혀' 보였다.
-         달릴수록 더 앞(최대 +0.95)으로 나가 톡톡 치며 몰고 가는 모습이 된다. */
-      ahead = c.moving ? (5.0 + Math.min(1.35, (c.gaitV || 0) * 0.085)) : 3.6;
+      /* v72 — 포켓리그처럼 '발끝에 톡톡' 붙는 드리블.
+         v71은 5.0(+최대 1.35) 유닛 = 화면 12~17px이라 공이 한 뼘 앞에서 맴돌았다.
+         이동 2.5(+최대 0.65) · 정지 1.8 · 옆 오프셋 0.95 로 줄여 공 중심이 토큰 가장자리에
+         닿는다(화면 6.5~8.8px · 토큰 반지름 9.4px). 몸에 파묻히지도, 떨어지지도 않는다. */
+      ahead = c.moving ? (2.5 + Math.min(0.65, (c.gaitV || 0) * 0.045)) : 1.8;
       txb = c.x + dirX * ahead + (50 - c.x) * 0.008;
       tyb = c.y + dirY * ahead;
       if (c.moving) {
@@ -10651,8 +10655,8 @@
         txb += -dirY * sway; tyb += dirX * sway;
       } else {
         bob = 0.04 + Math.sin(simTime * 2.2) * 0.02;
-        /* 서 있을 때는 공이 발 옆(오른발 쪽)에 놓인다 */
-        txb += -dirY * 1.5; tyb += dirX * 1.5;
+        /* 서 있을 때는 공이 발 옆(오른발 쪽)에 놓인다 — v72: 1.5 → 0.95(발에 붙는다) */
+        txb += -dirY * 0.95; tyb += dirX * 0.95;
       }
       /* v71 — 첫 터치: 받은 공이 곧바로 멈추지 않고 진행 방향으로 반 박자 흘러간다 */
       if (ball.touchT > 0) {
@@ -10670,8 +10674,9 @@
         var perpX = -dirY, perpY = dirX;
         var sideS = (rbx * perpX + rby * perpY) >= 0 ? 1 : -1;
         var detour = Math.min(1, -backDot / 1.7);
-        txb += perpX * sideS * 0.85 * detour;
-        tyb += perpY * sideS * 0.85 * detour;
+        /* v72 — 우회 거리 0.85 → 0.55: 방향 전환 때 공이 크게 돌지 않고 발 주위만 스친다 */
+        txb += perpX * sideS * 0.55 * detour;
+        tyb += perpY * sideS * 0.55 * detour;
       }
       /* v50 ① — 쿠션 트래핑: 받은 직후 0.16초 동안 감속하며 발 앞 목표로 합류. */
       if (c.trapT > 0) {
@@ -10694,14 +10699,14 @@
            만들어(10/s) 톡 차고 → 굴러가고 → 따라가서 또 톡 치는 리듬만 남는다. */
         var pvx = c.vx || 0, pvy = c.vy || 0;
         var exD = txb - ball.x, eyD = tyb - ball.y;
-        var wantVX = pvx * 0.98 + exD * 5.6;
-        var wantVY = pvy * 0.98 + eyD * 5.6;
+        var wantVX = pvx * 0.98 + exD * 6.4;
+        var wantVY = pvy * 0.98 + eyD * 6.4;
         var kv = 1 - Math.exp(-10 * dt);
         ball.vx += (wantVX - ball.vx) * kv;
         ball.vy += (wantVY - ball.vy) * kv;
         /* 톡 치는 순간에도 선수보다 훨씬 빨리 튀어나가지 않는다 */
         var bsp = Math.hypot(ball.vx, ball.vy);
-        var capS = Math.hypot(pvx, pvy) * 1.25 + 2.0;
+        var capS = Math.hypot(pvx, pvy) * 1.15 + 1.4;
         if (bsp > capS && bsp > 0.001) { ball.vx *= capS / bsp; ball.vy *= capS / bsp; }
         var mvx = ball.vx * dt, mvy = ball.vy * dt;
         var mvl = Math.hypot(mvx, mvy);
@@ -11857,7 +11862,10 @@
 
   /* 침투/스루패스 — 윙어·공격수의 하프스페이스·뒷공간 침투 화살표 */
   function ovRuns(d, a) {
-    var col = d.color, i, p, list = [], g1, g2, inward, depth, s = w2px();
+    var col = d.color, i, p, list = [], g1, g2, inward, depth, tw2, td2, ang2;
+    /* v72 — 이 레이어는 ctx.scale(cam.z) 안에서 그려지므로 월드 단위 두께는 화면에서 cam.z 배가 된다.
+       선 두께·화살촉·점선을 '화면 px' 기준으로 고정해 어떤 줌에서도 가볍게 보이게 한다. */
+    var zk = 1 / Math.max(1, cam.z);
     for (i = 0; i < players.length; i++) {
       p = players[i];
       if (p.side !== 'home' || p.off || isGK(p)) { continue; }
@@ -11868,16 +11876,24 @@
       p = list[i];
       inward = p.x < 50 ? 1 : -1;
       depth = d.fx === 'through' ? 15 : (d.fx === 'false9' || d.fx === 'counter' ? 12 : 8.5);
-      g1 = scr(p.x, p.y);
-      g2 = scr(clamp(p.x + inward * (d.fx === 'through' ? 5.5 : 4.2), 4, 96), clamp(p.y - depth, 3, 117));
-      arrowTo(g1.x, g1.y, g2.x, g2.y, hexA(col, 0.88 * a), 1.7, 5.6, d.fx === 'through' ? [6, 4] : null);
-      /* 출발 발밑 링 + 도착 지점 표적 */
+      /* v72 — 화살표가 선수 얼굴 위를 덮지 않게: 출발점을 발끝 앞(2.2 월드)으로 내리고,
+         불투명도 0.88 → 0.46 · 두께는 화면 1.25px(×1/cam.z)로 가볍게. 시야를 가리지 않는다. */
+      tw2 = clamp(p.x + inward * (d.fx === 'through' ? 5.5 : 4.2), 4, 96);
+      td2 = clamp(p.y - depth, 3, 117);
+      ang2 = Math.atan2(td2 - p.y, tw2 - p.x);
+      g1 = scr(p.x + Math.cos(ang2) * 2.2, p.y + Math.sin(ang2) * 2.2);
+      g2 = scr(tw2, td2);
+      arrowTo(g1.x, g1.y, g2.x, g2.y, hexA(col, 0.46 * a), 1.25 * zk, 5.0 * zk, d.fx === 'through' ? [5 * zk, 4 * zk] : null);
+      /* 도착 지점 표적 — 실선 하나 + 점선 하나(예전의 굵은 이중 링은 얼굴을 덮었다) */
       ctx.save();
-      ctx.globalAlpha = a * 0.85;
+      ctx.globalAlpha = a * 0.42;
       ctx.strokeStyle = hexA(col, 0.9);
-      ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.ellipse(g2.x, g2.y, s.x * 2.6, s.y * 2.6 * 0.45, 0, 0, TAU); ctx.stroke();
-      ctx.beginPath(); ctx.ellipse(g2.x, g2.y, s.x * 1.3, s.y * 1.3 * 0.45, 0, 0, TAU); ctx.stroke();
+      ctx.lineWidth = 0.9 * zk;
+      ctx.beginPath(); ctx.ellipse(g2.x, g2.y, 5.2 * zk, 2.4 * zk, 0, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = a * 0.24;
+      ctx.setLineDash([2 * zk, 3 * zk]);
+      ctx.beginPath(); ctx.ellipse(g2.x, g2.y, 8.4 * zk, 3.9 * zk, 0, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
       ctx.restore();
     }
     if (d.fx === 'through') {
@@ -11886,10 +11902,10 @@
       var ly = clamp(block.dfY, 4, 116);
       var l1 = scr(0, ly), l2 = scr(WORLD_W, ly);
       ctx.save();
-      ctx.globalAlpha = a * 0.34;
+      ctx.globalAlpha = a * 0.22;
       ctx.strokeStyle = hexA(col, 0.9);
-      ctx.lineWidth = 1.1;
-      ctx.setLineDash([5, 6]);
+      ctx.lineWidth = 1.0 * zk;
+      ctx.setLineDash([5 * zk, 6 * zk]);
       ctx.beginPath(); ctx.moveTo(l1.x, l1.y); ctx.lineTo(l2.x, l2.y); ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
@@ -12144,9 +12160,10 @@
     /* ③ 무늬 — 공 안쪽만 보이게 클립해 그린다 */
     ctx.save();
     ctx.beginPath(); ctx.arc(x, y, R * 0.90, 0, TAU); ctx.clip();
-    /* 가운데 오각형 (작은 공에서는 이것만) */
-    ctx.fillStyle = 'rgba(19,42,30,0.90)';
-    var cr = R * (R >= 6 ? 0.32 : 0.38);
+    /* 가운데 오각형 (작은 공에서는 이것만) — v72: 공이 작아져 무늬가 '검은 점'처럼 보이지 않게
+       크기 0.38 → 0.26 · 농도 0.90 → 0.80 으로 줄여 흰 공으로 읽히게 했다. */
+    ctx.fillStyle = 'rgba(19,42,30,0.80)';
+    var cr = R * (R >= 6 ? 0.32 : 0.26);
     ballPenta(x, y, cr, spin);
     if (R >= 6.2) {
       /* 이음새 5줄 → 가장자리 오각형 조각 */
@@ -12423,7 +12440,7 @@
   var bubbleLog = [];                 /* QA — 최근 말풍선 기하 (잘림 판정 근거) */
   function bubbleFit(txt, uk) {
     var fs = clamp(SPR_H * 0.30 * txtScale(), 3.4 * uk, 8.8 * uk);
-    var bh = Math.round(clamp(fs * 1.78, 6.6 * uk, 14 * uk));
+    var bh = Math.round(clamp(fs * 1.70, 6.4 * uk, 13 * uk));   /* v72: 1.78 → 1.70 (조금 더 컴팩트) */
     var padX = Math.max(8.2 * uk, fs * 1.02);
     var maxW = W - 8;
     var guard = 0;
@@ -12462,7 +12479,9 @@
     var bh = m.bh, bw = m.bw, rad = m.rad;
     var rise = (1 - clamp(b.t / b.t0, 0, 1)) * 4 * uk;
     var below = false;
-    var by = py - sprH - 6 * uk - rise - (extraUp || 0);
+    /* v72 — 머리 위 여백을 6 → 11uk 로 늘려 얼굴·이름표를 가리지 않게 띄우고,
+       배경을 반투명(0.92 → 0.74)하게 다듬었다. */
+    var by = py - sprH - 11 * uk - rise - (extraUp || 0);
     if (by < 3) { by = py + 7 * uk + (extraUp || 0); below = true; }
     /* v71 — 화면 아래로 넘치면 위로 당긴다(하단에서 글자가 잘리던 문제) */
     if (by + bh > H - 2) { by = H - 2 - bh; }
@@ -12470,11 +12489,11 @@
     var bx = px - bw / 2;
     if (bx < 2) { bx = 2; }
     if (bx + bw > W - 2) { bx = W - 2 - bw; }
-    ctx.fillStyle = 'rgba(5, 22, 18, 0.92)';
+    ctx.fillStyle = 'rgba(5, 22, 18, 0.74)';
     roundRect(bx, by, bw, bh, rad);
     ctx.fill();
     ctx.strokeStyle = b.color;
-    ctx.lineWidth = 1.1;
+    ctx.lineWidth = 0.9;
     roundRect(bx + 0.5, by + 0.5, bw - 1, bh - 1, Math.max(1, rad - 0.5));
     ctx.stroke();
     ctx.beginPath();
@@ -12488,7 +12507,7 @@
       ctx.lineTo(px + 3.2, by + bh);
     }
     ctx.closePath();
-    ctx.fillStyle = 'rgba(5, 22, 18, 0.92)';
+    ctx.fillStyle = 'rgba(5, 22, 18, 0.74)';
     ctx.fill();
     ctx.fillStyle = b.color;
     ctx.fillText(txt, bx + bw / 2, by + bh / 2 + 0.6);
@@ -13233,7 +13252,7 @@
       var boxH = mB.bh + 3 * ukB;
       var up = 0, guard = 0, q;
       var rx = clamp(g.x - mB.bw / 2, 2, Math.max(2, W - 2 - mB.bw));
-      var ry = g.y - sprH - 6 * ukB - mB.bh;
+      var ry = g.y - sprH - 11 * ukB - mB.bh;
       for (guard = 0; guard < 6; guard++) {
         var hit = false;
         for (q = 0; q < placed.length; q++) {

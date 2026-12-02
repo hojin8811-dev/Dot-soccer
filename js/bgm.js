@@ -543,6 +543,50 @@
     if (i === 15 && (b === 7 || b === 15 || b === 23)) { rim(when, 0.055); shaker(when, 0.010); }
   }
 
+  /* ───────────────────────── 경기 테마 한 스텝 ─────────────────────────
+     v72 — v56~v71 동안 이 함수가 **없었다**(`tick()` 이 부르는데 정의가 지워져 있었고,
+     tick 의 try/catch 가 ReferenceError 를 삼켜 경기 BGM은 무음이었다: notes 3 → 3, peak 0).
+     A단조 132BPM 16마디(A-B) 드라이빙 신스 베이스 + 리듬 기타 오프비트 + 16분 아르페지오
+     + 옥타브 스타디움 리드 + 4온더플로어 킥/2·4박 스네어 — 중계 화면에서 '신나게' 들리는 편성.
+     · 베이스: 8분음표로 루트·옥타브·5도(10도)를 훑는 톱니 신스 (MAT_BS)
+     · 기타: 8분 뒤박(오프비트) 밴드패스 스탭 — 달리는 리듬
+     · 아르페지오: 16분마다 화음 위를 오르내리는 플럭(MAT_ARP) · 리드: 8분 멜로디(MAT[].l)
+     · 하프타임에는 필터가 내려가고 편성이 얇아진다(level 0.94 · tone 2400Hz). */
+  function stepMatch(when, bar, i, sd) {
+    var b = bar % MAT.length, M0 = MAT[b], c = M0.c, cl = c.length;
+    var k, m, nb2 = (b === 15);
+    /* ── 드럼: 4온더플로어 + 2·4박 스네어 + 8분/16분 하이햇 ── */
+    if (i % 4 === 0) { kick(when, (i === 0 || i === 8) ? 0.40 : 0.33); }
+    if (i === 6 && (b % 2 === 1)) { kick(when, 0.20); }
+    if (i === 4 || i === 12) { snare(when, 0.26); }
+    if (i % 4 === 2) { hat(when, 0.048); } else if (i % 2 === 1) { hat(when, 0.024); }
+    if (i % 4 === 3) { shaker(when, 0.014); }
+    if (i === 14 && b % 4 === 3) { openHat(when, 0.062); }
+    if (i === 0 && b % 4 === 0) { openHat(when, 0.052); }          /* 4마디마다 크래시 */
+    if (nb2 && i >= 13) { snare(when, 0.20 + (i - 13) * 0.05); }   /* 마지막 마디 필인 */
+    if (i === 15 && b % 8 === 7) { snare(when, 0.30); kick(when, 0.34); }
+    /* ── 베이스: 8분 드라이빙 ── */
+    if (i % 2 === 0) {
+      k = MAT_BS[(i / 2) % MAT_BS.length];
+      bassSyn(mtof(M0.r + k), when, sd * 1.75, (i % 4 === 0) ? 0.34 : 0.25);
+    }
+    /* ── 리듬 기타: 오프비트 스탭 ── */
+    if (i === 2 || i === 7 || i === 10 || i === 15) { guitar(c, when, 0.16); }
+    /* ── 16분 아르페지오: 화음을 위로 훑는다 ── */
+    k = MAT_ARP[i % MAT_ARP.length];
+    pluck(mtof(c[k % cl] + 12), when, sd * 1.15, (i % 4 === 0) ? 0.040 : 0.022);
+    /* ── 리드 멜로디: 마디당 네 번, 두 음 모티프를 굴린다 ── */
+    if (i % 4 === 0) {
+      m = M0.l[(i / 4) % M0.l.length];
+      if (m) {
+        lead(mtof(m), when, sd * (i === 0 ? 4.6 : 3.4), i === 0 ? 0.090 : 0.070);
+        if (b % 4 === 3 && i === 8) { lead(mtof(m + 12), when, sd * 3.0, 0.040); }   /* 구간 끝 반짝임 */
+      }
+    }
+    /* ── 구간 경계 필인 (8마디 A→B) ── */
+    if (i === 15 && b === 7) { snare(when, 0.24); openHat(when, 0.050); }
+  }
+
   function tick() {
     if (!playing || !A || hidden) { return; }
     var horizon = A.currentTime + 0.18, sd = stepDur(), guard = 0;
