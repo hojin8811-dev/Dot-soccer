@@ -1,5 +1,5 @@
-/*! 꼬마일레븐 FC v70 — 초대형 피치 중계뷰 · 공 중심 2축 카메라 트래킹 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v70-20261202';
+/*! 꼬마일레븐 FC v71 — 공·선수 움직임 정밀 개선 · 기술명 정리 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v71-20261202';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {

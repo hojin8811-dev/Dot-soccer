@@ -318,6 +318,20 @@
     };
   }
   function blankPass() { return { n: 0, d: 0, short: 0, mid: 0, long: 0, through: 0, cross: 0, cut: 0, back: 0, sw: 0 }; }
+  /* ═════════ v71 — 공·선수 움직임 · 박스 움직임 · 말풍선 ═════════
+     호진님(2026-12-02): 포켓리그 영상 비교 — "공 움직임이 더 중요해, 여긴 뚝뚝 끊기는 느낌도 없고"
+     · 공: 터치&롤 드리블(스프링 제거) · 높이 비례 그림자 · 첫 터치 흐름
+     · 선수: 속도 벡터 관성(가속·턴) · 조깅/스프린트 완급
+     · 박스: 문전 쇄도(공격) · 골문 앞 각도 차단(수비) · GK 각도 줄이기 */
+  var V71 = { on: 1, gkNarrow: 6.4, boxRushProg: 0.68, boxBlockW: 0.74 };
+  function blankV71() {
+    return {
+      boxBlock: { home: 0, away: 0 }, boxRush: { home: 0, away: 0 },
+      gkOut: { home: 0, away: 0 }, gkOutMax: { home: 0, away: 0 },
+      boxFrames: { home: 0, away: 0 }
+    };
+  }
+  var v71t = blankV71();
   var v69t = blankV69();
   var v69Count = { frame: -1, home: 0, away: 0 };
   /* v69 ④ — 선수비 후역습 팀의 탈취 직후 전방 스프린트 창 */
@@ -891,7 +905,8 @@
     kind: 'idle', flight: 0, dur: 0,
     aim: null, shot: null, trail: [], assist: null,
     lastTouch: null, offside: null, exempt: false,
-    rot: 0, v50skip: null, trapX0: 50, trapY0: 60      /* v50 — 회전각 · 재배치 프레임 표시 · 트래핑 시작점 */
+    rot: 0, v50skip: null, trapX0: 50, trapY0: 60,     /* v50 — 회전각 · 재배치 프레임 표시 · 트래핑 시작점 */
+    touchT: 0, touchVX: 0, touchVY: 0, rollD: 0        /* v71 — 첫 터치 흐름 · 드리블 굴림 누적 거리 */
   };
 
   /* ── 경기 상황(전개 단계 · 세트피스) ── */
@@ -1394,7 +1409,9 @@
   var TXT_SCALE_FULL = 0.94;
   function txtScale() { return camMode === 'full' ? TXT_SCALE_FULL : TXT_SCALE_BROADCAST; }
   /* v52 — 공 반지름도 토큰에 맞춰 줄인다(공이 선수 얼굴만 해지지 않게). */
-  function ballBaseR() { return Math.max(1.9, (W / 108) * 0.30); }   /* v70: 0.66 → 0.30 */
+  /* v71 — 공을 조금 키우고 밝게: 2.6배 중계뷰에서 지름 5px는 '검은 점'으로 보였다.
+     화면 지름 6~7px(레퍼런스 영상의 공 비율)로 올려 공이 어디 있는지 한눈에 읽히게. */
+  function ballBaseR() { return Math.max(2.15, (W / 108) * 0.36); }   /* v70: 0.30 → 0.36 (선수 원의 약 55%) */
   var heads = {};                 /* pic 번호 → { img, ready } — 피치 원형 토큰 초상화 */
   var headLeft = 0;               /* 아직 안 끝난 두상 로드 수 — 입장 게이트 */
   var ripples = [];               /* 액션 타격감 — 바깥으로 퍼지는 원형 파동 */
@@ -1484,14 +1501,16 @@
   function ballAirLook() {
     var zpx = depthPx(ball.z);
     var baseR = ballBaseR();
-    var r = baseR * (1 + Math.min(0.45, zpx * 0.008));
+    /* v71 — 높이에 따른 분리를 더 또렷하게: 공은 조금 더 커지고(원근) 그림자는 더 넓게 퍼지며
+       더 옅어진다. 땅볼(zpx≈0)은 그림자가 공 바로 아래에 작고 진하게 남는다. */
+    var r = baseR * (1 + Math.min(0.52, zpx * 0.0105));
     var hiK = clamp(zpx / 26, 0, 1);
-    var spread = 1 + hiK * 0.62;
-    var alpha = clamp(0.46 - hiK * 0.30, 0.13, 0.48);
+    var spread = 1 + hiK * 0.72;
+    var alpha = clamp(0.47 - hiK * 0.32, 0.12, 0.48);
     return {
       z: ball.z, zpx: zpx, baseR: baseR, r: r, scale: r / baseR,
       hiK: hiK, spread: spread, alpha: alpha,
-      srx: Math.max(2.2, r * 1.16 * spread), sry: Math.max(1.1, r * 0.50 * spread),
+      srx: Math.max(2.2, r * 1.14 * spread), sry: Math.max(1.1, r * 0.46 * spread),
       ring: zpx > 10, band: zpx > 14
     };
   }
@@ -2862,16 +2881,16 @@
     if (fx === 'trigger') { pressTrigger(); pressChain = { n: 2, t: 0.8 }; }
     if (fx === 'roar') { roar(); }
     if (fx === 'offside') { offsideTrap(); }
-    if (fx === 'longshot' && ace) { bubble(ace, '🔥 대포알 준비!', '#ffb066'); }
+    if (fx === 'longshot' && ace) { bubble(ace, '🔥 중거리 각!', '#ffb066'); }
     if (fx === 'tiki' && ace) { bubble(ace, '👟 원투패스!', '#8ff0b6'); }
     if (fx === 'press' && ace) { bubble(ace, '🛡️ 압박!', '#ff9f8a'); }
     if (fx === 'atk' && ace) { bubble(ace, '🏃 하프스페이스!', '#c3a6ff'); }
     /* v39 — 신규 6종 연출 */
-    if (fx === 'false9' && ace) { bubble(ace, '🎭 가짜 9번!', '#ffb0a0'); }
+    if (fx === 'false9' && ace) { bubble(ace, '🎭 폴스 나인!', '#ffb0a0'); }
     if (fx === 'invert' && ace) { bubble(ace, '🔁 인버티드!', '#9fdfe8'); }
     if (fx === 'counter') { bubble(ace || (ball.carrier && ball.carrier.side === 'home' ? ball.carrier : null) || players[0], '⚡ 역습 준비!', '#ffc07a'); }
-    if (fx === 'target' && ace) { bubble(ace, '💪 포스트!', '#e5c07a'); }
-    if (fx === 'parkbus' && ace) { bubble(ace, '🚌 잠근다!', '#9fc4e8'); }
+    if (fx === 'target' && ace) { bubble(ace, '💪 등지고 버틴다!', '#e5c07a'); }
+    if (fx === 'parkbus' && ace) { bubble(ace, '🧱 파이브백!', '#9fc4e8'); }
     if (fx === 'jokersub' && ace) { bubble(ace, '🃏 조커 투입!', '#ffd98a'); }
 
     if (cfg.onCard) { cfg.onCard(def.key, ace ? ace.name : ''); }
@@ -2958,7 +2977,7 @@
       bubble(best, '🛡️ 압박!', '#ff9f8a');
       charge(3);
     }
-    say('⚡ 압박 트리거! 상대 빌드업을 끊어냅니다.', 'tackle');
+    say('⚡ 선제 압박! 상대 빌드업을 끊어냅니다.', 'tackle');
   }
 
   function offsideTrap() {
@@ -2983,7 +3002,7 @@
       if (p.side === 'home') { p.glow = Math.max(p.glow, 1.6); }
       else { p.stun = Math.max(p.stun, 0.3); }
     }
-    say('📣 라커룸 일갈! 전 선수가 달아오릅니다. 모멘텀 +12', 'tactic');
+    say('📣 감독의 일갈! 전 선수가 달아오릅니다. 모멘텀 +12', 'tactic');
     hudDirty = true;
   }
 
@@ -3153,6 +3172,7 @@
     v66t = blankV66();                           /* v66 — 크로스 존(사각지대) 계측 초기화 */
     v67t = blankV67();                           /* v67 — 수비라인·스페이싱·뭉침 계측 초기화 */
     v69t = blankV69();                           /* v69 — 평균 좌표·패스·삼각·퇴장 계측 초기화 */
+    v71t = blankV71();                           /* v71 — 박스·GK 계측 초기화 */
     v69Count.frame = -1;
     v60RoleBoot();
     /* v42 — 감독 스킬·숙련도·타워 룰 · 우리 팀 주장(팀 전체 패시브) 집계 */
@@ -3630,7 +3650,7 @@
     }
     if (diff > 0) {
       return { tag: '리드 지키는 중', cls: 'ahead',
-        body: '[수비]로 내리고 파이브백 잠그기·오프사이드 트랩으로 잠그세요 — 역습 한 방이 더 편합니다' };
+        body: '[수비]로 내리고 파이브백 수비·오프사이드 트랩으로 잠그세요 — 역습 한 방이 더 편합니다' };
     }
     return { tag: '팽팽한 승부', cls: 'level',
       body: '카드는 16~24초 승부처용 — 70분 이후 동점일 때 아껴 쓰면 한 방이 됩니다' };
@@ -4573,6 +4593,10 @@
         }
       }
     }
+    /* v71 — 이번 틱에 실제로 공을 압박하는 선수 표시(완급·스프린트 판정용) */
+    var ip0;
+    for (ip0 = 0; ip0 < players.length; ip0++) { players[ip0].pressNow = false; }
+    for (ip0 = 0; ip0 < pressers.length; ip0++) { if (pressers[ip0]) { pressers[ip0].pressNow = true; } }
     if (carrier) {
       assignMarks(def);
       play.supT -= dt;
@@ -4688,6 +4712,33 @@
       if (Math.abs(a.baseX - b.baseX) > 0.01) { return a.baseX - b.baseX; }
       return String(a.name) < String(b.name) ? -1 : 1;
     });
+    /* v71 — 문전 쇄도(호진님 지적): 공이 최종 3분의 1에 들어오면 최전방 한 명이
+       페널티스팟이 아니라 골 에어리어(6야드)까지 파고들어 1:1 슛 자리를 만든다. */
+    var progBox = progressOf(atkSide, ball.y);
+    v71t.dbg = { prog: Math.round(progBox * 100) / 100, n: cand.length };
+    if (progBox > 0.68 && cand.length > 1) {
+      var bestI = -1, bestV = -1e9, ci;
+      for (ci = 0; ci < cand.length; ci++) {
+        var cq = cand[ci];
+        if (!isFwdGroup(cq)) { continue; }
+        /* 결정력(fin) — 세부 스탯이 없으면 중립값. NaN 이면 비교가 전부 실패한다 */
+        var finV = 50;
+        if (cq.player) {
+          var ssV = null;
+          try { ssV = DS.subStats(cq.player); } catch (e) { ssV = null; }
+          if (ssV && typeof ssV.fin === 'number') { finV = ssV.fin; }
+          else if (cq.player.stats && typeof cq.player.stats.fin === 'number') { finV = cq.player.stats.fin; }
+        }
+        var fv = finV + ((cq.pos === 'ST' || cq.pos === 'CF') ? 8 : 0) - Math.abs(cq.baseX - 50) * 0.4;
+        if (fv > bestV) { bestV = fv; bestI = ci; }
+      }
+      if (bestI >= 0) {
+        var ghost = cand.splice(bestI, 1)[0];
+        ghost.boxSlot = { name: '문전', x: clamp(50 + (ball.x < 50 ? 4.5 : -4.5), 42, 58), y: yg - dir * 5.2 };
+        ghost.boxSlot.w = clamp((progBox - 0.68) / 0.16, 0.30, 1);
+        v71t.boxRush[atkSide] += 1;
+      }
+    }
     for (i = 0; i < cand.length && i < slots.length; i++) {
       cand[i].boxSlot = { name: slots[i].name, x: slots[i].x, y: yg - dir * slots[i].d };
     }
@@ -4990,7 +5041,7 @@
     if (p.boxSlot) {
       var carryProg2 = progressOf(p.side, ball.y);
       if (carryProg2 > 0.50) {
-        var slotW = clamp((carryProg2 - 0.50) / 0.22, 0, 1) * 0.84;
+        var slotW = clamp((carryProg2 - 0.50) / 0.22, 0, 1) * (p.boxSlot.w != null ? p.boxSlot.w : 0.84);
         tx = tx * (1 - slotW) + p.boxSlot.x * slotW;
         ty = ty * (1 - slotW) + p.boxSlot.y * slotW;
       }
@@ -5345,6 +5396,38 @@
     return map;
   }
 
+  /* v71 — 박스 수비용 CB 순번 캐시(좌→우). 프레임마다 한 번만 만든다. */
+  var cbRankCache = { frame: -1, home: null, away: null, nearH: null, nearA: null };
+  function cbNearOf(side) {
+    if (cbRankCache.frame !== simFrame) { cbRankCache = { frame: simFrame, home: null, away: null, nearH: null, nearA: null }; }
+    var key = side === 'home' ? 'nearH' : 'nearA';
+    if (cbRankCache[key]) { return cbRankCache[key]; }
+    var i, p, best = null, bd = 1e9;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.side !== side || p.off || p.pos !== 'CB') { continue; }
+      var d = Math.hypot(p.x - ball.x, p.y - ball.y);
+      if (d < bd) { bd = d; best = p; }
+    }
+    cbRankCache[key] = best;
+    return best;
+  }
+  function cbRankOf(p) {
+    if (cbRankCache.frame !== simFrame) { cbRankCache = { frame: simFrame, home: null, away: null, nearH: null, nearA: null }; }
+    var side = p.side, arr = cbRankCache[side], i, j;
+    if (!arr) {
+      arr = [];
+      for (i = 0; i < players.length; i++) {
+        var q = players[i];
+        if (q.side === side && !q.off && q.pos === 'CB') { arr.push(q); }
+      }
+      arr.sort(function (a, b) { return a.baseX - b.baseX; });
+      cbRankCache[side] = arr;
+    }
+    for (j = 0; j < arr.length; j++) { if (arr[j] === p) { return { rank: j, n: arr.length }; } }
+    return { rank: 0, n: Math.max(1, arr.length) };
+  }
+
   function defendTarget(p) {
     var z = p.zone;
     var a = anchorOf(p);
@@ -5385,6 +5468,30 @@
     /* 3줄 블록: 자기 라인에서 크게 벗어나지 않게 (DF ±5 / MF·FW ±7) */
     var band = g === 'DF' ? 5 : 7;
     ty = clamp(ty, lineY - band, lineY + band);
+    /* ═════════ v71 — 골문 앞 각도 차단 ═════════
+       호진님 지적: "박스 안으로 공격수가 들어오면 센터백들이 골문 앞 위험 각도를 질서 있게
+       몸으로 가로막으며 밀집 블록을 만든다". 구역에 서 있던 CB 두 명이 공-골문 선 위로
+       들어와 나란히 서고, 슈팅 각을 지운다. (압박하러 나간 CB는 그대로 공을 쫓는다) */
+    if (g === 'DF' && !(p.pressNow && cbNearOf(p.side) === p) && play.phase === 'play' &&
+        (!ball.carrier || ball.carrier.side !== p.side)) {
+      var gyB = ownGoalY(p.side);
+      var dB2 = Math.abs(ball.y - gyB);
+      var inBoxB = dB2 < V54.boxD + 1.5 && ball.x > 16 && ball.x < 84;
+      if (inBoxB || dB2 < V54.boxD + 8) {
+        var bvx = ball.x - 50, bvy = ball.y - gyB;
+        var bl2 = Math.hypot(bvx, bvy) || 1;
+        var ux3 = bvx / bl2, uy3 = bvy / bl2;
+        var rk = cbRankOf(p);
+        var latB = (rk.rank - (rk.n - 1) / 2) * 3.6;
+        var dOn = (p.pos === 'CB' ? 4.8 : 7.4) + Math.abs(latB) * 0.22;
+        var bx3 = 50 + ux3 * dOn - uy3 * latB;
+        var by3 = gyB + uy3 * dOn + ux3 * latB;
+        var wB = inBoxB ? (p.pos === 'CB' ? 0.74 : 0.30) : (p.pos === 'CB' ? 0.34 : 0.12);
+        tx = tx * (1 - wB) + clamp(bx3, 26, 74) * wB;
+        ty = ty * (1 - wB) + clamp(by3, 3, WORLD_H - 3) * wB;
+        v71t.boxBlock[p.side] += 1;
+      }
+    }
     p.tx = clamp(tx, z.xMin, z.xMax);
     p.ty = clamp(ty, 3, WORLD_H - 3);
     p.kind = 'def';
@@ -5407,8 +5514,16 @@
       var up = clamp((oppProg - 0.42) / 0.40, 0, 1);
       depth += V54.gkSweepRole * up * 0.62;
     }
-    var tx = clamp(50 + (ball.x - 50) * 0.55, 40, 60);
-    var ty = gy - dir * depth;
+    /* v71 — 각도 줄이기(호진님 지적: "골키퍼가 가만히 서 있지 않고 골문 앞을 좁히며 전진").
+       공이 박스에 가까울수록 골라인을 떠나 공-골문 사이에 선다. 슛 순간에는 나가지 않는다(로빙 위험).
+       ※ v70까지 `gy - dir * depth` 였는데 부호가 반대라 목표가 골라인 밖(126)으로 잡혔고,
+         존 상한(113.6)에 잘려 GK가 늘 같은 자리(골라인 6.4)에 서 있었다. */
+    var dBallGk = Math.hypot(ball.x - 50, ball.y - gy);
+    var nearK = clamp((V54.boxD + 12 - dBallGk) / 22, 0, 1);
+    if (ball.kind === 'shot') { nearK *= 0.25; }
+    depth += nearK * 6.4;
+    var tx = clamp(50 + (ball.x - 50) * (0.55 + nearK * 0.16), 38, 62);
+    var ty = gy + dir * depth;
     /* v49 ② — 스위퍼 키퍼: 1:1 뒷공간 찬스에서는 존을 벗어나 박스 경계까지 나와 각도를 좁힌다 */
     if (p.sweepT > 0) {
       /* 공과 골문 사이로 나온다 — 최대 페널티박스 경계(19)까지, 공에는 2단위까지 붙는다 */
@@ -5423,6 +5538,10 @@
     p.tx = clamp(tx, z.xMin, z.xMax);
     p.ty = clamp(ty, z.yMin, z.yMax);
     p.kind = 'gk';
+    /* v71 계측 — 골라인에서 얼마나 나와 각도를 줄였는가 */
+    var dOut = Math.abs(p.ty - gy);
+    if (dOut >= 8) { v71t.gkOut[p.side] += 1; }
+    if (dOut > v71t.gkOutMax[p.side]) { v71t.gkOutMax[p.side] = Math.round(dOut * 10) / 10; }
   }
 
   /* ─────────────────────────  이동  ───────────────────────── */
@@ -5456,14 +5575,46 @@
     /* v29 ② — 세트피스 대형으로 빨리 자리를 잡는다(대형이 화면에 읽히게)
        v49b — 코너는 킥 순간에 박스가 꽉 차야 하므로 4배속(하프라인에서 뛰어도 2.9초 안에 도착) */
     if (play.phase === 'setpiece' && p.setPos) { spd *= 4.0; }
+    /* v71 — 완급: 자기 자리를 지키는 선수는 조깅, 공을 쫓거나 침투하는 선수는 스프린트.
+       같은 속도로 22명이 움직이면 '바둑알이 미끄러지는' 느낌이 나서, 대형 유지와 달리기의
+       차이를 몸에 붙인다. */
+    var dToBall = Math.hypot(ball.x - p.x, ball.y - p.y);
+    var activeNow = (ball.carrier === p) || (p.meetT > 0) || (p.runT > 0) || (p.throughRun != null) ||
+      p.pressNow || dToBall < 16 || p.sweepT > 0;
+    spd *= activeNow ? 1.08 : 0.90;
+    p.sprint = spd >= 13.4;
     var dx = p.tx - p.x, dy = p.ty - p.y;
     var d = Math.hypot(dx, dy);
-    if (d > 0.35) {
-      var step = Math.min(d, spd * dt);
-      p.vx = (dx / d) * spd;
-      p.vy = (dy / d) * spd;
-      p.x += (dx / d) * step;
-      p.y += (dy / d) * step;
+    /* v71 — 관성 있는 이동: 원하는 속도로 한 프레임에 갈아타지 않고, 속도 벡터가
+       짧은 시간에 걸쳐 돈다. 방향이 반대면 더 느리게 돌아 몸이 먼저 돌아서는 느낌. */
+    if (p.svx == null) { p.svx = 0; p.svy = 0; }
+    var wantVX = 0, wantVY = 0;
+    if (d > 0.02) {
+      var arrive = 1.1 + spd * 0.15;
+      var ak = d < arrive ? clamp(d / arrive, 0.16, 1) : 1;
+      wantVX = (dx / d) * spd * ak;
+      wantVY = (dy / d) * spd * ak;
+    }
+    var accel = 8.2;
+    var sp0 = Math.hypot(p.svx, p.svy), sw0 = Math.hypot(wantVX, wantVY);
+    if (sp0 > 0.6 && sw0 > 0.6) {
+      var dotV = (p.svx * wantVX + p.svy * wantVY) / (sp0 * sw0);
+      var turnK = 1 - clamp(dotV, -1, 1);
+      accel *= (1 - turnK * 0.45);
+    }
+    if (play.phase === 'setpiece') { accel = 14; }
+    var lerpV = 1 - Math.exp(-accel * dt);
+    p.svx += (wantVX - p.svx) * lerpV;
+    p.svy += (wantVY - p.svy) * lerpV;
+    var vm = Math.hypot(p.svx, p.svy);
+    /* 데드존 — 목표에 거의 닿았고 속도도 죽었으면 미세 떨림 없이 선다 */
+    if (d < 0.30 && vm < 0.55) { p.svx = 0; p.svy = 0; vm = 0; }
+    if (vm > 0.45) {
+      var step = Math.min(d, vm * dt);
+      if (step > 0.0001) { p.x += (p.svx / vm) * step; p.y += (p.svy / vm) * step; }
+      p.vx = p.svx;
+      p.vy = p.svy;
+      spd = vm;
       p.phase += dt * (6.4 + spd * 0.26) * Math.min(1.35, d / 3 + 0.55);
       p.frame = Math.floor(p.phase) % 4;
       if (Math.abs(dx) > 0.4) { p.facing = dx > 0 ? 1 : -1; }
@@ -5487,9 +5638,9 @@
         }
       }
       p.dustT = (p.dustT || 0) + dt;
-      if (spd > 11.4 && p.dustT > 0.12) { p.dustT = 0; fxDust(p, 1, 0.75); }
+      if (spd > 12.0 && p.dustT > (p.sprint ? 0.09 : 0.14)) { p.dustT = 0; fxDust(p, p.sprint ? 2 : 1, p.sprint ? 0.95 : 0.7); }
     } else {
-      p.vx = 0; p.vy = 0; p.moving = false; p.frame = 0; p.speed = 0;
+      p.vx = 0; p.vy = 0; p.moving = false; p.frame = 0; p.speed = 0; p.svx = 0; p.svy = 0;
     }
     p.x = clamp(p.x, 2, WORLD_W - 2);
     p.y = clamp(p.y, 2, WORLD_H - 2);
@@ -5621,8 +5772,21 @@
   }
 
   /* ─────────────────────────  볼 · 패스 · 슛  ───────────────────────── */
+  /* v71 — 같은 문구가 같은 팀에서 잇달아 뜨면 글자만 요란하고 뜻은 하나다.
+     (스샷의 '↔ 사이드 전환!' + '↔ 전환 패스!' 동시 노출) 문구·주제 단위로 잠깐 잠근다. */
+  var bubbleGate = {};
+  function bubbleGateOK(side, key, sec) {
+    var k = (side || 'x') + '|' + key;
+    var now = simTime;
+    if (now - (bubbleGate[k] == null ? -99 : bubbleGate[k]) < (sec || 2.4)) { return false; }
+    bubbleGate[k] = now;
+    return true;
+  }
+
   function bubble(p, text, color, t) {
-    if (!p) { return; }
+    if (!p || !text) { return; }
+    /* 같은 팀 같은 문구는 1.6초에 한 번만 (중복 말풍선 방지) */
+    if (!bubbleGateOK(p.side, 'txt:' + text, 1.6)) { return; }
     p.bubble = { text: text, color: color || '#d8ff8a', t: t || 1.5, t0: t || 1.5 };
     p.skillT = Math.max(p.skillT || 0, t || 1.2);
   }
@@ -5645,6 +5809,8 @@
       awardOffside(p);
       return;
     }
+    /* v71 — 받기 전 공의 진행 방향을 재 둔다(첫 터치가 그 방향으로 반 박자 흐른다) */
+    var inVX = ball.vx || 0, inVY = ball.vy || 0;
     ball.offside = null;
     ball.lastTouch = p.side;
     ball.contest = null;
@@ -5711,6 +5877,10 @@
     if (p.oneT && simTime < p.oneT) { p.trapT0 *= 0.2; p.trapT = p.trapT0; }
     ball.trapX0 = ball.x;
     ball.trapY0 = ball.y;
+    /* v71 — 첫 터치 흐름: 들어온 속도의 10%를 0.42초 동안 발 앞 목표에 더한다 */
+    ball.touchVX = inVX * 0.30;
+    ball.touchVY = inVY * 0.30;
+    ball.touchT = (Math.hypot(inVX, inVY) > 1.5) ? 0.42 : 0;
     if (trapD > v50t.trapMaxD) { v50t.trapMaxD = trapD; }
     v50t.trap += 1;
     /* v19 ① — 전환 창의 티키타카는 템포를 한 박자 늦춰 삼각 패스 각을 만든다 */
@@ -6458,7 +6628,7 @@
       tx = clamp(q.x + q.vx * 0.42 + range(-err * 0.7, err * 0.7), 3.5, 96.5);
       ty = clamp(q.y + q.vy * 0.42 + range(-err, err), 4, 116);
       q.throughRun = { x: tx, y: ty, t: 1.5 };
-      bubble(p, '↔ 사이드 전환!', '#9fd8ff', 1.5);
+      if (bubbleGateOK(p.side, 'switch', 3.2)) { bubble(p, '↔ 사이드 전환!', '#9fd8ff', 1.5); }
       v29t.switchTries += 1;
       v29t.lastSwitch = { min: minute(), from: p.name, to: q.name, side: p.side, done: false, ok: false };
       if (v29t.switches.length < 24) { v29t.switches.push(v29t.lastSwitch); }
@@ -6467,7 +6637,7 @@
     } else if (type === 'switch') {
       tx = clamp(q.x + q.vx * 0.4 + range(-err, err), 4, 96);
       ty = clamp(q.y + q.vy * 0.4 + range(-err, err), 4, 116);
-      bubble(p, '↔ 전환 패스!', '#9fd8ff', 1.2);
+      if (bubbleGateOK(p.side, 'switch', 3.2)) { bubble(p, '↔ 반대편으로!', '#9fd8ff', 1.2); }
     } else {
       tx = clamp(q.x + q.vx * 0.22 + range(-err, err) * 0.5, 3, 97);
       ty = clamp(q.y + q.vy * 0.22 + range(-err, err) * 0.5, 3, 117);
@@ -6713,7 +6883,7 @@
       var hugX = p.x < 50 ? 6.5 : 93.5;
       p.dribbleX = clamp(p.x + (hugX - p.x) * 0.5, 4, 96);
       p.dribbleY = clamp(p.y + dir * range(8, 13), 4, WORLD_H - 4);
-      bubbleUnique(p, '↗ 측면 떨어!', '#ffe28a', 0.9);
+      bubbleUnique(p, '↗ 측면 전개!', '#ffe28a', 0.9);
     }
     if (chance(0.5)) { bubble(p, '💨 돌파!', '#ffe28a', 1.0); }
     p.kind = 'dribble';
@@ -7054,7 +7224,7 @@
       var aR = Math.abs(p.y - attackGoalY(p.side));
       if (aR > 14 && aR < 30 && !crossZoneOf(p, aR) && chance(V65.arcShotK)) {
         v65t.route[p.side].arc += 1;
-        bubbleUnique(p, '💥 아크 정면 중거리!', '#ffe28a', 1.0);
+        bubbleUnique(p, '💥 아크 중거리!', '#ffe28a', 1.0);
         shoot(p, aR);
         return;
       }
@@ -7066,7 +7236,7 @@
       if (aDist > 6 && aDist < 32 && !crossZoneOf(p, aDist) && chance(p.arcShotT && simTime < p.arcShotT ? 0.88 : V65.arcShotK)) {
         v65t.route[p.side].arc += 1;
         v65t.lastArc[p.side] = simTime;
-        bubbleUnique(p, '💥 아크 정면 중거리!', '#ffe28a', 1.0);
+        bubbleUnique(p, '💥 아크 중거리!', '#ffe28a', 1.0);
         shoot(p, aDist);
         return;
       }
@@ -7194,7 +7364,7 @@
         if (kickPass(p, czMate, 'cross')) {
           v66t.cross[p.side] += 1;
           v35t.cross[p.side] += 1;
-          bubbleUnique(p, '🎯 사각지대 크로스!', '#ffd98a', 1.2);
+          bubbleUnique(p, '🎯 골문 앞 크로스!', '#ffd98a', 1.2);
           actionTimer = 0.16;
           return;
         }
@@ -7305,7 +7475,7 @@
         arcT.runTo = { x: arcT.x, y: attackGoalY(arcT.side) - goalDir(arcT.side) * (V54.boxD + 2) };
         arcT.runT = 1.3;
         v65t.lastArc[p.side] = simTime;
-        bubbleUnique(p, '↩ 아크로 컷백', '#ffd98a', 1.1);
+        bubbleUnique(p, '↩ 컷백 패스', '#ffd98a', 1.1);
         actionTimer = 0.12;
         return;
       }
@@ -7317,7 +7487,7 @@
       v65t.route[p.side].arc += 1;
       v65t.lastArc[p.side] = simTime;
       v65t.try[p.side].arc = (v65t.try[p.side].arc || 0) + 1;
-      bubbleUnique(p, '💥 아크 정면 중거리!', '#ffe28a', 1.0);
+      bubbleUnique(p, '💥 아크 중거리!', '#ffe28a', 1.0);
       shoot(p, dist);
       return;
     }
@@ -7476,7 +7646,7 @@
           arcT2.runTo = { x: arcT2.x, y: attackGoalY(arcT2.side) - goalDir(arcT2.side) * (V54.boxD + 2) };
           arcT2.runT = 1.3;
           v65t.lastArc[p.side] = simTime;
-          bubbleUnique(p, '↩ 아크로 컷백', '#ffd98a', 1.1);
+          bubbleUnique(p, '↩ 컷백 패스', '#ffd98a', 1.1);
           actionTimer = 0.12;
           return;
         }
@@ -7753,12 +7923,12 @@
       fin && fin.color ? fin.color : (longshot ? '#ffb066' : '#ffe28a'), fin ? 1.5 : 1.3);
     if (p.side === 'home' && buffOf('longshot') > 0 && dist > 19) {
       v45t.longShot += 1;
-      tacCall('🔥 대포알!', '#ffb066');
+      tacCall('🔥 중거리 슛!', '#ffb066');
     } else if (p.side === 'home' && buffOf('atk') > 0 && dist < 18) {
       v45t.apexShot += 1;
       tacCall('🎯 하프스페이스 슛!', '#c3a6ff');
     }
-    say(fin && fin.say ? fin.say : (U.josa(short(p.name), '이/가') + ' ' + (longshot ? '중거리에서 대포알을 때립니다!' : '과감하게 슛!') + ' ' +
+    say(fin && fin.say ? fin.say : (U.josa(short(p.name), '이/가') + ' ' + (longshot ? '중거리에서 강하게 때립니다!' : '과감하게 슛!') + ' ' +
       pick(['발끝에서 불꽃이 튑니다!', '골문을 향해 낮게 깔아 찹니다!', '수비수 머리 위로 감아 찹니다!', '있는 힘껏 때렸습니다!'])), 'shot');
     var gk = goalkeeper(p.side === 'home' ? 'away' : 'home');
     if (gk) { gk.diveT = 0.55; gk.diveDir = (tx - gk.x) >= 0 ? 1 : -1; }
@@ -7879,7 +8049,7 @@
     play.looseT = 0.55;
     v19t.secondBall += 1;
     kickCam(0.9, 0.14);
-    if (s && s.by) { bubble(s.by, '🔁 세컨볼!', '#9fd8ff', 1.3); }
+    if (s && s.by) { bubble(s.by, '⚡ 세컨볼!', '#9fd8ff', 1.3); }
     say('🔁 막힌 공이 박스 안에 살아 있습니다 — 세컨볼! 후속 슛 기회입니다!', 'shot');
   }
 
@@ -8454,7 +8624,7 @@
       var dist = Math.abs(p.y - attackGoalY(atk));
       if (dist < 20 && chance(V49.rebShot)) {
         v49t.rebShot[atk] += 1;
-        bubbleUnique(p, '⚡ 세컨드볼 쇄도!', '#ffe28a', 1.5);
+        bubbleUnique(p, '⚡ 세컨볼!', '#ffe28a', 1.5);
         tacCall('⚡ 세컨드볼 슛!', '#ffe28a');
         say('⚡ 세컨드볼 쇄도! ' + U.josa(dn, '이/가') + ' 흐른 공을 원터치로 때립니다!', 'shot');
         fxSparks(p.x, p.y, 10, '#ffe28a', 9);
@@ -8466,7 +8636,7 @@
           say: U.josa(dn, '이/가') + ' 흐른 공을 그대로 원터치 슈팅! 골문이 열려 있습니다!'
         });
       } else {
-        bubbleUnique(p, '⚡ 세컨볼 확보!', '#c8f169', 1.3);
+        bubbleUnique(p, '⚡ 세컨볼!', '#c8f169', 1.3);
         say('⚡ ' + U.josa(dn, '이/가') + ' 세컨드볼을 잡아냅니다 — 두 번째 공격이 이어집니다!', 'normal');
       }
     } else {
@@ -8475,7 +8645,7 @@
       ball.x = p.x; ball.y = p.y;
       kickBall(p, clamp(50 + range(-26, 26), 8, 92), clamp(p.y + dirD * range(30, 46), 6, WORLD_H - 6), 58, 'pass', null, 1);
       ball.passFlag = false;
-      bubbleUnique(p, '🧱 걷어냅니다!', '#bfe8ff', 1.2);
+      bubbleUnique(p, '🧱 걷어낸다!', '#bfe8ff', 1.2);
       say('🧱 ' + U.josa(dn, '이/가') + ' 세컨드볼을 걷어냅니다!', 'tackle');
       play.counterSide = p.side;
       play.counterT = 3.0;
@@ -10331,9 +10501,22 @@
       }
       if (rq) { redCard(rq, 'QA 퇴장 테스트'); }
     }
+    /* v71 — 수비 박스 인원 계측(프레임 누적): 공이 박스에 들어올 때 CB들이 실제로 박스 안에 있는가 */
+    (function () {
+      var bh = 0, ba = 0, qi, qq;
+      for (qi = 0; qi < players.length; qi++) {
+        qq = players[qi];
+        if (qq.off || isGK(qq)) { continue; }
+        if (qq.side === 'home' && Math.abs(qq.y - ownGoalY('home')) < V54.boxD) { bh += 1; }
+        else if (qq.side === 'away' && Math.abs(qq.y - ownGoalY('away')) < V54.boxD) { ba += 1; }
+      }
+      if (bh >= 2) { v71t.boxFrames.home += 1; }
+      if (ba >= 2) { v71t.boxFrames.away += 1; }
+    })();
     updateBall(dt);
     /* v50 — 공 회전(스핀) 누적 + 프레임당 이동 계측(텔레포트 검사) */
     advanceBallSpin(dt);
+    v71Record(dt);
     v50Watch(ball.px, ball.py);
     tickLanes();
     /* v49 — 세컨드볼 쇄도 · 스위퍼 키퍼 경합 · 시간 끌기 판단 */
@@ -10455,16 +10638,28 @@
       var gd = goalDir(c.side), mv, dirX = 0, dirY = gd, ahead, bob, sway, txb, tyb, rate;
       mv = Math.hypot(c.vx || 0, c.vy || 0);
       if (c.moving && mv > 1.2) { dirX = c.vx / mv; dirY = c.vy / mv; }
-      ahead = c.moving ? (1.5 + Math.min(0.6, (c.gaitV || 0) * 0.035)) : 1.05;
+      /* v71 — 발 앞 오프셋을 키웠다(1.5 → 2.35). 2.6배 중계뷰에서 토큰이 화면 18.8px인데
+         공이 1.5 유닛이면 화면 6~7px = 토큰 안쪽이라 '몸에 파묻혀' 보였다.
+         달릴수록 더 앞(최대 +0.95)으로 나가 톡톡 치며 몰고 가는 모습이 된다. */
+      ahead = c.moving ? (5.0 + Math.min(1.35, (c.gaitV || 0) * 0.085)) : 3.6;
       txb = c.x + dirX * ahead + (50 - c.x) * 0.008;
       tyb = c.y + dirY * ahead;
       if (c.moving) {
-        /* 발을 디딜 때마다 살짝 뜨고 잦아드는 잔디 튕김 */
-        bob = Math.abs(Math.sin(c.gait || 0)) * 0.26;
-        sway = Math.sin(c.gait || 0) * 0.22;
+        /* v71 — 발을 디딜 때마다 살짝 뜨고(세로) 좌우로 터치(가로) — 공이 발등에 맞아 굴러가는 리듬 */
+        bob = Math.abs(Math.sin(c.gait || 0)) * 0.30;
+        sway = Math.sin(c.gait || 0) * 0.16;
         txb += -dirY * sway; tyb += dirX * sway;
       } else {
         bob = 0.04 + Math.sin(simTime * 2.2) * 0.02;
+        /* 서 있을 때는 공이 발 옆(오른발 쪽)에 놓인다 */
+        txb += -dirY * 1.5; tyb += dirX * 1.5;
+      }
+      /* v71 — 첫 터치: 받은 공이 곧바로 멈추지 않고 진행 방향으로 반 박자 흘러간다 */
+      if (ball.touchT > 0) {
+        ball.touchT = Math.max(0, ball.touchT - dt);
+        var tk = clamp(ball.touchT / 0.42, 0, 1);
+        txb += (ball.touchVX || 0) * 0.055 * tk;
+        tyb += (ball.touchVY || 0) * 0.055 * tk;
       }
       rate = 1 - Math.exp(-18 * dt);
       /* v50 ③ — 방향을 틀 때 공이 몸 뒤에서 직선으로 뚫고 오지 않게, 뒤에 있으면
@@ -10482,23 +10677,41 @@
       if (c.trapT > 0) {
         c.trapT = Math.max(0, c.trapT - dt);
         var tu = 1 - c.trapT / (c.trapT0 || 0.16);
-        var te = 1 - (1 - tu) * (1 - tu);
+        var te = tu * tu * (3 - 2 * tu);            /* v71 — smoothstep: 시작·끝이 둘 다 부드럽다 */
         var ntx = ball.trapX0 + (txb - ball.trapX0) * te;
         var nty = ball.trapY0 + (tyb - ball.trapY0) * te;
         /* 감속 합류도 한 프레임 이동 상한은 같다(달리는 선수를 따라가다 튀지 않게) */
         var tdx = ntx - ball.x, tdy = nty - ball.y, tl = Math.hypot(tdx, tdy);
-        if (tl > 1.55) { ntx = ball.x + tdx * 1.55 / tl; nty = ball.y + tdy * 1.55 / tl; }
+        if (tl > 1.05) { ntx = ball.x + tdx * 1.05 / tl; nty = ball.y + tdy * 1.05 / tl; }
+        ball.vx = (ntx - ball.x) / Math.max(0.001, dt);
+        ball.vy = (nty - ball.y) / Math.max(0.001, dt);
         ball.x = ntx; ball.y = nty;
       } else {
-        var sx = (txb - ball.x) * rate, sy = (tyb - ball.y) * rate;
-        /* v50 — 한 프레임 이동 상한(1.55): 공이 몸을 뚫고 튀어가지 않게. 스냅 없음. */
-        var sl = Math.hypot(sx, sy);
-        if (sl > 1.55) { sx *= 1.55 / sl; sy *= 1.55 / sl; }
-        ball.x += sx; ball.y += sy;
-        /* v50 — 비정상 이탈(6.5 초과)만 완만하게 되돌린다(예전 3.2 초과 시 한 프레임 스냅 제거) */
-        if (Math.hypot(ball.x - c.x, ball.y - c.y) > 6.5) {
-          ball.x += (txb - ball.x) * 0.22;
-          ball.y += (tyb - ball.y) * 0.22;
+        /* ── v71 — 터치 & 롤 ──
+           v70은 매 프레임 '발 앞 목표'로 위치를 지수 보간(rate 18/s)했다. 목표가 걸음마다
+           흔들리니 공이 발밑에서 스프링처럼 덜덜 떨렸다. 이제 공은 자기 속도로 굴러가고,
+           목표는 속도장(선수 속도 + 위치 오차)으로만 당긴다. 속도 자체를 한 번 더 부드럽게
+           만들어(10/s) 톡 차고 → 굴러가고 → 따라가서 또 톡 치는 리듬만 남는다. */
+        var pvx = c.vx || 0, pvy = c.vy || 0;
+        var exD = txb - ball.x, eyD = tyb - ball.y;
+        var wantVX = pvx * 0.98 + exD * 5.6;
+        var wantVY = pvy * 0.98 + eyD * 5.6;
+        var kv = 1 - Math.exp(-10 * dt);
+        ball.vx += (wantVX - ball.vx) * kv;
+        ball.vy += (wantVY - ball.vy) * kv;
+        /* 톡 치는 순간에도 선수보다 훨씬 빨리 튀어나가지 않는다 */
+        var bsp = Math.hypot(ball.vx, ball.vy);
+        var capS = Math.hypot(pvx, pvy) * 1.25 + 2.0;
+        if (bsp > capS && bsp > 0.001) { ball.vx *= capS / bsp; ball.vy *= capS / bsp; }
+        var mvx = ball.vx * dt, mvy = ball.vy * dt;
+        var mvl = Math.hypot(mvx, mvy);
+        if (mvl > 1.05) { mvx *= 1.05 / mvl; mvy *= 1.05 / mvl; }
+        ball.x += mvx;
+        ball.y += mvy;
+        /* 크게 벗어난 경우(태클·충돌 직후)만 완만하게 복귀 — 순간이동 없음 */
+        if (Math.hypot(ball.x - c.x, ball.y - c.y) > 9.5) {
+          ball.x += (txb - ball.x) * 0.30;
+          ball.y += (tyb - ball.y) * 0.30;
         }
       }
       /* v50 — 드리블 중 공의 실제 이동 속도(스핀·연출용) */
@@ -11893,14 +12106,17 @@
     /* 바닥 그림자 — 공중에 뜨면 draw()가 고도 비례 그림자를 따로 그린다(중복 방지) */
     if (!airborne || groundY == null) {
       ctx.save();
-      ctx.globalAlpha = 0.40;
-      ctx.fillStyle = '#0c2a17';
+      var gg = ctx.createRadialGradient(x, gy, 0, x, gy, Math.max(1.6, r * 1.02));
+      gg.addColorStop(0, 'rgba(8,26,17,0.52)');
+      gg.addColorStop(0.62, 'rgba(8,26,17,0.34)');
+      gg.addColorStop(1, 'rgba(8,26,17,0)');
+      ctx.fillStyle = gg;
       ctx.beginPath();
-      ctx.ellipse(x, gy + r * 0.02, r * 1.02, r * 0.44, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, gy + r * 0.02, r * 0.98, r * 0.40, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
-    var R = Math.max(3.8 * uiK(), r);   /* v70 — 최소 반지름도 화면 배율에 맞춘다(중계뷰 2.33) */
+    var R = Math.max(3.4 * uiK(), r);   /* v70 — 최소 반지름도 화면 배율에 맞춘다(중계뷰 2.1) */
     /* v50 ② — 구르는 방향·속도·커브에 따라 실제로 도는 무늬 (좌표 유도 → 회전각 누적) */
     var spin = (ball.rot || 0);
     /* 슛 순간만 따뜻한 잔광 (부드러운 원) */
@@ -11922,17 +12138,17 @@
     ctx.beginPath(); ctx.arc(x, y, R, 0, TAU);
     ctx.fillStyle = bg; ctx.fill();
     /* ② 얇은 외곽선 — 밝은 잔디·그림자 위에서도 윤곽이 선다 */
-    ctx.lineWidth = Math.max(0.85, R * 0.17);
-    ctx.strokeStyle = 'rgba(15,36,25,0.92)';
+    ctx.lineWidth = Math.max(0.55, R * 0.12);
+    ctx.strokeStyle = 'rgba(15,36,25,0.88)';
     ctx.stroke();
     /* ③ 무늬 — 공 안쪽만 보이게 클립해 그린다 */
     ctx.save();
     ctx.beginPath(); ctx.arc(x, y, R * 0.90, 0, TAU); ctx.clip();
     /* 가운데 오각형 (작은 공에서는 이것만) */
     ctx.fillStyle = 'rgba(19,42,30,0.90)';
-    var cr = R * (R >= 6 ? 0.34 : 0.42);
+    var cr = R * (R >= 6 ? 0.32 : 0.38);
     ballPenta(x, y, cr, spin);
-    if (R >= 5.4) {
+    if (R >= 6.2) {
       /* 이음새 5줄 → 가장자리 오각형 조각 */
       ctx.strokeStyle = 'rgba(22,46,33,0.66)';
       ctx.lineWidth = Math.max(0.7, R * 0.09);
@@ -11958,16 +12174,16 @@
     ctx.restore();
     /* ⑤ 공 위치 표식 — 일러스트에 그려진 공과 헷갈리지 않게 살짝 떠 있는 삼각 표식 */
     if (!hot) {
-      var my = y - r * 2.0 - 2 - Math.sin(simTime * 4.2) * 1.2;
+      var my = y - r * 1.95 - 2 - Math.sin(simTime * 4.2) * 1.1;
       ctx.beginPath();
-      ctx.moveTo(x - r * 0.58, my - r * 0.62);
-      ctx.lineTo(x + r * 0.58, my - r * 0.62);
+      ctx.moveTo(x - r * 0.44, my - r * 0.50);
+      ctx.lineTo(x + r * 0.44, my - r * 0.50);
       ctx.lineTo(x, my);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(255,255,255,0.94)';
+      ctx.fillStyle = 'rgba(255,255,255,0.82)';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(8,18,13,0.9)';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(8,18,13,0.65)';
+      ctx.lineWidth = 0.8;
       ctx.stroke();
     }
   }
@@ -12074,48 +12290,58 @@
     ctx.restore();
   }
 
-  function drawPassLine() {    var pl = play.passLine;
+  /* v71 — 패스 예고선을 다듬었다. v70까지는 2.6배 줌 위에서 선폭 2.2 · 점선 7/5 · 화살촉 6px 가
+     그대로 확대돼(화면 6~16px) 잔디 위에 굵은 막대처럼 얹혔다. 이제 선은 얇게, 점선은 짧고 촘촘하게,
+     끝은 작은 화살촉 + 도착 지점 점 하나로 끝나 '공이 어디로 갈지'만 읽힌다. */
+  function drawPassLine() {
+    var pl = play.passLine;
     if (!pl || pl.t <= 0) { return; }
     var a = clamp(pl.t / pl.t0, 0, 1);
     var p1 = scr(pl.x1, pl.y1), p2 = scr(pl.x2, pl.y2);
     var x1 = p1.x, y1 = p1.y, x2 = p2.x, y2 = p2.y;
-    var mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
-    var nx = -(y2 - y1), ny = (x2 - x1);
-    var len = Math.hypot(nx, ny) || 1;
-    /* v10 — 짧은 패스는 거의 직선, 긴 패스만 잔잔한 커브 */
-    var bend = Math.min(14, len * 0.085) * clamp((len - 40) / 120, 0, 1);
-    mx += nx / len * bend; my += ny / len * bend;
+    var len = Math.hypot(x2 - x1, y2 - y1);
+    if (len < 9) { return; }
+    var ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+    var s0 = Math.min(len * 0.22, 9 * uiK());
+    var s1 = Math.max(s0 + 4, len - 4 * uiK());
+    var ax = x1 + ux * s0, ay = y1 + uy * s0;
+    var bx = x1 + ux * s1, by = y1 + uy * s1;
+    var bend = Math.min(7, len * 0.045) * clamp((len - 60) / 140, 0, 1);
+    var mx = (ax + bx) / 2 - uy * bend, my = (ay + by) / 2 + ux * bend;
     ctx.save();
-    ctx.globalAlpha = 0.45 + a * 0.55;
-    var lg = ctx.createLinearGradient(x1, y1, x2, y2);
-    lg.addColorStop(0, 'rgba(255,255,255,0.15)');
-    lg.addColorStop(0.35, pl.color);
-    lg.addColorStop(1, pl.color);
+    ctx.globalAlpha = 0.32 + a * 0.42;
+    var lg = ctx.createLinearGradient(ax, ay, bx, by);
+    lg.addColorStop(0, 'rgba(255,255,255,0.05)');
+    lg.addColorStop(0.30, hexA(pl.color, 0.85));
+    lg.addColorStop(1, hexA(pl.color, 0.55));
     ctx.strokeStyle = lg;
-    ctx.lineWidth = 2.2;
-    ctx.shadowColor = pl.color;
-    ctx.shadowBlur = 4;
-    ctx.setLineDash([7, 5]);
+    ctx.lineWidth = 1.15;
+    ctx.lineCap = 'round';
+    ctx.setLineDash([((2.6 + len * 0.008) * uiK()).toFixed(1), (3.4 * uiK()).toFixed(1)]);
+    ctx.lineDashOffset = -(simTime * 34) % 100;
     ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.quadraticCurveTo(mx, my, x2, y2);
+    ctx.moveTo(ax, ay);
+    ctx.quadraticCurveTo(mx, my, bx, by);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.shadowBlur = 0;
-    /* 받는 선수 자리 표시 */
-    ctx.globalAlpha = 0.5 + a * 0.5;
-    ctx.beginPath();
-    ctx.arc(x2, y2, 3.4, 0, Math.PI * 2);
+    ctx.globalAlpha = 0.40 + a * 0.45;
     ctx.strokeStyle = pl.color;
-    ctx.lineWidth = 1.3;
-    ctx.stroke();
-    /* 화살촉 */
+    ctx.lineWidth = 1.0;
     ctx.beginPath();
-    var ang = Math.atan2(y2 - my, x2 - mx);
-    ctx.moveTo(x2, y2);
-    ctx.lineTo(x2 - 6 * Math.cos(ang - 0.42), y2 - 6 * Math.sin(ang - 0.42));
-    ctx.moveTo(x2, y2);
-    ctx.lineTo(x2 - 6 * Math.cos(ang + 0.42), y2 - 6 * Math.sin(ang + 0.42));
+    ctx.arc(x2, y2, 3.0 * uiK(), 0, TAU);
+    ctx.stroke();
+    ctx.fillStyle = hexA(pl.color, 0.9);
+    ctx.beginPath();
+    ctx.arc(x2, y2, 0.9 * uiK(), 0, TAU);
+    ctx.fill();
+    var ang = Math.atan2(by - my, bx - mx);
+    var hl = 4.2 * uiK();
+    ctx.globalAlpha = 0.45 + a * 0.45;
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(bx - hl * Math.cos(ang - 0.40), by - hl * Math.sin(ang - 0.40));
+    ctx.moveTo(bx, by);
+    ctx.lineTo(bx - hl * Math.cos(ang + 0.40), by - hl * Math.sin(ang + 0.40));
     ctx.stroke();
     ctx.restore();
   }
@@ -12187,7 +12413,41 @@
     }
   }
 
-  function drawBubble(p, px, py, sprH, extraUp) {
+  /* ═════════════ v71 — 말풍선 기하 계산 (그리기·검증 공용) ═════════════
+     v70까지는 둥근 모서리 반지름을 7px 고정으로 줬는데, 말풍선 높이는 5.7px였다.
+     반지름이 높이의 절반(2.85)보다 크면 사각형 모서리 곡선이 안쪽으로 파고들어
+     글자 양끝을 덮는다 — 스샷의 '↔ 사이드 전환!' · '↔ 전환 패스!' 가 양옆 [ ] 처럼
+     잘려 보인 원인이다. v71은 ① 폰트를 먼저 정하고 그 폰트로 폭을 재며
+     ② 좌우 패딩을 글자 크기에 비례해 넉넉히 주고 ③ 반지름을 높이의 절반 이하로 묶고
+     ④ 화면보다 길면 폰트를 줄여 한 줄에 담는다. */
+  var bubbleLog = [];                 /* QA — 최근 말풍선 기하 (잘림 판정 근거) */
+  function bubbleFit(txt, uk) {
+    var fs = clamp(SPR_H * 0.30 * txtScale(), 3.4 * uk, 8.8 * uk);
+    var bh = Math.round(clamp(fs * 1.78, 6.6 * uk, 14 * uk));
+    var padX = Math.max(8.2 * uk, fs * 1.02);
+    var maxW = W - 8;
+    var guard = 0;
+    var tw = 0, bw = 0;
+    for (guard = 0; guard < 5; guard++) {
+      ctx.font = '900 ' + fs.toFixed(2) + 'px system-ui, -apple-system, sans-serif';
+      tw = ctx.measureText(txt).width;
+      bw = Math.max(bh * 1.85, tw + padX * 2);
+      if (bw <= maxW || fs <= 2.4 * uk) { break; }
+      fs *= clamp((maxW - padX * 2) / Math.max(1, tw), 0.55, 0.96);
+    }
+    var rad = Math.min(bh / 2, 3.0 * uk);
+    /* 글자가 테두리에 닿는지 — 좌우 여백이 반지름보다 작으면 잘려 보인다 */
+    var slack = (bw - tw) / 2 - rad;
+    var m = { fs: fs, tw: tw, bh: bh, bw: bw, padX: padX, rad: rad, slack: slack, fits: bw <= maxW };
+    if (bubbleLog.length < 60) {
+      bubbleLog.push({ text: txt, fs: Math.round(fs * 100) / 100, tw: Math.round(tw * 10) / 10,
+        bw: Math.round(bw * 10) / 10, padX: Math.round(padX * 10) / 10,
+        rad: Math.round(rad * 10) / 10, slack: Math.round(slack * 10) / 10, fits: m.fits });
+    }
+    return m;
+  }
+
+  function drawBubble(p, px, py, sprH, extraUp, met) {
     var b = p.bubble;
     if (!b) { return; }
     var a = clamp(b.t / 0.35, 0, 1);
@@ -12195,41 +12455,43 @@
     ctx.save();
     ctx.globalAlpha = a;
     var uk = uiK();
-    ctx.font = '900 ' + (clamp(SPR_H * 0.28 * txtScale(), 3.2 * uk, 8.6 * uk)).toFixed(1) + 'px system-ui, -apple-system, sans-serif';
+    var m = met || bubbleFit(txt, uk);
+    ctx.font = '900 ' + m.fs.toFixed(2) + 'px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    var tw = ctx.measureText(txt).width;
-    var bh = Math.round(clamp(SPR_H * 0.44 * txtScale(), 5.4 * uk, 14 * uk));
-    var bw = tw + bh * 0.9;
+    var bh = m.bh, bw = m.bw, rad = m.rad;
     var rise = (1 - clamp(b.t / b.t0, 0, 1)) * 4 * uk;
     var below = false;
-    var by = py - sprH - 5 * uk - rise - (extraUp || 0);
-    if (by < 3) { by = py + 6 * uk + (extraUp || 0); below = true; }
+    var by = py - sprH - 6 * uk - rise - (extraUp || 0);
+    if (by < 3) { by = py + 7 * uk + (extraUp || 0); below = true; }
+    /* v71 — 화면 아래로 넘치면 위로 당긴다(하단에서 글자가 잘리던 문제) */
+    if (by + bh > H - 2) { by = H - 2 - bh; }
+    if (by < 2) { by = 2; }
     var bx = px - bw / 2;
-    if (bx < 3) { bx = 3; }
-    if (bx + bw > W - 3) { bx = W - 3 - bw; }
+    if (bx < 2) { bx = 2; }
+    if (bx + bw > W - 2) { bx = W - 2 - bw; }
     ctx.fillStyle = 'rgba(5, 22, 18, 0.92)';
-    roundRect(bx, by, bw, bh, 7);
+    roundRect(bx, by, bw, bh, rad);
     ctx.fill();
     ctx.strokeStyle = b.color;
-    ctx.lineWidth = 1.2;
-    roundRect(bx, by, bw, bh, 7);
+    ctx.lineWidth = 1.1;
+    roundRect(bx + 0.5, by + 0.5, bw - 1, bh - 1, Math.max(1, rad - 0.5));
     ctx.stroke();
     ctx.beginPath();
     if (below) {
-      ctx.moveTo(px - 3.5, by);
-      ctx.lineTo(px, by - 4);
-      ctx.lineTo(px + 3.5, by);
+      ctx.moveTo(px - 3.2, by);
+      ctx.lineTo(px, by - 3.6);
+      ctx.lineTo(px + 3.2, by);
     } else {
-      ctx.moveTo(px - 3.5, by + bh);
-      ctx.lineTo(px, by + bh + 4);
-      ctx.lineTo(px + 3.5, by + bh);
+      ctx.moveTo(px - 3.2, by + bh);
+      ctx.lineTo(px, by + bh + 3.6);
+      ctx.lineTo(px + 3.2, by + bh);
     }
     ctx.closePath();
     ctx.fillStyle = 'rgba(5, 22, 18, 0.92)';
     ctx.fill();
     ctx.fillStyle = b.color;
-    ctx.fillText(txt, bx + bw / 2, by + bh / 2 + 0.5);
+    ctx.fillText(txt, bx + bw / 2, by + bh / 2 + 0.6);
     ctx.restore();
   }
 
@@ -12309,8 +12571,9 @@
       hop = -Math.abs(Math.sin(t * 6.2)) * r * 0.85;
       tilt = Math.sin(t * 6.2) * 0.10;
     } else if (pose === 'run' || pose === 'dribble') {
-      hop = -Math.abs(Math.sin(p.phase * 1.55)) * r * 0.22;
-      tilt = 0.04;
+      /* v71 — 스프린트는 보폭이 커 보이게 상하 탄동을 키운다(조깅과 눈으로 구분) */
+      hop = -Math.abs(Math.sin(p.phase * 1.55)) * r * (p.sprint ? 0.34 : 0.20);
+      tilt = 0.04 + (p.sprint ? 0.06 : 0);
     } else if (pose === 'jump') {
       /* v29 ② — 헤딩 경합: 뛰어오르며 몸을 젖힌다 */
       var jk = clamp(1 - p.poseT / 0.6, 0, 1);
@@ -12956,18 +13219,34 @@
     /* v25 ② — 불꽃·색종이·스턴 별 등 앞 레이어 파티클 */
     drawParts(true);
 
-    /* 말풍선 (겹치면 위로 쌓는다) */
+    /* 말풍선 — v71: 실제 사각형으로 겹침을 재고, 겹치면 위로 한 칸씩 쌓는다.
+       (v70은 선수 좌표만 보고 62×26px 안이면 올렸는데, 확대된 말풍선 폭이 그보다 넓어
+        옆 선수 말풍선과 겹쳐 글자가 뭉개졌다) */
     var placed = [];
     for (i = 0; i < arr.length; i++) {
       p = arr[i];
       if (!p.bubble) { continue; }
       var g = scr(p.x, p.y);
+      var ukB = uiK();
+      var mB = bubbleFit(p.bubble.text, ukB);
+      var sprH = (SPR_H * g.s) / 3.4;
+      var boxH = mB.bh + 3 * ukB;
       var up = 0, guard = 0, q;
-      for (q = 0; q < placed.length && guard < 4; q++) {
-        if (Math.abs(placed[q].x - g.x) < 62 * uiK() && Math.abs(placed[q].y - g.y) < 26 * uiK()) { up += 16 * uiK(); guard++; }
+      var rx = clamp(g.x - mB.bw / 2, 2, Math.max(2, W - 2 - mB.bw));
+      var ry = g.y - sprH - 6 * ukB - mB.bh;
+      for (guard = 0; guard < 6; guard++) {
+        var hit = false;
+        for (q = 0; q < placed.length; q++) {
+          var pr = placed[q];
+          if (rx < pr.x + pr.w + 1.5 && rx + mB.bw + 1.5 > pr.x && ry < pr.y + pr.h + 1 && ry + mB.bh + 1 > pr.y) {
+            hit = true; break;
+          }
+        }
+        if (!hit) { break; }
+        up += boxH; ry -= boxH;
       }
-      placed.push({ x: g.x, y: g.y, up: up });
-      drawBubble(p, g.x, g.y, (SPR_H * g.s) / 3.4, up);
+      placed.push({ x: rx, y: ry, w: mB.bw, h: mB.bh });
+      drawBubble(p, g.x, g.y, sprH, up, mB);
     }
 
     /* 볼 — 높이(z)에 따라 지면 그림자와 분리된다. v30 — 그림자가 고도에 비례해
@@ -13040,6 +13319,10 @@
       ctx.beginPath(); ctx.arc(bp.x, byy, r * 3.4, 0, Math.PI * 2); ctx.fill();
     }
     drawMatchBall(bp.x, bp.y - zpx - r * 0.35, r, bp.y);
+    /* v71 QA — 실제로 '그려진' 공 좌표(서브프레임 보간 결과)를 남긴다 */
+    v71t.drawBall = { x: Math.round(bp.x * 100) / 100, y: Math.round((bp.y - zpx) * 100) / 100,
+      z: Math.round(ball.z * 1000) / 1000, a: Math.round(renderAlpha * 1000) / 1000,
+      kind: ball.kind, carry: ball.carrier ? ball.carrier.name : null };
     drawNetRipple();
     ctx.restore();
 
@@ -14118,6 +14401,22 @@
   /* v30 QA — 공중볼 그림자·높이 점선을 결정적으로 확인하는 훅 (검증 하네스 전용) */
   /* v61 — 공중볼 연출 값 읽기(QA 전용): 그리기에 실제로 쓰이는 반지름·그림자·링 값을 돌려준다 */
   M.v61Ball = function () { return ballAirLook(); };
+  /* v71 QA — 말풍선 기하·최근 로그·강제 표시 (잘림 검증 전용) */
+  M.bubbleLog = function () { return bubbleLog.slice(); };
+  M.bubbleMetrics = function (txt) { return bubbleFit(txt || '↔ 사이드 전환!', uiK()); };
+  M.debugBubble = function (txt) {
+    if (!M.running) { return false; }
+    var hs = [], i, q;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q.side === 'home' && !isGK(q)) { hs.push(q); }
+    }
+    if (hs.length < 2) { return false; }
+    hs[0].bubble = { text: txt || '↔ 사이드 전환!', color: '#9fd8ff', t: 9, t0: 9 };
+    hs[1].bubble = { text: '↔ 전환 패스!', color: '#9fd8ff', t: 9, t0: 9 };
+    hs[2].bubble = { text: '💥 아크 중거리!', color: '#ffd98a', t: 9, t0: 9 };
+    return true;
+  };
   M.debugBallAir = function (z) {
     if (!M.running) { return false; }
     ball.z = clamp(z == null ? 26 : z, 0, 80);
@@ -14768,6 +15067,149 @@
       ball: (function () { var b = scr(ball.x, ball.y); return { x: Math.round(b.x * 10) / 10, y: Math.round(b.y * 10) / 10, z: Math.round(ball.z * 100) / 100, on: b.x >= 0 && b.x <= W && b.y >= 0 && b.y <= H }; })()
     };
   };
+  /* ═════════ v71 QA — 공·선수 움직임 계측 + 프레임 추적 ═════════
+     한 틱마다 공 좌표(x,y,z)·선수 속도·GK 깊이·박스 인원·드리블 발 앞 거리를 남겨
+     '뚝뚝 끊김(저크)'을 수치로 잡는다. */
+  var v71Trace = { on: false, frames: [], cap: 900 };
+  M.qaTrace = function (on) {
+    v71Trace.on = !!on;
+    v71Trace.frames = [];
+    return v71Trace.on;
+  };
+  M.qaTraceOut = function () { return v71Trace.frames.slice(); };
+  function v71Record(dt) {
+    if (!v71Trace.on || v71Trace.frames.length >= v71Trace.cap) { return; }
+    var c = ball.carrier;
+    v71Trace.frames.push({
+      t: Math.round(simTime * 1000) / 1000,
+      x: Math.round(ball.x * 1000) / 1000,
+      y: Math.round(ball.y * 1000) / 1000,
+      z: Math.round(ball.z * 1000) / 1000,
+      vx: Math.round((ball.vx || 0) * 100) / 100,
+      vy: Math.round((ball.vy || 0) * 100) / 100,
+      kind: ball.kind,
+      carry: c ? (c.side + ':' + c.name) : null,
+      cx: c ? Math.round(c.x * 1000) / 1000 : null,
+      cy: c ? Math.round(c.y * 1000) / 1000 : null,
+      cvx: c ? Math.round((c.vx || 0) * 100) / 100 : null,
+      cvy: c ? Math.round((c.vy || 0) * 100) / 100 : null,
+      rot: Math.round((ball.rot || 0) * 1000) / 1000,
+      trap: c ? Math.round((c.trapT || 0) * 1000) / 1000 : null
+    });
+  }
+
+  /* v71 QA — 드리블 장면을 결정적으로 만든다(공을 최전방에 붙이고 앞으로 몬다) */
+  M.qaDrawBall = function () { return v71t.drawBall || null; };
+  M.qaAlpha = function () { return renderAlpha; };
+  M.qaCarrierScreen = function () {
+    var c = ball.carrier;
+    if (!c) { return null; }
+    var a0 = scr(ball.x, ball.y), b0 = scr(c.x, c.y);
+    return { px: Math.round(Math.hypot(a0.x - b0.x, a0.y - b0.y) * 10) / 10,
+      world: Math.round(Math.hypot(ball.x - c.x, ball.y - c.y) * 100) / 100,
+      rot: Math.round((ball.rot || 0) * 1000) / 1000, name: c.name,
+      trap: Math.round((c.trapT || 0) * 1000) / 1000 };
+  };
+  M.qaSpeedOf = function (name) {
+    var i, p;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.name === name) { return { name: name, speed: Math.round((p.speed || 0) * 100) / 100, sprint: !!p.sprint, vx: Math.round((p.vx || 0) * 100) / 100, vy: Math.round((p.vy || 0) * 100) / 100 }; }
+    }
+    return null;
+  };
+
+  M.qaBox = function () {
+    assignBoxSlots(play.atkSide);
+    var out = [], i, p;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.boxSlot) { out.push({ name: p.name, side: p.side, slot: p.boxSlot.name, x: Math.round(p.boxSlot.x * 10) / 10, y: Math.round(p.boxSlot.y * 10) / 10, w: p.boxSlot.w }); }
+    }
+    var cd = [];
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.side !== play.atkSide || p.off || isGK(p) || p === ball.carrier) { continue; }
+      if (isFwdGroup(p) || (isMidGroup(p) && (p.pos === 'AM' || p.pos === 'CM'))) {
+        cd.push({ name: p.name, pos: p.pos, fwd: !!isFwdGroup(p) });
+      }
+    }
+    return { atk: play.atkSide, carrier: ball.carrier ? ball.carrier.name : null,
+      prog: Math.round(progressOf(play.atkSide, ball.y) * 100) / 100, slots: out, rush: v71t.boxRush, cands: cd, dbg: v71t.dbg };
+  };
+
+  M.debugDribble = function (side, atY) {
+    if (!M.running) { return false; }
+    side = side === 'away' ? 'away' : 'home';
+    var i, q = null, p;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.side === side && !p.off && !isGK(p) && isFwdGroup(p)) { q = p; break; }
+    }
+    if (!q) { return false; }
+    if (typeof atY === 'number') {
+      q.y = clamp(atY, 8, WORLD_H - 8);
+      q.x = clamp(50 + (q.baseX - 50) * 0.35, 20, 80);
+      q.tx = q.x; q.ty = q.y;
+    }
+    play.phase = 'play';
+    play.atkSide = side;
+    M.phase = 'play';
+    cutinHold = 0; kick = null; fadeFx.t = 0;      /* v71 QA — 컷인/킥오프 대기 없이 바로 플레이 */
+    ball.carrier = null; ball.kind = 'idle'; ball.aim = null; ball.receiver = null; ball.from = null;
+    ball.x = q.x; ball.y = q.y; ball.z = 0; ball.vx = 0; ball.vy = 0; ball.trail = [];
+    giveBall(q);
+    q.driveT = 8;
+    q.dribbleX = 50; q.dribbleY = goalDir(side) < 0 ? 8 : WORLD_H - 8; q.dribbleT = 8;
+    return { name: q.name, x: Math.round(q.x * 10) / 10, y: Math.round(q.y * 10) / 10 };
+  };
+
+  M.v71 = function () {
+    var i, p, gk = {}, ownBox = { home: 0, away: 0 }, atkBox = { home: 0, away: 0 };
+    var sprint = 0, jog = 0, moving = 0, speeds = [], swarm = 0;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.off) { continue; }
+      if (p.moving) { moving += 1; if (p.sprint) { sprint += 1; } else { jog += 1; } }
+      speeds.push(Math.round((p.speed || 0) * 10) / 10);
+      if (Math.hypot(p.x - ball.x, p.y - ball.y) < 12) { swarm += 1; }
+      if (isGK(p)) {
+        var gy0 = ownGoalY(p.side);
+        gk[p.side] = {
+          x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10,
+          depth: Math.round(Math.abs(p.y - gy0) * 10) / 10,
+          tx: Math.round(p.tx * 10) / 10, ty: Math.round(p.ty * 10) / 10,
+          zone: p.zone, dir: goalDir(p.side), gy: gy0
+        };
+      }
+      if (Math.abs(p.y - ownGoalY(p.side)) < V54.boxD) { ownBox[p.side] += 1; }
+      if (p.side === 'home' && (p.pos === 'CB') && !p.off) {
+        if (!ownBox.cb) { ownBox.cb = []; }
+        ownBox.cb.push({ y: Math.round(p.y * 10) / 10, ty: Math.round(p.ty * 10) / 10,
+          x: Math.round(p.x * 10) / 10, tx: Math.round(p.tx * 10) / 10, sp: Math.round((p.speed || 0) * 10) / 10,
+          press: !!p.pressNow });
+      }
+      if (Math.abs(p.y - attackGoalY(p.side)) < V54.boxD) { atkBox[p.side] += 1; }
+    }
+    speeds.sort(function (a, b) { return a - b; });
+    var c = ball.carrier, off = null;
+    if (c) {
+      var a0 = scr(ball.x, ball.y), b0 = scr(c.x, c.y);
+      off = { world: Math.round(Math.hypot(ball.x - c.x, ball.y - c.y) * 100) / 100,
+        px: Math.round(Math.hypot(a0.x - b0.x, a0.y - b0.y) * 10) / 10 };
+    }
+    return {
+      min: Math.round(minute()), phase: play.phase, stage: play.stage, atk: play.atkSide,
+      speeds: speeds, moving: moving, sprint: sprint, jog: jog,
+      gk: gk, ownBox: ownBox, atkBox: atkBox, swarm12: swarm, carrierOffset: off,
+      ball: { x: Math.round(ball.x * 10) / 10, y: Math.round(ball.y * 10) / 10,
+        z: Math.round(ball.z * 100) / 100, vx: Math.round((ball.vx || 0) * 10) / 10,
+        vy: Math.round((ball.vy || 0) * 10) / 10, kind: ball.kind },
+      air: ballAirLook(), bubbles: bubbleLog.slice(-8), box: v71t,
+      v71: { on: V71.on, gkNarrow: V71.gkNarrow }, view: M.viewState()
+    };
+  };
+
   M.qaView = function (on) { return M.setIso(on); };
   /* v70 QA — 공을 지정한 월드 좌표로 옮긴 뒤 카메라가 따라가는지 확인할 때.
      (시뮬레이션 좌표를 바꾸는 테스트 전용 훅 — 실경기 흐름은 건드리지 않는다) */
