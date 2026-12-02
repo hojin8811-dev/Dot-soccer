@@ -53,6 +53,7 @@
 - **space**: SEP_K 2.08 · 최근접 58px↑ · 붙은 쌍 0.5%↓ · 공 주변 5명+ 30%↓ · 인원 3.9명↓ · 소유자 접근 20%↑ · DF↔MF 16↑.
 - **회귀**: v63b 사선(tilt 0.80) · 미니맵 제거 · 90분 완주 · 크로스 존 발 슛 0 · v65 네 루트 · v64 주급 정산 · 844×360/915×412 넘침 0 · 390×844 회전 안내 · 콘솔 에러 0.
 - **계측기** `DS.Match.v67()` — `blkMax/blkP90` · `lineYMax/lineYP90` · `overCapLine` · 팀별 `ballNearAvg` · `crowdPct` · `nnPx` · `nearPairPct` · `carrierInReachPct` · `dfMfGap` · `sepK`.
+- **라이브** (`?v=67&b=70`, commit `1a75cfe`) — `live` **12/12 PASS**: md5 **9/9 일치** · SEP_K 2.08 · 90분 완주 · 콘솔 0. 캡처 `preview/v67/v67-live-live-kickoff-844x390.png`.
 
 ---
 

@@ -1130,6 +1130,8 @@ var ACADEMY_TOP_BONUS = { money: 2000, exp: 150 };      // 득점왕(우리 유�
 - **계측기 `M.v67()`** — `blkMax/블록 p90` · `lineYMax/p90` · `overCapLine` · `alloutFrames/attackFrames` · 팀별 `ballNearAvg/Max` · `crowdPct` · `nnPx/nnMin` · `nearPairPct` · `carrierMin/carrierInReachPct` · `dfMfGap` · `sepK`.
 - **QA 훅**: `M.qaPosture('allout')`(상대 포스처 강제) · `M.qaTouch('allout','high','high')` · `M.qaScore(h,a)` · `M.qaLineCap(60)`(상한 해제 A/B) · `M.qaTune({sepK, carrierSepK, lineCap, atkK, pull, radius0, radiusK, holdSpan})`.
 - **스크린샷 `preview/v67/`**: `v67-kickoff-844x390` · `v67-play-30min-844x390` · `v67-play-55min-844x390` · `v67-fullview-844x390` · `v67-line-on/off-fullview-844x390`(A/B) · `v67-squad-844x390` · `v67-home-844x360` · `v67-field/field-full/spacing/camera/layout/rotate/leak-corner`(v67_check 산출)
+- **라이브 검증** (`?v=67&b=70`, commit `1a75cfe`) — `v67_check live` **12/12 PASS**: 타이틀 v67 · 자산 **md5 9/9 일치** · SEP_K 2.08 · 토큰 0.49 · 미니맵 제거 · 줌 1.42 · **실경기 90분 완주** · 크로스 존 발 슛 0 · 콘솔·pageerror·4xx **0**. `sw` 캐시 `dot-soccer-v67-20261202`. 캡처 `preview/v67/v67-live-live-kickoff-844x390.png` · `v67-live-live-report-844x390.png`
+- **호진님 GTM 태그 보존** — 푸시 직전 원격 `dc9f6f9`(Google tag GTM-T87587HT)를 확인해 `index.html` 에 그대로 병합한 뒤 올렸다(덮어쓰지 않음).
 
 ### ⑦ 손보는 법 (v67)
 - **수비라인 높이** → `V67.lineCap / lineCapAtk / lineCapAllout / blockCap / blockCapAllout / trapCap`.
