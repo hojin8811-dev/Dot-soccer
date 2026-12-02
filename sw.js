@@ -1,11 +1,11 @@
-/*! 꼬마일레븐 FC v68 — 에메랄드 나이트 스타디움 로비 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v68-20261202';
+/*! 꼬마일레븐 FC v69 — 퇴장 10v11 현실화 · PL 강팀급 전술·포메이션 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v69-20261202';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=68&b=71', './js/data.js?v=68&b=71', './js/pvp.js?v=68&b=71', './js/match.js?v=68&b=71', './js/bgm.js?v=68&b=71', './js/game.js?v=68&b=71',
+        './css/style.css?v=69&b=72', './js/data.js?v=69&b=72', './js/pvp.js?v=69&b=72', './js/match.js?v=69&b=72', './js/bgm.js?v=69&b=72', './js/game.js?v=69&b=72',
         './assets/hero-banner.jpg',
         './assets/lobby/stadium-night.webp', './assets/lobby/locker-tactics.webp',
         './assets/lobby/youth-night.webp', './assets/lobby/trophy-room.webp',
