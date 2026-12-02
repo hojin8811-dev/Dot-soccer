@@ -106,6 +106,151 @@
   }
   var v66t = blankV66();
 
+  /* ═════════════ v67 — 수비라인 하프라인 제한 · 스페이싱 재보정 ═════════════
+     호진님(90+1' 속초전 캡처): "아직도 상대편은 몰려있는게 심하고 밑에 수비라인이
+     하프라인까지 올라옴"
+     ① 수비라인 상한 — 어떤 전술·카드·지시가 겹쳐도 최후방 라인이 하프라인(깊이 60)까지
+        올라오지 않는다. 일반·전방압박 45 · 공격 전환 46 · 총공세 50. 블록도 47(총공세 50).
+     ② 스페이싱 — v66에서 토큰을 0.49로 줄이며 화면 간격이 좁아 보이던 것을 SEP_K
+        1.62 → 2.08(+28%)로 되돌려 v65보다 넓게 잡는다. 박스 안 쌍은 boxSepK로 완화.
+     ③ 상대 뭉침 — 공 쪽 압축·끌림·2선 간격을 완화해 공 주변에 7~8명이 몰리지 않게. */
+  var V67 = {
+    lineCap: 45,           /* 일반·수비·전방압박 — 수비라인 최대 깊이(월드) */
+    lineCapAtk: 46,        /* 공격 전환 */
+    lineCapAllout: 50,     /* 총공세 — 하프라인(60)보다 10 뒤 */
+    blockCap: 47,          /* blockOf 3줄 블록의 DF 깊이 상한 */
+    blockCapAllout: 50,
+    trapCap: 49,           /* 오프사이드 트랩을 켜도 하프라인 앞에서 멈춘다 */
+    sepK: 2.08,            /* v66 1.62 → 2.08(+28%) — 실제 화면 최소 간격을 v65보다 넓게 */
+    carrierSepK: 1.30,     /* 공 소유자와의 쌍만 푸는 비율 — 압박·태클이 닿는 거리 유지 */
+    boxSepK: 0.82,         /* 박스 안 쌍은 좁게 서는 것이 축구다(골 밸런스 보호) */
+    pull: 4.6,             /* 수비 시 공 쪽으로 붙는 좌우 한계(월드) — v52 5.2 */
+    atkKx: 0.80,           /* 공격 대형의 '공 쪽 압축' 계수 — v52 1.00 */
+    atkKy: 0.80,
+    holdSpan: 1.15,        /* 공 쪽 끌림이 사라지는 거리 계수(클수록 빨리 자기 자리로) — v52 1.00 */
+    pressRadiusK: 0.135,   /* 압박 반경 계수 — v52 0.150 */
+    pressRadius0: 7.2,     /* 압박 반경 기본값 — v52 7.6 */
+    sampleEvery: 12        /* QA 계측 표본 간격(프레임) */
+  };
+  function blankV67() {
+    return {
+      frames: 0, samples: 0,
+      lineMax: { home: 0, away: 0 }, lineSum: { home: 0, away: 0 }, lineN: { home: 0, away: 0 },
+      blkMax: { home: 0, away: 0 },               /* blockOf 수비라인 최대 깊이 */
+      blkArr: { home: [], away: [] }, lineYArr: { home: [], away: [] }, lineArr: { home: [], away: [] },
+      overCapLine: { home: 0, away: 0 },
+      lineMaxLead: { home: 0, away: 0 },          /* 지고 있는 팀의 라인 최고 깊이 */
+      overCap: { home: 0, away: 0 },              /* 상한(46/50)을 넘은 표본 수 */
+      alloutFrames: { home: 0, away: 0 }, attackFrames: { home: 0, away: 0 },
+      crowdSum: { home: 0, away: 0 }, crowdMax: { home: 0, away: 0 },
+      crowdNear: { home: 0, away: 0 },            /* 팀별 공 주변 인원 합 */
+      crowdFrames: { home: 0, away: 0 },          /* 공 주변 5명+ 프레임 */
+      nnSum: { home: 0, away: 0 }, nnN: { home: 0, away: 0 }, nnMin: { home: 999, away: 999 },
+      pairN: 0, pairUnder: 0,                     /* 토큰 지름×1.30(화면 px) 안에 붙은 쌍 */
+      carrierN: 0, carrierSum: 0, carrierInReach: 0, carrierNearReach: 0,
+      dfGapSum: 0, dfGapN: 0, mfGapSum: 0, mfGapN: 0
+    };
+  }
+  var v67t = blankV67();
+  /* v67 QA 계측 — 수비라인 깊이·공 주변 뭉침·최소 간격을 한곳에서 잰다.
+     화면 px 기준은 v52 와 같은 잣대(dia = 토큰 지름 × 토큰 배율 없음)를 써 v66과 직접 비교한다. */
+  function v67Watch() {
+    v67t.frames += 1;
+    if (v67t.frames % V67.sampleEvery !== 0) { return; }
+    if (play.phase !== 'play' || !players.length) { return; }
+    v67t.samples += 1;
+    var dia = 2 * SPR_H * TOKEN_R;
+    var i, j, a, b, d, best, near, sid, depth, tac, cap;
+    var lead = { home: M.homeScore - M.awayScore, away: M.awayScore - M.homeScore };
+    for (var si = 0; si < 2; si++) {
+      sid = si === 0 ? 'home' : 'away';
+      tac = effTactic(sid);
+      if (tac === 'allout') { v67t.alloutFrames[sid] += 1; }
+      else if (tac === 'attack') { v67t.attackFrames[sid] += 1; }
+      /* ① 엔진이 잡은 수비라인 — lineYOf(수비 라인) 와 blockOf(3줄 블록 DF) 깊이를 항상 기록.
+         호진님 지적의 '하프라인(60)까지 올라옴'은 이 두 값으로 판정한다. */
+      var bk = blockOf(sid);
+      var bdep = sid === 'home' ? (WORLD_H - bk.dfY) : bk.dfY;
+      var ldep = sid === 'home' ? (WORLD_H - lineYOf(sid)) : lineYOf(sid);
+      v67t.blkArr[sid].push(Math.round(bdep * 10) / 10);
+      v67t.lineYArr[sid].push(Math.round(ldep * 10) / 10);
+      v67t.blkMax[sid] = Math.max(v67t.blkMax[sid], Math.round(bdep * 10) / 10);
+      cap = tac === 'allout' ? V67.lineCapAllout : (tac === 'attack' ? V67.lineCapAtk : V67.lineCap);
+      if (bdep > (tac === 'allout' ? V67.blockCapAllout : V67.blockCap) + 0.6) { v67t.overCap[sid] += 1; }
+      if (ldep > cap + 0.6) { v67t.overCapLine[sid] = (v67t.overCapLine[sid] || 0) + 1; }
+      /* ② 실제 DF 평균 y — 수비 중(상대가 공을 잡고 있고 공이 우리 진영 밖 하프라인 부근까지)
+         프레임의 분포. 되돌아오는 중(recover)·공격 중은 제외. */
+      var defending = (play.atkSide !== sid) && play.recoverT <= 0 && progressOf(sid, ball.y) < 0.58;
+      if (defending) {
+        depth = sid === 'home' ? (WORLD_H - defLineY(sid)) : defLineY(sid);
+        v67t.lineArr[sid].push(Math.round(depth * 10) / 10);
+        v67t.lineN[sid] += 1;
+        v67t.lineSum[sid] += depth;
+        if (depth > v67t.lineMax[sid]) { v67t.lineMax[sid] = Math.round(depth * 10) / 10; }
+        if (lead[sid] < 0 && depth > v67t.lineMaxLead[sid]) { v67t.lineMaxLead[sid] = Math.round(depth * 10) / 10; }
+      }
+      /* 공 주변(토큰 지름 × 2.4) 인원 — 팀별 */
+      near = 0;
+      for (i = 0; i < players.length; i++) {
+        b = players[i];
+        if (b.off || b.side !== sid || isGK(b)) { continue; }
+        if (pxDist(b.x, b.y, ball.x, ball.y) < dia * V52.ballK) { near += 1; }
+      }
+      v67t.crowdNear[sid] += near;
+      if (near > v67t.crowdMax[sid]) { v67t.crowdMax[sid] = near; }
+      if (near >= V52.crowdN) { v67t.crowdFrames[sid] += 1; }
+      /* 같은 편 최근접 동료 거리 · 붙은 쌍 · 줄 간격 */
+      var dsum = 0, dn = 0, msum = 0, mn = 0, fsum = 0, fn = 0;
+      for (i = 0; i < players.length; i++) {
+        a = players[i];
+        if (a.off || a.side !== sid) { continue; }
+        best = 999;
+        for (j = 0; j < players.length; j++) {
+          b = players[j];
+          if (j === i || b.off || b.side !== sid) { continue; }
+          d = pxDist(a.x, a.y, b.x, b.y);
+          if (d < best) { best = d; }
+        }
+        if (best < 999) {
+          v67t.nnSum[sid] += best; v67t.nnN[sid] += 1;
+          if (best < v67t.nnMin[sid]) { v67t.nnMin[sid] = Math.round(best * 10) / 10; }
+        }
+        if (isGK(a)) { continue; }
+        var g = groupOf(a);
+        if (g === 'DF') { dsum += a.y; dn += 1; }
+        else if (g === 'MF') { msum += a.y; mn += 1; }
+        else { fsum += a.y; fn += 1; }
+      }
+      if (dn && mn) { v67t.dfGapSum += Math.abs(msum / mn - dsum / dn); v67t.dfGapN += 1; }
+    }
+    /* 수비수–공 소유자 접근도 — 분리(SEP_K)가 너무 세면 태클·볼 탈취가 불가능해진다 */
+    if (ball.carrier) {
+      var cmin = 999, cq;
+      for (i = 0; i < players.length; i++) {
+        cq = players[i];
+        if (cq.off || cq.side === ball.carrier.side || isGK(cq)) { continue; }
+        d = pxDist(cq.x, cq.y, ball.carrier.x, ball.carrier.y);
+        if (d < cmin) { cmin = d; }
+      }
+      if (cmin < 999) {
+        v67t.carrierN += 1; v67t.carrierSum += cmin;
+        if (cmin < ballReach()) { v67t.carrierInReach += 1; }
+        if (cmin < ballReach() * 1.25) { v67t.carrierNearReach += 1; }
+      }
+    }
+    /* 붙은 쌍 (양 팀 전체, v52 와 같은 잣대) */
+    for (i = 0; i < players.length; i++) {
+      a = players[i];
+      if (a.off) { continue; }
+      for (j = i + 1; j < players.length; j++) {
+        b = players[j];
+        if (b.off) { continue; }
+        v67t.pairN += 1;
+        if (pxDist(a.x, a.y, b.x, b.y) < dia * V52.nearK) { v67t.pairUnder += 1; }
+      }
+    }
+  }
+
   var M = {
     running: false,
     paused: false,
@@ -1921,7 +2066,11 @@
     if (side === 'home' && buffOf('def') > 0) { depth -= 8; }
     if (play.counterT > 0 && play.counterSide !== side) { depth -= 6; }
     if (play.recoverT > 0 && play.recoverSide === side) { depth -= 4; }
-    depth = clamp(depth, 5, 62);
+    /* v67 ① — 수비라인이 하프라인(60)까지 올라오지 않게 깊이 상한을 전술별로 잡는다.
+       호진님(90+1' 속초전): "밑에 수비라인이 하프라인까지 올라옴" — 총공세·압박 카드·
+       라인 올리기·트랩이 겹쳐도 최후방은 하프라인 앞에서 멈춘다. */
+    var lineCap = t === 'allout' ? V67.lineCapAllout : (t === 'attack' ? V67.lineCapAtk : V67.lineCap);
+    depth = clamp(depth, 5, lineCap);
     return ownGoalY(side) + (side === 'home' ? -depth : depth);
   }
   function blockShift(side) { return lineYOf(side) - dfBaseAvg(side); }
@@ -1993,8 +2142,8 @@
     if (side === 'home' && touch.mentality === 'allout' && touch.pressing === 'high') { n = 3; }
     /* v45 — 압박·역습 카드가 켜지면 공을 잃는 순간 2~3명이 즉시 달라붙는다 */
     if (side === 'home' && (buffOf('press') > 0 || buffOf('counter') > 0)) { n = Math.max(n, 3); }
-    var radK = (side === 'home' && buffOf('press') > 0) ? 0.170 : 0.150;
-    return { n: Math.min(3, n), radius: 7.6 + press * radK, press: press };
+    var radK = (side === 'home' && buffOf('press') > 0) ? (V67.pressRadiusK + 0.02) : V67.pressRadiusK;
+    return { n: Math.min(3, n), radius: V67.pressRadius0 + press * radK, press: press };
   }
 
   /* ─────────────────────────  포지션 구역 · 생성  ───────────────────────── */
@@ -2777,6 +2926,7 @@
     v60t.routePass = { home: {}, away: {} };
     v65t = blankV65();                           /* v65 — 패스맵·터치·루트 계측 초기화 */
     v66t = blankV66();                           /* v66 — 크로스 존(사각지대) 계측 초기화 */
+    v67t = blankV67();                           /* v67 — 수비라인·스페이싱·뭉침 계측 초기화 */
     v60RoleBoot();
     /* v42 — 감독 스킬·숙련도·타워 룰 · 우리 팀 주장(팀 전체 패시브) 집계 */
     v42cfg = (cfg && cfg.v42) ? cfg.v42 : {};
@@ -4296,11 +4446,13 @@
     var push = stagePush(p, st);
     var g = groupOf(p);
     /* v25 ② — 공 쪽 압축을 더 줄여 22명이 한 구역에 뭉치는 체감을 완화한다 */
-    var kx = g === 'DF' ? 0.09 : (g === 'MF' ? 0.10 : 0.075);
-    var ky = g === 'DF' ? 0.05 : (g === 'MF' ? 0.065 : 0.075);
+    /* v67 ③ — 공 쪽 압축을 한 단계 더 줄인다(팀이 공에 몰려 보이던 체감) */
+    var kx = (g === 'DF' ? 0.09 : (g === 'MF' ? 0.10 : 0.075)) * V67.atkKx;
+    var ky = (g === 'DF' ? 0.05 : (g === 'MF' ? 0.065 : 0.075)) * V67.atkKy;
     var spread = 1.06 + clamp(m.width + sty.width, 20, 99) / 100 * 0.60;   /* 폭 지표 + 감독 전술 */
     /* 공에서 먼 선수일수록 자기 구역을 지킨다 (전원이 볼로 몰리지 않게) — v25: 거리 감쇠를 더 급하게 */
-    var hold = clamp(1 - (Math.hypot(p.x - ball.x, p.y - ball.y) - 14) / 40, 0.08, 1);
+    /* v67 ③ — 공에서 먼 선수는 더 빨리 자기 자리로 돌아간다(공 주변에 인원이 몰리던 체감) */
+    var hold = clamp(1 - (Math.hypot(p.x - ball.x, p.y - ball.y) - 12) / (40 * V67.holdSpan), 0.08, 1);
     var tx = 50 + (a.x - 50) * spread + (ball.x - 50) * kx * hold;
     var ty = a.y + (ball.y - 60) * ky * hold + z.dir * push;
 
@@ -4700,7 +4852,10 @@
     var depth = Math.abs(lineYOf(side) - ownY);
     /* 공이 우리 골문 쪽으로 깊이 들어올수록 블록 전체가 내려서고, 멀어지면 올라선다 */
     var threat = progressOf(atkSide, ball.y);        /* 1 = 우리 골문 앞 */
-    depth = clamp(depth + (0.34 - threat) * 11, 6, 56);
+    /* v67 ① — 블록 깊이도 전술별 상한(47 / 총공세 50)까지만. 공을 잡고 밀고 올라가더라도
+       최후방 라인이 하프라인까지 무작정 올라오지 않는다. */
+    var blkCap = effTactic(side) === 'allout' ? V67.blockCapAllout : V67.blockCap;
+    depth = clamp(depth + (0.34 - threat) * 11, 6, blkCap);
     if (play.counterT > 0 && play.counterSide !== side) { depth -= 4; }      /* 역습 대비 라인 하강 */
     if (play.recoverT > 0 && play.recoverSide === side) { depth -= 3; }     /* 볼을 잃고 되돌아오는 중 */
     /* ③ 오프사이드 트랩 — 카드가 살아 있는 동안 4백을 계속 하이 라인으로 민다 (일회성 push 금지)
@@ -4708,9 +4863,9 @@
        공을 되찾은 뒤 이미 상대 라인을 넘어선 채로 서 있던 문제를 없앤다. */
     var trap = (side === 'home' && buffOf('offside') > 0);
     var preTrapDepth = depth;                                   /* 트랩 전 깊이 */
-    if (trap) { depth = clamp(depth + 9, 14, 54); }
+    if (trap) { depth = clamp(depth + 9, 14, V67.trapCap); }
     /* v39 — 파이브백 잠그기: 블록을 내려 박스를 밀집시킨다 */
-    if (side === 'home' && buffOf('parkbus') > 0) { depth = clamp(depth - 11, 6, 56); }
+    if (side === 'home' && buffOf('parkbus') > 0) { depth = clamp(depth - 11, 6, blkCap); }
     var lineY = ownY + dir * depth;
     /* 공이 우리 진영이면 DF 라인은 '공과 골문 사이'로 (트랩 중에는 일자 하이 라인을 그대로 둔다)
        v20 ① — 다만 지시한 라인 높이만큼은 공보다 앞/뒤로 설 수 있다. 그래야 '올리기/내리기'가
@@ -4724,6 +4879,8 @@
       else { lineY = Math.min(lineY, Math.max(capY, 5)); }
     }
     lineY = clamp(lineY, 5, WORLD_H - 5);
+    /* v67 ① — 마지막 안전장치: 어떤 분기(트랩·공 위치 보정)를 지나도 깊이는 상한을 넘지 않는다 */
+    if (dir < 0) { lineY = Math.max(lineY, ownY - blkCap); } else { lineY = Math.min(lineY, ownY + blkCap); }
     var bank = Math.max(8.2, Math.abs(bankYOf(side, 'MF') - lineYOf(side)));      /* DF↔MF 간격 */
     var fwGap = Math.max(bank * 2.18, Math.abs(bankYOf(side, 'FW') - lineYOf(side)));
     var fwLineY = trap ? clamp(ownY + dir * preTrapDepth, 5, WORLD_H - 5) : lineY;
@@ -4736,7 +4893,7 @@
       fwY: clamp(fwLineY + dir * fwGap, 5, WORLD_H - 5),
       bank: bank, fwGap: fwGap,
       widthK: clamp(widthK, 0.86, 1.18),
-      pull: trap ? 2.6 : 5.2,            /* 좌우로 공 쪽에 붙을 수 있는 한계(월드 단위) — v52 6 → 5.2 */
+      pull: trap ? 2.6 : V67.pull,       /* 좌우로 공 쪽에 붙을 수 있는 한계(월드 단위) — v67 4.6 */
       flat: trap,                        /* 이 줄(DF)은 일자 하이 라인으로 강제 */
       lanes: { DF: null, MF: null, FW: null }
     };
@@ -4978,11 +5135,12 @@
      v8~v15는 화면 최소 간격을 토큰 지름의 0.70배로 두고, 공 소유자 쌍은 0.26배까지 풀어 줘서
      GK·공격수·수비수가 한 점에서 한 덩어리로 보였다. v16은 예외 없이 모든 쌍을
      '토큰 지름 × 1.18' 이상 벌리고, 3회 relaxation으로 매 틱 끝에서 강제한다. */
-  var SEP_K = V65.sepK;    /* v25 ② — 최소 중심 거리 = 토큰 지름 × 1.30 (몰려 보이는 체감 완화)
+  var SEP_K = V67.sepK;    /* v25 ② — 최소 중심 거리 = 토큰 지름 × 1.30 (몰려 보이는 체감 완화)
                               v52 — 1.30 → 1.38: 선수 원을 작게 그리면서도 실제 대형 간격도
                               한 단계 넓혀 다닥다닥 붙어 서는 느낌을 없앴다.
-                              v65 — 1.38 → 1.62(＋17%): v52에서 TOKEN_SCALE_BROADCAST를 0.62로 줄이며
-                              화면 간격이 다시 좁아 보인 부분을 되돌린다. 아군·상대 모든 쌍에 적욕된다. */
+                              v65 — 1.38 → 1.62(＋17%).
+                              v67 — 1.62 → 2.08(＋28%): v66에서 토큰을 0.49로 줄이며 실제 화면
+                              최소 간격까지 같이 좁아진 것을 되돌리고, v65보다 넓게 잡는다. */
   var sepMove = 0;         /* 계측: 이번 틱 분리로 밀린 총 거리(월드 단위) */
   function boxPairLoose(a, b) {
     var gy = attackGoalY(play.atkSide || 'home');
@@ -5026,10 +5184,14 @@
           dpx = Math.hypot(sx, sy);
           sa = PROJ.s0 + (PROJ.s1 - PROJ.s0) * clamp(a.x / WORLD_W, 0, 1);
           sb = PROJ.s0 + (PROJ.s1 - PROJ.s0) * clamp(b.x / WORLD_W, 0, 1);
-          minPx = 2 * SPR_H * TOKEN_R * (sa + sb) / 2 * SEP_K;
+          /* v67 ② — 공을 몬 선수와의 쌍은 간격을 조금 풀어 준다. 그래야 수비수가 실제로
+             붙어 압박·태클을 할 수 있고(공 소유자에게 닿는 거리 유지), 나머지 쌍은
+             넓게 벌려 22명이 몰려 보이지 않는다. */
+          var sepNow = (a === ball.carrier || b === ball.carrier) ? V67.carrierSepK : SEP_K;
+          minPx = 2 * SPR_H * TOKEN_R * (sa + sb) / 2 * sepNow;
           /* v65 — 박스 안에서는 좁게 서는 것이 축구다: 두 선수 모두 공격 방향 박스 근처면
              분리 하한을 조금 풀어, 스페이싱을 넓히면서도 박스 안 공격 숫자가 줄지 않게 한다 */
-          if (boxPairLoose(a, b)) { minPx *= V65.boxSepK; }
+          if (boxPairLoose(a, b)) { minPx *= V67.boxSepK; }
           if (dpx < 0.0001) {              /* 완전히 같은 점 — 결정적 방향으로 갈라놓는다 */
             dx = 0.4 * (i % 2 ? 1 : -1); dy = 0.4 * (j % 2 ? 1 : -1);
             sx = -dy * rt.ky; sy = dx * rt.kx; dpx = Math.hypot(sx, sy);
@@ -9695,6 +9857,7 @@
     for (i = 0; i < players.length; i++) { movePlayer(players[i], dt); }
     separate();
     v52Watch();                     /* v52 — 밀집도 계측(화면 px 기준) */
+    v67Watch();                     /* v67 — 수비라인 깊이·팀별 뭉침·최소 간격 */
     updateBall(dt);
     /* v50 — 공 회전(스핀) 누적 + 프레임당 이동 계측(텔레포트 검사) */
     advanceBallSpin(dt);
@@ -13133,9 +13296,83 @@
      · cut/cross/cutin : 그 자리에서 실제로 나간 컷백·크로스·안쪽 컷인
      · crossShot : 크로스 존에서 나간 **발 슛** — 0 이어야 한다(헤더·발리는 제외)
      · shotLog에서 d<26 · w>21 인 발 슛을 따로 세어도 0이어야 한다. */
+  /* v67 계측 — 수비라인 깊이 상한이 실제로 지켜졌는지 · 공 주변 뭉침·최소 간격 */
+  M.v67 = function () {
+    var t = v67t, n = t.samples;
+    function pct(arr, p) {
+      if (!arr || !arr.length) { return null; }
+      var s = arr.slice().sort(function (x, y) { return x - y; });
+      var i = Math.min(s.length - 1, Math.max(0, Math.round((s.length - 1) * p)));
+      return s[i];
+    }
+    function mx(arr) { return arr && arr.length ? Math.max.apply(null, arr) : null; }
+    return {
+      cfg: V67,
+      samples: n,
+      lineMax: { home: t.lineMax.home, away: t.lineMax.away },
+      lineAvg: { home: t.lineN.home ? Math.round(t.lineSum.home / t.lineN.home * 10) / 10 : null,
+                 away: t.lineN.away ? Math.round(t.lineSum.away / t.lineN.away * 10) / 10 : null },
+      lineP90: { home: pct(t.lineArr.home, 0.90), away: pct(t.lineArr.away, 0.90) },
+      lineN: { home: t.lineN.home, away: t.lineN.away },
+      blkMax: { home: mx(t.blkArr.home), away: mx(t.blkArr.away) },
+      blkP90: { home: pct(t.blkArr.home, 0.90), away: pct(t.blkArr.away, 0.90) },
+      lineYMax: { home: mx(t.lineYArr.home), away: mx(t.lineYArr.away) },
+      lineYP90: { home: pct(t.lineYArr.home, 0.90), away: pct(t.lineYArr.away, 0.90) },
+      lineMaxLead: { home: t.lineMaxLead.home, away: t.lineMaxLead.away },
+      overCap: { home: t.overCap.home, away: t.overCap.away },
+      alloutFrames: { home: t.alloutFrames.home, away: t.alloutFrames.away },
+      attackFrames: { home: t.attackFrames.home, away: t.attackFrames.away },
+      ballNearAvg: { home: n ? Math.round(t.crowdNear.home / n * 100) / 100 : null,
+                     away: n ? Math.round(t.crowdNear.away / n * 100) / 100 : null },
+      ballNearMax: { home: t.crowdMax.home, away: t.crowdMax.away },
+      crowdPct: { home: n ? Math.round(t.crowdFrames.home / n * 1000) / 10 : null,
+                  away: n ? Math.round(t.crowdFrames.away / n * 1000) / 10 : null },
+      nnPx: { home: t.nnN.home ? Math.round(t.nnSum.home / t.nnN.home * 10) / 10 : null,
+              away: t.nnN.away ? Math.round(t.nnSum.away / t.nnN.away * 10) / 10 : null },
+      nnMin: { home: t.nnMin.home === 999 ? null : t.nnMin.home, away: t.nnMin.away === 999 ? null : t.nnMin.away },
+      nearPairPct: t.pairN ? Math.round(t.pairUnder / t.pairN * 1000) / 10 : null,
+      carrierMin: t.carrierN ? Math.round(t.carrierSum / t.carrierN * 10) / 10 : null,
+      carrierInReachPct: t.carrierN ? Math.round(t.carrierInReach / t.carrierN * 1000) / 10 : null,
+      carrierNearPct: t.carrierN ? Math.round(t.carrierNearReach / t.carrierN * 1000) / 10 : null,
+      ballReachPx: Math.round(ballReach() * 10) / 10,
+      dfMfGap: t.dfGapN ? Math.round(t.dfGapSum / t.dfGapN * 10) / 10 : null,   /* DF↔MF 전후 간격(월드) */
+      tokenDia: Math.round(2 * Math.max(5.6, SPR_H * TOKEN_R) * tokenScale() * 10) / 10,
+      sepK: SEP_K
+    };
+  };
+  /* v67 QA — 상황을 강제해 상한이 지켜지는지 본다(상대 포스처·터치라인·스코어) */
+  M.qaPosture = function (v) { aiPosture = v || 'balanced'; return aiPosture; };
+  M.qaScore = function (h, a) { M.homeScore = h || 0; M.awayScore = a || 0; return { h: M.homeScore, a: M.awayScore }; };
+  M.qaTouch = function (mentality, line, pressing) {
+    if (mentality) { touch.mentality = mentality; }
+    if (line) { touch.line = line; }
+    if (pressing) { touch.pressing = pressing; }
+    return { mentality: touch.mentality, line: touch.line, pressing: touch.pressing };
+  };
+  /* v67 QA — 상한을 풀어(v62 수준) 같은 시드로 A/B 대조할 때 쓴다 */
+  /* v67 QA — 요소별 A/B: 어떤 변경이 밸런스를 흔드는지 따로 켜고 끈다 */
+  M.qaTune = function (o) {
+    o = o || {};
+    if (typeof o.sepK === 'number') { SEP_K = o.sepK; }
+    if (typeof o.carrierSepK === 'number') { V67.carrierSepK = o.carrierSepK; }
+    if (typeof o.holdSpan === 'number') { V67.holdSpan = o.holdSpan; }
+    if (typeof o.lineCap === 'number') { V67.lineCap = V67.lineCapAtk = V67.lineCapAllout = o.lineCap; V67.blockCap = V67.blockCapAllout = V67.trapCap = o.lineCap + 2; }
+    if (typeof o.atkK === 'number') { V67.atkKx = V67.atkKy = o.atkK; }
+    if (typeof o.pull === 'number') { V67.pull = o.pull; }
+    if (typeof o.radius0 === 'number') { V67.pressRadius0 = o.radius0; }
+    if (typeof o.radiusK === 'number') { V67.pressRadiusK = o.radiusK; }
+    return { sepK: SEP_K, lineCap: V67.lineCap, atkK: V67.atkKx, pull: V67.pull, radius0: V67.pressRadius0, radiusK: V67.pressRadiusK };
+  };
+  M.qaLineCap = function (v) {
+    var n = (typeof v === 'number' && v > 0) ? v : 0;
+    if (!n) { return { lineCap: V67.lineCap, blockCap: V67.blockCap }; }
+    V67.lineCap = V67.lineCapAtk = V67.lineCapAllout = n;
+    V67.blockCap = V67.blockCapAllout = V67.trapCap = Math.min(n + 2, 62);
+    return { lineCap: V67.lineCap, blockCap: V67.blockCap };
+  };
+
   M.v66 = function () {
-    var i, lg = v66t.log, inZone = 0, minW = 999, box = 0, inSix = 0, wideAny = 0, deepMax = 0;
-    for (i = 0; i < lg.length; i++) {
+    var i, lg = v66t.log, inZone = 0, minW = 999, box = 0, inSix = 0, wideAny = 0, deepMax = 0;    for (i = 0; i < lg.length; i++) {
       if (lg[i].d < V66.zoneY && lg[i].w > V66.zoneX) { inZone += 1; }
       if (lg[i].d < V66.zoneY && lg[i].w > deepMax) { deepMax = lg[i].w; }
       if (lg[i].d < V54.boxD) { box += 1; }

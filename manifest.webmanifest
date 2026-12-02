@@ -1,10 +1,10 @@
 {
   "name": "꼬마일레븐 FC — 사선(아이소메트릭) 확대 경기장 · 공 추적 카메라 축구 구단 경영 RPG",
   "short_name": "꼬마일레븐 FC",
-  "description": "꼬마일레븐 FC v66 — 크로스 자리(사각지대)에서는 슛 대신 크로스·컷백·안쪽 컷인으로 이어 가고, 우측 하단 미니맵을 없앴습니다. 중계 카메라를 1.64배로 더 당겨 경기장과 선수가 큼직하게 보입니다(전체뷰 1.0 유지). 경기장은 45° 사선(아이소메트릭)으로 내려다보며, 잔디 줄무늬·터치라인·페널티박스·입체 골대·관중석·트랙이 사선으로 그려집니다. 상단 HUD [사선/기본] 버튼으로 시점을 즉시 전환(설정 저장). 500명 고유 초상화가 원형 토큰이 되는 오리지널 축구 구단 RPG",
+  "description": "꼬마일레븐 FC v67 — 지고 있는 상대가 총공세로 나와도 수비라인이 하프라인까지 올라오지 않습니다(일반·압박 45 · 공격 46 · 총공세 50). 선수 원을 줄일 때 함께 좁아졌던 실제 간격을 되돌려 22명이 몰려 보이지 않고, 공 주변에 7~8명이 붙는 장면도 크게 줄였습니다. 중계 카메라 1.42배·사선 경기장·844×390 가로 기준.",
   "lang": "ko",
   "dir": "ltr",
-  "start_url": "./index.html?v=66&b=69",
+  "start_url": "./index.html?v=67&b=70",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
@@ -16,19 +16,19 @@
   ],
   "icons": [
     {
-      "src": "icons/icon-192.png?v=66&b=69",
+      "src": "icons/icon-192.png?v=67&b=70",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png?v=66&b=69",
+      "src": "icons/icon-512.png?v=67&b=70",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-maskable-512.png?v=66&b=69",
+      "src": "icons/icon-maskable-512.png?v=67&b=70",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
