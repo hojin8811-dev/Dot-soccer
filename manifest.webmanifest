@@ -1,10 +1,10 @@
 {
   "name": "꼬마일레븐 FC — 에메랄드 나이트 스타디움 로비 · 현대 전술 축구 구단 경영 RPG",
   "short_name": "꼬마일레븐 FC",
-  "description": "꼬마일레븐 FC v73 — 포켓리그 스토리식 톡-롤 드리블(차고→굴러가고→따라가서 다시 차기) · 예리하게 내려꽂히는 크로스와 시원한 땅볼 패스 궤적 · 잔디 바운스. 왼쪽 5탭 레일 + 상단 헤더 + 844×390 한 화면 벤토 대시보드. 공 소유 시 포메이션별 대형과 전술별 움직임이 실제 좌표로 달라지고, 퇴장 시 10명 팀이 현실적으로 밀립니다.",
+  "description": "꼬마일레븐 FC v75 — 수비수들이 골키퍼 앞에서 골문 각도를 막습니다. 박스 수비 라인(센터백 9.8~11 · 풀백 11.5~12.5)과 골키퍼 전진(4.6~8.2)을 분리해, 공이 박스로 들어와도 골키퍼 등 뒤로 내려가는 수비수가 없습니다. 왼쪽 5탭 레일 + 상단 헤더 + 844×390 한 화면 벤토 대시보드.",
   "lang": "ko",
   "dir": "ltr",
-  "start_url": "./index.html?v=74&b=77",
+  "start_url": "./index.html?v=75&b=78",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
@@ -16,19 +16,19 @@
   ],
   "icons": [
     {
-      "src": "icons/icon-192.png?v=74&b=77",
+      "src": "icons/icon-192.png?v=75&b=78",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png?v=74&b=77",
+      "src": "icons/icon-512.png?v=75&b=78",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-maskable-512.png?v=74&b=77",
+      "src": "icons/icon-maskable-512.png?v=75&b=78",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

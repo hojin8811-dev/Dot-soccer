@@ -332,6 +332,33 @@
     };
   }
   var v71t = blankV71();
+  /* ═════════ v75 — 수비수 ↔ 골키퍼 전후 질서 ═════════
+     호진님(2026-12-03): "공이 박스로 들어오면 골키퍼가 골라인을 떠나 앞으로 나오는데,
+     수비수들이 골키퍼 등 뒤(골라인 쪽)로 내려가서 수비하는 그림" — GK보다 뒤에서
+     수비하는 수비수는 실제 축구에 없다. 박스 수비 라인을 GK 전진보다 앞(골라인에서 멀게)
+     세우고, 일반 인플레이에서는 수비수의 최종 목표가 GK보다 최소 dfGap 만큼 앞서도록
+     안전장치를 건다. */
+  var V75 = {
+    on: 1,
+    cbOn: 9.8, cbLat: 0.30,             /* 박스 수비 라인: 골라인에서의 거리(월드 유닛) — CB 9.8~11.0 */
+    dfOn: 11.5, dfLat: 0.14,            /* 그 외 수비수(풀백·윙백) 11.5~12.5 */
+    gkBase: 4.6, gkNear: 3.6, gkShot: 3.8, /* GK 기본 전진 4.6 · 공 근접 추가 3.6(최대 8.2) · 슛 순간 3.8 */
+    dfGap: 2.0,                           /* 수비수는 GK보다 최소 2.0유닛 앞(골라인에서 멀게) */
+    gkNormMax: 22,                       /* '정상 위치'로 보는 GK 깊이 상한(코너·종료 직전 골키퍼 가담은 제외) */
+    sealGap: 1.2,                         /* 물리 보정: separate() 뒤에도 GK보다 최소 1.2유닛 앞 */
+    sealMin: 3.0                          /* GK가 이보다 더 깊으면(골라인 근처) 물리 보정은 하지 않는다 */
+  };
+  function blankV75() {
+    return {
+      on: false,
+      frames: 0, pairs: 0, behind: 0, behind2: 0, tbehind: 0, tbehind2: 0,
+      boxFrames: 0, boxPairs: 0, boxBehind: 0, outFrames: 0, outPairs: 0, outBehind: 0,
+      deepFrames: 0, deepPairs: 0, deepBehind: 0,
+      gkMax: 0, gkSum: 0, gkN: 0, gapMin: 99, gapSum: 0, gapN: 0,
+      cbBehind: 0, cbPairs: 0, runMax: 0, worst: null
+    };
+  }
+  var v75t = blankV75();
   /* ═════════ v73 — 톡-롤-따라잡기 드리블 물리 ═════════
      v72는 공을 발 앞 고정 좌표에 스프링(exD*6.4)으로 매달아 끌고 갔다 → 투명 막대기에
      매달린 공. v73은 자석을 끊고 이산적 터치(톡) + 자유 굴림(잔디 마찰) + 중력 바운스로
@@ -3295,6 +3322,7 @@
     v67t = blankV67();                           /* v67 — 수비라인·스페이싱·뭉침 계측 초기화 */
     v69t = blankV69();                           /* v69 — 평균 좌표·패스·삼각·퇴장 계측 초기화 */
     v71t = blankV71();                           /* v71 — 박스·GK 계측 초기화 */
+    v75t = blankV75();                           /* v75 — 수비수↔GK 질서 계측 초기화 */
     v73t = blankV73();                           /* v73 — 톡·롤 드리블 계측 초기화 */
     v74t = blankV74();                           /* v74 — 상성·전술 궁합 계측 초기화 */
     ball.tapT = 0; ball.tapSide = 0; ball.vz = 0;
@@ -4786,6 +4814,29 @@
       else if (pressers.indexOf(p) >= 0) { chaseTarget(p); }
       else { defendTarget(p); }
     }
+    /* ═════════ v75 — 인플레이 수비 질서(안전장치) ═════════
+       호진님 지적: "공이 박스로 들어오면 골키퍼는 골라인을 떠나 앞으로 나오는데,
+       수비수들은 골키퍼 등 뒤로 내려가 수비한다." 실제 축구에 그런 그림은 없다.
+       일반 인플레이(play) · 우리 GK가 정상 위치(gkRush 아님) · 공이 GK보다 앞 — 이 세 조건이면
+       수비수(DF)의 **최종 목표**가 GK의 현재/목표 위치보다 최소 dfGap 만큼 앞서게 보정한다.
+       (목표만 올리고 실제 이동은 각자 속도·관성에 맡긴다) */
+    if (V75.on && play.phase === 'play') {
+      for (var s5 = 0; s5 < 2; s5++) {
+        var sd5 = s5 ? 'away' : 'home';
+        var gk5 = goalkeeper(sd5);
+        if (!gk5 || gk5.off || gk5.gkRush) { continue; }
+        var gy5 = ownGoalY(sd5), dr5 = goalDir(sd5);
+        var dGk5 = Math.max((gk5.y - gy5) * dr5, (gk5.ty - gy5) * dr5);
+        if ((ball.y - gy5) * dr5 <= dGk5) { continue; }
+        if (dGk5 > V75.gkNormMax) { continue; }   /* 코너로 골키퍼가 올라간 순간은 제외 */
+        var minD5 = dGk5 + V75.dfGap;
+        for (var i5 = 0; i5 < players.length; i5++) {
+          var p5 = players[i5];
+          if (p5.side !== sd5 || p5.off || isGK(p5) || groupOf(p5) !== 'DF') { continue; }
+          if ((p5.ty - gy5) * dr5 < minD5) { p5.ty = gy5 + dr5 * minD5; }
+        }
+      }
+    }
     void dt;
   }
 
@@ -5609,7 +5660,12 @@
         var ux3 = bvx / bl2, uy3 = bvy / bl2;
         var rk = cbRankOf(p);
         var latB = (rk.rank - (rk.n - 1) / 2) * 3.6;
-        var dOn = (p.pos === 'CB' ? 4.8 : 7.4) + Math.abs(latB) * 0.22;
+        var dOn;
+        if (V75.on) {
+          dOn = (p.pos === 'CB' ? V75.cbOn : V75.dfOn) + Math.abs(latB) * (p.pos === 'CB' ? V75.cbLat : V75.dfLat);
+        } else {
+          dOn = (p.pos === 'CB' ? 4.8 : 7.4) + Math.abs(latB) * 0.22;   /* v71 값 — A/B 비교용 */
+        }
         var bx3 = 50 + ux3 * dOn - uy3 * latB;
         var by3 = gyB + uy3 * dOn + ux3 * latB;
         var wB = inBoxB ? (p.pos === 'CB' ? 0.74 : 0.30) : (p.pos === 'CB' ? 0.34 : 0.12);
@@ -5632,8 +5688,8 @@
     var z = p.zone;
     var gy = ownGoalY(p.side);
     var dir = goalDir(p.side);
-    var depth = 6;
-    if (ball.kind === 'shot') { depth = 4.2; }
+    var depth = V75.on ? V75.gkBase : 6;
+    if (ball.kind === 'shot') { depth = V75.on ? V75.gkShot : 4.2; }
     /* v54 — 스위퍼 키퍼 롤: 상대 공격이 올라오면 골문을 떠나 수비 라인 뒤를 쓸어담는 위치에 선다 */
     if (mroleOf(p) === 'sweeper') {
       var oppProg = progressOf(p.side === 'home' ? 'away' : 'home', ball.y);
@@ -5647,7 +5703,7 @@
     var dBallGk = Math.hypot(ball.x - 50, ball.y - gy);
     var nearK = clamp((V54.boxD + 12 - dBallGk) / 22, 0, 1);
     if (ball.kind === 'shot') { nearK *= 0.25; }
-    depth += nearK * 6.4;
+    depth += nearK * (V75.on ? V75.gkNear : 6.4);
     var tx = clamp(50 + (ball.x - 50) * (0.55 + nearK * 0.16), 38, 62);
     var ty = gy + dir * depth;
     /* v49 ② — 스위퍼 키퍼: 1:1 뒷공간 찬스에서는 존을 벗어나 박스 경계까지 나와 각도를 좁힌다 */
@@ -5671,6 +5727,87 @@
   }
 
   /* ─────────────────────────  이동  ───────────────────────── */
+  /* v75 — 프레임 계측: 정상 인플레이에서 수비수(DF)가 자기 GK보다 골라인 쪽으로 뒤처진 프레임을 센다.
+     · gkRush(1:1 스위퍼 돌출) 순간은 "정상 위치"가 아니므로 분모에서 뺀다.
+     · 공이 GK보다 앞에 있을 때만 본다(공이 뒤에 있으면 GK가 나오는 게 정상). */
+  /* v75 — 물리 보정: separate() 가 밀어낸 뒤에도 수비수가 자기 GK보다 골라인 쪽으로 뒤처지지 않게
+     마지막으로 한 번 잡아 준다(목표는 이미 GK+2로 잡혀 있으니 여기엔 밀침·과도기만 걸린다). */
+  function v75SealLines() {
+    if (!V75.on || play.phase !== 'play') { return; }
+    var s, i, p, side, gkP, gy0, dr0, dGk, dBall;
+    for (s = 0; s < 2; s++) {
+      side = s ? 'away' : 'home';
+      gkP = goalkeeper(side);
+      if (!gkP || gkP.off || gkP.gkRush) { continue; }
+      gy0 = ownGoalY(side); dr0 = goalDir(side);
+      dGk = (gkP.y - gy0) * dr0;
+      if (dGk < V75.sealMin || dGk > V75.gkNormMax) { continue; }
+      dBall = (ball.y - gy0) * dr0;
+      if (dBall <= dGk) { continue; }
+      var keep = gy0 + dr0 * (dGk + V75.sealGap);
+      for (i = 0; i < players.length; i++) {
+        p = players[i];
+        if (p.side !== side || p.off || isGK(p) || groupOf(p) !== 'DF') { continue; }
+        if ((p.y - gy0) * dr0 < dGk + V75.sealGap) {
+          p.y = keep;
+          if (p.svy && (p.svy * dr0) < 0) { p.svy = 0; }
+        }
+      }
+    }
+  }
+  function v75Collect() {
+    if (!v75t.on || play.phase !== 'play') { return; }
+    var s, i, p, side, gkP, gy0, dr0, dGk, dGkNow, dBall, d, td, gap, isBox;
+    for (s = 0; s < 2; s++) {
+      side = s ? 'away' : 'home';
+      gkP = goalkeeper(side);
+      if (!gkP || gkP.off || gkP.gkRush) { continue; }
+      gy0 = ownGoalY(side); dr0 = goalDir(side);
+      dGkNow = (gkP.y - gy0) * dr0;
+      dGk = Math.max(dGkNow, (gkP.ty - gy0) * dr0);
+      /* 코너·종료 직전 골키퍼 공격 가담처럼 골문을 벗어난 GK는 '정상 위치'가 아니다 */
+      if (dGk > V75.gkNormMax) { continue; }
+      dBall = (ball.y - gy0) * dr0;
+      if (!(dBall > dGk)) { continue; }
+      isBox = (dBall < V54.boxD + 8);
+      var isOut = (dGkNow >= 5.0);          /* GK가 골라인을 떠난 상태(진짜 문제 상황) */
+      v75t.frames += 1;
+      v75t.gkSum += dGkNow; v75t.gkN += 1;
+      if (dGkNow > v75t.gkMax) { v75t.gkMax = Math.round(dGkNow * 10) / 10; }
+      if (isBox) { v75t.boxFrames += 1; }
+      if (isOut) { v75t.outFrames += 1; }
+      if (dGkNow >= 8) { v75t.deepFrames += 1; }
+      for (i = 0; i < players.length; i++) {
+        p = players[i];
+        if (p.side !== side || p.off || isGK(p) || groupOf(p) !== 'DF') { continue; }
+        d = (p.y - gy0) * dr0; td = (p.ty - gy0) * dr0;
+        gap = d - dGkNow;
+        v75t.pairs += 1;
+        v75t.gapSum += gap; v75t.gapN += 1;
+        if (gap < v75t.gapMin) { v75t.gapMin = Math.round(gap * 10) / 10; }
+        if (isBox) { v75t.boxPairs += 1; }
+        if (isOut) { v75t.outPairs += 1; }
+        if (dGkNow >= 8) { v75t.deepPairs += 1; }
+        if (p.pos === 'CB') { v75t.cbPairs += 1; }
+        if (d < dGkNow) {
+          v75t.behind += 1;
+          if (isBox) { v75t.boxBehind += 1; }
+          if (isOut) { v75t.outBehind += 1; }
+          if (dGkNow >= 8) { v75t.deepBehind += 1; }
+          if (p.pos === 'CB') { v75t.cbBehind += 1; }
+          p.v75behind = (isOut ? ((p.v75behind || 0) + 1) : 0);   /* 연속 프레임은 'GK가 나와 있을 때'만 센다 */
+          if (p.v75behind > v75t.runMax) { v75t.runMax = p.v75behind; }
+          if (!v75t.worst || gap < v75t.worst.gap) {
+            v75t.worst = { side: side, name: p.name, pos: p.pos, gap: Math.round(gap * 10) / 10,
+              dg: Math.round(dGkNow * 10) / 10, ball: Math.round(dBall * 10) / 10 };
+          }
+        } else { p.v75behind = 0; }
+        if (d < dGkNow - V75.dfGap) { v75t.behind2 += 1; }
+        if (td < dGkNow) { v75t.tbehind += 1; }
+        if (td < dGkNow - V75.dfGap) { v75t.tbehind2 += 1; }
+      }
+    }
+  }
   function movePlayer(p, dt) {
     var spd = 9.2 + (p.player.stats.spd / 99) * 8.2;
     if (isGK(p)) { spd = 10.4 + p.player.stats.spd / 40; }
@@ -10693,6 +10830,8 @@
     updateTargets(dt);
     for (i = 0; i < players.length; i++) { movePlayer(players[i], dt); }
     separate();
+    v75SealLines();                 /* v75 — 수비수가 GK 뒤로 내려가지 않게 물리 보정 */
+    v75Collect();                   /* v75 — 수비수↔GK 전후 질서 계측 */
     v52Watch();                     /* v52 — 밀집도 계측(화면 px 기준) */
     v67Watch();                     /* v67 — 수비라인 깊이·팀별 뭉침·최소 간격 */
     v69Watch();                     /* v69 — 평균 좌표·삼각 지원 계측 */
@@ -15535,6 +15674,89 @@
       air: ballAirLook(), bubbles: bubbleLog.slice(-8), box: v71t,
       v71: { on: V71.on, gkNarrow: V71.gkNarrow }, view: M.viewState()
     };
+  };
+
+  /* ═════════ v75 QA — 수비수 ↔ 골키퍼 전후 질서 계측 ═════════
+     인플레이 중 자기 팀 GK보다 골라인 쪽(뒤)에 서 있는 수비수를 프레임/인원 단위로 센다.
+     qaV75(true) 로 누적을 켜고, qaV75Out() 이 누적치를 돌려준다(끄지 않는다). */
+  M.qaV75 = function (on) {
+    if (!v75t.on) { v75t = blankV75(); }
+    v75t.on = (on === undefined) ? true : !!on;
+    return v75t.on;
+  };
+  /* v75 QA — 수비 질서 수정 ON/OFF (A/B 대조용). 끄면 v71의 박스 라인 4.8/7.4 · GK 전진 6+6.4로 돌아간다. */
+  M.qaV75Fix = function (on) {
+    V75.on = (on === undefined) ? 1 : (on ? 1 : 0);
+    return !!V75.on;
+  };
+  M.qaV75Out = function () {
+    var o = {};
+    for (var k in v75t) { if (v75t.hasOwnProperty(k)) { o[k] = v75t[k]; } }
+    o.gkMean = v75t.gkN ? Math.round(v75t.gkSum / v75t.gkN * 10) / 10 : null;
+    o.gapMean = v75t.gapN ? Math.round(v75t.gapSum / v75t.gapN * 10) / 10 : null;
+    o.behindPct = v75t.pairs ? Math.round(v75t.behind / v75t.pairs * 10000) / 100 : null;
+    o.behind2Pct = v75t.pairs ? Math.round(v75t.behind2 / v75t.pairs * 10000) / 100 : null;
+    o.tbehindPct = v75t.pairs ? Math.round(v75t.tbehind / v75t.pairs * 10000) / 100 : null;
+    o.boxBehindPct = v75t.boxPairs ? Math.round(v75t.boxBehind / v75t.boxPairs * 10000) / 100 : null;
+    o.outBehindPct = v75t.outPairs ? Math.round(v75t.outBehind / v75t.outPairs * 10000) / 100 : null;
+    o.deepBehindPct = v75t.deepPairs ? Math.round(v75t.deepBehind / v75t.deepPairs * 10000) / 100 : null;
+    o.cbBehindPct = v75t.cbPairs ? Math.round(v75t.cbBehind / v75t.cbPairs * 10000) / 100 : null;
+    return o;
+  };
+  /* v75 QA — 박스 수비 장면을 결정적으로 유지한다: 상대 공격수를 지정 좌표에 세우고 그 발에 공을
+     묶어 둔다(프레임마다 호출). 여러 프레임을 돌려 수비 라인이 정착한 상태를 측정하기 위한 하네스 전용 훅. */
+  var qaHoldP = { p: null, side: null };
+  M.qaHoldBall = function (side, x, y) {
+    if (!M.running || M.phase === 'ended') { return null; }
+    side = side === 'home' ? 'home' : 'away';
+    var i, p = qaHoldP.p;
+    if (!p || p.side !== side || p.off) {
+      p = null;
+      for (i = 0; i < players.length; i++) {
+        var q = players[i];
+        if (q.side !== side || q.off || isGK(q) || !isFwdGroup(q)) { continue; }
+        if (!p) { p = q; }
+        if (q.pos === 'ST' || q.pos === 'CF') { p = q; break; }
+      }
+      qaHoldP.p = p; qaHoldP.side = side;
+    }
+    if (!p) { return null; }
+    play.phase = 'play'; M.phase = 'play';
+    if (typeof x === 'number') { p.x = clamp(x, 4, WORLD_W - 4); }
+    if (typeof y === 'number') { p.y = clamp(y, 4, WORLD_H - 4); }
+    p.tx = p.x; p.ty = p.y; p.vx = 0; p.vy = 0; p.svx = 0; p.svy = 0; p.moving = false; p.speed = 0;
+    ball.carrier = p; ball.kind = 'idle';
+    ball.x = p.x; ball.y = p.y; ball.z = 0;
+    ball.vx = 0; ball.vy = 0; ball.vz = 0; ball.aim = null; ball.receiver = null; ball.from = null;
+    ball.shot = null; ball.pass = null; ball.crossKind = null;
+    play.atkSide = side;
+    return { name: p.name, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 };
+  };
+  /* v75 QA — 수비 라인·GK 스냅샷(양 팀). 프레임 단위로 읽어 표·그래프로 쓴다. */
+  M.v75 = function () {
+    function one(side) {
+      var gy0 = ownGoalY(side), dr0 = goalDir(side), gkP = goalkeeper(side), i, p, d, td;
+      var o = { side: side, gy: gy0, dir: dr0, phase: play.phase, atk: play.atkSide,
+        ballDepth: Math.round((ball.y - gy0) * dr0 * 10) / 10,
+        ballY: Math.round(ball.y * 10) / 10, gk: null, df: [], behind: 0 };
+      if (gkP) {
+        o.gk = { name: gkP.name, x: Math.round(gkP.x * 10) / 10, y: Math.round(gkP.y * 10) / 10,
+          ty: Math.round(gkP.ty * 10) / 10, depth: Math.round((gkP.y - gy0) * dr0 * 10) / 10,
+          tdepth: Math.round((gkP.ty - gy0) * dr0 * 10) / 10, rush: !!gkP.gkRush };
+      }
+      for (i = 0; i < players.length; i++) {
+        p = players[i];
+        if (p.side !== side || p.off || isGK(p) || groupOf(p) !== 'DF') { continue; }
+        d = (p.y - gy0) * dr0; td = (p.ty - gy0) * dr0;
+        o.df.push({ name: p.name, pos: p.pos, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10,
+          ty: Math.round(p.ty * 10) / 10, depth: Math.round(d * 10) / 10, tdepth: Math.round(td * 10) / 10,
+          kind: p.kind, press: !!p.pressNow, gap: o.gk ? Math.round((d - o.gk.depth) * 10) / 10 : null });
+        if (o.gk && d < o.gk.depth) { o.behind += 1; }
+      }
+      return o;
+    }
+    return { min: Math.round(minute()), phase: play.phase, home: one('home'), away: one('away'),
+      v75: { on: V75.on, cbOn: V75.cbOn, dfOn: V75.dfOn, gkBase: V75.gkBase, gkNear: V75.gkNear, dfGap: V75.dfGap } };
   };
 
   M.qaView = function (on) { return M.setIso(on); };

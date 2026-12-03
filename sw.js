@@ -1,11 +1,11 @@
-/*! 꼬마일레븐 FC v74 — 포켓리그 톡-롤 드리블 · 크로스/패스 궤적 · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v74-20261203';
+/*! 꼬마일레븐 FC v75 — 수비수↔골키퍼 전후 질서 · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v75-20261203';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=73&b=76', './js/data.js?v=73&b=76', './js/pvp.js?v=73&b=76', './js/match.js?v=73&b=76', './js/bgm.js?v=73&b=76', './js/game.js?v=73&b=76',
+        './css/style.css?v=75&b=78', './js/data.js?v=75&b=78', './js/pvp.js?v=75&b=78', './js/match.js?v=75&b=78', './js/bgm.js?v=75&b=78', './js/game.js?v=75&b=78',
         './assets/hero-banner.jpg',
         './assets/lobby/stadium-night.webp', './assets/lobby/locker-tactics.webp',
         './assets/lobby/youth-night.webp', './assets/lobby/trophy-room.webp',
