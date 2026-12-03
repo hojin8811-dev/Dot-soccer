@@ -493,7 +493,45 @@ def main():
         if srv:
             srv.terminate()
 
-    # ── 라이브 ──
+    # ── 라이브 (브라우저) ──
+    if LIVE:
+        with sync_playwright() as pw:
+            br = pw.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--disable-dev-shm-usage'])
+            ctx = br.new_context(viewport={'width': 844, 'height': 390}, device_scale_factor=2,
+                                 is_mobile=True, has_touch=True)
+            pg = ctx.new_page()
+            ler = []
+            pg.on('console', lambda m: ler.append('console: ' + m.text[:200]) if m.type == 'error' else None)
+            pg.on('pageerror', lambda e: ler.append('pageerror: ' + str(e)[:200]))
+            pg.on('response', lambda r: ler.append('http%d %s' % (r.status, r.url)) if r.status >= 400 else None)
+            pg.goto(BASE + Q, wait_until='load')
+            pg.wait_for_timeout(2600)
+            pg.evaluate("() => localStorage.clear()")
+            pg.reload(wait_until='load')
+            pg.wait_for_timeout(2800)
+            pg.evaluate("() => { const G = DS.game, S = G.state(); S.tut = {done:true,step:0,runs:1}; G.save(); G.renderAll(); G.closeModal(); }")
+            pg.wait_for_timeout(400)
+            pg.screenshot(path=os.path.join(SHOT, 'v74_live_home.png'))
+            li = pg.evaluate("() => ({ title: document.title, src: document.querySelector('script[src*=game]').src, mu: (() => { const m = document.querySelector('.lb-mu'); return m ? m.textContent.replace(/\\s+/g,' ').trim() : null; })(), docX: document.documentElement.scrollWidth - document.documentElement.clientWidth })")
+            print('LIVE', json.dumps(li, ensure_ascii=False))
+            chk('v74' in li['title'], '라이브 타이틀 v74', li['title'])
+            chk('v=74&b=77' in li['src'], '라이브 game.js v=74&b=77', li['src'])
+            chk(li['mu'] is not None, '라이브 로비 상성 배지', li['mu'])
+            pg.click('#screen-home [data-act="kickoff"]', force=True)
+            pg.wait_for_timeout(2800)
+            lm = pg.evaluate("() => DS.Match.matchupInfo()")
+            print('LIVE MU', json.dumps(lm, ensure_ascii=False)[:300])
+            chk(lm.get('ready') and abs(lm.get('gap', 0)) >= 0, '라이브 경기 상성 계산', lm.get('gap'))
+            pg.screenshot(path=os.path.join(SHOT, 'v74_live_match.png'))
+            pg.evaluate("() => { DS.Match.qaTurbo(true); }")
+            lr = pg.evaluate("() => DS.Match.qaSim({maxMin: 100})")
+            chk(lr and lr.get('phase') == 'ended', '라이브 90분 완주', (lr or {}).get('phase'))
+            chk(lr and 88 <= lr.get('clock', 0) <= 100, '라이브 경기 시계', (lr or {}).get('clock'))
+            pg.screenshot(path=os.path.join(SHOT, 'v74_live_end.png'))
+            chk(not ler, '라이브 콘솔·페이지 오류 0', ler[:3])
+            br.close()
+
+    # ── 라이브 (파일) ──
     if LIVE:
         import urllib.request
         live = urllib.request.urlopen('https://hojin8811-dev.github.io/Dot-soccer/index.html', timeout=30).read().decode('utf-8')
