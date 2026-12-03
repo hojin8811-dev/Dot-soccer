@@ -1,4 +1,4 @@
-/*! 꼬마일레븐 FC v76 — 현대 전술 축구 RPG · 모바일 UI (style.css · v68 에메랄드 나이트 로비 · 엔진은 js/match.js v71 터치&롤 드리블 · 관성 이동 · 박스 움직임) */
+/*! 꼬마일레븐 FC v77 — 현대 전술 축구 RPG · 모바일 UI (style.css · v68 에메랄드 나이트 로비 · 엔진은 js/match.js v71 터치&롤 드리블 · 관성 이동 · 박스 움직임) */
 :root {
   --bg: #08231e;
   --bg2: #0d332c;
@@ -3922,4 +3922,37 @@ main { margin-left: 64px; padding: 7px 8px 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   #title-start { animation: none; box-shadow: 0 0 14px 3px rgba(255, 205, 90, .18); }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   v77 — 타이틀 화면 검은망고 공식 추천 배지
+   badge.svg 는 #FFFFFF 라운드 사각형 바탕이라 어두운 타이틀 하늘에 그대로 얹으면
+   흰 박스가 튄다 → 《삼국지-꼬마영웅 난타전》(v6.41)과 같은 방식으로
+   invert(1) + mix-blend-mode:screen 으로 흰 바탕을 지우고 금빛 글자만 남긴다.
+   그 뒤에 어두운 반투명 판(::before)을 깔아 조명·꽃가루 위에서도 읽힌다.
+   위치·크기는 js/game.js titleLayout() 이 그림 좌표(오른쪽 위 어두운 하늘)에서 계산한다.
+   ═══════════════════════════════════════════════════════════════════════════ */
+#title-splash .ts-badge {
+  position: absolute; z-index: 2; display: block;
+  line-height: 0; border-radius: 999px;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none;
+}
+#title-splash .ts-badge::before {
+  content: ''; position: absolute; inset: -22% -7%;
+  border-radius: 999px; pointer-events: none;
+  background: radial-gradient(58% 64% at 50% 50%,
+    rgba(3, 18, 15, .40), rgba(3, 18, 15, .16) 62%, rgba(3, 18, 15, 0) 100%);
+}
+#title-splash .ts-badge img {
+  position: relative; display: block; width: 100%; height: auto;
+  filter: invert(1) contrast(1.02) brightness(0.98);
+  mix-blend-mode: screen;
+  opacity: .92;
+  pointer-events: none; -webkit-user-drag: none;
+}
+#title-splash .ts-badge:active img { opacity: .66; }
+#title-splash .ts-badge:focus-visible {
+  outline: 2px solid rgba(255, 224, 150, .85); outline-offset: 4px;
 }

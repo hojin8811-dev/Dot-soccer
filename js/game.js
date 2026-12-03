@@ -1,4 +1,4 @@
-/*! 꼬마일레븐 FC v76 — 우리만의 현대 전술 축구 RPG · 게임 상태 · UI (game.js · v76 코믹 타이틀 접속 화면 · v68 에메랄드 나이트 로비) */
+/*! 꼬마일레븐 FC v77 — 우리만의 현대 전술 축구 RPG · 게임 상태 · UI (game.js · v77 타이틀 검은망고 배지 · v76 코믹 타이틀 접속 화면 · v68 에메랄드 나이트 로비) */
 (function (global) {
   'use strict';
 
@@ -11399,6 +11399,10 @@
   var TITLE_PLATE = { x0: 586 / 1672, y0: 589 / 772, x1: 1088 / 1672, y1: 710 / 772 };
   var TITLE_PAD = { x: 0.0055, y: 0.0095 };   /* 손가락 터치 여유 */
   var TITLE_IW = 1600, TITLE_IH = 739;
+  /* v77 — 검은망고 배지 자리. 그림 1600×739 안에서 오른쪽 위 '어두운 하늘'(관중석 조명 x≈1510 왼쪽,
+     로고·감독·기자와 겹치지 않는 빈 하늘 y 0~110)에 오른쪽 끝을 맞춘다.
+     h = 배지 높이(그림 세로 대비) — 844×390 에서 34px 이 된다. 비율은 badge.svg 200×52. */
+  var TITLE_BADGE = { x1: 1470 / 1600, y0: 40 / 739, h: 65 / 739, aspect: 200 / 52 };
   var titleDone = false, titleHooked = false;
 
   function titleEls() {
@@ -11406,7 +11410,8 @@
     return {
       el: el,
       img: el ? el.querySelector('.ts-art') : null,
-      btn: document.getElementById('title-start')
+      btn: document.getElementById('title-start'),
+      badge: document.getElementById('title-badge')
     };
   }
 
@@ -11431,6 +11436,22 @@
     t.btn.style.height = Math.round(rect.height) + 'px';
     rect.viewW = cw; rect.viewH = ch; rect.scale = s; rect.coverX = ox; rect.coverY = oy;
     global.__DS_TITLE_RECT = rect;
+    /* v77 — 검은망고 배지도 같은 그림 좌표계로 앉힌다(해상도·크롭이 달라도 그림 위 같은 자리).
+       세로가 긴 화면(세로 폰)에서는 그림이 크게 크롭돼 자리가 화면 밖으로 나가므로 8px 안으로 조여 둔다. */
+    if (t.badge) {
+      var bh = TITLE_BADGE.h * dh, bw = bh * TITLE_BADGE.aspect, m = 8;
+      var bx = ox + TITLE_BADGE.x1 * dw - bw, by = oy + TITLE_BADGE.y0 * dh;
+      var roomX = cw - bw, roomY = ch - bh;
+      if (roomX < m * 2) { bw = Math.max(64, cw - m * 2); bh = bw / TITLE_BADGE.aspect; roomX = cw - bw; roomY = ch - bh; }
+      bx = Math.max(m, Math.min(bx, Math.max(m, roomX - m)));
+      by = Math.max(m, Math.min(by, Math.max(m, roomY - m)));
+      t.badge.style.left = Math.round(bx) + 'px';
+      t.badge.style.top = Math.round(by) + 'px';
+      t.badge.style.width = Math.round(bw) + 'px';
+      t.badge.style.height = Math.round(bh) + 'px';
+      global.__DS_TITLE_BADGE_RECT = { left: Math.round(bx), top: Math.round(by),
+        width: Math.round(bw), height: Math.round(bh) };
+    }
     return rect;
   }
 
@@ -11489,6 +11510,10 @@
       titleHooked = true;
       /* 그림 어디를 눌러도 시작(리본 위 버튼이 정식 타깃) */
       t.el.addEventListener('click', function (e) { e.preventDefault(); titleHide(false); });
+      /* v77 — 검은망고 배지는 바깥 링크다. 화면 아무 곳 탭 = 시작 규칙에 먹히지 않게 막는다 */
+      if (t.badge) {
+        t.badge.addEventListener('click', function (e) { e.stopPropagation(); });
+      }
       t.btn.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); titleHide(false); }
       });

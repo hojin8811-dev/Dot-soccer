@@ -1,13 +1,13 @@
-/*! 꼬마일레븐 FC v76 — 코믹 타이틀 접속 화면 · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v76-20261203';
+/*! 꼬마일레븐 FC v77 — 타이틀 화면 검은망고 추천 배지 · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v77-20261203';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=76&b=79', './js/data.js?v=76&b=79', './js/pvp.js?v=76&b=79', './js/match.js?v=76&b=79', './js/bgm.js?v=76&b=79', './js/game.js?v=76&b=79',
+        './css/style.css?v=77&b=80', './js/data.js?v=77&b=80', './js/pvp.js?v=77&b=80', './js/match.js?v=77&b=80', './js/bgm.js?v=77&b=80', './js/game.js?v=77&b=80',
         './assets/hero-banner.jpg',
-        './assets/lobby/title-splash.webp?v=76&b=79',
+        './assets/lobby/title-splash.webp?v=77&b=80',
         './assets/lobby/stadium-night.webp', './assets/lobby/locker-tactics.webp',
         './assets/lobby/youth-night.webp', './assets/lobby/trophy-room.webp',
         './assets/lobby/transfer-stage.webp',
