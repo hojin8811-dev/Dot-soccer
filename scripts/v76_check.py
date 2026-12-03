@@ -789,10 +789,18 @@ def main():
             pg.on('pageerror', lambda e: ler.append('pageerror: ' + str(e)[:200]))
             pg.on('response', lambda r: ler.append('http%d %s' % (r.status, r.url)) if r.status >= 400 else None)
             pg.goto(BASE + Q, wait_until='load')
-            pg.wait_for_timeout(2600)
+            pg.wait_for_timeout(3000)
+            lt = pg.evaluate("() => ({ state: window.__DS_TITLE_STATE, rect: window.__DS_TITLE_RECT, iw: (document.querySelector('.ts-art') || {}).naturalWidth, docx: document.documentElement.scrollWidth - document.documentElement.clientWidth })")
+            print('LIVE TITLE', json.dumps(lt, ensure_ascii=False)[:320], flush=True)
+            chk(lt['state'] == 'shown' and lt['iw'] == 1600 and lt['docx'] == 0, '라이브 타이틀 표시(1600px · 넘침 0)', (lt['state'], lt['iw'], lt['docx']))
+            pg.screenshot(path=os.path.join(SHOT, 'v76_live_title.png'))
             pg.evaluate("() => localStorage.clear()")
             pg.reload(wait_until='load')
             pg.wait_for_timeout(2800)
+            chk(pg.evaluate("() => window.__DS_TITLE_STATE") == 'shown', '라이브 새로고침 후에도 타이틀 먼저', 'shown')
+            pg.click('#title-start', force=True)
+            pg.wait_for_timeout(1200)
+            chk(pg.evaluate("() => window.__DS_TITLE_STATE") == 'hidden', '라이브 게임 시작 → 로비', 'hidden')
             pg.evaluate("() => { const G = DS.game, S = G.state(); S.tut = {done:true,step:0,runs:1}; G.save(); G.renderAll(); G.closeModal(); }")
             pg.wait_for_timeout(400)
             pg.screenshot(path=os.path.join(SHOT, 'v76_live_home.png'))
@@ -819,9 +827,12 @@ def main():
     if LIVE:
         import urllib.request
         live = urllib.request.urlopen('https://hojin8811-dev.github.io/Dot-soccer/index.html', timeout=30).read().decode('utf-8')
-        chk('v=76&b=79' in live, '라이브 캐시 버스터 v=74&b=77', re.findall(r'v=76&b=79', live)[:1])
+        chk('v=76&b=79' in live, '라이브 캐시 버스터 v=76&b=79', re.findall(r'v=76&b=79', live)[:1])
+        chk('title-splash.webp?v=76&b=79' in live, '라이브 타이틀 이미지 참조', 'title-splash' in live)
         chk('v76' in live, '라이브 타이틀 v76', re.findall(r'<title>([^<]+)', live)[:1])
-        for f in ('js/match.js', 'js/data.js', 'js/game.js', 'css/style.css'):
+        for f in ('js/match.js', 'js/data.js', 'js/game.js', 'css/style.css', 'sw.js',
+                  'manifest.webmanifest', 'assets/lobby/title-splash.webp', 'HANDOFF.md', 'README.md',
+                  'scripts/v76_check.py'):
             u = 'https://raw.githubusercontent.com/hojin8811-dev/Dot-soccer/main/' + f
             remote = urllib.request.urlopen(u, timeout=30).read()
             chk(hashlib.md5(remote).hexdigest() == md5(f), '라이브 md5 일치 ' + f, hashlib.md5(remote).hexdigest()[:10])
