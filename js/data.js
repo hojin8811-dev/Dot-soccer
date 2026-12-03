@@ -633,6 +633,172 @@
     return vs.length > 1 ? vs[1] : fam;
   };
 
+  /* ═══════════════════════════════════════════════════════════════════════════
+     v74 — 포메이션 상성 매트릭스 (호진님: "오버롤 5 정도 차이는 전술로 메꿀 수 있게.
+     정말 전술게임으로.. 포메이션마다 다른 포메이션 어디에 강하고 그 포메를 어떻게 쓰느냐에
+     따라서 경기가 달라지는 걸 보고 싶어")
+
+     14개 포메이션 가족을 '전술 성향' 8개 축으로 요약하고, 그 축끼리의 유불리를 규칙으로 푼다.
+       wing      측면 과부하(윙백·윙어를 2대1로 겹치는 힘)
+       wideFwd   최전방에 넓게 서는 공격수 수(3백 뒤 공간을 노리는 힘)
+       center    중앙 점유·침투(하프스페이스·다이아몬드)
+       flankDef  측면 수비 두께(5백·윙백 내려앉기)
+       centerDef 중앙 수비 두께(더블 볼란치·3CB)
+       lineH     수비 라인 높이(뒷공간 노출)
+       sit       내려앉아 역습하는 정도
+       siege     상대를 자기 진영에 가두는 압박·점유(지공)
+       build     후방 빌드업 점유 성향
+       twoLine   두 줄 블록 유지(4-4-2 · 4-1-4-1)
+       attFwd    공격에 남기는 인원
+     ══════════════════════════════════════════════════════════════════════════ */
+  var MU_TRAITS = {
+    '4-2-3-1': { nick: '두 줄 압박',      wing: 1.6, wideFwd: 2, center: 1.2, flankDef: 1.1, centerDef: 2.0, lineH: 1.5, sit: 0.2, siege: 1.4, build: 1.4, twoLine: 1.0, attFwd: 3, backN: 4 },
+    '4-3-3':   { nick: '넓은 삼각',        wing: 1.6, wideFwd: 2, center: 1.0, flankDef: 1.1, centerDef: 1.3, lineH: 1.0, sit: 0.2, siege: 1.0, build: 1.2, twoLine: 0.6, attFwd: 3, backN: 4 },
+    '4-1-4-1': { nick: '두 줄 블록',       wing: 1.4, wideFwd: 2, center: 1.4, flankDef: 1.4, centerDef: 1.0, lineH: 0.7, sit: 0.5, siege: 1.1, build: 1.1, twoLine: 1.4, attFwd: 1, backN: 4 },
+    '4-4-2':   { nick: '중앙 다이아',      wing: 0.6, wideFwd: 0, center: 1.5, flankDef: 0.4, centerDef: 1.5, lineH: 0.9, sit: 0.6, siege: 1.3, build: 1.1, twoLine: 1.2, attFwd: 2, backN: 4 },
+    '4-2-2-2': { nick: '하프스페이스',     wing: 0.8, wideFwd: 0, center: 1.8, flankDef: 0.8, centerDef: 1.7, lineH: 1.3, sit: 0.2, siege: 1.2, build: 1.0, twoLine: 0.8, attFwd: 2, backN: 4 },
+    '4-1-3-2': { nick: '전방 다이아',      wing: 0.5, wideFwd: 0, center: 1.7, flankDef: 0.4, centerDef: 1.0, lineH: 1.1, sit: 0.3, siege: 1.0, build: 1.0, twoLine: 0.8, attFwd: 2, backN: 4 },
+    '3-5-2':   { nick: '윙백 과부하',      wing: 2.0, wideFwd: 0.4, center: 1.7, flankDef: 1.1, centerDef: 1.4, lineH: 1.2, sit: 0.2, siege: 0.8, build: 0.8, twoLine: 0.6, attFwd: 2, backN: 3 },
+    '3-4-2-1': { nick: '윙백·두 10번',     wing: 2.0, wideFwd: 0.5, center: 1.6, flankDef: 1.2, centerDef: 0.8, lineH: 1.1, sit: 0.3, siege: 0.9, build: 0.9, twoLine: 0.6, attFwd: 1, backN: 3 },
+    '3-2-4-1': { nick: '박스 미드필더',    wing: 1.8, wideFwd: 0.6, center: 1.8, flankDef: 1.0, centerDef: 1.2, lineH: 1.4, sit: 0.0, siege: 0.9, build: 1.0, twoLine: 0.5, attFwd: 1, backN: 3 },
+    '3-4-1-2': { nick: '스리백 더블 볼란테', wing: 1.9, wideFwd: 0.4, center: 1.6, flankDef: 1.1, centerDef: 1.5, lineH: 1.0, sit: 0.4, siege: 0.9, build: 0.9, twoLine: 0.7, attFwd: 2, backN: 3 },
+    '5-3-2':   { nick: '5백 역습',         wing: 1.4, wideFwd: 0.3, center: 1.2, flankDef: 1.9, centerDef: 1.5, lineH: 0.0, sit: 1.5, siege: 0.0, build: 0.6, twoLine: 1.0, attFwd: 2, backN: 5 },
+    '5-2-2-1': { nick: '5백·두 10번',      wing: 1.4, wideFwd: 0.3, center: 1.4, flankDef: 1.9, centerDef: 1.6, lineH: 0.5, sit: 1.6, siege: 0.1, build: 0.6, twoLine: 1.0, attFwd: 1, backN: 5 },
+    '3-3-1-3': { nick: '초공격 3톱',       wing: 1.7, wideFwd: 2, center: 1.3, flankDef: 0.9, centerDef: 1.0, lineH: 1.9, sit: 0.0, siege: 0.6, build: 0.8, twoLine: 0.4, attFwd: 3, backN: 3 },
+    '4-2-4':   { nick: '클래식 4톱',       wing: 1.7, wideFwd: 2, center: 0.8, flankDef: 0.7, centerDef: 0.6, lineH: 1.4, sit: 0.0, siege: 0.7, build: 0.8, twoLine: 0.5, attFwd: 4, backN: 4 }
+  };
+  /* 포메이션별 '이렇게 써야 살아나는' 지시 — 경기 중 터치라인 지시 4축과 대조해 궁합(fit)을 낸다.
+     fit 이 낮으면 상성 보정이 30%만 남는다. 즉 같은 포메이션도 어떻게 쓰느냐로 판이 달라진다. */
+  var MU_SCRIPT = {
+    '4-2-3-1': { mentality: ['attacking', 'balanced'], line: ['high', 'standard'], press: ['high', 'normal'], focus: ['balance', 'center'] },
+    '4-3-3':   { mentality: ['attacking', 'balanced'], line: ['high', 'standard'], press: ['high', 'normal'], focus: ['balance', 'left', 'right'] },
+    '4-1-4-1': { mentality: ['balanced', 'defensive'], line: ['standard'], press: ['normal', 'low'], focus: ['balance', 'left', 'right'] },
+    '4-4-2':   { mentality: ['balanced', 'defensive'], line: ['standard', 'deep'], press: ['normal', 'low'], focus: ['center', 'balance'] },
+    '4-2-2-2': { mentality: ['attacking', 'balanced'], line: ['high', 'standard'], press: ['high', 'normal'], focus: ['center', 'balance'] },
+    '4-1-3-2': { mentality: ['attacking'], line: ['standard', 'high'], press: ['normal', 'high'], focus: ['center'] },
+    '3-5-2':   { mentality: ['balanced', 'attacking'], line: ['standard', 'high'], press: ['normal', 'high'], focus: ['left', 'right', 'balance'] },
+    '3-4-2-1': { mentality: ['balanced', 'attacking'], line: ['standard', 'high'], press: ['normal', 'high'], focus: ['left', 'right', 'balance'] },
+    '3-2-4-1': { mentality: ['attacking'], line: ['high'], press: ['high', 'normal'], focus: ['center', 'balance'] },
+    '3-4-1-2': { mentality: ['balanced', 'attacking'], line: ['standard', 'high'], press: ['normal'], focus: ['left', 'right', 'balance'] },
+    '5-3-2':   { mentality: ['defensive', 'balanced'], line: ['deep'], press: ['low', 'normal'], focus: ['balance', 'left', 'right'] },
+    '5-2-2-1': { mentality: ['defensive', 'balanced'], line: ['deep', 'standard'], press: ['low', 'normal'], focus: ['balance', 'center'] },
+    '3-3-1-3': { mentality: ['allout', 'attacking'], line: ['high'], press: ['high'], focus: ['balance', 'left', 'right'] },
+    '4-2-4':   { mentality: ['attacking', 'allout'], line: ['high'], press: ['high', 'normal'], focus: ['left', 'right', 'balance'] }
+  };
+  var MU_AXIS_KO = {
+    wing: '측면 과부하', space: '3백 뒷공간', block: '두 줄 블록', counter: '5백 역습',
+    center: '중앙 점유', flankWall: '측면 봉쇄', siege: '지공 수세', wingLocked: '측면 막힘', centerBlocked: '중앙 막힘'
+  };
+  DS.MU_TRAITS = MU_TRAITS;
+  DS.MU_SCRIPT = MU_SCRIPT;
+  DS.MU_AXIS_KO = MU_AXIS_KO;
+  DS.muTraitsOf = function (key) {
+    return MU_TRAITS[DS.familyOf(key)] || MU_TRAITS['4-4-2'];
+  };
+  /* 상성 판정 — 규칙 6개. 결과는 -2.0 ~ +2.0 (1.0 ≈ OVR 3점). */
+  DS.matchupOf = function (myKey, oppKey) {
+    var A = DS.muTraitsOf(myKey), B = DS.muTraitsOf(oppKey);
+    var me = DS.familyOf(myKey), op = DS.familyOf(oppKey);
+    var score = 0, axes = [];
+    function add(v, ax) { score += v; axes.push({ ax: ax, v: Math.round(v * 100) / 100 }); }
+    if (me !== op) {
+      /* ① 측면 과부하 — 상대 측면 수비가 얇으면 2대1로 벌린다 */
+      if (A.wing >= 1.4 && B.flankDef <= 0.5) { add(1.2, 'wing'); }
+      else if (A.wing >= 1.4 && B.flankDef <= 0.85) { add(1.0, 'wing'); }
+      else if (A.wing >= 1.4 && B.flankDef >= 1.7) { add(-0.4, 'wingLocked'); }
+      /* ② 3백 뒤 공간 — 넓은 전방 3인이 3백 옆·뒤를 노린다 */
+      if (B.backN === 3 && A.wideFwd >= 2) { add(1.0, 'space'); }
+      else if (B.lineH >= 1.0 && A.attFwd >= 2 && A.wideFwd >= 1) { add(0.5, 'space'); }
+      /* ③ 두 줄 블록 — 상대 후방 빌드업의 길목을 잠근다 */
+      if (A.twoLine >= 1.2 && B.build >= 1.1) { add(0.7, 'block'); }
+      /* ④ 5백 역습 — 상대 라인이 높고 전진 인원이 많으면 뒷공간이 열린다 */
+      if (A.sit >= 1.2 && B.lineH >= 1.0 && B.attFwd >= 3) { add(1.6, 'counter'); }
+      else if (A.sit >= 1.2 && B.lineH >= 1.0 && B.attFwd >= 2) { add(1.2, 'counter'); }
+      if (A.sit >= 1.2 && B.siege >= 1.2) { add(-1.8, 'siege'); }
+      /* ⑤ 중앙 점유 — 상대 중앙 수비가 얇으면 하프스페이스로 찌른다 */
+      if (A.center >= 1.6 && B.centerDef <= 1.0) { add(0.8, 'center'); }
+      else if (A.center >= 1.6 && B.centerDef >= 1.8) { add(-0.4, 'centerBlocked'); }
+      /* ⑥ 측면 봉쇄 — 5백이 상대 측면 과부하를 두 줄로 받아낸다 */
+      if (B.wing >= 1.5 && A.flankDef >= 1.7) { add(0.5, 'flankWall'); }
+    }
+    score = Math.max(-2, Math.min(2, Math.round(score * 100) / 100));
+    var main = null, i;
+    for (i = 0; i < axes.length; i++) {
+      if (axes[i].v > 0 && (!main || axes[i].v > main.v)) { main = axes[i]; }
+    }
+    return { my: myKey, opp: oppKey, myFam: me, oppFam: op, score: score, axes: axes, main: main ? main.ax : null,
+      label: DS.matchupLabel(score) };
+  };
+  DS.matchupLabel = function (score) {
+    if (score >= 1.0) { return { key: 'up', cls: 'mu-up', icon: '⚡ 전술 우위', short: '전술 우위' }; }
+    if (score >= 0.45) { return { key: 'up2', cls: 'mu-up2', icon: '↗ 우위', short: '약우위' }; }
+    if (score <= -1.0) { return { key: 'down', cls: 'mu-down', icon: '⚠ 상성 열세', short: '상성 열세' }; }
+    if (score <= -0.45) { return { key: 'down2', cls: 'mu-down2', icon: '↘ 열세', short: '약열세' }; }
+    return { key: 'even', cls: 'mu-even', icon: '⚖ 호각', short: '호각' };
+  };
+  /* 전술 궁합 — 지금 지시(4축)가 이 포메이션의 문법에 얼마나 맞는가 (0~1). */
+  DS.tacticFit = function (key, touch) {
+    touch = touch || {};
+    var sc = MU_SCRIPT[DS.familyOf(key)] || MU_SCRIPT['4-4-2'];
+    var W = { mentality: 0.8, line: 1.4, press: 1.2, focus: 0.6 }, tot = 0, got = 0, k, i, v, ok;
+    var hit = {};
+    for (k in W) {
+      if (!W.hasOwnProperty(k)) { continue; }
+      tot += W[k];
+      v = touch[k];
+      /* touch 객체의 필드명은 pressing — 스크립트는 press 로 쓴다 */
+      if (k === 'press' && (v == null)) { v = touch.pressing; }
+      ok = false;
+      for (i = 0; i < sc[k].length; i++) { if (sc[k][i] === v) { ok = true; } }
+      hit[k] = ok;
+      if (ok) { got += W[k]; }
+    }
+    return { fit: tot ? Math.round(got / tot * 100) / 100 : 0, hit: hit, want: sc };
+  };
+  /* 1줄 전술 팁 — "어디에 강하고 어떻게 쓰면 좋은지" */
+  DS.matchupTips = function (myKey, oppKey) {
+    var mu = DS.matchupOf(myKey, oppKey), sc = MU_SCRIPT[DS.familyOf(myKey)] || MU_SCRIPT['4-4-2'];
+    var LAB = { defensive: '수비적', balanced: '균형', attacking: '공격적', allout: '총공세',
+      deep: '라인 내리기', standard: '라인 유지', high: '라인 올리기',
+      low: '압박 낮게', normal: '압박 보통', balance: '양쪽 루트', left: '좌측 루트', center: '중앙 루트', right: '우측 루트' };
+    /* 압박은 라인과 같은 키(high/low/normal)를 쓰므로 따로 푼다 */
+    var PRES = { low: '압박 낮게', normal: '압박 보통', high: '전방 압박' };
+    var myT = DS.muTraitsOf(myKey), opT = DS.muTraitsOf(oppKey);
+    var how = LAB[sc.mentality[0]] + ' · ' + LAB[sc.line[0]] + ' · ' + (PRES[sc.press[0]] || LAB[sc.press[0]]) + ' · ' + LAB[sc.focus[0]];
+    var out = { how: how, line1: '', line2: '', badge: mu.label, score: mu.score, mu: mu };
+    var a = mu.main;
+    if (a === 'wing') { out.line1 = '상대 ' + DS.familyOf(oppKey) + ' · 측면 수비가 얇습니다 — 윙백·윙어로 터치라인 2대1을 만들면 크로스 찬스가 커집니다.'; }
+    else if (a === 'space') { out.line1 = '상대 ' + DS.familyOf(oppKey) + ' · 수비 라인이 높습니다 — 투톱·윙어를 뒷공간에 먼저 뛰게 하세요.'; }
+    else if (a === 'block') { out.line1 = '상대는 후방 빌드업을 즐깁니다 — 두 줄 블록으로 길목을 잠그고 전진 패스를 끊으세요.'; }
+    else if (a === 'counter') { out.line1 = '상대는 라인을 높게 올립니다 — 내려앉아 있다가 탈취 즉시 뒷공간 한 방으로 뒤집으세요.'; }
+    else if (a === 'center') { out.line1 = '상대 중앙 수비가 얇습니다 — 하프스페이스 2선 침투와 짧은 2:1로 중앙을 찌르세요.'; }
+    else if (a === 'flankWall') { out.line1 = '상대 측면 과부하를 5백 두 줄로 받아냅니다 — 윙백은 내려서고 역습 한 방을 노리세요.'; }
+    else if (a === 'siege') { out.line1 = '상대가 공을 오래 쥡니다 — 5백으로 버티다가 세트피스·역습 한 번에 거는 승부가 필요합니다.'; }
+    else if (a === 'wingLocked') { out.line1 = '상대 측면이 두껍습니다 — 터치라인 대신 안쪽 컷인과 중앙 2:1로 방향을 바꾸세요.'; }
+    else if (a === 'centerBlocked') { out.line1 = '상대 중앙이 두껍습니다 — 중앙 돌파 대신 반대편 전환과 측면 크로스로 우회하세요.'; }
+    else { out.line1 = '상성은 호각입니다 — 지시로 상대 약점(' + (opT.flankDef <= 0.8 ? '측면' : opT.centerDef <= 1.0 ? '중앙' : '뒷공간') + ')을 먼저 찌르세요.'; }
+    out.line2 = '추천 지시 — ' + how;
+    /* 로비 한 줄용 짧은 문구 */
+    var SHORT = {
+      wing: '상대 측면이 얇다 — 윙백 2대1 크로스', space: '상대 라인 뒤가 열렸다 — 뒷공간 침투',
+      block: '상대 빌드업 차단 — 두 줄 블록', counter: '내려서다 한 방 — 역습',
+      center: '중앙 하프스페이스로 침투', flankWall: '5백 두 줄로 측면 봉쇄 후 역습',
+      siege: '공을 내주고 세트피스·역습 승부', wingLocked: '측면 대신 안쪽 컷인',
+      centerBlocked: '중앙 대신 반대편 전환'
+    };
+    out.short = SHORT[a] || ('상대 약점(' + DS.weakPointOf(oppKey) + ')을 먼저 찌르기');
+    out.short2 = LAB[sc.line[0]] + ' · ' + (PRES[sc.press[0]] || LAB[sc.press[0]]);
+    return out;
+  };
+  /* 감독·AI 용 짧은 한 줄: 상대 포메이션의 약점 */
+  DS.weakPointOf = function (key) {
+    var T = DS.muTraitsOf(key);
+    if (T.flankDef <= 0.75) { return '측면'; }
+    if (T.centerDef <= 1.0) { return '중앙'; }
+    if (T.lineH >= 1.2) { return '뒷공간'; }
+    return '세트피스';
+  };
+
   DS.FORMATION_KEYS = ['4-2-3-1', '3-4-2-1', '4-3-3', '4-1-4-1', '4-4-2', '3-5-2', '5-3-2', '4-2-2-2'];
   DS.ANOMALY_KEYS = ['3-2-4-1', '3-4-1-2', '4-1-3-2', '5-2-2-1', '3-3-1-3', '4-2-4'];
   DS.ALL_FORMATION_KEYS = DS.FORMATION_KEYS.concat(DS.ANOMALY_KEYS);

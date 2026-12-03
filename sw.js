@@ -1,5 +1,5 @@
-/*! 꼬마일레븐 FC v73 — 포켓리그 톡-롤 드리블 · 크로스/패스 궤적 · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v73-20261202';
+/*! 꼬마일레븐 FC v74 — 포켓리그 톡-롤 드리블 · 크로스/패스 궤적 · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v74-20261203';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {

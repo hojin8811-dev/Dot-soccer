@@ -353,6 +353,18 @@
   };
   var v73t = { taps: 0, minD: 99, maxD: 0, d: 0, tapT: 0, z: 0, trace: [], cap: 3000, ev: [] };
   function blankV73() { return { taps: 0, minD: 99, maxD: 0, d: 0, tapT: 0, z: 0, trace: [], cap: 3000, ev: [] }; }
+
+  /* ═════════ v74 — 포메이션 상성 & 전술 궁합 (js/data.js DS.matchupOf / DS.tacticFit)
+     상성 점수(-2~+2)를 '가상 OVR'로 바꿔 powerGap 에 더한다. 그러면 v39부터 튜닝된
+     패스 오차·태클·슈팅 빈도·xG 곡선이 그대로 상성 효과를 나눠 받는다(별도 밸런스 불필요).
+       edge = score × 3.0 × (0.30 + 0.70×fit)   → score 1 = OVR 3점, score 2 = OVR 6점
+     fit 은 사용자의 터치라인 지시 4축(성향·라인·압박·루트)이 그 포메이션 문법에 맞는 비율. */
+  var V74 = { on: 1, K: 5.4, fitFloor: 0.25, bonus: 0.5, aiK: 0.45, aiAxis: 0.55, cap: 13, capDown: 7,
+    wingCross: 0.30, wingErr: 0.14, throughErr: 0.12, counterXg: 0.95, counterWin: 3.6,
+    blockErr: 0.10, blockPress: 5, centerXg: 0.08 };
+  var muT = { ready: false, home: null, away: null, hitAt: {} };
+  var v74t = { wingCross: { home: 0, away: 0 }, notes: 0 };
+  function blankV74() { return { wingCross: { home: 0, away: 0 }, notes: 0 }; }
   /* v73 — 한 번의 톡: 선수 진행 방향으로 선수보다 빠르게 찬다(좌우 발 교대 미세 흔들림). */
   function v73Tap(dirX, dirY, pspeed) {
     var side = (ball.tapSide === 1) ? -1 : 1;          /* 왼발↔오른발 교대 */
@@ -729,7 +741,34 @@
   /* v33 — 두 팀 선발 평균 OVR 차이(홈 − 원정). 경합·차단·슛 확률과 전술 카드 무게에 반영한다. */
   var powerGap = 0;
   var teamOvr = { home: 0, away: 0 };
-  function gapOf(side) { return side === 'home' ? powerGap : -powerGap; }
+  /* v74 — 상성·전술 궁합이 만든 '가상 OVR'을 전력차에 더한다. 준비 전(킥오프 이전)에는 0. */
+  function muEdgeOf(side) {
+    if (!V74.on || !muT.ready || !muT[side]) { return 0; }
+    return muT[side].edge;
+  }
+  function gapOf(side) {
+    var g = side === 'home' ? powerGap : -powerGap;
+    if (V74.on && muT.ready) { g += muEdgeOf(side) - muEdgeOf(side === 'home' ? 'away' : 'home'); }
+    /* 하네스 전용 — 상성 보정을 임의 값으로 고정해 gap→승률 곡선을 잰다 */
+    if (muT.override != null) { g += (side === 'home' ? muT.override : -muT.override); }
+    return g;
+  }
+  /* 내려앉는 대형(5백·로우 블록)의 골문 앞 밀도 — 상대 박스 슈팅 xG 를 깎는다 */
+  function muBlockK(side) {
+    if (!V74.on || !muT.ready || !muT[side]) { return 0; }
+    var T = DS.muTraitsOf(muT[side].my);
+    if (!T || T.sit < 1.2) { return 0; }
+    return Math.min(1, T.sit / 1.6) * (muT[side].fitK >= 1 ? 1 : muT[side].fitK);
+  }
+  /* 상성 축의 세기(0~1) — fit 이 낮으면 같이 줄어든다. 경기 중 지시를 바꾸면 muBoot 가 다시 계산한다. */
+  function muAxis(side, ax) {
+    if (!V74.on || !muT.ready || !muT[side]) { return 0; }
+    var o = muT[side], i;
+    for (i = 0; i < o.axes.length; i++) {
+      if (o.axes[i].ax === ax && o.axes[i].v > 0) { return o.axes[i].v * o.fitK; }
+    }
+    return 0;
+  }
   /* 기본 능력치 차이를 경기력으로 옮기는 계수.
      v39 — OVR 1당 1.8% → 2.8%, 상한 ±32% → ±58%.
      (OVR +10이면 1.28, +20이면 1.56 — 경합·태클이 확실히 기운다) */
@@ -2251,6 +2290,42 @@
     return homeMetrics;
   }
   /* ── v14 감독 전술 철학: 감독마다 피치 위 움직임이 실제로 달라진다 ── */
+  function muTouchOf(side) {
+    if (side === 'home') {
+      return { mentality: touch.mentality, pressing: touch.pressing, line: touch.line, focus: touch.focus };
+    }
+    /* 원정 AI 의 지시는 경기 중 포스처다. 포메이션 문법과 대조해 fit 을 낸다. */
+    var m = aiPosture === 'defense' ? 'defensive' : (aiPosture === 'attack' ? 'attacking' : (aiPosture === 'allout' ? 'allout' : 'balanced'));
+    return { mentality: m, pressing: 'normal', line: 'standard', focus: 'balance' };
+  }
+  function muBoot() {
+    muT.ready = false; muT.home = null; muT.away = null; muT.hitAt = {};
+    if (!V74.on || !cfg || !DS.matchupOf) { return null; }
+    var hf = formationOf('home'), af = formationOf('away');
+    var mh = DS.matchupOf(hf, af), ma = DS.matchupOf(af, hf);
+    var fitH = DS.tacticFit(hf, muTouchOf('home')).fit;
+    var fitA = DS.tacticFit(af, muTouchOf('away')).fit;
+    /* AI 감독은 자기 포메이션에 맞는 변형을 골라 데려온다 — 최소 0.75 는 갖춘 것으로 본다 */
+    fitA = Math.max(0.75, fitA);
+    function mk(mu, fit) {
+      /* 궁합 25% 미만 = 그 포메이션 문법을 거의 안 쓴 것 → 상성 보너스 0.
+         25~100% 구간에서 0~1 로 올라간다(100% = 온전한 상성 보정). */
+      var fitK = Math.max(0, (fit - V74.fitFloor) / (1 - V74.fitFloor));
+      var edge = mu.score * V74.K * fitK;
+      if (mu.score >= 0.5 && fit >= 0.9) { edge += V74.bonus; }
+      edge = Math.max(-V74.capDown, Math.min(V74.cap, edge));
+      return { score: mu.score, axes: mu.axes, fit: fit, fitK: fitK,
+        edge: Math.round(edge * 100) / 100, main: mu.main, my: mu.my, opp: mu.opp, label: mu.label };
+    }
+    muT.home = mk(mh, fitH);
+    muT.away = mk(ma, fitA);
+    /* AI 는 자기 포메이션을 '상대를 보고 고른' 것이 아니다 — 상성 보정을 45%만 받는다.
+       그래야 플레이어가 상성을 맞췄을 때의 보상이 AI 의 우연한 유불리에 묻히지 않는다. */
+    muT.away.edge = Math.round(muT.away.edge * V74.aiK * 100) / 100;
+    muT.away.fitK *= V74.aiAxis;
+    muT.ready = true;
+    return M.matchupInfo();
+  }
   function styleKeyOf(side) {
     return (side === 'home' ? (cfg && cfg.homeTacticStyle) : (cfg && cfg.awayTacticStyle)) || 'balanced';
   }
@@ -2387,6 +2462,8 @@
     var stl = styleOf(side);
     var press = m.press + stl.press;
     press += shapeOf(side).press;
+    /* v74 — 두 줄 블록 상성: 상대 빌드업 길목을 잠그면 첫 압박이 한 발 빨라진다 */
+    press += V74.blockPress * muAxis(side, 'block');
     /* v38 — 라커룸 성향: 헌신형이 많을수록, 같은 성향 시너지가 켜질수록 압박이 세진다 */
     press += ((lockCount[side] || {}).dev || 0) * 1.4 + synOf(side, 'dev') * 100;
     if (side === 'home') {
@@ -3183,6 +3260,8 @@
       mentality: LEGACY_MENT[tactic] || 'balanced',
       pressing: 'normal', line: 'standard', focus: 'balance'
     };
+    /* v74 — 포메이션 상성·전술 꿍합을 이 경기의 전력차에 얹는다 */
+    muBoot();
     touchFx = { t: 0, t0: 2.6, label: '', tone: '' };
     v20t = blankV20();
     touchCount = 0;
@@ -3217,6 +3296,7 @@
     v69t = blankV69();                           /* v69 — 평균 좌표·패스·삼각·퇴장 계측 초기화 */
     v71t = blankV71();                           /* v71 — 박스·GK 계측 초기화 */
     v73t = blankV73();                           /* v73 — 톡·롤 드리블 계측 초기화 */
+    v74t = blankV74();                           /* v74 — 상성·전술 궁합 계측 초기화 */
     ball.tapT = 0; ball.tapSide = 0; ball.vz = 0;
     v69Count.frame = -1;
     v60RoleBoot();
@@ -6069,8 +6149,10 @@
     }
     if (prog < 0.45) {
       play.counterSide = toP.side;
-      play.counterT = Math.max(play.counterT, 5.5);
+      play.counterT = Math.max(play.counterT, 5.5 + V74.counterWin * muAxis(toP.side, 'counter'));
       setSit(toP.side === 'home' ? 'counterAtk' : 'counterDef', '', true);
+      /* v74 — 5백 역습 상성: 탈취 순간 최전방이 등짝으로 동시에 출발한다 */
+      if (muAxis(toP.side, 'counter') > 0.3) { fastBreakRun(toP.side, oppLine); }
       say(toP.side === 'home'
         ? '⚡ 볼을 끊고 빠른 역습! 상대 수비가 흐트러졌습니다!'
         : '⚠️ 위험합니다! 상대 역습이 시작됩니다 — 수비 라인 복귀!', 'tackle');
@@ -6479,13 +6561,21 @@
         var wOf = Math.abs(q.x - 50);
         score += ctacWing() * (wOf > 30 ? 8 : (wOf < 12 ? -3 : 0));
       }
+      /* v74 — 중앙 점유 상성: 하프스페이스·중앙 전진 패스를 먼저 본다 */
+      if (muAxis(p.side, 'center') > 0 && Math.abs(q.x - 50) < 17 && fwd > 0) {
+        score += 9 * muAxis(p.side, 'center');
+      }
       /* v14 감독 전술: 짧은 패스 취향 / 직선 롱볼 / 수비 뒤 스루패스 성향 */
       score += sty.shortBias * (d < 18 ? 12 : (d > 30 ? -12 : 0));
       score += sty.longBias * (d > 28 ? 12 : 0);
-      if (isBehindLine(q) && open > 4) { score += (sty.throughBias - 1) * 11; }
+      if (isBehindLine(q) && open > 4) { score += (sty.throughBias - 1) * 11 + 12 * muAxis(p.side, 'space'); }
       /* v69 ④ — 역습 창에서는 뒷공간 스루패스를 먼저 본다 */
       if (V69.on && v69Counter.t > 0 && v69Counter.side === p.side && isBehindLine(q) && open > 4) {
         score += V69.counterThrough;
+      }
+      /* v74 — 5백 역습 상성: 전환 창에서는 라인 뒤로 찌르는 패스를 최우선으로 본다 */
+      if (play.counterSide === p.side && (play.counterT || 0) > 0 && isBehindLine(q) && open > 4) {
+        score += 18 * muAxis(p.side, 'counter');
       }
       /* v19 ① — 전환 창: 세로로 찌르는 팀은 앞선 동료를 먼저 본다 */
       if (trans.side === p.side && trans.kind === 'vertical' && fwd > 0) {
@@ -6579,6 +6669,11 @@
     /* v61 — 킬패스 장인: 뒤공간이 조금만 열려도 스루패스를 먼저 본다(찬스 메이킹) */
     else if (pbOf(p).killPass > 0 && best.fwd > 6 && best.open > 5 && chance(pbOf(p).killPass * 2)) { type = 'through'; }
     else if (best.fwd > 5) { type = 'progressive'; }
+    /* v74 — 측면 과부하 상성: 측면 수비가 얇은 상대에게는 터치라인에서 한 번 더 올려 본다 */
+    if (type !== 'cross' && type !== 'switchLong' && play.stage !== 'build' &&
+        (p.x < 26 || p.x > 74) && best.fwd > 0 && chance(V74.wingCross * muAxis(p.side, 'wing'))) {
+      type = 'cross'; v35t.cross[p.side] += 1; v74t.wingCross[p.side] += 1;
+    }
     /* v14 — 크로스 성향이 낮은 감독(티키타카)은 박스 옆에서 올리지 않고 안으로 접어 연결한다 */
     if (type === 'cross' && !chance(clamp(0.62 * sty.crossBias * (1 + lockVal(p, 'cross')), 0.12, 0.98))) { type = 'progressive'; }
     /* v14 — 스루패스 성향이 강한 감독(역습·직선)은 중원에서도 뒤공간을 먼저 본다 */
@@ -6655,6 +6750,18 @@
       var kpb = pbOf(p);
       if (kpb.gkKick > 0 || kpb.gkDist > 0) { err *= (1 - clamp(kpb.gkKick + kpb.gkDist, 0, 0.30)); }
     }
+    /* v74 — 상성 축별 패스 정확도: 측면 과부하는 크로스, 뒷공간 상성은 스루패스가 정확해진다 */
+    if (type === 'cross' || type === 'cutback') { err *= (1 - V74.wingErr * muAxis(p.side, 'wing')); }
+    if (type === 'through') { err *= (1 - V74.throughErr * muAxis(p.side, 'space')); }
+    /* 역습 상성 — 전환 창에서는 앞으로 찌르는 패스가 더 정확하다 */
+    if (play.counterSide === p.side && (play.counterT || 0) > 0 && type !== 'cross') {
+      err *= (1 - 0.15 * muAxis(p.side, 'counter'));
+    }
+    /* 두 줄 블록 상성: 상대가 자기 진영에서 빌드업할 때 전진 패스가 흔들린다 */
+    (function () {
+      var ob = muAxis(p.side === 'home' ? 'away' : 'home', 'block');
+      if (ob > 0 && progressOf(p.side, p.y) < 0.45) { err *= (1 + V74.blockErr * ob); }
+    })();
     if (type === 'through') {
       v61t.throughTry += 1;
       /* v54 — 미드필더 레전드 필살기: 🎯 마에스트로 킬패스 (라인을 가르는 정확한 원샷) */
@@ -6668,6 +6775,7 @@
       ty = clamp(q.y + dir * (msk ? 15 : 11), q.zone.yMin, q.zone.yMax);
       q.throughRun = { x: tx, y: ty, t: 1.8 };
       bubble(p, '⚡ 스루패스!', '#9ff0c4', 1.3);
+      muNote(p.side, 'space');
     } else if (type === 'cross') {
       /* v48 — 인플레이 공중 크로스: 박스 안 타깃에게 포물선으로 올리고 도착 시 공중 경합으로 해소 */
       if (airCrossOK(p, q)) {
@@ -6678,6 +6786,7 @@
       ty = attackGoalY(p.side) - dir * 12;
       q.throughRun = { x: tx, y: ty, t: 1.6 };
       bubble(p, '🎯 크로스!', '#ffd98a', 1.3);
+      muNote(p.side, 'wing');
       say(U.josa(short(p.name), '이/가') + ' 측면에서 크로스를 올립니다!', 'normal');
     } else if (type === 'cutback') {
       /* v19 ① — 컷백: 터치라인에서 골문 앞으로 낮게 갈라 준다 */
@@ -7604,6 +7713,8 @@
       if (minute() >= 70) { pShot += pbD.lateAcc * 0.6; }
       if (p.side === 'home') { pShot += (v42cfg.mgrShotProb || 0); }
       if (pressure < 2.2 && !inBox && dist > 15) { pShot *= 0.7; }
+      /* v74 — 상대가 두 줄로 내려앉으면 슈팅 각 자체가 없다(5백·로우 블록) */
+      if (dist < 30) { pShot *= 1 - 0.10 * muBlockK(p.side === 'home' ? 'away' : 'home'); }
       if (inBox && pressure > 3) { pShot += 0.10; }        /* 골문 앞에서 마크가 비었을 때 */
       if (p.side === 'home' && (buffOf('atk') > 0 || buffOf('longshot') > 0)) { pShot += V45.atkShot * cardK(p.side); }
       if (invW && dist < 21) { pShot += 0.10; }           /* 컷인 후 강한 발 슈팅 */
@@ -7612,6 +7723,8 @@
       if (p.side === 'home' && buffOf('false9') > 0 && dist < 26) { pShot += 0.13 * cardK(p.side); }
       if (p.side === 'home' && buffOf('target') > 0 && (p.pos === 'ST' || p.pos === 'CF') && pressure < 5) { pShot += 0.16 * cardK(p.side); }
       if (p.side === 'home' && buffOf('counter') > 0) { pShot += 0.10 * cardK(p.side); }
+      /* v74 — 5백 역습 상성: 전환 창에서는 한 번 더 과감히 때린다 */
+      if (play.counterSide === p.side && (play.counterT || 0) > 0) { pShot += 0.20 * muAxis(p.side, 'counter'); }
       if (p.side === 'home' && buffOf('roar') > 0) { pShot *= 1.08; }
       /* v40 — 하프타임 팀 토크: 격려는 집중력을, 침착은 마무리 선택을, 다그치기는 후반 초반 슈팅 물량을 민다 */
       if (p.side === 'home' && talk) {
@@ -7868,6 +7981,14 @@
     /* v61 — 공중전 지배자(헤더 xG) · 트랜지션(역습 창 결정력) · 슈퍼 서브(후반 투입) */
     if (pb.headXg > 0 && fin && (fin.kind === 'header' || fin.kind === 'dive')) { xg += pb.headXg; }
     if (pb.transXg > 0 && play.counterSide === p.side && (play.counterT || 0) > 0) { xg *= 1 + pb.transXg; }
+    /* v74 — 5백 역습 상성: 역습 창의 한 방은 결정력이 오른다 / 중앙 점유 상성: 중앙 슛 xG */
+    if (play.counterSide === p.side && (play.counterT || 0) > 0 && muAxis(p.side, 'counter') > 0) {
+      xg *= 1 + V74.counterXg * muAxis(p.side, 'counter');
+      muNote(p.side, 'counter');
+    }
+    if (muAxis(p.side, 'center') > 0 && Math.abs(p.x - 50) < 20 && dist < 26) {
+      xg += V74.centerXg * muAxis(p.side, 'center');
+    }
     if (pb.subFin > 0 && p.subbedIn != null && minute() >= 60) { xg *= 1 + pb.subFin * 0.8; }
     if (p.side === 'away') { xg -= (v42cfg.oppXgCut || 0) * 0.30; }
     if (p.side === 'home' && v42cfg.rule && v42cfg.rule.xg) { xg *= v42cfg.rule.xg; }
@@ -7884,6 +8005,8 @@
     else { xg -= mfx('def') * 0.005 + mfx('press') * 0.001; }
     /* v60 — 추천 롤·카드 시너지: 감독이 권하는 롤로 뛰는 선발이 많을수록 마무리가 좋아진다 */
     if (axesOf(p.side)) { xg *= 1 + Math.min(3, roleSynOf(p.side)) * 0.008; }
+    /* v74 — 상대가 두 줄로 내려앉아 있으면 골문 앞 슈팅 각이 좁아진다(5백·로우 블록) */
+    if (dist < 26) { xg *= 1 - 0.20 * muBlockK(p.side === 'home' ? 'away' : 'home'); }
     if (!onTarget) { xg *= 0.12; }
     /* v53 — 자리 적성: 슛 마무리 질도 함께 본다 */
     if (p.aptPen) { xg *= p.aptPen.xg; }
@@ -8462,6 +8585,8 @@
         if (apbA.airWin > 0) { av *= 1 + apbA.airWin; v61t.airWin[q.side] += 1; }
         if (q.side === 'home' && buffOf('target') > 0 && (q.pos === 'ST' || q.pos === 'CF')) { av += 12 * cardK(side); }
         /* v54 — 타겟맨 롤: 공중볼 경합에 강하다(등지는 플레이의 정점) */
+        if (q.side === side) { av *= 1 + 0.18 * muAxis(side, 'wing'); }
+        else { av *= 1 - 0.22 * muAxis(side === 'home' ? 'away' : 'home', 'flankWall'); }
         if (mroleOf(q) === 'target') { av += 14; v54t.targetWin[q.side] += 1; }
         else if (mroleOf(q) === 'poacher') { av -= 6; }
         if (av > aV) { aV = av; atkBest = q; }
@@ -14018,10 +14143,43 @@
     say('📋 터치라인 지시 — ' + d.label + ' ' + touchLabel(key, val) + '. ' + touchFxLine(key, val), 'tactic');
     /* v29 ③ — 지시가 바뀌면 상대 성향과의 상성을 바로 재판단해 피드백을 띄운다 */
     try { evalMatchup(true); } catch (eMU) { /* noop */ }
+    /* v74 — 포메이션 꿍합(fit)이 바뀌었으니 상성 보정을 다시 계산한다 */
+    try { muBoot(); } catch (eMU2) { /* noop */ }
     if (cfg && cfg.onTouch) { cfg.onTouch(M.touchState()); }
     return true;
   };
   M.matchupState = matchupState;
+  /* v74 — 상성 한 줄 안내. 같은 축은 9분에 한 번만(과하지 않게), 우리 팀만. */
+  function muNote(side, ax) {
+    if (!V74.on || !muT.ready || side !== 'home') { return; }
+    var k = muAxis(side, ax);
+    if (k <= 0.2) { return; }
+    var key = side + ':' + ax;
+    var mn = Math.round(simTime / PER_MIN);
+    if (muT.hitAt[key] != null && mn - muT.hitAt[key] < 9) { return; }
+    muT.hitAt[key] = mn;
+    var TXT = {
+      wing: '측면 2대1이 살아 있습니다 — 터치라인을 끝까지 써 보세요.',
+      space: '상대 라인 뒤가 열렸습니다 — 한 번 더 찔러 보세요.',
+      counter: '역습 한 방이 통합니다 — 탈취 직후 곧바로 앞으로!',
+      center: '중앙 하프스페이스가 비었습니다 — 2선 침투를 계속.',
+      block: '두 줄 블록이 상대 빌드업 길목을 잠그고 있습니다.',
+      flankWall: '5백 두 줄이 상대 측면을 받아내고 있습니다.'
+    };
+    if (!TXT[ax]) { return; }
+    v74t.notes += 1;
+    matchupHit('v74-' + ax, '⚡ 상성 적중!', TXT[ax]);
+  }
+  /* v74 — 검증·UI 공용: 이 경기의 상성·궁합·가상 OVR */
+  M.matchupInfo = function () {
+    var out = { on: !!V74.on, ready: !!muT.ready, gap: 0, notes: v74t.notes, wingCross: { home: v74t.wingCross.home, away: v74t.wingCross.away } };
+    if (!muT.ready) { return out; }
+    out.home = muT.home; out.away = muT.away;
+    out.gap = Math.round((muEdgeOf('home') - muEdgeOf('away')) * 100) / 100;
+    out.label = muT.home.label;
+    out.axes = muT.home.axes;
+    return out;
+  };
   M.v29 = function () {
     return {
       switch: {
@@ -14072,6 +14230,7 @@
 
   /* v33 QA — 빠른 대량 경기 검증용 터보(그리기 생략). 하네스 밖에서는 켜지지 않는다. */
   M.qaTurbo = function (on) { qaTurbo = !!on; return qaTurbo; };
+  M.qaMuOverride = function (v) { muT.override = (typeof v === 'number' && isFinite(v)) ? v : null; return muT.override; };
   /* v38b QA — 공의 화면 좌표(스크린샷 클로즈업용). CSS 픽셀 기준. */
   M.ballScreen = function () {
     var bp = scr(ball.x, ball.y), zpx = depthPx(ball.z), rc = canvas.getBoundingClientRect();

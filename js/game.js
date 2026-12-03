@@ -2158,6 +2158,41 @@
     }
   }
 
+  /* ═════════ v74 — 로비 '전술 상성' 한 줄: 배지 + 어디에 강하고 어떻게 쓸지 ═════════
+     호진님: "포메이션마다 다른 포메이션 어디에 강하고 그 포메를 어떻게 쓰느냐에 따라서
+     경기가 달라지는 걸 보고 싶어" — 경기 전에 한눈에 보이게. */
+  function muHeroHTML(prepH) {
+    if (!prepH || !prepH.formation || !DS.matchupOf) { return ''; }
+    var mu = DS.matchupOf(S.formation, prepH.formation);
+    var tp = DS.matchupTips(S.formation, prepH.formation);
+    var lb = mu.label;
+    return '<div class="lb-mu ' + lb.cls + '" data-act="mudex" role="button">' +
+      '<b>' + lb.icon + '</b><span>' + esc(tp.short) + '</span></div>';
+  }
+  /* 상성 도감 — 내 포메이션이 14개 포메이션 가족을 상대로 어디에 강한지 */
+  function muDexSheet() {
+    var keys = DS.ALL_FORMATION_KEYS, html = '', i, k, f, mu, tp;
+    html += '<div class="mu-dex-top"><b>' + esc(S.formation) + '</b><span>' +
+      esc((DS.FORMATIONS[S.formation] || {}).tag || '') + ' · ' + esc(DS.formationLineup(S.formation)) + '</span></div>' +
+      '<div class="mu-dex-lead">상대 포메이션별 유불리입니다. <b>⚡ 우위</b>면 그 포메이션으로 나가고, ' +
+      '<b>⚠ 열세</b>면 지시(라인·압박·루트)를 바꿔 상대 약점을 찌르세요.</div>';
+    for (i = 0; i < keys.length; i++) {
+      k = keys[i];
+      if (k === DS.familyOf(S.formation)) { continue; }
+      f = DS.FORMATIONS[k] || {};
+      mu = DS.matchupOf(S.formation, k);
+      tp = DS.matchupTips(S.formation, k);
+      html += '<div class="mu-dex-row ' + mu.label.cls + '">' +
+        '<div class="mu-dex-f"><b>' + esc(k) + '</b><span>' + esc(f.tag || '') + '</span></div>' +
+        '<div class="mu-dex-b">' + mu.label.icon + '</div>' +
+        '<div class="mu-dex-t">' + esc(tp.short) + '<em>' + esc(tp.short2) + '</em></div>' +
+        '</div>';
+    }
+    html += '<div class="mu-dex-note">상성 1점 ≈ OVR 5점. 단, 지시가 포메이션 문법과 맞아야 보정이 온전히 붙습니다 ' +
+      '(궁합 100% = 상성 100%, 25% 미만이면 상성 보너스 0).</div>';
+    setSheet('포메이션 상성 도감', html, 'mu-sheet');
+  }
+
   function renderHome() {
     var box = document.getElementById('screen-home');
     if (!box) { return; }
@@ -2233,12 +2268,14 @@
         '<span class="' + (S.condition < COND_WARN ? 'b-coral' : '') + '">컨디션 <b>' + S.condition + '</b></span>' +
         '</div>' +
         '<div class="lb-scout">상대 ' + esc(oppFormation(opp)) + (scH ? ' · ' + esc(scH.styleName) + ' · 압박 ' + scH.press + ' · 주 루트 ' + esc(scH.mainLaneKo) : ' · 전력 ' + opp.strength) + '</div>' +
+        muHeroHTML(prepH) +
         '</div><div class="lb-cta"><button class="lb-kickbtn" data-act="kickoff">⚽ ' +
         (S.condition < COND_GATE ? '컨디션 회복 후 킥오프 · ' + S.condition : '킥오프') + ' <i>›</i></button>' +
         '<div class="lb-mini">' +
         '<button data-act="scrollto" data-to="home-table">리그 순위표</button>' +
         '<button data-act="scrollto" data-to="home-scout">상대 스카우팅</button>' +
         '<button data-act="deck">전술 카드</button>' +
+        '<button data-act="mudex">상성 도감</button>' +
         (S.events && S.events.pending ? '<button class="ev" data-act="eventopen">🎉 라커룸 이벤트</button>' : '') +
         (S.condition < COND_WARN && restAvailable() ? '<button class="ev" data-act="rest">무료 휴식 +' + restGainNow() + '</button>' : '') +
         '</div></div></div></div>';
@@ -5500,6 +5537,21 @@
     pendingOpp = o;
     return o;
   }
+  /* v74 — 스카우팅 리포트 안의 '전술 상성' 블록 (내 포메이션 ↔ 상대 포메이션) */
+  function muScoutHTML(prep) {
+    if (!DS.matchupOf || !prep.formation) { return ''; }
+    var mu = DS.matchupOf(S.formation, prep.formation);
+    var tp = DS.matchupTips(S.formation, prep.formation);
+    var lb = mu.label;
+    return '<div class="mu-block ' + lb.cls + '">' +
+      '<div class="mu-line"><b>' + lb.icon + '</b>' +
+      '<span>' + esc(S.formation) + ' <i>vs</i> ' + esc(prep.formation) + '</span>' +
+      '<em>' + (mu.score > 0 ? '+' : '') + mu.score.toFixed(1) + '</em></div>' +
+      '<div class="mu-tip1">' + esc(tp.line1) + '</div>' +
+      '<div class="mu-tip2">' + esc(tp.line2) + '</div>' +
+      '</div>';
+  }
+
   /* 스카우팅 리포트 카드 — 포메이션 · 감독 철학 · 위험 선수 · 카운터 팁 */
   function scoutHTML(prep, cls) {
     if (!prep || !prep.scout) { return ''; }
@@ -5529,6 +5581,7 @@
       '<div class="sc-tag"><b>' + sc.press + '</b><span>압박</span></div>' +
       '<div class="sc-tag"><b>' + sc.depth + '</b><span>라인</span></div>' +
       '</div>' +
+      muScoutHTML(prep) +
       '<div class="sc-lanes">' + lanes + '</div>' +
       '<div class="sc-danger">' + dg + '</div>' +
       '<ul class="sc-tips">' + tips + '</ul>' +
@@ -9575,6 +9628,7 @@
     }
 
     if (act === 'deck') { deckDraft = S.deck.slice(); deckModal(); return; }
+    if (act === 'mudex') { muDexSheet(); return; }
     if (act === 'deckpick') {
       if (!deckDraft) { deckDraft = S.deck.slice(); }
       var dk = t.getAttribute('data-k'), di = deckDraft.indexOf(dk);
