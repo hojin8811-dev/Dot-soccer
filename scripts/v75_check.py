@@ -402,7 +402,8 @@ def check_def(pg, br):
       for (let f = 0; f < 330; f++) { M.qaHoldBall('away', 62, 106); M.qaStep(1); }
       const v = M.v75();
       const p = M.v63().pts.ownMouth;
-      return { gk: v.home.gk, df: v.home.df, mouth: p, phase: v.phase };
+      const b71 = M.v71();
+      return { gk: v.home.gk, df: v.home.df, mouth: p, phase: v.phase, boxBlock: b71.box.boxBlock };
     }""")
     pg.wait_for_timeout(700)
     pg.screenshot(path=os.path.join(SHOT, 'v75-def-in-front-of-gk.png'))
@@ -414,6 +415,8 @@ def check_def(pg, br):
         print('  clip fail', e, flush=True)
     print('  SHOT gk', json.dumps(shot['gk'], ensure_ascii=False), '\n       df',
           json.dumps([[p['pos'], p['depth'], p['tdepth']] for p in shot['df']], ensure_ascii=False), flush=True)
+    chk((shot.get('boxBlock') or {}).get('home', 0) > 0, '③ v71 박스 각도 차단이 계속 발동한다',
+        (shot.get('boxBlock') or {}))
     chk(all(p['depth'] > shot['gk']['depth'] + 1.0 for p in shot['df']),
         '③ 스크린샷 장면 — 모든 수비수가 GK보다 앞에서 각도를 막는다',
         ['%s %.1f>%.1f' % (p['pos'], p['depth'], shot['gk']['depth']) for p in shot['df']])
@@ -541,6 +544,12 @@ def main():
                 chk('p.x + Math.cos(ang2) * 2.2' in src, '화살표 시작점 발끝 2.2', True)
                 bub = pg.evaluate("() => { const v = DS.Match.v71(); return { bubbles: v.bubbles.slice(-6), min: v.bubbleMin, drawn: v.bubbleDraw }; }")
                 print('BUBBLES', json.dumps(bub, ensure_ascii=False)[:400])
+                # v71 회귀 — 말풍선 글자 잘림 0(fits) · 좌우 여백 2.5px 이상
+                if bub['bubbles']:
+                    chk(all(b.get('fits') for b in bub['bubbles']) and
+                        all((b.get('slack') or 0) >= 2.5 for b in bub['bubbles']),
+                        'v71 회귀 — 말풍선 글자 잘림 0 · 여백 2.5px+',
+                        [b.get('slack') for b in bub['bubbles']][:6])
 
             # ── v75: 수비수 ↔ 골키퍼 전후 질서 ──
             if not LIVE and ('def' in MODES or 'auto' in MODES or 'all' in MODES):
