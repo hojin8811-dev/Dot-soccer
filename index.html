@@ -10,18 +10,19 @@
 </script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>꼬마일레븐 FC v75 — 수비수는 골키퍼 앞에서 막는다</title>
-<meta name="description" content="꼬마일레븐 FC v75 — 수비 라인과 골키퍼의 전후 질서를 바로잡은 핫픽스. 공이 박스로 들어오면 골키퍼가 각도를 줄이러 나오는데, 수비수들이 골키퍼 등 뒤(골라인 쪽)로 내려가 수비하던 문제를 고쳤습니다. 센터백은 골문 앞 9.8~11, 풀백·윙백은 11.5~12.5에 박스 수비 라인을 세우고, 골키퍼 전진은 기본 4.6·공 근접 최대 8.2로 조율, 인플레이에서는 수비수 목표가 골키퍼보다 항상 2유닛 앞섭니다. 844×390 가로 기준.">
+<title>꼬마일레븐 FC v76 — 이제 당신이 감독입니다</title>
+<meta name="description" content="꼬마일레븐 FC v76 — 접속하면 코믹 타이틀 화면이 먼저 뜹니다. 왼쪽에서 전술판을 든 코치가 멘붕하고, 오른쪽에선 허세 감독과 기자가 대환장 파티를 벌이는 동안, 우리 팀 에이스와 금색 '게임 시작' 리본이 길을 엽니다. 누르면 바로 에메랄드 나이트 로비로 들어가 감독의 하루가 시작됩니다. 844×390 가로 기준.">
 <meta name="theme-color" content="#0b332c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="꼬마일레븐 FC">
 <meta name="application-name" content="꼬마일레븐 FC">
-<link rel="manifest" href="manifest.webmanifest?v=75&b=78">
-<link rel="icon" href="icons/icon-192.png?v=75&b=78">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=75&b=78">
-<link rel="stylesheet" href="css/style.css?v=75&b=78">
+<link rel="manifest" href="manifest.webmanifest?v=76&b=79">
+<link rel="icon" href="icons/icon-192.png?v=76&b=79">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=76&b=79">
+<link rel="stylesheet" href="css/style.css?v=76&b=79">
+<link rel="preload" as="image" href="assets/lobby/title-splash.webp?v=76&b=79" fetchpriority="high">
 </head>
 <body>
 <div id="app">
@@ -68,17 +69,22 @@
     </div>
   </div>
 </div>
+<!-- v76 — 코믹 타이틀(접속) 화면. 그림 속 금색 '게임 시작' 리본 자리에 투명 버튼만 정확히 겹친다(별도 버튼을 덧대지 않음) -->
+<div id="title-splash" class="title-splash">
+  <img class="ts-art" src="assets/lobby/title-splash.webp?v=76&b=79" alt="꼬마일레븐 FC — 이제 당신이 감독입니다" draggable="false">
+  <button type="button" id="title-start" class="ts-start" aria-label="게임 시작"></button>
+</div>
 <script>window.__DS_ERRS=[];window.addEventListener('error',function(e){window.__DS_ERRS.push(String((e&&e.message)||(e&&e.error)||'error'));});</script>
-<script src="js/data.js?v=75&b=78"></script>
-<script src="js/pvp.js?v=75&b=78"></script>
-<script src="js/match.js?v=75&b=78"></script>
-<script src="js/bgm.js?v=75&b=78"></script>
-<script src="js/game.js?v=75&b=78"></script>
+<script src="js/data.js?v=76&b=79"></script>
+<script src="js/pvp.js?v=76&b=79"></script>
+<script src="js/match.js?v=76&b=79"></script>
+<script src="js/bgm.js?v=76&b=79"></script>
+<script src="js/game.js?v=76&b=79"></script>
 <script>
 (function () {
   if (!('serviceWorker' in navigator)) { return; }
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=75&b=78').then(function (reg) {
+    navigator.serviceWorker.register('sw.js?v=76&b=79').then(function (reg) {
       if (reg && reg.update) { reg.update(); }
     }).catch(function () { /* 오프라인 캐시는 선택 */ });
   });

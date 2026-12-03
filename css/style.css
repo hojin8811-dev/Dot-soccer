@@ -1,4 +1,4 @@
-/*! 꼬마일레븐 FC v71 — 현대 전술 축구 RPG · 모바일 UI (style.css · v68 에메랄드 나이트 로비 · 엔진은 js/match.js v71 터치&롤 드리블 · 관성 이동 · 박스 움직임) */
+/*! 꼬마일레븐 FC v76 — 현대 전술 축구 RPG · 모바일 UI (style.css · v68 에메랄드 나이트 로비 · 엔진은 js/match.js v71 터치&롤 드리블 · 관성 이동 · 박스 움직임) */
 :root {
   --bg: #08231e;
   --bg2: #0d332c;
@@ -3877,3 +3877,49 @@ main { margin-left: 64px; padding: 7px 8px 8px; }
 .mu-dex-t { flex: 1 1 auto; min-width: 0; font-size: 8.5px; font-weight: 700; color: #46503f; }
 .mu-dex-t em { display: block; font-style: normal; font-size: 7.5px; font-weight: 800; color: #7a6a35; }
 .mu-dex-note { margin-top: 6px; padding-top: 5px; border-top: 1px dashed #ddd5c0; font-size: 8px; font-weight: 700; color: #7c8679; line-height: 1.4; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   v76 — 코믹 타이틀(접속) 화면
+   assets/lobby/title-splash.webp (1600×739 · 2.16:1) 를 화면에 꽉 차게(object-fit:cover)
+   깔고, 그림 속 금색 '게임 시작' 리본과 똑같은 자리에 투명 버튼(.ts-start)을 겹친다.
+   → 새 버튼을 덧대지 않으므로 그림이 지저분해지지 않고, 리본만 살짝 숨쉬듯 빛난다.
+   버튼 좌표는 js/game.js 의 titleLayout() 이 cover 확대·크롭 값을 그대로 계산해 맞춘다.
+   ═══════════════════════════════════════════════════════════════════════════ */
+#title-splash {
+  position: fixed; inset: 0; z-index: 250;
+  background: #061a16;
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity .5s cubic-bezier(.4, 0, .2, 1);
+  touch-action: manipulation;
+  -webkit-user-select: none; user-select: none;
+}
+#title-splash.ts-out { opacity: 0; pointer-events: none; }
+#title-splash.ts-gone { display: none; }
+#title-splash .ts-art {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover; object-position: center;
+  display: block;
+  pointer-events: none; -webkit-user-drag: none;
+}
+#title-start {
+  position: absolute; display: block;
+  margin: 0; padding: 0; border: 0;
+  background: transparent;
+  border-radius: 999px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  animation: tsBreath 2.8s ease-in-out infinite;
+  will-change: box-shadow;
+}
+#title-start:active { animation: none; transform: scale(.986); box-shadow: 0 0 22px 6px rgba(255, 209, 96, .42); }
+#title-start:focus-visible { outline: 2px solid rgba(255, 224, 150, .9); outline-offset: 3px; }
+/* 리본 자체는 그림에 있으므로 투명 버튼은 '금빛 글로우'만 숨쉬게 한다(위치·크기는 고정) */
+@keyframes tsBreath {
+  0%, 100% { box-shadow: 0 0 9px 1px rgba(255, 205, 90, .10); }
+  50% { box-shadow: 0 0 26px 7px rgba(255, 205, 90, .30); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #title-start { animation: none; box-shadow: 0 0 14px 3px rgba(255, 205, 90, .18); }
+}

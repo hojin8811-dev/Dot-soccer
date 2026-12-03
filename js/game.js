@@ -1,4 +1,4 @@
-/*! 꼬마일레븐 FC v68 — 우리만의 현대 전술 축구 RPG · 게임 상태 · UI (game.js · v68 에메랄드 나이트 로비) */
+/*! 꼬마일레븐 FC v76 — 우리만의 현대 전술 축구 RPG · 게임 상태 · UI (game.js · v76 코믹 타이틀 접속 화면 · v68 에메랄드 나이트 로비) */
 (function (global) {
   'use strict';
 
@@ -11384,10 +11384,141 @@
     }
   };
 
+
+  /* ═══════════════════════════════════════════════════════════════════════════
+     v76 — 코믹 타이틀(접속) 화면
+       시안(title_chaos_manager.png)을 844×390 에서 잘리지 않게 2.16:1 로 다듬은
+       assets/lobby/title-splash.webp(1600×739)를 object-fit:cover 로 화면에 꽉 채운다.
+       그림 아래 중앙에 이미 금색 '게임 시작' 리본이 그려져 있으므로 새 버튼을 덧대지 않고,
+       리본과 똑같은 자리에 투명 버튼(#title-start)만 겹쳐 숨쉬는 금빛 글로우를 준다.
+       누르면 0.5초 페이드아웃 → 그대로 v68 로비(부트가 이미 그려 둔 화면) + 로비 BGM.
+       세이브는 건드리지 않는다(새 게임 아님). 자동화: ?notitle=1 · window.__DS_SKIP_TITLE()
+     ═══════════════════════════════════════════════════════════════════════════ */
+  var TITLE_ART = 'assets/lobby/title-splash.webp';
+  /* title-splash.webp 안에서 금색 리본이 차지하는 비율(px/1600, px/739 → 비율) — 위 그림에서 실측 */
+  var TITLE_PLATE = { x0: 586 / 1672, y0: 589 / 772, x1: 1088 / 1672, y1: 710 / 772 };
+  var TITLE_PAD = { x: 0.0055, y: 0.0095 };   /* 손가락 터치 여유 */
+  var TITLE_IW = 1600, TITLE_IH = 739;
+  var titleDone = false, titleHooked = false;
+
+  function titleEls() {
+    var el = document.getElementById('title-splash');
+    return {
+      el: el,
+      img: el ? el.querySelector('.ts-art') : null,
+      btn: document.getElementById('title-start')
+    };
+  }
+
+  /* object-fit:cover + object-position:center 로 실제로 그려진 그림 좌표계를 그대로 계산해
+     투명 버튼을 리본 위에 정확히 얹는다(해상도·크롭이 달라도 항상 같은 자리). */
+  function titleLayout() {
+    var t = titleEls();
+    if (!t.el || !t.btn) { return null; }
+    var cw = t.el.clientWidth || global.innerWidth || 0;
+    var ch = t.el.clientHeight || global.innerHeight || 0;
+    var iw = (t.img && t.img.naturalWidth) || TITLE_IW;
+    var ih = (t.img && t.img.naturalHeight) || TITLE_IH;
+    var s = Math.max(cw / iw, ch / ih);
+    var dw = iw * s, dh = ih * s;
+    var ox = (cw - dw) / 2, oy = (ch - dh) / 2;
+    var x0 = TITLE_PLATE.x0 - TITLE_PAD.x, x1 = TITLE_PLATE.x1 + TITLE_PAD.x;
+    var y0 = TITLE_PLATE.y0 - TITLE_PAD.y, y1 = TITLE_PLATE.y1 + TITLE_PAD.y;
+    var rect = { left: ox + x0 * dw, top: oy + y0 * dh, width: (x1 - x0) * dw, height: (y1 - y0) * dh };
+    t.btn.style.left = Math.round(rect.left) + 'px';
+    t.btn.style.top = Math.round(rect.top) + 'px';
+    t.btn.style.width = Math.round(rect.width) + 'px';
+    t.btn.style.height = Math.round(rect.height) + 'px';
+    rect.viewW = cw; rect.viewH = ch; rect.scale = s; rect.coverX = ox; rect.coverY = oy;
+    global.__DS_TITLE_RECT = rect;
+    return rect;
+  }
+
+  function titleHide(instant) {
+    if (titleDone) { return false; }
+    titleDone = true;
+    global.__DS_TITLE_STATE = 'hidden';
+    /* 타이틀을 누른 그 제스처로 로비 BGM 을 연다(bgm.js 가 첫 제스처에서 AudioContext unlock) */
+    try { if (DS.Bgm && DS.Bgm.play) { DS.Bgm.play('lobby'); } } catch (e) { /* 무시 */ }
+    var t = titleEls();
+    if (!t.el) { return true; }
+    t.el.classList.add('ts-out');
+    t.el.setAttribute('aria-hidden', 'true');
+    if (t.btn && t.btn.blur) { try { t.btn.blur(); } catch (e) { /* 무시 */ } }
+    if (instant) {
+      t.el.classList.add('ts-gone');
+    } else {
+      global.setTimeout(function () {
+        var e2 = document.getElementById('title-splash');
+        if (e2) { e2.classList.add('ts-gone'); }
+      }, 560);
+    }
+    return true;
+  }
+
+  function titleShow() {
+    var t = titleEls();
+    if (!t.el) { return false; }
+    titleDone = false;
+    global.__DS_TITLE_STATE = 'shown';
+    t.el.classList.remove('ts-out');
+    t.el.classList.remove('ts-gone');
+    t.el.removeAttribute('aria-hidden');
+    titleLayout();
+    return true;
+  }
+
+  function titleInit() {
+    var t = titleEls();
+    if (!t.el || !t.btn) { return; }
+    /* 자동화/검수용 — notitle=1 또는 window.__DS_SKIP_TITLE = true 로 미리 끌 수 있다 */
+    var skip = false;
+    try {
+      skip = /(?:^|[?&])notitle=1(?:&|$)/.test((global.location && global.location.search) || '') ||
+             global.__DS_SKIP_TITLE === true || global.__DS_NO_TITLE === true;
+    } catch (e) { /* 무시 */ }
+    titleLayout();
+    if (t.img) {
+      if (t.img.complete) { titleLayout(); }
+      else { t.img.addEventListener('load', titleLayout); }
+    }
+    global.addEventListener('resize', titleLayout);
+    global.addEventListener('orientationchange', function () { global.setTimeout(titleLayout, 120); });
+    global.addEventListener('load', titleLayout);
+    if (!titleHooked) {
+      titleHooked = true;
+      /* 그림 어디를 눌러도 시작(리본 위 버튼이 정식 타깃) */
+      t.el.addEventListener('click', function (e) { e.preventDefault(); titleHide(false); });
+      t.btn.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); titleHide(false); }
+      });
+    }
+    if (skip) { titleHide(true); }
+    global.__DS_TITLE_STATE = skip ? 'hidden' : 'shown';
+    /* QA 훅 */
+    global.__DS_SKIP_TITLE = function (instant) { return titleHide(instant === false ? false : true); };
+    global.__DS_TITLE_SHOW = titleShow;
+    global.__DS_TITLE_LAYOUT = titleLayout;
+    if (DS.game) {
+      DS.game.v76Title = {
+        show: titleShow,
+        hide: titleHide,
+        layout: titleLayout,
+        plate: TITLE_PLATE,
+        state: function () {
+          return { shown: global.__DS_TITLE_STATE === 'shown', done: titleDone,
+                   rect: global.__DS_TITLE_RECT || null };
+        }
+      };
+    }
+  }
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', boot);
+    document.addEventListener('DOMContentLoaded', titleInit);
   } else {
     boot();
+    titleInit();
   }
 
 })(window);
