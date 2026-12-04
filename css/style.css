@@ -4090,3 +4090,110 @@ main { margin-left: 64px; padding: 7px 8px 8px; }
   .story-hero { flex: 0 0 auto; width: 100%; height: 132px; }
   .story-copy { max-height: none; }
 }
+
+/* ═════════ v79 — FA컵 시즌 통합 일정 · 관리자 모드 · 대표팀 활약 리포트 ═════════ */
+/* ① 히어로가 FA컵일 때 */
+.lb-kick.cup { color: #ffe4a6; background: rgba(242,201,106,.20); border-color: rgba(242,201,106,.62); }
+.lb-hero.cup { border-color: rgba(242,201,106,.62); }
+.lb-hero.cup .lb-hero-art { filter: saturate(1.08) brightness(1.05); }
+.lb-kickbtn.cup { background: linear-gradient(180deg,#fff3d4 0%,#f2c96a 34%,#c58f2c 100%); }
+.lb-nextup {
+  display: flex; align-items: center; gap: 4px; margin: -2px 0 6px;
+  font-size: 8px; font-weight: 800; color: #e8f2da;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.lb-nextup span {
+  flex: 0 0 auto; padding: 1px 5px; border-radius: 6px;
+  background: rgba(3,16,12,.66); border: 1px solid rgba(255,255,255,.14);
+  color: rgba(226,240,214,.72);
+}
+.lb-nextup em { font-style: normal; color: rgba(226,240,214,.58); font-weight: 700; }
+.lb-nextup i { font-style: normal; color: rgba(226,240,214,.32); margin: 0 1px; }
+/* ② 관리자 모드 */
+.lb-adm {
+  position: absolute; top: 8px; right: 10px; z-index: 4; height: 22px; padding: 0 8px; cursor: pointer;
+  border-radius: 7px; border: 1px solid rgba(255,120,100,.62); background: rgba(60,10,8,.74);
+  color: #ffd9cf; font-size: 9px; font-weight: 900;
+}
+.lb-adm:active { transform: translateY(1px); }
+.tb-chip.admin { color: #ffd9cf; border-color: rgba(255,120,100,.55); background: rgba(255,120,100,.16); }
+.m-skip { display: none !important; }
+body.admin-on .m-skip { display: inline-flex !important; align-items: center; }
+/* ③ 통합 일정 */
+.sched-list { display: flex; flex-direction: column; gap: 3px; margin-top: 2px; }
+.sched-row {
+  display: flex; align-items: center; gap: 5px; padding: 4px 7px; border-radius: 8px;
+  background: #fff; border: 1px solid #e4ddcb; font-size: 9.5px; font-weight: 800; color: #39463c;
+}
+.sched-row .sch-when { flex: 0 0 34px; font-size: 8.5px; font-weight: 900; color: #8b978d; }
+.sched-row .sch-ico { flex: 0 0 auto; font-size: 10px; }
+.sched-row .sch-title { flex: 0 0 auto; letter-spacing: -.2px; }
+.sched-row .sch-sub {
+  flex: 1 1 auto; min-width: 0; font-size: 8.5px; font-weight: 700; color: #6b7a6f;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sched-row .sch-st {
+  flex: 0 0 auto; font-style: normal; font-size: 8px; font-weight: 900; color: #5c6a60;
+  padding: 1px 6px; border-radius: 7px; background: #f1efe4;
+}
+.sched-row.cup { background: #fffaf0; border-color: #e8d8b0; }
+.sched-row.cup .sch-title { color: #8a6415; }
+.sched-row.next { border-color: #c8e59a; background: #f7fce9; }
+.sched-row.next .sch-st { background: #c8f169; color: #25400a; }
+.sched-row.open { border-color: #e0b45c; background: #fff4d8; }
+.sched-row.open .sch-st { background: #f2c96a; color: #2a1c00; }
+.sched-row.queued .sch-st { background: #efe6c8; color: #7a6320; }
+.sched-row.past { opacity: .62; }
+.sched-row.past.win .sch-st { background: #dff3bd; color: #2f5a0d; }
+.sched-row.past.lose .sch-st { background: #fbe1da; color: #8c3222; }
+.sched-note { font-size: 8.5px; font-weight: 700; color: #6b7a6f; margin-top: 5px; }
+.sched-note.cup { color: #8a6415; font-weight: 900; }
+/* ④ 경기 화면 대회 배지 */
+.mt-comp {
+  font-size: 8.5px; font-weight: 900; color: #ffe4a6; padding: 2px 6px; border-radius: 7px;
+  background: rgba(242,201,106,.14); border: 1px solid rgba(242,201,106,.40); white-space: nowrap;
+}
+/* ⑤ 대표팀 복귀 리포트 */
+.nat-wrap .nat-hero { position: relative; height: 96px; border-radius: 12px; overflow: hidden; margin-bottom: 7px; }
+.nat-wrap .nat-hero img { width: 100%; height: 100%; object-fit: cover; object-position: center 32%; display: block; }
+.nat-wrap .nat-hero .story-tag {
+  position: absolute; left: 8px; bottom: 7px; font-size: 8.5px; font-weight: 900;
+  color: #fff; background: rgba(12,26,44,.72); padding: 2px 7px; border-radius: 8px;
+}
+.nat-wrap .nat-id { display: flex; align-items: baseline; gap: 7px; margin: 0 0 5px; }
+.nat-wrap .nat-id b { font-size: 14px; }
+.nat-wrap .nat-id span { font-size: 9.5px; font-weight: 800; color: #5c6a60; }
+.nat-wrap .nat-id span b { font-size: 11px; color: #2f6f4a; }
+.nat-wrap .nat-id em { font-style: normal; color: #8b978d; }
+.nat-act { padding: 7px 9px; }
+.nat-line { font-size: 9.5px; font-weight: 700; color: #39463c; line-height: 1.6; }
+.nat-line.big { font-size: 11px; font-weight: 900; color: #22333a; }
+.nat-gain-h { font-size: 7.5px; font-weight: 900; letter-spacing: .7px; color: #8a6415; margin: 7px 0 3px; }
+.nat-gains { display: flex; flex-wrap: wrap; gap: 4px; }
+.nat-chip {
+  font-size: 9.5px; font-weight: 800; color: #2f5a0d; background: #eef8d8;
+  border: 1px solid #c8e59a; border-radius: 9px; padding: 3px 8px;
+}
+.nat-chip b { font-size: 11px; font-weight: 900; }
+.nat-chip.dim { color: #6b7a6f; background: #f3f1e8; border-color: #e0dbcb; }
+
+/* ═════════ v79 — 2열 그리드 빈 공간 제거 (호진님: "이런 빈공간 없게 만들어") ═════════ */
+/* 화면 그리드에서 한 칸을 통째로 쓰는 카드 */
+.screen.on > .card.span2 { grid-column: 1 / -1; }
+/* 챌린지 타워 — 10단계를 좌 1~5 · 우 6~10 으로 */
+.tw-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.tw-wrap .tw-row { min-width: 0; }
+/* 1군 선수단 — 좌우 2명씩 */
+.rs-grid.rs-2col { grid-template-columns: 1fr 1fr; gap: 3px 8px; }
+.rs-2col > .rs-row { min-width: 0; }
+@media (max-width: 700px), (orientation: portrait) {
+  .tw-wrap { grid-template-columns: 1fr; }
+  .rs-grid.rs-2col { grid-template-columns: 1fr; }
+}
+
+/* v79 — 이적시장 탭: 매물·방출 목록을 전체 폭 + 내부 2열로 (오른쪽 절반이 비던 문제) */
+#screen-shop.on > .mkt-card,
+#screen-shop.on > .mkt-mine,
+#screen-shop.on > .mkt-sell { grid-column: 1 / -1; grid-row: auto; }
+#screen-shop.on .mkt-grid { grid-template-columns: 1fr 1fr; }
+#screen-shop.on .sl-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }

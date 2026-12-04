@@ -974,16 +974,138 @@
     }
   }
 
+  /* ═════════════════  v79 — 관리자 모드 (구단 로고 5번 연속 터치로 ON/OFF)  ═════════════════
+     호진님: "관리자 모드 만들어주고 거기에 스킵 만들어, 경기."
+     · 기본 OFF. 세이브(S.admin)에 남아 새로고침해도 유지되고, 5번 더 터치하면 바로 꺼진다.
+     · ON 이면 헤더에 '🔧 관리자' 배지, 경기 화면 상단 바와 홈 '다음 경기' 카드에 '⏭ 스킵' 버튼이 뜬다.
+     · 스킵은 가짜 점수가 아니라 실제 엔진(js/match.js)을 90분 끝까지 돌린다 — 골·평점·폼·
+       결과서·승점·FA컵 진출이 정상 경기와 꼭같이 처리된다. */
+  var ADMIN_TAP_NEED = 5, ADMIN_TAP_WINDOW = 2600;
+  function ensureAdmin() {
+    if (!S.admin || typeof S.admin !== 'object') { S.admin = { on: false, taps: 0, at: 0 }; }
+    if (typeof S.admin.on !== 'boolean') { S.admin.on = false; }
+    if (typeof S.admin.taps !== 'number') { S.admin.taps = 0; }
+    return S.admin;
+  }
+  function adminOn() { return !!ensureAdmin().on; }
+  function applyAdminClass() {
+    if (!document.body) { return; }
+    document.body.classList.toggle('admin-on', adminOn());
+  }
+  function adminTap() {
+    var a = ensureAdmin(), now = Date.now();
+    if (!a.at || now - a.at > ADMIN_TAP_WINDOW) { a.taps = 0; }
+    a.at = now;
+    a.taps += 1;
+    if (a.taps >= ADMIN_TAP_NEED) {
+      a.taps = 0;
+      a.on = !a.on;
+      save();
+      applyAdminClass();
+      renderHeader();
+      if (currentTab === 'home') { renderHome(); }
+      toast(a.on ? '🔧 관리자 모드 ON — 경기 스킵이 열렸습니다' : '관리자 모드 OFF');
+      return a.on;
+    }
+    if (a.taps >= 3) { toast('관리자 모드까지 ' + (ADMIN_TAP_NEED - a.taps) + '번'); }
+    return a.on;
+  }
+  /* 관리자 모드 경기 스킵 — 엔진이 뜨는 순간을 기다렸다가 90분을 즉시 시뮬레이션한다 */
+  function closeMatchOverlays() {
+    var ov = document.getElementById('m-overlay');
+    if (!ov) { return; }
+    if (ov.classList.contains('on') && (ov.querySelector('.adv-panel') || ov.querySelector('.tut') ||
+        ov.querySelector('.sub-panel') || ov.querySelector('.cond-panel'))) {
+      ov.classList.remove('on');
+      ov.innerHTML = '';
+    }
+  }
+  function adminSkipWhenReady(n) {
+    global.setTimeout(function () {
+      if (!DS.Match) { return; }
+      if (DS.Match.running && DS.Match.skipToEnd) {
+        DS.Match.skipToEnd();
+        closeMatchOverlays();
+        return;
+      }
+      if (n < 30) { adminSkipWhenReady(n + 1); }
+    }, n === 0 ? 120 : 70);
+  }
+  function adminSkipNext() {
+    if (DS.Match && DS.Match.running && DS.Match.skipToEnd) {
+      DS.Match.skipToEnd();
+      closeMatchOverlays();
+      return true;
+    }
+    var k = nextMatchKind();
+    if (k === 'none') { toast('지금은 치를 경기가 없습니다.'); return false; }
+    startMatch(k === 'cup' ? 'cup' : 'league', { adminSkip: true });
+    return true;
+  }
+
+  /* ═════════════════  v79 — 화면 그리드 빈 공간 자동 정리  ═════════════════
+     호진님: "이런 빈공간 없게 만들어."
+     화면(.screen.on)은 auto-fill 그리드라, 한 카드만 길면 같은 줄의 짧은 카드 옆이 텅 빈다.
+     렌더 뒤 한 번 재어 보고 **그 줄에서 혼자 너무 긴 카드**를 전체 폭(span2)으로 넓힌다.
+     내용·기능은 그대로고 배치만 바뀐다(로비·경기 화면은 자체 그리드라 건너뛴다). */
+  var gridBalT = null, gridBalBusy = 0;
+  function balanceGridPass() {
+    var box = document.querySelector('.screen.on');
+    if (!box || box.id === 'screen-home' || box.id === 'screen-match') { return false; }
+    var kids = [], i, k, r, el;
+    for (i = 0; i < box.children.length; i++) {
+      el = box.children[i];
+      r = el.getBoundingClientRect();
+      if (r.height < 5) { continue; }
+      kids.push({ el: el, top: Math.round(r.top), h: Math.round(r.height), w: Math.round(r.width) });
+    }
+    if (kids.length < 2) { return false; }
+    var bands = [], b;
+    for (i = 0; i < kids.length; i++) {
+      b = null;
+      for (k = 0; k < bands.length; k++) { if (Math.abs(bands[k].top - kids[i].top) <= 6) { b = bands[k]; break; } }
+      if (!b) { b = { top: kids[i].top, items: [] }; bands.push(b); }
+      b.items.push(kids[i]);
+    }
+    var spanW = box.clientWidth * 0.86;
+    for (i = 0; i < bands.length; i++) {
+      var it = bands[i].items;
+      if (it.length < 2) { continue; }
+      var max = null, sec = 0;
+      for (k = 0; k < it.length; k++) { if (!max || it[k].h > max.h) { max = it[k]; } }
+      for (k = 0; k < it.length; k++) { if (it[k] !== max && it[k].h > sec) { sec = it[k].h; } }
+      if (max && max.w < spanW && max.h >= sec * 1.30 && max.h - sec >= 60 &&
+          !max.el.classList.contains('span2') && !max.el.classList.contains('hero')) {
+        max.el.classList.add('span2');
+        return true;
+      }
+    }
+    return false;
+  }
+  function balanceGrid() {
+    if (gridBalBusy > 6) { return; }
+    gridBalBusy += 1;
+    var again = balanceGridPass();
+    if (again) { global.requestAnimationFrame(function () { global.setTimeout(balanceGrid, 16); }); }
+    else { gridBalBusy = 0; }
+  }
+  function scheduleBalance() {
+    if (gridBalT) { global.clearTimeout(gridBalT); }
+    gridBalBusy = 0;
+    gridBalT = global.setTimeout(function () { gridBalT = null; balanceGrid(); }, 60);
+  }
+
   function renderHeader() {
     var h = document.getElementById('topbar');
     if (!h) { return; }
     h.innerHTML =
-      '<div class="tb-club">' +
+      '<div class="tb-club" data-act="admintap" role="button" title="구단 로고·이름을 5번 연속 터치하면 관리자 모드">' +
       '<canvas class="tb-emblem" data-emblem="' + S.club.emblem + '" data-kit="' + S.club.kit.shirt + '|' + S.club.kit.trim + '" width="30" height="34"></canvas>' +
       '<div class="tb-txt"><div class="tb-name">' + esc(S.club.name) + '</div>' +
       '<div class="tb-sub">시즌 ' + S.season + ' · ' + divName(S.division) + ' · ' + roundLabel() + ' · ' + ourRank() + '위 · ' + S.formation + '</div></div>' +
       '</div>' +
       '<div class="tb-chips">' +
+      (adminOn() ? '<span class="tb-chip admin" data-act="admintap" title="관리자 모드 켜짐 · 5번 연속 터치로 끕니다">🔧 관리자</span>' : '') +
       '<span class="tb-chip gold" title="보유 금화"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10h5M9.5 14h5"/></svg><em>금화</em>' + fmt(S.money) + '</span>' +
       '<span class="tb-chip" title="팬 수"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 7a3 3 0 0 1 0 6M18 20c0-2.4-1-4.5-2.6-5.6"/></svg><em>팬</em>' + fmt(S.fans) + '</span>' +
       /* v47 — 어느 탭에서든 한 번에 여는 초보 감독 도감 */
@@ -1129,7 +1251,7 @@
   function guideBookBody(k) {
     if (k === 'squad') {
       return '<div class="gb-lead">같은 선수라도 <b>제 자리에 세우느냐</b>가 경기력을 바꿉니다.</div>' +
-        gbRow('적성', '주 포지션과 자리 적성을 맞춘다', '제 포지션(적성 8~9)에 세우면 페널티 0. 옆자리(적성 7~8)는 패스 오차 ×1.28~1.40·슈팅 정확도 -4~7%p, 비적성(4~6)은 ×1.70~2.05·-12~18%p, 완전 딴 자리·GK↔필드(1~3)은 ×2.40~2.80에 <b>볼 흘림</b>까지 크게 늘어납니다. 포메이션을 바꿔도 [자동 배치] 한 번이면 맞춰집니다.') +
+        gbRow('적성', '주 포지션과 자리 적성을 맞춘다', '제 포지션·적성 8~9에 세우면 페널티 0. 옆자리(적성 7)는 패스 오차 ×1.28·슈팅 정확도 -4%p, 비적성(4~6)은 ×1.70~2.05·-12~18%p, 완전 딴 자리·GK↔필드(1~3)은 ×2.40~2.80에 <b>볼 흘림</b>까지 크게 늘어납니다. 포메이션을 바꿔도 [자동 배치] 한 번이면 맞춰집니다.') +
         gbRow('포지션', '포지션 변경 비용은 등급별', '1군 선수 상세창의 <b>🔄 포지션 변경</b>에서 바꿉니다. 등급이 높을수록 비싸고(동 2,500 · 은 4,000 · 금 6,000 · 레전드 9,000원), 바꾸면 <b>새 포지션 적성 9</b>·기존 적성은 7 이상 유지되며 롤·세부 능력치가 다시 맞춰집니다. 골키퍼는 필드로 나갈 수 없습니다.') +
         gbRow('체력', '60% 아래면 교체 후보', '선발 체력이 <b>60% 아래</b>로 떨어지면 교체를 준비하세요. 하프타임 추천서는 <b>체력 62% · 후반 예상 55%</b> 기준으로 같은 포지션 벤치를 1:1로 붙여 제안합니다. 교체는 경기당 최대 <b>5명</b>.') +
         gbRow('성장', '잠재력·각성·전용 패시브', 'OVR은 <b>잠재력</b>에서 멈춥니다. 잠재 상한을 넘기려면 <b>각성</b>(최대 +5), 21세까지는 유소년 EXP ×2.2. 전용 패시브는 2칸 — 포지션에 맞는 것(예: ST는 골문 앞 여우, CB는 철벽 수비)을 끼우세요.') +
@@ -1536,6 +1658,115 @@
       opp: opp, oppName: cupName(opp), oppShort: cupShort(opp), home: tie.h === 'me'
     };
   }
+  /* ═════════════════  v79 — 시즌 통합 일정 (리그 + FA컵)  ═════════════════
+     호진님: "FA컵도 일정으로 해가지고 돌릴 수 있게."
+     ① FA컵 게이트(6·12·18·24·30R)가 열리면 홈 '다음 경기' 히어로와 기본 킥오프가
+        자동으로 FA컵 경기가 된다(카드를 찾아 들어가지 않아도 된다).
+     ② 공식전 탭에 리그 라운드 사이로 FA컵 라운드가 섞인 통합 일정표를 둔다.
+     ③ 컵 경기는 리그 라운드를 소모하지 않는다(기존 규칙) — 끝나면 다음 리그 라운드로 복귀. */
+  function cupOpenNow() {
+    var cn = cupNext();
+    if (!cn || !cn.open || S.seasonOver) { return null; }
+    return cn;
+  }
+  function nextMatchKind() {
+    if (cupOpenNow()) { return 'cup'; }
+    if (S.seasonOver) { return 'none'; }
+    return currentOpponent() ? 'league' : 'none';
+  }
+  function schedLeagueOpp(idx) {
+    var pairs = (S.fixtures && S.fixtures[idx]) || [], i;
+    for (i = 0; i < pairs.length; i++) {
+      if (pairs[i][0] === 'me') { return { id: pairs[i][1], home: true }; }
+      if (pairs[i][1] === 'me') { return { id: pairs[i][0], home: false }; }
+    }
+    return null;
+  }
+  /* 통합 일정 한 줄들 — 리그 라운드와 FA컵 라운드를 게이트 순서로 섞는다.
+     컵 라운드의 자리는 '리그 gateR 을 치른 직후'이므로 key = gate - 0.5. */
+  function scheduleRows(max) {
+    max = max || 7;
+    var rows = [], i, c = S.cup, cur = S.round, total = (S.fixtures ? S.fixtures.length : 38), nx = cupNext();
+    for (i = Math.max(0, cur - 1); i < total && i <= cur + 18; i++) {
+      var o = schedLeagueOpp(i);
+      if (!o) { continue; }
+      var t = opponentTeam(o.id);
+      rows.push({
+        key: i, kind: 'league', when: (i + 1) + 'R', ico: '⚽',
+        title: '리그 ' + (i + 1) + 'R', sub: 'vs ' + t.short + ' · ' + (o.home ? '홈' : '원정'),
+        st: i < cur ? '종료' : (i === cur ? '다음' : '예정'),
+        cls: i < cur ? 'past' : (i === cur ? (nx && nx.open ? 'queued' : 'next') : 'soon')
+      });
+    }
+    if (c && c.init) {
+      for (i = 0; i < CUP_ROUNDS.length; i++) {
+        var tie = cupUserTie(i), sub = '', st = '', cls = '';
+        if (tie && tie.win) {
+          var won = tie.win === 'me', mine = tie.h === 'me';
+          var gf = mine ? tie.hs : tie.as, ga = mine ? tie.as : tie.hs;
+          sub = 'vs ' + cupShort(mine ? tie.a : tie.h) + ' · ' + gf + ':' + ga +
+            (tie.pk ? ' (PK ' + (mine ? tie.pk[0] + '-' + tie.pk[1] : tie.pk[1] + '-' + tie.pk[0]) + ')' : '');
+          st = won ? '승' : '패';
+          cls = won ? 'past win' : 'past lose';
+        } else if (nx && nx.r === i) {
+          sub = 'vs ' + nx.oppShort + ' · ' + (nx.home ? '홈' : '원정');
+          if (nx.open) { st = '지금'; cls = 'open'; }
+          else { st = '리그 ' + nx.gate + 'R 후'; cls = 'soon'; }
+        } else if (c.out) {
+          sub = '이번 시즌 탈락'; st = '—'; cls = 'past lose';
+        } else {
+          sub = '리그 ' + CUP_GATES[i] + 'R 후'; st = 'D-' + Math.max(0, CUP_GATES[i] - cur); cls = 'far';
+        }
+        rows.push({ key: CUP_GATES[i] - 0.5, kind: 'cup', when: CUP_ROUNDS[i], ico: '🏆',
+          title: 'FA컵 ' + CUP_ROUNDS[i], sub: sub, st: st, cls: cls });
+      }
+    }
+    rows.sort(function (a, b) { return a.key - b.key; });
+    var first = rows.length, j;
+    for (j = 0; j < rows.length; j++) {
+      if (rows[j].cls !== 'past' && rows[j].cls !== 'past win' && rows[j].cls !== 'past lose') { first = j; break; }
+    }
+    return rows.slice(Math.max(0, first - 1), Math.max(0, first - 1) + max);
+  }
+  function scheduleHTML() {
+    var rows = scheduleRows(7), html = '', i, r;
+    for (i = 0; i < rows.length; i++) {
+      r = rows[i];
+      html += '<div class="sched-row ' + r.kind + ' ' + r.cls + '" data-k="' + r.kind + '">' +
+        '<span class="sch-when">' + esc(r.when) + '</span>' +
+        '<span class="sch-ico">' + r.ico + '</span>' +
+        '<b class="sch-title">' + esc(r.title) + '</b>' +
+        '<span class="sch-sub">' + esc(r.sub) + '</span>' +
+        '<em class="sch-st">' + esc(r.st) + '</em></div>';
+    }
+    var nx = cupNext(), note = '';
+    if (nx && nx.open) {
+      note = '<div class="sched-note cup">🏆 FA컵 ' + nx.round + '이 열렸습니다 — 홈의 기본 킥오프가 FA컵으로 바뀝니다.</div>';
+    } else if (nx && !S.seasonOver) {
+      note = '<div class="sched-note">다음 FA컵은 ' + nx.round + ' · 리그 ' + nx.gate + 'R 경기 후 (' + Math.max(0, nx.gate - S.round) + '경기 남음)</div>';
+    } else if (S.cup && S.cup.champion === 'me') {
+      note = '<div class="sched-note cup">🏆 이번 시즌 FA컵 우승 — 다음 시즌 32강부터 다시 시작합니다.</div>';
+    }
+    return '<div class="card lm-item" id="home-schedule"><div class="card-head"><b>시즌 통합 일정</b>' +
+      '<span class="meta">리그 ' + roundLabel() + ' · FA컵 32강~결승</span></div>' +
+      cupPathHTML() + '<div class="sched-list">' + html + '</div>' + note + '</div>';
+  }
+  /* 히어로 아래 '다음 일정' 한 줄 — 지금 뜬 경기 다음에 무엇이 오는지 */
+  function nextUpHTML() {
+    var rows = scheduleRows(9), out = [], i, seen = 0;
+    for (i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (r.cls === 'past' || r.cls === 'past win' || r.cls === 'past lose') { continue; }
+      seen++;
+      if (seen === 1) { continue; }            /* 히어로에 이미 뜬 이번 경기 */
+      out.push(r);
+      if (out.length >= 2) { break; }
+    }
+    if (!out.length) { return ''; }
+    var tx = out.map(function (x) { return x.ico + ' ' + x.title + ' <em>' + esc(x.sub) + '</em>'; }).join('<i>·</i>');
+    return '<div class="lb-nextup"><span>다음</span>' + tx + '</div>';
+  }
+
   function cupStatusText() {
     var c = S.cup;
     if (!c || !c.init) { return '—'; }
@@ -2107,9 +2338,13 @@
       p = p || (pend ? byId(pend.pid) : null) || storyAce();
       if (!p) { toast('선수를 찾지 못했습니다.'); return; }
       title = DS.NAT_TEAM.name + ' 소집 — 가상 국가대표';
-      desc = '대표팀 감독의 서명이 찍힌 소집 통지서가 왔습니다. ' + esc(shortName(p.name)) + '을 A매치 명단에 올렸습니다. 차출되면 구단 명성과 팬이 오르고, 선수는 큰 무대를 다녀와 폼이 살아납니다(부상·결장 없음).';
+      desc = '대표팀 감독의 서명이 찍힌 소집 통지서가 왔습니다. ' + esc(shortName(p.name)) +
+        '을 A매치 명단에 올렸습니다. 차출되면 구단 명성과 팬이 오르고, 선수는 큰 무대에서 활약한 기록을 들고 돌아옵니다 — 그 활약만큼 세부 능력치가 조금씩 자랍니다(부상·결장 없음).';
       rows = infoRow('선수', esc(p.name) + ' · ' + p.pos + ' · OVR ' + DS.ratingOf(p)) +
-        infoRow('차출 효과', '명성 +26 · 팬 +320 · 선수 EXP +1,200') + infoRow('선수 폼', '상승 (v +14)');
+        infoRow('차출 효과', '명성 +26 · 팬 +320 · 선수 EXP +1,200') +
+        infoRow('선수 폼', '상승 (v +14)') +
+        infoRow('돌아오면', (NAT_SUBS[natGroupOf(p.pos)] || []).map(function (x) { return x[1] + ' +1~2'; }).join(' · ') +
+          ' · 기본기 성장 잔량');
       acts = '<button class="btn primary wide" data-act="storygo" data-c="yes" data-type="national">대표팀 차출을 승인한다</button>' +
         '<button class="btn ghost wide" style="margin-top:6px" data-act="storygo" data-c="no" data-type="national">구단 일정을 위해 사양한다</button>';
     } else if (type === 'offer') {
@@ -2135,7 +2370,7 @@
       '<div class="story-acts">' + acts + '</div>', 'story-sheet');
   }
   function storyResolve(choice, type, id, clubId) {
-    var v = ensureV78(), st = v.story, out = null;
+    var v = ensureV78(), st = v.story, out = null, natPending = null;
     if (type === 'youthcallup') {
       if (choice === 'yes') { closeModal(); doYouthPromote(id); toast('🤝 1군 계약 체결 — ' + (byId(id) ? byId(id).name : '')); }
       else { closeModal(); toast('아카데미에 한 시즌 더 남깁니다.'); }
@@ -2151,17 +2386,16 @@
     if (!p) { toast('선수를 찾지 못했습니다.'); st.pending = null; save(); closeModal(); renderAll(); return; }
     if (type === 'national') {
       if (choice === 'yes') {
-        var f = DS.ensureForm(p), was = f.v;
-        DS.formShift(p, 14, '국가대표 차출 — 큰 무대를 다녀왔다');
-        f.rev = Math.max(f.rev || 0, 1);
-        f.st = DS.formStateKey(f);
-        p.nat = S.season;
+        /* v79 — 대표팀에 다녀온 활약 리포트 + 실제 능력치 성장 */
+        var natRep = natCallup(p);
         repAdd(26, '국대 차출');
         S.fans += 320;
-        DS.addExp(p, 1200, mgr(), 'first');
-        out = { rep: 26, fans: 320, exp: 1200 };
-        S.log.push('S' + S.season + ' 국가대표 차출 — ' + p.name + ' · 명성 +26 · 팬 +320');
-        toast('🎖 ' + p.name + ' 대표팀 차출 · 명성 +26 · 폼 ' + was + '→' + f.v);
+        out = { rep: 26, fans: 320, exp: 1200, nat: natRep };
+        S.log.push('S' + S.season + ' 국가대표 차출 — ' + p.name + ' · ' + natRep.lines[0] +
+          ' · 명성 +26 · 팬 +320');
+        toast('🎖 ' + p.name + ' 대표팀 복귀 — ' +
+          (natRep.gains.length ? natRep.gains.map(function (x) { return x.name + ' +' + x.delta; }).join(' · ') : '폼 +14'));
+        natPending = { p: p, rep: natRep };
       } else {
         DS.formShift(p, -6, '대표팀 차출을 사양했다');
         S.morale = clamp(S.morale - 2, 0, 100);
@@ -2198,7 +2432,160 @@
     save();
     closeModal();
     renderAll();
+    /* v79 — 수락하면 곧바로 '대표팀 복귀 리포트'(활약 + 능력치 획득)를 보여준다 */
+    if (natPending) {
+      var npk = natPending;
+      global.setTimeout(function () { natReportSheet(npk.p, npk.rep); }, 240);
+    }
     return out;
+  }
+
+  /* ═════════════ v79 — 대표팀 차출 활약 리포트 · 능력치 성장 복귀 ═════════════
+     호진님: "프로 선수들이 중간중간에 대표팀 가는 거 있잖아. 만약에 그런 데 뽑히면
+     가서 무슨 활약을 했고, 능력치 조금씩 얻어오는 걸로."
+     · 수락하면 청룡 대표팀 A매치 평가전 2~3경기의 **포지션별 활약 스토리**(골·도움·킬패스·
+       태클·선방·평점)를 만든다.
+     · 세부 스탯은 p.subB(레벨업 보너스와 같은 저장 방식)에 +1~2씩 실제로 넣어 경기 엔진
+       판정(DS.subK)이 바로 받고, 기본기(s·t·p)는 DS.growSoft 잔량으로 조금씩 자라
+       OVR이 천천히 오른다(잠재 상한은 존중). */
+  var NAT_FOES = ['노르드 대표팀', '몬테루나 대표팀', '사하라 대표팀', '오리엔트 대표팀'];
+  var NAT_SUBS = {
+    fw: [['fin', '결정력'], ['drb', '드리블']],
+    wf: [['drb', '드리블'], ['cro', '크로스']],
+    am: [['pas', '패스·시야'], ['fin', '결정력']],
+    cm: [['pas', '패스·시야'], ['drb', '드리블']],
+    dm: [['def', '수비·태클'], ['pas', '패스·시야']],
+    df: [['def', '수비·태클'], ['phy', '체력·몸싸움']],
+    wb: [['cro', '크로스'], ['def', '수비·태클']],
+    gk: [['ref', '반사신경'], ['one', '1:1 저지']]
+  };
+  var NAT_CORE = { spd: 's', cro: 's', fin: 't', drb: 't', pas: 't', phy: 't', def: 'p',
+    ref: 't', han: 'p', aer: 'p', pos: 'p', kck: 'p', one: 's' };
+  function natGroupOf(pos) {
+    if (pos === 'GK') { return 'gk'; }
+    if (pos === 'ST' || pos === 'CF') { return 'fw'; }
+    if (pos === 'LWF' || pos === 'RWF' || pos === 'LM' || pos === 'RM') { return 'wf'; }
+    if (pos === 'AM') { return 'am'; }
+    if (pos === 'CM') { return 'cm'; }
+    if (pos === 'DM') { return 'dm'; }
+    if (pos === 'LWB' || pos === 'RWB') { return 'wb'; }
+    return 'df';
+  }
+  function natCallup(p) {
+    var g = natGroupOf(p.pos), foe = U.pick(NAT_FOES), r = U.irange;
+    var m = chance(0.3) ? 3 : 2;
+    var goals = 0, assists = 0, clean = false, lines = [], i;
+    var detail = '';
+    if (g === 'fw') {
+      goals = r(0, 2); assists = r(0, 1);
+      if (goals) { lines.push(m + '경기 ' + goals + '골' + (assists ? ' ' + assists + '도움' : '')); }
+      else { lines.push(m + '경기 ' + (assists ? assists + '도움' : '공격 포인트 없음') + ' · 상대 수비 견제를 끌어냈다'); }
+      detail = '결정적 슈팅 ' + r(3, 6) + '회 · 공중볼 경합 승리 ' + r(2, 5) + '회';
+    } else if (g === 'wf') {
+      goals = r(0, 1); assists = r(0, 2);
+      lines.push(m + '경기 ' + (goals ? goals + '골 ' : '') + (assists ? assists + '도움' : (goals ? '' : '공격 포인트 없음')));
+      detail = '드리블 돌파 ' + r(4, 8) + '회 · 크로스 성공 ' + r(2, 5) + '회';
+    } else if (g === 'am') {
+      goals = r(0, 1); assists = r(0, 2);
+      lines.push(m + '경기 ' + (goals ? goals + '골 ' : '') + (assists ? assists + '도움' : '찬스 메이킹'));
+      detail = '킬패스 ' + r(3, 6) + '회 · 슈팅 기회 창출 ' + r(2, 5) + '회';
+    } else if (g === 'cm') {
+      assists = r(0, 1);
+      lines.push(m + '경기 중원 장악' + (assists ? ' · 어시스트 ' + assists + '개' : ''));
+      detail = '패스 성공률 ' + r(84, 93) + '% · 중원 탈취 ' + r(3, 7) + '회';
+    } else if (g === 'dm') {
+      clean = chance(0.45);
+      lines.push(m + '경기 수비형 미드필더' + (clean ? ' · 클린시트 ' + r(1, m) + '경기' : ''));
+      detail = '태클 성공 ' + r(4, 8) + '회 · 인터셉트 ' + r(3, 7) + '회';
+    } else if (g === 'wb') {
+      assists = r(0, 1); clean = chance(0.35);
+      lines.push(m + '경기 윙백' + (assists ? ' · 어시스트 ' + assists + '개' : '') + (clean ? ' · 클린시트' : ''));
+      detail = '오버래핑 ' + r(5, 9) + '회 · 크로스 성공 ' + r(2, 5) + '회';
+    } else if (g === 'gk') {
+      clean = chance(0.4);
+      lines.push(m + '경기 ' + (clean ? '클린시트 ' + r(1, m) + '경기 · ' : '') + '선방 총 ' + r(6, 14) + '회');
+      detail = '펀칭 ' + r(1, 4) + '회 · 공중볼 캐칭 ' + r(2, 6) + '회';
+    } else {
+      clean = chance(0.45);
+      lines.push(m + '경기 ' + (clean ? '무실점 클린시트 ' + r(1, m) + '경기' : '수비 라인 지휘'));
+      detail = '태클 성공 ' + r(4, 9) + '회 · 공중볼 경합 승리 ' + r(3, 8) + '회';
+    }
+    /* 평점 — 공격 포인트·클린시트·포지션 기여로 6.8~9.2 */
+    var rating = 7.15 + goals * 0.34 + assists * 0.18 + (clean ? 0.22 : 0) + (r(0, 12) / 100);
+    rating = Math.round(clamp(rating, 6.8, 9.2) * 10) / 10;
+    lines.push('평점 ' + rating.toFixed(1) + ' · ' + foe + ' 전');
+    if (detail) { lines.push(detail); }
+    /* ── 실제 성장 ── */
+    var ovrFrom = DS.ratingOf(p), subFrom = DS.subStats(p) || {};
+    var formFrom = DS.ensureForm(p).v;
+    var picks = NAT_SUBS[g] || NAT_SUBS.cm, gains = [], keys = [], j;
+    p.subB = p.subB || {};
+    for (i = 0; i < picks.length; i++) {
+      var key = picks[i][0], nm = picks[i][1];
+      var n = 1 + (i === 0 && chance(0.42) ? 1 : 0);
+      var before = (typeof subFrom[key] === 'number') ? subFrom[key] : 0;
+      p.subB[key] = clamp((p.subB[key] || 0) + n, 0, 14);
+      keys.push(key);
+      gains.push({ key: key, name: nm, delta: n, from: before });
+    }
+    p._sub = null; p._subKey = null;
+    p.stats = DS.statSheet(p);
+    /* 기본기 — 성장 잔량(0.22~0.34)으로 천천히. 잠재 상한에 닿으면 0 */
+    var grew = 0;
+    for (j = 0; j < keys.length; j++) {
+      var core = NAT_CORE[keys[j]] || 't';
+      grew += DS.growSoft(p, core, 0.12 + (r(0, 8) / 100));
+    }
+    var subTo = DS.subStats(p) || {};
+    for (i = 0; i < gains.length; i++) {
+      var real = (typeof subTo[gains[i].key] === 'number' ? subTo[gains[i].key] : 0) - gains[i].from;
+      gains[i].delta = Math.max(0, real);
+    }
+    gains = gains.filter(function (x) { return x.delta > 0; });
+    var ovrTo = DS.ratingOf(p);
+    var f = DS.ensureForm(p);
+    DS.formShift(p, 14, '국가대표 차출 — 큰 무대를 다녀왔다');
+    f.rev = Math.max(f.rev || 0, 1);
+    f.st = DS.formStateKey(f);
+    p.nat = S.season;
+    DS.addExp(p, 1200, mgr(), 'first');
+    var rep = {
+      season: S.season, round: S.round, m: m, goals: goals, assists: assists, rating: rating,
+      foe: foe, lines: lines, gains: gains, ovrFrom: ovrFrom, ovrTo: ovrTo, grew: grew,
+      formFrom: formFrom, formTo: f.v, exp: 1200, repPt: 26, fans: 320, pos: p.pos, name: p.name
+    };
+    p.natRep = rep;
+    return rep;
+  }
+  function natReportHTML(p, rep) {
+    var i, chips = '';
+    for (i = 0; i < rep.gains.length; i++) {
+      chips += '<span class="nat-chip">' + esc(rep.gains[i].name) + ' <b>+' + rep.gains[i].delta + '</b></span>';
+    }
+    if (!chips) { chips = '<span class="nat-chip dim">잠재 상한 근처 — 다음 차출에서 이어집니다</span>'; }
+    var lines = '';
+    for (i = 0; i < rep.lines.length; i++) {
+      lines += '<div class="nat-line' + (i === 0 ? ' big' : '') + '">· ' + esc(rep.lines[i]) + '</div>';
+    }
+    var ovrTx = rep.ovrFrom === rep.ovrTo
+      ? 'OVR ' + rep.ovrFrom + ' <em>(성장 잔량 +' + (Math.round(rep.grew * 100) / 100 || 0.2) + ')</em>'
+      : 'OVR ' + rep.ovrFrom + ' → <b>' + rep.ovrTo + '</b>';
+    return '<div class="nat-wrap">' +
+      '<div class="nat-hero"><img src="' + STORY_ART.national + '" alt="">' +
+      '<div class="story-fade"></div><span class="story-tag">🎖 ' + esc(DS.NAT_TEAM.name) + ' · A매치 평가전</span></div>' +
+      '<div class="nat-id"><b>' + esc(p.name) + '</b><span>' + p.pos + ' · ' + ovrTx + '</span></div>' +
+      '<div class="card tight nat-act">' + lines + '</div>' +
+      '<div class="nat-gain-h">능력치 획득</div>' +
+      '<div class="nat-gains">' + chips + '</div>' +
+      '<div class="card tight" style="margin-top:6px">' +
+      '<div class="rline"><span>선수 폼</span><b style="margin-left:auto">' + rep.formFrom + ' → ' + rep.formTo + ' (+14)</b></div>' +
+      '<div class="rline"><span>경험치</span><b style="margin-left:auto">+1,200 EXP</b></div>' +
+      '<div class="rline"><span>구단</span><b style="margin-left:auto">명성 +26 · 팬 +320</b></div></div>' +
+      '<div class="tiny muted" style="margin:6px 0 0">대표팀에서 돌아온 선수는 세부 능력치가 영구히 오르고(경기 판정 반영), 기본기는 성장 잔량으로 조금씩 자라 OVR이 천천히 오릅니다.</div>' +
+      '<button class="btn primary wide" style="margin-top:8px" data-act="closemodal">로비로 돌아가기</button></div>';
+  }
+  function natReportSheet(p, rep) {
+    setSheet('🎖 대표팀 복귀 리포트 — ' + esc(shortName(p.name)), natReportHTML(p, rep), 'nat-sheet');
   }
 
   /* ── ③ 명예의 전당 '올스타 11' 스페셜 대전 ──────────────────────
@@ -2800,7 +3187,9 @@
        나머지 정보 카드(순위표·스카우팅·덱·컵·기록…)는 아래 '구단 정보' 시트로 내려 기능은 하나도 잃지 않는다.
        초보 4단계 가이드는 상단 [? 가이드] 배지(n/4) → 모달로 옮겼다(guideSheet). */
     var rinfo = roundInfo();
-    var prepH = next ? prepareOpp('league') : null;
+    /* v79 — FA컵 게이트가 열려 있으면 '다음 경기'는 FA컵이 된다 */
+    var cupNx = cupOpenNow();
+    var prepH = cupNx ? prepareOpp('cup') : (next ? prepareOpp('league') : null);
     var heroHTML, tileHTML;
     if (S.seasonOver) {
       var w = S.table[0];
@@ -2819,15 +3208,24 @@
         (youthCeremonyReady() ? '<button data-act="youthceremony">유소년 MVP 승격식</button>' : '') +
         '<button data-act="scrollto" data-to="home-table">리그 순위표</button></div></div>' +
         '</div></div>';
-    } else if (next) {
-      var opp = opponentTeam(next.id);
+    } else if (cupNx || next) {
+      /* v79 — 리그·FA컵을 하나의 '다음 경기' 카드로. FA컵이 열린 순간 자동으로 주인공이 바뀐다. */
+      var isCup = !!cupNx;
+      var opp = isCup ? opponentTeam(cupNx.opp) : opponentTeam(next.id);
+      var homeV = isCup ? !!cupNx.home : !!next.home;
       var scH = (prepH && prepH.scout) ? prepH.scout : null;
-      heroHTML = '<div class="lb-hero">' +
+      var topHTML = isCup
+        ? '<div class="lb-top"><span class="lb-kick cup">🏆 FA컵 ' + cupNx.round + '</span>' +
+          '<b class="lb-rnd">' + (cupNx.r + 1) + '<em>/5</em></b>' +
+          '<span class="lb-venue">' + (homeV ? '홈' : '원정') + ' · 리그 ' + rinfo.cur + '/' + rinfo.total + 'R</span></div>'
+        : '<div class="lb-top"><span class="lb-kick">다음 경기</span>' +
+          '<b class="lb-rnd">' + rinfo.cur + '<em>/' + rinfo.total + 'R</em></b>' +
+          '<span class="lb-venue">' + (homeV ? '홈' : '원정') + ' · ' + nextLabel() + '</span></div>';
+      heroHTML = '<div class="lb-hero' + (isCup ? ' cup' : '') + '">' +
         '<div class="lb-hero-art"></div><div class="lb-hero-fig"></div>' +
+        (adminOn() ? '<button class="lb-adm" data-act="adminskip" title="관리자 모드 · 90분 경기를 즉시 시뮬레이션">⏭ 스킵</button>' : '') +
         '<div class="lb-hero-in"><div class="lb-hero-copy">' +
-        '<div class="lb-top"><span class="lb-kick">다음 경기</span>' +
-        '<b class="lb-rnd">' + rinfo.cur + '<em>/' + rinfo.total + 'R</em></b>' +
-        '<span class="lb-venue">' + (next.home ? '홈' : '원정') + ' · ' + nextLabel() + '</span></div>' +
+        topHTML +
         '<div class="lb-teams">' +
         '<div class="lb-team"><canvas class="lb-em" data-emblem="' + S.club.emblem + '" data-kit="' + S.club.kit.shirt + '|' + S.club.kit.trim + '" width="34" height="40"></canvas>' +
         '<b>' + esc(S.club.name) + '</b><span>전력 ' + power + '</span></div>' +
@@ -2841,15 +3239,19 @@
         '<span>' + S.formation + '</span>' +
         '<span class="' + (S.condition < COND_WARN ? 'b-coral' : '') + '">컨디션 <b>' + S.condition + '</b></span>' +
         '</div>' +
-        '<div class="lb-scout">상대 ' + esc(oppFormation(opp)) + (scH ? ' · ' + esc(scH.styleName) + ' · 압박 ' + scH.press + ' · 주 루트 ' + esc(scH.mainLaneKo) : ' · 전력 ' + opp.strength) + '</div>' +
+        '<div class="lb-scout">' + (isCup ? 'FA컵 단판 · ' : '상대 ') +
+        esc(oppFormation(opp)) + (scH ? ' · ' + esc(scH.styleName) + ' · 압박 ' + scH.press + ' · 주 루트 ' + esc(scH.mainLaneKo) : ' · 전력 ' + opp.strength) +
+        (isCup ? ' · 무승부는 승부차기' : '') + '</div>' +
         muHeroHTML(prepH) +
-        '</div><div class="lb-cta"><button class="lb-kickbtn" data-act="kickoff">⚽ ' +
-        (S.condition < COND_GATE ? '컨디션 회복 후 킥오프 · ' + S.condition : '킥오프') + ' <i>›</i></button>' +
+        nextUpHTML() +
+        '</div><div class="lb-cta"><button class="lb-kickbtn' + (isCup ? ' cup' : '') + '" data-act="kickoff">' +
+        (isCup ? '🏆 ' : '⚽ ') +
+        (S.condition < COND_GATE ? '컨디션 회복 후 킥오프 · ' + S.condition : (isCup ? 'FA컵 ' + cupNx.round + ' 킥오프' : '킥오프')) + ' <i>›</i></button>' +
         '<div class="lb-mini">' +
+        '<button data-act="scrollto" data-to="home-schedule">통합 일정</button>' +
         '<button data-act="scrollto" data-to="home-table">리그 순위표</button>' +
         '<button data-act="scrollto" data-to="home-scout">상대 스카우팅</button>' +
         '<button data-act="deck">전술 카드</button>' +
-        '<button data-act="mudex">상성 도감</button>' +
         (S.events && S.events.pending ? '<button class="ev" data-act="eventopen">🎉 라커룸 이벤트</button>' : '') +
         (ensureV78().story.pending ? '<button class="ev story" data-act="storyopen">📨 편지 도착</button>' : '') +
         (S.condition < COND_WARN && restAvailable() ? '<button class="ev" data-act="rest">무료 휴식 +' + restGainNow() + '</button>' : '') +
@@ -2922,6 +3324,7 @@
       '<div class="lobby-more">' +
       '<div class="lm-head"><b>구단 정보</b><span>순위표 · 컵대회 · 전술 카드 · 시즌 기록</span></div>' +
       (prepH ? '<div class="lm-item" id="home-scout">' + scoutHTML(prepH) + '</div>' : '') +
+      scheduleHTML() +
       eventHTML() + storyCardHTML() +
       '<div class="card lm-item" id="home-table">' +
       '<div class="card-head"><b>' + divName(view) + ' 리그 순위</b>' + divTabs + '</div>' +
@@ -2946,7 +3349,7 @@
       S.totals.wins + '승 ' + S.totals.draws + '무 ' + S.totals.losses + '패 · ' +
       S.totals.goals + '득 ' + S.totals.conceded + '실</div></div>' +
       lastHTML + cupHTML() + contHTML() + lgCwcHTML() + lgRuleHTML() + raceCardHTML() + lgCycleHTML() +
-      (next ? rivalCardHTML(opp) : '') +
+      (next && !cupNx ? rivalCardHTML(opp) : '') +
       '<div class="card lm-item tight"><div class="row between"><div><div class="b" style="font-size:11.5px">유저 대전 · 비동기 PvP</div>' +
       '<div class="tiny muted">내 구단 코드를 보내 친구와 붙기 · 전적 ' + ensurePvp().w + '-' + ensurePvp().d + '-' + ensurePvp().l + '</div></div>' +
       '<div class="row" style="gap:4px"><button class="btn sm" data-act="pvpmycode">코드 복사</button>' +
@@ -3094,7 +3497,7 @@
       var tokBadge = master ? slot.pos : DS.posGroup(slot.pos);
       /* v53 — 주 포지션이 아닌 자리에 서면 토큰에 적성 경고 배지를 단다 */
       var apTok = p ? DS.aptPenalty(p, slot.pos) : null;
-      var apBad = !!(apTok && apTok.tier > 0);
+      var apBad = !!(apTok && apTok.tier >= 2);
       /* 가로 전술판: 길이(y) → 화면 x(왼→오른), 폭(x) → 화면 y(먼→가까운)
          v21 — 정규화 좌표를 data-u/data-v 로 들고 다닌다. 리사이즈 때 px로 바뀐
          left/top 을 다시 %로 읽어 토큰이 피치 밖으로 날아가던 버그의 원인 제거. */
@@ -4882,8 +5285,8 @@
         '<span class="rs-lk" style="color:' + L.color + '">' + L.name + '</span>' + formChipHTML(p, 'rs-fm') + '</span></span>' +
         '<span class="rs-ov">' + DS.ratingOf(p) + '</span></div>';
     }
-    return '<div class="card"><div class="card-head"><b>1군 선수단 ' + list.length + '명</b><span class="meta">눌러서 상세 · 잠재 · 성향</span></div>' +
-      '<div class="rs-grid">' + html + '</div></div>';
+    return '<div class="card span2"><div class="card-head"><b>1군 선수단 ' + list.length + '명</b><span class="meta">눌러서 상세 · 잠재 · 성향</span></div>' +
+      '<div class="rs-grid rs-2col">' + html + '</div></div>';
   }
 
   function playerModal(p, opts) {
@@ -6323,9 +6726,13 @@
 
     pendingOpp = null;                       /* 이 상대는 소모됐다 — 다음 경기는 새로 뽑는다 */
     var cfg = buildMatchCfg(prep, kind, lineup);
-    global.setTimeout(function () { if (DS.Match) { DS.Match.start(cfg); } }, 60);
+    global.setTimeout(function () {
+      if (DS.Match) { DS.Match.start(cfg); }
+      /* v79 — 관리자 모드 스킵: 엔진이 뜨면 바로 90분을 돌린다 */
+      if (opt.adminSkip) { adminSkipWhenReady(0); }
+    }, 60);
     /* v38 — 첫 공식전이면 엔진이 뜬 뒤 코치마크를 연다 (경기는 잠시 멈춘다) */
-    tutMaybeStart(kind);
+    if (!opt.adminSkip) { tutMaybeStart(kind); }
   }
 
   function finishMatch(res, oppTeam, oppId, kind, venueHome, meta) {
@@ -7066,6 +7473,16 @@
 
   function renderMatchLive(oppTeam, kind) {
     document.body.classList.add('in-match');
+    applyAdminClass();
+    /* v79 — 어느 대회 경기인지 상단 바에 표시 (FA컵이 일정에서 자동으로 들어온다) */
+    var compTag = '';
+    if (kind === 'cup') {
+      var cnH = cupNext();
+      compTag = '🏆 FA컵 ' + (cnH ? cnH.round : '');
+    } else if (kind === 'league') { compTag = divName(S.division) + ' 리그'; }
+    else if (kind === 'hof') { compTag = '올스타전'; }
+    else if (kind === 'cont') { compTag = '대륙 챔피언스'; }
+    else if (kind === 'cwc') { compTag = '클럽 월드컵'; }
     var box = document.getElementById('screen-match');
     if (box) { box.classList.remove('idle'); }
     box.innerHTML =
@@ -7073,7 +7490,8 @@
       '<div class="mt-team home"><canvas data-emblem="' + S.club.emblem + '" data-kit="' + S.club.kit.shirt + '|' + S.club.kit.trim + '" width="20" height="24"></canvas>' +
       '<span class="mt-name">' + esc(S.club.name) + '</span></div>' +
       '<div class="mt-mid"><div class="mt-score"><b id="m-gf">0</b><i>:</i><b id="m-ga">0</b></div>' +
-      '<span class="mt-clock" id="m-clock">00\'</span></div>' +
+      '<span class="mt-clock" id="m-clock">00\'</span>' +
+      (compTag ? '<span class="mt-comp">' + esc(compTag) + '</span>' : '') + '</div>' +
       '<div class="mt-team away"><canvas data-emblem="' + oppTeam.emblem + '" data-kit="' + oppTeam.kit.shirt + '|' + oppTeam.kit.trim + '" width="20" height="24"></canvas>' +
       '<span class="mt-name">' + esc(oppTeam.short) + '</span></div>' +
       '<div class="mt-tools">' +
@@ -7095,6 +7513,7 @@
       '<button data-act="speed" data-v="2">×2</button>' +
       '<button data-act="speed" data-v="3">×3</button></div>' +
       '<button class="tbtn ico" data-act="pause" id="m-pause">Ⅱ</button>' +
+      '<button class="tbtn danger m-skip" data-act="adminskip" id="m-skip" title="관리자 모드 — 90분을 실제 엔진으로 즉시 시뮬레이션하고 결과서로 갑니다">⏭ 스킵</button>' +
       '<button class="tbtn danger" data-act="exitmatch">나가기</button>' +
       '</div></div>' +
 
@@ -9107,10 +9526,10 @@
         (v.cleared[fl.n] ? '재도전' : '도전') + '</button></div>';
     }
     ruleChip = '<span class="chip">최고 ' + (v.best || 0) + '층</span><span class="chip">클리어 ' + Object.keys(v.cleared).length + '/' + DS.TOWER.length + '</span>';
-    return '<div class="card dark"><div class="card-head"><span class="dot"></span><b style="color:#eaf6dd">챌린지 타워</b><span class="meta">ENDLESS · ' + Object.keys(v.cleared).length + '/10</span></div>' +
+    return '<div class="card dark span2"><div class="card-head"><span class="dot"></span><b style="color:#eaf6dd">챌린지 타워</b><span class="meta">ENDLESS · ' + Object.keys(v.cleared).length + '/10</span></div>' +
       '<div class="row" style="gap:4px;margin-bottom:6px">' + ruleChip +
       '<span class="tiny" style="color:rgba(233,244,221,.55)">층마다 고유 룰 · 첫 클리어 보상(금화·MP·재료)</span></div>' +
-      rows +
+      '<div class="tw-wrap">' + rows + '</div>' +
       '<div class="tiny" style="color:rgba(233,244,221,.5);margin-top:5px">S매치 이용권 1장을 씁니다 · 현재 보유 ' + S.smatchTickets + '장</div></div>';
   }
 
@@ -9868,6 +10287,8 @@
     else if (currentTab === 'club') { renderClub(); }
     else if (currentTab === 'shop') { renderShop(); }
     else if (currentTab === 'match') { renderMatchIdle(); }
+    /* v79 — 렌더 뒤 그리드 빈 칸을 재고 긴 카드를 전체 폭으로 편다 */
+    scheduleBalance();
   }
 
   /* ═════════════════  액션 ═════════════════ */
@@ -10441,7 +10862,16 @@
       if (DS.Match && DS.Match.audioUnlock) { DS.Match.audioUnlock(); }
       /* v68 — 가이드 모달 등 시트에서 바로 킥오프해도 경기 화면을 가리지 않게 */
       closeModal();
-      startMatch('league'); return;
+      /* v79 — FA컵 게이트가 열렸으면 기본 킥오프가 FA컵으로 간다 */
+      startMatch(nextMatchKind() === 'cup' ? 'cup' : 'league'); return;
+    }
+    /* ── v79 — 관리자 모드(로고 5번 터치) · 경기 스킵 ── */
+    if (act === 'admintap') { adminTap(); return; }
+    if (act === 'adminskip') {
+      if (!adminOn()) { toast('관리자 모드가 꺼져 있습니다.'); return; }
+      closeModal();
+      adminSkipNext();
+      return;
     }
     if (act === 'challenge') { startMatch('challenge'); return; }
     /* ── v24 — 유저 대전 (비동기 PvP) ── */
@@ -10832,6 +11262,17 @@
     /* v78 — 폼·서사·올스타전 상태 보정(옛 세이브 호환) */
     ensureV78();
     ensureFormsAll();
+    ensureAdmin();
+    applyAdminClass();
+    /* v79 — 엔진의 경기 스킵(M.skipToEnd)은 언제 불려도 하프타임 패널을 먼저 닫는다 */
+    if (DS.Match && DS.Match.skipToEnd && !DS.Match.__v79skip) {
+      DS.Match.__v79skip = DS.Match.skipToEnd;
+      DS.Match.skipToEnd = function (o) {
+        var r = DS.Match.__v79skip(o);
+        closeMatchOverlays();
+        return r;
+      };
+    }
     var i;
     for (i = 0; i < S.squad.length; i++) { EXTRA[S.squad[i].id] = S.squad[i]; }
     renderHeader();
@@ -10860,6 +11301,13 @@
         renderClub();
       }
     });
+
+    /* v79 — 탭·서브탭이 바뀌거나 내용이 늘어나면 그리드 빈 칸을 다시 잰다 */
+    try {
+      var gridRoot = document.getElementById('main') || document.body;
+      global.MutationObserver && new global.MutationObserver(function () { scheduleBalance(); })
+        .observe(gridRoot, { childList: true, subtree: true });
+    } catch (eGrid) { /* 무시 */ }
 
     global.addEventListener('resize', function () {
       checkRotate();
@@ -11893,6 +12341,36 @@
     seasonExtras: ensureSeasonExtras,
     cup: function () { return S.cup; },
     cupNext: cupNext,
+    /* v79 — FA컵 일정 통합 · 관리자 모드 · 대표팀 활약 (QA 훅) */
+    cupOpenNow: cupOpenNow,
+    nextMatchKind: nextMatchKind,
+    scheduleRows: function (n) {
+      return scheduleRows(n).map(function (r) {
+        return { kind: r.kind, when: r.when, title: r.title, sub: r.sub, st: r.st, cls: r.cls };
+      });
+    },
+    scheduleHTML: function () { return scheduleHTML(); },
+    admin: {
+      on: function () { return adminOn(); },
+      tap: function (n) { var i, v = adminOn(); for (i = 0; i < (n || 1); i++) { v = adminTap(); } return v; },
+      set: function (on) {
+        var a = ensureAdmin(); a.on = !!on; a.taps = 0; a.at = 0; save();
+        applyAdminClass(); renderHeader();
+        if (currentTab === 'home') { renderHome(); }
+        return a.on;
+      },
+      skip: function () { return adminSkipNext(); }
+    },
+    nat: {
+      group: function (id) { var p = byId(id); return p ? natGroupOf(p.pos) : null; },
+      gainKeys: function (pos) { return (NAT_SUBS[natGroupOf(pos)] || []).map(function (x) { return x[0]; }); },
+      callup: function (id) { var p = byId(id); if (!p) { return null; } var r = natCallup(p); save(); return r; },
+      report: function (id) { var p = byId(id); return p ? (p.natRep || null) : null; },
+      sheet: function (id) { var p = byId(id); if (!p || !p.natRep) { return false; } natReportSheet(p, p.natRep); return true; },
+      subB: function (id) { var p = byId(id); return p ? (p.subB || {}) : null; },
+      subs: function (id) { var p = byId(id); return p ? DS.subStats(p) : null; },
+      accept: function (type, id) { return storyResolve('yes', type || 'national', id || null); }
+    },
     cupInit: cupInit,
     cupApply: cupApply,
     cupSim: function () {

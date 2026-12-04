@@ -1,13 +1,13 @@
-/*! 꼬마일레븐 FC v78 — 프로 서사(선수 기복·국대/빅클럽 오퍼·명예의 전당 올스타 11) · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v78-20261204';
+/*! 꼬마일레븐 FC v79 — FA컵 시즌 통합 일정(다음 경기 자동 편입)·대표팀 활약 리포트·관리자 경기 스킵 · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v79-20261204';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=78&b=81', './js/data.js?v=78&b=81', './js/pvp.js?v=78&b=81', './js/match.js?v=78&b=81', './js/bgm.js?v=78&b=81', './js/game.js?v=78&b=81',
+        './css/style.css?v=79&b=82', './js/data.js?v=79&b=82', './js/pvp.js?v=79&b=82', './js/match.js?v=79&b=82', './js/bgm.js?v=79&b=82', './js/game.js?v=79&b=82',
         './assets/hero-banner.jpg',
-        './assets/lobby/title-splash.webp?v=78&b=81',
+        './assets/lobby/title-splash.webp?v=79&b=82',
         './assets/lobby/stadium-night.webp', './assets/lobby/locker-tactics.webp',
         './assets/lobby/youth-night.webp', './assets/lobby/trophy-room.webp',
         './assets/lobby/transfer-stage.webp',

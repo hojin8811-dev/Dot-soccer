@@ -276,10 +276,10 @@
         { pos: 'CB',  role: 'CB',  x: 64, y: 80 },
         { pos: 'RB',  role: 'RB',  x: 88, y: 76 },
         { pos: 'DM',  role: 'DM',  x: 50, y: 64, k: true },
-        { pos: 'LWF', role: 'LWF', x: 14, y: 44 },
-        { pos: 'AM',  role: 'AM',  x: 38, y: 42 },
-        { pos: 'CM',  role: 'CM',  x: 62, y: 44 },
-        { pos: 'RWF', role: 'RWF', x: 86, y: 44 },
+        { pos: 'LWF', role: 'LWF', x: 12, y: 44 },
+        { pos: 'AM',  role: 'AM',  x: 40, y: 36 },
+        { pos: 'CM',  role: 'CM',  x: 60, y: 48 },
+        { pos: 'RWF', role: 'RWF', x: 88, y: 44 },
         { pos: 'ST',  role: 'ST',  x: 50, y: 19, k: true }
       ]
     },
@@ -323,13 +323,13 @@
       slots: [
         { pos: 'GK',  role: 'GK',  x: 50, y: 93 },
         { pos: 'LWB', role: 'LWB', x: 8,  y: 72 },
-        { pos: 'CB',  role: 'CB',  x: 28, y: 84 },
-        { pos: 'CB',  role: 'CB',  x: 50, y: 86, k: true },
-        { pos: 'CB',  role: 'CB',  x: 72, y: 84 },
+        { pos: 'CB',  role: 'CB',  x: 18, y: 84 },
+        { pos: 'CB',  role: 'CB',  x: 50, y: 84, k: true },
+        { pos: 'CB',  role: 'CB',  x: 82, y: 84 },
         { pos: 'RWB', role: 'RWB', x: 92, y: 72 },
-        { pos: 'CM',  role: 'CM',  x: 28, y: 56 },
+        { pos: 'CM',  role: 'CM',  x: 26, y: 50 },
         { pos: 'DM',  role: 'DM',  x: 50, y: 58, k: true },
-        { pos: 'CM',  role: 'CM',  x: 72, y: 56 },
+        { pos: 'CM',  role: 'CM',  x: 74, y: 50 },
         { pos: 'ST',  role: 'ST',  x: 38, y: 24, k: true },
         { pos: 'ST',  role: 'ST',  x: 62, y: 24 }
       ]
@@ -361,7 +361,7 @@
        fbIn    : 풀백이 인버티드로 중원에 합류
        wingHigh: 윙어가 터치라인을 붙잡고 최전방 유지 */
   FORMATIONS['3-2-4-1'] = {
-    name: '3-2-4-1', tag: '박스 미드필더', desc: '공격 시 DM·풀백이 중앙 4각으로', key: 3, anom: true,
+    name: '3-2-4-1', tag: '박스 미드필더', desc: '공격 시 DM·윙백이 중앙 4각으로', key: 3, anom: true,
     morph: { boxMid: 1, wbUp: 1 },
     metrics: { press: 82, line: 76, width: 58, tempo: 82 },
     slots: [
@@ -372,8 +372,8 @@
       { pos: 'DM',  role: 'DM',  x: 38, y: 62, k: true },
       { pos: 'DM',  role: 'DM',  x: 62, y: 62 },
       { pos: 'LWB', role: 'LWB', x: 12, y: 44 },
-      { pos: 'AM',  role: 'AM',  x: 40, y: 36 },
-      { pos: 'AM',  role: 'AM',  x: 60, y: 36, k: true },
+      { pos: 'AM',  role: 'AM',  x: 34, y: 36 },
+      { pos: 'AM',  role: 'AM',  x: 66, y: 36, k: true },
       { pos: 'RWB', role: 'RWB', x: 88, y: 44 },
       { pos: 'ST',  role: 'ST',  x: 50, y: 16, k: true }
     ]
@@ -388,8 +388,8 @@
       { pos: 'CB',  role: 'CB',  x: 50, y: 84, k: true },
       { pos: 'CB',  role: 'CB',  x: 74, y: 82 },
       { pos: 'LWB', role: 'LWB', x: 8,  y: 58 },
-      { pos: 'DM',  role: 'DM',  x: 40, y: 62, k: true },
-      { pos: 'DM',  role: 'DM',  x: 60, y: 62 },
+      { pos: 'DM',  role: 'DM',  x: 34, y: 62, k: true },
+      { pos: 'DM',  role: 'DM',  x: 66, y: 62 },
       { pos: 'RWB', role: 'RWB', x: 92, y: 58 },
       { pos: 'AM',  role: 'AM',  x: 50, y: 36, k: true },
       { pos: 'ST',  role: 'ST',  x: 38, y: 18 },
@@ -421,12 +421,12 @@
     slots: [
       { pos: 'GK',  role: 'GK',  x: 50, y: 93 },
       { pos: 'LWB', role: 'LWB', x: 8,  y: 74 },
-      { pos: 'CB',  role: 'CB',  x: 28, y: 84 },
-      { pos: 'CB',  role: 'CB',  x: 50, y: 86, k: true },
-      { pos: 'CB',  role: 'CB',  x: 72, y: 84 },
+      { pos: 'CB',  role: 'CB',  x: 18, y: 84 },
+      { pos: 'CB',  role: 'CB',  x: 50, y: 84, k: true },
+      { pos: 'CB',  role: 'CB',  x: 82, y: 84 },
       { pos: 'RWB', role: 'RWB', x: 92, y: 74 },
-      { pos: 'DM',  role: 'DM',  x: 40, y: 62 },
-      { pos: 'DM',  role: 'DM',  x: 60, y: 62, k: true },
+      { pos: 'DM',  role: 'DM',  x: 34, y: 62 },
+      { pos: 'DM',  role: 'DM',  x: 66, y: 62, k: true },
       { pos: 'AM',  role: 'AM',  x: 36, y: 38 },
       { pos: 'AM',  role: 'AM',  x: 64, y: 38, k: true },
       { pos: 'ST',  role: 'ST',  x: 50, y: 16 }
@@ -478,13 +478,23 @@
        **포지션 구성이 분명히 다른 변형 2종**을 두고, 각 변형은 고유 전술 특화(metrics)를 갖는다.
        키 규칙: 같은 가족 안에서 `-D`(수비형 · 더블 볼란치/풀백) · `-W`(공격형 · 윙백/공미/투톱).
      ═══════════════════════════════════════════════════════════════════════════ */
-  var POS_Y = { GK: 93, LB: 76, RB: 76, LWB: 60, RWB: 60, CB: 81, DM: 62, CM: 51, AM: 37, LWF: 40, RWF: 40, ST: 18, CF: 24 };
+  /* v79 — 호진님 "전수조사해서 고쳐": 42종 포메이션 전수 계측 결과
+     · 마이팀 전술판은 원근 투영(sqPt)이라 **세로(x=폭)는 1.36~2.5px/단위로 압축**되고
+       가로(y=깊이)는 4.2px/단위다. 토큰 지름 43px 를 비우려면
+       같은 줄은 Δx≥32(앞)~17(뒤), 앞뒤 줄은 Δy≥11 이 필요하다.
+     · 그래서 ① 깊이 줄(y)을 11~12 단위씩 벌리고 ② 폭(x)을 넓게 펼쳤다.
+     · 옛 좌표: CB 36/64 · DM 38/62 · ST 38/62 는 24~28 차이라 앞쪽에서 33px 밖에 안 벌어졌다. */
+  var POS_Y = { GK: 94, LB: 71, RB: 71, LWB: 63, RWB: 63, CB: 82, DM: 57, CM: 47, AM: 36, LWF: 30, RWF: 30, ST: 16, CF: 27 };
   var POS_XS = {
-    GK: [50], LB: [12], RB: [88], LWB: [8], RWB: [92],
-    CB: [36, 64], DM: [38, 62], CM: [30, 70], AM: [36, 64], LWF: [16], RWF: [84],
-    ST: [38, 62], CF: [50]
+    GK: [50], LB: [10], RB: [90], LWB: [6], RWB: [94],
+    CB: [34, 66], DM: [34, 66], CM: [26, 74], AM: [34, 66], LWF: [8], RWF: [92],
+    ST: [32, 68], CF: [50]
   };
   /* 포지션 코드 배열 → 슬롯 좌표. 같은 포지션이 여럿이면 좌우 대칭으로 편다(3 CB는 26·50·74). */
+  /* v79 — 한 명만 있는 측면 포지션은 자기 측면에 세운다.
+     v78까지는 cnt===1 이면 무조건 x=50(중앙)으로 보내 LWB·RWB 가 같이 중앙에 겹쳤다
+     (호진님: "4-2-3-1W에서 LWB가 DM과 겹쳐 윙백이 안 보인다"). */
+  var SINGLE_X = { LWB: 6, RWB: 94, LB: 10, RB: 90, LWF: 8, RWF: 92 };
   function v60Slots(spec) {
     var cnt = {}, i, p, out = [];
     for (i = 0; i < spec.length; i++) { cnt[spec[i]] = (cnt[spec[i]] || 0) + 1; }
@@ -493,12 +503,11 @@
       p = spec[i];
       var xs = POS_XS[p] || [50], k = seen[p] || 0, x;
       seen[p] = k + 1;
-      if (cnt[p] >= 3 && (p === 'CB')) { xs = [26, 50, 74]; }
-      else if (cnt[p] === 1) { xs = p === 'LWF' ? [16] : (p === 'RWF' ? [84] : [50]); }
+      if (cnt[p] >= 3 && (p === 'CB')) { xs = [18, 50, 82]; }
+      else if (cnt[p] === 1) { xs = [SINGLE_X[p] != null ? SINGLE_X[p] : 50]; }
       x = xs[Math.min(k, xs.length - 1)];
       var y = POS_Y[p] != null ? POS_Y[p] : 50;
-      if (p === 'CB' && cnt[p] >= 3) { y = (k === 1) ? 84 : 82; }
-      if (p === 'ST' && cnt[p] === 1) { y = 16; }
+      if (p === 'CB' && cnt[p] >= 3) { y = 82; }
       out.push({ pos: p, role: p, x: x, y: y });
     }
     /* 주장(☆) 표시 — 첫 CB · 중원 1명 · 최전방 1명 */
@@ -521,7 +530,7 @@
       spec: ['GK', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'AM', 'AM', 'LWF', 'CF', 'RWF'] },
     '4-2-3-1D': { fam: '4-2-3-1', kind: 'D', name: '4-2-3-1 더블DM', tag: '볼란치 안정', desc: '두 명의 6번과 중원 두 명 — 실점 없이 경기를 누른다',
       spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'CM', 'CM', 'AM', 'ST'] },
-    '4-2-3-1W': { fam: '4-2-3-1', kind: 'W', name: '4-2-3-1 윙백·3AM', tag: '3AM 공격', desc: '윙백이 올라가고 2선에 세 명 — 박스 침투 경로가 셋',
+    '4-2-3-1W': { fam: '4-2-3-1', kind: 'W', name: '4-2-3-1 윙백·양윙', tag: '윙백·양윙 공격', desc: '좌우 윙백(LWB·RWB)이 전진하고 윙어(LWF·RWF)·AM이 함께 박스로 침투',
       spec: ['GK', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'DM', 'AM', 'LWF', 'RWF', 'ST'] },
     '3-5-2D':   { fam: '3-5-2', kind: 'D', name: '3-5-2 더블DM', tag: '더블DM·CF', desc: '스리백 앞에 6번 둘 · 처진 공격수와 원톱',
       spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'DM', 'AM', 'ST', 'CF'] },
@@ -541,7 +550,7 @@
       spec: ['GK', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'DM', 'AM', 'AM', 'ST', 'CF'] },
     '3-4-2-1D': { fam: '3-4-2-1', kind: 'D', name: '3-4-2-1 더블DM', tag: '스리백·더블DM', desc: '스리백 앞에 6번 둘 — 실점 억제형',
       spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'DM', 'AM', 'AM', 'ST'] },
-    '3-4-2-1W': { fam: '3-4-2-1', kind: 'W', name: '3-4-2-1 투톱 공격', tag: '스리백·투톱', desc: '공미 둘을 투톱으로 올려 두 명이 박스를 공유',
+    '3-4-2-1W': { fam: '3-4-2-1', kind: 'W', name: '3-4-2-1 투톱 공격', tag: '스리백·투톱', desc: '중원 두 명(CM)이 올라가고 윙백이 폭을 열어 투톱이 박스를 나눠 갖는다',
       spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'CM', 'CM', 'AM', 'ST', 'ST'] },
     '4-2-4D':   { fam: '4-2-4', kind: 'D', name: '4-2-4 더블DM', tag: '더블DM·포포', desc: '공격수 넷은 두고 뒤를 6번 둘로 받친다',
       spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'LWF', 'RWF', 'ST', 'ST'] },
@@ -549,7 +558,7 @@
       spec: ['GK', 'CB', 'CB', 'LWB', 'RWB', 'CM', 'CM', 'LWF', 'RWF', 'ST', 'CF'] },
     '4-1-3-2D': { fam: '4-1-3-2', kind: 'D', name: '4-1-3-2 더블DM', tag: '다이아·더블DM', desc: '전방 다이아 아래에 6번 두 명을 깐다',
       spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'CM', 'AM', 'ST', 'ST'] },
-    '4-1-3-2W': { fam: '4-1-3-2', kind: 'W', name: '4-1-3-2 윙백·2AM', tag: '다이아·윙백', desc: '윙백과 공미 둘로 다이아를 위로 밀어 올린다',
+    '4-1-3-2W': { fam: '4-1-3-2', kind: 'W', name: '4-1-3-2 윙백·2윙', tag: '다이아·윙백', desc: '윙백이 올라가고 윙어(LWF·RWF) 둘이 벌려 주며 AM이 다이아 꼭짓점을 맡는다',
       spec: ['GK', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'LWF', 'AM', 'RWF', 'ST', 'CF'] },
     '3-2-4-1D': { fam: '3-2-4-1', kind: 'D', name: '3-2-4-1 더블DM', tag: '박스 미드필더·안정', desc: '박스 미드필더 대신 6번 둘로 중앙을 잠근다',
       spec: ['GK', 'CB', 'CB', 'CB', 'DM', 'DM', 'CM', 'LWB', 'RWB', 'AM', 'ST'] },
@@ -2113,10 +2122,11 @@
   /* ─────────────────────────  v53 — 자리 적성 페널티 (4단계)  ─────────────────────────
      주 포지션(같은 자리)은 페널티 0, 옆자리·먼 자리로 갈수록 실수가 커진다.
        tier 0 주 포지션(9~10)  : 기준
-       tier 2 인접·유사(7~8)   : 패스 오차 ×1.28~1.40 · 슈팅 정확 -4~7%p · 볼 흘림 소폭
+       tier 1 적성 우수(8)     : 패널티 없음(v79 — 가이드와 일치)
+       tier 2 인접 자리(7)     : 패스 오차 ×1.28 · 슈팅 정확 -4%p · 볼 흘림 소폭
        tier 3 비적성(4~6)      : 패스 오차 ×1.70~2.05 · 슈팅 정확 -12~18%p · 턴오버 크게
        tier 4 완전 딴 자리(1~3)·GK↔필드 : 패스 오차 ×2.40~2.80 · 슈팅 정확 -20~26%p · 치명적
-     값은 적성 1점 단위로 선형 보간한다(적성 7과 8이 다르게 느껴지도록). */
+     값은 적성 1점 단위로 선형 보간한다(적성 4~6은 1점마다 다르게 느껴지도록). */
   function lerp(a, b, t) { return a + (b - a) * clamp(t, 0, 1); }
   DS.APT_TIER_NAME = ['주 포지션', '적성 우수', '인접 자리', '비적성 자리', '완전 다른 자리'];
   DS.aptPenalty = function (p, slotPos) {
@@ -2132,20 +2142,21 @@
       out.err = 2.80; out.acc = -0.26; out.spill = 0.24; out.def = 0.72; out.xg = 0.80; out.saveMiss = 0.58;
       return out;
     }
-    if (apt >= 9) {
+    if (apt >= 8) {
+      /* v79 — 호진님 지적: 가이드는 '적성 8~9 → 페널티 0'인데 코드는 9만 우수였다.
+         apt 8(LB→LWB · RB→RWB 같은 바로 옆 자리)은 페널티 0 으로 맞춘다. */
       out.tier = 1; out.label = '적성 우수';
-      out.err = 1.02; out.acc = -0.005; out.spill = 0.004; out.def = 0.99; out.xg = 0.998;
+      out.err = 1; out.acc = 0; out.spill = 0; out.def = 1; out.xg = 1; out.saveMiss = 0;
       return out;
     }
-    if (apt >= 7) {
-      var t2 = (apt - 7);                        /* 0 = 적성 7, 1 = 적성 8 */
+    if (apt === 7) {
       out.tier = 2; out.label = '인접 자리';
-      out.err = lerp(1.40, 1.28, t2);
-      out.acc = lerp(-0.07, -0.04, t2);
-      out.spill = lerp(0.045, 0.020, t2);
-      out.def = lerp(0.93, 0.96, t2);
-      out.xg = lerp(0.960, 0.980, t2);
-      out.saveMiss = lerp(0.10, 0.05, t2);
+      out.err = 1.28;
+      out.acc = -0.04;
+      out.spill = 0.020;
+      out.def = 0.96;
+      out.xg = 0.980;
+      out.saveMiss = 0.05;
       return out;
     }
     if (apt >= 4) {

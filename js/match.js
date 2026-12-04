@@ -14431,6 +14431,29 @@
       gap: Math.round(powerGap * 10) / 10
     };
   };
+  /* v79 — 관리자 모드 '경기 스킵'. 가짜 점수가 아니라 실제 판정(step)을 90분 끝까지 그대로 돌린다.
+     하프타임 팀 토크·컷인 대기는 건넌다(자동 진행과 같은 방식). 끝나면 endMatch 가
+     cfg.onEnd → finishMatch 를 불러 결과서·승점·폼·FA컵 진출이 정상 경기와 똑같이 처리된다. */
+  M.skipToEnd = function (opts) {
+    opts = opts || {};
+    if (!M.running || M.phase === 'ended') { return null; }
+    var stepDt = 1 / 60;
+    var maxSteps = Math.round((opts.maxMin || 112) * PER_MIN / stepDt);
+    var n = 0;
+    while (M.phase !== 'ended' && n < maxSteps) {
+      if (cutinHold > 0) { cutinHold = 0; }
+      if (M.paused) { M.paused = false; M.halftime = false; }
+      step(stepDt);
+      n += 1;
+    }
+    if (typeof hideWCut === 'function') { try { hideWCut(); } catch (eS) { /* 무시 */ } }
+    if (typeof hideCutin === 'function') { try { hideCutin(); } catch (eC) { /* 무시 */ } }
+    return {
+      steps: n, clock: Math.round(M.clock * 10) / 10, phase: M.phase,
+      home: M.homeScore, away: M.awayScore,
+      xg: [Math.round(homeXg * 10) / 10, Math.round(awayXg * 10) / 10]
+    };
+  };
   /* v48 QA — 공중 크로스 연출 확인용 (하네스 전용): 홈 측면에서 박스로 크로스를 올린다.
      h(공 높이)를 넘기면 마무리 종류(헤더/발리/아크로바틱)를 강제할 수 있다. */
   M.qaAir = function (h) {
