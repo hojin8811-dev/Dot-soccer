@@ -15,7 +15,7 @@
 
 **검증** — `scripts/v91_check.py ver found goal ui regress` **103/103 PASS** (창단식 25 · 골 26 · UI 6 · 회귀 14 · ver 32, 콘솔/페이지/HTTP 오류 0) · 캡처 `preview/v91/` (`v91-found-844x390.png` · `v91-found-pick-844x390.png` · `v91-found-after-844x390.png` · `v91-goal-844x390.png` · `v91-goal-away-844x390.png` · `v91-goal-card-844x390.png` · `v91-found-740x360.png`) · v90 회귀(비서 11명·브리핑 5단계·비서실·구단 꾸미기·은퇴 33세·이적시장 창·컨디션 −8~−12·골인 depth 4.5) 유지
 
-**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=91&b=94` (배포 확인은 아래 v91 배포 줄 참고)
+**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=91&b=94` (커밋 `d4f4561` · Pages 배포 성공(Actions run 47388588545) · 라이브 md5 10/10 일치 · 라이브 캡처 `preview/v91/v91-live-found.png` · `v91-live-found-pick.png` · `v91-live-brief.png` · `v91-live-home.png`)
 
 # ⚽ 꼬마일레븐 FC v90 — 기상캐스터 비서: 전신 브리핑(시안 A) · 경기 후/특별 이벤트 보고(시안 B) · 세이브 안전장치 5건 (`?v=90&b=93`)
 
