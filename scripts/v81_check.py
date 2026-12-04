@@ -90,6 +90,7 @@ SIM = r"""
   M.speed = 3;
   M.qaV81Fix(!!a.fix);
   M.qaV81(true);
+  M.qaV75(true);                      /* v75 수비 질서(GK 뒤로 가지 않음)도 함께 계측 */
   const r = M.qaSim({ maxMin: 100 });
   if (!r) { return null; }
   r.out = M.qaV81Out();
@@ -277,6 +278,7 @@ def check_run(pg):
     print('\n== run: 90분 완주 ==', flush=True)
     kickoff(pg)
     ok = 0
+    v75ok = 0
     for i in range(3):
         if i:
             pg.evaluate("() => localStorage.clear()"); pg.reload(wait_until='load'); pg.wait_for_timeout(1500)
@@ -285,10 +287,16 @@ def check_run(pg):
         pg.evaluate(SEED, 9100 + i * 31)
         pg.evaluate(BUILD, {'hform': '4-4-2', 'htac': 'balanced', 'aform': '4-3-3', 'atac': 'balanced', 'hovr': 64, 'aovr': 64})
         r = pg.evaluate(SIM, {'fix': 1})
-        print('  #%d clock %.1f phase %s %d-%d' % (i, r['clock'], r['phase'], r['home'], r['away']), flush=True)
+        v75 = r.get('v75') or {}
+        print('  #%d clock %.1f phase %s %d-%d | v75 pairs %s behind %s%% tbehind %s%%'
+              % (i, r['clock'], r['phase'], r['home'], r['away'], v75.get('pairs'),
+                 v75.get('behindPct'), v75.get('tbehindPct')), flush=True)
         if r['phase'] == 'ended' and r['clock'] >= 89:
             ok += 1
+        if (v75.get('tbehind') or 0) == 0 and (v75.get('behindPct') or 0) <= 0.10 and (v75.get('pairs') or 0) > 1000:
+            v75ok += 1
     chk(ok == 3, '3경기 모두 90분 완주(phase ended)', ok)
+    chk(v75ok == 3, 'v75 질서 유지 — 목표 뒤 0 · 위치 뒤 0.10% 이하 (v75 기준)', v75ok)
 
 
 def check_live(pg):

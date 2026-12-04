@@ -111,7 +111,8 @@
 ### ⑤ 검증
 - `scripts/v81_check.py` — `ver` · `arc` · `def` · `bal` · `run` · `live`, 스크린샷 `preview/v81/`
   (`v81-block-fix0/1.png` 공-골문 중간 줌 A/B · `v81-inplay-box-fix0/1.png` 실경기 박스 진입 · `v81-arc-full.png` 양쪽 박스 · `v81-def-fix0/1.png`)
-- 회귀: `scripts/v80_check.py` (S4·베테랑·레이아웃 기능) · `scripts/v75_check.py def`(GK 뒤 0) · 90분 완주 3/3 · 콘솔/페이지 오류 0
+- 회귀: `scripts/v80_check.py` 86/86(S4·베테랑·레이아웃 기능) · v75 질서 계측(3경기 71,616쌍 — 목표 뒤 0 · 위치 뒤 0.01% · v75 기준 0.10% 이하) · 90분 완주 3/3 · 콘솔/페이지 오류 0
+- 라이브: 커밋 `f971f86` → Pages 반영 뒤 `v81_check.py live` 5/5(md5 일치·qaV81 존재) · 라이브 90분 완주 1경기 정상(`scripts/v81_live_smoke.py`)
 
 ## 2-49. v80 — S매치 S4 · 4번째 챌린지 구단 · 베테랑 3대 시스템 · 클럽 2열 재구성 (`?v=80&b=83`, 2026-12-04)
 
