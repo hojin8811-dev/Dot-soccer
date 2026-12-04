@@ -1,13 +1,13 @@
-/*! 꼬마일레븐 FC v88 — 전체 밸런스 패치(전력 산정 대칭 · 컨디션 · 30대 노화 · AI 성장 · 경제) · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v88-20261204';
+/*! 꼬마일레븐 FC v89 — 구단 비서(첫 브리핑 · 경기 후 보고 · 특별 이벤트) · 시즌 경제 미세 조정 · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v89-20261204';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=88&b=91', './js/data.js?v=88&b=91', './js/pvp.js?v=88&b=91', './js/match.js?v=88&b=91', './js/bgm.js?v=88&b=91', './js/game.js?v=88&b=91',
-        './assets/hero-banner.jpg',
-        './assets/lobby/title-splash.webp?v=88&b=91',
+        './css/style.css?v=89&b=92', './js/data.js?v=89&b=92', './js/pvp.js?v=89&b=92', './js/match.js?v=89&b=92', './js/bgm.js?v=89&b=92', './js/game.js?v=89&b=92',
+        './assets/hero-banner.jpg', './assets/secretaries/sec_haneul.webp',
+        './assets/lobby/title-splash.webp?v=89&b=92',
         './assets/lobby/stadium-night.webp', './assets/lobby/locker-tactics.webp',
         './assets/lobby/youth-night.webp', './assets/lobby/trophy-room.webp',
         './assets/lobby/transfer-stage.webp',

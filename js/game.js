@@ -336,6 +336,38 @@
     };
   }
 
+  /* ═════════════ v89 — 구단 비서 상태 ═════════════
+     S.secretary 하나에 비서 시스템 상태를 모두 모은다(세이브 용량을 늘리지 않게).
+       id       : 지금 모시는 비서(DS.SECRETARIES 의 id)
+       unlocked : 해금한 비서 id 목록 — 기본 비서는 항상 포함
+       tut      : 첫 시작 브리핑(감독님께 설명) 진행 { done, step, runs }
+       brief    : 마지막으로 띄운 경기 보고의 라운드(같은 경기로 두 번 띄우지 않는다)
+       hide     : 홈 한 줄 배너 닫기(라운드 단위) */
+  function defaultSecretary() {
+    return {
+      id: DS.SECRETARY_DEFAULT || 'sec_haneul',
+      unlocked: [DS.SECRETARY_DEFAULT || 'sec_haneul'],
+      tut: { done: false, step: 0, runs: 0 },
+      brief: -1,
+      hide: -1
+    };
+  }
+  function secState() {
+    if (!S.secretary || typeof S.secretary !== 'object') { S.secretary = defaultSecretary(); }
+    var x = S.secretary;
+    if (!Array.isArray(x.unlocked)) { x.unlocked = [DS.SECRETARY_DEFAULT || 'sec_haneul']; }
+    if (x.unlocked.indexOf(DS.SECRETARY_DEFAULT || 'sec_haneul') < 0) { x.unlocked.unshift(DS.SECRETARY_DEFAULT || 'sec_haneul'); }
+    if (!x.id || x.unlocked.indexOf(x.id) < 0) { x.id = DS.SECRETARY_DEFAULT || 'sec_haneul'; }
+    if (!x.tut || typeof x.tut !== 'object') { x.tut = { done: false, step: 0, runs: 0 }; }
+    if (typeof x.tut.done !== 'boolean') { x.tut.done = !!(S.totals && S.totals.matches > 0); }
+    if (typeof x.tut.step !== 'number') { x.tut.step = 0; }
+    if (typeof x.brief !== 'number') { x.brief = -1; }
+    if (typeof x.hide !== 'number') { x.hide = -1; }
+    return x;
+  }
+  function secCur() { return DS.secretaryOf(secState().id); }
+  function secUnlocked(id) { return secState().unlocked.indexOf(id) >= 0; }
+
   function defaultState() {
     DS.resetNames();
     var squad = DS.makeInitialSquad();
@@ -399,6 +431,8 @@
       ctac: { line: 50, press: 50, wide: 50 },
       ctacSave: null,
       tut: { done: false, step: 0, runs: 0 },
+      /* v89 — 구단 비서(해금 · 선택 · 첫 브리핑) */
+      secretary: defaultSecretary(),
       form: [],
       /* v41 — FA컵 · 시즌 기록 · 명예의 전당 · 보드진 목표 · S매치 챌린지 · 라커룸 이벤트 */
       cup: defaultCup(),
@@ -606,6 +640,17 @@
       }
       if (!d.tut || typeof d.tut !== 'object') { d.tut = { done: !!(d.totals && d.totals.matches > 0), step: 0, runs: 0 }; }
       if (typeof d.tut.done !== 'boolean') { d.tut.done = !!(d.totals && d.totals.matches > 0); }
+      /* v89 — 구단 비서 상태 보정. 옛 세이브(이미 경기를 치른 구단)는 첫 브리핑을 접어 둔다. */
+      if (!d.secretary || typeof d.secretary !== 'object') { d.secretary = defaultSecretary(); }
+      if (!Array.isArray(d.secretary.unlocked)) { d.secretary.unlocked = [DS.SECRETARY_DEFAULT || 'sec_haneul']; }
+      if (d.secretary.unlocked.indexOf(DS.SECRETARY_DEFAULT || 'sec_haneul') < 0) { d.secretary.unlocked.unshift(DS.SECRETARY_DEFAULT || 'sec_haneul'); }
+      if (!d.secretary.id || d.secretary.unlocked.indexOf(d.secretary.id) < 0) { d.secretary.id = DS.SECRETARY_DEFAULT || 'sec_haneul'; }
+      if (!d.secretary.tut || typeof d.secretary.tut !== 'object') {
+        d.secretary.tut = { done: !!(d.totals && d.totals.matches > 0), step: 0, runs: 0 };
+      }
+      if (typeof d.secretary.tut.done !== 'boolean') { d.secretary.tut.done = !!(d.totals && d.totals.matches > 0); }
+      if (typeof d.secretary.brief !== 'number') { d.secretary.brief = -1; }
+      if (typeof d.secretary.hide !== 'number') { d.secretary.hide = -1; }
       if (!d.form || !d.form.length) { d.form = []; }
       /* v41 — FA컵 · 시즌 기록 · 명예의 전당 · 보드진 목표 · S매치 · 라커룸 이벤트 기본값 보정 */
       ensureCupFields(d);
@@ -1165,6 +1210,10 @@
       /* v68 — 4단계 진행 배지(n/4)를 버튼 안에 접어 두고, 누르면 4단계 가이드 모달이 열린다 */
       '<button class="tb-chip tb-guide" data-act="guidesheet" aria-label="초보자 가이드 4단계 열기" title="처음 오셨나요? 4단계 가이드"><b>?</b><em>가이드</em>' +
       '<i class="tb-gb' + (guideProgress().done >= 4 ? ' all' : '') + '">' + guideProgress().done + '/' + guideProgress().total + '</i></button>' +
+      /* v89 — 구단 비서: 어느 탭에서든 보고·비서실. 챙길 일이 있으면 빨간 배지 */
+      '<button class="tb-chip tb-sec" data-act="secretary" aria-label="구단 비서 보고 열기" title="비서 보고 · 비서실">' +
+      '<span class="tb-face" style="' + secFaceBg(secCur()) + '"></span><em>비서</em>' +
+      '<i class="tb-gb' + (secNoticeCount() ? '' : ' hide') + '">' + secNoticeCount() + '</i></button>' +
       /* v26 — 로비에서도 BGM·소리를 바로 끄고 켜는 토글 */
       '<button class="tb-chip tb-snd" data-act="snd" aria-label="소리 끄기" title="소리 끄기"></button>' +
       '</div>';
@@ -1340,6 +1389,360 @@
       'gb-sheet');
     /* ② 전술·감독실 확인 단계는 도감을 열어 본 것도 완료로 본다 */
     guideMark('tactic');
+  }
+
+  /* ═════════════ v89 — 구단 비서: 첫 브리핑 · 경기 후 보고 · 보고할 일 ═════════════
+     호진님 요청 그대로:
+       ① 처음 시작하면 기본 비서가 '감독님'이라고 부르며 핵심 흐름을 단계별로 설명한다
+          (딱딱한 ? 가이드 대신 말풍선 브리핑 카드 · 건너뛰기/다음 · 비서실에서 다시 보기)
+       ② 경기를 마치고 공식전 홈으로 돌아오면 직전 결과 + 지금 챙길 것을 보고한다
+          (컨디션 경고 · 이적시장 개장/마감 · 은퇴 대상 · 다음 상대)
+       ③ 특별 이벤트(라커룸 · 편지 · 유소년 졸업 · 보드 목표)가 생기면 '보고드릴 일이 있습니다'로 알린다
+       ④ 스페셜 비서 10명은 잠금 상태로 두고, 나중에 과금 상품으로 열 수 있게 구조만 잡아 둔다
+     화면: #m-sec 오버레이(카드 최대 94vh · 내부 스크롤) + 홈 한 줄 배너 + 상단 [👩 비서] 칩.
+     ══════════════════════════════════════════════════════════════════════════════ */
+  var SEC_TUT_CACHE = null;
+  function secTutDef() {
+    if (SEC_TUT_CACHE) { return SEC_TUT_CACHE; }
+    SEC_TUT_CACHE = [
+    { k: 'hello', t: '감독님, 처음 뵙겠습니다',
+      say: '감독님, 구단 비서 {name}입니다.',
+      b: '오늘부터 <b>감독님</b>의 구단 일을 제가 정리해 드리겠습니다. 어렵게 생각하실 것 없이, 제가 안내하는 <b>네 가지만</b> 순서대로 보시면 됩니다.' },
+    { k: 'squad', t: '① 스쿼드 · 전술부터',
+      say: '감독님, 선수는 제자리에 세우는 것만으로 달라집니다.',
+      b: '왼쪽 <b>[마이팀]</b>에서 포메이션과 선발 11인을 봅니다. 주 포지션과 자리가 맞으면 능력이 그대로 나오고, 딴 자리에 세우면 패스·슛이 흔들립니다. 헷갈리면 <b>[자동 배치]</b> 한 번이면 끝입니다.' },
+    { k: 'kickoff', t: '② 첫 경기는 [킥오프] 한 번',
+      say: '감독님, 공식전 카드의 금색 버튼 — 그게 킥오프입니다.',
+      b: '<b>[공식전]</b>의 다음 경기 카드에서 <b>킥오프</b>를 누르면 경기가 시작됩니다. 경기 중에는 리드하면 <b>[수비]</b>, 비기거나 뒤지면 <b>[총공세]</b> — 지시 하나로 흐름이 바뀝니다.' },
+    { k: 'cond', t: '③ 컨디션은 돈보다 시간',
+      say: '감독님, 컨디션이 ' + COND_GATE + ' 아래면 킥오프가 막힙니다.',
+      /* 수치(REST_GAIN · DRINK_PRICE)는 아래쪽에서 정의되므로 카드를 그릴 때 읽는다 */
+      b: function () {
+        return '경기마다 컨디션이 <b>-12~16</b> 빠집니다. ' + COND_GATE + ' 아래면 킥오프가 잠기니, 클럽 &gt; 구단의 <b>무료 휴식(+' + restGainNow() + ')</b>을 라운드마다 한 번 쓰고, 급하면 <b>드링크 ' + fmt(DRINK_PRICE) + '</b>(+20)을 사십시오. 비싼 드링크보다 <b>쉬는 타이밍</b>이 이깁니다.';
+      } },
+    { k: 'market', t: '④ 이적시장은 ' + MKT_WINDOWS[0].short + ' ' + MKT_WINDOWS[0].from + '~' + MKT_WINDOWS[0].to + 'R · ' + MKT_WINDOWS[1].short + ' ' + MKT_WINDOWS[1].from + '~' + MKT_WINDOWS[1].to + 'R',
+      say: '감독님, 창이 닫히면 영입도 협상도 잠깁니다.',
+      /* 개장 구간은 MKT_WINDOWS 한 곳에서 읽는다(밸런스 조정 때 문구가 어긋나지 않게) */
+      b: function () {
+        var a = MKT_WINDOWS[0], c = MKT_WINDOWS[1];
+        return '이적시장은 <b>' + a.short + ' ' + a.from + '~' + a.to + '라운드</b>와 <b>' + c.short + ' ' + c.from + '~' + c.to + '라운드</b>에만 열립니다. 그 밖의 라운드는 마감이라 [이적시장]에서 영입·협상이 잠기니, 창이 열릴 때 필요한 자리를 채워 두십시오. 이제 첫 경기 치르러 가시죠, 감독님.';
+      } }
+  ];
+    return SEC_TUT_CACHE;
+  }
+
+  function secArt(sec) { return (sec && sec.art) || 'assets/secretaries/sec_haneul.webp'; }
+  function secFaceBg(sec) { return "background-image:url('" + secArt(sec) + "')"; }
+  function secTutSteps() { return secTutDef().length; }
+  function secTutOpen(step) {
+    var x = secState(), ov = document.getElementById('m-sec');
+    if (!ov) { return; }
+    var i, n = secTutDef().length, s, dots = '';
+    step = clamp(step || 0, 0, n - 1);
+    x.tut.step = step;
+    s = secTutDef()[step];
+    for (i = 0; i < n; i++) { dots += '<i class="' + (i === step ? 'on' : '') + '"></i>'; }
+    ov.innerHTML =
+      '<div class="sec-dim"></div>' +
+      '<div class="sec-tut" role="dialog" aria-label="구단 비서 첫 브리핑">' +
+      '<div class="st-fig"><div class="st-face" style="' + secFaceBg(secCur()) + '"></div>' +
+      '<span class="st-tag">' + esc(secCur().name) + ' · ' + esc(secCur().role) + '</span></div>' +
+      '<div class="st-body">' +
+      '<div class="st-kick"><span>구단 비서 브리핑</span><b>' + (step + 1) + ' / ' + n + '</b></div>' +
+      '<div class="st-say">“' + esc(s.say.replace('{name}', secCur().name)) + '”</div>' +
+      '<div class="st-ttl">' + s.t + '</div>' +
+      '<div class="st-txt">' + (typeof s.b === 'function' ? s.b() : s.b) + '</div>' +
+      '<div class="st-foot"><span class="st-dots">' + dots + '</span>' +
+      '<button data-act="sectskip">건너뛰기</button>' +
+      (step > 0 ? '<button data-act="sectprev">이전</button>' : '') +
+      '<button class="' + (step === n - 1 ? 'pri' : 'go') + '" data-act="sectnext">' + (step === n - 1 ? '시작' : '다음') + '</button>' +
+      '</div></div></div>';
+    ov.classList.add('on');
+  }
+  function secClose() {
+    var ov = document.getElementById('m-sec');
+    if (ov) { ov.classList.remove('on'); ov.innerHTML = ''; }
+  }
+  function secTutFinish() {
+    var x = secState();
+    x.tut.done = true; x.tut.step = 0; x.tut.runs = (x.tut.runs || 0) + 1;
+    save();
+    secClose();
+    renderHeader();
+    if (currentTab === 'home') { renderHome(); }
+    toast('비서 브리핑 완료 · 언제든 [👩 비서]에서 다시 볼 수 있습니다');
+  }
+  /* 첫 시작에만  번 — 이미 경기를 치른 세이브는 부르지 않는다 */
+  function secTutMaybeStart() {
+    var x = secState();
+    if (x.tut.done) { return false; }
+    if (S.totals && S.totals.matches > 0) { x.tut.done = true; save(); return false; }
+    global.setTimeout(function () {
+      if (!S || !S.totals || S.totals.matches > 0) { return; }
+      if (document.getElementById('modal') && document.getElementById('modal').className === 'on') { return; }
+      var app = document.getElementById('app');
+      if (app && app.classList.contains('in-match')) { return; }
+      secTutOpen(x.tut.step || 0);
+    }, 620);
+    return true;
+  }
+
+  /* ── 보고할 일 모으기 ─────────────────────────────────────────
+     우선순위: 이벤트 · 편지 → 컨디션 → 이적시장 → 은퇴 → 유소년 → 보드 목표.
+     각 항목은 그 자리로 바로 가는 act/tab/sub 를 들고 있다(비서실·보고 카드·배너가 같은 재료를 쓴다). */
+  function secMarketLeft() {
+    var w = mktWindow();
+    if (!w) { return null; }
+    return Math.max(0, w.to - mktCurRound() + 1);
+  }
+  function secNotices() {
+    var out = [], ev = ensureEvents(), v78 = ensureV78(), i, rc, ga, bd, left, nx;
+    if (ev.pending) {
+      var ed = eventDef(ev.pending);
+      out.push({ k: 'event', ic: '🎉', t: '라커룸 이벤트 — ' + (ed ? ed.name : '선수단 이벤트'),
+        d: '선택 하나로 바로 적용됩니다', act: 'eventopen' });
+    }
+    if (v78.story && v78.story.pending) {
+      out.push({ k: 'story', ic: '📨', t: '편지가 도착했습니다', d: '구단 스토리 편지 · 읽어 보십시오', act: 'storyopen' });
+    }
+    if (S.condition < COND_WARN) {
+      out.push({ k: 'cond', ic: '🫀', t: '컨디션 ' + S.condition + ' — 회복이 필요합니다',
+        d: '킥오프 게이트 ' + COND_GATE + ' · 무료 휴식 +' + restGainNow() + (restAvailable() ? '' : ' (이번 라운드 사용함)'),
+        act: 'lobbygo', tab: 'club', sub: 'team' });
+    }
+    left = secMarketLeft();
+    if (left !== null) {
+      if (left <= 2) {
+        out.push({ k: 'mkt', ic: '⏳', t: mktWindow().short + ' 이적시장 마감 D-' + left,
+          d: '영입·협상은 이번 창이 마지막입니다', act: 'lobbygo', tab: 'shop' });
+      }
+    } else {
+      nx = mktNextInfo();
+      out.push({ k: 'mkt', ic: '🔒', t: '이적시장 마감 — ' + (nx.nextSeason ? '다음 시즌 여름 1R 개장' : nx.w.short + ' ' + nx.round + 'R 개장'),
+        d: '창이 열리면 영입·협상이 살아납니다', act: 'lobbygo', tab: 'shop' });
+    }
+    rc = retireCandidates();
+    if (rc.length) {
+      var names = [];
+      for (i = 0; i < rc.length && i < 3; i++) { names.push(rc[i].name + '(' + (rc[i].age || 0) + '세)'); }
+      out.push({ k: 'retire', ic: '🎖', t: '은퇴 제안 대상 ' + rc.length + '명',
+        d: names.join(', ') + (rc.length > 3 ? ' 외' : ''), act: 'lobbygo', tab: 'club', sub: 'team' });
+    }
+    ga = (S.youth && S.youth.gradAsk) ? S.youth.gradAsk.length : 0;
+    if (ga) {
+      out.push({ k: 'youth', ic: '🎓', t: '유소년 졸업 결정 ' + ga + '명 대기',
+        d: '승격·잔류·매각 중 골라 주십시오', act: 'lobbygo', tab: 'club', sub: 'youth' });
+    }
+    bd = 0;
+    if (S.boardGoals) { for (i = 0; i < S.boardGoals.length; i++) { if (boardDone(S.boardGoals[i])) { bd++; } } }
+    if (bd) {
+      out.push({ k: 'board', ic: '🏛', t: '보드진 목표 ' + bd + '/' + (S.boardGoals || []).length + ' 달성',
+        d: '시즌 말 새 시즌 시작 때 지급됩니다', act: 'lobbygo', tab: 'club', sub: 'record' });
+    }
+    return out;
+  }
+  /* 상단 칩 배지 — '지금 바로 챙겨야 하는' 항목만 센다 */
+  function secNoticeCount() {
+    var n = secNotices(), i, c = 0;
+    for (i = 0; i < n.length; i++) { if (n[i].k === 'event' || n[i].k === 'story' || n[i].k === 'cond' || n[i].k === 'youth') { c++; } }
+    return c;
+  }
+
+  /* ── 경기 후 보고 카드 ─────────────────────────────────────── */
+  function secResultWord(gf, ga) { return gf > ga ? '승리' : (gf === ga ? '무승부' : '패배'); }
+  function secResultSay(gf, ga) {
+    if (gf > ga) { return '감독님, <b>' + gf + ' : ' + ga + ' 승리</b> 보고드립니다. 오늘 선수들 잘 버텼습니다.'; }
+    if (gf === ga) { return '감독님, <b>' + gf + ' : ' + ga + ' 무승부</b> 보고드립니다. 한 끗이 아쉬웠습니다.'; }
+    return '감독님, <b>' + gf + ' : ' + ga + ' 패배</b> 보고드립니다. 다음 경기에서 만회하겠습니다.';
+  }
+  function secBriefHTML() {
+    var sec = secCur(), lr = S.lastReport, n = secNotices(), i, rows = '', cnt = 0, extra, have = {};
+    var gf = lr ? lr.homeScore : 0, ga = lr ? lr.awayScore : 0;
+    var nx = currentOpponent(), w = mktWindow(), mleft = secMarketLeft(), nxi = mktNextInfo();
+    if (!lr) { return ''; }
+    for (i = 0; i < n.length && cnt < 3; i++) {
+      have[n[i].k] = 1;
+      rows += '<button class="sc-row' + (n[i].k === 'event' || n[i].k === 'cond' ? ' pri' + (n[i].k === 'cond' ? ' coral' : '') : '') + '"' +
+        ' data-act="' + n[i].act + '"' + (n[i].tab ? ' data-tab="' + n[i].tab + '"' : '') + (n[i].sub ? ' data-sub="' + n[i].sub + '"' : '') + '>' +
+        '<span class="ic">' + n[i].ic + '</span><span class="tx">' + esc(n[i].t) + ' <em>' + esc(n[i].d || '') + '</em></span><span class="go">›</span></button>';
+      cnt++;
+    }
+    /* 눈여겨볼 상태는 항상 두 줄 — 이적시장 · 컨디션 */
+    if (!have.mkt) {
+      rows += '<button class="sc-row" data-act="lobbygo" data-tab="shop"><span class="ic">' + (w ? '🟢' : '🔒') + '</span><span class="tx">' +
+        (w ? '이적시장 ' + w.short + ' 개장 · ' + mleft + '라운드 남음' : '이적시장 마감 · ' + (nxi.nextSeason ? '다음 시즌 여름 1R' : nxi.w.short + ' ' + nxi.round + 'R') + ' 개장') +
+        '</span><span class="go">›</span></button>';
+    }
+    if (!have.cond) {
+      rows += '<button class="sc-row" data-act="lobbygo" data-tab="club" data-sub="team"><span class="ic">🫀</span><span class="tx">컨디션 ' + S.condition +
+        ' <em>' + (S.condition < COND_WARN ? '회복이 필요합니다' : '킥오프 게이트 ' + COND_GATE + ' 이상') + '</em></span><span class="go">›</span></button>';
+    }
+    extra = nx
+      ? '<div class="sc-row" style="cursor:default"><span class="ic">⚽</span><span class="tx">다음 상대 ' + esc(opponentTeam(nx.id).short) +
+        ' · ' + esc(nextLabel()) + ' <em>' + (nx.home ? '홈' : '원정') + '</em></span><span class="go" style="opacity:.4">·</span></div>'
+      : '';
+    return '<div class="sec-dim" data-act="secclose"></div>' +
+      '<div class="sec-card" role="dialog" aria-label="비서 경기 보고">' +
+      '<div class="sc-top"><div class="sc-face" style="' + secFaceBg(sec) + '"></div>' +
+      '<div class="sc-who"><b>' + esc(sec.name) + ' · ' + esc(sec.role) + '</b>' +
+      '<span>' + esc(lr.roundLabel || '') + ' · ' + esc(lr.awayName || '') + ' · ' + esc(secResultWord(gf, ga)) + '</span></div>' +
+      '<button class="sc-x" data-act="secclose" aria-label="보고 닫기">✕</button></div>' +
+      '<div class="sc-say">' + secResultSay(gf, ga) +
+      (S.condition < COND_WARN ? ' <b class="dn">지금 컨디션 ' + S.condition + '</b> — 회복부터 챙기셔야 합니다.' : '') + '</div>' +
+      '<div class="sc-list">' + rows + extra + '</div>' +
+      '<div class="sc-foot"><span class="sp">' + esc(sec.line) + '</span>' +
+      '<button data-act="secroom">비서실</button>' +
+      '<button class="pri" data-act="secclose">확인</button></div></div>';
+  }
+  function secShowBrief() {
+    var ov = document.getElementById('m-sec');
+    if (!ov || !S.lastReport) { return false; }
+    var h = secBriefHTML();
+    if (!h) { return false; }
+    ov.innerHTML = h;
+    ov.classList.add('on');
+    return true;
+  }
+  var secEventAfterBrief = false;     /* 비서 보고를 닫은 뒤 이어서 열 라커룸 이벤트가 있는가 */
+  /* 결과서를 닫은 직후 비서 보고가 뜰 상황인가 — 이때는 이벤트를 비서 보고 뒤로 미룬다 */
+  function secBriefPending() {
+    if (S.seasonOver || !S.lastReport) { return false; }
+    if (!secState().tut.done) { return false; }
+    return secState().brief !== S.round;
+  }
+  function secBriefClose(toEvent) {
+    var x = secState();
+    if (S.lastReport) { x.brief = (typeof S.lastReport.round === 'number') ? S.lastReport.round : S.round; }
+    x.brief = Math.max(x.brief, S.round);
+    save();
+    secClose();
+    renderHeader();
+    if (currentTab === 'home') { renderHome(); }
+    /* v89 — 비서 보고 다음에 대기 중인 라커룸 이벤트를 이어서(보고 → 선택 흐름) */
+    if (toEvent !== false && secEventAfterBrief) {
+      secEventAfterBrief = false;
+      if (S.events && S.events.pending) {
+        S.events.auto = S.round;
+        save();
+        global.setTimeout(openLockerEvent, 240);
+      }
+    }
+  }
+  /* 결과서를 닫아 홈으로 돌아온 직후 — 한 번만 보고한다 */
+  function secAfterMatch() {
+    var x = secState();
+    if (!S.lastReport || S.seasonOver) { return; }
+    if (x.brief === S.round) { return; }
+    x.brief = S.round;
+    save();
+    if (currentTab === 'home') { renderHome(); }
+    global.setTimeout(function () {
+      if (!secShowBrief()) { return; }
+    }, 320);
+  }
+
+  /* ── 홈 한 줄 배너 ─────────────────────────────────────────── */
+  function secBannerHTML() {
+    var x = secState(), n = secNotices(), top = null, i, lr = S.lastResult, tx;
+    /* 새 시즌이 시작되면 지난 시즌 결과는 배너에서 내린다 */
+    if (lr && S.lastReport && S.lastReport.season && S.lastReport.season !== S.season) { lr = null; }
+    if (!x.tut.done && !(S.totals && S.totals.matches > 0)) { return ''; }
+    if (S.seasonOver) { return ''; }
+    if (x.hide === S.round) { return ''; }
+    for (i = 0; i < n.length; i++) {
+      if (n[i].k === 'event' || n[i].k === 'story' || n[i].k === 'cond' || n[i].k === 'youth') { top = n[i]; break; }
+    }
+    if (lr) {
+      /* 경기 직후에는 결과가 먼저 — 보고할 일은 건수로 붙인다 */
+      tx = '<b>' + esc(secCur().name) + '</b> 직전 ' + lr.gf + ':' + lr.ga + ' ' + secResultWord(lr.gf, lr.ga) +
+        ' · 컨디션 ' + S.condition + ' · ' + (top ? (top.ic + ' 보고할 일 ' + n.length + '건') : esc(mktShortLabel()));
+    } else if (top) {
+      tx = '<b>' + esc(secCur().name) + '</b> 감독님, 보고드릴 일이 있습니다 — ' + esc(top.t);
+    } else if (n.length && S.totals && S.totals.matches > 0) {
+      /* 경기를 아직 안 치른 새 구단에는 배너를 띄우지 않는다(첫 브리핑 직후 소음 방지) */
+      tx = '<b>' + esc(secCur().name) + '</b> 감독님 — ' + esc(n[0].t);
+    } else {
+      return '';
+    }
+    return '<div class="sec-banner" data-act="secbanner" role="button" aria-label="비서 보고 열기">' +
+      '<span class="sb-face" style="' + secFaceBg(secCur()) + '"></span>' +
+      '<span class="sb-tx">' + tx + '</span>' +
+      '<span class="sb-go">보고 보기</span>' +
+      '<button class="sb-x" data-act="sechide" aria-label="배너 닫기">✕</button></div>';
+  }
+
+  function secLobbyCardHTML() {
+    var sec = secCur(), n = secNotices(), i, rows = '';
+    for (i = 0; i < n.length && i < 2; i++) {
+      rows += '<div class="sl-row" data-act="' + n[i].act + '"' + (n[i].tab ? ' data-tab="' + n[i].tab + '"' : '') + (n[i].sub ? ' data-sub="' + n[i].sub + '"' : '') + '>' +
+        '<span class="ic">' + n[i].ic + '</span><span class="tx">' + esc(n[i].t) + '</span></div>';
+    }
+    return '<div class="card sl-card"><div class="card-head"><span class="dot"></span><b>👩 ' + esc(sec.name) + ' · ' + esc(sec.role) + '</b>' +
+      '<span class="meta">' + (n.length ? n.length + '건 보고' : '보고 없음') + '</span>' +
+      '<button class="btn ghost sm" data-act="secretary" style="margin-left:auto">비서실</button></div>' +
+      '<div class="sl-say">“' + secGreeting() + '”</div>' +
+      (rows || '<div class="tiny muted">감독님, 지금 보고드릴 급한 일은 없습니다.</div>') + '</div>';
+  }
+
+  /* ── 비서실 시트 ───────────────────────────────────────────── */
+  function secGreeting() {
+    var x = secState(), sec = secCur(), lr = S.lastReport;
+    if (!x.tut.done) { return '감독님, 처음 뵙겠습니다. 오늘부터 구단 일을 제가 정리해 드리겠습니다.'; }
+    if (lr && x.brief === S.round) { return secResultSay(lr.homeScore, lr.awayScore); }
+    if (S.condition < COND_WARN) { return '감독님, 지금 컨디션 <b>' + S.condition + '</b>입니다. 회복부터 챙기시죠.'; }
+    return esc(sec.line);
+  }
+  function secRosterHTML() {
+    var x = secState(), i, s, on, un, h = '';
+    for (i = 0; i < DS.SECRETARIES.length; i++) {
+      s = DS.SECRETARIES[i]; un = secUnlocked(s.id); on = x.id === s.id;
+      h += '<button class="sec-item' + (on ? ' on' : '') + (un ? '' : ' lock') + '" data-act="secpick" data-id="' + s.id + '" aria-label="' + esc(s.name) + ' ' + (on ? '선택됨' : (un ? '선택' : '잠김')) + '">' +
+        '<span class="si-face" style="' + secFaceBg(s) + '"></span>' +
+        '<span class="si-tx"><b>' + esc(s.name) + '</b><span>' + esc(s.role) +
+        (un ? '' : ' · <i class="si-lock" title="' + esc(s.price || '프리미엄') + ' 비서">잠김</i>') + '</span></span>' +
+        (on ? '<span class="si-on">선택</span>' : '') +
+        (s.fx && s.fx.rest ? '<span class="si-fx">휴식 +' + s.fx.rest + '</span>' : '') +
+        '</button>';
+    }
+    return h;
+  }
+  function secretarySheet() {
+    var sec = secCur(), x = secState(), n = secNotices(), i, rows = '', acts = '';
+    for (i = 0; i < n.length; i++) {
+      rows += '<button class="sr-notice" data-act="' + n[i].act + '"' + (n[i].tab ? ' data-tab="' + n[i].tab + '"' : '') + (n[i].sub ? ' data-sub="' + n[i].sub + '"' : '') + '>' +
+        '<span class="ic">' + n[i].ic + '</span><span class="tx">' + esc(n[i].t) + '</span><span class="go">›</span></button>';
+    }
+    if (!rows) { rows = '<div class="sr-none">감독님, 지금 보고드릴 급한 일은 없습니다.</div>'; }
+    acts = '<button class="pri" data-act="sectreplay">첫 브리핑 다시 보기</button>' +
+      '<button data-act="guidebook">? 초보 감독 도감</button>' +
+      '<button data-act="guidesheet">4단계 가이드</button>' +
+      (adminOn() ? '<button data-act="secunlock">🔧 전체 해금</button>' : '');
+    setSheet('👩 ' + sec.name + ' · 구단 비서',
+      '<div class="sec-room">' +
+      '<div class="sr-left"><div class="sr-face" style="' + secFaceBg(sec) + '"></div>' +
+      '<div class="sr-name">' + esc(sec.name) + '</div><div class="sr-role">' + esc(sec.role) + ' · ' + (sec.tier === 'basic' ? '기본' : '스페셜') + '</div>' +
+      '<div class="sr-tag">' + esc(sec.tag) + '</div></div>' +
+      '<div><div class="sr-say">“' + secGreeting() + '”</div>' +
+      '<div class="sr-acts">' + acts + '</div>' +
+      '<div class="sec-h4"><b>보고할 일</b><span>' + (n.length ? n.length + '건' : '없음') + '</span></div>' + rows +
+      '</div></div>' +
+      '<div class="sec-h4"><b>비서 교체</b><span>기본 1명 무료 · 스페셜 ' + (DS.SECRETARIES.length - 1) + '명은 준비 중</span></div>' +
+      '<div class="sec-roster">' + secRosterHTML() + '</div>' +
+      '<div class="tiny muted" style="margin-top:6px">비서는 보고와 안내를 맡습니다. 스페셜 비서는 전용 일러스트·대사와 소소한 보너스(예: 무료 휴식 +1)를 가지고 있으며, 해금하면 바로 갈아끼울 수 있습니다.</div>',
+      'sec-sheet');
+  }
+  function secPick(id) {
+    var x = secState(), s = DS.secretaryOf(id);
+    if (!secUnlocked(id)) {
+      toast(s.name + ' 비서는 아직 잠겨 있습니다 · 스페셜 비서(' + (s.price || '프리미엄') + ')');
+      return;
+    }
+    x.id = s.id;
+    save();
+    renderHeader();
+    if (currentTab === 'home') { renderHome(); }
+    secretarySheet();
+    toast(s.name + ' ' + s.role + ' — 이제 이 비서가 보고합니다');
   }
 
   /* ═════════ v38 — 첫 공식전 3분 코치마크 (4단계) ═════════
@@ -2824,17 +3227,21 @@
   }
 
   /* ── ③ 보드진 시즌 목표 ──────────────────────────────── */
+  /* v89 — 경제 미세 조정: 시즌 순흑자 36,068 → 2.5만 원대.
+     보드 목표 보상 합계 7,000 → 4,800(-2,200), U-18 순위 보상 4,000 → 2,200(-1,800),
+     시즌 상금(1부 4위 기준 13,900 → 7,900)으로 합계 -1만 원 안쪽만 덜어 낸다.
+     목표·달성 구조·팬 보상은 그대로 — 금액만 내려 '한 시즌에 3만 원이 쌓이는' 체감을 없앤다. */
   function boardPool(div, power) {
     var rankT = div === 1 ? (power >= 80 ? 4 : (power >= 72 ? 8 : 14)) : (power >= 70 ? 1 : (power >= 64 ? 3 : 8));
-    var out = [{ k: 'rank', target: rankT, label: divName(div) + ' ' + rankT + '위 이내', reward: { money: 4000, fans: 120 } }];
+    var out = [{ k: 'rank', target: rankT, label: divName(div) + ' ' + rankT + '위 이내', reward: { money: 2600, fans: 120 } }];
     if (div === 2) {
       out.push(power >= 66
-        ? { k: 'cup', target: 3, label: 'FA컵 8강 진출', reward: { money: 2600, fans: 90 } }
-        : { k: 'goals', target: 48, label: '리그 48골 이상', reward: { money: 2200, fans: 70 } });
+        ? { k: 'cup', target: 3, label: 'FA컵 8강 진출', reward: { money: 1700, fans: 90 } }
+        : { k: 'goals', target: 48, label: '리그 48골 이상', reward: { money: 1500, fans: 70 } });
     } else {
       out.push(power >= 78
-        ? { k: 'cup', target: 3, label: 'FA컵 8강 진출', reward: { money: 3000, fans: 100 } }
-        : { k: 'goals', target: 62, label: '리그 62골 이상', reward: { money: 3000, fans: 100 } });
+        ? { k: 'cup', target: 3, label: 'FA컵 8강 진출', reward: { money: 2200, fans: 100 } }
+        : { k: 'goals', target: 62, label: '리그 62골 이상', reward: { money: 2200, fans: 100 } });
     }
     return out;
   }
@@ -3245,6 +3652,8 @@
     var box = document.getElementById('screen-home');
     if (!box) { return; }
     if (S.seasonOver && !S.seasonReview) { ensureSeasonReview(); }
+    var secBar = secBannerHTML();
+    box.classList.toggle('has-brief', !!secBar);
     var power = teamPower(), chem = chemistry(), rank = ourRank();
     var next = currentOpponent();
     sortRows(S.table); sortRows(S.otherTable);
@@ -3392,9 +3801,11 @@
     }
 
     box.innerHTML =
+      secBar +
       '<div class="lobby">' + heroHTML + '<div class="lb-tiles">' + tileHTML + '</div></div>' +
       '<div class="lobby-more">' +
       '<div class="lm-head"><b>구단 정보</b><span>순위표 · 컵대회 · 일정 · 시즌 기록</span></div>' +
+      '<div class="lm-item" id="home-secretary">' + secLobbyCardHTML() + '</div>' +
       (prepH ? '<div class="lm-item" id="home-scout">' + scoutHTML(prepH) + '</div>' : '') +
       scheduleHTML() +
       eventHTML() + storyCardHTML() +
@@ -3830,9 +4241,11 @@
      게이트를 넘길 만큼 더 회복시킨다(자금 0 + 게이트 미달 = 라운드 진행 불가 소프트락 방지).
      돈이 있으면 휴식(+4)만으로는 게이트를 못 넘으므로 드링크를 사야 한다 — 그게 관리 압박. */
   function restGainNow() {
-    if (S.condition >= COND_GATE) { return REST_GAIN; }
-    if (S.money >= DRINK_PRICE) { return REST_GAIN; }
-    return Math.max(REST_GAIN, COND_GATE - S.condition + 2);
+    var secb = DS.secretaryFx(secCur()).rest || 0;
+    var base = REST_GAIN + secb;
+    if (S.condition >= COND_GATE) { return base; }
+    if (S.money >= DRINK_PRICE) { return base; }
+    return Math.max(base, COND_GATE - S.condition + 2);
   }
 
   function restAvailable() { return S.restRound !== S.round; }
@@ -4891,7 +5304,7 @@
     /* v25c (L7) — 컨디션 모달을 닫으면 '곧 시작할 경기' 예약도 함께 지운다.
        남겨 두면 클럽 탭 회복 카드에 '킥오프' 버튼이 살아나 경기가 엉뚱하게 시작됐다. */
     pendingStart = null;
-    if (wasReport && currentTab === 'match') { setTab('home'); }
+    if (wasReport && currentTab === 'match') { setTab('home'); global.setTimeout(secAfterMatch, 240); }
   }
   function setSheet(title, body, cls) {
     var m = document.getElementById('modal');
@@ -7547,11 +7960,15 @@
   /* v88 — 시즌 상금을 대폭 축소(1부 1위 35,000 → 22,000). 경기 수입 · 주급 상향과 함께
      시즌 순흑자를 +5.5만 → +1~1.5만 수준으로 되돌려 '돈이 쌓이기만 하는' 상태를 끊는다.
        1부 1위 22,000(우승 보너스 +6,000 포함) ~ 20위 2,400 · 2부 1위 8,800 ~ 20위 1,300 */
+  /* v89 — 시즌 상금을 한 단계 더 내린다(1부 1위 22,000 → 12,400). v88에 남아 있던 시즌 순흑자
+     +36,068을 2.5만 원대로 맞추기 위한 조정 — 경기 수입·주급·시상식·유소년 비용은 그대로 두고
+     시즌 말에 한 번에 들어오는 상금만 줄여, 라운드마다의 체감은 건드리지 않는다.
+       1부 1위 12,400(우승 보너스 +3,400 포함) ~ 20위 1,800 · 2부 1위 4,700 ~ 20위 900 */
   function seasonPrize(div, rank) {
     var r = Math.min(20, Math.max(1, rank || 20));
-    var top = div === 1 ? 16000 : 8800, low = div === 1 ? 2400 : 1300;
+    var top = div === 1 ? 9000 : 4700, low = div === 1 ? 1800 : 900;
     var v = top + (low - top) * ((r - 1) / 19);
-    if (div === 1 && r === 1) { v += 6000; }
+    if (div === 1 && r === 1) { v += 3400; }
     return Math.round(v / 100) * 100;
   }
 
@@ -8950,15 +9367,17 @@
   }
   /* ═════════════════  v46 — U-18 아카데미 리그 시즌 보상 ═════════════════
      시즌 결산 때(reserveLeague 의 최종 순위) 우리 U-18 이 1경기 이상 치렀으면(row.p > 0) 지급한다.
-       1위 우승  : 자금 +8,000 · 명성 +12 · 각성 코어 +1 · 전술 조각 +2
-       2~3위    : 자금 +4,000 · 명성 +6 · 전술 조각 +1
-       득점왕    : 자금 +2,000 · 해당 유망주 EXP +150 (우리 유망주가 U-18 득점 1위일 때)
+       1위 우승  : 자금 +4,400 · 명성 +12 · 각성 코어 +1 · 전술 조각 +2   (v89: 8,000 → 4,400)
+       2~3위    : 자금 +2,200 · 명성 +6 · 전술 조각 +1                     (v89: 4,000 → 2,200)
+       득점왕    : 자금 +1,200 · 해당 유망주 EXP +150                     (v89: 2,000 → 1,200)
      지급은 '새 시즌 시작'(newSeason)에서 한 번만 — aca.awarded 플래그로 중복 지급을 막는다. */
+  /* v89 — U-18 아카데미 리그 시즌 보상: 우승 8,000 → 4,400 · 상위권 4,000 → 2,200 · 득점왕 2,000 → 1,200.
+     지급 시점(새 시즌 시작)과 명성·아이템 보상은 그대로 둔다. */
   var ACADEMY_REWARDS = {
-    champ: { money: 8000, rep: 12, core: 1, shard: 2, label: '우승' },
-    top3: { money: 4000, rep: 6, core: 0, shard: 1, label: '상위권' }
+    champ: { money: 4400, rep: 12, core: 1, shard: 2, label: '우승' },
+    top3: { money: 2200, rep: 6, core: 0, shard: 1, label: '상위권' }
   };
-  var ACADEMY_TOP_BONUS = { money: 2000, exp: 150 };
+  var ACADEMY_TOP_BONUS = { money: 1200, exp: 150 };
 
   function academyRewardTable() {
     return {
@@ -11057,10 +11476,14 @@
         save();
         global.setTimeout(openSeasonReview, 200);
       } else if (S.events && S.events.pending && S.events.auto !== S.round) {
-        /* v41 — 결과서를 닫으면 대기 중인 라커룸 이벤트를 이어서 보여준다(한 번만) */
-        S.events.auto = S.round;
-        save();
-        global.setTimeout(openLockerEvent, 180);
+        /* v41 — 결과서를 닫으면 대기 중인 라커룸 이벤트를 이어서 보여준다(한 번만)
+           v89 — 비서 보고가 뜰 차례면 비서가 먼저 보고하고, 그 [확인] 뒤에 이어진다 */
+        if (secBriefPending()) { secEventAfterBrief = true; save(); }
+        else {
+          S.events.auto = S.round;
+          save();
+          global.setTimeout(openLockerEvent, 180);
+        }
       }
       return;
     }
@@ -11087,6 +11510,7 @@
     /* v68 — 로비 벤토 카드 → 탭(선택한 클럽 서브탭 포함) 이동 */
     if (act === 'lobbygo') {
       var ltab = t.getAttribute('data-tab'), lsub = t.getAttribute('data-sub');
+      secClose();
       if (lsub) {
         clubSub = lsub;
         var lv42 = ensureV42();
@@ -11143,6 +11567,38 @@
     }
     if (act === 'guidefold') { guideState().open = false; save(); renderHome(); return; }
     if (act === 'guideopen') { guideState().open = true; save(); renderHome(); return; }
+    /* ═════════ v89 — 구단 비서 ═════════ */
+    if (act === 'secretary') { secretarySheet(); return; }
+    if (act === 'secroom') { secBriefClose(false); secretarySheet(); return; }
+    if (act === 'secclose') { secBriefClose(); return; }
+    if (act === 'secbanner') {
+      if (S.lastReport && secShowBrief()) { return; }
+      secretarySheet();
+      return;
+    }
+    if (act === 'sechide') { secState().hide = S.round; save(); renderHome(); return; }
+    if (act === 'sectnext') {
+      var stn = secState();
+      if (stn.tut.step >= secTutDef().length - 1) { secTutFinish(); }
+      else { secTutOpen(stn.tut.step + 1); }
+      return;
+    }
+    if (act === 'sectprev') { secTutOpen((secState().tut.step || 0) - 1); return; }
+    if (act === 'sectskip') { secTutFinish(); return; }
+    if (act === 'sectreplay') { closeModal(); secTutOpen(0); return; }
+    if (act === 'secpick') { secPick(t.getAttribute('data-id')); return; }
+    if (act === 'secunlock') {
+      if (!adminOn()) { return; }
+      var si, ux = secState();
+      for (si = 0; si < DS.SECRETARIES.length; si++) {
+        if (ux.unlocked.indexOf(DS.SECRETARIES[si].id) < 0) { ux.unlocked.push(DS.SECRETARIES[si].id); }
+      }
+      save();
+      renderHeader();
+      secretarySheet();
+      toast('🔧 관리자 — 스페셜 비서 ' + (DS.SECRETARIES.length - 1) + '명 전체 해금');
+      return;
+    }
     if (act === 'guidehide') { var gs = guideState(); gs.hidden = true; gs.open = false; save(); renderHome(); return; }
 
     if (act === 'player') {
@@ -11769,6 +12225,8 @@
         save();
         setTab('home');
         toast('새 게임을 시작합니다.');
+        /* v89 — 새 구단이면 기본 비서가 첫 브리핑을 연다 */
+        secTutMaybeStart();
       }
       return;
     }
@@ -11882,6 +12340,8 @@
     for (i = 0; i < S.squad.length; i++) { EXTRA[S.squad[i].id] = S.squad[i]; }
     renderHeader();
     setTab('home');
+    /* v89 — 새 구단이면 기본 비서가 첫 브리핑을 연다(이미 경기를 치른 세이브는 건너뛰다). */
+    secTutMaybeStart();
     /* v26 — 로비 BGM: 첫 터치에서 오디오를 열고 재생을 시작한다 */
     try { if (DS.Bgm) { DS.Bgm.play('lobby'); } } catch (e) { /* 무시 */ }
 
@@ -12759,6 +13219,19 @@
 
   DS.game = {
     state: function () { return S; },
+    /* v89 — 구단 비서 QA 훅(검수 하네스 전용) */
+    secretary: {
+      state: function () { return secState(); },
+      cur: function () { return secCur(); },
+      open: function () { secretarySheet(); },
+      tut: function (step) { secTutOpen(step || 0); },
+      tutStart: function () { return secTutMaybeStart(); },
+      brief: function () { return secShowBrief(); },
+      notices: function () { return secNotices(); },
+      count: function () { return secNoticeCount(); },
+      pick: function (id) { secPick(id); },
+      afterMatch: function () { secAfterMatch(); }
+    },
     save: save,
     setTab: setTab,
     closeModal: function () { closeModal(); },
