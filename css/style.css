@@ -3956,3 +3956,137 @@ main { margin-left: 64px; padding: 7px 8px 8px; }
 #title-splash .ts-badge:focus-visible {
   outline: 2px solid rgba(255, 224, 150, .85); outline-offset: 4px;
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   v78 — 프로 서사 3대 시스템 (폼 드라마 · 일러스트 서사 모달 · 올스타 11)
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── ① 폼 칩 · 게이지 · 막대 ─────────────────────────────────── */
+.fm-chip {
+  display: inline-flex; align-items: center; gap: 2px;
+  height: 17px; padding: 0 6px; border-radius: 999px;
+  font-size: 9px; font-weight: 800; letter-spacing: -.2px;
+  border: 1px solid transparent; white-space: nowrap; vertical-align: middle;
+}
+.fm-chip.revive { background: #fff3cf; color: #8a5b00; border-color: #e8c96a; }
+.fm-chip.hot { background: #ffe4dc; color: #a8321f; border-color: #f3b3a4; }
+.fm-chip.up { background: #e7f7e2; color: #2f6f2a; border-color: #b6dfae; }
+.fm-chip.stable { background: #f1f3ec; color: #66735c; border-color: #d9ded1; }
+.fm-chip.slump { background: #e4eef8; color: #245a83; border-color: #b3d0e8; }
+.fm-chip.deep { background: #e6e9f4; color: #3a4a7d; border-color: #b9c2e0; }
+.fm-chip.rs-fm { height: 15px; padding: 0 4px; font-size: 8px; }
+
+.fm-box {
+  border: 1px solid var(--line); border-radius: 12px; background: #fff;
+  padding: 7px 8px 6px; box-shadow: var(--shadow2);
+}
+.fm-box.revive { border-color: #e8c96a; background: linear-gradient(180deg, #fffdf3, #fff8e2); }
+.fm-box.hot { border-color: #f3c3b7; background: linear-gradient(180deg, #fff8f5, #fff1ec); }
+.fm-box.slump, .fm-box.deep { border-color: #c3d8ea; background: linear-gradient(180deg, #f7fbff, #eef5fc); }
+.fm-top { display: flex; align-items: center; gap: 6px; }
+.fm-ic { font-size: 17px; line-height: 1; flex: 0 0 auto; }
+.fm-nm { font-size: 11.5px; font-weight: 900; letter-spacing: -.3px; color: var(--ink); }
+.fm-ko { font-size: 8.5px; font-weight: 700; color: var(--ink2); }
+.fm-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 18px; margin-left: auto; flex: 0 0 auto; }
+.fm-bar { width: 5px; min-height: 3px; border-radius: 2px; background: #cfd6c6; display: block; }
+.fm-bar.hot { background: linear-gradient(180deg, #f0805f, #d9483a); }
+.fm-bar.cold { background: linear-gradient(180deg, #6fa9d4, #2f6f9e); }
+.fm-bar.empty { height: 3px !important; background: #e6e6dd; }
+.fm-gauge { position: relative; height: 6px; border-radius: 999px; background: #edeadf; margin-top: 5px; overflow: hidden; }
+.fm-gauge i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #a6d84c, #f0c15a); }
+.fm-box.slump .fm-gauge i, .fm-box.deep .fm-gauge i { background: linear-gradient(90deg, #b9c2e0, #6fa9d4); }
+.fm-box.hot .fm-gauge i, .fm-box.revive .fm-gauge i { background: linear-gradient(90deg, #f0c15a, #ef6a52); }
+.fm-gauge em { position: absolute; right: 4px; top: -1px; font-size: 7.5px; font-style: normal; font-weight: 800; color: #7a7f6e; }
+.fm-hist { font-size: 8.5px; font-weight: 700; color: var(--ink2); margin-top: 3px; }
+.fm-rev { color: #8a5b00; }
+.fm-note { font-size: 8.5px; color: #5c6b62; margin-top: 2px; font-style: italic; }
+.fm-help { font-size: 8px; color: var(--ink3); margin-top: 3px; line-height: 1.4; }
+
+/* 클럽 > 팀 탭 폼 드라마 카드 */
+.screen.on > .card.fd-card { grid-column: span 2; }
+.fd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+@media (max-width: 620px) {
+  .screen.on > .card.fd-card { grid-column: span 1; }
+  .fd-grid { grid-template-columns: 1fr; }
+}
+.fd-col { border: 1px solid var(--line); border-radius: 10px; padding: 4px 5px; background: #fff; }
+.fd-col.hot { background: linear-gradient(180deg, #fff9f5, #fff); }
+.fd-col.cold { background: linear-gradient(180deg, #f7fbff, #fff); }
+.fd-h { font-size: 9px; font-weight: 900; color: var(--ink2); margin-bottom: 3px; }
+.fd-row { display: flex; align-items: center; gap: 4px; padding: 2px 0; border-top: 1px dashed #eee9da; }
+.fd-row:first-child { border-top: 0; }
+.fd-row b { flex: 1 1 auto; min-width: 0; font-size: 10.5px; font-weight: 800; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fd-row em { flex: 0 0 auto; font-size: 8px; font-style: normal; color: var(--ink3); }
+.fd-row .fm-chip { flex: 0 0 auto; }
+.fd-row .fm-bars { flex: 0 0 auto; }
+.fd-v { flex: 0 0 auto; }
+.fd-row .fm-bars { height: 14px; margin-left: auto; }
+.fd-v { font-size: 10px; font-weight: 900; color: var(--ink2); min-width: 18px; text-align: right; }
+
+/* 결과서 폼 드라마 */
+.fr-card { padding: 3px 7px; }
+.fr-row { display: flex; align-items: center; gap: 5px; padding: 3px 0; border-top: 1px dashed #eee9da; }
+.fr-row:first-child { border-top: 0; }
+.fr-row b { font-size: 11px; font-weight: 800; }
+.fr-row em { font-size: 8px; font-style: normal; color: var(--ink3); }
+.fr-line { margin-left: auto; font-size: 8.5px; font-weight: 700; color: var(--ink2); text-align: right; }
+
+/* ── ② 일러스트 서사 모달 ─────────────────────────────────────── */
+.story-wrap { display: flex; gap: 9px; margin-bottom: 7px; align-items: stretch; }
+.story-hero { position: relative; flex: 0 0 46%; height: 174px; overflow: hidden; border-radius: 12px; background: #0b2b24; box-shadow: var(--shadow2); }
+.story-hero img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 38%; display: block; }
+.story-copy { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 5px; max-height: 174px; overflow-y: auto; }
+.story-acts { display: flex; flex-direction: column; gap: 6px; }
+.story-acts .btn { margin-top: 0 !important; }
+.story-fade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,35,30,0) 40%, rgba(8,35,30,.55) 100%); }
+.story-tag {
+  position: absolute; left: 8px; bottom: 7px; height: 18px; padding: 0 8px; border-radius: 999px;
+  display: inline-flex; align-items: center; font-size: 8.5px; font-weight: 900;
+  background: rgba(11,43,36,.72); color: #eaf6dd; border: 1px solid rgba(240,193,90,.5);
+}
+.story-desc { font-size: 10.5px; line-height: 1.55; color: #33433a; }
+.story-info { margin: 0 0 7px; }
+.story-card { grid-column: 1 / -1; }
+.story-card .sc-row { display: flex; align-items: center; gap: 7px; }
+.story-card .sc-art { width: 74px; height: 46px; border-radius: 8px; overflow: hidden; flex: 0 0 auto; background: #0b2b24; }
+.story-card .sc-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.story-card .sc-tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.story-card .sc-tx b { font-size: 11px; font-weight: 900; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.story-card .sc-tx span { font-size: 8.5px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.story-card.nat { border-left: 3px solid #1f3f8a; }
+.story-card.offer { border-left: 3px solid #b8860b; }
+.ev.story { background: #fff3cf; color: #7a5200; border-color: #e8c96a; }
+
+/* ── ③ 명예의 전당 올스타 11 ──────────────────────────────────── */
+.hof11-entry {
+  display: flex; align-items: center; gap: 7px; margin-top: 6px;
+  padding: 6px 7px; border-radius: 10px;
+  background: linear-gradient(135deg, #1f2430, #2c3346 60%, #3a2f18);
+  border: 1px solid rgba(240,193,90,.45);
+}
+.hof11-entry > div { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.hof11-entry b { font-size: 10.5px; font-weight: 900; color: #ffe6a8; letter-spacing: -.3px; }
+.hof11-entry span { font-size: 8.5px; color: rgba(233,244,221,.72); }
+.hof11-entry .btn { flex: 0 0 auto; }
+
+.ha-card { padding: 6px 7px; }
+.ha-head { display: flex; align-items: baseline; gap: 6px; margin-bottom: 4px; }
+.ha-head b { font-size: 11.5px; font-weight: 900; letter-spacing: -.3px; }
+.ha-head span { font-size: 8.5px; color: var(--ink2); }
+.ha-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 7px; }
+.ha-row { display: flex; align-items: center; gap: 4px; padding: 2px 0; border-top: 1px dashed #eee9da; }
+.ha-row.mine { background: linear-gradient(90deg, #fff8e2, transparent); }
+.ha-pos { width: 26px; font-size: 8px; font-weight: 900; color: var(--ink3); flex: 0 0 auto; }
+.ha-ph { width: 18px; height: 18px; border-radius: 50%; overflow: hidden; background: var(--card3); flex: 0 0 auto; }
+.ha-ph img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; }
+.ha-nm { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; font-size: 9.5px; font-weight: 800; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ha-tag { font-size: 7px; font-style: normal; font-weight: 800; color: #8a5b00; }
+.ha-tag.legend { color: var(--ink3); }
+.ha-ov { font-size: 9.5px; font-weight: 900; color: var(--ink2); }
+
+
+@media (max-width: 700px), (orientation: portrait) {
+  .story-wrap { flex-direction: column; gap: 6px; }
+  .story-hero { flex: 0 0 auto; width: 100%; height: 132px; }
+  .story-copy { max-height: none; }
+}

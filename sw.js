@@ -1,18 +1,20 @@
-/*! 꼬마일레븐 FC v77 — 타이틀 화면 검은망고 추천 배지 · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v77-20261203';
+/*! 꼬마일레븐 FC v78 — 프로 서사(선수 기복·국대/빅클럽 오퍼·명예의 전당 올스타 11) · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v78-20261204';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=77&b=80', './js/data.js?v=77&b=80', './js/pvp.js?v=77&b=80', './js/match.js?v=77&b=80', './js/bgm.js?v=77&b=80', './js/game.js?v=77&b=80',
+        './css/style.css?v=78&b=81', './js/data.js?v=78&b=81', './js/pvp.js?v=78&b=81', './js/match.js?v=78&b=81', './js/bgm.js?v=78&b=81', './js/game.js?v=78&b=81',
         './assets/hero-banner.jpg',
-        './assets/lobby/title-splash.webp?v=77&b=80',
+        './assets/lobby/title-splash.webp?v=78&b=81',
         './assets/lobby/stadium-night.webp', './assets/lobby/locker-tactics.webp',
         './assets/lobby/youth-night.webp', './assets/lobby/trophy-room.webp',
         './assets/lobby/transfer-stage.webp',
         './assets/cutin/cutin-goal-shot.webp', './assets/cutin/cutin-gk-save.webp',
-        './assets/cutin/cutin-header.webp', './assets/cutin/cutin-celebration.webp'
+        './assets/cutin/cutin-header.webp', './assets/cutin/cutin-celebration.webp',
+        './assets/story/story-callup.webp', './assets/story/story-release.webp',
+        './assets/story/story-national.webp', './assets/story/story-offer.webp'
       ]).catch(function () {});
     }).then(function () { return self.skipWaiting(); })
   );

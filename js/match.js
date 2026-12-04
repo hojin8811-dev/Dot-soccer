@@ -1460,6 +1460,10 @@
   }
   var v58t = blankV58();
 
+  /* v78 — 폼 계측(패스·슛에 폼 계수가 실제로 걸린 횟수와 평균 배율) */
+  function blankV78() { return { passN: 0, passK: 0, shotN: 0, shotK: 0 }; }
+  var v78t = blankV78();
+
   /* v50 — 공이 코드에 의해 일부러 옮겨지는 프레임 표시(킥·세트피스·골 리셋·리바운드 재배치).
      v50Watch 가 '물리만으로 튄 프레임'과 구분하는 데 쓴다. */
   var v50Why = '';
@@ -2619,7 +2623,10 @@
       boxSlot: null, stam: 100, kind: 'keep',
       foot: (DS.ensureFoot ? DS.ensureFoot(player) : '오른발'),
       mrole: (player && player.role) || '',
-      subbedIn: null
+      subbedIn: null,
+      /* v78 — 선수 기복(폼) 계수. 우리 팀(home)만 실제 폼을 쓰고, 폼 데이터가 없는
+         상대 AI·옛 세이브는 1.0 이라 지금 밸런스가 그대로 유지된다. */
+      formK: (side === 'home' && DS.formK) ? DS.formK(player) : 1
     };
     /* v61 — 멀티 롤: 주 포지션 밖에 섰을 때의 자리 적성 페널티를 vers 만큼 되돌린다.
        (패스 오차·슛 정확도·수비·볼 흘림·슛 질이 모두 같은 비율로 완화된다) */
@@ -3192,6 +3199,7 @@
     v53t = blankV53();
     v54t = blankV54();
     v58t = blankV58();
+    v78t = blankV78();
     (function () {
       var i3, q3, ap3;
       for (i3 = 0; i3 < players.length; i3++) {
@@ -6876,6 +6884,8 @@
     if (V69.on && numAdvOf(p.side) < 0) { err *= V69.shortErr; }
     /* v53 — 자리 적성: 주 포지션이 아니면 패스가 흔들린다(인접 ×1.28~1.40 · 비적성 ×1.70~2.05 · 딴 자리 ×2.40~2.80) */
     if (p.aptPen) { err *= p.aptPen.err; }
+    /* v78 — 폼: 슬럼프면 패스가 흔들리고, 절정이면 발끝이 정확하다(±4~7%) */
+    if (p.formK && p.formK !== 1) { err /= p.formK; v78t.passN += 1; v78t.passK += p.formK; }
     /* v54 — Lv.3 마일스톤(이미 롤 보유): 패스 집중력(실수 감소) */
     if (p.player && p.player.role3) { err *= 0.96; }
     /* v54 — 세부 스탯: 패스·시야(×0.88~1.12) — v58 골키퍼는 킥·배급(kck)을 쓴다(골킥·롱패스 정확도) */
@@ -8106,6 +8116,8 @@
     if (p.side === 'home' && buffOf('invert') > 0) { acc += 0.05 * cardK(p.side); }
     /* v53 — 주 포지션이 아니면 마무리 정확도가 떨어진다(인접 -4~7%p · 비적성 -12~18%p · 딴 자리 -20~26%p) */
     if (p.aptPen) { acc += p.aptPen.acc; }
+    /* v78 — 폼: 슛 감각(절정 +1.8%p · 깊은 슬럼프 -2.1%p) */
+    if (p.formK && p.formK !== 1) { acc += (p.formK - 1) * 0.30; v78t.shotN += 1; v78t.shotK += p.formK; }
     var onTarget = chance(clamp(acc, 0.2, 0.9));
     var xg = clamp(0.62 * Math.exp(-dist / 11) + p.player.stats.atk / 2600, 0.02, 0.52) * qk * V39_XG;
     if (dist < 11.5) { xg += 0.075; }
@@ -8147,6 +8159,8 @@
     if (!onTarget) { xg *= 0.12; }
     /* v53 — 자리 적성: 슛 마무리 질도 함께 본다 */
     if (p.aptPen) { xg *= p.aptPen.xg; }
+    /* v78 — 폼: 같은 자리에서도 절정은 더 넣고 슬럼프는 덜 넣는다(±6~7%) */
+    if (p.formK && p.formK !== 1) { xg *= p.formK; }
     if (v66oneFin) { xg *= 1 + V66.oneFinXg; }
     /* v49 ④ — 골키퍼가 코너에 올라간 팀은 역습에서 빈 골문을 내준다 */
     var gkE = goalkeeper(p.side === 'home' ? 'away' : 'home');
@@ -9556,6 +9570,8 @@
     if (defender.aptPen) { defSkill *= defender.aptPen.def; }
     /* v54 — 8대 스탯: 수비·태클(×0.88~1.12) */
     defSkill *= DS.subK(defender.player, 'def', 0.24);
+    /* v78 — 폼: 압박 집중력(절정은 붙고, 슬럼프는 늦다) */
+    if (defender.formK && defender.formK !== 1) { defSkill *= defender.formK; }
     if (carrier.aptPen && carrier.aptPen.tier >= 3) { defSkill *= 1.08; }   /* 볼 다루는 쪽도 비적성 */
     atkSkill *= duelK(carrier.side);
     var pT = clamp(0.85 * (defSkill / (defSkill + atkSkill)) * dt * 1.9 * near * 0.30, 0, 0.5);
@@ -15180,6 +15196,24 @@
         }
         return o;
       })()
+    };
+  };
+
+  /* v78 계측 — 선수 폼 계수가 이 경기에 실제로 걸렸는지 */
+  M.v78 = function () {
+    var t = v78t, lu = [], i, q;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q.side !== 'home') { continue; }
+      lu.push({
+        id: q.player.id, name: q.name, formK: Math.round(q.formK * 1000) / 1000,
+        st: (q.player.form && DS.formStateKey) ? DS.formStateKey(q.player.form) : 'stable'
+      });
+    }
+    return {
+      pass: { n: t.passN, avgK: t.passN ? Math.round(t.passK / t.passN * 1000) / 1000 : 1 },
+      shot: { n: t.shotN, avgK: t.shotN ? Math.round(t.shotK / t.shotN * 1000) / 1000 : 1 },
+      lineup: lu
     };
   };
 

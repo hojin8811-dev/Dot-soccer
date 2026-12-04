@@ -5921,6 +5921,161 @@
     return { xg: 0.92, passErr: 1.05, tag: '룰 위반' };
   };
 
+  /* ═══════════════════════════════════════════════════════════════
+     v78 — 프로 서사 3대 시스템의 데이터 층
+       ① 선수 기복(폼) 상태표 · 폼 계수        — DS.FORM_STATES / DS.ensureForm / DS.formK
+       ② 가상 빅클럽 · 가상 국가대표 이름표    — DS.STORY_CLUBS / DS.NAT_TEAM
+       ③ 명예의 전당 올스타 11 보충 레전드     — DS.HOF_LEGENDS
+     라이선스 클린 원칙: 아래 구단·인물 이름은 전부 이 게임을 위해 지어낸 가상 이름이다.
+     실존 구단·선수를 연상시키는 이름은 넣지 않는다.
+     ═══════════════════════════════════════════════════════════════ */
+
+  /* ── ① 폼 상태표 ────────────────────────────────────────────────
+     v(0~100) 하나로 상태를 정하고, 상태가 경기 판정에 곱해지는 계수를 정한다.
+     계수는 '과하지 않게' — 최고(절정+부활) 1.08 · 최저(깊은 슬럼프) 0.93.
+     · 패스 오차 ÷k (1.08 → 오차 -7.4%)
+     · 슛 정확도 +0.30×(k-1) (1.06 → +1.8%p) · xG ×k
+     · 태클·압박 ×k
+     기준선(v=60, 안정)은 정확히 1.0 이라 폼 데이터가 없는 옛 세이브·상대 AI 는 지금과 똑같이 뛴다. */
+  var FORM_STATES = [
+    { k: 'revive', name: '부활 각성', icon: '⚡', color: '#b8860b', bg: '#fff3cf',
+      ko: '슬럼프를 이겨내고 살아났다', fx: '+8% 슛·패스·압박', d: 0.076 },
+    { k: 'hot', name: '절정', icon: '🔥', color: '#c8432f', bg: '#ffe4dc',
+      ko: '무엇을 해도 통한다', fx: '+6% 슛·패스·압박', d: 0.055 },
+    { k: 'up', name: '상승', icon: '↗', color: '#3f8f3a', bg: '#e7f7e2',
+      ko: '감각이 올라오고 있다', fx: '+3% 슛·패스·압박', d: 0.028 },
+    { k: 'stable', name: '안정', icon: '•', color: '#7d8a72', bg: '#f1f3ec',
+      ko: '제 몫을 한다', fx: '표준', d: 0 },
+    { k: 'slump', name: '슬럼프', icon: '↘', color: '#2f6f9e', bg: '#e4eef8',
+      ko: '몸이 무겁다', fx: '-4% 슛·패스·압박', d: -0.042 },
+    { k: 'deep', name: '깊은 슬럼프', icon: '🧊', color: '#4a5a8f', bg: '#e6e9f4',
+      ko: '자신감을 잃었다', fx: '-7% 슛·패스·압박', d: -0.070 }
+  ];
+  DS.FORM_STATES = FORM_STATES;
+  DS.FORM_BASE = 60;          /* 안정 기준선 */
+  DS.FORM_HOT = 78;           /* 절정 진입 */
+  DS.FORM_UP = 66;
+  DS.FORM_SLUMP = 46;
+  DS.FORM_DEEP = 26;
+  DS.formState = function (k) {
+    for (var i = 0; i < FORM_STATES.length; i++) { if (FORM_STATES[i].k === k) { return FORM_STATES[i]; } }
+    return FORM_STATES[3];
+  };
+  /* 폼 값 → 상태 키. 부활 각성(rev>0)이 남아 있으면 그 표시가 우선한다. */
+  DS.formStateKey = function (f) {
+    if (!f) { return 'stable'; }
+    if (f.rev > 0) { return 'revive'; }
+    var v = (typeof f.v === 'number' && isFinite(f.v)) ? f.v : DS.FORM_BASE;
+    if (v >= DS.FORM_HOT) { return 'hot'; }
+    if (v >= DS.FORM_UP) { return 'up'; }
+    if (v >= DS.FORM_SLUMP) { return 'stable'; }
+    if (v >= DS.FORM_DEEP) { return 'slump'; }
+    return 'deep';
+  };
+  /* 폼 계수(경기 판정에 곱한다). 폼 데이터가 없으면 1.0 — 상대 AI·옛 세이브는 그대로. */
+  DS.formK = function (p) {
+    var f = (p && p.form) ? p.form : null;
+    if (!f || typeof f.v !== 'number' || !isFinite(f.v)) { return 1; }
+    return Math.max(0.92, Math.min(1.09, 1 + DS.formState(DS.formStateKey(f)).d));
+  };
+  /* 폼 상태 정리 — 옛 세이브·새 선수 모두 여기로 한 번 보정한다. */
+  DS.ensureForm = function (p, seed) {
+    if (!p) { return null; }
+    var f = p.form;
+    if (!f || typeof f !== 'object') { f = p.form = {}; }
+    if (typeof f.v !== 'number' || !isFinite(f.v)) {
+      /* 처음 폼을 받는 선수는 능력치·나이로 살짝 다르게 시작한다(전원 60 고정은 기계 같다) */
+      var v = DS.FORM_BASE + ((p.s || 5) - 5) * 2 + ((p.age || 24) < 23 ? 4 : 0);
+      f.v = Math.max(45, Math.min(72, v));
+    }
+    f.v = Math.max(0, Math.min(100, f.v));
+    if (!Array.isArray(f.hist)) { f.hist = []; }
+    if (typeof f.rev !== 'number' || !isFinite(f.rev)) { f.rev = 0; }
+    if (typeof f.sg !== 'number') { f.sg = 0; }      /* 연속 좋은 경기 */
+    if (typeof f.sb !== 'number') { f.sb = 0; }      /* 연속 나쁜 경기 */
+    if (typeof f.last !== 'number') { f.last = 0; }
+    if (typeof f.season !== 'number') { f.season = 0; }
+    if (!f.note) { f.note = ''; }
+    f.st = DS.formStateKey(f);
+    return f;
+  };
+  /* 폼 변화(+/-)는 반드시 이 함수로만 — 상태 키·부활 판정을 한 곳에서 맞춘다. */
+  DS.formShift = function (p, d, why) {
+    if (!p || !d) { return DS.ensureForm(p); }
+    var f = DS.ensureForm(p);
+    var was = f.v, wasSt = f.st, wasSlump = (was <= DS.FORM_SLUMP);
+    f.v = Math.max(0, Math.min(100, Math.round(was + d)));
+    if (wasSlump && f.v >= 55 && d >= 8) { f.rev = 2; }   /* 슬럼프 탈출 → 두 경기 부활 각성 */
+    f.st = DS.formStateKey(f);
+    if (why) { f.note = why; }
+    return { p: p, from: was, to: f.v, fromSt: wasSt, st: f.st, rev: f.rev };
+  };
+  DS.formLabel = function (p) { var f = DS.ensureForm(p); return DS.formState(f.st).name; };
+  /* 폼이 오르내린 폭을 한 줄 서사로 — 결과서·라커룸 카드에 쓴다. */
+  DS.formLine = function (r) {
+    if (!r) { return ''; }
+    var st = DS.formState(r.st), up = r.to - r.from;
+    if (r.st === 'revive') { return '슬럼프를 이겨내고 부활 각성 — ' + st.icon + ' ' + st.name; }
+    if (up >= 12) { return (r.st === 'slump' || r.st === 'deep' ? '슬럼프에서 살아나는 중' : '폼 급상승') + ' — ' + st.icon + ' ' + st.name + ' (' + r.from + '→' + r.to + ')'; }
+    if (up <= -12) { return (r.st === 'hot' || r.st === 'up' ? '감각이 식는 중' : '폼 하락') + ' — ' + st.icon + ' ' + st.name + ' (' + r.from + '→' + r.to + ')'; }
+    return st.icon + ' ' + st.name + ' (' + r.from + '→' + r.to + ')';
+  };
+
+  /* ── ② 가상 빅클럽 · 가상 국가대표 (100% 창작) ─────────────────── */
+  var STORY_CLUBS = [
+    { id: 'atlas', name: '아틀라스 유나이티드', short: '아틀라스', region: '유럽 명문', color: '#1f3f8a', accent: '#e8c96a',
+      line: '유럽 챔피언스 단골 — 거대한 구단과 압도적인 연봉' },
+    { id: 'nordic', name: '노르딕 블루윙스', short: '블루윙스', region: '북유럽 명문', color: '#1f6f9e', accent: '#d6ecff',
+      line: '북유럽의 기술 축구 — 젊은 선수를 키우는 명가' },
+    { id: 'berl', name: '베를렌제 SC', short: '베를렌제', region: '중부 유럽 명문', color: '#7a1f2a', accent: '#ffd9a8',
+      line: '두 줄 블록과 역습의 본고장 — 강인한 조직력' },
+    { id: 'monte', name: '몬테루나 FC', short: '몬테루나', region: '남미 명문', color: '#1f7a4a', accent: '#f2f0b8',
+      line: '남미 최고의 아카데미 — 개인기와 창의성의 팀' },
+    { id: 'sahara', name: '사하라 스타즈', short: '사하라', region: '아프리카 명문', color: '#b8761e', accent: '#fff0c0',
+      line: '엄청난 체력과 스피드 — 90분을 달리는 팀' },
+    { id: 'orient', name: '오리엔트 시티', short: '오리엔트', region: '아시아 명문', color: '#2b3f6e', accent: '#f0d68a',
+      line: '아시아 최강 클럽 — 조직적인 점유 축구' }
+  ];
+  DS.STORY_CLUBS = STORY_CLUBS;
+  DS.storyClubOf = function (id) {
+    for (var i = 0; i < STORY_CLUBS.length; i++) { if (STORY_CLUBS[i].id === id) { return STORY_CLUBS[i]; } }
+    return STORY_CLUBS[0];
+  };
+  DS.NAT_TEAM = { name: '청룡 대표팀', short: '청룡', line: '가상 국가대표팀 — 세계 무대 A매치 소집', color: '#1f3f8a', accent: '#e8c96a' };
+  DS.storyClubByIdx = function (i) { return STORY_CLUBS[Math.abs(i) % STORY_CLUBS.length]; };
+
+  /* ── ③ 명예의 전당 올스타 11 — 빈 포지션을 채우는 가상 역대 레전드 ──
+     유저 구단의 은퇴 레전드가 11명이 안 될 때만 등장한다. 전부 지어낸 이름. */
+  var HOF_LEGENDS = [
+    { name: '발터 크로네', pos: 'GK', ovr: 87, tag: '역대 최고의 골키퍼' },
+    { name: '테오 반 데르멜', pos: 'CB', ovr: 86, tag: '철벽 수비의 상징' },
+    { name: '니코 아르벨', pos: 'CB', ovr: 85, tag: '한 번도 지지 않는 수비수' },
+    { name: '루카 펠트리', pos: 'LB', ovr: 84, tag: '왼쪽을 지배한 풀백' },
+    { name: '에밀 사보', pos: 'RB', ovr: 84, tag: '폭발적인 오버래핑' },
+    { name: '마르코 코르넬', pos: 'DM', ovr: 87, tag: '경기장의 지휘자' },
+    { name: '사샤 리바스', pos: 'CM', ovr: 88, tag: '역대 최다 도움' },
+    { name: '토비아스 헨케', pos: 'AM', ovr: 88, tag: '마법 같은 왼발' },
+    { name: '조르디 팔마', pos: 'CM', ovr: 85, tag: '끝까지 뛰는 엔진' },
+    { name: '디에고 살바', pos: 'ST', ovr: 90, tag: '역대 최다 득점' },
+    { name: '유리 오르만', pos: 'ST', ovr: 89, tag: '헤더의 제왕' },
+    { name: '카이 루벨', pos: 'LWF', ovr: 87, tag: '상대를 베어내는 윙어' },
+    { name: '핀 할렌', pos: 'RWF', ovr: 86, tag: '한 번의 스피드로 끝낸다' },
+    { name: '안드레 모렐', pos: 'CF', ovr: 86, tag: '골문 앞의 사냥꾼' }
+  ];
+  DS.HOF_LEGENDS = HOF_LEGENDS;
+
+  /* 포지션 그룹 — 올스타 11 빈자리 보충에서 '비슷한 자리'를 찾을 때 쓴다 */
+  DS.slotFit = function (want, have) {
+    if (want === have) { return 3; }
+    var gw = POS[want] ? POS[want].group : 'MF';
+    var gh = POS[have] ? POS[have].group : 'MF';
+    if (want === 'GK' || have === 'GK') { return 0; }
+    var side = { LB: 'L', LWB: 'L', LWF: 'L', RB: 'R', RWB: 'R', RWF: 'R' };
+    if (gw !== gh) { return 1; }
+    if (side[want] && side[want] === side[have]) { return 2; }
+    return 2;
+  };
+
   DS.Art = Art;
 
 })(window);
