@@ -122,6 +122,7 @@
 - 회귀 하네스: `scripts/v80_check.py regress match vet` **31/31** · `scripts/v81_check.py def run` **10/11** — 실패 1건은 v75 `tbehind` **0.01%**(7만 쌍 중 약 7프레임) 표본으로, 같은 시드 6경기 재측정에서는 0이고 v81 방식도 '위치가 GK 뒤' 0.02%로 같은 수준(앵커링이 골대 쪽으로 내려선 상태는 건드리지 않음)
 - 스크린샷 `preview/v82/`: `v82-tempo-build` · `v82-tempo-final` · `v82-anchor-full` · `v82-switch` · `v82-overlap` · `v82-block` · `v82-secondball` · `v82-set-corner` · `v82-set-fk`
 - 콘솔·페이지·HTTP 오류 **0**
+- **라이브 배포**: 커밋 `6da91dd` → Pages 반영 뒤 `v82_check.py live` **5/5**(js/match.js `faaf98fb`·index `862ea644`·sw `2fccfb87` md5 일치, `M.qaV82`·`M.v82` 존재) · 라이브 90분 완주(`scripts/v82_live_smoke.py`) 정상 · 라이브 수비 블록 DF 깊이 13.8~15.1 vs GK 5.8 · 콘솔 오류 0
 
 ### ⑤ QA 훅
 `M.qaV82(on)` 계측 · `M.qaV82Fix(on)` 전체 ON/OFF(A/B) · `M.qaV82Tune({tBuild,tether,spring,blockK,…})` · `M.qaV82Out()` · `M.v82()`(양 팀 템포·앵커 스냅샷) · `M.qaSetpiece('corner'|'fk', side)` · `M.qaBlockShot()` · `M.qaOverlap()` · `M.qaSwitchPass()`
