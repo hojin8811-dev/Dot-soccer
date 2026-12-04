@@ -28,7 +28,9 @@
 6위·보드 1/2·시상식 0 표본 **17,338**(v88 구조 25,238 → −7,900). 같은 성적으로 비교하면 **줄어든 폭은 정책(−6,800~−10,000)이지 성적 운이 아닙니다.**
 (보드 순위 목표를 놓친 시즌에는 4,000→2,600 인하분이 걸리지 않아 폭이 작습니다.)
 
-**검증** — `scripts/v89_check.py ver sec tut brief event econ ui regress` **90/90 PASS** · 844×390/740×360 캡처 `preview/v89/` · 콘솔/페이지/HTTP 오류 0 · v88 자산 회귀(컨디션 −8~−12 · 이적시장 1·4·19·22R · 은퇴 33세) 유지
+**검증** — `scripts/v89_check.py ver sec tut brief event econ ui regress` **90/90 PASS** · `live` **4/4** (라이브 md5 10/10 일치) · 844×390/740×360 캡처 `preview/v89/` · 콘솔/페이지/HTTP 오류 0 · v88 자산 회귀(컨디션 −8~−12 · 이적시장 1·4·19·22R · 은퇴 33세) 유지
+
+**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=89&b=92` (커밋 `f644c12` · Pages 빌드 `built` · index.html·game.js·data.js·match.js·style.css·sw.js·manifest·비서 아트 10/10 md5 일치)
 
 # ⚽ 꼬마일레븐 FC v88 — 전체 밸런스 패치: 전력 산정 대칭 · 컨디션 · 30대 노화 · AI 성장 · 경제 (`?v=88&b=91`)
 
