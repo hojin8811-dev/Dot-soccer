@@ -17,7 +17,7 @@
 
 **검증** — `scripts/v90_check.py ver cast brief event guard ui regress` **119/119 PASS** · 844×390/740×360 캡처 `preview/v90/` · 콘솔/페이지/HTTP 오류 0 · v89 회귀(비서 11명·비서실·브리핑 문구·경기 후 보고·배너·이적시장 1·4·19·22R·은퇴 33세·컨디션 −8~−12) 유지
 
-**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=90&b=93`
+**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=90&b=93` (커밋 `bbe5ab1` · Pages 빌드 `built` · 라이브 md5 10/10 일치 · 라이브 캡처 `preview/v90/v90-live-tutorial.png` · `v90-live-home.png`)
 
 # ⚽ 꼬마일레븐 FC v89 — 구단 비서: 첫 브리핑 · 경기 후 보고 · 특별 이벤트 보고 · 시즌 경제 미세 조정 (`?v=89&b=92`)
 
