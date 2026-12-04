@@ -4910,10 +4910,10 @@ body.sec-open .sec-banner { visibility: hidden; }
 .m-pk .pk-res.miss { color: #ff9d8a; text-shadow: 0 0 18px rgba(255, 157, 138, .8), 0 4px 16px rgba(0, 0, 0, .6); }
 /* 승부차기 스코어보드 */
 .m-pk .pk-so {
-  position: absolute; left: 7px; top: 32px; display: none;
-  padding: 4px 9px 5px; border-radius: 11px; min-width: 148px;
-  background: rgba(6, 26, 22, .82); border: 1px solid rgba(159, 216, 255, .38);
-  pointer-events: none;
+  position: absolute; left: 7px; top: 30px; display: none;
+  padding: 4px 10px 5px; border-radius: 11px; min-width: 176px;
+  background: rgba(6, 26, 22, .88); border: 1px solid rgba(159, 216, 255, .42);
+  pointer-events: none; box-shadow: 0 3px 12px rgba(0, 0, 0, .4);
 }
 .m-pk .pk-so.on { display: block; }
 .m-pk .pk-so-top { display: flex; align-items: center; gap: 8px; }
@@ -4924,9 +4924,9 @@ body.sec-open .sec-banner { visibility: hidden; }
 .m-pk .pk-so-top span b.t { color: #ff9d8a; }
 .m-pk .pk-so-rows { margin-top: 2px; display: flex; flex-direction: column; gap: 1px; }
 .m-pk .pk-so-rows > div { display: flex; align-items: center; gap: 4px; }
-.m-pk .pk-so-rows i.who { font-style: normal; font-size: 7.5px; font-weight: 800; width: 44px; color: rgba(233, 244, 221, .72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-pk .pk-so-rows i.who { font-style: normal; font-size: 8px; font-weight: 800; width: 48px; color: rgba(233, 244, 221, .72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .m-pk .pk-so-rows i.who.away { color: rgba(255, 176, 160, .8); }
-.m-pk .pk-so-rows u { text-decoration: none; font-size: 10px; font-weight: 900; width: 13px; text-align: center; color: rgba(233, 244, 221, .52); }
+.m-pk .pk-so-rows u { text-decoration: none; font-size: 12px; font-weight: 900; width: 14px; line-height: 12px; text-align: center; color: rgba(233, 244, 221, .55); }
 .m-pk .pk-so-rows u.hit { color: var(--lime); }
 .m-pk .pk-so-rows u.miss { color: #ff8c78; }
 .m-pk .pk-so-sud { margin-top: 2px; font-size: 7.5px; font-weight: 900; color: #ffd98a; letter-spacing: .5px; }
