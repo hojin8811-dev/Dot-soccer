@@ -432,6 +432,9 @@ def check_live(pg):
     chk(v['open'] is True and v['closed'] is False, '라이브 이적시장 개장/마감 동작', v)
     chk(v['r33'] is True, '라이브 33세 은퇴 후보 노출', v['r33'])
     chk(v['med'] == 4, '라이브 메디컬룸 회복 +4', v['med'])
+    # 라이브 로비 화면 — 제목 화면건너뛰고 실제 화면 캡처
+    pg.goto(BASE + Q + '&notitle=1', wait_until='load')
+    pg.wait_for_timeout(2600)
     pg.screenshot(path=os.path.join(SHOT, 'v87-live-home.png'))
 
 
