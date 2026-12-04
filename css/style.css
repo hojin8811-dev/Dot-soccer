@@ -4204,3 +4204,88 @@ body.admin-on .m-skip { display: inline-flex !important; align-items: center; }
 #home-schedule .cup-ch.l { background: #fbe1da; color: #8c3222; border-color: #f0c4b8; }
 #home-schedule .cup-ch.now { background: #fff4d8; color: #8a6415; border-color: #e0b45c; }
 #home-schedule .cup-ch.idle { opacity: .7; }
+
+/* ═════════ v80 — 클럽 · S매치 2열 그리드 (호진님: "컨디션 위로 올려서 합치고" · "2열 짝") ═════════ */
+/* 844×390 · 915×412 에서 카드가 2열로 서고, span2 는 두 칸을 꽉 채운다.
+   한 줄에 선 카드는 가장 긴 카드에 맞춰 높이를 맞춰(stretch) 오른쪽 절반이 비지 않는다. */
+#screen-club.on, #screen-smatch.on {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+#screen-club.on > .card, #screen-smatch.on > .card { margin: 0; }
+@media (max-width: 640px), (orientation: portrait) {
+  #screen-club.on, #screen-smatch.on { grid-template-columns: 1fr; }
+}
+
+/* v80 — 2열 행의 좌우 카드 높이·푸터 정렬 (호진님: "여기 크기도 맞추고")
+   같은 줄 카드는 stretch 로 위·아래가 맞고, 카드 안은 세로 flex 라 CTA 버튼이 바닥에 붙는다. */
+.screen.on > .card, .grid2 > .card, .mkt-grid > .card, .scout-grid > .card, .sub-cols > .card {
+  display: flex; flex-direction: column;
+}
+.grid2, .mkt-grid, .scout-grid { align-items: stretch; }
+.screen.on > .card > .btn:last-child,
+.screen.on > .card > .btn.wide:last-child,
+.grid2 > .card > .btn:last-child,
+.mkt-grid > .card > .btn:last-child {
+  margin-top: auto;
+}
+/* 카드 안 마지막 안내문 뒤에 버튼이 오는 경우에도 푸터가 바닥에 붙게 */
+.screen.on > .card > .tiny:last-child, .screen.on > .card > .tiny.muted:last-child { margin-top: auto; }
+
+/* ═════════ v80 — 베테랑(플레잉 코치 · 노련미) · 은퇴 전직 스태프 ═════════ */
+.btn.gold { background: linear-gradient(180deg, #f3cf6a, #d9a92f); border-color: #b98d1f; color: #3a2a05; }
+.vet-badge {
+  display: inline-flex; align-items: center; gap: 3px; font-size: 8.5px; font-weight: 900;
+  padding: 2px 6px; border-radius: 7px; border: 1px solid #d8cba0; background: #f7f2df; color: #8a6a12;
+}
+.vet-badge.on { border-color: #d9a92f; background: #fff5cf; color: #6d5108; box-shadow: 0 1px 0 #fff inset; }
+.vc-card .vc-row { display: flex; align-items: center; gap: 5px; padding: 2.5px 0; border-top: 1px dashed var(--line); }
+.vc-card .vc-row:first-of-type { border-top: none; }
+.vc-row b { font-size: 10px; }
+.vc-row em { font-style: normal; font-size: 8.5px; color: #8b9484; }
+.vc-nous { margin-left: auto; font-size: 9.5px; font-weight: 900; color: #b07d1f; }
+.match-card.s4 { border: 1px solid #d9b24f66; background: linear-gradient(170deg, #fffaf0, #fdf6e4); }
+.s4-line { font-size: 8.8px; font-weight: 800; color: #7a5410; background: #fff3cf; border: 1px solid #e6cf94; border-radius: 8px; padding: 3px 7px; margin-bottom: 5px; }
+.mu-wave2 { color: #b8452f; }
+.vet-box .vet-fx { margin-top: 5px; }
+.vet-box .rline { display: flex; align-items: center; gap: 6px; font-size: 9.5px; padding: 1.5px 0; }
+/* 2열 카드 안의 푸터 여백을 없애는 마지막 안내문 처리 */
+.pc-vet { position: absolute; right: 3px; top: 3px; font-size: 8px; font-style: normal; font-weight: 900; color: #8a6a12; background: #fff2c8; border-radius: 6px; padding: 0 3px; }
+.tok-vet { position: absolute; right: -2px; top: -3px; font-size: 9px; font-style: normal; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
+.rs-vet { font-size: 8px; font-weight: 900; color: #8a6a12; background: #fff2c8; border-radius: 6px; padding: 0 4px; }
+/* 은퇴식 직책 선택 */
+.staff-picks { display: flex; flex-direction: column; gap: 4px; }
+.staff-pick {
+  display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 7px;
+  text-align: left; padding: 6px 8px; border-radius: 11px; border: 1px solid var(--line);
+  background: #fff; font: inherit; cursor: pointer;
+}
+.staff-pick.on { border-color: #2f6f9e; box-shadow: 0 0 0 1px #2f6f9e55 inset; background: #f4f9ff; }
+.staff-pick.full { opacity: .52; }
+.sp-ico { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; font-size: 15px; }
+.sp-txt { display: flex; flex-direction: column; min-width: 0; }
+.sp-txt b { font-size: 10.5px; }
+.sp-txt b i { font-style: normal; font-size: 8px; color: #b8452f; }
+.sp-txt span { font-size: 8.5px; color: #7d8778; }
+.sp-n { font-size: 9px; font-weight: 900; color: #6b7a6f; }
+/* 구단 스태프 목록 */
+.staff-row { display: grid; grid-template-columns: 26px 1fr auto auto; align-items: center; gap: 6px; padding: 3px 0; border-top: 1px dashed var(--line); }
+.staff-row:first-of-type { border-top: none; }
+.sf-ico { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; font-size: 13px; background: #eef2ea; }
+.sf-ico.coach { background: #e8f0f9; }
+.sf-ico.scout { background: #efe9fb; }
+.sf-ico.academy { background: #e7f5e4; }
+.sf-id { display: flex; flex-direction: column; min-width: 0; }
+.sf-id b { font-size: 10px; }
+.sf-id span { font-size: 8.5px; color: #8b9484; }
+.sf-fx { font-size: 8.5px; font-weight: 800; color: #3d6b12; text-align: right; max-width: 132px; }
+.sf-cum { margin-bottom: 5px; }
+.sf-cum .rline { display: flex; align-items: center; gap: 6px; font-size: 9.5px; padding: 1.5px 0; }
+.sp-txt, .sf-id, .sf-fx { overflow: hidden; text-overflow: ellipsis; }
+/* v80 — 피치 토큰의 플레잉 코치 표식(금색 별) */
+.tok-vet {
+  position: absolute; right: -4px; top: -5px; width: 13px; height: 13px; border-radius: 50%;
+  background: linear-gradient(180deg, #f8dd85, #d9a92f); color: #5b4308;
+  font-size: 8.5px; font-style: normal; font-weight: 900; line-height: 13px; text-align: center;
+  border: 1px solid #fff8dd; box-shadow: 0 1px 2px rgba(0,0,0,.35);
+}

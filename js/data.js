@@ -2702,7 +2702,7 @@
     var ck = (p.set && typeof p.set.ck === 'number') ? p.set.ck : 5;
     var base = p.stats || statSheet(p);
     var hgt = typeof p.height === 'number' ? p.height : 180;
-    var key = [s, t, pw, pos, tg, st, ck, hgt, JSON.stringify(p.subB || 0), JSON.stringify(p.roleBonus || 0)].join('|');
+    var key = [s, t, pw, pos, tg, st, ck, hgt, JSON.stringify(p.subB || 0), JSON.stringify(p.roleBonus || 0), JSON.stringify(p.vet || 0)].join('|');
     if (p._subKey === key && p._sub) { return p._sub; }
     var o, bk, sk;
     if (pos === 'GK') {
@@ -2762,6 +2762,14 @@
         if (rg.hasOwnProperty(sk) && sk !== 'atk' && sk !== 'def' && typeof o[sk] === 'number' && rg[sk]) {
           o[sk] = clamp(o[sk] + rg[sk], 1, 99);
         }
+      }
+    }
+    /* v80 — 노련미 각성: 베테랑이 시즌마다 쌓은 경기 지능(패스·시야 / 자리선정).
+       피지컬이 빠진 만큼 이 값이 남아 후반 조커·플레잉 코치로 값어치를 만든다. */
+    var vnb = DS.veteranNousBonus ? DS.veteranNousBonus(p) : null;
+    if (vnb) {
+      for (var vk in vnb) {
+        if (vnb.hasOwnProperty(vk) && typeof o[vk] === 'number') { o[vk] = clamp(o[vk] + vnb[vk], 1, 99); }
       }
     }
     p._subKey = key;
@@ -3217,6 +3225,166 @@
     }
     out.rows.sort(function (a, b) { return (b.levels - a.levels) || (b.rating - a.rating); });
     return out;
+  };
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     v80 — 베테랑(30세 이상) 3대 활용 시스템 · 데이터 층
+       호진님 선택: "4. 1~3번 전부 조합해서 넣기"
+         ① 플레잉 코치(1군 등록이면 자동 발동) — 슬럼프 방어 · 유망주 EXP
+         ② 노련미 각성 — **주력·체력·피지컬은 확실히 감소**, 패스·시야·자리선정은 유지·상승
+         ③ 은퇴 전직 3종(전담 코치 · 수석 스카우터 · 아카데미 감독) + 고별전
+       호진님 추가 지시: "체력도 줄여 피지컬도" — 30세부터 스피드·파워·지구력·몸싸움이 빠지고,
+       그 대신 노련미(패스·시야 pas / 자리선정 def)가 시즌마다 조금씩 쌓인다.
+       그래서 풀타임 주전보다 후반 조커 · 플레잉 코치 · 전직 루트가 빛난다.
+     ═══════════════════════════════════════════════════════════════════════ */
+  var VET = {
+    age: 30,            /* 베테랑 기준 나이 */
+    young: 23,          /* 베테랑에게 배우는 유망주 기준(이하) */
+    formGuard1: 3,      /* 플레잉 코치 1명 — 슬럼프 방어 +3 */
+    formGuard2: 4,      /* 2명 이상 — +4 */
+    expYoung1: 0.15,    /* 함께 뛴 유망주 경기 EXP +15% */
+    expYoung2: 0.20,
+    expYoung3: 0.25,    /* 같은 포지션군 · 3명 이상이면 최대 +25% */
+    nousStep: 2,        /* 노련미 각성 1회 = 세부 스탯 +2 (최대 5회 = +10) */
+    nousMax: 5,
+    jokerMinute: 60,    /* 후반 조커 기준 */
+    jokerStam: 82       /* 노련한 경기 조율 — 투입 시 체력을 여기까지 메운다 */
+  };
+  DS.VET = VET;
+  DS.isVeteran = function (p, age) {
+    return !!(p && (p.age || 0) >= (age || VET.age));
+  };
+  DS.isYoungster = function (p, age) {
+    return !!(p && (p.age || 0) > 0 && (p.age || 0) <= (age || VET.young));
+  };
+  /* 노련미 각성 — 저장된 p.vet.aw(각성 횟수)로 세부 스탯 보너스를 돌려준다.
+     필드: 패스·시야(pas) + 자리선정(def) · GK: 위치선정(pos) + 킥·배급(kck) */
+  DS.veteranNousBonus = function (p) {
+    if (!p) { return null; }
+    var b = p.vet && p.vet.b;
+    if (b && typeof b === 'object') {
+      var out = {}, has = false, k;
+      for (k in b) {
+        if (b.hasOwnProperty(k) && b[k]) { out[k] = Math.round(b[k] * 10) / 10; has = true; }
+      }
+      if (has) { return out; }
+    }
+    var aw = (p.vet && typeof p.vet.aw === 'number') ? Math.min(VET.nousMax, p.vet.aw) : 0;
+    if (aw <= 0) { return null; }
+    var n = aw * VET.nousStep;
+    if (p.pos === 'GK') { return { pos: n, kck: Math.round(n * 0.7) }; }
+    return { pas: n, def: Math.round(n * 0.8) };
+  };
+  /* 플레잉 코치 요약 — 1군(선발+벤치) 명단을 넘기면 자동 효과를 계산한다 */
+  DS.playingCoachOf = function (list) {
+    var vets = [], groups = {}, i, p, sig = [];
+    list = list || [];
+    for (i = 0; i < list.length; i++) {
+      p = list[i];
+      if (!p || !DS.isVeteran(p)) { continue; }
+      vets.push(p);
+      if (DS.coachPosGroup) { groups[DS.coachPosGroup(p.pos)] = 1; }
+    }
+    var n = vets.length;
+    for (i = 0; i < vets.length; i++) { sig.push(vets[i].id + ':' + vets[i].age); }
+    return {
+      n: n, vets: vets, groups: groups,
+      formGuard: n === 0 ? 0 : (n >= 2 ? VET.formGuard2 : VET.formGuard1),
+      expBonus: n === 0 ? 0 : (n >= 3 ? VET.expYoung3 : (n >= 2 ? VET.expYoung2 : VET.expYoung1)),
+      morale: n === 0 ? 0 : Math.min(2, n),
+      key: sig.join('|')
+    };
+  };
+  /* 유망주 EXP 배율 — 같은 포지션군 베테랑이 있으면 최대치, 함께 뛰기만 해도 기본치 */
+  DS.veteranExpMult = function (p, coach) {
+    if (!p || !coach || !coach.n || !DS.isYoungster(p)) { return 1; }
+    var same = DS.coachPosGroup && coach.groups[DS.coachPosGroup(p.pos)];
+    var b = same ? Math.min(VET.expYoung3, coach.expBonus + 0.05) : coach.expBonus;
+    return Math.round((1 + b) * 100) / 100;
+  };
+  /* 노련미 각성 태그 — 화면 표시용 */
+  DS.veteranTag = function (p) {
+    if (!p || !DS.isVeteran(p)) { return null; }
+    var aw = (p.vet && p.vet.aw) || 0;
+    if (!aw) { return { name: '베테랑', icon: '🎖', line: '30세 이상 — 플레잉 코치 효과가 발동합니다' }; }
+    var vb = DS.veteranNousBonus(p) || {};
+    return {
+      name: '노련미 각성 ' + aw + '단계', icon: '🧠',
+      line: '패스·시야 +' + (vb.pas || vb.pos || 0) + ' · 자리선정 +' + (vb.def || vb.kck || 0) +
+        ' — 주력·체력은 나이만큼 빠졌지만 경기 지능은 살아 있습니다'
+    };
+  };
+  /* 시즌 전환 — 30세 이상 베테랑의 노화. 32세 이상 기존 하락보다 한 단계 넓고,
+     피지컬(스피드·파워·지구력·몸싸움)은 확실히 빠지고 노련미는 오른다. */
+  DS.veteranSeasonAging = function (p) {
+    if (!p || (p.age || 0) < VET.age) { return null; }
+    var age = p.age || 0;
+    var before = ratingOf(p), s0 = p.s || 1, p0 = p.p || 1;
+    var st0 = (typeof p.stamina === 'number') ? p.stamina : 6;
+    var tg0 = (typeof p.tough === 'number') ? p.tough : 5;
+    var lost = [], gained = [];
+    var beforeSub = subStats(p);          /* 노화 전 세부 스탯 — 노련미가 이 수준을 지킨다 */
+    /* ① 피지컬 — 30~31 스피드 -1 · 32~34 스피드 -1~2/파워 -1 · 35+ 스피드 -2/파워 -1~2 */
+    var ds = age >= 35 ? 2 : (age >= 32 ? (chance(0.5) ? 2 : 1) : 1);
+    p.s = clamp(s0 - ds, 2, 10);
+    var dp = age >= 35 ? (chance(0.6) ? 2 : 1) : (age >= 32 ? (chance(0.7) ? 1 : 0) : (chance(0.45) ? 1 : 0));
+    if (dp) { p.p = clamp(p0 - dp, 2, 10); }
+    if (p.s < s0) { lost.push('스피드 -' + (s0 - p.s)); }
+    if (p.p < p0) { lost.push('파워 -' + (p0 - p.p)); }
+    /* ② 체력·몸싸움 — "체력도 줄여 피지컬도" */
+    if (chance(age >= 35 ? 0.85 : 0.6)) {
+      p.stamina = clamp(st0 - 1, 1, 10);
+      if (p.stamina < st0) { lost.push('지구력 -' + (st0 - p.stamina)); }
+    }
+    if (chance(age >= 34 ? 0.5 : 0.3)) {
+      p.tough = clamp(tg0 - 1, 1, 10);
+      if (p.tough < tg0) { lost.push('몸싸움 -' + (tg0 - p.tough)); }
+    }
+    /* ③ 노련미 각성 — 30·32·34·36… 짝수 나이마다 한 단계 (최대 5단계) */
+    if (!p.vet || typeof p.vet !== 'object') { p.vet = { aw: 0, since: 0, log: [] }; }
+    if (typeof p.vet.aw !== 'number' || isNaN(p.vet.aw)) { p.vet.aw = 0; }
+    if (typeof p.vet.since !== 'number') { p.vet.since = 0; }
+    if (!Array.isArray(p.vet.log)) { p.vet.log = []; }
+    if (!p.vet.b || typeof p.vet.b !== 'object') { p.vet.b = {}; }
+    /* ③ 노련미 각성 — 피지컬이 빠진 만큼 경기 지능을 메워 **패스·시야·자리선정은 유지, 짝수 나이엔 +1** */
+    var isGKv = (p.pos === 'GK');
+    var kA = isGKv ? 'pos' : 'pas', kB = isGKv ? 'kck' : 'def';
+    /* 위에서 s·p·stamina·tough 를 바꿨다 — 요약 스탯(p.stats)까지 새로 계산한 뒤 다시 잰다
+       (p.stats 가 옛 값이면 세부 스탯이 실제보다 높게 나와 보정이 모자란다) */
+    p.stats = statSheet(p);
+    var afterSub = subStats(p);
+    var top = {};
+    top[kA] = Math.max(0, (beforeSub[kA] || 0) - (afterSub[kA] || 0));
+    top[kB] = Math.max(0, (beforeSub[kB] || 0) - (afterSub[kB] || 0));
+    if (age % 2 === 0 && p.vet.aw < VET.nousMax) {
+      p.vet.aw += 1;
+      if (!p.vet.since) { p.vet.since = age; }
+      p.vet.log.push({ age: age, aw: p.vet.aw });
+      top[kA] += VET.nousStep;
+      top[kB] += VET.nousStep;
+    }
+    var bk, any = false;
+    for (bk in top) {
+      if (!top.hasOwnProperty(bk)) { continue; }
+      var add = Math.round(top[bk] * 10) / 10;
+      if (add > 0) {
+        p.vet.b[bk] = Math.min(30, Math.round(((p.vet.b[bk] || 0) + add) * 10) / 10);
+        any = true;
+      }
+    }
+    if (any) {
+      var vb = DS.veteranNousBonus(p) || {};
+      if (vb[kA]) { gained.push((isGKv ? '위치선정' : '패스·시야') + ' +' + vb[kA]); }
+      if (vb[kB]) { gained.push((isGKv ? '킥·배급' : '자리선정') + ' +' + vb[kB]); }
+    }
+    p.stats = statSheet(p);
+    if (!lost.length && !gained.length) { return null; }
+    return {
+      id: p.id, name: p.name, age: age, ovrFrom: before, ovrTo: ratingOf(p),
+      lost: lost.join(' · '), gained: gained.join(' · '),
+      text: lost.join(' · ') + (gained.length ? ' / ' + gained.join(' · ') : ''),
+      vet: true
+    };
   };
 
   /* 32세 이상 — 시즌 전환마다 피지컬(스피드·파워)이 -1~-2 하락. 파생 스피드가 40 아래로 내려가지 않게 하한을 둔다. */

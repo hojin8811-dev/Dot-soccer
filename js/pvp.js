@@ -614,7 +614,11 @@
     { key: 'r2', tag: '1부 중위권', desc: '측면 오버래핑으로 폭을 넓히는 1부 중위권',
       code: 'DSP1-JWquVgqAEGFuaXhSp6RcjswAcgTSQKZdB2UiTcP_CXZgCJSZzVgAVP_BVWAPFDB2UiTcZkRVWANXFJzzgC9WGDXZgEbUBwWxa5asGVdwNKsJxXiTcZkWVeAN2yZ3ARbcasJXcwH6iZ2yRusbdIVggCgqh1ZBqwSSKYcwGqmR6cilYGmMWhAACcxxXg80aAQTOAKndJ3ARz8a0BURwIBE52yBCUVHSWVQEXWx3PwbkaKHVdAD6sx6k2lYLjHUdALq1JxXgHcqBKXYgNAjJ0DBusP_MVZAFkKxz_xt0ZSAius' },
     { key: 'r3', tag: '1부 강호', desc: '전방 압박 + 하이 라인. 1부 상위권 강호',
-      code: 'DSP1-KF4Y6xwAEGOQWExjuml4Wm5xt_iLDu8iEglagAfcZ3PxCUVHSpdwFpU52rBusP_BmagPhGRxXh3AqxBXegEdFJ0DFoIdADadwGZUh1uBwVasGmiQCesJ6VwbkaKHnpQCu7JwkA80aAXmpQL48xwOBtAasJpgwFGmx1uB0AVHLmpQAmUh2rCTcbJKpgwNykh6VhUcdAATSgJvcJ6k0HcqBBVWQLpCB0DA_8dACoZgAZMhwWx3AqxHmlABo8R2yQHcqBHWlACMsJwP13AqxKocwFWk53BVoIdAMXlQPOUh1uBUxP_ACyw' }
+      code: 'DSP1-KF4Y6xwAEGOQWExjuml4Wm5xt_iLDu8iEglagAfcZ3PxCUVHSpdwFpU52rBusP_BmagPhGRxXh3AqxBXegEdFJ0DFoIdADadwGZUh1uBwVasGmiQCesJ6VwbkaKHnpQCu7JwkA80aAXmpQL48xwOBtAasJpgwFGmx1uB0AVHLmpQAmUh2rCTcbJKpgwNykh6VhUcdAATSgJvcJ6k0HcqBBVWQLpCB0DA_8dACoZgAZMhwWx3AqxHmlABo8R2yQHcqBHWlACMsJwP13AqxKocwFWk53BVoIdAMXlQPOUh1uBUxP_ACyw' },
+    /* v80 — 테마 챌린지 4번째 구단 '불꽃 아카데미' (100% 창작 · 3-4-2-1 게겐프레싱 · 18명 · 전력 77)
+       호진님: "경기 더 만들어서 채워" — 3팀 + 내 전적 + 안내로 남던 오른쪽 빈칸을 2×2로 채운다. */
+    { key: 'r4', tag: '신인 돌풍', desc: '3-4-2-1 게겐프레싱 · 젊은 다리로 90분을 달리는 아카데미',
+      code: 'DSP1-J17EV6GAEGKiZzpZuF38CoJjr_12oRIFJgAKBOdt0k3GZEVmkC1hIcAVdwKsQVmkBJBQdAxk3GiQVmkB5gydz8UwagRF3kAuAuc_8dwKsR14cAXBQdqwk3GZF14cAbhQc_8PNGgFV3kDzBAcJAk3GySF4YBdBSduEVHHQCF4YBXhEepppWBpjGXYCOAydwVH2agQFZYCmhAdwVpXALAVmcAwhGdbgPNGgElWkCKgoc_8dwKsh13UDwhEdbsk3GiR13UBFBSeAoAFT_ymGQBHhQeAoVMT_zGWQDIAydbgQlFR0J7s' }
   ];
   var presetCache = null;
   P.presets = function () {

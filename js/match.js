@@ -1463,6 +1463,9 @@
   /* v78 — 폼 계측(패스·슛에 폼 계수가 실제로 걸린 횟수와 평균 배율) */
   function blankV78() { return { passN: 0, passK: 0, shotN: 0, shotK: 0 }; }
   var v78t = blankV78();
+  /* v80 — 노련한 경기 조율 계측(후반 투입 베테랑 패스 안정) */
+  function blankV80() { return { vetPass: 0, vetSub: 0 }; }
+  var v80t = blankV80();
 
   /* v50 — 공이 코드에 의해 일부러 옮겨지는 프레임 표시(킥·세트피스·골 리셋·리바운드 재배치).
      v50Watch 가 '물리만으로 튄 프레임'과 구분하는 데 쓴다. */
@@ -3200,6 +3203,7 @@
     v54t = blankV54();
     v58t = blankV58();
     v78t = blankV78();
+    v80t = blankV80();
     (function () {
       var i3, q3, ap3;
       for (i3 = 0; i3 < players.length; i3++) {
@@ -3938,6 +3942,15 @@
     var newP = mkPlayer('home', inB.player, cfg.homeKit, outP.role, outP.pos, outP.baseX / 1, outP.baseY * 1);
     /* v61 — 슈퍼 서브: 교체 투입 시각을 기억해 후반에 스피드·결정력 보너스를 받는다 */
     newP.subbedIn = minute();
+    /* v80 — 노련한 경기 조율: 30세 이상 베테랑이 후반 60분 이후 투입되면
+       부족한 체력을 메우고 경기 운영(패스·자리선정)이 안정된다. 호진님: "후반 교체 조커". */
+    if ((newP.player.age || 0) >= 30) {
+      newP.vetSub = true;
+      if (minute() >= 60) {
+        newP.stam = Math.max(newP.stam || 0, 82);
+        say('🎖 노련한 경기 조율 — ' + short(inB.player.name) + ' 투입, 후반을 운영합니다.', 'tactic');
+      }
+    }
     if (pbOf(newP).subSpd > 0) { v61t.subSup += 1; }
     newP.baseX = outP.baseX; newP.baseY = outP.baseY;
     newP.zone = zoneFor(outP.pos, outP.baseY, 'home');
@@ -6886,6 +6899,8 @@
     if (p.aptPen) { err *= p.aptPen.err; }
     /* v78 — 폼: 슬럼프면 패스가 흔들리고, 절정이면 발끝이 정확하다(±4~7%) */
     if (p.formK && p.formK !== 1) { err /= p.formK; v78t.passN += 1; v78t.passK += p.formK; }
+    /* v80 — 노련한 경기 조율: 후반 투입 베테랑은 패스가 흔들리지 않는다 */
+    if (p.vetSub && minute() >= 60) { err *= 0.93; v80t.vetPass += 1; }
     /* v54 — Lv.3 마일스톤(이미 롤 보유): 패스 집중력(실수 감소) */
     if (p.player && p.player.role3) { err *= 0.96; }
     /* v54 — 세부 스탯: 패스·시야(×0.88~1.12) — v58 골키퍼는 킥·배급(kck)을 쓴다(골킥·롱패스 정확도) */
@@ -14434,6 +14449,16 @@
   /* v79 — 관리자 모드 '경기 스킵'. 가짜 점수가 아니라 실제 판정(step)을 90분 끝까지 그대로 돌린다.
      하프타임 팀 토크·컷인 대기는 건넌다(자동 진행과 같은 방식). 끝나면 endMatch 가
      cfg.onEnd → finishMatch 를 불러 결과서·승점·폼·FA컵 진출이 정상 경기와 똑같이 처리된다. */
+  /* v80 — QA 전용: 시계를 옮긴 뒤 교체(후반 조커 검증). 화면·저장에는 영향 없음. */
+  M.qaSubAt = function (minWanted, inId, outId) {
+    if (!M.running) { return false; }
+    var target = Math.max(0, Math.min(90, minWanted || 61));
+    simTime = target / 90 * MATCH_SECONDS + 0.5;
+    M.clock = Math.round(target * 10) / 10;
+    return M.substitute(inId, outId);
+  };
+  M.minute = function () { return minute(); };
+
   M.skipToEnd = function (opts) {
     opts = opts || {};
     if (!M.running || M.phase === 'ended') { return null; }
@@ -15238,6 +15263,17 @@
       shot: { n: t.shotN, avgK: t.shotN ? Math.round(t.shotK / t.shotN * 1000) / 1000 : 1 },
       lineup: lu
     };
+  };
+
+  /* v80 계측 — 노련한 경기 조율(후반 교체 투입 베테랑)이 경기에 걸렸는지 */
+  M.v80 = function () {
+    var subs = [], i, q;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q.side !== 'home' || !q.vetSub) { continue; }
+      subs.push({ id: q.player.id, name: q.name, age: q.player.age || 0, subbedIn: q.subbedIn, stam: Math.round(q.stam || 0) });
+    }
+    return { vetSubs: subs, vetPass: v80t.vetPass };
   };
 
   /* v60 계측 — 감독 3축이 피치에 실제로 걸렸는지 (라인·압박·블록·패스 취향·롤/카드 시너지) */
