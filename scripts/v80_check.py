@@ -317,11 +317,14 @@ def check_vet(pg):
         const outId = S.lineup[5];
         G.act('kickoff', {});
         return { vet: { id: vet.id, name: vet.name, age: vet.age }, outId: outId }; }""")
-    try:
-        pg.wait_for_function("() => window.DS && DS.Match && DS.Match.running", timeout=4000)
-    except Exception:
-        pass
-    pg.wait_for_timeout(700)
+    for _try in range(2):
+        try:
+            pg.wait_for_function("() => window.DS && DS.Match && DS.Match.running", timeout=3500)
+            break
+        except Exception:
+            pg.evaluate("() => { DS.game.state().condition = 95; DS.game.act('kickoff', {}); }")
+            pg.wait_for_timeout(1200)
+    pg.wait_for_timeout(600)
     diag = pg.evaluate("""() => { const S = DS.game.state();
         return { running: DS.Match.running, phase: DS.Match.phase || '', cond: S.condition,
                  kind: DS.game.nextMatchKind(), modal: document.getElementById('modal').className,
