@@ -33,6 +33,7 @@
 | `scripts/v88_check.py` | `ver power cond aging aigrow econ youth regress` — 전 항목 PASS · 콘솔/페이지/HTTP 오류 0 · 스크린샷 `preview/v88/` |
 | v87 회귀 | 은퇴 33세요건 · 이적시장 1~4R/19~22R 개장·마감 · 경기 후 컨디션 -8~-12 · 리그 1경기 실제 진행(결과서 도착) |
 | 버전 | `?v=88&b=91` · sw 캐시 `dot-soccer-v88-20261204` · manifest v88 · index 12곳 일괄 |
+| 배포 | 커밋 `548b306` → Pages 빌드 완료 · **라이브 md5 6/6 일치** · `v88_check live` 36/36 |
 
 **이전 기준 — v87 (은퇴 33세 · 이적시장 개장 기간 · 컨디션 밸런스) — `?v=87&b=90`**
 

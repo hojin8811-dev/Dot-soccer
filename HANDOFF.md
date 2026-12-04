@@ -151,6 +151,7 @@ AI는 `squadRawAvg`(보정 없음)로 엔진에 들어가 매 경기 **+12~13**�
 - `scripts/v88_check.py` — `ver power cond aging aigrow econ youth regress` 전 항목 PASS · 콘솔/페이지/HTTP 오류 0 · 스크린샷 `preview/v88/`.
 - v87 회귀: 은퇴 33세요건 · 이적시장 1~4R/19~22R 개장·마감 · 경기 후 컨디션 -8~-12 · 리그 1경기 실제 진행(결과서 도착).
 - 버전: `?v=88&b=91` · sw 캐시 `dot-soccer-v88-20261204` · manifest v88 · index 12곳 일괄.
+- 배포: 커밋 `548b306` → GitHub Pages 빌드 완료 · 라이브 md5 **6/6 일치**(js/game.js · js/data.js · js/match.js · css/style.css · index.html · sw.js) · 라이브 상수 `AI_EFF_BONUS 8 · 게이트 40 · 드링크 1,200 · 1부 상금 22,000 · 유소년 900` 확인 · `v88_check live` 36/36.
 
 ---
 
