@@ -1,13 +1,15 @@
-/*! 꼬마일레븐 FC v91 — 창단식 위자드(이름·유니폼·엠블럼) + 골 도파민 연출(아케이드 GOAL!!·폭죽·2단 쉐이크·임팩트) · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v91-20261205';
+/*! 꼬마일레븐 FC v92 — 오프닝 4컷(코믹 · 진짜 전술로 승부 · 목표는 우승) · 창단식 위자드 · 골 도파민 연출 · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v92-20261205';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=91&b=94', './js/data.js?v=91&b=94', './js/pvp.js?v=91&b=94', './js/match.js?v=91&b=94', './js/bgm.js?v=91&b=94', './js/game.js?v=91&b=94',
+        './css/style.css?v=92&b=95', './js/data.js?v=92&b=95', './js/pvp.js?v=92&b=95', './js/match.js?v=92&b=95', './js/bgm.js?v=92&b=95', './js/game.js?v=92&b=95',
         './assets/hero-banner.jpg', './assets/secretaries/sec_haneul.webp', './assets/secretaries/sec_haneul_full.webp',
-        './assets/lobby/title-splash.webp?v=91&b=94',
+        './assets/lobby/title-splash.webp?v=92&b=95',
+        './assets/opening/op-1.webp?v=92&b=95', './assets/opening/op-2.webp?v=92&b=95',
+        './assets/opening/op-3.webp?v=92&b=95', './assets/opening/op-4.webp?v=92&b=95',
         './assets/lobby/stadium-night.webp', './assets/lobby/locker-tactics.webp',
         './assets/lobby/youth-night.webp', './assets/lobby/trophy-room.webp',
         './assets/lobby/transfer-stage.webp',

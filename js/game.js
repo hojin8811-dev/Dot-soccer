@@ -1363,6 +1363,7 @@
       '<div class="gd-lead">처음 오셨나요? <b>4단계면 끝</b> — 순서대로 하면 첫 시즌이 편해집니다.</div>' +
       '<div class="gd-steps">' + rows + '</div>' +
       '<div class="gd-foot2"><button class="btn sm gd-book" data-act="guidebook">? 초보 감독 도감 열기</button>' +
+      '<button class="btn sm gd-book" data-act="opening">▶ 오프닝 다시 보기</button>' +
       '<span>' + (pg.done >= pg.total ? '모두 끝냈습니다. 이제 원하는 대로 즐기세요' : '막히면 이 가이드 — 전술·체력·육성 공략이 한곳에') + '</span></div>',
       'gd-sheet');
   }
@@ -11973,6 +11974,8 @@
     }
     /* v47 — 초보 감독 도감(3탭) · 경기 중 전술 팁 토글 · 1줄 힌트 닫기 */
     if (act === 'guidesheet') { guideSheet(); return; }
+    /* v92 — 오프닝 다시 보기(초보자 가이드 시트). 시트를 닫고 4컷을 다시 띄운다 */
+    if (act === 'opening') { closeModal(); opOpen(false); return; }
     if (act === 'guidebook') { guideBookModal(); return; }
     if (act === 'gbtab') { guideBookModal(t.getAttribute('data-t') || 'tac'); return; }
     if (act === 'tiptoggle') {
@@ -14277,6 +14280,8 @@
         if (e2) { e2.classList.add('ts-gone'); }
       }, 560);
     }
+    /* v92 — 첫 실행이면 타이틀이 걷힌 뒤 오프닝 4컷을 이어서 보여 준다 */
+    if (!instant) { global.setTimeout(function () { opMaybeAuto(); }, 620); }
     return true;
   }
 
@@ -14341,12 +14346,179 @@
     }
   }
 
+  /* ═══════════════════════════════════════════════════════════════════════════
+     v92 — 오프닝 4컷 (코믹 · 진짜 전술로 승부 · 목표는 우승)
+       첫 실행에서 타이틀의 '게임 시작'을 누르면 로비로 바로 가지 않고 4장을 이어서 본다.
+       · 그림 4장(assets/opening/op-1~4.webp · 16:9)을 화면에 꽉 채우고(cover)
+         아래 그라데이션 위에 CHAPTER 띠 + 제목 + 두 줄 카피 + 4점 + [건너뛰기][이전][다음].
+         마지막 장 버튼은 [시작하기] — 누르면 로비.
+       · 좌우 스와이프 · ←/→ · Esc. 한 번 보면 localStorage(dot-soccer-opening-v1)로 기억하고,
+         다시 보기는 [? 가이드] 시트의 [▶ 오프닝 다시 보기].
+       · 실명 · 실제 협회 이름은 쓰지 않는다(스토어 정책) — 전부 가상의 '협회 · 전임 감독 · 낙하산'.
+       자동화: ?noopening=1 · window.__DS_OPENING_SHOW() · __DS_OPENING_HIDE() · __DS_OPENING_STATE
+     ═══════════════════════════════════════════════════════════════════════════ */
+  var OP_KEY = 'dot-soccer-opening-v1';
+  var OP_CUTS = [
+    { src: 'assets/opening/op-1.webp', kick: 'CHAPTER 01 · 취임',
+      t: '자신만만한 취임 기자회견',
+      p: '“전술은 제가 알아서 합니다.” 마이크 앞에서 어깨를 으쓱. 회견은 유쾌했고, 전술판은 아직 창고에 있다.' },
+    { src: 'assets/opening/op-2.webp', kick: 'CHAPTER 02 · 파국',
+      t: '무전술, 회견만 승리',
+      p: '전술판은 거꾸로 걸렸고 선수들은 고개만 긁적인다. “과정은 좋았습니다.” 오늘도 기자회견이 이겼다.' },
+    { src: 'assets/opening/op-3.webp', kick: 'CHAPTER 03 · 전환',
+      t: '이제, 당신이 감독입니다',
+      p: '낙하산 인맥은 끝. 이제 진짜 전술로 승부한다. 초록 유니폼 11명이 당신의 첫 지시를 기다린다.' },
+    { src: 'assets/opening/op-4.webp', kick: 'CHAPTER 04 · 우승',
+      t: '목표는 오직 우승',
+      p: '조명이 꺼지고 관중이 일어선다. 금빛 트로피 앞에서 모든 험담은 웃음이 된다. 목표는 하나 — 우승.' }
+  ];
+  var OP = { i: 0, open: false, auto: false };
+  var opHooked = false, opPreloaded = false;
+
+  function opSeen() {
+    try { return global.localStorage.getItem(OP_KEY) === '1'; } catch (e) { return false; }
+  }
+  function opMarkSeen() {
+    try { global.localStorage.setItem(OP_KEY, '1'); } catch (e) { /* 무시 */ }
+  }
+  function opEls() {
+    return {
+      root: document.getElementById('opening'),
+      art: document.getElementById('op-art'),
+      head: document.querySelector('#opening .op-head'),
+      step: document.getElementById('op-step'),
+      cap: document.querySelector('#opening .op-cap'),
+      kick: document.getElementById('op-kick'),
+      title: document.getElementById('op-title'),
+      text: document.getElementById('op-text'),
+      dots: document.getElementById('op-dots'),
+      prev: document.getElementById('op-prev'),
+      next: document.getElementById('op-next'),
+      skip: document.getElementById('op-skip')
+    };
+  }
+  function opPreload() {
+    if (opPreloaded) { return; }
+    opPreloaded = true;
+    var i, im;
+    for (i = 1; i < OP_CUTS.length; i++) {
+      im = new global.Image();
+      im.src = OP_CUTS[i].src + '?v=91&b=94';
+    }
+  }
+  function opRender() {
+    var e = opEls(), c = OP_CUTS[OP.i], i, dots = '';
+    if (!e.root || !c) { return; }
+    if (e.art) {
+      var want = c.src + '?v=91&b=94';
+      if (e.art.getAttribute('src') !== want) { e.art.setAttribute('src', want); }
+      e.art.classList.remove('op-in');
+      void e.art.offsetWidth;
+      e.art.classList.add('op-in');
+    }
+    if (e.kick) { e.kick.textContent = c.kick; }
+    if (e.title) { e.title.textContent = c.t; }
+    if (e.text) { e.text.textContent = c.p; }
+    if (e.step) { e.step.textContent = (OP.i + 1) + ' / ' + OP_CUTS.length; }
+    for (i = 0; i < OP_CUTS.length; i++) {
+      dots += '<i class="' + (i === OP.i ? 'on' : '') + '"></i>';
+    }
+    if (e.dots) { e.dots.innerHTML = dots; }
+    if (e.cap) {
+      e.cap.classList.remove('op-in');
+      void e.cap.offsetWidth;
+      e.cap.classList.add('op-in');
+    }
+    if (e.prev) { e.prev.disabled = OP.i === 0; }
+    if (e.next) { e.next.textContent = OP.i === OP_CUTS.length - 1 ? '시작하기' : '다음'; }
+    global.__DS_OPENING_STATE = OP.open ? ('shown:' + (OP.i + 1)) : 'hidden';
+  }
+  function opOpen(auto) {
+    var e = opEls();
+    if (!e.root) { return false; }
+    OP.i = 0; OP.open = true; OP.auto = !!auto;
+    e.root.classList.add('on');
+    e.root.removeAttribute('aria-hidden');
+    opRender();
+    opPreload();
+    /* 오프닝은 타이틀에서 이미 연 로비 BGM 위에 그대로 얹힌다 */
+    try { if (DS.Bgm && DS.Bgm.play) { DS.Bgm.play('lobby'); } } catch (err) { /* 무시 */ }
+    return true;
+  }
+  function opGo(d) {
+    var next = clamp(OP.i + d, 0, OP_CUTS.length - 1);
+    if (next === OP.i) { if (d > 0) { opClose(false); } return; }
+    OP.i = next;
+    opRender();
+  }
+  function opClose(skipped) {
+    var e = opEls();
+    if (!e.root || !OP.open) { return false; }
+    OP.open = false;
+    e.root.classList.remove('on');
+    e.root.setAttribute('aria-hidden', 'true');
+    opMarkSeen();
+    global.__DS_OPENING_STATE = 'hidden';
+    if (skipped) { toast('오프닝은 [? 가이드]에서 다시 볼 수 있습니다'); }
+    return true;
+  }
+  /* 타이틀을 눌러 들어왔을 때, 처음 한 번만 오프닝을 띄운다(자동화·검수는 ?noopening=1) */
+  function opMaybeAuto() {
+    var skip = false;
+    try {
+      skip = /(?:^|[?&])noopening=1(?:&|$)/.test((global.location && global.location.search) || '') ||
+             global.__DS_NO_OPENING === true;
+    } catch (e) { /* 무시 */ }
+    if (skip || opSeen()) { return false; }
+    return opOpen(true);
+  }
+  function opInit() {
+    var e = opEls();
+    if (!e.root) { return; }
+    global.__DS_OPENING_SHOW = function () { return opOpen(false); };
+    global.__DS_OPENING_HIDE = function () { return opClose(false); };
+    global.__DS_OPENING_STATE = OP.open ? ('shown:' + (OP.i + 1)) : 'hidden';
+    if (DS.game) {
+      DS.game.v92Opening = {
+        show: opOpen, hide: opClose, go: opGo,
+        cuts: OP_CUTS, auto: opMaybeAuto, seen: opSeen,
+        state: function () { return { open: OP.open, i: OP.i, seen: opSeen() }; }
+      };
+    }
+    if (opHooked) { return; }
+    opHooked = true;
+    if (e.skip) { e.skip.addEventListener('click', function () { opClose(true); }); }
+    if (e.prev) { e.prev.addEventListener('click', function () { opGo(-1); }); }
+    if (e.next) { e.next.addEventListener('click', function () { opGo(1); }); }
+    /* 그림 위를 좌우로 쓸어 넘기기 — 버튼 술어와 입지 않게 스테이지에서만 */
+    var stg = e.root.querySelector('.op-stage');
+    if (stg) {
+      var x0 = null;
+      stg.addEventListener('pointerdown', function (ev) { x0 = ev.clientX; });
+      stg.addEventListener('pointerup', function (ev) {
+        if (x0 === null) { return; }
+        var dx = ev.clientX - x0; x0 = null;
+        if (Math.abs(dx) > 42) { opGo(dx < 0 ? 1 : -1); }
+      });
+      stg.addEventListener('pointercancel', function () { x0 = null; });
+    }
+    document.addEventListener('keydown', function (ev) {
+      if (!OP.open) { return; }
+      if (ev.key === 'ArrowRight') { opGo(1); }
+      else if (ev.key === 'ArrowLeft') { opGo(-1); }
+      else if (ev.key === 'Escape') { opClose(true); }
+    });
+  }
+
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', boot);
     document.addEventListener('DOMContentLoaded', titleInit);
+    document.addEventListener('DOMContentLoaded', opInit);
   } else {
     boot();
     titleInit();
+    opInit();
   }
 
 })(window);
