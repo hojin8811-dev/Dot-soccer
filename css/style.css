@@ -1830,6 +1830,13 @@ body.rot { overflow: hidden; }
 .mkt-timer .mt-l { font-size: 8px; font-weight: 900; color: #c8f169; letter-spacing: -.2px; }
 .mkt-timer b { font-size: 9.5px; font-weight: 900; color: #f2fbff; }
 .mkt-timer em { margin-left: auto; font-style: normal; font-size: 7.5px; font-weight: 800; color: rgba(233, 244, 221, .62); }
+/* v87 — 이적시장 마감 상태 (1~4R · 19~22R 밖) */
+.mkt-timer.closed { background: rgba(226, 98, 72, .14); border-color: rgba(240, 132, 104, .38); }
+.mkt-timer.closed .mt-l { color: #ffb7a2; }
+.mkt-state { display: inline-flex; align-items: center; height: 14px; padding: 0 6px; margin-left: 5px; border-radius: 7px;
+  font-size: 7.5px; font-weight: 900; letter-spacing: -.2px; }
+.mkt-state.on { background: rgba(200, 241, 105, .18); color: #c8f169; border: 1px solid rgba(200, 241, 105, .40); }
+.mkt-state.off { background: rgba(226, 98, 72, .20); color: #ffb7a2; border: 1px solid rgba(240, 132, 104, .42); }
 @media (max-width: 430px) {
   .mkt-timer { gap: 4px; padding: 3px 6px; }
   .mkt-timer b { font-size: 9px; }

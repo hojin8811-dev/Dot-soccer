@@ -3367,7 +3367,7 @@
       '<i class="lb-art" style="background-image:url(assets/lobby/transfer-stage.webp)"></i>' +
       '<span class="lb-shade"></span>' +
       '<b class="lb-ttl">이적시장 · 스카우트</b>' +
-      '<span class="lb-sub">영입 · 방출 · 스카우트</span>' +
+      '<span class="lb-sub">' + mktShortLabel() + '</span>' +
       '<em class="lb-go">›</em></button>';
 
     var lastHTML = '';
@@ -3802,9 +3802,9 @@
   }
 
   /* ═════════════════  v25 — 팀 컨디션 · 무료 휴식  ═════════════════
-     경기마다 컨디션이 6~10씩 빠지는데 회복 수단이 유료 드링크뿐이라 3~4경기 만에
-     진행이 막혔다. 라운드당 1회 무료 팀 휴식(+7)을 열고, 메디컬룸 회복량을 올렸으며,
-     컨디션 25 미만으로 킥오프가 막힐 때는 조용한 토스트 대신 회복 선택 모달을 연다. */
+     경기마다 컨디션이 12~16씩 빠지는데(v87) 회복 수단이 유료 드링크뿐이라 3~4경기 만에
+     진행이 막혔다. 라운드당 1회 무료 팀 휴식(+7)을 열고, 컨디션 25 미만으로 킥오프가 막힐 때는
+     조용한 토스트 대신 회복 선택 모달을 연다. */
   var COND_GATE = 25;
   /* v25c (B2) — 라운드당 무료 휴식 회복량을 +16 → +7로 낮춘다.
      경기 1회 소모가 -6~10이라 +16이면 매 라운드 눌러 항상 90~100이었고, 600금화 드링크와
@@ -3842,7 +3842,7 @@
     return '<div class="condbox">' +
       '<div class="cond-row"><span>현재 컨디션</span><b class="' + (S.condition < COND_WARN ? 'coral' : 'lime') + '">' + S.condition + '</b></div>' +
       '<div class="cond-bar"><i class="' + (S.condition < COND_WARN ? 'low' : '') + '" style="width:' + clamp(S.condition, 0, 100) + '%"></i></div>' +
-      '<div class="tiny muted" style="margin:6px 0 8px">경기 1회당 -6~10 · 구단 컨디션 관리 회복 +' + facValue('medical') +
+      '<div class="tiny muted" style="margin:6px 0 8px">경기 1회당 -12~16 · 메디컬룸 회복 +' + facValue('medical') + ' (경기당 순 -8~-12)' +
       ' · 이번 라운드 무료 휴식 ' + (restAvailable() ? '가능' : '사용함') + '</div>' +
       '<button class="btn primary wide" data-act="condrest" ' + (restAvailable() ? '' : 'disabled') + '>팀 휴식 · 무료 (컨디션 +' + restGainNow() + ')</button>' +
       '<button class="btn dark wide" style="margin-top:5px" data-act="conddrink" ' + (S.money < 600 ? 'disabled' : '') + '>컨디션 드링크 · 600 (+20)</button>' +
@@ -4501,6 +4501,50 @@
   var MKT_SIZE = 8;
   var MKT_REROLL = 400;
 
+  /* v87 — 이적시장 개장 기간(실제 축구 방식). 호진님: "이적시장도 매경기후 열리는게 아니라 진짜처럼?"
+     → "응 1ㅡ4라운드 동안 한번열리게".
+       · 여름(개막) 1~4R · 겨울(중반) 19~22R 만 개장, 그 밖(5~18R · 23~38R)은 마감.
+       · 매물은 '창' 단위(시즌_여름 / 시즌_겨울)로 한 번만 올라와 그 4라운드 동안 유지된다.
+       · 라운드 번호는 화면에 보이는 '지금 치르는 라운드'(S.round + 1) 기준 — 개막 R1부터 창이 열려 있다. */
+  var MKT_WINDOWS = [
+    { key: 'summer', name: '여름 이적시장', short: '여름', from: 1, to: 4 },
+    { key: 'winter', name: '겨울 이적시장', short: '겨울', from: 19, to: 22 }
+  ];
+  function mktCurRound() {
+    var total = (S.fixtures && S.fixtures.length) ? S.fixtures.length : 38;
+    if (S.seasonOver) { return total + 1; }
+    return Math.min(total, (S.round || 0) + 1);
+  }
+  function mktWindowAt(r) {
+    var i;
+    for (i = 0; i < MKT_WINDOWS.length; i++) {
+      if (r >= MKT_WINDOWS[i].from && r <= MKT_WINDOWS[i].to) { return MKT_WINDOWS[i]; }
+    }
+    return null;
+  }
+  function mktWindow() { return mktWindowAt(mktCurRound()); }
+  function mktOpen() { return !!mktWindow(); }
+  function mktWindowKey() { var w = mktWindow(); return w ? ((S.season || 1) + '_' + w.key) : ''; }
+  function mktNextInfo() {
+    var cur = mktCurRound(), i, w;
+    for (i = 0; i < MKT_WINDOWS.length; i++) {
+      w = MKT_WINDOWS[i];
+      if (cur < w.from) { return { w: w, round: w.from, d: w.from - cur, nextSeason: false }; }
+    }
+    return { w: MKT_WINDOWS[0], round: MKT_WINDOWS[0].from, d: 0, nextSeason: true };
+  }
+  function mktNextLabel() {
+    var n = mktNextInfo();
+    if (n.nextSeason || S.seasonOver) { return '다음 시즌 ' + n.w.name + ' ' + n.w.from + 'R 개장'; }
+    return n.w.name + ' ' + n.round + 'R 개장 · D-' + Math.max(0, n.d) + '라운드';
+  }
+  function mktShortLabel() {
+    var w = mktWindow(), n;
+    if (w) { return '🟢 ' + w.short + ' 이적시장 ' + w.from + '~' + w.to + 'R 개장'; }
+    n = mktNextInfo();
+    return '🔒 마감 · ' + (n.nextSeason ? '다음 시즌 여름 1R' : n.w.short + ' 이적시장 ' + n.round + 'R') + ' 개장';
+  }
+
   /* v42 — 구단 명성 [전국구] 이상이면 이적시장에 '특급 매물' 1명이 붙는다.
      잠재 82+ · 상위 패시브 1개 장착 · 이적료 15% 할인. 명성 티어가 오를수록 할인이 커진다. */
   function applySpecialListing(t) {
@@ -4528,14 +4572,26 @@
     if (!S.transfer) { S.transfer = { season: -1, round: -1, listings: [], myListings: [], sold: 0, bought: 0 }; }
     if (!S.transfer.myListings) { S.transfer.myListings = []; }
     var t = S.transfer;
-    if (t.season !== S.season || t.round !== S.round || !t.listings.length) {
-      t.listings = DS.makeMarketListings(MKT_SIZE, (S.season || 1) * 1000 + (S.round || 0) + 7, { round: S.round });
+    /* v87 — 매물은 라운드가 아니라 '창'(시즌_여름 / 시즌_겨울)마다 한 번만 생성한다.
+       마감 기간(key='')에는 새로 만들지 않고, 남아 있는 창의 매물을 그대로 둔다(잠금 표시). */
+    var key = mktWindowKey();
+    if (key && t.window !== key) {
+      var win = mktWindow() || MKT_WINDOWS[0];
+      t.listings = DS.makeMarketListings(MKT_SIZE, (S.season || 1) * 1000 + win.from * 13 + 7, { round: win.from });
+      t.window = key;
       t.season = S.season;
       t.round = S.round;
       applySpecialListing(t);
-      marketSellTick();
     }
     return t;
+  }
+
+  /* v87 — 리그 라운드가 끝날 때마다: 창이 열려 있을 때만 내 매물 매각 판정(55%).
+     마감 기간에는 다른 구단이 데려가지 않는다. */
+  function marketRoundTick() {
+    if (!mktOpen()) { return; }
+    ensureMarket();
+    marketSellTick();
   }
 
   /* 내가 내놓은 선수 — 라운드가 바뀔 때 다른 구단이 데려갈 수 있다
@@ -4583,6 +4639,7 @@
   function listingPlayer(L) { return L && L.player ? L.player : byId(L && L.id); }
 
   function doSignListing(id) {
+    if (!mktOpen()) { toast('이적시장이 마감됐습니다 · ' + mktNextLabel()); return; }
     var t = ensureMarket(), i, L = null;
     for (i = 0; i < t.listings.length; i++) { if (t.listings[i].id === id) { L = t.listings[i]; } }
     if (!L) { toast('이미 마감된 매물입니다.'); return; }
@@ -4607,6 +4664,7 @@
   }
 
   function doNegotiate(id) {
+    if (!mktOpen()) { toast('이적시장이 마감됐습니다 · ' + mktNextLabel()); return; }
     var t = ensureMarket(), i, L = null;
     for (i = 0; i < t.listings.length; i++) { if (t.listings[i].id === id) { L = t.listings[i]; } }
     if (!L) { return; }
@@ -4631,6 +4689,7 @@
   function doListPlayer(id) {
     var p = byId(id);
     if (!p) { return; }
+    if (!mktOpen()) { toast('이적시장이 마감됐습니다 · ' + mktNextLabel()); return; }
     if (youthSellBlocked(p)) { toast('유망주 출신은 승격 시즌에 이적시장에 내놓을 수 없습니다 · 다음 시즌부터 가능'); return; }
     if (S.squad.length <= 12) { toast('선수단이 너무 적습니다 (최소 12명 유지).'); return; }
     var t = ensureMarket(), i;
@@ -4688,25 +4747,28 @@
     return c;
   }
 
-  /* v27 — 매물 갱신 주기를 화면에 명시한다. 매물은 라운드(경기) 종료 때 자동으로 새로 올라오고,
-     골드로 지금 바로 교체할 수도 있다. */
-  function mktNextLabel() {
-    if (S.seasonOver) { return '시즌 종료'; }
-    return 'R' + (S.round + 1) + ' 경기 종료 후';
-  }
+  /* v27 — 매물 갱신 주기를 화면에 명시한다. v87 — 라운드가 아니라 개장 창(1~4R · 19~22R) 단위. */
   function mktTimerHTML(t) {
-    var left = Math.max(0, t.listings ? t.listings.length : 0);
-    return '<div class="mkt-timer">' +
-      '<span class="mt-l">⏱ 다음 갱신</span>' +
+    var w = mktWindow(), left = Math.max(0, t.listings ? t.listings.length : 0);
+    if (w) {
+      var until = Math.max(1, w.to - mktCurRound() + 1);
+      return '<div class="mkt-timer open">' +
+        '<span class="mt-l">⏱ 이적시장 개장</span>' +
+        '<b>' + w.name + ' ' + w.from + '~' + w.to + 'R</b>' +
+        '<em>이번 창 매물 ' + left + '/' + MKT_SIZE + '명 · 마감까지 ' + until + '라운드</em>' +
+        '</div>';
+    }
+    return '<div class="mkt-timer closed">' +
+      '<span class="mt-l">🔒 이적시장 마감</span>' +
       '<b>' + mktNextLabel() + '</b>' +
-      '<em>이번 라운드 매물 ' + left + '/' + MKT_SIZE + '명</em>' +
+      '<em>영입 · 내놓기 잠금 · 스쿼드 관리·유소년 훈련은 그대로</em>' +
       '</div>';
   }
 
   function renderShop() {
     var box = document.getElementById('screen-shop');
     if (!box) { return; }
-    var t = ensureMarket(), i, L, p, cards = '';
+    var t = ensureMarket(), i, L, p, cards = '', open = mktOpen();
     for (i = 0; i < t.listings.length; i++) {
       L = t.listings[i]; p = listingPlayer(L);
       if (!p) { continue; }
@@ -4725,11 +4787,15 @@
         subStatLine(p) +
         '<div class="fee"><b>' + fmt(marketFee(L.fee)) + '</b><span>주급 ' + fmt(L.wage) + (scoutDiscount() ? ' · 스카우터 -' + Math.round(scoutDiscount() * 100) + '%' : '') + '</span></div>' +
         '<div class="row mkt-btns">' +
-        '<button class="btn primary sm" data-act="sign" data-id="' + L.id + '" ' + (S.money < marketFee(L.fee) ? 'disabled' : '') + '>영입</button>' +
-        '<button class="btn ghost sm" data-act="nego" data-id="' + L.id + '" ' + (L.negotiated || (L.negoTries || 0) >= 3 ? 'disabled' : '') + '>' + (L.negotiated ? '협상 완료' : ((L.negoTries || 0) >= 3 ? '협상 소진' : '협상 ' + (3 - (L.negoTries || 0)) + '회')) + '</button>' +
+        '<button class="btn primary sm" data-act="sign" data-id="' + L.id + '" ' + ((!open || S.money < marketFee(L.fee)) ? 'disabled' : '') + '>영입</button>' +
+        '<button class="btn ghost sm" data-act="nego" data-id="' + L.id + '" ' + ((!open || L.negotiated || (L.negoTries || 0) >= 3) ? 'disabled' : '') + '>' + (L.negotiated ? '협상 완료' : ((L.negoTries || 0) >= 3 ? '협상 소진' : '협상 ' + (3 - (L.negoTries || 0)) + '회')) + '</button>' +
         '</div></div></div>';
     }
-    if (!cards) { cards = '<div class="mkt-empty">이번 라운드 매물이 모두 마감됐습니다. 다음 라운드에 새 매물이 올라옵니다.</div>'; }
+    if (!cards) {
+      cards = '<div class="mkt-empty">' + (open
+        ? '이번 창 매물이 모두 마감됐습니다. 이번 이적시장 창(마감까지 ' + Math.max(1, mktWindow().to - mktCurRound() + 1) + '라운드) 안에는 새 매물이 올라오지 않습니다.'
+        : '이적시장이 마감됐습니다. ' + mktNextLabel() + ' 때 새 매물이 올라옵니다.') + '</div>';
+    }
 
     var mine = '', j, myList = t.myListings;
     for (j = 0; j < myList.length; j++) {
@@ -4738,7 +4804,7 @@
         '<span class="tiny muted">' + ml.pos + ' · ' + fmt(ml.fee) + '</span>' +
         '<button class="btn ghost sm" data-act="unlist" data-id="' + ml.id + '">철회</button></div>';
     }
-    if (!mine) { mine = '<div class="tiny muted">내놓은 선수가 없습니다. 아래에서 선수를 골라 내놓으면 라운드가 끝날 때마다 55% 확률로 다른 구단이 데려갑니다.</div>'; }
+    if (!mine) { mine = '<div class="tiny muted">내놓은 선수가 없습니다. 개장 기간에 선수를 골라 내놓으면 라운드가 끝날 때마다 55% 확률로 다른 구단이 데려갑니다.</div>'; }
 
     var sq = S.squad.slice().sort(function (a, b) { return DS.marketValue(b) - DS.marketValue(a); });
     var sellRows = '', roles = squadRoleCounts();
@@ -4752,27 +4818,32 @@
         '<span class="val">' + fmt(DS.marketValue(sp)) + '</span>' +
         (listed ? '<span class="tag">매물</span>' :
           (youthSellBlocked(sp) ? '<span class="tag lock" title="유망주 출신은 승격 시즌에 이적할 수 없습니다">이번 시즌 이적 불가</span>' :
-            '<button class="btn ghost sm" data-act="list" data-id="' + sp.id + '">내놓기</button>' +
+            '<button class="btn ghost sm" data-act="list" data-id="' + sp.id + '" ' + (open ? '' : 'disabled title="이적시장 마감 — ' + mktNextLabel() + '"') + '>내놓기</button>' +
             '<button class="btn sm" data-act="sellnow" data-id="' + sp.id + '">즉시 ' + fmt(Math.round(DS.marketValue(sp) * 0.92 / 50) * 50) + '</button>')) +
         '</div>';
     }
 
     box.innerHTML =
       '<div class="card dark mkt-head">' +
-      '<div class="card-head"><span class="dot"></span><b style="color:#eaf6dd">이적시장</b><span class="meta">TRANSFER · ' + roundLabel() + '</span></div>' +
+      '<div class="card-head"><span class="dot"></span><b style="color:#eaf6dd">이적시장</b>' +
+      '<span class="mkt-state ' + (open ? 'on' : 'off') + '">' + (open ? '개장' : '마감') + '</span>' +
+      '<span class="meta">TRANSFER · ' + roundLabel() + '</span></div>' +
       '<div class="kpis" style="margin-bottom:6px">' +
       '<div class="kpi"><b class="lime">' + fmt(S.money) + '</b><span>자금</span></div>' +
       '<div class="kpi"><b>' + t.listings.length + '</b><span>매물</span></div>' +
       '<div class="kpi"><b>' + t.myListings.length + '</b><span>내 매물</span></div>' +
       '</div>' +
       mktTimerHTML(t) +
-      '<div class="tiny" style="color:rgba(233,244,221,.62)">매물은 <b>라운드(경기)가 끝날 때마다</b> ' + MKT_SIZE + '명 전부 새로 올라옵니다. 협상으로 이적료를 깎거나, 내 선수를 내놓아 자금을 만들 수 있습니다.</div>' +
-      '<div class="row between" style="margin-top:6px"><span class="tiny" style="color:rgba(233,244,221,.55)">선수단 ' + S.squad.length + '/' + MAX_SQUAD + '</span>' +
-      '<button class="btn ghost sm" data-act="mktrefresh" ' + (S.money < scoutCost(MKT_REROLL) ? 'disabled' : '') + '>지금 갱신 · ' + fmt(scoutCost(MKT_REROLL)) + '</button></div>' +
+      '<div class="tiny" style="color:rgba(233,244,221,.62)">' + (open
+        ? '매물은 <b>이적시장이 열릴 때 ' + MKT_SIZE + '명이 한 번</b> 올라와 <b>' + mktWindow().from + '~' + mktWindow().to + 'R</b> 동안 유지됩니다. 협상으로 이적료를 깎거나, 내 선수를 내놓아 자금을 만들 수 있습니다.'
+        : '이적시장이 <b>마감</b>되어 영입·내놓기가 잠깁니다. 선수 즉시 방출과 스쿼드 관리·유소년 훈련은 그대로 할 수 있습니다.') +
       '</div>' +
-      '<div class="card mkt-card"><div class="card-head"><b>영입 가능 매물</b><span class="meta">이번 라운드 ' + t.listings.length + '/' + MKT_SIZE + '명</span></div>' +
+      '<div class="row between" style="margin-top:6px"><span class="tiny" style="color:rgba(233,244,221,.55)">선수단 ' + S.squad.length + '/' + MAX_SQUAD + '</span>' +
+      '<button class="btn ghost sm" data-act="mktrefresh" ' + ((!open || S.money < scoutCost(MKT_REROLL)) ? 'disabled' : '') + '>지금 갱신 · ' + fmt(scoutCost(MKT_REROLL)) + '</button></div>' +
+      '</div>' +
+      '<div class="card mkt-card"><div class="card-head"><b>' + (open ? '영입 가능 매물' : '매물 · 영입 마감') + '</b><span class="meta">' + (open ? '이번 창 ' + t.listings.length + '/' + MKT_SIZE + '명' : '마감 — 영입 잠금') + '</span></div>' +
       '<div class="mkt-grid">' + cards + '</div></div>' +
-      '<div class="card mkt-mine"><div class="card-head"><b>내 매물</b><span class="meta">라운드 종료마다 55% 확률 매각</span></div>' + mine + '</div>' +
+      '<div class="card mkt-mine"><div class="card-head"><b>내 매물</b><span class="meta">' + (open ? '개장 중 라운드 종료마다 55% 확률 매각' : '마감 — 다음 개장까지 매각 없음') + '</span></div>' + mine + '</div>' +
       '<div class="card mkt-sell"><div class="card-head"><b>선수 방출 · 내놓기</b><span class="meta">이적료 = OVR·나이·등급</span></div>' +
       '<div class="sl-legend"><span class="sl-role st">선발</span><span class="sl-count">' + roles.st + '명</span>' +
       '<span class="sl-role bn">벤치</span><span class="sl-count">' + roles.bn + '명</span>' +
@@ -7026,7 +7097,10 @@
       S.form.push(win ? 'W' : (draw ? 'D' : 'L'));
       if (S.form.length > 5) { S.form.shift(); }
     }
-    S.condition = clamp(S.condition - U.irange(6, 10) + facValue('medical'), 12, 100);
+    /* v87 — 컨디션 밸런스: 경기 소모 -12~16 · 메디컬룸(Lv.2) 회복 +4 → 경기당 순감소 -8~-12.
+       (종전 -6~10 소모 + 회복 14 = 매 경기 +4~+8 상승해 컨디션 관리가 사라져 있었다.
+        호진님: "컨디션이 생각보다 안떨어져") */
+    S.condition = clamp(S.condition - U.irange(12, 16) + facValue('medical'), 12, 100);
     S.money += reward;
     /* v64 — 공식전 리그 라운드마다 1군 주급을 실제로 정산한다.
        경기 수입을 먼저 넣고, 그 돈에서 1군(선발 11 + 벤치 7) 주급을 뺀다.
@@ -7052,6 +7126,8 @@
     if (kind === 'league') {
       playMatchRows(gf, ga, oppId);
       S.round++;
+      /* v87 — 이적시장: 창이 열려 있으면 내 매물 매각 판정(마감 기간엔 없다) */
+      marketRoundTick();
       /* v60 — 특수 룰 시즌: 이 리그 경기가 테마 룰을 지켰는지 센다 */
       var lgRuleOk = lgRuleMatch();
       if (lgRuleOk === false) { toast('테마 룰 위반 — ' + (lgRuleCurrent() ? lgRuleCurrent().def.name : '') + ' (xG -8% · 패스 오차 +5%)'); }
@@ -7529,6 +7605,9 @@
     S.fixtures = makeFixtures(S.division, true);
     S.otherTable = makeTable(3 - S.division, false, seedsOther);
     S.otherFixtures = makeFixtures(3 - S.division, false);
+    /* v87 — 새 시즌 개막과 동시에 여름 이적시장(1~4R)이 열린다: 지난 시즌 창을 비우고 새 창 매물을 만든다 */
+    if (S.transfer) { S.transfer.window = ''; }
+    ensureMarket();
     S.challengeLeft = 1;
     S.smatchTickets = 3;
     S.smatchStreak = 0;
@@ -9189,7 +9268,7 @@
      시설 건설·증축(Lv.1~10)·명성 해금 UI 와 지출 흐름을 모두 걷어냈다. 예전 시설이 주던 효과는
      구단에 '기본값'으로 깔아 두어, 시설을 올리던 감독과 새 감독이 같은 조건에서 경기한다.
      - training Lv.4 : 특훈 효과 +32% · 숙련도/각성 비용 완화(기존 Lv.4 수준)
-     - medical  Lv.2 : 경기 후 컨디션 회복 +14 (Lv.3~4는 회복이 과해 컨디션 관리가 사라졌다)
+     - medical  Lv.2 : 경기 후 컨디션 회복 +4 (v87 — 경기 소모 -12~16과 함께 순 -8~-12가 되게 낮췄다)
      - shop Lv.4 · fanclub Lv.4 : 경기 부수입 +280 · 승리 팬 +48%
      - academy  Lv.4 : 코치 슬롯은 이제 명성 티어가 연다(아래 coachSlotsNow)
      옛 세이브의 S.facilities 값은 지우지 않고 읽지도 않는다(되돌릴 수 있게 보존). */
@@ -9472,11 +9551,14 @@
     }
     return m;
   }
+  /* v87 — 은퇴 제시 기준: 33세 이상이면 영입·초기 배치 선수 포함 연차(years)와 무관하게 바로 은퇴식 가능.
+     30~32세는 종전대로 우리 구단 5시즌 이상 뛴 프랜차이즈 베테랑만(호진님: "33세 넘으면 은퇴제시할수 있게해줘.
+     그러면서 코치로 영입이나 처음 배치된 선수는 연차빼줘야지"). */
   function retireCandidates() {
     var out = [], i, p;
     for (i = 0; i < S.squad.length; i++) {
       p = S.squad[i];
-      if ((p.age || 0) >= 32 || ((p.years || 0) >= 5 && (p.age || 0) >= 30)) { out.push(p); }
+      if ((p.age || 0) >= 33 || ((p.years || 0) >= 5 && (p.age || 0) >= 30)) { out.push(p); }
     }
     out.sort(function (a, b) { return (b.age || 0) - (a.age || 0); });
     return out;
@@ -9634,7 +9716,7 @@
   function coachListHTML() {
     var cs = coachesNow(), slots = coachSlotsNow(), i, rows = '';
     if (!cs.length) {
-      rows = '<div class="tiny muted">아직 전직한 레전드 코치가 없습니다. 32세 이상 또는 5시즌 이상 뛴 베테랑을 은퇴식으로 보내면 코치가 됩니다.</div>';
+      rows = '<div class="tiny muted">아직 전직한 레전드 코치가 없습니다. 33세 이상 또는 5시즌 이상 뛴 베테랑을 은퇴식으로 보내면 코치가 됩니다.</div>';
     } else {
       for (i = 0; i < cs.length; i++) {
         rows += '<div class="coach-row"><span class="chip gold">' + cs[i].pos + '</span>' +
@@ -9681,7 +9763,7 @@
       }
     }
     if (!rows) {
-      rows = '<div class="tiny muted">아직 전직한 스태프가 없습니다. 32세 이상 또는 5시즌 이상 뛴 베테랑을 <b>은퇴식</b>으로 보내면 전직 직책을 고를 수 있습니다.</div>';
+      rows = '<div class="tiny muted">아직 전직한 스태프가 없습니다. 33세 이상 또는 5시즌 이상 뛴 베테랑을 <b>은퇴식</b>으로 보내면 전직 직책을 고를 수 있습니다.</div>';
     }
     var cum = '<div class="sf-cum">' +
       '<div class="rline"><span>🎓 전담 코치 ' + co.length + '명</span><b style="margin-left:auto">포지션 훈련 +' + (20 * co.length) + '% · 유소년 잠재 +' + (co.length ? youthPotBonus() : 0) + '</b></div>' +
@@ -10545,7 +10627,7 @@
         (function () {
           var cands = retireCandidates(), i2, rows = '';
           if (!cands.length) {
-            return '<div class="tiny muted">지금 은퇴식 대상(32세 이상 · 5시즌 이상 베테랑)이 없습니다.</div>';
+            return '<div class="tiny muted">지금 은퇴식 대상(33세 이상 · 5시즌 이상 베테랑)이 없습니다.</div>';
           }
           for (i2 = 0; i2 < cands.length; i2++) {
             var cp = cands[i2], cvb = DS.veteranNousBonus(cp) || {};
@@ -11226,10 +11308,12 @@
     if (act === 'unlist') { doUnlistPlayer(t.getAttribute('data-id')); return; }
     if (act === 'sellnow') { doSellNow(t.getAttribute('data-id')); return; }
     if (act === 'mktrefresh') {
+      if (!mktOpen()) { toast('이적시장이 마감됐습니다 · ' + mktNextLabel()); return; }
       if (S.money < scoutCost(MKT_REROLL)) { toast('자금이 부족합니다.'); return; }
       S.money -= scoutCost(MKT_REROLL);
       S.transfer.listings = DS.makeMarketListings(MKT_SIZE, (S.season || 1) * 1000 + (S.round || 0) + Math.floor(Math.random() * 9000), { round: S.round });
       S.transfer.season = S.season; S.transfer.round = S.round;
+      S.transfer.window = mktWindowKey();
       save(); renderShop(); toast('매물을 새로 불러왔습니다.'); return;
     }
 
@@ -12649,6 +12733,20 @@
     awardMatchExp: awardMatchExp,
     roundInfo: roundInfo,
     ensureMarket: ensureMarket,
+    /* v87 — 이적시장 개장/마감 QA 훅 */
+    market: function () {
+      ensureMarket();
+      var t = S.transfer || {}, w = mktWindow(), n = w ? null : mktNextInfo();
+      return {
+        open: !!w, window: w ? w.key : '', name: w ? w.name : '', from: w ? w.from : 0, to: w ? w.to : 0,
+        cur: mktCurRound(), key: mktWindowKey(), stored: t.window || '',
+        listings: (t.listings || []).length, myListings: (t.myListings || []).length,
+        ids: (t.listings || []).map(function (x) { return x.id; }),
+        next: n ? { name: n.w.name, round: n.round, d: w ? 0 : (S.seasonOver ? 0 : n.w.from - mktCurRound()), nextSeason: !!n.nextSeason } : null,
+        nextLabel: mktNextLabel(), short: mktShortLabel()
+      };
+    },
+    marketTick: marketRoundTick,
     ensureYouth: ensureYouth,
     /* v51 — 1군 포지션 변경(v59 등급별 차등) QA 훅 */
     posChange: function (id, pos) { doPosChange(byId(id), pos); },
@@ -12857,6 +12955,7 @@
       var g1 = simGoals(teamPower(), sa), g2 = simGoals(sa, teamPower());
       playMatchRows(g1, g2, o.id);
       S.round++;
+      marketRoundTick();
       /* QA 시즌 시뮬레이션에서도 2군 라운드를 함께 진행한다 */
       playReserveRound();
       /* v42 — 시뮬 결산도 리그 경기와 같은 포메이션 숙련도를 쌓는다 */

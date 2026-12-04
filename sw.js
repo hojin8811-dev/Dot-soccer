@@ -1,13 +1,13 @@
-/*! 꼬마일레븐 FC v86 — 팀컬러별 골킥(하프라인 롱 골킥 · 짧은 빌드업) · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v86-20261204';
+/*! 꼬마일레븐 FC v87 — 은퇴 33세 · 이적시장 개장 기간(1~4R·19~22R) · 컨디션 밸런스 · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v87-20261204';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=86&b=89', './js/data.js?v=86&b=89', './js/pvp.js?v=86&b=89', './js/match.js?v=86&b=89', './js/bgm.js?v=86&b=89', './js/game.js?v=86&b=89',
+        './css/style.css?v=87&b=90', './js/data.js?v=87&b=90', './js/pvp.js?v=87&b=90', './js/match.js?v=87&b=90', './js/bgm.js?v=87&b=90', './js/game.js?v=87&b=90',
         './assets/hero-banner.jpg',
-        './assets/lobby/title-splash.webp?v=86&b=89',
+        './assets/lobby/title-splash.webp?v=87&b=90',
         './assets/lobby/stadium-night.webp', './assets/lobby/locker-tactics.webp',
         './assets/lobby/youth-night.webp', './assets/lobby/trophy-room.webp',
         './assets/lobby/transfer-stage.webp',
