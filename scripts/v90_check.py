@@ -85,7 +85,7 @@ def css(pg, sel, prop):
 FAKE_REPORT_JS = """(S) => { S.round = 3; S.condition = 34; S.totals.matches = 3;
   S.lastReport = { season: S.season, round: 3, roundLabel: '3라운드', homeScore: 2, awayScore: 1,
     awayName: '한성 레전드', homeName: S.club.name, homeShort: '꼬마일레븐', awayShort: '한성',
-    goals: [{min:12,half:1,side:'away',name:'박준'},{min:78,half:2,side:'home',name:'오세훈',assist:'김도윤'},{min:88,half:2,side:'home',name:'김도윤'}],
+    goals: [{min:12,half:0,side:'away',name:'박준'},{min:78,half:1,side:'home',name:'오세훈',assist:'김도윤'},{min:88,half:1,side:'home',name:'김도윤'}],
     mvp: {name:'오세훈'}, mvpRating: 7.6, reward: 1200, xg:[1.8,1.1], possession:[54,46] };
   S.lastResult = { homeName: S.club.name, awayName: '한성 레전드', gf: 2, ga: 1, mvp: '오세훈', mvpRating: 7.6, reward: 1200 }; }"""
 
@@ -242,7 +242,7 @@ def check_brief(pg):
     chk('감독님' in b['txt'] and ('승리' in b['txt']), '보고 — "감독님" 호칭 · 승/무/패 한 줄', b['txt'][:110])
     chk('컨디션' in b['txt'] and '이적시장' in b['txt'], '보고 — 컨디션 · 이적시장 핵심', b['txt'][:200])
     chk('다음 상대' in b['txt'], '보고 — 다음 상대', b['txt'][-90:])
-    chk('78분' in b['txt'] or '후반' in b['txt'], '보고 — 마지막 득점 장면(후반/분)', b['txt'][:160])
+    chk('후반 88분' in b['txt'] and '김도윤' in b['txt'], '보고 — 마지막 득점 장면(후반 88분 · 득점자)', b['txt'][:160])
     chk(b['brief'] == b['round'], '보고한 라운드 기록(brief = round)', (b['brief'], b['round']))
     # 시안 B 좌표
     cast = rect(pg, '#m-sec .sec-cast')

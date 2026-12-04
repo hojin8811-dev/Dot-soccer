@@ -1753,7 +1753,8 @@
     var g = lr && lr.goals ? lr.goals : [], i, last = null;
     for (i = 0; i < g.length; i++) { if (g[i] && g[i].side === 'home') { last = g[i]; } }
     if (!last) { return '무득점 — 다음 경기에서 만회하겠습니다'; }
-    return (last.half === 2 ? '후반 ' : '전반 ') + last.min + '분 ' + last.name + ' 골' + (last.assist ? ' · 도움 ' + last.assist : '');
+    /* 엔진의 goal.half 는 0(전반) / 1(후반) — 결과서 표기(g.half === 1 ? '후' : '전')와 같은 규칙 */
+    return (last.half === 1 ? '후반 ' : '전반 ') + last.min + '분 ' + last.name + ' 골' + (last.assist ? ' · 도움 ' + last.assist : '');
   }
   function secCardHead(sec, pill, sub) {
     return '<div class="sc-top"><div class="sc-face" style="' + secFaceBg(sec) + '"></div>' +
