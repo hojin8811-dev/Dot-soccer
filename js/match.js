@@ -2745,6 +2745,44 @@
     axStyleCache[side] = { base: base, ax: ax, style: merged };
     return merged;
   }
+  /* ═════════ v86 — 팀컬러 판별: 이 팀의 골킥은 '짧은 빌드업'인가 '하프라인 롱킥'인가 ═════════
+     판정 근거는 새로 만든 값이 아니라, 이미 경기 엔진을 움직이고 있는 팀 정체성 그대로다.
+       ① 전술 철학        styleOf(side).key            티키타카면 +3 / 직선 롱볼이면 −3
+       ② 감독 3축 압박    axesOf(side).press           '점유 조르기' +2 / '직선 롱볼' −3
+       ③ 패스 성향        style.shortBias·longBias     짧은 쪽·롱볼 억제에 가산
+       ④ 전술 카드(덱)    cfg.deck                     후방 빌드업·티키타카·인버티드 풀백 +1 (홈만)
+       ⑤ 터치라인 지시    touch / cfg.ctac             최대 압박 + 총공세, 압박 슬라이더 75+ 면 감점
+     합이 V86.buildScore 이상이면 짧은 골킥, 아니면 롱 골킥. 로그를 남겨 화면·검증에서 이유를 읽는다. */
+  var v86Prof = { home: null, away: null };
+  function goalKickProfile(side) {
+    var st = styleOf(side), ax = axesOf(side) || {};
+    var score = 0, why = [], i, dk, cards = [];
+    var key = st.key;
+    if (key === 'tikitaka') { score += V86.wStyle; why.push('티키타카'); }
+    if (ax.press === 'possession') { score += V86.wPoss; why.push('점유'); }
+    if (st.shortBias >= 1.0) { score += V86.wShort; why.push('짧은패스'); }
+    if (st.longBias <= -0.7) { score += V86.wNoLong; why.push('롱볼억제'); }
+    if (key === 'direct' || ax.press === 'direct') { score += V86.wDirect; why.push('직선롱볼'); }
+    if (st.longBias >= 1.0) { score += V86.wLong; why.push('롱볼'); }
+    if (side === 'home' && cfg && cfg.deck) {
+      for (i = 0; i < cfg.deck.length; i++) {
+        dk = cfg.deck[i];
+        if (dk === 'build' || dk === 'tikitaka' || dk === 'invert') { cards.push(dk); }
+      }
+      if (cards.length && st.shortBias >= V86.cardMinShort) { score += V86.wCard; why.push('카드:' + cards[0]); }
+      if (touch.mentality === 'allout' && touch.pressing === 'high') { score += V86.wAllOut; why.push('총공세'); }
+      if (cfg.ctac && cfg.ctac.press >= 75) { score += V86.wCtacPress; why.push('압박지시'); }
+    }
+    var out = {
+      side: side, score: Math.round(score * 10) / 10, why: why.join(' · '),
+      build: score >= V86.buildScore,
+      style: key, styleName: st.name || '', press: ax.press || '', route: ax.route || '',
+      shortBias: Math.round(st.shortBias * 100) / 100, longBias: Math.round(st.longBias * 100) / 100,
+      cards: cards
+    };
+    v86Prof[side] = out;
+    return out;
+  }
   /* v60 — 추천 롤·전략카드 시너지: 감독 3축이 권하는 롤을 선발이 쓰면 +, 추천 카드를 덱에 넣으면 지속 +
      roleSyn[side] = 추천 롤을 쓴 선발 수 (0~11), cardSyn[key] = 추천 카드 */
   var roleSyn = { home: 0, away: 0 };
@@ -3705,6 +3743,7 @@
     v73t = blankV73();                           /* v73 — 톡·롤 드리블 계측 초기화 */
     v74t = blankV74();                           /* v74 — 상성·전술 궁합 계측 초기화 */
     v84t = blankV84();                           /* v84 — 골대·골인·슛 정확도 계측 초기화 */
+    v86t = { n: 0, longN: 0, shortN: 0, escape: 0, mainN: 0, mixN: 0, last: null, log: [], dbg: null };  /* v86 — 골킥 팀컬러 계측 */
     ball.net = null; ball.entryH = null;
     ball.tapT = 0; ball.tapSide = 0; ball.vz = 0;
     v69Count.frame = -1;
@@ -4463,6 +4502,54 @@
     boxXgK: 0.90,           /* 위 보정으로 늘어난 득점을 상쇄하는 박스 슛 xG 계수 */
     postK: 0.32             /* 빗나간 슛 중 골대(포스트·크로스바)를 맞는 비율 — v83과 동일 */
   };
+  /* ═════════ v86 — 팀컬러별 골킥: 하프라인 롱 골킥 vs 짧은 후방 빌드업 ═════════
+     호진님: "골킥으로 한번에 중앙선까지 가는게 없네" / "그것도 팀컬러 아냐?" /
+             "티키타카, 점유율, 빌드업 아닌이상?"
+     →  티키타카 · 점유율 · 후방 빌드업 팀은 CB·LB·RB·DM에게 짧게 땅볼(주력 75~78%),
+        나머지 팀(균형·역습·롱볼·압박·공격적 …)은 하프라인 부근의 미드필더·공격수를 향해
+        포물선 롱 골킥(주력 73~75%). 반대 선택도 상황에 따라 20~25% 섞는다(v86DecideWay).
+        어느 팀인지는 코드에 실제로 있는 팀 정체성(전술 철학 · 감독 3축 · 덱의 전술 카드 ·
+        터치라인 지시)으로만 판정한다 — goalKickProfile(). */
+  var V86 = {
+    on: true,
+    /* ── 팀컬러 판정 ── */
+    buildScore: 3,          /* 이 점수 이상이면 '빌드업 팀' → 짧은 골킥 */
+    wStyle: 3,              /* 전술 철학이 티키타카 */
+    wPoss: 2,               /* 감독 3축의 수비/압박 스타일이 '점유 조르기' */
+    wShort: 1,              /* 합쳐진 짧은 패스 성향(shortBias ≥ 1.0) */
+    wNoLong: 1,             /* 롱볼 성향 억제(longBias ≤ −0.7) */
+    wDirect: -3,            /* 전술·3축이 '직선 롱볼' — 그러면 무조건 길게 */
+    wLong: -1,              /* 롱볼 성향 강함(longBias ≥ 1.0) */
+    wCard: 1,               /* 덱에 후방 빌드업·티키타카·인버티드 풀백 카드 */
+    cardMinShort: 0.9,      /* 단, 카드는 이미 짧은 패스 팀일 때만 확인용 가산(기본 덱만으로 갈리지 않게) */
+    wAllOut: -1,            /* 터치라인: 최대 압박 + 총공세 */
+    wCtacPress: -1,         /* 커스텀 전술 지시의 압박 슬라이더 75+ */
+    /* ── 롱 골킥 ── */
+    longDrop: 58,           /* 낙하 지점 — 자기 골라인에서 58월드(하프라인 = 60) */
+    longDropJit: 7,         /* 낙하 지점 앞뒤 흔들림(±) */
+    longSideJit: 9,         /* 낙하 지점 좌우 흔들림(±) */
+    longSpeed: 52,          /* 발끝 속도(월드/초) — 하프라인까지 약 1.0초 */
+    longArriveZ: 1.6,       /* 목표 지점 도착 높이(월드) — 살짝 떠서 떨어지며 경합 */
+    longMeetT: 2.4,         /* 리시버가 낙하지점으로 달려가는 시간(초) */
+    contestOff: 6,          /* 낙하 지점에 상대가 붙는 간격(월드) */
+    contestN: 1,            /* 낙하 지점에 붙는 상대 인원(골킥 점유율 50% 근처로) */
+    airSkipZ: 2.6,          /* 이 높이 위로 뜬 롱 골킥은 지상에서 걷어차일 수 없다 */
+    /* ── 혼합 비중 (v86b) — '무조건 짧게/무조건 길게'가 아니라 주력 + 반대도 섞는다 ── */
+    mixMain: 0.78,          /* 주력 스타일 비중(티키타카·점유 = 짧게 / 그 외 = 길게) */
+    mixBuildLong: 0.15,     /* 빌드업 팀이 잔잔할 때 롱 골킥을 섞는 비중 */
+    mixBuildLongHot: 0.26,  /* 상대 압박이 거세거나 전방이 열렸을 때 빌드업 팀의 롱 비중 */
+    mixLongShort: 0.18,     /* 롱 골킥 팀이 짧게 섞는 기본 비중 */
+    mixLongShortOpen: 0.25, /* 수비수 주변이 완전히 비었을 때 롱 골킥 팀의 짧은 비중 */
+    hotPressR: 24,          /* '거센 압박' 판정 — 공 주변 이 반경 */
+    hotPressN: 2,           /* 이 인원 이상이면 압박이 거세다 */
+    openShort: 9.0,         /* '수비수가 프리' 판정 — 짧은 후보의 여유 공간 */
+    openFront: 13.0,        /* '전방이 열렸다' 판정 — 하프라인 후보의 여유 공간 */
+    /* ── 짧은 골킥 탈출(막혔을 때) ── */
+    trapR: 26,              /* 공 앞 이 거리 안에 상대가 */
+    trapN: 3,               /* 이만큼 있으면 전방 압박에 갇힌 것으로 본다 */
+    trapOpen: 4.2           /* 짧은 후보의 여유 공간이 이보다 좁으면 탈출 롱킥 */
+  };
+  var v86t = { n: 0, longN: 0, shortN: 0, escape: 0, mainN: 0, mixN: 0, last: null, log: [] };
   function goalHalfW() { return V84.halfW; }
   function goalMouthX0() { return 50 - V84.halfW; }
   function goalMouthX1() { return 50 + V84.halfW; }
@@ -6858,6 +6945,7 @@
     ball.vx = 0; ball.vy = 0;
     ball.trail = [];
     ball.bounces = 0;
+    ball.v86gk = false;
     /* v73 — 새로 받은 공은 바닥에서 시작하고, 첫 터치는 트래핑이 끝난 뒤 나간다 */
     ball.tapT = 0; ball.tapSide = 0; ball.vz = 0; ball.z = 0;
     p.throughRun = null;
@@ -7182,6 +7270,7 @@
     ball.bend = 0;
     ball.bounces = 0;
     ball.crossKind = null;
+    ball.v86gk = false;
     ball.trail = [{ x: ball.x, y: ball.y, z: 0 }];
     /* 높이: v73 — '체공 시간'으로 탄도를 정한다(중력 62 — 로프트 전용).
        예전엔 vz = g·dur·(0.48~0.70) 이라 체공 시간이 이동 시간의 0.96~1.40배였고,
@@ -7656,7 +7745,8 @@
     return kickPass(p, best.q, type);
   }
 
-  function kickPass(p, q, type, origin) {
+  function kickPass(p, q, type, origin, opt) {
+    opt = opt || {};
     /* v53 — 팀별 패스 시도 수(자리 적성 대조 시뮬용) */
     if (v53t.pass[p.side] != null) { v53t.pass[p.side] += 1; }
     /* v69 계측 — 패스 거리·종류(숏/롱·스루·크로스·전환·후진)를 실측한다 */
@@ -7778,10 +7868,13 @@
       ty = clamp(q.y + q.vy * 0.18, 4, 116);
       bubble(p, '↩ 원투 리턴!', '#8ff0b6', 1.0);
     } else if (type === 'longkick') {
-      /* v18 ① — GK 롱킥: 전방 미드필더·공격수 머리 위로, 오차를 찍어도 피치 안쪽 */
-      tx = clamp(q.x + range(-err * 1.2, err * 1.2), 6, 94);
-      ty = clamp(q.y + dir * 5, 6, 114);
-      q.throughRun = { x: tx, y: ty, t: 1.4 };
+      /* v18 ① — GK 롱킥: 전방 미드필더·공격수 머리 위로, 오차를 찍어도 피치 안쪽
+         v86 — 골킥 롱킥은 낙하 지점(opt.tx/opt.ty)을 직접 지정하고, 리시버는 그 지점으로 달린다. */
+      var lkx = (typeof opt.tx === 'number') ? opt.tx : q.x;
+      var lky = (typeof opt.ty === 'number') ? opt.ty : (q.y + dir * 5);
+      tx = clamp(lkx + range(-err * 1.2, err * 1.2), 6, 94);
+      ty = clamp(lky + range(-err * 0.6, err * 0.6), 6, 114);
+      q.throughRun = { x: tx, y: ty, t: (opt.meetT || 1.4) };
       bubble(p, '🥾 롱킥!', '#ffd98a', 1.2);
     } else if (type === 'switchLong') {
       /* v29 ① — 사이드 전환: 압박을 벗겨 반대편 터치라인 동료에게 크게 넘긴다 */
@@ -7821,6 +7914,8 @@
       var z82 = v82ZoneOf(p.side);
       v82t.passN[z82] += 1; v82t.passSpd[z82] += speed; v82t.passDist[z82] += dist;
     }
+    /* v86 — 골킥 롱킥은 체공 시간을 직접 정한다: 하프라인까지 약 1초, 포물선 정점은 화면에서 읽힌다 */
+    if (typeof opt.speed === 'number') { speed = opt.speed; }
     /* v82 ④ — 주고 뛰기 표식: 패스한 미드필더·공격수는 1.3초 안에 침투 후보가 된다 */
     if (V82.on && !isGK(p) && (isMidGroup(p) || isFwdGroup(p))) { p.passT = simTime; }
     /* v82 ④ — 컷백이 오버래핑에서 나왔는지 계측 */
@@ -7873,7 +7968,8 @@
     var lofted = !(type === 'short' || type === 'progressive' || type === 'cutback' || type === 'wall');
     var arcH = type === 'cross' ? 1.40 : (type === 'through' ? 1.22 :
       (type === 'switchLong' ? 1.55 : (type === 'switch' ? 1.45 : 1.42)));
-    kickBall(p, tx, ty, speed, 'pass', q, lofted ? 1 : 0, arcH);
+    if (typeof opt.arcH === 'number') { arcH = opt.arcH; }
+    kickBall(p, tx, ty, speed, 'pass', opt.loose ? null : q, lofted ? 1 : 0, arcH);
     /* v29 ① — 전환 롱패스·크로스는 감기는 곡선 궤적, 스루패스는 침투 보정 */
     if (type === 'switchLong') { ball.bend = range(7, 11); ball.crossKind = 'switch'; }
     else if (type === 'switch') { ball.bend = range(3, 6); ball.crossKind = 'switch'; }
@@ -10842,11 +10938,17 @@
     say('🙌 터치라인 밖으로 — ' + teamShort(side) + ' 스로인으로 경기가 재개됩니다.', 'normal');
   }
 
-  /* 골킥 — 골키퍼가 페널티 에어리어에서 차고, 수비수들이 양옆으로 벌린다 */
+  /* 골킥 — 골키퍼가 페널티 에어리어에서 차고, 수비수들이 양옆으로 벌린다.
+     v86 — 팀컬러에 따라 대형이 갈린다. 짧은 빌드업 팀은 CB·LB·RB·DM이 골문 가까이 벌리고,
+     롱 골킥 팀은 CM·AM·FW가 하프라인 부근까지 올라가 낙하지점 경합을 준비한다. */
   function doGoalKick(side) {
-    var dir = goalDir(side);
+    var dir = goalDir(side), gy0 = ownGoalY(side);
     var gk = goalkeeper(side);
-    var spotY = ownGoalY(side) + dir * 6.2;
+    var spotY = gy0 + dir * 6.2;
+    var gkProf = goalKickProfile(side);
+    /* v86b — 이번 골킥의 방향은 세트피스 시작 때 정한다(대형·해설·킥이 한 방향으로 맞게) */
+    var gkWay = V86.on ? v86DecideWay(side, gkProf) : { long: false, mix: 'shared', p: 0, main: true };
+    var longGK = V86.on && gkWay.long;
     clearSetPos();
     ball.x = 50; ball.y = spotY;
     if (gk) { sendTo(gk, 50, spotY); }
@@ -10859,15 +10961,140 @@
         else if (p.pos === 'LB' || p.pos === 'LWB') { sendTo(p, sideX(p, 8), spotY + dir * 17); }
         else if (p.pos === 'RB' || p.pos === 'RWB') { sendTo(p, sideX(p, 92), spotY + dir * 17); }
         else if (p.pos === 'DM') { sendTo(p, 50 + (p.baseX < 50 ? -7 : 7), spotY + dir * 11); }
+        else if (longGK && (p.pos === 'CM' || p.pos === 'AM' || isFwdGroup(p))) {
+          /* v86 — 롱 골킥: 중원·최전방이 하프라인 부근(골라인에서 50~64월드)으로 올라가
+             낙하 지점을 향해 몸을 열어 둔다. 좌우로 벌려 경합 인원을 만든다. */
+          var upD = p.pos === 'AM' ? 60 : (isFwdGroup(p) ? 64 : 52);
+          sendTo(p, clamp(50 + (p.baseX - 50) * 0.86, 20, 80), gy0 + dir * upD);
+        }
       } else if (isFwdGroup(p)) {
         /* 상대 최전방은 하프라인 근처까지 올라와 압박을 준비 */
         sendTo(p, clamp(50 + (p.baseX - 50) * 0.75, 22, 78), spotY + dir * 36);
       }
     }
-    beginSetpiece('goalkick', side, 1.7);
+    /* v86 — 롱 골킥 팀의 상대도 낙하 지점으로 달려들어 경합을 만든다(점유 100% 방지).
+       하프라인 밴드로 올라선 미드필더 + 낙하 지점에 가장 가까운 contestN명을 경합 자리로 보낸다. */
+    if (longGK) {
+      var ay0 = gy0 + dir * V86.longDrop, chal = [], j, q2, dd2;
+      for (i = 0; i < players.length; i++) {
+        p = players[i];
+        if (p.off || p.side === side || isGK(p)) { continue; }
+        if (p.pos === 'CM' || p.pos === 'AM' || p.pos === 'DM') {
+          var b1 = gy0 + dir * 44, b2 = gy0 + dir * 84;
+          sendTo(p, p.x, clamp(p.y, Math.min(b1, b2), Math.max(b1, b2)));
+        }
+        chal.push({ p: p, d: Math.hypot(p.x - 50, p.y - ay0) });
+      }
+      chal.sort(function (a2, b3) { return a2.d - b3.d; });
+      for (j = 0; j < V86.contestN && j < chal.length; j++) {
+        q2 = chal[j].p; dd2 = V86.contestOff;
+        sendTo(q2, clamp(50 + (q2.baseX - 50) * 0.45, 26, 74), ay0 + dir * (j === 0 ? dd2 : -dd2));
+      }
+    }
+    beginSetpiece('goalkick', side, longGK ? 1.9 : 1.7);
+    if (play.setpiece) { play.setpiece.v86 = gkWay; }   /* v86b — 킥할 때 이 결정을 그대로 쓴다 */
     play.stage = 'build';
     setSit('goalkick', teamShort(side) + ' 골킥', true);
-    say('🧤 골킥 — ' + teamShort(side) + ' 골키퍼가 페널티 에어리어에서 차서 재개합니다.', 'normal');
+    say(longGK
+      ? '🧤 골킥 — ' + teamShort(side) + ' 골키퍼가 하프라인으로 길게 차 올립니다.'
+      : '🧤 골킥 — ' + teamShort(side) + ' 골키퍼가 짧게 시작합니다.', 'normal');
+  }
+
+  /* v86 — 롱 골킥 계획: 낙하 지점(하프라인 부근)과 그 지점으로 달려갈 미드필더·공격수를 고른다.
+     도착 높이는 arcH 로 맞춘다 — z(dur) = 0.8 + (g/2)·dur²·(arcH−1) 이므로
+     목표 높이 V86.longArriveZ 에서 역산하면 '정점은 높고, 목표에서는 살짝 떠서 떨어지는' 궤적이 된다. */
+  function v86LongGoalKick(side, passer, escape) {
+    var dir = goalDir(side), gy0 = ownGoalY(side);
+    var ay = gy0 + dir * clamp(V86.longDrop + range(-V86.longDropJit, V86.longDropJit), 40, 76);
+    var ax = 50 + range(-V86.longSideJit, V86.longSideJit);
+    var best = null, bs = -1e9, i, q, dd, open, grp, sc;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q.side !== side || q === passer || q.off || isGK(q)) { continue; }
+      dd = Math.hypot(q.x - ax, q.y - ay);
+      open = nearestOpponent(q, 22).dist;
+      grp = isFwdGroup(q) ? 6 : (isMidGroup(q) ? 8 : (q.pos === 'DM' ? 3 : 0));
+      sc = grp + open * 0.9 - dd * 1.15 +
+        ((q.player.set && q.player.set.jump) ? q.player.set.jump * 0.6 : 0);
+      if (sc > bs) { bs = sc; best = q; }
+    }
+    if (!best) { return null; }
+    /* v86b — 리시버가 하프라인에서 멀리 떨어져 있으면(빌드업 팀이 섞어 찰 때) 그 선수 앞으로 당긴다.
+       길게 차도 받을 사람이 있는 곳으로 — 혼자 멀리 걷어차는 공이 되지 않게. */
+    var reachD = Math.hypot(best.x - ax, best.y - ay);
+    if (reachD > 18) {
+      ay = clamp(best.y + dir * 5, 40, 80);
+      ax = clamp(best.x, 32, 68);
+    }
+    var dist = Math.max(1.2, Math.hypot(ax - ball.x, ay - ball.y));
+    var dur = dist / V86.longSpeed;
+    var arcH = 1 + (2 * (V86.longArriveZ - 0.8)) / (V73.passG * dur * dur);
+    arcH = clamp(arcH, 1.0, 1.60);
+    return { target: best, ax: ax, ay: ay, dist: dist, dur: dur, arcH: arcH, escape: !!escape };
+  }
+  /* v86 — 빌드업 팀이 전방 압박에 완전히 갇혔는가: 공 주변에 상대가 몰려 있고,
+     짧게 받을 후보 중 여유 공간이 있는 선수가 하나도 없을 때만 '탈출 롱킥'을 허용한다. */
+  function v86TrapEscape(side) {
+    var i, q, n = 0, cand = 0, d;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q.off || q.side === side) { continue; }
+      if (Math.hypot(q.x - ball.x, q.y - ball.y) < V86.trapR) { n++; }
+    }
+    if (n < V86.trapN) { return false; }
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q.off || q.side !== side || isGK(q)) { continue; }
+      d = Math.hypot(q.x - ball.x, q.y - ball.y);
+      if (d < 3 || d > 34) { continue; }
+      if (nearestOpponent(q, 18).dist >= V86.trapOpen) { cand++; }
+    }
+    return cand === 0;
+  }
+
+  /* v86b — 이번 골킥을 '길게' 찰지 '짧게' 찰지 고른다.
+     팀컬러가 주력(mixMain)을 정하고, 경기 상황이 반대 선택을 섞는다.
+       빌드업 팀  : 짧게가 주력. 상대 압박이 거세거나(pressed) 전방이 열렸으면(openFront)
+                    롱을 24%까지 섞고, 잔잔하면 12%.
+       롱 골킥 팀 : 길게가 주력. 수비수 주변이 완전히 비었으면(openShort) 짧게를 25%까지,
+                    아니면 20% 섞는다.
+     완전히 갇힌 빌드업 팀은 executeSetpiece 의 탈출 롱킥(v86TrapEscape)이 따로 처리한다. */
+  function v86ShortLook(side) {
+    var i, q, d, n = 0, pressN = 0, bestOpen = -1, frontOpen = -1;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q.off || q.side === side) { continue; }
+      if (Math.hypot(q.x - ball.x, q.y - ball.y) < V86.hotPressR) { n++; }
+    }
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q.off || q.side !== side || isGK(q)) { continue; }
+      d = Math.hypot(q.x - ball.x, q.y - ball.y);
+      if (d < 3 || d > 40) { continue; }
+      var op = nearestOpponent(q, 18).dist;
+      if (op > bestOpen) { bestOpen = op; }
+      if (d > 34 && op > frontOpen) { frontOpen = op; }
+      if (op < V86.openShort) { pressN++; }
+    }
+    return { pressN: n, bestOpen: bestOpen, frontOpen: frontOpen };
+  }
+  function v86DecideWay(side, prof) {
+    var look = v86ShortLook(side);
+    var pressed = look.pressN >= V86.hotPressN;
+    var openFront = look.frontOpen >= V86.openFront;
+    var openShort = look.bestOpen >= V86.openShort;
+    var pLong, mix;
+    if (prof.build) {
+      pLong = (pressed || openFront) ? V86.mixBuildLongHot : V86.mixBuildLong;
+      mix = (pressed ? 'pressed' : (openFront ? 'front' : 'calm'));
+    } else {
+      pLong = 1 - (openShort ? V86.mixLongShortOpen : V86.mixLongShort);
+      mix = openShort ? 'open' : 'normal';
+    }
+    var long = chance(pLong);
+    return { long: long, p: Math.round(pLong * 100) / 100, mix: mix,
+      pressed: pressed, openFront: openFront, openShort: openShort,
+      main: prof.build ? !long : long };
   }
 
   /* v29 ② — 공중볼 우위 점수: 키·피지컬(수비/공격)·제공권 세트 + 포지션 보정 */
@@ -11195,6 +11422,51 @@
     if (sp.type === 'throw' || sp.type === 'goalkick') {
       var passer = sp.type === 'goalkick' ? (goalkeeper(side) || taker) : taker;
       var target = null, bv = -1e9, i, q, d, open, v;
+      /* ── v86 — 팀컬러별 골킥 ──
+         롱 골킥 팀(또는 빌드업 팀이 전방 압박에 완전히 갇힌 예외)은 하프라인 부근으로 길게 찬다. */
+      var gkProf = (sp.type === 'goalkick') ? goalKickProfile(side) : null;
+      var gkEscape = !!(gkProf && gkProf.build && v86TrapEscape(side));
+      /* v86b — 세트피스 시작 때 정한 방향(주력/섞음). 없으면(옛 세트피스) 지금 정한다. */
+      var gkWay = (gkProf && sp.v86) ? sp.v86 : (gkProf ? v86DecideWay(side, gkProf) : null);
+      var gkLong = !!(V86.on && gkProf && (gkEscape || (gkWay && gkWay.long)));
+      if (gkProf) {
+        v86t.dbg = { side: side, passer: !!passer, build: gkProf.build, score: gkProf.score,
+          escape: gkEscape, long: gkLong, mix: gkWay ? gkWay.mix : null, p: gkWay ? gkWay.p : null, target: null };
+      }
+      if (gkLong) {
+        var plan = v86LongGoalKick(side, passer, gkEscape);
+        if (plan && plan.target && passer) {
+          var lox = ball.x, loy = ball.y;
+          ball.exempt = true;
+          passer.x = lox; passer.y = loy - dir * 0.5;
+          separate();
+          /* v86b — 낙하 지점은 '경합'이다: 리시버에게 자동으로 붙지 않고 루즈볼로 떨어져
+             양 팀이 달려든다(골킥으로 점유를 100% 가져가지 않게). */
+          kickPass(passer, plan.target, 'longkick', { x: lox, y: loy },
+            { tx: plan.ax, ty: plan.ay, speed: V86.longSpeed, arcH: plan.arcH,
+              meetT: V86.longMeetT, loose: true });
+          ball.v86gk = true;
+          markLaunch(sp, lox, loy);
+          v86t.n += 1; v86t.longN += 1;
+          if (gkWay && gkWay.main) { v86t.mainN += 1; } else { v86t.mixN += 1; }
+          v86t.dbg.target = plan.target.name; v86t.dbg.way = 'long';
+          if (gkEscape) { v86t.escape += 1; }
+          v86t.last = {
+            t: Math.round(simTime * 10) / 10, side: side, build: gkProf.build, escape: !!gkEscape,
+            from: passer.name, to: plan.target.name, type: 'longkick',
+            fromY: Math.round(loy * 10) / 10, aimY: Math.round(plan.ay * 10) / 10,
+            dist: Math.round(plan.dist * 10) / 10, dur: Math.round(plan.dur * 100) / 100,
+            arcH: Math.round(plan.arcH * 1000) / 1000, score: gkProf.score, why: gkProf.why,
+            mix: gkWay ? gkWay.mix : '', main: gkEscape ? false : (gkWay ? !!gkWay.main : true),
+            pLong: gkWay ? gkWay.p : null
+          };
+          bubble(passer, gkEscape ? '🥾 골킥 — 탈출!' : '🥾 롱 골킥!', '#ffe0a0', 1.3);
+          say((gkEscape ? '🧤 압박에 갇힌 골킥 — ' : '🧤 롱 골킥 — ') +
+            short(passer.name) + '의 공이 하프라인 부근 ' + short(plan.target.name) +
+            ' 쪽으로 크게 날아갑니다!', 'normal');
+          return;
+        }
+      }
       for (i = 0; i < players.length; i++) {
         q = players[i];
         if (q.side !== side || q === passer || q.off || isGK(q)) { continue; }
@@ -11217,6 +11489,20 @@
         }
       }
       if (passer && target) {
+        /* v86 — 짧은 골킥 계측(어느 팀이·누구에게·얼만큼 짧게) */
+        if (gkProf) {
+          v86t.n += 1; v86t.shortN += 1;
+          if (gkWay && gkWay.main) { v86t.mainN += 1; } else { v86t.mixN += 1; }
+          v86t.dbg.target = target.name; v86t.dbg.way = 'short';
+          v86t.last = {
+            t: Math.round(simTime * 10) / 10, side: side, build: true, escape: false,
+            from: passer.name, to: target.name, type: 'progressive',
+            fromY: Math.round(ball.y * 10) / 10, aimY: Math.round(target.y * 10) / 10,
+            dist: Math.round(Math.hypot(target.x - ball.x, target.y - ball.y) * 10) / 10,
+            dur: 0, arcH: 0, score: gkProf.score, why: gkProf.why,
+            mix: gkWay ? gkWay.mix : '', main: gkWay ? !!gkWay.main : true, pLong: gkWay ? gkWay.p : null
+          };
+        }
         ball.exempt = true;                 /* 스로인·골킥 재개 패스는 오프사이드 없음 */
         /* v19b 버그 수정 — 공은 '세트피스 지점'에서 출발한다.
            예전엔 ball.x = passer.x 로 공을 던지는 선수 발밑으로 순간이동시켰다. 스로인은 1.1초,
@@ -12232,7 +12518,8 @@
         q = players[i];
         if (q.off || (ball.from && q.side === ball.from.side) || q === ball.receiver) { continue; }
         d = Math.hypot(q.x - ball.x, q.y - ball.y);
-        if (d < 2.5) {
+        /* v86 — 하프라인 롱 골킥은 머리 위로 지나간다. 이 높이 위에서는 발이 닿지 않는다. */
+        if (d < 2.5 && !(ball.v86gk && ball.z > V86.airSkipZ)) {
           var pInt = clamp(1.0 * dt * (1 + q.player.stats.def / 110) * V50.intK, 0, 0.45);
           pInt *= duelK(q.side);
           if (buffOf('press') > 0 && q.side === 'home') { pInt *= 1 + V45.pressInt * cardK(q.side); }
@@ -17183,6 +17470,39 @@
   };
   /* 그물 변형장 값(월드) — QA: 출렁임이 실제로 선을 밀고 있는지 */
   M.qaNetWarp = function (x, y, z) { return Math.round(netDispAt(x, y, z) * 1000) / 1000; };
+  /* ═════════ v86 — 팀컬러별 골킥 계측·재현 ═════════ */
+  M.qaV86 = function (on) { V86.on = !(on === 0 || on === false); return V86.on; };
+  M.qaV86Tune = function (o) {
+    if (o) { for (var k in o) { if (o.hasOwnProperty(k) && V86.hasOwnProperty(k)) { V86[k] = o[k]; } } }
+    return { buildScore: V86.buildScore, longDrop: V86.longDrop, longSpeed: V86.longSpeed,
+      longArriveZ: V86.longArriveZ, longMeetT: V86.longMeetT, airSkipZ: V86.airSkipZ };
+  };
+  /* 지금 양 팀의 골킥 팀컬러(점수·이유·짧은지 긴지) */
+  M.v86 = function () {
+    return {
+      on: V86.on,
+      home: goalKickProfile('home'),
+      away: goalKickProfile('away'),
+      count: { total: v86t.n, long: v86t.longN, short: v86t.shortN, escape: v86t.escape, main: v86t.mainN, mix: v86t.mixN },
+      last: v86t.last, dbg: v86t.dbg || null
+    };
+  };
+  /* 골킥 재현 — 지정한 팀의 골킥 세트피스를 즉시 연다(하네스 전용).
+     이후 M.qaStep(프레임)으로 진행하며 M.qaTrace 로 궤적을 읽는다. */
+  M.qaGoalKick = function (side) {
+    if (!M.running || M.phase === 'ended') { return null; }
+    side = (side === 'away') ? 'away' : 'home';
+    halftimeDone = true; addedDecided.first = true; addedDecided.second = true;
+    simTime = 60 * PER_MIN; M.clock = 60;
+    play.phase = 'play'; M.phase = 'play';
+    ball.carrier = null; ball.kind = 'idle'; ball.vx = 0; ball.vy = 0; ball.shot = null;
+    ball.z = 0; ball.vz = 0; ball.v86gk = false;
+    doGoalKick(side);
+    var prof = goalKickProfile(side);
+    return { side: side, build: prof.build, score: prof.score, why: prof.why, style: prof.style,
+      t: play.setpiece ? Math.round(play.setpiece.t * 10) / 10 : 0,
+      ball: { x: Math.round(ball.x * 10) / 10, y: Math.round(ball.y * 10) / 10 } };
+  };
   /* 골인 재현: 골라인을 향해 공을 쏘고 즉시 goal() — 화면 연출·물리 확인용 */
   M.qaGoalEntry = function (side, x, h, spd) {
     if (!M.running) { return null; }

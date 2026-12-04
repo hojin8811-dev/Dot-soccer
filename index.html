@@ -10,19 +10,19 @@
 </script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>꼬마일레븐 FC v85 — 탭 재배치 (공식전 · S매치 · 마이팀 · 클럽 · 이적시장)</title>
-<meta name="description" content="꼬마일레븐 FC v85 — 다섯 탭을 제자리에 다시 놓았습니다. 공식전은 다음 경기·일정·순위·시즌 기록만, S매치에는 챌린지 매치와 유저 대전(비동기 PvP), 마이팀에는 전술 카드 덱을, 클럽 [유산 · 기록]에는 구단 유산·세계 클럽 월드컵·특수 룰 시즌을 모았습니다. 844×390 가로 기준.">
+<title>꼬마일레븐 FC v86 — 팀컬러별 골킥 (하프라인 롱 골킥 · 짧은 빌드업)</title>
+<meta name="description" content="꼬마일레븐 FC v86 — 골킥이 팀컬러를 따릅니다. 티키타카·점유·빌드업 팀은 짧게(수비수·DM), 나머지 팀은 하프라인 부근 미드필더·공격수를 향해 포물선 롱 골킥을 찹니다. 844×390 가로 기준.">
 <meta name="theme-color" content="#0b332c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="꼬마일레븐 FC">
 <meta name="application-name" content="꼬마일레븐 FC">
-<link rel="manifest" href="manifest.webmanifest?v=85&b=88">
-<link rel="icon" href="icons/icon-192.png?v=85&b=88">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=85&b=88">
-<link rel="stylesheet" href="css/style.css?v=85&b=88">
-<link rel="preload" as="image" href="assets/lobby/title-splash.webp?v=85&b=88" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=86&b=89">
+<link rel="icon" href="icons/icon-192.png?v=86&b=89">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=86&b=89">
+<link rel="stylesheet" href="css/style.css?v=86&b=89">
+<link rel="preload" as="image" href="assets/lobby/title-splash.webp?v=86&b=89" fetchpriority="high">
 </head>
 <body>
 <div id="app">
@@ -72,23 +72,23 @@
 <!-- v76 — 코믹 타이틀(접속) 화면. 그림 속 금색 '게임 시작' 리본 자리에 투명 버튼만 정확히 겹친다(별도 버튼을 덧대지 않음) -->
 <!-- v77 — 오른쪽 위 어두운 하늘(조명 왼쪽)에 검은망고 공식 추천 배지. 흰 박스를 걷어낸 반투명 배지 -->
 <div id="title-splash" class="title-splash">
-  <img class="ts-art" src="assets/lobby/title-splash.webp?v=85&b=88" alt="꼬마일레븐 FC — 이제 당신이 감독입니다" draggable="false">
+  <img class="ts-art" src="assets/lobby/title-splash.webp?v=86&b=89" alt="꼬마일레븐 FC — 이제 당신이 감독입니다" draggable="false">
   <button type="button" id="title-start" class="ts-start" aria-label="게임 시작"></button>
   <a id="title-badge" class="ts-badge" href="https://www.mangomarket.ai.kr/service/kkoma-eleven-fc?ref=kkoma-eleven-fc&amp;ref_user=I02drrrBBrVokWhbx51zhRRoUei2" target="_blank" rel="noopener" aria-label="검은망고에서 만나보세요 — 꼬마일레븐 FC (새 창)">
     <img src="https://www.mangomarket.ai.kr/assets/badge.svg?v=46" alt="검은망고에서 만나보세요" width="200" height="52" draggable="false">
   </a>
 </div>
 <script>window.__DS_ERRS=[];window.addEventListener('error',function(e){window.__DS_ERRS.push(String((e&&e.message)||(e&&e.error)||'error'));});</script>
-<script src="js/data.js?v=85&b=88"></script>
-<script src="js/pvp.js?v=85&b=88"></script>
-<script src="js/match.js?v=85&b=88"></script>
-<script src="js/bgm.js?v=85&b=88"></script>
-<script src="js/game.js?v=85&b=88"></script>
+<script src="js/data.js?v=86&b=89"></script>
+<script src="js/pvp.js?v=86&b=89"></script>
+<script src="js/match.js?v=86&b=89"></script>
+<script src="js/bgm.js?v=86&b=89"></script>
+<script src="js/game.js?v=86&b=89"></script>
 <script>
 (function () {
   if (!('serviceWorker' in navigator)) { return; }
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=85&b=88').then(function (reg) {
+    navigator.serviceWorker.register('sw.js?v=86&b=89').then(function (reg) {
       if (reg && reg.update) { reg.update(); }
     }).catch(function () { /* 오프라인 캐시는 선택 */ });
   });
