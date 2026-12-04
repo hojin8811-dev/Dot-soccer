@@ -14,7 +14,7 @@
 
 **검증** — `scripts/v93_check.py ver pk so match ui regress` **100/100 PASS**(ver 32 · pk 26 · so 14 · match 8 · ui 8 · 회귀 12, 콘솔/페이지/HTTP 오류 0) · 캡처 `preview/v93/`(`v93-pk-aim-844x390.png` · `v93-pk-844x390.png` · `v93-pk-after-844x390.png` · `v93-so-844x390.png` · `v93-so-result-844x390.png` · `v93-match-report-844x390.png` · `v93-pk-740x360.png`) · v91 회귀(GOAL!! 연출·창단식·비서·은퇴 33세·이적시장 창·관리자 스킵 90분 완주) 유지
 
-**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=93&b=96`
+**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=93&b=96` (커밋 `d779b01` · Pages built · **라이브 md5 6/6 일치** · 라이브 실기: PK 무대 → 드래그 슛 → GOAL!! 팝업 · 승부차기 스코어보드 · 오류 0 · `preview/v93/v93-live-pk-844x390.png` · `v93-live-goal-844x390.png` · `v93-live-so-844x390.png`)
 # ⚽ 꼬마일레븐 FC v92 — 오프닝 4컷: 자신만만한 취임 회견 · 무전술 파국 · 이제 당신이 감독 · 목표는 우승 (`?v=92&b=95`)
 
 **v92는 "시작 화면에 4장짜리 코믹 오프닝이 붙은" 버전**입니다. 호진님 요청 원문 —

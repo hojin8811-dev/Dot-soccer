@@ -172,7 +172,8 @@ v91 회귀 — `scripts/v91_check.py` 재실행 결과는 아래 참고. 캡처 
 - **match** — 실제 경기에서 직접 찬 PK 골 → `skipToEnd()` 90분 정상 종료 → 결과서 스코어·득점자 일치
 - **ui** — 844×390 / 740×360 무대 요소 넘침 0 · 캔버스에 골대가 실제로 그려짐(픽셀)
 - **회귀** — v91 GOAL!! 팝업·폭죽·쉐이크·슬로모션, v91 창단식, v89 비서 11명, v87 은퇴·이적시장, 관리자 스킵이 PK 에 멈추지 않고 90분 완주
-- 캡처 `preview/v93/` — `v92-pk-aim-844x390.png` · `v92-pk-844x390.png` · `v92-pk-after-844x390.png` · `v92-pk-740x360.png` · `v92-so-844x390.png` · `v92-so-result-844x390.png` · `v92-match-report-844x390.png`
+- **라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=93&b=96` (커밋 `d779b01` · Pages build success · 라이브 md5 6/6 일치(index·match·game·style·sw·manifest) · `scripts/v93_check.py live` 8/8 · 라이브 실기 PK→GOAL!!·승부차기 오류 0)
+- 캡처 `preview/v93/` — `v93-pk-aim-844x390.png` · `v93-pk-844x390.png` · `v93-pk-after-844x390.png` · `v93-pk-740x360.png` · `v93-so-844x390.png` · `v93-so-result-844x390.png` · `v93-match-report-844x390.png` · 라이브 `v93-live-pk-844x390.png` · `v93-live-goal-844x390.png` · `v93-live-so-844x390.png`
 - **QA 훅**(하네스 전용): `M.pkState()` · `M.pkAim(gx,gy,power)` · `M.pkAuto()` · `M.pkGeom()` · `M.v92()` · `M.pkSample(gx,gy,power,n)` · `M.pkFast(k)` · `M.pkShootout(opts)` · `M.pkQaAuto(on)`
 - **저장 호환** — 세이브 구조 변경 없음. `M.start()`·`M.stop()` 이 무대를 닫고, `qaSim`/`skipToEnd` 는 `PK.qaAuto` 로 자동 처리해 90분 시뮬이 멈추지 않는다
 
