@@ -10,7 +10,7 @@
   python3 scripts/v89_check.py ver sec tut brief event econ ui regress
   python3 scripts/v89_check.py ver live
 """
-import os, sys, re, time, json, subprocess, hashlib
+import os, sys, re, time, json, subprocess, hashlib, urllib.request
 os.environ.setdefault('PLAYWRIGHT_BROWSERS_PATH', '/workspace/.pw-browsers')
 os.environ['LD_LIBRARY_PATH'] = '/workspace/.cache/syslibs/usr/lib/x86_64-linux-gnu'
 from playwright.sync_api import sync_playwright  # noqa: E402
@@ -505,7 +505,22 @@ def check_live(pg):
     pg.evaluate("() => document.querySelector('[data-act=sectskip]').click()")
     pg.wait_for_timeout(600)
     pg.screenshot(path=os.path.join(SHOT, 'v89-live-home.png'))
-    print('  live 공개 파일 md5 대조', flush=True)
+    # 공개 파일 md5 대조 — 로컬 == 라이브
+    files = ['index.html', 'js/game.js', 'js/data.js', 'js/match.js', 'css/style.css', 'sw.js',
+             'manifest.webmanifest', 'assets/secretaries/sec_haneul.webp',
+             'assets/secretaries/sp_01.webp', 'assets/secretaries/sp_09.webp']
+    miss = []
+    for f in files:
+        try:
+            req = urllib.request.Request(BASE + f + '?cb=' + str(int(time.time())),
+                                         headers={'Cache-Control': 'no-cache', 'User-Agent': 'v89-check'})
+            live = hashlib.md5(urllib.request.urlopen(req, timeout=25).read()).hexdigest()
+        except Exception as e:  # noqa: BLE001
+            miss.append(f + ' (' + str(e)[:40] + ')')
+            continue
+        if live != md5(f):
+            miss.append(f + ' live=' + live[:8] + ' local=' + md5(f)[:8])
+    chk(not miss, '라이브 md5 일치 (%d개 파일)' % len(files), miss)
 
 
 def main():
