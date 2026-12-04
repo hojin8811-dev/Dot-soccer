@@ -167,6 +167,7 @@ S.secretary = {
 - `#m-sec` 오버레이(카드 최대 94vh · 내부 스크롤) — 844×390에서 보고 카드 548×247, 첫 브리핑 600×136, 740×360에서도 화면 안.
 - 홈 배너 30px + `.lobby` 높이 −33px → 844×390 스크롤 0 · 킥오프 버튼·미니 버튼 전부 보임(좌표 검증).
 - `scripts/v89_check.py ver sec tut brief event econ ui regress` — **90/90 PASS**, 콘솔/페이지/HTTP 오류 0.
+- 참고: `scripts/v88_check.py`의 `ver`·`econ` 모드는 v88 버전 문자열·v88 경제 상수를 그대로 검사하므로 v89 트리에서는 실패하는 것이 정상이다(회귀는 `v89_check.py regress`가 본다). 과거 버전 검수 기록은 `work/v88_balance_result.md`·`work/v87_balance_report.md`.
 - `scripts/v89_check.py live` — **4/4** · 라이브 md5 **10/10 일치**(index.html · game.js · data.js · match.js · style.css · sw.js · manifest · sec_haneul.webp · sp_01 · sp_09) · 라이브 첫 브리핑·비서 11명 확인 (`preview/v89/v89-live-tutorial.png` · `v89-live-home.png`).
 - 회귀: 컨디션 −8~−12(12회) · 이적시장 1·4·19·22R 개장 / 5·23R 마감 · 은퇴 33세 포함·32세 0시즌 제외.
 - 캡처: `preview/v89/` (첫 브리핑 · 경기 후 보고 · 홈 배너 · 비서실 · 이벤트 배너 · 저컨디션 홈 · 라이브).
