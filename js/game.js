@@ -3206,6 +3206,31 @@
     setSheet('포메이션 상성 도감', html, 'mu-sheet');
   }
 
+  /* v85 — 전술 카드 덱 카드. 공식전 홈에 섞여 있던 것을 '마이팀(전술·라인업 총괄)' 탭으로 옮겼다. */
+  function deckCardHTML() {
+    var dcs = deckCards();
+    /* v25c (L8) — 덱을 1~2장만 편성하면 실제 손패도 그만큼만 뽑힌다. 안내문을 실제와 맞춘다. */
+    var handNow = Math.min(3, dcs.length);
+    return '<div class="sq-card sq-deck"><div class="card-head"><b>전술 카드 덱</b><span class="meta">' + dcs.length + '장 편성 · 경기 중 손패 ' + handNow + '장</span></div>' +
+      '<div class="deckgrid">' + dcs.map(function (d) {
+        return '<div class="deckcard" style="--cc:' + d.color + '">' +
+          DS.tacticArtHTML(d.key, 'dc-art') +
+          '<div class="tg">' + d.tag + '</div>' +
+          '<div class="nm">' + d.name + '</div>' +
+          '<div class="mt">MOM <em>' + d.cost + '</em></div></div>';
+      }).join('') + '</div>' +
+      '<button class="btn ghost sm wide" style="margin-top:5px" data-act="deck">덱 편성 · 6장 선택</button></div>';
+  }
+
+  /* v85 — 챌린지 매치 카드. 공식전 홈에 있던 것을 'S매치(스페셜·대전 중심)' 탭으로 옮겼다. */
+  function challengeCardHTML() {
+    var left = S.challengeLeft;
+    return '<div class="card tight span2 ch-card"><div class="row between" style="gap:8px">' +
+      '<div style="min-width:0"><div class="b" style="font-size:11.5px">⚡ 챌린지 매치</div>' +
+      '<div class="tiny muted">최강 구단과 붙어 보상 <b>2배</b> · 이번 시즌 ' + left + '회 남음 · 리그 일정에는 영향 없음</div></div>' +
+      '<button class="btn sm primary" data-act="challenge" ' + (left <= 0 ? 'disabled' : '') + '>도전</button></div></div>';
+  }
+
   function renderHome() {
     var box = document.getElementById('screen-home');
     if (!box) { return; }
@@ -3303,7 +3328,7 @@
         '<button data-act="scrollto" data-to="home-schedule">통합 일정</button>' +
         '<button data-act="scrollto" data-to="home-table">리그 순위표</button>' +
         '<button data-act="scrollto" data-to="home-scout">상대 스카우팅</button>' +
-        '<button data-act="deck">전술 카드</button>' +
+        '<button data-act="deck">전술 카드 편성</button>' +
         (S.events && S.events.pending ? '<button class="ev" data-act="eventopen">🎉 라커룸 이벤트</button>' : '') +
         (ensureV78().story.pending ? '<button class="ev story" data-act="storyopen">📨 편지 도착</button>' : '') +
         (S.condition < COND_WARN && restAvailable() ? '<button class="ev" data-act="rest">무료 휴식 +' + restGainNow() + '</button>' : '') +
@@ -3345,21 +3370,6 @@
       '<span class="lb-sub">영입 · 방출 · 스카우트</span>' +
       '<em class="lb-go">›</em></button>';
 
-    var deckHTML = '';
-    var dcs = deckCards();
-    /* v25c (L8) — 덱을 1~2장만 편성하면 실제 손패도 그만큼만 뽑힌다. 안내문을 실제와 맞춘다. */
-    var handNow = Math.min(3, dcs.length);
-    deckHTML = '<div class="card tight">' +
-      '<div class="card-head"><b>전술 카드 덱</b><span class="meta">' + dcs.length + '장 편성 · 경기 중 손패 ' + handNow + '장</span></div>' +
-      '<div class="deckgrid">' + dcs.map(function (d) {
-        return '<div class="deckcard" style="--cc:' + d.color + '">' +
-          DS.tacticArtHTML(d.key, 'dc-art') +
-          '<div class="tg">' + d.tag + '</div>' +
-          '<div class="nm">' + d.name + '</div>' +
-          '<div class="mt">MOM <em>' + d.cost + '</em></div></div>';
-      }).join('') + '</div>' +
-      '<button class="btn ghost sm wide" style="margin-top:5px" data-act="deck">덱 편성 · 6장 선택</button></div>';
-
     var lastHTML = '';
     if (S.lastResult && S.lastReport) {
       var lr = S.lastResult;
@@ -3374,7 +3384,7 @@
     box.innerHTML =
       '<div class="lobby">' + heroHTML + '<div class="lb-tiles">' + tileHTML + '</div></div>' +
       '<div class="lobby-more">' +
-      '<div class="lm-head"><b>구단 정보</b><span>순위표 · 컵대회 · 전술 카드 · 시즌 기록</span></div>' +
+      '<div class="lm-head"><b>구단 정보</b><span>순위표 · 컵대회 · 일정 · 시즌 기록</span></div>' +
       (prepH ? '<div class="lm-item" id="home-scout">' + scoutHTML(prepH) + '</div>' : '') +
       scheduleHTML() +
       eventHTML() + storyCardHTML() +
@@ -3385,7 +3395,6 @@
       '<div class="zlegend">' + legendInner + '</div>' +
       '<div class="tiny muted" style="margin-top:3px">' + (view === S.division ? '우리 리그' : '관전용 · ' + divName(view) + ' 다른 리그') + ' · ' + totalTeams + '팀 · ' + roundInfo().total + '라운드 · ' + roundLabel() + '</div>' +
       '</div>' +
-      deckHTML +
       '<div class="card lm-item">' +
       '<div class="card-head"><b>시즌 기록</b><span class="meta">시즌 ' + S.season + ' · ' + divName(S.division) + ' 리그</span></div>' +
       (raceBadgeHTML() ? '<div class="row" style="gap:4px;margin-bottom:5px">' + raceBadgeHTML() + '</div>' : '') +
@@ -3400,15 +3409,8 @@
       '<div class="tiny muted" style="margin-top:5px">통산 전적 · ' + S.totals.matches + '경기 ' +
       S.totals.wins + '승 ' + S.totals.draws + '무 ' + S.totals.losses + '패 · ' +
       S.totals.goals + '득 ' + S.totals.conceded + '실</div></div>' +
-      lastHTML + cupHTML() + contHTML() + lgCwcHTML() + lgRuleHTML() + raceCardHTML() + lgCycleHTML() +
+      lastHTML + cupHTML() + contHTML() + raceCardHTML() +
       (next && !cupNx ? rivalCardHTML(opp) : '') +
-      '<div class="card lm-item tight"><div class="row between"><div><div class="b" style="font-size:11.5px">유저 대전 · 비동기 PvP</div>' +
-      '<div class="tiny muted">내 구단 코드를 보내 친구와 붙기 · 전적 ' + ensurePvp().w + '-' + ensurePvp().d + '-' + ensurePvp().l + '</div></div>' +
-      '<div class="row" style="gap:4px"><button class="btn sm" data-act="pvpmycode">코드 복사</button>' +
-      '<button class="btn sm primary" data-act="pvpenter">도전</button></div></div></div>' +
-      '<div class="card lm-item tight"><div class="row between"><div><div class="b" style="font-size:11.5px">챌린지 매치</div>' +
-      '<div class="tiny muted">최강 구단과 붙어 보상 2배 · 이번 시즌 ' + S.challengeLeft + '회</div></div>' +
-      '<button class="btn sm" data-act="challenge" ' + (S.challengeLeft <= 0 ? 'disabled' : '') + '>도전</button></div></div>' +
       '</div>';
 
     paintEmblems(box);
@@ -3565,7 +3567,8 @@
       smatchGroupHead('tower', '챌린지 타워', 'CHALLENGE TOWER', '10층 · 층마다 다른 룰') + towerHTML() +
       smatchGroupHead('practice', 'S1~S4 연습 경기', 'PRACTICE', '전력대별 4단계 · 승리 시 기본 ' + fmt(smatchWinBase())) +
       cards +
-      smatchGroupHead('pvp', '유저 대전 · 비동기 PvP', 'ASYNC PVP', '구단 코드로 친구와 1:1 · 라이벌 4팀') +
+      smatchGroupHead('pvp', '챌린지 · 유저 대전', 'CHALLENGE · ASYNC PVP', '최강 구단 보상 2배 · 구단 코드로 1:1') +
+      challengeCardHTML() +
       pvpMainHTML() + pvpRivalsHTML() +
       /* 마지막 행 — 내 전적 + 안내 (2열 짝) */
       pvpHistoryHTML() +
@@ -3722,6 +3725,7 @@
       '<button class="btn primary sm" data-act="evolvelist">롤 진화</button>' +
       '<button class="btn ghost sm" data-act="tutreplay" title="첫 공식전 코치마크를 다시 봅니다">조작 가이드</button>' +
       '</div>' +
+      deckCardHTML() +
       '<div class="sq-card sq-syn"><div class="card-head"><b>라커룸 성향</b><span class="meta">3명↑ 시너지</span></div>' + synHTML +
       '<div class="syn-fx tiny muted">승부욕=슈팅·압박 · 창의=스루패스·전환 · 헌신=압박·태클·체력 · 냉정=패스 오차↓</div></div>' +
       '<div class="sq-card sq-mood"><div class="card-head"><b>팀 분위기</b><span class="meta">연승·연패</span></div>' + moodHTML() + '</div>' +
@@ -9246,7 +9250,7 @@
     var subs = [
       { k: 'team', n: '구단', ico: '🏟' },
       { k: 'youth', n: '유소년', ico: '🌱' },
-      { k: 'record', n: '기록 · 성장', ico: '📈' }
+      { k: 'record', n: '유산 · 기록', ico: '🏆' }
     ];
     var i, btns = '';
     for (i = 0; i < subs.length; i++) {
@@ -10530,7 +10534,10 @@
          구단 위상 → 영구 기록(통산·트로피·명예의 전당) → 스태프·세대교체 → 구단 꾸미기·초기화 */
       out += repHTML() + boardHTML() +
         lgRecordHTML('chronicle') + lgRecordHTML('legacy') +
+        lgCycleHTML() +                       /* v85 — 공식전에서 옮김: 리그 생태계 + 구단 유산(별·계약) */
         lgRecordHTML('totals') + trophyHTML() +
+        lgCwcHTML() +                         /* v85 — 공식전에서 옮김: 세계 클럽 월드컵 */
+        lgRuleHTML() +                        /* v85 — 공식전에서 옮김: 특수 룰 시즌 (없으면 빈 문자열) */
         lgRecordHTML('chapter') + raceCardHTML() +
         hofHTML(5, null, true) +
         staffListHTML() +

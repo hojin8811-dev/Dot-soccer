@@ -1,10 +1,10 @@
 {
   "name": "꼬마일레븐 FC — 에메랄드 나이트 스타디움 로비 · 현대 전술 축구 구단 경영 RPG",
   "short_name": "꼬마일레븐 FC",
-  "description": "꼬마일레븐 FC v84 — 골대가 넉넉해지고 공이 골라인을 통과해 그물 안쪽까지 꽂힌 뒤 잔디로 떨어집니다. 그물이 타격 지점에서 파동으로 출렁이고, 단독 찬스는 슛·전진 드리블로 이어지며 박스 1:1 마무리가 시원해졌습니다. 올라운더·유망주 0원 방출·나이별 이적료·터치라인 지시 유지. 844×390 한 화면 벤토 대시보드.",
+  "description": "꼬마일레븐 FC v85 — 다섯 탭을 제자리에: 공식전(경기·일정·순위·시즌 기록) · S매치(스페셜·챌린지·유저 대전) · 마이팀(전술·라인업·전술 카드 덱) · 클럽(구단·유소년·유산·기록) · 이적시장. 844×390 한 화면 벤토 대시보드.",
   "lang": "ko",
   "dir": "ltr",
-  "start_url": "./index.html?v=84&b=87",
+  "start_url": "./index.html?v=85&b=88",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
@@ -16,19 +16,19 @@
   ],
   "icons": [
     {
-      "src": "icons/icon-192.png?v=84&b=87",
+      "src": "icons/icon-192.png?v=85&b=88",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png?v=84&b=87",
+      "src": "icons/icon-512.png?v=85&b=88",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-maskable-512.png?v=84&b=87",
+      "src": "icons/icon-maskable-512.png?v=85&b=88",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
