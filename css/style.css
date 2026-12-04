@@ -3420,6 +3420,9 @@ body.rot { overflow: hidden; }
 
 /* 레전드 필살기 배지 (선수 상세) */
 .chip.legend { background: linear-gradient(100deg, #ffe9a8, #ffc93c); color: #4a2c00; font-weight: 900; }
+/* v84 — 올라운더 배지(5개 포지션 적성 8~9) */
+.chip.utility { background: linear-gradient(100deg, #cdeaff, #9fd0ff); color: #123a5c; font-weight: 900; }
+.tag.lock { background: #efe3c8; color: #6b532a; font-weight: 800; }
 .lg-skill { display: flex; align-items: center; gap: 6px; margin: 4px 0 2px; padding: 4px 7px; border-radius: 8px;
   border: 1px solid var(--lc, #ffc93c); background: linear-gradient(100deg, rgba(255,201,60,.20), rgba(255,201,60,.05)); }
 .lg-skill .lgs-icon { font-size: 15px; flex: 0 0 auto; }
@@ -3691,7 +3694,7 @@ main { margin-left: 64px; padding: 7px 8px 8px; }
   position: relative; z-index: 2; height: 100%;
   display: flex; flex-direction: column; padding: 9px 12px 10px;
 }
-.lb-hero-copy { flex: 1 1 auto; min-height: 0; width: 57%; display: flex; flex-direction: column; }
+.lb-hero-copy { flex: 1 1 auto; min-height: 0; width: 57%; display: flex; flex-direction: column; overflow: hidden; }
 .lb-top { display: flex; align-items: baseline; gap: 7px; }
 .lb-kick {
   font-size: 9.5px; font-weight: 900; letter-spacing: .6px; color: #cfe3b4;
@@ -3845,6 +3848,41 @@ main { margin-left: 64px; padding: 7px 8px 8px; }
 }
 
 /* ═════════ v74 — 포메이션 상성 (로비 한 줄 · 스카우팅 블록 · 상성 도감) ═════════ */
+/* ═════════════ v84 — 낮은 가로(모바일 브라우저 UI 포함) '다음 경기' 카드 겹침·잘림 정리 ═════════════
+   제보: 844×390 계열에서 ① 상단 '다음 경기 3/38R · 원정 21:00' 줄이 팀 엠블럼 박스와,
+   ② 팀 박스의 '전력 69'가 배지 줄과, ③ 배지 아래 스카우팅 줄이 '⚡ 전술 우위' 박스와 겹쳤다.
+   원인은 카드 높이(100dvh-57)가 줄어들 때 .lb-teams 가 자기 내용보다 작게 압축되며 위아래로
+   넘치는 것 + 줄 간격·여백이 그대로인 것. 높이 구간별로 한 단계씩 조인다. */
+@media (orientation: landscape) and (max-height: 430px) {
+  .lb-hero-in { padding: 7px 10px 8px; }
+  .lb-kick { font-size: 8.5px; padding: 1px 6px; }
+  .lb-rnd { font-size: 16px; letter-spacing: -.5px; }
+  .lb-rnd em { font-size: 9.5px; }
+  .lb-venue { font-size: 8px; }
+  .lb-teams { min-height: 0; overflow: hidden; gap: 4px; }
+  .lb-team { padding: 2px 2px 3px; gap: 0; }
+  .lb-team canvas { width: 20px; height: 24px; }
+  .lb-team b { font-size: 8.5px; line-height: 1.15; }
+  .lb-team span { font-size: 7.5px; line-height: 1.15; }
+  .lb-vs b { font-size: 10px; }
+  .lb-vs span { font-size: 6.5px; }
+  .lb-badges { margin: 1px 0 3px; gap: 3px; }
+  .lb-badges span { font-size: 7.5px; padding: 1px 5px; }
+  .lb-badges b { font-size: 9px; }
+  .lb-scout { font-size: 8px; line-height: 1.25; margin-bottom: 3px; }
+  .lb-mu { margin: 0 0 4px; padding: 2px 6px; font-size: 8px; }
+  .lb-kickbtn { height: 34px; font-size: 12.5px; }
+  .lb-mini { margin-top: 4px; }
+  .lb-mini button { height: 19px; font-size: 8px; }
+}
+@media (orientation: landscape) and (max-height: 350px) {
+  /* 아주 낮은 화면 — 다음 경기 미리보기 줄은 접어 카드가 넘치지 않게 한다 */
+  .lb-nextup { display: none; }
+  .lb-hero-in { padding: 6px 9px 7px; }
+  .lb-team canvas { width: 18px; height: 21px; }
+  .lb-kickbtn { height: 32px; font-size: 12px; }
+}
+
 .lb-mu {
   display: flex; align-items: center; gap: 5px; margin: -2px 0 5px;
   padding: 3px 7px; border-radius: 9px;

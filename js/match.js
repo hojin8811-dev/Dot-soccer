@@ -860,7 +860,9 @@
   var fadeFx = { t: 0, t0: 0.5 };                           /* v30 — 세리머니 → 킥오프 암전 전환 */
   var goalStage = null, goalT = 0;                          /* 'celebrate' 세리머니 동안만 사용 */
   var cel = null;                                           /* 세레모니 (득점자·코너·동료) */
-  var netFx = { t: 0, t0: 1.15, side: 'home' };             /* 골망 출렁임 */
+  /* v84 — 골망 출렁임 상태. imp = 공이 그물을 때린 월드 좌표(좌/중/우 · 상/하가 여기서 나온다),
+     amp = 타격 세기. drawGoalNets 가 이 값으로 그물 메쉬를 매 프레임 변형해 그린다. */
+  var netFx = { t: 0, t0: 1.75, side: 'home', amp: 0, imp: { x: 50, y: 0, z: 1.2 }, hitN: 0 };
   var crowd = { energy: 0, acc: 0, flashes: [], wave: 0 };   /* 관중석 반짝임·깃발·파도 */
   var lastGoalXg = 0, lastGoalAssist = '';
   var cmtQ = [], cmtT = 0;                                  /* 해설 대기열 */
@@ -1380,6 +1382,7 @@
   var AI_CHECKS = [55, 70, 80];                        /* AI 감독이 점수를 훑는 경기 분 */
   var trans = { side: null, t: 0, t0: TRANS_SECONDS, kind: null };
   var oneTwo = null;                                   /* 진행 중인 원투(월 패스) */
+  var carrierSolo = false;                             /* v84 — 이번 판단에서 '단독 찬스'인가 */
   var aiPosture = 'balanced';                          /* away 팀 감독의 현재 포스처 */
   var aiCheckIdx = 0;
   var shotLog = [];                                    /* {side,x,y,xg,onTarget,isGoal,min,scorer} */
@@ -2085,6 +2088,20 @@
        가장자리에 헛공간(관중석만 보이는 곳)이 생기지 않고 ⑵ 공은 언제나 화면 안에 남는다.
        전체뷰(1.0배)는 중앙 고정 — 예전 그대로. */
     if (ISO.on) {
+      /* v84 — 골인 장면: 골문·그물 상자가 화면 안에 확실히 들어오도록만 클램프한다.
+         (v70의 마름모 클램프는 '관중석만 보이는 헛공간'을 막으려고 골 코너로의 팬을 막아,
+          정작 공이 골망에 꽂히는 순간 골대가 화면 위 끝에 걸쳤다. 골 연출 동안만 푼다) */
+      if (ball.net && ball.kind === 'net' && ball.net.t <= 0.95 && cam.z > CAM_Z_FULL + 0.001) {
+        var gTop = isoScreen(50, ball.net.side === 'home' ? -V84.netD : WORLD_H + V84.netD);
+        var gBot = isoScreen(50, ball.net.side === 'home' ? 0 : WORLD_H);
+        var barPx2 = goalBarWorld() * depthPx(1);
+        var topY2 = Math.min(gTop.y, gBot.y) - barPx2, botY2 = Math.max(gTop.y, gBot.y);
+        var mTop = 56 / cam.z, mBot = 18 / cam.z, mSide = 14 / cam.z;
+        var yLo2 = botY2 - hh + mBot, yHi2 = topY2 + hh - mTop;
+        cam.y = (yLo2 > yHi2) ? (topY2 + botY2) / 2 : clamp(cam.y, yLo2, yHi2);
+        cam.x = clamp(cam.x, gBot.x + 10 - hw + mSide, gBot.x - 10 + hw - mSide);
+        return;
+      }
       if (cam.z > CAM_Z_FULL + 0.001) {
         /* v70 — 화면 창이 피치 다이아몬드(마름모) 안에 들어가는 중심 범위로 클램프.
            다이아몬드가 45°라 x·y를 따로 자르는 대신 마름모 경계(|dx|/ax + |dy|/ay ≤ 1)를 쓴다.
@@ -2155,8 +2172,24 @@
       fy = g.y * 0.16 + fy * 0.84;
     }
     if (play.phase === 'goal' && cel && cel.scorer) {
-      sp = scr(cel.scorer.x, cel.scorer.y);
-      tz = CAM_Z_GOAL; fx = sp.x; fy = sp.y;
+      /* v84 — 골인 직후(공이 그물에 꽂히고 떨어지는 동안)는 골문을 화면 가운데 두고,
+         공이 잔디에 내려앉으면 세리머니(득점자)로 카메라를 넘긴다.
+         (v83까지는 골과 동시에 득점자 코너로 팬해, 정작 골망에 꽂히는 장면이 화면 밖이었다) */
+      var gSideV84 = (ball.net && ball.net.side) ? ball.net.side
+        : (cel.scorer.side === 'home' ? 'home' : 'away');
+      if (ball.kind === 'net' && ball.net && ball.net.t <= 0.95) {
+        /* 골문·그물 상자를 화면 가운데보다 살짝 아래에 두어 위쪽 전광판을 피한다 */
+        var gTopG = isoScreen(50, gSideV84 === 'home' ? -V84.netD : WORLD_H + V84.netD);
+        var gBotG = isoScreen(50, gSideV84 === 'home' ? 0 : WORLD_H);
+        var barPxG = goalBarWorld() * depthPx(1);
+        var topYG = Math.min(gTopG.y, gBotG.y) - barPxG, botYG = Math.max(gTopG.y, gBotG.y);
+        tz = CAM_Z_GOAL * 0.86;
+        fx = gBotG.x + 8;
+        fy = (topYG + botYG) / 2 - H * 0.045 / tz;
+      } else {
+        sp = scr(cel.scorer.x, cel.scorer.y);
+        tz = CAM_Z_GOAL; fx = sp.x; fy = sp.y;
+      }
     } else if (play.phase === 'setpiece' && play.setpiece) {
       g = goalMouthPt(play.setpiece.side);
       if (play.setpiece.type === 'pk' || play.setpiece.type === 'corner') {
@@ -3623,10 +3656,14 @@
       halfScore[0][1] = v42cfg.handicap;
     }
     tactic = cfg.tactics || 'balanced';
-    /* v20 ① — 새 경기는 저장된 전술(S.tactics)에서 출발하고, 나머지 지시는 기본값 */
+    /* v20 ① — 새 경기는 저장된 전술(S.tactics)에서 출발한다.
+       v84 — 터치라인 지시(성향·압박·라인·공격 루트)도 **유저가 마지막으로 고른 값**을 그대로 이어받는다
+       (cfg.touch = 세이브 S.touch). 값이 없거나 옛 세이브면 기본값으로 보정한다. */
     touch = {
-      mentality: LEGACY_MENT[tactic] || 'balanced',
-      pressing: 'normal', line: 'standard', focus: 'balance'
+      mentality: (cfg.touch && TOUCH_DEF.mentality.opts.some(function (o) { return o.v === cfg.touch.mentality; }) ? cfg.touch.mentality : (LEGACY_MENT[tactic] || 'balanced')),
+      pressing: (cfg.touch && TOUCH_DEF.pressing.opts.some(function (o) { return o.v === cfg.touch.pressing; }) ? cfg.touch.pressing : 'normal'),
+      line: (cfg.touch && TOUCH_DEF.line.opts.some(function (o) { return o.v === cfg.touch.line; }) ? cfg.touch.line : 'standard'),
+      focus: (cfg.touch && TOUCH_DEF.focus.opts.some(function (o) { return o.v === cfg.touch.focus; }) ? cfg.touch.focus : 'balance')
     };
     /* v74 — 포메이션 상성·전술 꿍합을 이 경기의 전력차에 얹는다 */
     muBoot();
@@ -3667,6 +3704,8 @@
     v81t = blankV81();                           /* v81 — 수비 블록 복귀·3줄 압축 계측 초기화 */
     v73t = blankV73();                           /* v73 — 톡·롤 드리블 계측 초기화 */
     v74t = blankV74();                           /* v74 — 상성·전술 궁합 계측 초기화 */
+    v84t = blankV84();                           /* v84 — 골대·골인·슛 정확도 계측 초기화 */
+    ball.net = null; ball.entryH = null;
     ball.tapT = 0; ball.tapSide = 0; ball.vz = 0;
     v69Count.frame = -1;
     v60RoleBoot();
@@ -3720,7 +3759,7 @@
     slowmo = { t: 0, t0: 0, k: 1 };
     goalCutinPend = 0; goalCutinWho = null;
     fadeFx = { t: 0, t0: 0.5 };
-    netFx = { t: 0, t0: 1.15, side: 'home' };
+    netFx = { t: 0, t0: V84.ripT, side: 'home', amp: 0, imp: { x: 50, y: 0, z: 1.2 }, hitN: 0 };
     crowd = { energy: 0, acc: 0, flashes: [], wave: 0 };
     lastGoalXg = 0; lastGoalAssist = '';
     cmtQ = []; cmtT = 0;
@@ -4395,15 +4434,75 @@
   /* 페이지가 뜨자마자 피치 이미지를 미리 받아 둔다 (경기 시작 시 대기 없음) */
   loadPitchImage();
 
+  /* ═════════════ v84 — 골대 크기 · 골인 연출 · 그물망 출렁임 ═════════════
+     호진님 지시: "골대가 선수·공에 비해 아쉽다(특히 844×390 사선 뷰). 공이 골망 안쪽까지
+     들어가는 게 안 보이고, 그물이 출렁이는 느낌도 약하다."
+     ① 골대: 폭 10.76 → 15.2 월드(반폭 7.6) · 높이 계수 0.40 → 0.46 · 그물 깊이 2.9 → 5.4.
+        (844×390 사선 뷰 기준 골문 화면 폭 약 30 → 43px · 그물 상자 깊이 8 → 15px)
+     ② 판정 = 렌더: 슛 조준(온타깃/빗나감/골포스트)·골포스트 타격·골키퍼 각도 클램프·공의
+        골망 진입 경계가 모두 goalMouth()/V84 하나를 본다. 골문 밖으로 조준된 슛은 골이 되지 않는다.
+     ③ 골인: 득점 순간 공은 골라인에서 멈추지 않고 그물 안쪽까지 날아가고(ball.kind='net'),
+        그물에 닿으면 속도가 죽어 잔디 위로 떨어진다. 그물 메쉬는 매 프레임 변형해 그려 출렁임이
+        선으로 또렷하게 보인다. */
+  var V84 = {
+    on: true,
+    halfW: 7.6,             /* 골문 반폭(월드) — 기존 5.38. 박스(20.35~79.65) 안에 넉넉히 들어간다 */
+    hK: 0.46,               /* 골대 높이 = 골문 폭 × hK (기존 0.40) */
+    netD: 5.4,              /* 그물 깊이(월드) — 기존 2.9. 공 하나가 들어가 굴러도 남는 상자 */
+    entrySpd: 0.80,         /* 골라인 통과 순간 속도 계승 비율 */
+    netDrag: 9.6,           /* 그물에 닿은 뒤 수평 감속 */
+    netFall: 132,           /* 그물에 닿은 뒤 낙하 중력 */
+    ripT: 1.75,             /* 그물 출렁임 지속(초) */
+    ripAmp: 2.30,           /* 그물 출렁임 최대 변형(월드) */
+    soloDist: 34,           /* 단독 찬스 판정 — 골문 34 이내 */
+    soloLane: 2.9,          /* 골문까지 이 거리 안에 수비수가 없으면 길이 열렸다 */
+    soloShot: 0.90,         /* 단독 찬스에서 슈팅을 고르는 하한 확률 */
+    boxAcc: 0.085,          /* 박스 안·마크가 비었을 때 온타깃 보정 */
+    soloAcc: 0.055,         /* 단독 찬스 온타깃 보정 */
+    accCap: 0.93,           /* 온타깃 확률 상한(기존 0.90) */
+    boxXgK: 0.90,           /* 위 보정으로 늘어난 득점을 상쇄하는 박스 슛 xG 계수 */
+    postK: 0.32             /* 빗나간 슛 중 골대(포스트·크로스바)를 맞는 비율 — v83과 동일 */
+  };
+  function goalHalfW() { return V84.halfW; }
+  function goalMouthX0() { return 50 - V84.halfW; }
+  function goalMouthX1() { return 50 + V84.halfW; }
+  /* 크로스바 높이(월드 z) — 그리기(isoGoalGeom)와 같은 계산 */
+  function goalBarWorld() {
+    var f0 = isoScreen(ISO_PITCH.goalX0, 0), f1 = isoScreen(ISO_PITCH.goalX1, 0);
+    var gw = Math.hypot(f1.x - f0.x, f1.y - f0.y) || 1;
+    var zpxPer = depthPx(1) || 1;
+    return (gw * V84.hK) / zpxPer;
+  }
+  /* v84 — 슛 조준 x. 골문(goalMouthX0~X1) 안쪽/바깥을 정확히 겨냥한다 */
+  function shotAimX(fit, fs, onTarget, postHit) {
+    var hw = V84.halfW;
+    var curl = (fit === 'curl' ? (fs === 'R' ? 0.9 : -0.9) : 0);
+    if (postHit) {
+      if (chance(0.55)) { return 50 + (chance(0.5) ? -1 : 1) * hw; }     /* 골포스트 */
+      return 50 + range(-0.9, 0.9) * hw * 0.45;                          /* 크로스바(중앙 상단) */
+    }
+    if (onTarget) { return clamp(50 + range(-1, 1) * (hw - 0.95) + curl, 50 - hw + 0.6, 50 + hw - 0.6); }
+    return 50 + (chance(0.5) ? -1 : 1) * (hw + range(0.45, 4.9));
+  }
+  /* v84 QA 계측 — 슛/온타깃/골/골대 타격/단독 찬스 백패스 */
+  function blankV84() {
+    return { shot: 0, onT: 0, goal: 0, post: 0, boxShot: 0, boxOnT: 0, netEntry: 0, netHit: 0,
+      solo: 0, soloShot: 0, soloDrib: 0, soloBackTry: 0, soloBackOk: 0, soloPassFwd: 0,
+      ripMax: 0, ripFrames: 0, entryDepthMax: 0 };
+  }
+  var v84t = blankV84();
+
   /* ═════════════ v63 ① — 사선(아이소메트릭) 스타디움 ═════════════
      정적 레이어(한 번만 그린다)에 잔디 줄무늬·터치라인·박스·아크·코너 아크·
-     입체 골대(포스트+크로스바+그물)·코너 플래그·트랙·펜스·관중석을 사선으로 그린다.
+     입체 골대(포스트+크로스바)·코너 플래그·트랙·펜스·관중석을 사선으로 그린다.
+     v84 — 그물 메쉬는 여기서 그리지 않는다(출렁임 때문에 매 프레임 다시 그린다).
      카메라가 코너·골라인까지 가도 화면 사각형이 온통 스타디움이라 빈 공간이 없다. */
   var ISO_PITCH = {
     boxD: 18.9, boxX0: 20.35, boxX1: 79.65,      /* 40.32m × 16.5m */
     sixD: 6.3, sixX0: 36.53, sixX1: 63.47,       /* 18.32m × 5.5m */
     spotD: 12.57,                                 /* 11m */
-    goalX0: 44.62, goalX1: 55.38,                /* 7.32m */
+    goalX0: 50 - V84.halfW, goalX1: 50 + V84.halfW,   /* v84 — 7.32m → 넉넉한 15.2월드 */
+    netD: V84.netD,
     circX: 13.46, circY: 10.46,                  /* 9.15m 원 */
     cornerX: 1.47, cornerY: 1.14                 /* 1m 코너 아크 */
   };
@@ -4430,19 +4529,52 @@
   }
 
   /* 입체 골대 — 화면 좌표에 직접 그려 배율·각도가 피치와 항상 맞는다 */
-  function isoGoal(g, top) {
-    var gy = top ? 0 : WORLD_H;
-    var backY = top ? -2.9 : WORLD_H + 2.9;
+  /* v84 — 골대 지오메트리 한 곳: 그리기·판정·그물 변형이 모두 이 값을 쓴다.
+     top=true 는 y=0 쪽 골대(홈이 공격), false 는 y=WORLD_H 쪽(원정이 공격). */
+  function isoGoalGeom(top) {
     var P = ISO_PITCH;
+    var gy = top ? 0 : WORLD_H;
+    var dir = top ? -1 : 1;                      /* 그물이 뻗는 방향(골라인 밖) */
+    var backY = gy + dir * V84.netD;
     var f0 = isoP(P.goalX0, gy), f1 = isoP(P.goalX1, gy);
     var b0 = isoP(P.goalX0, backY), b1 = isoP(P.goalX1, backY);
-    var gw = Math.hypot(f1.x - f0.x, f1.y - f0.y) || 1;
-    var gh = gw * 0.40;                       /* 실제 비율(2.44/7.32=0.33)보다 조금 높게 — 사선에서 또렷하게 */
+    var gw = Math.hypot(f1.x - f0.x, f1.y - f0.y) || 1;     /* 골문 화면 폭 */
+    var gh = gw * V84.hK;                                   /* 크로스바 화면 높이 */
     var bw = Math.hypot(b1.x - b0.x, b1.y - b0.y);
-    var bh = bw * 0.40;
-    var ft0 = { x: f0.x, y: f0.y - gh }, ft1 = { x: f1.x, y: f1.y - gh };
-    var bt0 = { x: b0.x, y: b0.y - bh }, bt1 = { x: b1.x, y: b1.y - bh };
-    var i, t, a, b;
+    var bh = bw * V84.hK;
+    var zpxPer = depthPx(1) || 1;                           /* 월드 z 1 → 화면 px */
+    var H = gh / zpxPer;                                    /* 크로스바 높이(월드 z) */
+    return {
+      top: top, side: top ? 'home' : 'away', gy: gy, dir: dir, backY: backY,
+      x0w: P.goalX0, x1w: P.goalX1, gw: gw, gh: gh, bw: bw, bh: bh, H: H, zpxPer: zpxPer,
+      f0: f0, f1: f1, b0: b0, b1: b1,
+      ft0: { x: f0.x, y: f0.y - gh }, ft1: { x: f1.x, y: f1.y - gh },
+      bt0: { x: b0.x, y: b0.y - bh }, bt1: { x: b1.x, y: b1.y - bh }
+    };
+  }
+  /* 월드 (x, y, z) → 사선 화면 좌표 */
+  function iso3(x, y, z) {
+    var p = isoScreen(x, y);
+    return { x: p.x, y: p.y - (z ? depthPx(z) : 0), s: p.s, v: p.v };
+  }
+  /* v84 — 그물 변형장(월드). 공이 때린 지점(imp)에서 퍼지는 파동 + 밀려 들어간 자리.
+     좌/중/우는 imp.x, 상/하는 imp.z 로 자연스럽게 결정된다. */
+  function netDispAt(wx, wy, wz) {
+    if (netFx.t <= 0 || netFx.amp <= 0) { return 0; }
+    var k = clamp(1 - netFx.t / netFx.t0, 0, 1);            /* 0 → 1 (시간) */
+    var imp = netFx.imp;
+    var dx = (wx - imp.x) * 0.85, dy = (wy - imp.y) * 0.95, dz = (wz - imp.z) * 1.45;
+    var r = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    var decay = Math.pow(1 - k, 1.45);
+    var bulge = Math.exp(-r * r * 0.16) * (0.75 + 0.55 * Math.cos(k * 8.5));   /* 밀렸다 돌아오며 진동 */
+    var ring = Math.sin(r * 1.45 - k * 13.0) * Math.exp(-r * 0.16) * 0.85;     /* 바깥으로 퍼지는 파동 */
+    return (bulge + ring) * decay * netFx.amp;
+  }
+  /* 골대 프레임 — 그림자·그물 판 채움·포스트·크로스바 (정적 레이어에 한 번) */
+  function isoGoalFrame(g, top) {
+    var G = isoGoalGeom(top);
+    var f0 = G.f0, f1 = G.f1, b0 = G.b0, b1 = G.b1, ft0 = G.ft0, ft1 = G.ft1, bt0 = G.bt0, bt1 = G.bt1;
+    var gw = G.gw, i;
     /* 잔디에 드리우는 골대 그림자 */
     g.save();
     g.globalAlpha = 0.26;
@@ -4451,51 +4583,23 @@
     g.moveTo(f0.x, f0.y); g.lineTo(f1.x, f1.y); g.lineTo(b1.x, b1.y); g.lineTo(b0.x, b0.y);
     g.closePath(); g.fill();
     g.restore();
-    /* 그물 면 — 뒤판·지붕·옆판을 옅게 채워 '입체 상자'로 읽히게 */
+    /* 그물 면 — 뒤판·지붕을 옅게 채워 '입체 상자'로 읽히게 */
     g.save();
-    g.fillStyle = 'rgba(14,34,28,0.20)';
+    g.fillStyle = 'rgba(14,34,28,0.24)';
     g.beginPath();
     g.moveTo(b0.x, b0.y); g.lineTo(b1.x, b1.y); g.lineTo(bt1.x, bt1.y); g.lineTo(bt0.x, bt0.y);
     g.closePath(); g.fill();
-    g.fillStyle = 'rgba(14,34,28,0.14)';
+    g.fillStyle = 'rgba(14,34,28,0.15)';
     g.beginPath();
     g.moveTo(ft0.x, ft0.y); g.lineTo(ft1.x, ft1.y); g.lineTo(bt1.x, bt1.y); g.lineTo(bt0.x, bt0.y);
     g.closePath(); g.fill();
-    g.restore();
-    /* 그물 — 뒤판 · 지붕 · 옆판 */
-    g.save();
-    g.strokeStyle = 'rgba(238,252,255,0.62)';
-    g.lineWidth = Math.max(0.5, gw * 0.020);
-    for (i = 0; i <= 4; i++) {                       /* 뒤판 세로 */
-      t = i / 4;
-      a = { x: b0.x + (b1.x - b0.x) * t, y: b0.y + (b1.y - b0.y) * t };
-      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(a.x, a.y - bh); g.stroke();
-    }
-    for (i = 1; i <= 2; i++) {                       /* 뒤판 가로 */
-      t = i / 3;
-      g.beginPath();
-      g.moveTo(b0.x, b0.y - bh * t); g.lineTo(b1.x, b1.y - bh * t);
-      g.stroke();
-    }
-    for (i = 1; i <= 4; i++) {                       /* 지붕(크로스바 → 뒤 크로스바) */
-      t = i / 5;
-      g.beginPath();
-      g.moveTo(ft0.x + (ft1.x - ft0.x) * t, ft0.y + (ft1.y - ft0.y) * t);
-      g.lineTo(bt0.x + (bt1.x - bt0.x) * t, bt0.y + (bt1.y - bt0.y) * t);
-      g.stroke();
-    }
-    for (i = 0; i <= 3; i++) {                       /* 옆판 2장 */
-      t = i / 3;
-      g.beginPath(); g.moveTo(ft0.x, ft0.y + (bt0.y - ft0.y) * t); g.lineTo(f0.x, f0.y + (b0.y - f0.y) * t); g.stroke();
-      g.beginPath(); g.moveTo(ft1.x, ft1.y + (bt1.y - ft1.y) * t); g.lineTo(f1.x, f1.y + (b1.y - f1.y) * t); g.stroke();
-    }
     g.restore();
     /* 포스트 2 + 크로스바 — 굵은 흰색 */
     g.save();
     g.strokeStyle = 'rgba(250,255,253,1)';
     g.lineCap = 'round';
     g.lineJoin = 'round';
-    g.lineWidth = Math.max(2.0, gw * 0.10);
+    g.lineWidth = Math.max(2.0, gw * 0.085);
     g.shadowColor = 'rgba(0,0,0,0.35)';
     g.shadowBlur = 2;
     g.beginPath();
@@ -4503,15 +4607,108 @@
     g.moveTo(f1.x, f1.y); g.lineTo(ft1.x, ft1.y);
     g.moveTo(ft0.x, ft0.y); g.lineTo(ft1.x, ft1.y);
     g.stroke();
-    g.strokeStyle = 'rgba(205,225,218,0.75)';        /* 뒤 포스트는 얋게 */
+    g.strokeStyle = 'rgba(205,225,218,0.75)';        /* 뒤 포스트는 얇게 */
     g.shadowBlur = 0;
-    g.lineWidth = Math.max(0.9, gw * 0.04);
+    g.lineWidth = Math.max(0.9, gw * 0.035);
     g.beginPath();
     g.moveTo(b0.x, b0.y); g.lineTo(bt0.x, bt0.y);
     g.moveTo(b1.x, b1.y); g.lineTo(bt1.x, bt1.y);
     g.moveTo(bt0.x, bt0.y); g.lineTo(bt1.x, bt1.y);
     g.stroke();
     g.restore();
+  }
+  /* v84 — 그물 메쉬: 매 프레임 그린다(출렁임). netFx 가 0이면 정지 상태 그대로. */
+  function isoGoalNet(g, top) {
+    var G = isoGoalGeom(top);
+    var x0 = G.x0w, x1 = G.x1w, gy = G.gy, dir = G.dir, backY = G.backY, H = G.H;
+    var NC = 13, NR = 4, ND = 3, i, j, k2, k3, d, pt, w, z, y;
+    var fres = netFx.t > 0 ? 1 : 0;
+    var lw = Math.max(0.4, G.gw * (fres ? 0.011 : 0.008));
+    g.save();
+    g.lineCap = 'butt';
+    g.lineJoin = 'round';
+    g.lineWidth = lw;
+    /* ── 뒷그물 (가장 진하게) ── */
+    g.strokeStyle = fres ? 'rgba(248,255,253,0.78)' : 'rgba(230,248,244,0.34)';
+    for (i = 0; i <= NC; i++) {
+      w = x0 + (x1 - x0) * i / NC;
+      g.beginPath();
+      for (j = 0; j <= NR; j++) {
+        z = H * (0.02 + 0.98 * j / NR);
+        d = netDispAt(w, backY, z);
+        pt = iso3(w, backY + dir * d, z);
+        if (j === 0) { g.moveTo(pt.x, pt.y); } else { g.lineTo(pt.x, pt.y); }
+      }
+      g.stroke();
+    }
+    for (j = 1; j <= NR; j++) {
+      z = H * (0.02 + 0.98 * j / NR);
+      g.beginPath();
+      for (i = 0; i <= NC; i++) {
+        w = x0 + (x1 - x0) * i / NC;
+        d = netDispAt(w, backY, z);
+        pt = iso3(w, backY + dir * d, z);
+        if (i === 0) { g.moveTo(pt.x, pt.y); } else { g.lineTo(pt.x, pt.y); }
+      }
+      g.stroke();
+    }
+    /* ── 옆그물 2장 (중간 밝기) ── */
+    g.strokeStyle = fres ? 'rgba(238,255,250,0.58)' : 'rgba(220,244,238,0.24)';
+    for (i = 0; i < 2; i++) {
+      var sx = i ? x1 : x0, nrm = i ? 1 : -1;
+      for (j = 0; j <= ND; j++) {
+        y = gy + dir * V84.netD * (j / ND);
+        g.beginPath();
+        for (k2 = 0; k2 <= 2; k2++) {
+          z = H * (0.02 + 0.98 * k2 / 2);
+          d = netDispAt(sx, y, z);
+          pt = iso3(sx + nrm * d, y, z);
+          if (k2 === 0) { g.moveTo(pt.x, pt.y); } else { g.lineTo(pt.x, pt.y); }
+        }
+        g.stroke();
+      }
+      for (j = 1; j <= 2; j++) {
+        z = H * (0.02 + 0.98 * j / 2.6);
+        g.beginPath();
+        for (k3 = 0; k3 <= ND; k3++) {
+          y = gy + dir * V84.netD * (k3 / ND);
+          d = netDispAt(sx, y, z);
+          pt = iso3(sx + nrm * d, y, z);
+          if (k3 === 0) { g.moveTo(pt.x, pt.y); } else { g.lineTo(pt.x, pt.y); }
+        }
+        g.stroke();
+      }
+    }
+    /* ── 지붕 (가장 옅게 — 뒷그물과 겹쳐 보이지 않게) ── */
+    g.strokeStyle = fres ? 'rgba(236,255,250,0.42)' : 'rgba(214,240,234,0.16)';
+    for (j = 1; j <= 2; j++) {
+      y = gy + dir * V84.netD * (j / 3);
+      g.beginPath();
+      for (i = 0; i <= NC; i++) {
+        w = x0 + (x1 - x0) * i / NC;
+        d = netDispAt(w, y, H);
+        pt = iso3(w, y, H + d);
+        if (i === 0) { g.moveTo(pt.x, pt.y); } else { g.lineTo(pt.x, pt.y); }
+      }
+      g.stroke();
+    }
+    for (i = 0; i <= NC; i += 4) {
+      w = x0 + (x1 - x0) * i / NC;
+      g.beginPath();
+      for (j = 0; j <= 3; j++) {
+        y = gy + dir * V84.netD * (j / 3);
+        d = netDispAt(w, y, H);
+        pt = iso3(w, y, H + d);
+        if (j === 0) { g.moveTo(pt.x, pt.y); } else { g.lineTo(pt.x, pt.y); }
+      }
+      g.stroke();
+    }
+    g.restore();
+  }
+  /* 골대 전체(정적 레이어용) */
+  function isoGoal(g, top) {
+    isoGoalFrame(g, top);
+    if (netFx.t <= 0) { isoGoalNet(g, top); }
   }
 
   /* 코너 플래그 */
@@ -4673,9 +4870,9 @@
     isoEll(g, 0, WORLD_H, P.cornerX, P.cornerY, Math.PI * 1.5, Math.PI * 2); g.stroke();
     g.restore();
 
-    /* ── 6. 입체 골대 · 코너 플래그 ── */
-    isoGoal(g, true);
-    isoGoal(g, false);
+    /* ── 6. 입체 골대 · 코너 플래그 ── (v84 — 그물은 프레임에 굽지 않고 매 프레임 그린다) */
+    isoGoalFrame(g, true);
+    isoGoalFrame(g, false);
     isoFlag(g, 0, 0, 1);
     isoFlag(g, WORLD_W, 0, -1);
     isoFlag(g, 0, WORLD_H, 1);
@@ -7134,6 +7331,27 @@
     return q.side === 'home' ? q.y < line : q.y > line;
   }
 
+  /* v84 — 단독 찬스 판정: 공에서 골문 중앙까지 '슈팅 라인'에 수비수가 서 있는가.
+     ① 1:1 돌파 ② 전방 돌파 ③ 골문 앞이 텅 빈 상황을 한 곳에서 본다.
+     (GK는 골문 앞에 있는 게 정상이므로 제외한다) */
+  function goalLaneClear(p, dist) {
+    var gy = attackGoalY(p.side);
+    var ax = p.x, ay = p.y, bx = 50, by = gy;
+    var vx0 = bx - ax, vy0 = by - ay, L = Math.hypot(vx0, vy0) || 1;
+    var ux0 = vx0 / L, uy0 = vy0 / L;
+    var minD = 999, man = null, i, q, rx, ry, t, d;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q.off || q.side === p.side || isGK(q)) { continue; }
+      rx = q.x - ax; ry = q.y - ay;
+      t = rx * ux0 + ry * uy0;
+      if (t < 1.0 || t > L - 0.8) { continue; }
+      d = Math.abs(rx * (-uy0) + ry * ux0);
+      if (d < minD) { minD = d; man = q; }
+    }
+    return { clear: minD > V84.soloLane, minD: Math.round(minD * 10) / 10, len: Math.round(L * 10) / 10, man: man };
+  }
+
   function passBall(p) {
     var tiki = buffOf('tiki') > 0;
     var through = buffOf('through') > 0;
@@ -7204,6 +7422,9 @@
         if (play.stage !== 'build' || d > 26) { continue; }
       }
       fwd = (p.y - q.y) * (p.side === 'home' ? 1 : -1);
+      /* v84 — 단독 찬스에서는 뒤·옆으로 돌리는 패스를 아예 후보에서 뺀다.
+         (골문까지 길이 열렸는데 백패스로 찬스를 흘리던 흐름을 끊는다 → 전진 패스·드리블·슛) */
+      if (carrierSolo && fwd < 1.5) { v84t.soloBackTry += 1; continue; }
       open = nearestOpponent(q, 26).dist;
       /* v65 — 반대편 전환(switch) · 횡방향 전개 · 고립 보정 */
       var isOppositeSide = Math.abs(q.x - p.x) > 30;
@@ -7950,6 +8171,8 @@
   /* 압박을 받을 때 안전한 백패스/원터치 옵션 */
   function backPass(p) {
     var dir = goalDir(p.side), best = null, bv = -1, i, q, d, back, open, v;
+    /* v84 — 단독 찬스에서는 백패스를 아예 하지 않는다 */
+    if (carrierSolo) { v84t.soloBackTry += 1; return false; }
     /* v39 — 공격 3분의 1(골문 24 앞)에서는 백패스를 아예 하지 않는다.
        오픈 찬스에서도 공을 뒤로 돌려슴 유저 제보의 직접 원인이다. */
     if (Math.abs(p.y - attackGoalY(p.side)) < 24) { v39t.atkThirdBlocked += 1; return false; }
@@ -8242,6 +8465,12 @@
     var dist = Math.abs(p.y - attackGoalY(p.side));
     var opp = nearestOpponent(p, 40);
     var pressure = opp.player ? opp.dist : 40;
+    /* v84 — 단독 찬스(1:1 · 전방 돌파): 골문까지 슈팅 라인이 열려 있으면 백·횡 패스를 막고
+       전진 드리블·슛을 먼저 고른다. (호진님: "수비가 없는데 왜 뒤로 빼?") */
+    var laneV84 = goalLaneClear(p, dist);
+    var soloNow = V84.on && dist < V84.soloDist && progressOf(p.side, p.y) > 0.52 && laneV84.clear;
+    carrierSolo = soloNow;
+    if (soloNow) { v84t.solo += 1; }
     var tac = effTactic(p.side);
     var sty = styleOf(p.side);
     /* v39 — 공격 3분의 1과 오픈 찬스. 유저 제보: 최전방이 수비 없는 오픈 찬스에서도
@@ -8514,9 +8743,12 @@
         pShot = Math.max(pShot, inBox ? V66.cutinShotK : (dist < 22 ? 0.45 : pShot));
         v66t.cutinShot[p.side] += 1;
       }
+      /* v84 — 단독 찬스는 주저 없이 때린다. (박스 안이면 사실상 100%) */
+      if (soloNow) { pShot = Math.max(pShot, inBox ? 1 : V84.soloShot); }
       v48t.shotTry[p.side] += 1;
       if (inBox) { v48t.diag.boxShotTry += 1; }
       if (chance(pShot)) {
+        if (soloNow) { v84t.soloShot += 1; }
         if (inBox || pressure > 3.5) { v21t.clearShots += 1; }
         if (openChance) { v39t.openShots[p.side] += 1; }
         v39t.act[p.side].shot += 1;
@@ -8550,7 +8782,7 @@
        (v39는 3분의 1만 막아서 24~50 구간에서 뒤로 돌리는 패스가 계속 터졌다) */
     var atkHalfBackBlock = progressOf(p.side, p.y) > 0.50 && pressure >= 2.4;
     if (atkHalfBackBlock) { v39t.atkHalfBlocked += 1; }
-    if (!inAtkThird && !atkHalfBackBlock && stallNow < 2.4 && pressure - (sty.shortBias > 0 ? 0.6 : 0) < 3.4 && chance(0.55 + clamp(sty.shortBias * 0.09, 0, 0.25))) {
+    if (!soloNow && !inAtkThird && !atkHalfBackBlock && stallNow < 2.4 && pressure - (sty.shortBias > 0 ? 0.6 : 0) < 3.4 && chance(0.55 + clamp(sty.shortBias * 0.09, 0, 0.25))) {
       v39t.backPassTry[p.side] += 1;
       if (backPass(p)) { v39t.backPassOk[p.side] += 1; v39t.act[p.side].back += 1; actionTimer = 0.14; return; }
     }
@@ -8560,6 +8792,8 @@
     var stallCent = Math.abs(p.x - 50) < 17;
     if ((stallCent && centerCrowd(p) >= 3) || (p.x < 34 || p.x > 66)) {
       var wOut = wideOutlet(p);
+      /* v84 — 단독 찬스에서 옆으로 벌리는 패스는 '전진'일 때만 (골문까지 열린 길을 버리지 않는다) */
+      if (soloNow && wOut && (wOut.y - p.y) * goalDir(p.side) < 6) { wOut = null; }
       if (wOut && chance(clamp(0.55 + ctacWing() * 0.14 + (lockKeyOf(p) === 'crea' ? 0.05 : 0), 0.3, 0.82))) {
         var farSide = Math.abs(wOut.x - p.x) > 24;
         if (kickPass(p, wOut, farSide ? 'switchLong' : 'progressive')) {
@@ -8739,7 +8973,14 @@
     if (p.aptPen) { acc += p.aptPen.acc; }
     /* v78 — 폼: 슛 감각(절정 +1.8%p · 깊은 슬럼프 -2.1%p) */
     if (p.formK && p.formK !== 1) { acc += (p.formK - 1) * 0.30; v78t.shotN += 1; v78t.shotK += p.formK; }
-    var onTarget = chance(clamp(acc, 0.2, 0.9));
+    /* v84 — 좋은 찬스는 골문으로: 박스 안에서 마크가 비었거나 단독 찬스면 온타깃 확률을 올린다.
+       (v83까지는 박스 1:1에서도 40%가량이 옆으로 벗어나 '노골' 장면이 잦았다) */
+    var oppS = nearestOpponent(p, 22);
+    var openS = (!oppS.player) || oppS.dist > 2.6;
+    var soloS = V84.on && dist < V84.soloDist && progressOf(p.side, p.y) > 0.52 && goalLaneClear(p, dist).clear;
+    if (dist < V54.boxD && openS) { acc += V84.boxAcc; }
+    if (soloS) { acc += V84.soloAcc; }
+    var onTarget = chance(clamp(acc, 0.2, V84.accCap));
     var xg = clamp(0.62 * Math.exp(-dist / 11) + p.player.stats.atk / 2600, 0.02, 0.52) * qk * V39_XG;
     if (dist < 11.5) { xg += 0.075; }
     if (fit === 'strong') { xg += 0.015; }
@@ -8783,6 +9024,8 @@
     /* v78 — 폼: 같은 자리에서도 절정은 더 넣고 슬럼프는 덜 넣는다(±6~7%) */
     if (p.formK && p.formK !== 1) { xg *= p.formK; }
     if (v66oneFin) { xg *= 1 + V66.oneFinXg; }
+    /* v84 — 온타깃 보정으로 늘어난 득점을 박스 슛 xG 계수로 상쇄(경기당 골 수 유지) */
+    if (V84.on && dist < V54.boxD) { xg *= V84.boxXgK; }
     /* v49 ④ — 골키퍼가 코너에 올라간 팀은 역습에서 빈 골문을 내준다 */
     var gkE = goalkeeper(p.side === 'home' ? 'away' : 'home');
     if (gkE && gkE.recoverT > 0 && Math.abs(gkE.y - ownGoalY(gkE.side)) > 24) { xg *= 1.32; }
@@ -8844,7 +9087,19 @@
     /* v54 — ⚡ 캐논 감아차기: 결정력·xG 폭증 */
     if (lsk) { xg *= V54.legendShotXg; }
     var isGoal = chance(clamp(xg, 0.01, 0.66));
-    var tx = onTarget ? clamp(50 + range(-8, 8) + (fit === 'curl' ? (fs === 'R' ? 4.5 : -4.5) : 0), 38, 62) : (chance(0.5) ? range(28, 42) : range(58, 72));
+    /* v84 — 조준을 골문 기하(V84)에 맞춘다. 온타깃은 골포스트 안쪽, 빗나감은 포스트 바로 바깥,
+       골대 타격은 포스트·크로스바 정확히. (v83까지는 온타깃이 38~62로 조준돼 골문(44.6~55.4) 밖으로
+       나간 공이 '골'이 되는 판정·렌더 불일치가 있었다) */
+    var postHit = V84.on && !onTarget && chance(V84.postK);
+    var tx = shotAimX(fit, fs, onTarget, postHit);
+    /* 골라인 통과 높이(월드 z). 0.45~크로스바 사이 — 골문 위쪽 구석으로도 들어간다. */
+    var barH = goalBarWorld();
+    var hz = null;
+    if (!longshot) {
+      if (postHit) { hz = Math.abs(tx - 50) > V84.halfW * 0.6 ? range(0.5, barH * 0.72) : barH; }
+      else if (onTarget) { hz = range(0.45, barH * (fin && (fin.kind === 'header' || fin.kind === 'dive') ? 0.95 : 0.82)); }
+      else { hz = range(0.35, barH * 1.02); }
+    }
     var travel = Math.hypot(tx - p.x, gy - p.y);
     var sdur = clamp(travel / 46, 0.34, 0.95);
     /* v82 ① — 파이널 서드 템포: 마무리 슛은 더 빠르게 날아간다 */
@@ -8878,9 +9133,13 @@
     if (longshot) { ball.vz = V73.passG * (ball.dur * 1.2) / 2; ball.z = 1.0; ball.gz = V73.passG; }
     ball.shot = {
       by: p, xg: xg, onTarget: onTarget, isGoal: isGoal,
-      long: longshot, tx: tx, gy: gy, ox: p.x, oy: p.y,
+      long: longshot, tx: tx, gy: gy, ox: p.x, oy: p.y, h: hz, post: !!postHit,
       fin: fin ? fin.kind : null, legend: lsk ? lsk.key : null, pk: false
     };
+    /* v84 QA — 슛/온타깃/박스 슛 계측 */
+    v84t.shot += 1;
+    if (onTarget) { v84t.onT += 1; }
+    if (dist < V54.boxD) { v84t.boxShot += 1; if (onTarget) { v84t.boxOnT += 1; } }
     M.phase = 'shot';
     countShot(p.side, xg);
     v39t.shotDist[p.side][bandOf(dist)] += 1;
@@ -8942,14 +9201,20 @@
       }
       if (s.fin) { v48t.finishGoal += 1; }
       if (s.fin === 'rebound') { v49t.rebGoal[p.side] += 1; }
+      /* v84 — 공이 골라인을 통과하는 높이를 넘겨 골망 진입 연출이 같은 높이에서 시작된다 */
+      ball.entryH = (s.h != null) ? s.h : Math.max(0.45, ball.z);
+      v84t.goal += 1;
       goal(p, p.side);
       return;
     }
     if (!s.onTarget) {
       /* v19 ③ — 세트피스 헤더가 빗나가도 박스 안에 공이 살아 있으면 세컨볼 */
       if (s.second && chance(0.5)) { secondBall(s); return; }
-      /* v17 — 골대·크로스바를 맞는 순간: '팅!' 소리와 관중 탄식 */
-      if (chance(0.32)) {
+      /* v17 — 골대·크로스바를 맞는 순간: '팅!' 소리와 관중 탄식
+         v84 — 조준 자체가 포스트/크로스바를 겨냥했는지(s.post)로 판정해, 공이 실제로
+         골대 맞고 나오는 것처럼 보이게 한다(예전에는 화면과 무관한 확률 판정이었다). */
+      if (s.post) {
+        v84t.post += 1;
         say('😱 ' + U.josa(short(p.name), '의') + ' 슛이 골대를 강타합니다! ' + pick([
           '크로스바가 울렸습니다!', '골포스트를 맞고 나옵니다!', '몇 cm 차이였습니다!'
         ]), 'miss');
@@ -9906,6 +10171,66 @@
     v49WasteTick();
   }
 
+  /* v84 — 그물 타격: 파동의 중심(좌/중/우 · 상/하)과 세기. 메쉬가 여기서부터 출렁인다. */
+  function netHit(side, x, y, z, sp) {
+    var amp = clamp(0.5 + sp / 22, 0.55, 1.8) * V84.ripAmp;
+    netFx = { t: V84.ripT, t0: V84.ripT, side: side, amp: amp,
+      imp: { x: x, y: y, z: Math.max(0.25, z) }, hitN: (netFx.hitN || 0) + 1 };
+    v84t.netHit += 1;
+    if (netFx.amp > v84t.ripMax) { v84t.ripMax = Math.round(netFx.amp * 100) / 100; }
+    SND.kick(0.35);                        /* 그물에 꽂히는 '퍽' */
+    fxSparks(x, y, 5, '#f2fffb', 5, 0.9);
+  }
+
+  /* v84 — 그물 속 공 물리. 골라인을 넘은 공이 그물 안쪽 깊이까지 진행하고,
+     뒷그물·옆그물에 닿으면 속도가 죽으면서 잔디 위로 떨어진다. 그물 상자 밖으로는 나가지 않는다. */
+  function updateNetBall(dt) {
+    var nt = ball.net;
+    if (!nt) { return; }
+    nt.t += dt;
+    var gy = attackGoalY(nt.side), dir = goalDir(nt.side);
+    var hw = V84.halfW, depth = V84.netD, barH = goalBarWorld();
+    ball.x += ball.vx * dt;
+    ball.y += ball.vy * dt;
+    var sIn = (ball.y - gy) * dir;
+    var spNow = Math.hypot(ball.vx, ball.vy);
+    if (!nt.hit) {
+      var hitBack = sIn >= depth - 0.7;
+      var hitSide = Math.abs(ball.x - 50) >= hw - 0.75;
+      if (hitBack || hitSide) {
+        if (hitBack) { ball.y = gy + dir * (depth - 0.7); }
+        ball.x = clamp(ball.x, 50 - hw + 0.75, 50 + hw - 0.75);
+        netHit(nt.side, ball.x, ball.y, Math.min(ball.z, barH * 0.94), spNow);
+        nt.hit = true; nt.hz = ball.z;
+        /* 그물이 밀려나며 공을 살짝 되민다 — 골문 밖으로 나가지 않을 만큼만 */
+        ball.vx *= -0.16;
+        ball.vy = -dir * Math.min(4.6, spNow * 0.15);
+        ball.vz = Math.min(ball.vz, 0);
+      }
+    }
+    var drag = nt.hit ? Math.exp(-V84.netDrag * dt) : Math.exp(-1.15 * dt);
+    ball.vx *= drag; ball.vy *= drag;
+    if (nt.hit) {
+      /* 공중에서 그물에 닿았으면 잔디로 떨어진다 */
+      ball.vz -= V84.netFall * dt;
+      ball.z += ball.vz * dt;
+      if (ball.z <= 0) {
+        ball.z = 0;
+        if (ball.vz < -1.5) { ball.vz = -ball.vz * 0.32; ball.vx *= 0.72; ball.vy *= 0.72; }
+        else { ball.vz = 0; }
+      }
+    }
+    /* 그물 상자 경계 */
+    var s2 = (ball.y - gy) * dir;
+    if (s2 < 0.15) { ball.y = gy + dir * 0.15; if (ball.vy * dir < 0) { ball.vy = 0; } }
+    if (s2 > depth - 0.5) { ball.y = gy + dir * (depth - 0.5); if (ball.vy * dir > 0) { ball.vy = 0; } }
+    ball.x = clamp(ball.x, 50 - hw + 0.5, 50 + hw - 0.5);
+    ball.z = Math.min(ball.z, barH * 0.96);
+    if (Math.hypot(ball.vx, ball.vy) < 0.05) { ball.vx = 0; ball.vy = 0; }
+    if (s2 > v84t.entryDepthMax) { v84t.entryDepthMax = Math.round(s2 * 100) / 100; }
+    if (netFx.t > 0) { v84t.ripFrames += 1; }
+  }
+
   function goal(scorer, side) {
     var i;
     var mn = minute();
@@ -9949,8 +10274,8 @@
     bannerT = 3.4;
     dead(1.5);
     setSit('goal', short(scorer.name) + ' 득점', true);
-    /* ── v17 골 연출: 골망 출렁임 · 관중 폭발 · 사운드 ── */
-    netFx = { t: 1.15, t0: 1.15, side: side };
+    /* ── v17 골 연출: 골망 출렁임 · 관중 폭발 · 사운드 ──
+       v84 — 출렁임은 공이 그물에 실제로 닿는 순간(netHit)에 시작한다. */
     crowdUp(1);
     for (i = 0; i < 26; i++) { spawnFlash(); }
     SND.cheer(1, 2.6);
@@ -9972,18 +10297,36 @@
     play.phase = 'goal';
     play.timer = 0;
     ball.carrier = null;
-    ball.kind = 'idle';
-    ball.vx = 0; ball.vy = 0;
-    ball.vz = 0;
-    /* v30 — 공을 센터서클로 순간이동시키지 않는다. 골라인에 그대로 남겨
-       골망이 출렁이는 동안 '어디로 들어갔는지'가 눈에 남는다 (킥오프에서 중앙으로 리셋). */
-    ball.z = 0.6;
+    /* ── v84 골인: 공은 골라인에서 멈추지 않는다 ──
+       골라인을 통과한 속도·방향을 이어받아 그물 안쪽(깊이)까지 실제로 날아가고,
+       뒷그물·옆그물에 닿으면 속도가 죽으면서 잔디 위로 떨어진다(updateNetBall).
+       v30처럼 센터서클로 순간이동시키지 않고, 킥오프에서만 중앙으로 리셋한다. */
+    var gyE = attackGoalY(side), dirE = goalDir(side);
+    var spdE = Math.hypot(ball.vx || 0, ball.vy || 0);
+    var uxE = spdE > 0.001 ? ball.vx / spdE : 0, uyE = spdE > 0.001 ? ball.vy / spdE : dirE;
+    if (uyE * dirE < 0.25) { uyE = dirE; uxE *= 0.35; }     /* 골문 안쪽으로 향하게 보정 */
+    var nlE = Math.hypot(uxE, uyE) || 1; uxE /= nlE; uyE /= nlE;
+    var hzE = (ball.entryH != null) ? ball.entryH : Math.max(0.45, ball.z);
+    var vE = clamp(spdE * V84.entrySpd, 17, 42);
+    ball.kind = 'net';
+    ball.aim = null; ball.receiver = null; ball.from = null; ball.shot = null;
+    ball.bend = 0; ball.trail = []; ball.bounces = 0;
+    ball.x = clamp(ball.x, goalMouthX0() + 0.6, goalMouthX1() - 0.6);
+    ball.y = gyE + dirE * 0.30;                            /* 라인을 막 넘은 지점부터 */
+    ball.z = hzE;
+    ball.vx = uxE * vE; ball.vy = uyE * vE;
+    ball.vz = -1.4; ball.gz = V84.netFall;
+    ball.net = { side: side, t: 0, hit: false, s: 0.3, spd: vE, hz: hzE };
+    ball.entryH = null;
+    v84t.netEntry += 1;
     ball.netAt = { x: ball.x, y: ball.y };
     /* v30 — 타격감: 0.15초 짧고 강한 화면 흔들림 + 짧은 슬로우 모션.
        GOAL 컷인은 이 임팩트가 끝난 뒤(0.42초)에 띄워 골장면 → 컷인 순서가 자연스럽다. */
     kickCam(4.2, 0.15);
-    slowmo = { t: 0.42, t0: 0.42, k: 0.34 };
-    goalCutinPend = 0.42;
+    /* v84 — 공이 그물에 꽂히고 잔디로 떨어지는 걸 눈으로 볼 시간(0.42 → 0.92초).
+       슬로모션도 그만큼 길게 잡아 골망 출렁임이 천천히 가라앉는다. */
+    slowmo = { t: 0.92, t0: 0.92, k: 0.30 };
+    goalCutinPend = 0.92;
     goalCutinWho = scorer;
     /* ── v17 세레모니 준비: 득점자가 코너로 달려가고 동료 2~3명이 따라본다 ── */
     var cgy = attackGoalY(side);
@@ -11079,6 +11422,7 @@
     ball.x = 50; ball.y = WORLD_H / 2; ball.vx = 0; ball.vy = 0; ball.z = 0; ball.vz = 0;
     ball.carrier = null; ball.from = null; ball.receiver = null;
     ball.kind = 'idle'; ball.shot = null; ball.trail = [];
+    ball.net = null; ball.entryH = null;             /* v84 — 골망 속 공 상태 해제 */
     ball.offside = null; ball.exempt = true;
     ball.px = ball.x; ball.py = ball.y; ball.pz = 0;
     play.phase = 'kickoff';
@@ -11358,6 +11702,7 @@
     /* 골 세리머니 (v27 — 리플레이 없이 끝나면 바로 킥오프) */
     if (play.phase === 'goal') {
       play.timer -= dt;
+      updateNetBall(dt);              /* v84 — 골망 속 공(공이 그물에 꽂히고 떨어진다) */
       updateTargets(dt);
       if (goalStage === 'celebrate' && cel) { applyCelebration(); }
       for (i = 0; i < players.length; i++) { movePlayer(players[i], dt); }
@@ -11812,6 +12157,11 @@
       if (ball.kind === 'pass') { prog = u * (1.34 - 0.34 * u); dprog = 1.34 - 0.68 * u; }
       else if (ball.kind === 'shot') { prog = u * (1.22 - 0.22 * u); dprog = 1.22 - 0.44 * u; }
       else { prog = u; dprog = 1; }
+      /* v84 — 슛의 높이: 조준(골라인 통과 높이 h)까지 완만히 떠오른다.
+         땅볼은 거의 눕고, 크로스바를 노린 슛은 실제로 바 높이까지 올라간다. */
+      if (ball.kind === 'shot' && ball.shot && ball.shot.h != null) {
+        ball.z = ball.shot.h * Math.pow(u, 1.7);
+      }
       var sx0 = (ball.bx0 == null ? prevX : ball.bx0), sy0 = (ball.by0 == null ? prevY : ball.by0);
       var ax = ball.aim.x - sx0, ay = ball.aim.y - sy0;
       ball.x = sx0 + ax * prog;
@@ -11841,7 +12191,10 @@
     /* v33 — 띄운 공만 포물선, 땅에 닿을 때 vz = -vz * 0.45로 1~2회 바운드
        v73 — 로프트 패스·크로스는 전용 중력(62)으로 낮고 예리한 탄도를 그리고,
        착지한 뒤에는 기본 중력(150)으로 돌아온다. */
-    if (ball.z > 0 || ball.vz > 0) {
+    if (ball.kind === 'shot' && ball.shot && ball.shot.h != null) {
+      /* v84 — 슛 높이는 궤적(위)이 정한다. 중력은 여기서 건드리지 않는다. */
+      ball.vz = 0;
+    } else if (ball.z > 0 || ball.vz > 0) {
       ball.z += ball.vz * dt;
       ball.vz -= ((ball.gz || BALL_G) * dt);
       if (ball.z <= 0) {
@@ -14013,32 +14366,61 @@
     ctx.restore();
   }
 
-  /* v17 — 골망 출렁임: 공이 그물을 때린 순간 그물이 밀려 들어갔다 돌아온다 */
+  /* v84 — 골대 그물(사선 뷰). 정적 레이어에서는 뺐으므로 매 프레임 여기서 그린다. */
+  function drawGoalNets() {
+    if (!ISO.on) { return; }
+    isoGoalNet(ctx, true);
+    isoGoalNet(ctx, false);
+  }
+
+  /* v17 — 골망 출렁임: 공이 그물을 때린 순간 그물이 밀려 들어갔다 돌아온다
+     v84 — 메쉬 자체의 변형은 isoGoalNet/netDispAt 이 그린다. 여기서는 타격 지점의
+     섬광·충격 링만 얹어 '어디를 맞았는지'가 한눈에 보이게 한다. (평면 뷰는 예전 방식 유지) */
   function drawNetRipple() {
     if (netFx.t <= 0) { return; }
     var k = 1 - netFx.t / netFx.t0;              /* 0 → 1 */
     var a = (1 - k) * (1 - k);
     if (a <= 0.015) { return; }
+    var i, j;
+    if (ISO.on) {
+      /* v84 — 사선 뷰: 실제 타격 지점(그물 안쪽 좌표)에 섬광·충격 링을 얹는다.
+         메쉬 변형은 isoGoalNet/netDispAt 이 그리고, 여기서는 '어디를 맞았는지'만 강조. */
+      var hp = iso3(netFx.imp.x, netFx.imp.y, netFx.imp.z);
+      var G2 = isoGoalGeom(netFx.side === 'home');
+      var rad = Math.max(4, G2.gw * 0.17) * (0.6 + 1.35 * k);
+      ctx.save();
+      ctx.globalAlpha = a;
+      var gr = ctx.createRadialGradient(hp.x, hp.y, 1, hp.x, hp.y, rad * 1.7);
+      gr.addColorStop(0, 'rgba(255,255,255,' + (0.8 * a) + ')');
+      gr.addColorStop(0.45, 'rgba(206,255,240,' + (0.30 * a) + ')');
+      gr.addColorStop(1, 'rgba(170,255,225,0)');
+      ctx.fillStyle = gr;
+      ctx.beginPath(); ctx.arc(hp.x, hp.y, rad * 1.7, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(228,255,248,' + (0.9 * a) + ')';
+      ctx.lineWidth = 2.6 * a + 0.5;
+      ctx.beginPath(); ctx.arc(hp.x, hp.y, rad, 0, Math.PI * 2); ctx.stroke();
+      /* 튀는 짧은 선 — 그물이 '툭' 튕긴 느낌 */
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.75 * a) + ')';
+      ctx.lineWidth = 1.6 * a + 0.4;
+      for (i = 0; i < 6; i++) {
+        var ag = (i / 6) * Math.PI * 2 + k * 1.6;
+        var r0 = rad * 0.9, r1 = rad * (1.5 + 0.7 * ((i % 3) / 2));
+        ctx.beginPath();
+        ctx.moveTo(hp.x + Math.cos(ag) * r0, hp.y + Math.sin(ag) * r0 * 0.8);
+        ctx.lineTo(hp.x + Math.cos(ag) * r1, hp.y + Math.sin(ag) * r1 * 0.8);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
     var c = goalMouthPt(netFx.side);
     var dir = netFx.side === 'home' ? 1 : -1;    /* 홈은 화면 오른쪽 골대를 공격 */
     var hw = Math.min(W * 0.06, H * 0.13), hh = hw * 1.55;
-    var i, j;
-    /* v63 — 사선 뷰의 골은 화면 대각(폭 20~40px)이라 예전 크기(W*0.06)로 그리면 골대보다
-       네 배 커진다. 골 폭을 실제로 재서 그 크기에 맞추고, 세로는 화면 수직으로 세운다. */
-    if (ISO.on) {
-      var gy2 = netFx.side === 'home' ? 0 : WORLD_H;
-      var gA = isoP(ISO_PITCH.goalX0, gy2), gB = isoP(ISO_PITCH.goalX1, gy2);
-      var gwpx = Math.hypot(gB.x - gA.x, gB.y - gA.y) || 24;
-      hw = gwpx * 0.62;
-      hh = gwpx * 0.46;
-    }
     var bulge = Math.sin(k * Math.PI) * hw * 0.42 * dir;
     ctx.save();
     ctx.translate(c.x, c.y);
-    /* v63 — 사선 뷰: 골라인 방향으로 가로를 눕히고 세로는 화면 수직으로 (기울인 평면) */
-    if (ISO.on) { var ga2 = Math.atan2(ISO.ca * ISO.tilt, ISO.sa); ctx.transform(Math.cos(ga2), Math.sin(ga2), 0, 1, 0, 0); }
     ctx.globalAlpha = a;
-    ctx.strokeStyle = ISO.on ? 'rgba(244,255,250,0.58)' : 'rgba(244,255,250,0.72)';
+    ctx.strokeStyle = 'rgba(244,255,250,0.72)';
     ctx.lineWidth = Math.max(0.8, W / 560);
     for (i = -3; i <= 3; i++) {
       var off = (i / 3) * hw * 0.94;
@@ -14061,10 +14443,10 @@
     ctx.strokeStyle = 'rgba(214,255,244,' + (0.85 * a) + ')';
     ctx.lineWidth = 2.4 * a + 0.6;
     ctx.stroke();
-    var gr = ctx.createRadialGradient(bulge, 0, 1, bulge, 0, hw * 2.1);
-    gr.addColorStop(0, 'rgba(255,255,255,' + (0.55 * a) + ')');
-    gr.addColorStop(1, 'rgba(180,255,230,0)');
-    ctx.fillStyle = gr;
+    var gr2 = ctx.createRadialGradient(bulge, 0, 1, bulge, 0, hw * 2.1);
+    gr2.addColorStop(0, 'rgba(255,255,255,' + (0.55 * a) + ')');
+    gr2.addColorStop(1, 'rgba(180,255,230,0)');
+    ctx.fillStyle = gr2;
     ctx.beginPath(); ctx.arc(bulge, 0, hw * 2.1, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
@@ -14287,6 +14669,8 @@
     drawRunArrows();                /* v30 — 오프더볼 침투 방향 화살표 (발밑) */
     drawParts(false);
     drawRipples();
+    /* v84 — 그물 메쉬는 매 프레임(선수보다 뒤). 공이 꽂히면 여기서 선이 출렁인다. */
+    drawGoalNets();
 
     var arr = players.slice().sort(function (a, b) {
       if (ISO.on) {                     /* v63 — 사선 뷰는 화면 깊이(먼 쪽 → 가까운 쪽) 순서로 */
@@ -16771,6 +17155,58 @@
   };
   M.qaSlow = function (tag) { return v62Slowmo(tag || 'qa', 0.5, 0.35); };
   /* v62 QA — 골 이벤트를 직접 일으켜 카드 매핑(일반/헤더/극장골)을 확인한다 */
+  /* ═════════════ v84 QA — 골대 크기 · 골인 · 그물 출렁임 · 단독 찬스 ═════════════ */
+  M.v84 = function () {
+    var g = isoGoalGeom(true);
+    var bw = ball.net;
+    var sIn = bw ? (ball.y - attackGoalY(bw.side)) * goalDir(bw.side) : 0;
+    return {
+      cfg: { halfW: V84.halfW, hK: V84.hK, netD: V84.netD, mouth: [goalMouthX0(), goalMouthX1()] },
+      goalPx: { w: Math.round(g.gw * 10) / 10, h: Math.round(g.gh * 10) / 10,
+                barWorld: Math.round(goalBarWorld() * 100) / 100, zoom: Math.round(cam.z * 100) / 100 },
+      net: bw ? { side: bw.side, t: Math.round(bw.t * 100) / 100, hit: !!bw.hit,
+                  depth: Math.round(sIn * 100) / 100, hz: Math.round((bw.hz || 0) * 100) / 100 } : null,
+      ball: { x: Math.round(ball.x * 10) / 10, y: Math.round(ball.y * 10) / 10,
+              z: Math.round(ball.z * 100) / 100, kind: ball.kind, inNet: ball.kind === 'net' },
+      fx: { t: Math.round(netFx.t * 100) / 100, amp: Math.round(netFx.amp * 100) / 100,
+            u: Math.round(((netFx.imp.x - 50) / V84.halfW) * 100) / 100,
+            v: Math.round((netFx.imp.z / Math.max(0.01, goalBarWorld())) * 100) / 100 },
+      t: JSON.parse(JSON.stringify(v84t))
+    };
+  };
+  /* v84 QA — 단독 찬스·정확도 A/B */
+  M.qaV84 = function (on) { V84.on = !(on === 0 || on === false); return V84.on; };
+  M.qaV84Tune = function (o) {
+    if (o) { for (var k in o) { if (o.hasOwnProperty(k) && V84.hasOwnProperty(k)) { V84[k] = o[k]; } } }
+    return { halfW: V84.halfW, boxAcc: V84.boxAcc, soloAcc: V84.soloAcc, accCap: V84.accCap,
+      boxXgK: V84.boxXgK, soloShot: V84.soloShot, soloDist: V84.soloDist, soloLane: V84.soloLane };
+  };
+  /* 그물 변형장 값(월드) — QA: 출렁임이 실제로 선을 밀고 있는지 */
+  M.qaNetWarp = function (x, y, z) { return Math.round(netDispAt(x, y, z) * 1000) / 1000; };
+  /* 골인 재현: 골라인을 향해 공을 쏘고 즉시 goal() — 화면 연출·물리 확인용 */
+  M.qaGoalEntry = function (side, x, h, spd) {
+    if (!M.running) { return null; }
+    side = side === 'away' ? 'away' : 'home';
+    var gy = attackGoalY(side), dir = goalDir(side), i, p = null;
+    for (i = 0; i < players.length; i++) {
+      if (players[i].side === side && !players[i].off && !isGK(players[i])) { p = players[i]; break; }
+    }
+    if (!p) { return null; }
+    var ax = (typeof x === 'number') ? x : 50;
+    var hh = (typeof h === 'number') ? h : 1.0;
+    var ss = (typeof spd === 'number') ? spd : 30;
+    v62t.wcutCool = 0; v62t.suppress = 0;
+    kick = null;                                   /* QA — 킥오프 세리머니 대기 해제 */
+    play.setpiece = null;
+    play.phase = 'play'; M.phase = 'play';
+    ball.carrier = null;
+    ball.x = ax; ball.y = gy - dir * 0.5; ball.z = hh;
+    ball.vx = 0; ball.vy = dir * ss; ball.vz = 0; ball.gz = 0;
+    ball.kind = 'shot'; ball.shot = null; ball.aim = null; ball.trail = [];
+    ball.entryH = hh;
+    goal(p, side);
+    return { scorer: p.name, x: ball.x, y: Math.round(ball.y * 100) / 100, z: ball.z, v: Math.round(Math.hypot(ball.vx, ball.vy)) };
+  };
   M.qaGoal = function (side, fin) {
     if (!M.running) { return null; }
     var i, p = null, sd = side === 'away' ? 'away' : 'home';

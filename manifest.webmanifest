@@ -1,10 +1,10 @@
 {
   "name": "꼬마일레븐 FC — 에메랄드 나이트 스타디움 로비 · 현대 전술 축구 구단 경영 RPG",
   "short_name": "꼬마일레븐 FC",
-  "description": "꼬마일레븐 FC v83 — 공이 낮고 경쾌한 포물선으로 날고 슛은 흰 잔상으로 남는 포켓리그 스토리 스타일 연출에, 빌드업·전개·파이널 서드 템포와 순환·반대 전환, 원투·풀백 오버래핑, 슈팅 블록·세컨볼, 코너/프리킥 박스 대형까지. 844×390 한 화면 벤토 대시보드.",
+  "description": "꼬마일레븐 FC v84 — 골대가 넉넉해지고 공이 골라인을 통과해 그물 안쪽까지 꽂힌 뒤 잔디로 떨어집니다. 그물이 타격 지점에서 파동으로 출렁이고, 단독 찬스는 슛·전진 드리블로 이어지며 박스 1:1 마무리가 시원해졌습니다. 올라운더·유망주 0원 방출·나이별 이적료·터치라인 지시 유지. 844×390 한 화면 벤토 대시보드.",
   "lang": "ko",
   "dir": "ltr",
-  "start_url": "./index.html?v=83&b=86",
+  "start_url": "./index.html?v=84&b=87",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
@@ -16,19 +16,19 @@
   ],
   "icons": [
     {
-      "src": "icons/icon-192.png?v=83&b=86",
+      "src": "icons/icon-192.png?v=84&b=87",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png?v=83&b=86",
+      "src": "icons/icon-512.png?v=84&b=87",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-maskable-512.png?v=83&b=86",
+      "src": "icons/icon-maskable-512.png?v=84&b=87",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

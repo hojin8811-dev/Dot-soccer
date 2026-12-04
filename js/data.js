@@ -2099,6 +2099,81 @@
     enforceFootOrder(apt, foot, null, pos);
     return apt;
   }
+  /* ═════════════ v84 — 올라운더(멀티 포지션) 선수 ═════════════
+     호진님 지시: "5개 포지션에서 적성 8~9인 올라운더를 만들자."
+     적성 8 이상은 DS.aptPenalty 기준 tier 1 = **페널티 0** 이므로, 5개 자리에서
+     마이너스 없이 뛴다. 좌우 측면을 함께 8~9로 주려면 주발 규칙(enforceFootOrder)이
+     반대쪽을 2점 깎으므로, 올라운더는 **양발**로 만들어 5개 적성을 그대로 지킨다. */
+  DS.ALLROUND_SETS = [
+    { key: 'def', name: '수비 올라운더', main: 'CB', set: ['CB', 'LB', 'RB', 'DM', 'LWB'] },
+    { key: 'defR', name: '수비 올라운더', main: 'CB', set: ['CB', 'LB', 'RB', 'DM', 'RWB'] },
+    { key: 'mid', name: '중원 올라운더', main: 'CM', set: ['CM', 'DM', 'AM', 'LWB', 'RWB'] },
+    { key: 'mid2', name: '중원 올라운더', main: 'CM', set: ['CM', 'DM', 'AM', 'LB', 'RB'] },
+    { key: 'atk', name: '공격 올라운더', main: 'ST', set: ['ST', 'CF', 'LWF', 'RWF', 'AM'] }
+  ];
+  DS.allRounderSet = function (pos) {
+    var i, g = posGroup(pos || 'CM');
+    for (i = 0; i < DS.ALLROUND_SETS.length; i++) {
+      if (DS.ALLROUND_SETS[i].main === pos) { return DS.ALLROUND_SETS[i]; }
+    }
+    for (i = 0; i < DS.ALLROUND_SETS.length; i++) {
+      if (DS.ALLROUND_SETS[i].set.indexOf(pos) >= 0) { return DS.ALLROUND_SETS[i]; }
+    }
+    if (g === 'GK') { return DS.ALLROUND_SETS[0]; }
+    if (g === 'DF') { return Math.random() < 0.5 ? DS.ALLROUND_SETS[0] : DS.ALLROUND_SETS[1]; }
+    if (g === 'FW') { return DS.ALLROUND_SETS[4]; }
+    return Math.random() < 0.5 ? DS.ALLROUND_SETS[2] : DS.ALLROUND_SETS[3];
+  };
+  /* 이미 만들어진 선수를 올라운더로 — 주 포지션 9 + 세트 4곳 8~9 (양발) */
+  DS.applyAllRounder = function (p, setKey) {
+    if (!p) { return p; }
+    var set = null, i;
+    if (setKey) {
+      for (i = 0; i < DS.ALLROUND_SETS.length; i++) { if (DS.ALLROUND_SETS[i].key === setKey) { set = DS.ALLROUND_SETS[i]; } }
+    }
+    if (!set) { set = DS.allRounderSet(p.pos); }
+    if (!p.apt) { p.apt = makeAptitude(p.pos, p.foot); }
+    p.allRounder = true;
+    p.utility = true;
+    p.aptSet = set.key;
+    p.foot = '양발';                       /* 좌우 8~9를 함께 지키려면 양발 */
+    var own = (set.set.indexOf(p.pos) >= 0) ? p.pos : set.main;
+    p.pos = own;
+    for (i = 0; i < APT_LIST.length; i++) {
+      var code = APT_LIST[i];
+      if (code === own) { p.apt[code] = 9; }
+      else if (set.set.indexOf(code) >= 0) { p.apt[code] = 8 + (Math.random() < 0.45 ? 1 : 0); }
+      else if (p.apt[code] == null) { p.apt[code] = 3; }
+    }
+    for (i = 0; i < APT_LIST.length; i++) {
+      var c2 = APT_LIST[i];
+      if (p.apt[c2] == null) { p.apt[c2] = 3; }
+      p.apt[c2] = clamp(p.apt[c2], 1, 9);
+    }
+    p.playType = playTypeFor(p);
+    p.stats = statSheet(p);
+    p.aptV = 54;                          /* ensureAptitude 가 적성표를 다시 만들지 않게 */
+    return p;
+  };
+  /* 올라운더 선수 생성 — pos 그룹에 맞는 세트 */
+  DS.makeAllRounder = function (opts) {
+    opts = opts || {};
+    var set = opts.setKey ? null : DS.allRounderSet(opts.pos || pick(['CB', 'CM', 'ST']));
+    var key = opts.setKey || set.key;
+    var main = opts.pos;
+    if (opts.setKey) {
+      for (var i = 0; i < DS.ALLROUND_SETS.length; i++) {
+        if (DS.ALLROUND_SETS[i].key === key) {
+          main = opts.pos && DS.ALLROUND_SETS[i].set.indexOf(opts.pos) >= 0 ? opts.pos : DS.ALLROUND_SETS[i].main;
+        }
+      }
+    }
+    var o = {}, k;
+    for (k in opts) { if (opts.hasOwnProperty(k)) { o[k] = opts[k]; } }
+    o.pos = main || 'CM'; o.foot = '양발'; o.allRounder = false;
+    var p = makePlayer(o);
+    return DS.applyAllRounder(p, key);
+  };
   /* 옛 세이브의 적성표를 v54 기준으로 다시 잡는다(한 번만). 포지션 변경으로 바꾼 포지션은 9 유지. */
   DS.ensureAptitude = function (p) {
     if (!p || p.aptV === 54) { return p; }
@@ -2115,6 +2190,8 @@
       DS.enforceFootOrder(p.apt, foot, p.pos);
     }
     p.aptV = 54;
+    /* v84 — 올라운더는 적성표를 새로 만들면 5자리 8~9가 사라진다. 다시 얹는다. */
+    if (p.allRounder) { DS.applyAllRounder(p, p.aptSet || null); }
     p.playType = playTypeFor(p);
     return p;
   };
@@ -2506,6 +2583,8 @@
     p.weight = Math.round((p.height - 100) * 0.92 + irange(-4, 4));
     p.playType = playTypeFor(p);
     p.stats = statSheet(p);
+    /* v84 — 올라운더로 만들어 달라고 했으면 적성을 5자리 8~9로 다시 잡는다 */
+    if (opts.allRounder) { DS.applyAllRounder(p, opts.aptSet || null); }
     return p;
   }
 
@@ -2580,6 +2659,9 @@
       }
       /* v54 — 주발 쪽/반대쪽 차이(2점 이상)를 마지막에 다시 맞춘다 */
       DS.enforceFootOrder(p.apt, p.foot, null, p.pos);
+      /* v84 — 초기 18명에 올라운더 2명: ① 수비형(DM 자리) ② 공격형(RWF 자리) */
+      if (i === 13) { DS.applyAllRounder(p, 'def'); }        /* 벤치 DM → CB/LB/RB/DM/LWB */
+      else if (i === 10) { DS.applyAllRounder(p, 'atk'); }    /* 선발 RWF → ST/CF/LWF/RWF/AM */
       p.stats = statSheet(p);
       p.role = INITIAL_ROLE_MAP[i] || null;
       if (!p.role) { p.role = null; }
@@ -3405,12 +3487,22 @@
      v27 — 2부→1부로 올라가는 성장 구간(OVR 57~87)의 몸값을 최대 10%까지 부드럽게 낮춘다.
        2부 시즌 수입(약 1.9만)으로 OVR 70~74 매물 1~2명을 영입할 수 있게 맞추고,
        최상위(레전드 88+) 가격은 그대로 둬 1부 경제를 흔들지 않는다. */
+  /* v84 — 나이 곡선: "어릴수록 오래 쓰니까 더 비싸다"가 한눈에 보이게 연차별로 촘촘히.
+     18세 1.82 → 20세 1.62 → 23세 1.36 → 26세 1.10 → 29세 0.86 → 32세 0.56 → 34세+ 0.34.
+     (v83까지는 1.4/1.28/1.14/1.0/0.74/0.46 — 20대 초중반 차이가 2~4%뿐이라 체감이 안 됐다) */
+  var AGE_VALUE_K = [1.82, 1.74, 1.62, 1.54, 1.46, 1.36, 1.29, 1.20, 1.10, 1.02, 0.94, 0.86, 0.78, 0.70, 0.56, 0.46];
+  DS.ageValueK = function (age) {
+    age = age || 26;
+    if (age <= 18) { return AGE_VALUE_K[0]; }
+    if (age >= 34) { return 0.34; }
+    return AGE_VALUE_K[age - 18];
+  };
   DS.marketValue = function (p) {
     if (!p) { return 0; }
     var ovr = Math.max(20, ratingOf(p));
     var base = Math.pow(ovr / 55, 3.1) * 4200;
     var age = p.age || 26;
-    var ageK = age <= 20 ? 1.4 : (age <= 23 ? 1.28 : (age <= 26 ? 1.14 : (age <= 29 ? 1 : (age <= 32 ? 0.74 : 0.46))));
+    var ageK = DS.ageValueK(age);
     var rarK = { dong: 0.85, eun: 1, geum: 1.22, legend: 1.55 }[p.rarity] || 1;
     var band = 1;
     if (ovr > 56 && ovr < 88) { band = 1 - 0.10 * Math.sin(Math.PI * (ovr - 56) / 32); }
@@ -3460,12 +3552,19 @@
       p = makePlayer({ rarity: rarity });
       age = 18 + Math.floor(R() * 17);
       p.age = age;
+      /* v84 — 매물 11%는 올라운더(5개 포지션 적성 8~9). 세이브 시드 난수로 고정 */
+      if (age >= 19 && R() < 0.11) {
+        DS.applyAllRounder(p, DS.allRounderSet(p.pos).key);
+        p.age = age;
+      }
       /* 어린 선수는 현재 능력치를 낮춰 잠재 성장 여지를 만든다 */
       if (age <= 21) {
         p.s = clamp(p.s - 1, 1, 10); p.t = clamp(p.t - 1, 1, 10); p.p = clamp(p.p - 1, 1, 10);
         p.stats = statSheet(p);
       }
-      fee = Math.round(DS.marketValue(p) * (0.92 + R() * 0.34) / 50) * 50;
+      /* v84 — 랜덤 편차 ±34% → ±6%. 나이 차이(연차 4~8%)가 편차에 묻혀
+         29세가 20세보다 비싸게 뜨던 역전을 없앤다. */
+      fee = Math.round(DS.marketValue(p) * (0.94 + R() * 0.12) / 50) * 50;
       /* v39 — 매물도 잠재를 달고 나온다 (나이 어릴수록 여유가 크다 · 등급별 하한 적용) */
       DS.fitPot(p, DS.ratingOf(p) + (age <= 21 ? 12 : (age <= 24 ? 9 : (age <= 28 ? 6 : 3))));
       from = teams[Math.floor(R() * teams.length)];
@@ -3554,6 +3653,8 @@
     p.potTier = tier.key;
     p.youth = true;
     p.originYouth = true;
+    /* v84 — 유소년 10%는 올라운더(주 포지션 9 + 4곳 8~9, 양발) */
+    if (!opts.noAllRounder && Math.random() < 0.10) { DS.applyAllRounder(p, DS.allRounderSet(p.pos).key); }
     p.stats = statSheet(p);
     DS.assignUniquePics([p]);
     return p;

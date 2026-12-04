@@ -1,13 +1,13 @@
-/*! 꼬마일레븐 FC v83 — 포켓리그 스토리 스타일 공 연출(낮은 포물선·흰 잔상·톡톡 드리블·작은 공 무늬) + 결과서 진단·낮은 가로 레이아웃 · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v83-20261204';
+/*! 꼬마일레븐 FC v84 — 골대 크기·골인·그물망 출렁임 + 단독 찬스 슛/노골 감소 · 올라운더 · 유망주 0원 방출 · 나이별 이적료 · 터치라인 지시 유지 · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v84-20261204';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=83&b=86', './js/data.js?v=83&b=86', './js/pvp.js?v=83&b=86', './js/match.js?v=83&b=86', './js/bgm.js?v=83&b=86', './js/game.js?v=83&b=86',
+        './css/style.css?v=84&b=87', './js/data.js?v=84&b=87', './js/pvp.js?v=84&b=87', './js/match.js?v=84&b=87', './js/bgm.js?v=84&b=87', './js/game.js?v=84&b=87',
         './assets/hero-banner.jpg',
-        './assets/lobby/title-splash.webp?v=83&b=86',
+        './assets/lobby/title-splash.webp?v=84&b=87',
         './assets/lobby/stadium-night.webp', './assets/lobby/locker-tactics.webp',
         './assets/lobby/youth-night.webp', './assets/lobby/trophy-room.webp',
         './assets/lobby/transfer-stage.webp',

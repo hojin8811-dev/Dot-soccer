@@ -703,6 +703,44 @@
       if (d.scoutCandidates && d.scoutCandidates.length) {
         for (i = 0; i < d.scoutCandidates.length; i++) { DS.ensureFoot(d.scoutCandidates[i]); }
       }
+      /* v84 — 터치라인 지시(성향·압박·라인·공격 루트) 기본값 보정.
+         유저가 마지막으로 고른 지시를 세이브에 남겨 다음 경기 킥오프에도 그대로 쓴다. */
+      if (!d.touch || typeof d.touch !== 'object') {
+        d.touch = { mentality: 'balanced', pressing: 'normal', line: 'standard', focus: 'balance' };
+      } else {
+        if (!d.touch.mentality) { d.touch.mentality = 'balanced'; }
+        if (!d.touch.pressing) { d.touch.pressing = 'normal'; }
+        if (!d.touch.line) { d.touch.line = 'standard'; }
+        if (!d.touch.focus) { d.touch.focus = 'balance'; }
+      }
+      /* ═════ v84 — 올라운더 1회 보정 ═════
+         옛 세이브에도 올라운더를 한 명은 써볼 수 있게, 스쿼드에 올라운더가 하나도 없고
+         아직 보정한 적이 없으면 벤치/로테이션에서 2명(수비형·공격형)을 올라운더로 바꾼다.
+         (이미 올라운더가 있거나 플래그가 켜져 있으면 다시 손대지 않는다) */
+      if (!d.allRoundMig) {
+        var hasAR = false, ai;
+        for (ai = 0; ai < d.squad.length; ai++) { if (d.squad[ai] && d.squad[ai].allRounder) { hasAR = true; break; } }
+        if (!hasAR) {
+          var pickAR = function (group) {
+            var j, q, best = null;
+            for (j = 0; j < d.squad.length; j++) {
+              q = d.squad[j];
+              if (!q || q.allRounder || DS.isGK(q)) { continue; }
+              if ((d.lineup || []).indexOf(q.id) >= 0) { continue; }   /* 선발은 건드리지 않는다 */
+              if (q.age > 30) { continue; }
+              var g = DS.posGroup(q.pos);
+              if (group === 'def' && g !== 'DF' && g !== 'MF') { continue; }
+              if (group === 'atk' && g !== 'FW' && g !== 'MF') { continue; }
+              if (!best || q.age < best.age) { best = q; }
+            }
+            return best;
+          };
+          var ar1 = pickAR('def'), ar2 = pickAR('atk');
+          if (ar1) { DS.applyAllRounder(ar1, 'def'); }
+          if (ar2 && ar2 !== ar1) { DS.applyAllRounder(ar2, 'atk'); }
+        }
+        d.allRoundMig = 1;
+      }
       /* v4: 선발 11 + 벤치 5 = 16명의 일러스트(p01~p32) 중복 제거 */
       DS.assignUniquePics(d.squad);
       if (d.scoutCandidates && d.scoutCandidates.length) { DS.assignUniquePics(d.scoutCandidates); }
@@ -2337,10 +2375,9 @@
         acts = '<button class="btn primary wide" data-act="storygo" data-c="yes" data-type="youthcallup" data-id="' + p.id + '">1군 계약서에 사인한다</button>' +
           '<button class="btn ghost wide" style="margin-top:6px" data-act="storygo" data-c="no">조금 더 키운 뒤에</button>';
       } else {
-        var fee = Math.round(DS.marketValue(p) * 0.8 / 50) * 50;
-        desc = '라커룸 불이 반쯤 꺼져 있습니다. ' + esc(shortName(p.name)) + '이 가방을 메고 나옵니다. 이번 시즌 자리를 잡지 못했습니다 — 매각하면 이적료 ' + fmt(fee) + '이 들어오고, 그 자리에는 새 유망주가 들어옵니다.';
-        rows += infoRow('이적료', fmt(fee));
-        acts = '<button class="btn red wide" data-act="storygo" data-c="yes" data-type="youthrelease" data-id="' + p.id + '">방출을 승인한다 · ' + fmt(fee) + '</button>' +
+        desc = '라커룸 불이 반쯤 꺼져 있습니다. ' + esc(shortName(p.name)) + '이 가방을 메고 나옵니다. 이번 시즌 자리를 잡지 못했습니다 — 아카데미에서 방출하면 이적료 없이 자리를 비우고, 그 자리에는 새 유망주가 들어옵니다.';
+        rows += infoRow('이적료', '없음 (0원)');
+        acts = '<button class="btn red wide" data-act="storygo" data-c="yes" data-type="youthrelease" data-id="' + p.id + '">아카데미에서 방출한다 (이적료 없음)</button>' +
           '<button class="btn ghost wide" style="margin-top:6px" data-act="storygo" data-c="no">한 시즌 더 키운다</button>';
       }
     } else if (type === 'national') {
@@ -3903,11 +3940,10 @@
     if (y.promoSeason !== S.season) { y.promoSeason = S.season; y.promoN = 0; }
     y.promoN = (y.promoN || 0) + 1;
   }
-  /* 졸업 이적료 — 2군에서 자란 OVR에 비례(잠재가 많이 남은 선수는 더 비싸다). */
+  /* 졸업 이적료 — v84: 0원. 아카데미 유망주는 매각해도 돈이 되지 않는다(방출만).
+     (함수는 옛 호출부·세이브 표기 호환용으로 남긴다) */
   function youthGraduateFee(p) {
-    var ovr = DS.ratingOf(p) || 55, pot = p.pot || ovr;
-    var f = (ovr - 40) * (ovr - 40) * 4.2 + Math.max(0, pot - ovr) * 70 + (p.goals || 0) * 60;
-    return Math.max(600, Math.round(f / 100) * 100);
+    return 0;
   }
   function youthGraduate(list, silent) {
     var y = ensureYouth(), i, p, fee, total = 0, names = [];
@@ -3915,20 +3951,20 @@
     for (i = 0; i < list.length; i++) {
       p = list[i];
       if (!p) { continue; }
-      fee = youthGraduateFee(p);
+      fee = youthGraduateFee(p);        /* v84 — 항상 0 */
       total += fee;
       names.push(p.name + '(' + DS.ratingOf(p) + ')');
       y.gradLog.unshift({ s: S.season, name: p.name, pos: p.pos, ovr: DS.ratingOf(p), pot: p.pot || 0, fee: fee });
     }
     if (y.gradLog.length > 12) { y.gradLog.length = 12; }
-    if (!total) { return 0; }
+    /* v84 — 졸업(방출)은 자금을 만들지 않는다. 기록·명단 정리만 한다. */
     S.money += total;
     if (S.transfer) { S.transfer.sold = (S.transfer.sold || 0) + list.length; }
     y.gradSeason = S.season;
-    S.log.push('S' + S.season + ' 유소년 졸업 매각 ' + list.length + '명 · ' + fmt(total) + ' (' + names.join(', ') + ')');
+    S.log.push('S' + S.season + ' 유소년 졸업 방출 ' + list.length + '명 (이적료 없음) — ' + names.join(', '));
     /* 시즌 시작 팝업은 다음 렌더에서 한 번만 — 토스트만으로 놓치기 쉬워서 */
     S.gradNotice = { season: S.season, n: list.length, fee: total, names: names.slice(0, 3) };
-    if (!silent) { toast('🎓 유소년 ' + list.length + '명 졸업 · 매각 ' + fmt(total) + ' — 구단 자금으로 전환'); }
+    if (!silent) { toast('🎓 유소년 ' + list.length + '명 졸업 — 아카데미 방출 (이적료 없음)'); }
     return total;
   }
 
@@ -3999,11 +4035,11 @@
     y.gradAsk.splice(hit.i, 1);
     var fee = youthGraduate([p], true);
     if (!S.log) { S.log = []; }
-    S.log.push('S' + S.season + ' 유소년 ' + p.name + ' 졸업 매각 +' + fmt(fee));
+    S.log.push('S' + S.season + ' 유소년 ' + p.name + ' 졸업 방출 (이적료 없음)');
     var fresh = fillYouthSlots();
     save();
     renderClub();
-    toast('🎓 ' + p.name + ' 졸업 매각 +' + fmt(fee) + (fresh.length ? ' · 새 유소년 ' + fresh[0].name + ' 입단' : ''));
+    toast('🎓 ' + p.name + ' 아카데미 방출 (이적료 없음)' + (fresh.length ? ' · 새 유소년 ' + fresh[0].name + ' 입단' : ''));
     openYouthGrad();
   }
   /* 졸업 결정 모달 — 선수별 2군 잔류 / 매각 & 새 유소년 */
@@ -4014,10 +4050,10 @@
       rows += '<div class="yg-row">' +
         '<div class="yg-who"><b>' + esc(p.name) + '</b>' +
         '<span>' + (p.pos || '') + ' · ' + (p.age || YOUTH_GRAD_AGE) + '세 · OVR ' + DS.ratingOf(p) + ' · 잠재 ' + (p.pot || 0) + '</span></div>' +
-        '<div class="yg-fee"><span class="tiny muted">매각 시</span><b>' + fmt(youthGradFee(p)) + '</b></div>' +
+        '<div class="yg-fee"><span class="tiny muted">방출</span><b>이적료 없음</b></div>' +
         '<div class="yg-btns">' +
         '<button class="btn sm" data-act="ygrad" data-k="keep" data-id="' + esc(p.id) + '">2군 잔류 · 계속 키우기</button>' +
-        '<button class="btn primary sm" data-act="ygrad" data-k="sell" data-id="' + esc(p.id) + '">매각 &amp; 새 유소년</button>' +
+        '<button class="btn primary sm" data-act="ygrad" data-k="sell" data-id="' + esc(p.id) + '">방출 &amp; 새 유소년</button>' +
         '</div></div>';
     }
     return rows;
@@ -4028,7 +4064,7 @@
     var y = ensureYouth();
     setSheet('🎓 유소년 졸업 결정 <span>' + list.length + '명 · S' + S.season + '</span>',
       '<div class="yg-lead">21세가 된 유망주입니다. <b>2군 잔류</b>는 아카데미에 남겨 다음 시즌에도 계속 육성하고(이후 1군 승격 가능), ' +
-      '<b>매각 &amp; 새 유소년</b>은 졸업 이적료를 받고 그 자리에 새 유소년(은 등급 이상)을 받습니다.</div>' +
+      '<b>방출 &amp; 새 유소년</b>은 이적료 없이 자리를 비우고 새 유소년(은 등급 이상)을 받습니다 (유망주는 매각해도 돈이 되지 않습니다).</div>' +
       '<div class="yg-list">' + youthGradHTML() + '</div>' +
       '<div class="yg-foot tiny muted">시즌 1명 1군 승격 제한은 그대로 · 이번 시즌 승격 ' + youthPromoUsed() + '/' + YOUTH_PROMO_MAX +
       ' · 아카데미 ' + y.intake.length + '/' + YOUTH_SIZE + '명 · 결정하지 않으면 다음 시즌에 다시 물어봅니다.</div>', 'ygrad');
@@ -4102,6 +4138,8 @@
     p.youth = false;
     /* v23 — 유소년 출신 표식을 남긴다. 1군에서도 경기 EXP ×2.2를 계속 받는다. */
     p.originYouth = true;
+    /* v84 — 승격 시즌 표식: 유망주를 무료로 1군에 올린 뒤 곧바로 현금화하는 우회를 막는다 */
+    p.promoSeason = S.season;
     p.pot = DS.fitPot(p, p.pot || Math.min(95, Math.max(60, DS.ratingOf(p) + 10)));
     S.squad.push(p);
     EXTRA[p.id] = p;
@@ -4118,11 +4156,16 @@
     toast(p.name + ' 1군 승격! (Lv.' + (p.level || 0) + ' · OVR ' + DS.ratingOf(p) + ') · 이번 시즌 승격 ' + youthPromoUsed() + '/' + YOUTH_PROMO_MAX);
   }
 
+  /* v84 — 아카데미 유망주는 **돈이 되지 않는다**.
+     호진님 지시: "유망주를 돈벌이로 못 쓰게 해줘." 슬롯을 비우거나 새 유망주를 받기 위한
+     '방출(이적료 없음)'만 남긴다. (v83까지는 marketValue×0.8을 즉시 현금화할 수 있었다) */
+  function youthSellBlocked(p) {
+    return !!(p && p.originYouth && p.promoSeason === S.season);
+  }
   function doYouthSell(id) {
     var y = ensureYouth(), p = youthById(id || youthSel.id);
     if (!p) { return; }
-    var fee = Math.round(DS.marketValue(p) * 0.8 / 50) * 50;
-    S.money += fee;
+    var fee = 0;
     y.intake = y.intake.filter(function (q) { return q.id !== p.id; });
     /* v28 — 팔린 유망주의 2군 등록도 함께 정리하고, 빈자리는 다시 채우지 않는다(시즌당 3명 고정). */
     if (S.reserve && S.reserve.ids) {
@@ -4132,10 +4175,10 @@
       youthSel.id = y.intake.length ? y.intake[0].id : null;
       youthSel.pos = y.intake.length ? y.intake[0].pos : null;
     }
-    S.log.push('유소년 ' + p.name + ' 매각 ' + fmt(fee));
+    S.log.push('S' + S.season + ' 아카데미 ' + p.name + ' 방출 (이적료 없음)');
     save();
     renderAll();
-    toast(p.name + ' 이적시장 매각 · ' + fmt(fee) + (y.intake.length ? '' : ' · 이번 시즌 유망주 소진'));
+    toast('🎒 ' + p.name + ' 아카데미 방출 — 이적료 없음' + (y.intake.length ? '' : ' · 이번 시즌 유망주 소진'));
   }
 
   /* ═════════════════  v23 — 2군 리그 (아카데미 유망주 출전) ═════════════════
@@ -4382,7 +4425,7 @@
       (inRes ? '2군 출전중' : '2군 출전') + '</button>' +
       '<button class="btn dark sm" data-act="youthpromote" ' + (!sel || pLeft <= 0 ? 'disabled' : '') + '>' +
       (pLeft > 0 ? '1군 승격 (' + pLeft + '명 남음)' : '승격 마감 ' + pUsed + '/' + YOUTH_PROMO_MAX) + '</button>' +
-      '<button class="btn ghost sm" data-act="youthsell" ' + (!sel ? 'disabled' : '') + '>이적시장 매각</button>' +
+      '<button class="btn ghost sm" data-act="youthsell" ' + (!sel ? 'disabled' : '') + '>아카데미 방출 (이적료 없음)</button>' +
       '<button class="btn ghost sm" data-act="youthreroll" ' + (S.money < YOUTH_REROLL || !y.intake.length ? 'disabled' : '') + '>새 후보 · ' + fmt(YOUTH_REROLL) + '</button>' +
       '</div>' + pendBox + gradBox + '</div>';
   }
@@ -4501,6 +4544,7 @@
     for (i = 0; i < src.length; i++) {
       var L = src[i], p = byId(L.id);
       if (!p) { continue; }
+      if (youthSellBlocked(p)) { continue; }          /* v84 — 승격 시즌 유망주 출신은 팔리지 않는다 */
       if (chance(0.55)) {
         var fee = L.fee;
         S.money += fee;
@@ -4583,6 +4627,7 @@
   function doListPlayer(id) {
     var p = byId(id);
     if (!p) { return; }
+    if (youthSellBlocked(p)) { toast('유망주 출신은 승격 시즌에 이적시장에 내놓을 수 없습니다 · 다음 시즌부터 가능'); return; }
     if (S.squad.length <= 12) { toast('선수단이 너무 적습니다 (최소 12명 유지).'); return; }
     var t = ensureMarket(), i;
     for (i = 0; i < t.myListings.length; i++) { if (t.myListings[i].id === id) { toast('이미 내놓은 선수입니다.'); return; } }
@@ -4603,6 +4648,8 @@
   function doSellNow(id) {
     var p = byId(id);
     if (!p) { return; }
+    /* v84 — 유망주 출신은 승격 시즌에 팔 수 없다(무료 유망주 → 즉시 현금화 차단) */
+    if (youthSellBlocked(p)) { toast('유망주 출신은 승격 시즌에 이적할 수 없습니다 · 다음 시즌부터 가능'); return; }
     if (S.squad.length <= 12) { toast('선수단이 너무 적습니다 (최소 12명 유지).'); return; }
     var fee = Math.round(DS.marketValue(p) * 0.92 / 50) * 50;
     S.money += fee;
@@ -4700,8 +4747,9 @@
         roleBadge(sp) +
         '<span class="val">' + fmt(DS.marketValue(sp)) + '</span>' +
         (listed ? '<span class="tag">매물</span>' :
-          '<button class="btn ghost sm" data-act="list" data-id="' + sp.id + '">내놓기</button>' +
-          '<button class="btn sm" data-act="sellnow" data-id="' + sp.id + '">즉시 ' + fmt(Math.round(DS.marketValue(sp) * 0.92 / 50) * 50) + '</button>') +
+          (youthSellBlocked(sp) ? '<span class="tag lock" title="유망주 출신은 승격 시즌에 이적할 수 없습니다">이번 시즌 이적 불가</span>' :
+            '<button class="btn ghost sm" data-act="list" data-id="' + sp.id + '">내놓기</button>' +
+            '<button class="btn sm" data-act="sellnow" data-id="' + sp.id + '">즉시 ' + fmt(Math.round(DS.marketValue(sp) * 0.92 / 50) * 50) + '</button>')) +
         '</div>';
     }
 
@@ -5424,6 +5472,7 @@
       footChip(p) +
       '<span class="chip" style="background:' + L.color + '26;color:' + L.color + '">성향 ' + L.name + '</span>' +
       (role ? '<span class="chip lime">' + role.name + '</span>' : '') +
+      (p.allRounder ? '<span class="chip utility" title="올라운더 — 5개 포지션 적성 8~9 (페널티 0)">🔄 올라운더</span>' : '') +
       (function () { var ls = DS.legendSkillOf(p); return ls ? '<span class="chip legend">' + ls.icon + ' ' + ls.name + '</span>' : ''; })() +
       (p.lv5 ? '<span class="chip mile">Lv.5 특화</span>' : '') +
       (p.lv8 ? '<span class="chip mile">Lv.8 마스터</span>' : '') +
@@ -6827,7 +6876,16 @@
         openSubs(true);
       },
       onHud: function (st) { updateHud(st); },
-      onTouch: function (st) { updateTouchHud(st); },
+      /* v84 — 지시를 바꿀 때마다 세이브에 남긴다(다음 경기 킥오프에 그대로 적용) */
+      onTouch: function (st) {
+        if (!S.touch) { S.touch = {}; }
+        S.touch.mentality = st.mentality; S.touch.pressing = st.pressing;
+        S.touch.line = st.line; S.touch.focus = st.focus;
+        save();
+        try { updateTouchHud(st); } catch (eTH) { /* HUD 없음 — 저장이 우선 */ }
+      },
+      touch: { mentality: (S.touch && S.touch.mentality) || 'balanced', pressing: (S.touch && S.touch.pressing) || 'normal',
+               line: (S.touch && S.touch.line) || 'standard', focus: (S.touch && S.touch.focus) || 'balance' },
       onEnd: function (res) { finishMatch(res, prep.team, prep.id, kind, prep.venueHome, prep); }
     };
   }
@@ -11415,6 +11473,12 @@
         DS.Match.setTouch(tk, tv);
         var stT = DS.Match.touchState ? DS.Match.touchState() : null;
         if (stT) { updateTouchHud(stT); }
+        /* v84 — 마지막 지시를 세이브에 남긴다 */
+        var stS = DS.Match.touchState ? DS.Match.touchState() : null;
+        if (stS) {
+          S.touch = { mentality: stS.mentality, pressing: stS.pressing, line: stS.line, focus: stS.focus };
+          save();
+        }
       }
       return;
     }
