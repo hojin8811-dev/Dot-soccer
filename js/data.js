@@ -3406,19 +3406,21 @@
     var tg0 = (typeof p.tough === 'number') ? p.tough : 5;
     var lost = [], gained = [];
     var beforeSub = subStats(p);          /* 노화 전 세부 스탯 — 노련미가 이 수준을 지킨다 */
-    /* ① 피지컬 — 30~31 스피드 -1 · 32~34 스피드 -1~2/파워 -1 · 35+ 스피드 -2/파워 -1~2 */
-    var ds = age >= 35 ? 2 : (age >= 32 ? (chance(0.5) ? 2 : 1) : 1);
+    /* v88 — ① 피지컬: 30~34는 스피드·파워 **각 -1 고정**, 35+만 각 -2.
+       v87까지는 32~34에서 스피드가 랜덤 -1~2에 파워까지 확률로 빠져 30대 주전이 두 시즌 만에
+       OVR -10까지 추락했다(문태오 67→57 · 서정우 54→44 · 권하준 68→62). 하락 폭을 고정·축소한다. */
+    var ds = age >= 35 ? 2 : 1;
     p.s = clamp(s0 - ds, 2, 10);
-    var dp = age >= 35 ? (chance(0.6) ? 2 : 1) : (age >= 32 ? (chance(0.7) ? 1 : 0) : (chance(0.45) ? 1 : 0));
-    if (dp) { p.p = clamp(p0 - dp, 2, 10); }
+    var dp = age >= 35 ? 2 : 1;
+    p.p = clamp(p0 - dp, 2, 10);
     if (p.s < s0) { lost.push('스피드 -' + (s0 - p.s)); }
     if (p.p < p0) { lost.push('파워 -' + (p0 - p.p)); }
-    /* ② 체력·몸싸움 — "체력도 줄여 피지컬도" */
-    if (chance(age >= 35 ? 0.85 : 0.6)) {
+    /* ② 체력·몸싸움 — "체력도 줄여 피지컬도" (30~34는 확률을 낮춰 OVR 급락을 막는다) */
+    if (chance(age >= 35 ? 0.85 : 0.35)) {
       p.stamina = clamp(st0 - 1, 1, 10);
       if (p.stamina < st0) { lost.push('지구력 -' + (st0 - p.stamina)); }
     }
-    if (chance(age >= 34 ? 0.5 : 0.3)) {
+    if (chance(age >= 34 ? 0.5 : 0.15)) {
       p.tough = clamp(tg0 - 1, 1, 10);
       if (p.tough < tg0) { lost.push('몸싸움 -' + (tg0 - p.tough)); }
     }
@@ -3517,11 +3519,17 @@
        초반(OVR 53~65 · 18명) 1시즌 주급 ≈ 4.3만 · 수입 ≈ 6.9만 → **+2.6만 흑자**(지시 범위 +1.5~4.5만).
        OVR 85+ 18명이면 3,400원/R 로 치솟아 1부 수입(≈2,350/R)으로는 1시즌 -4만 적자 — 스쿼드 관리가 필요해진다. */
   DS.WAGE_CFG = { base: 4200, exp: 3.1, fee: 0.035, pre: 0.34, min: 30 };
+  /* v88 — 주급 상위 구간 가중: OVR 70 이상은 ×1.5.
+     v87까지 상위권 주전(OVR 70~85)도 라운드당 120~190원이라 시즌 흑자가 두 배씩 쌓였다.
+     스타일수록 구단을 유지하는 값이 비싸지게 만들어 '누구를 남기고 누구를 정리할지'를 만든다. */
+  DS.WAGE_TOP_OVR = 70;
+  DS.WAGE_TOP_MULT = 1.5;
   DS.wageOf = function (p) {
     if (!p) { return 0; }
     var c = DS.WAGE_CFG;
     var ovr = Math.max(20, ratingOf(p));
     var raw = Math.pow(ovr / 55, c.exp) * c.base * c.fee * c.pre;
+    if (ovr >= DS.WAGE_TOP_OVR) { raw *= DS.WAGE_TOP_MULT; }
     return Math.max(c.min, Math.round(raw / 10) * 10);
   };
   /* 1군 선수단(선발 11 + 벤치 7) 라운드당 주급 합계.
@@ -3638,15 +3646,10 @@
     var rarity = opts.rarity || DS.youthRarityForPot(pot);
     var p = makePlayer({ rarity: rarity });
     p.age = opts.age || (15 + Math.floor(Math.random() * 4));
-    var keys = ['s', 't', 'p'], i, ovr, guard = 0;
+    var keys = ['s', 't', 'p'], i;
     for (i = 0; i < 3; i++) { p[keys[i]] = clamp(4 + Math.floor(Math.random() * 3), 3, 7); }
-    /* 초기 OVR을 55~62로 고정 — 포지션 가중치에 따라 조금씩 다르다 */
-    for (guard = 0; guard < 16; guard++) {
-      ovr = ratingOf(p);
-      if (ovr <= 62 && ovr >= 55) { break; }
-      var k = keys[Math.floor(Math.random() * 3)];
-      p[k] = clamp((p[k] || 1) + (ovr > 62 ? -1 : 1), 2, 10);
-    }
+    /* 초기 OVR을 55~62로 고정 — 포지션 가중치에 따라 조금씩 다르다 (v88: 공용 함수로 분리) */
+    DS.capYouthStartOvr(p);
     p.level = 0;
     p.exp = 0;
     p.pot = pot;
@@ -3657,6 +3660,23 @@
     if (!opts.noAllRounder && Math.random() < 0.10) { DS.applyAllRounder(p, DS.allRounderSet(p.pos).key); }
     p.stats = statSheet(p);
     DS.assignUniquePics([p]);
+    return p;
+  };
+  /* v88 — 유소년 '시작 OVR' 구간. 인테이크와 (미육성) 1군 승격에서 이 범위로 맞춘다.
+     잠재(79~92 · 은68/금27/레전드5%)는 그대로 — 즉시전력은 이적시장, 유소년은 키워 쓰는 맛.
+     호진님 지시: "유소년 인테이크/승격 시 시작 OVR이 70 가까이 너무 높게 뜨는 경우만 눌러서 55~62 수준에서 출발". */
+  DS.YOUTH_START_OVR = { min: 55, max: 62 };
+  DS.capYouthStartOvr = function (p) {
+    if (!p) { return p; }
+    var lo = DS.YOUTH_START_OVR.min, hi = DS.YOUTH_START_OVR.max;
+    var keys = ['s', 't', 'p'], k, ovr, guard = 0;
+    for (guard = 0; guard < 40; guard++) {
+      ovr = ratingOf(p);
+      if (ovr <= hi && ovr >= lo) { break; }
+      k = keys[Math.floor(Math.random() * 3)];
+      p[k] = clamp((p[k] || 1) + (ovr > hi ? -1 : 1), 2, 10);
+    }
+    p.stats = statSheet(p);
     return p;
   };
   /* 잠재력 대비 성장 여유 (0~1) */
