@@ -174,6 +174,13 @@ python3 scripts/v86_check.py ver color long short escape balance
 - 회귀: `v85_check.py ver tabs move action layout` · `v84_check.py layout` · `v82_check.py bal` 결과는 ⑧ 참고.
 - 스크린샷 `preview/v86/` — `v86-gk-long-apex-844x390.png`(정점) · `v86-gk-long-home-844x390.png`(낙하 지점 경합) · `v86-gk-long-away-844x390.png` · `v86-gk-short-844x390.png`(짧은 빌드업) · `v86-live-home.png`.
 
+### ⑥-b 라이브 배포
+
+- 커밋 **`2a3ab8f`** → GitHub Pages 반영. `scripts/v86_check.py live` **4/4** — `js/match.js` `a3ada6c1` · `index.html` `a6da5c0d` · `sw.js` `bf4faa4a` **md5 3/3 일치**, 라이브에 `M.v86` 훅 배포.
+- 라이브 실측(사용자 기본 구단 · 감독 m01 균형·점유): 홈 팀컬러 **2점(점유) → 롱 주력**, 골킥 10회 **롱 8 · 짧게 2**.
+  상대(가변 3-2-4-1 + 점유, 4점)는 **짧게 주력** 10회 **짧게 7 · 롱 3**. 콘솔 오류 0.
+- 라이브 화면 `preview/v86/v86-live-goalkick-844x390.png`(하프라인으로 날아가는 롱 골킥).
+
 ### ⑦ QA 훅
 
 `M.v86()` (양 팀 판정 점수·이유·카운트·마지막 골킥 기록) · `M.qaGoalKick(side)` (골킥 재현) ·
