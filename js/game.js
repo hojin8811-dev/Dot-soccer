@@ -1083,7 +1083,7 @@
     return false;
   }
   function balanceGrid() {
-    if (gridBalBusy > 6) { return; }
+    if (gridBalBusy > 12) { gridBalBusy = 0; return; }
     gridBalBusy += 1;
     var again = balanceGridPass();
     if (again) { global.requestAnimationFrame(function () { global.setTimeout(balanceGrid, 16); }); }
@@ -1092,7 +1092,13 @@
   function scheduleBalance() {
     if (gridBalT) { global.clearTimeout(gridBalT); }
     gridBalBusy = 0;
-    gridBalT = global.setTimeout(function () { gridBalT = null; balanceGrid(); }, 60);
+    gridBalT = global.setTimeout(function () {
+      gridBalT = null;
+      balanceGrid();
+      /* 레이아웃이 늦게 자리 잡는 화면(폰트·이미지)을 한 번 더 잰다 */
+      global.setTimeout(function () { gridBalBusy = 0; balanceGrid(); }, 420);
+      global.setTimeout(function () { gridBalBusy = 0; balanceGrid(); }, 1100);
+    }, 60);
   }
 
   function renderHeader() {

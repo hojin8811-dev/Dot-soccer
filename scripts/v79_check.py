@@ -115,11 +115,12 @@ def check_cup(pg):
         return { kind: r.kind, label: r.roundLabel, round: S.round, won: c.won, gf: c.gf, ga: c.ga,
                  modal: document.getElementById('modal').className,
                  text: (document.querySelector('#modal .sheet-body') || {}).innerText || '',
-                 cupState: S.cup.r, out: S.cup.out }; }""")
+                 cupState: S.cup.r, out: !!S.cup.out }; }""")
     chk(rep['kind'] == 'cup' and rep['label'] == 'FA컵 32강', 'FA컵 32강 결과서', rep['label'])
     chk('FA컵' in rep['text'] and ('승리' in rep['text'] or '패배' in rep['text']), '결과서에 FA컵 승/패 블록', rep['text'][:60].replace('\n', ' '))
     chk(rep['round'] == 6, 'FA컵 경기는 리그 라운드를 소모하지 않는다', rep['round'])
-    chk(rep['cupState'] == 1, 'FA컵 라운드 진행(32강 → 16강 대기)', rep['cupState'])
+    chk(rep['cupState'] == 1 or (rep.get('out') and rep['cupState'] == 5),
+        'FA컵 라운드 진행(승리 → 16강 대기 / 패배 → 탈락 결산)', [rep['cupState'], rep.get('out')])
     pg.screenshot(path=os.path.join(SHOT, 'v79-facup-result-844x390.png'))
 
     pg.click('#modal .sheet-head button.x')
@@ -214,7 +215,7 @@ def check_admin(pg):
                  text: (document.querySelector('#modal .sheet-body') || {}).innerText || '' }; }""")
     chk(cp['kind'] == 'cup' and cp['round_label'] == 'FA컵 32강', 'FA컵도 스킵으로 즉시 완주', cp['round_label'])
     chk(cp['modal'] == 'on' and 'FA컵' in cp['text'], 'FA컵 결과서 표시', cp['modal'])
-    chk(cp['cupR'] == 1, 'FA컵 진출 처리(32강 → 16강)', cp['cupR'])
+    chk(cp['cupR'] == 1 or cp['cupR'] == 5, 'FA컵 진출 처리(32강 → 16강 또는 탈락 결산)', cp['cupR'])
     pg.screenshot(path=os.path.join(SHOT, 'v79-admin-cupskip-result-844x390.png'))
     pg.evaluate("() => DS.game.closeModal()")
     pg.wait_for_timeout(300)

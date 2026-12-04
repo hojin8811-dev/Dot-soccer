@@ -4179,7 +4179,7 @@ body.admin-on .m-skip { display: inline-flex !important; align-items: center; }
 
 /* ═════════ v79 — 2열 그리드 빈 공간 제거 (호진님: "이런 빈공간 없게 만들어") ═════════ */
 /* 화면 그리드에서 한 칸을 통째로 쓰는 카드 */
-.screen.on > .card.span2 { grid-column: 1 / -1; }
+.screen.on > .card.span2, .screen.on > .span2 { grid-column: 1 / -1; }
 /* 챌린지 타워 — 10단계를 좌 1~5 · 우 6~10 으로 */
 .tw-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 .tw-wrap .tw-row { min-width: 0; }
@@ -4197,3 +4197,10 @@ body.admin-on .m-skip { display: inline-flex !important; align-items: center; }
 #screen-shop.on > .mkt-sell { grid-column: 1 / -1; grid-row: auto; }
 #screen-shop.on .mkt-grid { grid-template-columns: 1fr 1fr; }
 #screen-shop.on .sl-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+
+/* v79 — 통합 일정 카드는 밝은 카드라 컵 경로 칩(어두운 카드용 색)을 밝은 톤으로 덮는다 */
+#home-schedule .cup-ch { background: #f4f1e5; color: #5c6a60; border-color: #e4ddcb; }
+#home-schedule .cup-ch.w { background: #eef8d8; color: #2f5a0d; border-color: #c8e59a; }
+#home-schedule .cup-ch.l { background: #fbe1da; color: #8c3222; border-color: #f0c4b8; }
+#home-schedule .cup-ch.now { background: #fff4d8; color: #8a6415; border-color: #e0b45c; }
+#home-schedule .cup-ch.idle { opacity: .7; }
