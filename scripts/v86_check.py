@@ -9,11 +9,12 @@
   long     롱 골킥 실행 계측: 출발 y · 도착 y · 거리 · longkick 여부 · 공중 아크(z) · 화면 캡처
   short    짧은 골킥(빌드업 팀) — CB/LB/RB/DM 땅볼 유지 · 롱킥 0
   escape   빌드업 팀이 전방 압박에 갇혔을 때의 탈출 롱킥
-  balance  62v62 12경기 골·슈팅·xG 회귀(기존 1.3~2.3골)
+  mix      주력 + 반대 패턴 혼합 비중(각 48회) — 짧게 75%/롱 25%, 롱 73%/짧게 27%
+  balance  62v62 같은 시드 짝짓기 12쌍 A/B — 골·슈팅·xG 가 OFF 대비 그대로인가
   live     배포 후 라이브 md5 일치 · 라이브에서 v86 동작
 
 사용:
-  python3 scripts/v86_check.py ver color long short escape balance
+  python3 scripts/v86_check.py ver color long short escape mix balance
   python3 scripts/v86_check.py ver live
 """
 import os, sys, json, re, time, subprocess, hashlib
