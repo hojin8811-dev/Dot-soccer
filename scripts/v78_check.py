@@ -836,7 +836,9 @@ def check_live(pg):
     pg.wait_for_timeout(2500)
     r = pg.evaluate("() => DS.Match.qaSim({ maxMin: 110 })")
     chk(r and r.get('phase') == 'ended', '라이브 90분 완주', (r or {}).get('phase'))
-    pg.wait_for_timeout(1200)
+    pg.wait_for_timeout(1400)
+    pg.evaluate("() => { const o = document.getElementById('m-overlay'); if (o) { o.classList.remove('on'); o.style.display = 'none'; } }")
+    pg.wait_for_timeout(300)
     pg.screenshot(path=os.path.join(SHOT, 'v78-live-report.png'))
 
 
