@@ -296,6 +296,16 @@
       }
       if (best) { lineup.push(best.id); used[best.id] = true; } else { lineup.push(null); }
     }
+    /* v90 [B-09] — 스쿼드가 11명보다 적거나 선수 데이터가 비어 null 슬롯이 남으면
+       가장 센 선수(없으면 최근 선수)로 빈자리를 채워 11명을 보장한다. 경기 엔진에 null 이 가지 않게. */
+    if (lineup.indexOf(null) >= 0) {
+      var ranked = squad.slice(0), top;
+      ranked.sort(function (a, b) { return DS.ratingOf(b) - DS.ratingOf(a); });
+      top = ranked[0] || null;
+      for (i = 0; i < lineup.length; i++) {
+        if (lineup[i] === null) { lineup[i] = top ? top.id : null; }
+      }
+    }
     return lineup;
   }
 
@@ -472,8 +482,41 @@
     S.dex.kits[S.club.kit.shirt] = 1;
   }
 
+  /* v90 [B-11] — 저장 실패를 조용히 삼키지 않는다.
+     공간 부족·사생활 보호 모드에서 저장이 막히면 진행이 남지 않으므로, 오류를 남기고
+     안내는 20초에 한 번만 띄운다(매 save 마다 토스트가 깜박이는 스팸 방지). */
+  var SAVE_FAILED = 0, SAVE_ERR_MSG = '', SAVE_ERR_AT = 0;
   function save() {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 무시 */ }
+    try {
+      global.localStorage.setItem(SAVE_KEY, JSON.stringify(S));
+      SAVE_FAILED = 0;
+      SAVE_ERR_MSG = '';
+      return true;
+    } catch (e) {
+      var msg = String((e && e.message) || e).slice(0, 160);
+      SAVE_FAILED += 1;
+      SAVE_ERR_MSG = msg;
+      global.__DS_SAVE_ERR = msg;
+      try {
+        if (!S.errLog) { S.errLog = []; }
+        S.errLog.push({ t: Date.now(), k: 'save', m: msg });
+        if (S.errLog.length > 20) { S.errLog.shift(); }
+      } catch (e2) { /* 기록조차 못 하면 넘긴다 */ }
+      var now = Date.now();
+      if (now - SAVE_ERR_AT > 20000) {
+        SAVE_ERR_AT = now;
+        try { toast('저장 실패 — 저장 공간을 확인해 주십시오 (최근 진행이 남지 않을 수 있습니다)'); } catch (e3) { /* 토스트 전이면 넘긴다 */ }
+      }
+      return false;
+    }
+  }
+  /* v90 [B-10] — 금화 정산 방어: NaN/Infinity 가 S.money 로 들어오면 화면·구매가 전부 잠긴다. */
+  function moneySafe(v) { return (typeof v === 'number' && isFinite(v)) ? v : 0; }
+  function moneyAdd(v) {
+    var before = moneySafe(S.money), add = moneySafe(v);
+    S.money = Math.max(0, Math.round(before + add));
+    if (!isFinite(S.money)) { S.money = 0; }
+    return S.money;
   }
   /* v27 — 구버전 세이브(16명 = 선발 11 + 벤치 5)를 18명 규격(선발 11 + 벤치 7)으로 보충한다.
      PvP 구단 코드가 16명으로 나가 안내 문구(18명)와 어긋나던 문제의 근본 수정.
@@ -514,7 +557,12 @@
       var raw = localStorage.getItem(SAVE_KEY);
       if (!raw) { return null; }
       var d = JSON.parse(raw);
-      if (!d || (d.v !== 3 && d.v !== 4 && d.v !== 5 && d.v !== 6 && d.v !== 7) || !d.squad || !d.lineup || !d.club) { return null; }
+      /* v90 [B-03] — 구세이브 검사(d.v !== 3..7)는 상위 버전 세이브를 통째로 버렸다.
+         이제 v3 이상 숫자면 읽고, 알 수 없는 필드는 각 보정 함수가 채운다(미래 버전 세이브 소실 방지). */
+      if (!d || typeof d.v !== 'number' || d.v < 3 || !d.squad || !d.lineup || !d.club) { return null; }
+      /* v90 [B-10] — 금화가 NaN/음수로 굳은 세이브는 기본값으로 되살린다 */
+      if (typeof d.money !== 'number' || !isFinite(d.money)) { d.money = 7200; }
+      d.money = Math.max(0, Math.round(d.money));
       /* v26 — 게임 이름 변경(도트싸커 → 꼬마일레븐 FC). 구단명을 직접 바꾼 세이브는 그대로 두고,
          손대지 않은 옛 기본값 '도트 유나이티드'만 새 기본값으로 옮긴다(세이브 키·진행은 그대로). */
       if (d.club.name === '도트 유나이티드') { d.club.name = '꼬마일레븐 FC'; }
@@ -1433,44 +1481,137 @@
 
   function secArt(sec) { return (sec && sec.art) || 'assets/secretaries/sec_haneul.webp'; }
   function secFaceBg(sec) { return "background-image:url('" + secArt(sec) + "')"; }
+  /* v90 — 전신 아트(무대에 세우는 컷). 전신 컷이 없는 스페셜 비서는 초상화로 대체한다. */
+  function secHasFull(sec) { return !!(sec && sec.fullArt); }
+  function secFullArt(sec) { return (sec && sec.fullArt) || secArt(sec); }
   function secTutSteps() { return secTutDef().length; }
-  function secTutOpen(step) {
-    var x = secState(), ov = document.getElementById('m-sec');
-    if (!ov) { return; }
-    var i, n = secTutDef().length, s, dots = '';
-    step = clamp(step || 0, 0, n - 1);
-    x.tut.step = step;
-    s = secTutDef()[step];
-    for (i = 0; i < n; i++) { dots += '<i class="' + (i === step ? 'on' : '') + '"></i>'; }
-    ov.innerHTML =
-      '<div class="sec-dim"></div>' +
-      '<div class="sec-tut" role="dialog" aria-label="구단 비서 첫 브리핑">' +
-      '<div class="st-fig"><div class="st-face" style="' + secFaceBg(secCur()) + '"></div>' +
-      '<span class="st-tag">' + esc(secCur().name) + ' · ' + esc(secCur().role) + '</span></div>' +
-      '<div class="st-body">' +
-      '<div class="st-kick"><span>구단 비서 브리핑</span><b>' + (step + 1) + ' / ' + n + '</b></div>' +
-      '<div class="st-say">“' + esc(s.say.replace('{name}', secCur().name)) + '”</div>' +
-      '<div class="st-ttl">' + s.t + '</div>' +
-      '<div class="st-txt">' + (typeof s.b === 'function' ? s.b() : s.b) + '</div>' +
-      '<div class="st-foot"><span class="st-dots">' + dots + '</span>' +
-      '<button data-act="sectskip">건너뛰기</button>' +
-      (step > 0 ? '<button data-act="sectprev">이전</button>' : '') +
-      '<button class="' + (step === n - 1 ? 'pri' : 'go') + '" data-act="sectnext">' + (step === n - 1 ? '시작' : '다음') + '</button>' +
-      '</div></div></div>';
+
+  /* ═════════ v90 — 전신 기상캐스터 무대 ═════════
+     시안 A(첫 브리핑) · 시안 B(경기 후·특별 이벤트 보고)를 같은 무대로 그린다.
+       왼쪽: 반투명 다크 브리핑 패널(512~520px, 844×390 안에 들어오게)
+       오른쪽: 전신 비서 <img> — 발밑 그림자·후광과 함께 오른쪽에서 0.45s 슬라이드 인,
+               닫기는 0.35s 스르륵 퇴장(오버레이 해제는 퇴장 뒤).
+       스크림: 좌 0.94 → 우 0.10 그라데이션으로 오른쪽 게임 화면이 비친다. */
+  var SEC_OUT_MS = 360;          /* 퇴장 애니메이션 길이(0.35s) + 여유 — 이 뒤에 오버레이를 해제한다 */
+  var SEC_CLOSING = false;
+  var SEC_CLOSE_T = null;        /* 퇴장 대기 타이머 — 그 사이 무대를 다시 열면 취소한다 */
+  function secCastHTML(sec) {
+    return '<div class="sec-cast-zone" data-sec="' + esc(sec.id) + '">' +
+      '<div class="sec-halo"></div><div class="sec-floor"></div>' +
+      '<img class="sec-cast' + (secHasFull(sec) ? '' : ' is-portrait') + '" src="' + secFullArt(sec) + '"' +
+      ' alt="' + esc(sec.name) + ' ' + esc(sec.role) + ' 전신" draggable="false">' +
+      '<div class="sec-link" aria-hidden="true"><i></i></div></div>';
+  }
+  function secStageHTML(mood, panelHTML, closeable) {
+    return '<div class="sec-stage sec--' + mood + '">' +
+      '<div class="sec-scrim"' + (closeable ? ' data-act="secclose"' : '') + '></div>' +
+      '<div class="sec-glow"></div>' +
+      secCastHTML(secCur()) +
+      '<div class="sec-panel ' + (mood === 'a' ? 'sec-tut' : 'sec-card') + '" role="dialog" aria-label="' +
+      (mood === 'a' ? '구단 비서 첫 브리핑' : '구단 비서 경기 보고') + '">' + panelHTML + '</div></div>';
+  }
+  function secStageOpen(mood, panelHTML, closeable) {
+    var ov = document.getElementById('m-sec');
+    if (!ov) { return null; }
+    if (SEC_CLOSE_T) { global.clearTimeout(SEC_CLOSE_T); SEC_CLOSE_T = null; }
+    SEC_CLOSING = false;
+    ov.innerHTML = secStageHTML(mood, panelHTML, closeable);
     ov.classList.add('on');
+    ov.classList.remove('out');
+    /* 무대가 떠 있는 동안 홈 배너가 반투명 스크림 너머로 비치지 않게 */
+    if (document.body) { document.body.classList.add('sec-open'); }
+    return ov;
+  }
+  /* 단계 이동 — 이미 무대가 떠 있으면 비서는 그대로 두고 패널만 갈아 끼운다(퇴장·재등장 없음) */
+  function secStagePaint(mood, panelHTML) {
+    var ov = document.getElementById('m-sec'), st;
+    if (!ov || !ov.classList.contains('on')) { return secStageOpen(mood, panelHTML, mood !== 'a'); }
+    st = ov.querySelector('.sec-stage');
+    if (!st) { return secStageOpen(mood, panelHTML, mood !== 'a'); }
+    /* 퇴장 중에 다른 패널을 그리면 퇴장을 취소하고 그 자리에서 바꾼다 */
+    if (SEC_CLOSE_T) { global.clearTimeout(SEC_CLOSE_T); SEC_CLOSE_T = null; }
+    SEC_CLOSING = false;
+    ov.classList.remove('out');
+    if (document.body) { document.body.classList.add('sec-open'); }
+    st.className = 'sec-stage sec--' + mood;
+    var p = st.querySelector('.sec-panel');
+    if (p) {
+      p.className = 'sec-panel ' + (mood === 'a' ? 'sec-tut' : 'sec-card');
+      p.innerHTML = panelHTML;
+      p.classList.remove('swap');
+      /* 리플로우를 한 번 강제해 단계 교체 페이드가 매번 다시 돌게 */
+      if (p.offsetWidth >= 0) { p.classList.add('swap'); }
+    }
+    return ov;
+  }
+  /* 닫기 — 0.35s 퇴장 뒤 오버레이를 해제하고, 그다음 할 일(홈 갱신·이벤트 연결)을 실행한다 */
+  function secAnimatedClose(done) {
+    var ov = document.getElementById('m-sec');
+    if (!ov || !ov.classList.contains('on')) { if (done) { done(); } return; }
+    if (SEC_CLOSING) { return; }
+    SEC_CLOSING = true;
+    ov.classList.add('out');
+    if (SEC_CLOSE_T) { global.clearTimeout(SEC_CLOSE_T); }
+    SEC_CLOSE_T = global.setTimeout(function () {
+      SEC_CLOSE_T = null;
+      SEC_CLOSING = false;
+      ov.classList.remove('out');
+      ov.classList.remove('on');
+      ov.innerHTML = '';
+      if (document.body) { document.body.classList.remove('sec-open'); }
+      if (done) { done(); }
+    }, SEC_OUT_MS);
   }
   function secClose() {
     var ov = document.getElementById('m-sec');
-    if (ov) { ov.classList.remove('on'); ov.innerHTML = ''; }
+    if (SEC_CLOSE_T) { global.clearTimeout(SEC_CLOSE_T); SEC_CLOSE_T = null; }
+    SEC_CLOSING = false;
+    if (document.body) { document.body.classList.remove('sec-open'); }
+    if (ov) { ov.classList.remove('out'); ov.classList.remove('on'); ov.innerHTML = ''; }
+  }
+  function secTutRowsHTML() {
+    var opp = nextOppStrength();
+    return '<div class="st-rows">' +
+      '<div class="st-row hot"><span class="no">1</span><b>스쿼드 · 전술</b><em>' + esc(S.formation) +
+      ' · 전력 ' + teamPower() + ' vs ' + opp + ' · 조직력 ' + chemistry() + '</em><i class="tag">지금 여기</i></div>' +
+      '<div class="st-row"><span class="no">2</span><b>컨디션 · 휴식</b><em>경기마다 −8~−12 · ' + COND_WARN + ' 아래면 휴식</em></div>' +
+      '<div class="st-row"><span class="no">3</span><b>이적시장</b><em>' + MKT_WINDOWS[0].short + ' ' + MKT_WINDOWS[0].from + '~' + MKT_WINDOWS[0].to +
+      'R · ' + MKT_WINDOWS[1].short + ' ' + MKT_WINDOWS[1].from + '~' + MKT_WINDOWS[1].to + 'R에만 열립니다</em></div>' +
+      '</div>';
+  }
+  function secTutPanelHTML(step) {
+    var n = secTutDef().length, s = secTutDef()[step], sec = secCur(), i, dots = '', b;
+    for (i = 0; i < n; i++) { dots += '<i class="' + (i === step ? 'on' : '') + '"></i>'; }
+    b = (typeof s.b === 'function') ? s.b() : s.b;
+    return '<div class="st-head">' +
+        '<div class="st-who"><span class="st-face" style="' + secFaceBg(sec) + '"></span><b class="st-nm">' + esc(sec.name) + '</b>' +
+        '<span class="st-role">' + esc(sec.role) + '</span></div>' +
+        '<div class="st-step">' + dots + '<em>' + (step + 1) + ' / ' + n + '</em></div></div>' +
+      '<h1 class="st-title">' + s.t + '</h1>' +
+      '<div class="st-say">“' + esc(s.say.replace('{name}', sec.name)) + '”</div>' +
+      '<div class="st-txt">' + b + '</div>' +
+      (step === 0 ? secTutRowsHTML() : '') +
+      '<div class="st-foot"><span class="st-hint">건너뛰어도 비서실에서 다시 볼 수 있어요</span>' +
+        '<div class="st-btns"><button class="st-btn" data-act="sectskip">건너뛰기</button>' +
+        (step > 0 ? '<button class="st-btn" data-act="sectprev">이전</button>' : '') +
+        '<button class="st-btn go" data-act="sectnext">' + (step === n - 1 ? '시작' : '다음 ›') + '</button></div></div>';
+  }
+  function secTutOpen(step) {
+    var x = secState();
+    if (!document.getElementById('m-sec')) { return; }
+    step = clamp(step || 0, 0, secTutDef().length - 1);
+    x.tut.step = step;
+    secStagePaint('a', secTutPanelHTML(step));
   }
   function secTutFinish() {
     var x = secState();
     x.tut.done = true; x.tut.step = 0; x.tut.runs = (x.tut.runs || 0) + 1;
     save();
-    secClose();
-    renderHeader();
-    if (currentTab === 'home') { renderHome(); }
-    toast('비서 브리핑 완료 · 언제든 [👩 비서]에서 다시 볼 수 있습니다');
+    secAnimatedClose(function () {
+      renderHeader();
+      if (currentTab === 'home') { renderHome(); }
+      toast('비서 브리핑 완료 · 언제든 [👩 비서]에서 다시 볼 수 있습니다');
+    });
   }
   /* 첫 시작에만  번 — 이미 경기를 치른 세이브는 부르지 않는다 */
   function secTutMaybeStart() {
@@ -1555,53 +1696,121 @@
     if (gf === ga) { return '감독님, <b>' + gf + ' : ' + ga + ' 무승부</b> 보고드립니다. 한 끗이 아쉬웠습니다.'; }
     return '감독님, <b>' + gf + ' : ' + ga + ' 패배</b> 보고드립니다. 다음 경기에서 만회하겠습니다.';
   }
+  /* ── 시안 B — 보고 행(라벨 · 설명 · 상태) ────────────────── */
+  var SEC_ROW_META = {
+    event: { dot: '!', st: '열기', cls: 'r' },
+    story: { dot: '✉', st: '읽기', cls: 'b' },
+    cond: { dot: '!', st: '회복', cls: 'r' },
+    mkt: { dot: '₩', st: '열림', cls: 'g' },
+    retire: { dot: '🎖', st: '확인', cls: 'b' },
+    youth: { dot: '🎓', st: '선택', cls: 'b' },
+    board: { dot: '🏛', st: '달성', cls: 'g' }
+  };
+  var SEC_ROW_LB = { event: '라커룸 이벤트', story: '편지', cond: '컨디션', mkt: '이적시장',
+    retire: '은퇴 제안', youth: '유소년', board: '보드 목표' };
+  /* 보고 문장을 라벨·설명으로 나눠 시안 B 의 한 줄(라벨 · 설명 · 상태)로 만든다 */
+  function secRowParts(n) {
+    var lb = SEC_ROW_LB[n.k] || '', ds = n.t || '';
+    if (lb && ds.indexOf(lb) >= 0) { ds = ds.replace(lb, '').replace(/^\s*[—\-:·]\s*/, ''); }
+    if (n.d) { ds = ds ? (ds + ' · ' + n.d) : n.d; }
+    return { lb: lb || (n.t || ''), ds: ds };
+  }
+  function secRowHTML(n) {
+    var m = SEC_ROW_META[n.k] || { dot: '·', st: '보기', cls: 'b' }, pr = secRowParts(n);
+    if (n.k === 'mkt') { var ww = mktWindow(); m = { dot: '₩', st: ww ? '열림' : '마감', cls: ww ? 'g' : 'b' }; }
+    return '<button class="sc-row' + (n.k === 'cond' || n.k === 'event' ? ' warn' : '') + '" data-act="secjump" data-a="' + n.act + '"' +
+      (n.tab ? ' data-tab="' + n.tab + '"' : '') + (n.sub ? ' data-sub="' + n.sub + '"' : '') + '>' +
+      '<span class="dot">' + m.dot + '</span><span class="lb">' + esc(pr.lb) + '</span>' +
+      '<span class="ds">' + esc(pr.ds) + '</span>' +
+      '<span class="st ' + m.cls + '">' + m.st + '</span></button>';
+  }
+  /* 늘 두 줄은 붙는다 — 이적시장 · 컨디션(보고 목록에 이미 있으면 건너뛴다) */
+  function secStandRowsHTML(have) {
+    var out = '', w = mktWindow(), mleft = secMarketLeft(), nxi = mktNextInfo();
+    if (!have.mkt) {
+      out += '<button class="sc-row" data-act="secjump" data-a="lobbygo" data-tab="shop"><span class="dot">₩</span><span class="lb">이적시장</span>' +
+        '<span class="ds">' + (w ? w.short + ' 개장 · 마감까지 ' + mleft + '라운드' : '마감 · ' + (nxi.nextSeason ? '다음 시즌 여름 1R' : nxi.w.short + ' ' + nxi.round + 'R') + ' 개장') +
+        '</span><span class="st ' + (w ? 'g' : 'b') + '">' + (w ? '열림' : '마감') + '</span></button>';
+    }
+    if (!have.cond) {
+      out += '<button class="sc-row' + (S.condition < COND_WARN ? ' warn' : '') + '" data-act="secjump" data-a="lobbygo" data-tab="club" data-sub="team">' +
+        '<span class="dot">' + (S.condition < COND_WARN ? '!' : '✓') + '</span><span class="lb">컨디션</span>' +
+        '<span class="ds">' + S.condition + ' · ' + (S.condition < COND_WARN ? '오늘 휴식이 필요합니다' : '킥오프 게이트 ' + COND_GATE + ' 이상') + '</span>' +
+        '<span class="st ' + (S.condition < COND_WARN ? 'r' : 'g') + '">' + (S.condition < COND_WARN ? '회복' : '정상') + '</span></button>';
+    }
+    return out;
+  }
+  function secTopEvent() {
+    var n = secNotices(), i;
+    for (i = 0; i < n.length; i++) { if (n[i].k === 'event' || n[i].k === 'story') { return n[i]; } }
+    return null;
+  }
+  /* 승부 한 줄 — 점수만 크게(시안 B 의 <u>2 : 1</u>) */
+  function secResultHead(gf, ga) {
+    return '<b>감독님, <u>' + gf + ' : ' + ga + '</u> ' + secResultWord(gf, ga) + '</b> 보고드립니다.';
+  }
+  function secGoalLine(lr) {
+    var g = lr && lr.goals ? lr.goals : [], i, last = null;
+    for (i = 0; i < g.length; i++) { if (g[i] && g[i].side === 'home') { last = g[i]; } }
+    if (!last) { return '무득점 — 다음 경기에서 만회하겠습니다'; }
+    return (last.half === 2 ? '후반 ' : '전반 ') + last.min + '분 ' + last.name + ' 골' + (last.assist ? ' · 도움 ' + last.assist : '');
+  }
+  function secCardHead(sec, pill, sub) {
+    return '<div class="sc-top"><div class="sc-face" style="' + secFaceBg(sec) + '"></div>' +
+      '<div class="sc-who"><b>' + esc(sec.name) + '<em>' + esc(sec.role) + '</em></b>' +
+      '<span>' + esc(sub || '') + '</span></div>' +
+      '<div class="sc-meta"><span class="sc-pill">' + esc(pill) + '</span>' +
+      '<button class="sc-x" data-act="secclose" aria-label="보고 닫기">✕</button></div></div>';
+  }
   function secBriefHTML() {
-    var sec = secCur(), lr = S.lastReport, n = secNotices(), i, rows = '', cnt = 0, extra, have = {};
+    var sec = secCur(), lr = S.lastReport, n = secNotices(), i, rows = '', cnt = 0, have = {}, nx = currentOpponent();
     var gf = lr ? lr.homeScore : 0, ga = lr ? lr.awayScore : 0;
-    var nx = currentOpponent(), w = mktWindow(), mleft = secMarketLeft(), nxi = mktNextInfo();
     if (!lr) { return ''; }
     for (i = 0; i < n.length && cnt < 3; i++) {
       have[n[i].k] = 1;
-      rows += '<button class="sc-row' + (n[i].k === 'event' || n[i].k === 'cond' ? ' pri' + (n[i].k === 'cond' ? ' coral' : '') : '') + '"' +
-        ' data-act="' + n[i].act + '"' + (n[i].tab ? ' data-tab="' + n[i].tab + '"' : '') + (n[i].sub ? ' data-sub="' + n[i].sub + '"' : '') + '>' +
-        '<span class="ic">' + n[i].ic + '</span><span class="tx">' + esc(n[i].t) + ' <em>' + esc(n[i].d || '') + '</em></span><span class="go">›</span></button>';
+      rows += secRowHTML(n[i]);
       cnt++;
     }
-    /* 눈여겨볼 상태는 항상 두 줄 — 이적시장 · 컨디션 */
-    if (!have.mkt) {
-      rows += '<button class="sc-row" data-act="lobbygo" data-tab="shop"><span class="ic">' + (w ? '🟢' : '🔒') + '</span><span class="tx">' +
-        (w ? '이적시장 ' + w.short + ' 개장 · ' + mleft + '라운드 남음' : '이적시장 마감 · ' + (nxi.nextSeason ? '다음 시즌 여름 1R' : nxi.w.short + ' ' + nxi.round + 'R') + ' 개장') +
-        '</span><span class="go">›</span></button>';
+    rows += secStandRowsHTML(have);
+    if (nx) {
+      rows += '<div class="sc-row nxt"><span class="dot">⚽</span><span class="lb">다음 상대</span>' +
+        '<span class="ds">' + esc(opponentTeam(nx.id).short) + ' · ' + esc(nextLabel()) + ' (' + (nx.home ? '홈' : '원정') + ')</span>' +
+        '<span class="st b">준비</span></div>';
     }
-    if (!have.cond) {
-      rows += '<button class="sc-row" data-act="lobbygo" data-tab="club" data-sub="team"><span class="ic">🫀</span><span class="tx">컨디션 ' + S.condition +
-        ' <em>' + (S.condition < COND_WARN ? '회복이 필요합니다' : '킥오프 게이트 ' + COND_GATE + ' 이상') + '</em></span><span class="go">›</span></button>';
-    }
-    extra = nx
-      ? '<div class="sc-row" style="cursor:default"><span class="ic">⚽</span><span class="tx">다음 상대 ' + esc(opponentTeam(nx.id).short) +
-        ' · ' + esc(nextLabel()) + ' <em>' + (nx.home ? '홈' : '원정') + '</em></span><span class="go" style="opacity:.4">·</span></div>'
-      : '';
-    return '<div class="sec-dim" data-act="secclose"></div>' +
-      '<div class="sec-card" role="dialog" aria-label="비서 경기 보고">' +
-      '<div class="sc-top"><div class="sc-face" style="' + secFaceBg(sec) + '"></div>' +
-      '<div class="sc-who"><b>' + esc(sec.name) + ' · ' + esc(sec.role) + '</b>' +
-      '<span>' + esc(lr.roundLabel || '') + ' · ' + esc(lr.awayName || '') + ' · ' + esc(secResultWord(gf, ga)) + '</span></div>' +
-      '<button class="sc-x" data-act="secclose" aria-label="보고 닫기">✕</button></div>' +
-      '<div class="sc-say">' + secResultSay(gf, ga) +
-      (S.condition < COND_WARN ? ' <b class="dn">지금 컨디션 ' + S.condition + '</b> — 회복부터 챙기셔야 합니다.' : '') + '</div>' +
-      '<div class="sc-list">' + rows + extra + '</div>' +
-      '<div class="sc-foot"><span class="sp">' + esc(sec.line) + '</span>' +
-      '<button data-act="secroom">비서실</button>' +
-      '<button class="pri" data-act="secclose">확인</button></div></div>';
+    return secCardHead(sec, (lr.roundLabel || '경기') + ' · 종료', (lr.awayName || '') + ' · ' + secResultWord(gf, ga)) +
+      '<div class="sc-say">' + secResultHead(gf, ga) +
+      '<span class="sm">' + esc(secGoalLine(lr)) +
+      (S.condition < COND_WARN ? ' — 지금 컨디션 ' + S.condition + ', 회복부터 챙기셔야 합니다' : '') + '</span></div>' +
+      '<div class="sc-list">' + rows + '</div>' +
+      '<div class="sc-foot"><span class="note">확인을 누르면 비서가 내려갑니다</span>' +
+      '<div class="sc-btns"><button class="sc-btn" data-act="secroom">비서실</button>' +
+      '<button class="sc-btn pri" data-act="secclose">확인</button></div></div>';
   }
   function secShowBrief() {
-    var ov = document.getElementById('m-sec');
-    if (!ov || !S.lastReport) { return false; }
+    if (!S.lastReport) { return false; }
     var h = secBriefHTML();
     if (!h) { return false; }
-    ov.innerHTML = h;
-    ov.classList.add('on');
-    return true;
+    return !!secStageOpen('b', h, true);
+  }
+  /* ── 특별 이벤트 보고(시안 B · 같은 전신 연출) ───────────────
+     대기 중인 라커룸 이벤트·편지를 "감독님, 보고드릴 일이 있습니다"로 세워 두고,
+     [확인]을 누르면 비서가 내려간 뒤 그 선택지가 열린다. */
+  function secEventBriefHTML() {
+    var sec = secCur(), top = secTopEvent(), n = secNotices(), i, rows = '';
+    if (!top) { return ''; }
+    for (i = 0; i < n.length && i < 3; i++) { rows += secRowHTML(n[i]); }
+    return secCardHead(sec, (top.k === 'story' ? '편지 · 도착' : '특별 이벤트 · 대기'), '감독님, 보고드릴 일이 있습니다') +
+      '<div class="sc-say"><b>감독님, <u>' + esc(top.t) + '</u></b>' +
+      '<span class="sm">' + esc(top.d || '선택 하나로 바로 적용됩니다') + ' · 결정은 감독님이 하십니다</span></div>' +
+      '<div class="sc-list">' + rows + '</div>' +
+      '<div class="sc-foot"><span class="note">확인을 누르면 비서가 내려갑니다</span>' +
+      '<div class="sc-btns"><button class="sc-btn" data-act="seclater">나중에</button>' +
+      '<button class="sc-btn pri" data-act="seceventgo" data-k="' + top.k + '">확인</button></div></div>';
+  }
+  function secShowEventBrief() {
+    var h = secEventBriefHTML();
+    if (!h) { return false; }
+    return !!secStageOpen('b', h, true);
   }
   var secEventAfterBrief = false;     /* 비서 보고를 닫은 뒤 이어서 열 라커룸 이벤트가 있는가 */
   /* 결과서를 닫은 직후 비서 보고가 뜰 상황인가 — 이때는 이벤트를 비서 보고 뒤로 미룬다 */
@@ -1610,23 +1819,27 @@
     if (!secState().tut.done) { return false; }
     return secState().brief !== S.round;
   }
-  function secBriefClose(toEvent) {
+  function secBriefMark() {
     var x = secState();
     if (S.lastReport) { x.brief = (typeof S.lastReport.round === 'number') ? S.lastReport.round : S.round; }
     x.brief = Math.max(x.brief, S.round);
     save();
-    secClose();
-    renderHeader();
-    if (currentTab === 'home') { renderHome(); }
-    /* v89 — 비서 보고 다음에 대기 중인 라커룸 이벤트를 이어서(보고 → 선택 흐름) */
-    if (toEvent !== false && secEventAfterBrief) {
-      secEventAfterBrief = false;
-      if (S.events && S.events.pending) {
-        S.events.auto = S.round;
-        save();
-        global.setTimeout(openLockerEvent, 240);
+  }
+  function secBriefClose(toEvent) {
+    secBriefMark();
+    secAnimatedClose(function () {
+      renderHeader();
+      if (currentTab === 'home') { renderHome(); }
+      /* v89 — 비서 보고 다음에 대기 중인 라커룸 이벤트를 이어서(보고 → 선택 흐름) */
+      if (toEvent !== false && secEventAfterBrief) {
+        secEventAfterBrief = false;
+        if (S.events && S.events.pending) {
+          S.events.auto = S.round;
+          save();
+          global.setTimeout(openLockerEvent, 240);
+        }
       }
-    }
+    });
   }
   /* 결과서를 닫아 홈으로 돌아온 직후 — 한 번만 보고한다 */
   function secAfterMatch() {
@@ -7524,6 +7737,8 @@
     var v42in = v42Income(kind, meta, win);
     var reward = base + spBonus + tv + facValue('shop') + v42in.money;
     if (kind === 'smatch' && S.smatchStreak >= 3) { reward = Math.round(reward * 1.25); }
+    /* v90 [B-10] — 수입 항이 NaN/Infinity 가 되어도 금화가 함께 오염되지 않게(결과서 금액도 함께 정규화) */
+    if (typeof reward !== 'number' || !isFinite(reward)) { reward = moneySafe(base); }
 
     var fanGain = win ? U.irange(40, 90) : (draw ? U.irange(10, 30) : -U.irange(10, 30));
     if (win) { fanGain = Math.round(fanGain * (1 + facValue('fanclub') / 100)); }
@@ -7543,16 +7758,16 @@
        (종전 -6~10 소모 + 회복 14 = 매 경기 +4~+8 상승해 컨디션 관리가 사라져 있었다.
         호진님: "컨디션이 생각보다 안떨어져") */
     S.condition = clamp(S.condition - U.irange(12, 16) + facValue('medical'), 12, 100);
-    S.money += reward;
+    S.money = moneyAdd(reward);
     /* v64 — 공식전 리그 라운드마다 1군 주급을 실제로 정산한다.
        경기 수입을 먼저 넣고, 그 돈에서 1군(선발 11 + 벤치 7) 주급을 뺀다.
        잔액이 모자라면 0원까지만 나가고 '일부 미지급'을 알린다(파산 락 없음).
        PvP·S매치·FA컵·타워는 리그 라운드를 쓰지 않으므로 주급도 받지 않는다. */
     var wageOut = null;
     if (kind === 'league') {
-      var bill = wageBill();
-      var pay = Math.min(bill, Math.max(0, S.money));
-      S.money = Math.max(0, S.money - bill);
+      var bill = moneySafe(wageBill());
+      var pay = Math.min(bill, Math.max(0, moneySafe(S.money)));
+      S.money = Math.max(0, moneySafe(S.money) - bill);
       wageOut = { bill: bill, paid: pay, short: bill - pay, net: reward - bill, count: wageSquad().length };
       if (wageOut.short > 0) { toast('자금 부족 · 주급 일부 미지급 (-' + fmt(wageOut.short) + '원)'); }
     }
@@ -7713,6 +7928,15 @@
       venueHome: venueHome !== false
     };
 
+    /* v90 [B-02] — 엔진이 어떤 경로로 NaN/Infinity 를 넘겨도 결과서·세이브에 남기지 않는다
+       (점유율은 0:0 이면 50:50, xG 는 0 으로) */
+    var pp = report.possession || [], xgv = report.xg || [];
+    var hPoss = (typeof pp[0] === 'number' && isFinite(pp[0])) ? clamp(Math.round(pp[0]), 0, 100) : 50;
+    report.possession = [hPoss, 100 - hPoss];
+    report.xg = [
+      (typeof xgv[0] === 'number' && isFinite(xgv[0])) ? Math.round(clamp(xgv[0], 0, 99) * 10) / 10 : 0,
+      (typeof xgv[1] === 'number' && isFinite(xgv[1])) ? Math.round(clamp(xgv[1], 0, 99) * 10) / 10 : 0
+    ];
     S.lastReport = report;
     S.lastResult = {
       homeName: S.club.name, awayName: oppTeam.name, gf: gf, ga: ga,
@@ -11569,9 +11793,49 @@
     if (act === 'guideopen') { guideState().open = true; save(); renderHome(); return; }
     /* ═════════ v89 — 구단 비서 ═════════ */
     if (act === 'secretary') { secretarySheet(); return; }
-    if (act === 'secroom') { secBriefClose(false); secretarySheet(); return; }
+    if (act === 'secroom') {
+      secBriefMark();
+      secAnimatedClose(function () {
+        renderHeader();
+        if (currentTab === 'home') { renderHome(); }
+        secretarySheet();
+      });
+      return;
+    }
     if (act === 'secclose') { secBriefClose(); return; }
+    /* 보고 행 → 비서가 내려간 뒤 그 자리로 (시트가 오버레이에 가리지 않게) */
+    if (act === 'secjump') {
+      var jAct = t.getAttribute('data-a');
+      if (!jAct) { return; }
+      secBriefMark();
+      secAnimatedClose(function () {
+        onAction(jAct, t);
+      });
+      return;
+    }
+    /* 특별 이벤트 보고 — [나중에]는 이번 라운드 배너만 내리고, [확인]은 이벤트를 연다 */
+    if (act === 'seclater') {
+      secState().hide = S.round;
+      save();
+      secAnimatedClose(function () { renderHome(); });
+      return;
+    }
+    if (act === 'seceventgo') {
+      var evk = t.getAttribute('data-k');
+      secBriefMark();
+      secAnimatedClose(function () {
+        renderHeader();
+        if (currentTab === 'home') { renderHome(); }
+        global.setTimeout(function () {
+          onAction(evk === 'story' ? 'storyopen' : 'eventopen', t);
+        }, 60);
+      });
+      return;
+    }
     if (act === 'secbanner') {
+      var xb = secState();
+      if (S.lastReport && xb.brief !== S.round && secShowBrief()) { return; }
+      if (secTopEvent() && secShowEventBrief()) { return; }
       if (S.lastReport && secShowBrief()) { return; }
       secretarySheet();
       return;
@@ -13233,6 +13497,13 @@
       afterMatch: function () { secAfterMatch(); }
     },
     save: save,
+    /* v90 — 방어 코드 QA 훅(검수 하네스 전용) */
+    qa: {
+      autoLineup: function (squad, form) { return autoLineup(squad || S.squad, form || S.formation); },
+      moneySafe: moneySafe,
+      saveError: function () { return { fails: SAVE_FAILED, msg: SAVE_ERR_MSG }; },
+      saveNow: function () { return save(); }
+    },
     setTab: setTab,
     closeModal: function () { closeModal(); },
     toast: toast,

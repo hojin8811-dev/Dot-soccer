@@ -1898,11 +1898,14 @@
      데이터·상태 구조만 깔끔하게 잡아 둔다(과금 상품을 붙일 때 이 배열만 늘리면 된다).
        tier : 'basic'(기본 무료) · 'special'(스페셜 · 잠금)
        art  : 512² WebP — 비서실 카드·보고 카드·상단 칩 아바타에 같은 파일을 쓴다
+       fullArt : v90 — 전신 컷(투명 PNG/WebP). 브리핑·보고 오버레이(#m-sec)의 무대에 세운다.
+              전신 컷이 없는 스페셜 비서는 비워 두면 art(초상화)로 대체된다.
        line : 비서가 감독님께 말을 거는 전용 한 줄(보고 카드 하단)
        fx   : 선택 시 적용되는 소소한 보너스(없으면 {}). 지금은 rest(무료 휴식 +N)만 지원. */
   var SECRETARIES = [
     { id: 'sec_haneul', name: '한하늘', role: '구단 비서', tier: 'basic', premium: false, price: 0,
       art: 'assets/secretaries/sec_haneul.webp',
+      fullArt: 'assets/secretaries/sec_haneul_full.webp',
       tag: '수수하고 단정한 신입 비서 — 처음 감독님을 모시는 사람',
       hello: '감독님, 처음 뵙겠습니다. 이번 시즌부터 구단 비서를 맡은 한하늘입니다.',
       line: '감독님, 오늘 확인하실 것부터 순서대로 정리해 두었습니다.',

@@ -3083,7 +3083,23 @@
     var r = ratingOf(p);
     if (r) { r.rating = clamp(r.rating + delta, 3.5, 10); }
   }
-  function minute() { return Math.min(90, Math.floor(simTime / MATCH_SECONDS * 90)); }
+  /* v90 [B-02][B-05] — 결과서 방어 코드의 재료(순수 함수). NaN·0 나눗셈이 화면까지 새지 않게 한다. */
+  function safeNum(v, d) { return (typeof v === 'number' && isFinite(v)) ? v : d; }
+  function safeXg(v) { var x = safeNum(v, 0); return Math.round(clamp(x, 0, 99) * 10) / 10; }
+  function possPct(h, a) {
+    var x = safeNum(h, 0), y = safeNum(a, 0), t = x + y;
+    if (!(t > 0)) { return 50; }
+    return clamp(Math.round(x / t * 100), 0, 100);
+  }
+  /* v90 [B-05] — 90분에 뭉개지던 추가시간 득점 분. HUD(clockLabel)와 같은 90+N 표기를 쓴다.
+     하프타임·종료 판정은 simTime 으로 하므로 이 상한이 경기 길이를 바꾸지 않는다. */
+  function matchMinuteOf(t, addedSec) {
+    var m = Math.floor(safeNum(t, 0) / MATCH_SECONDS * 90);
+    if (!isFinite(m) || m < 0) { m = 0; }
+    var cap = 90 + Math.max(0, safeNum(addedSec, 0));
+    return Math.min(cap, m);
+  }
+  function minute() { return matchMinuteOf(simTime, addedTime.second); }
 
   /* ─────────────────────────  모멘텀 · 카드  ───────────────────────── */
   function charge(v) {
@@ -12650,8 +12666,7 @@
     }
     if (best) { best.mvp = true; }
 
-    var totP = possession.home + possession.away;
-    var homePoss = Math.round(possession.home / totP * 100);
+    var homePoss = possPct(possession.home, possession.away);
 
     var res = {
       homeScore: M.homeScore,
@@ -12669,7 +12684,7 @@
       possession: [homePoss, 100 - homePoss],
       cards: cardUses,
       momentum: Math.round(momentum),
-      xg: [Math.round(homeXg * 10) / 10, Math.round(awayXg * 10) / 10],
+      xg: [safeXg(homeXg), safeXg(awayXg)],
       /* v29 — 수석코치 총평용 실측 자료 */
       touch: M.touchState(),
       v29: M.v29(),
@@ -17562,5 +17577,11 @@
   isoLoadPref();
 
   DS.Match = M;
+  /* v90 — 방어 코드 QA 훅(검수 하네스 전용) */
+  M.qaSafeNum = safeNum;
+  M.qaXg = safeXg;
+  M.qaPoss = possPct;
+  M.qaMinuteOf = matchMinuteOf;
+  M.qaMatchSeconds = MATCH_SECONDS;
 
 })(window);
