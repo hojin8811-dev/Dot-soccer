@@ -10400,6 +10400,7 @@
         '<div class="card"><div class="card-head"><span class="dot"></span><b>팀 컨디션 · 회복</b><span class="meta">REST · CONDITION</span></div>' +
         conditionModalHTML(true) + '</div>' +
         formDramaHTML() +
+        veteranCoachHTML() +          /* v80 — 클럽 > 구단에서도 플레잉 코치 효과를 바로 본다 */
         rosterHTML() +
         '<div class="card span2">' +
         '<div class="card-head"><b>특훈 콤보</b><span class="meta">훈련 2개 조합 · Lv.상승</span></div>' +
