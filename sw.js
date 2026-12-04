@@ -1,13 +1,13 @@
-/*! 꼬마일레븐 FC v90 — 기상캐스터 비서(전신 브리핑 A/B · 퇴장 연출) · 세이브·정산 안전장치 5건 · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v90-20261205';
+/*! 꼬마일레븐 FC v91 — 창단식 위자드(이름·유니폼·엠블럼) + 골 도파민 연출(아케이드 GOAL!!·폭죽·2단 쉐이크·임팩트) · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v91-20261205';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=90&b=93', './js/data.js?v=90&b=93', './js/pvp.js?v=90&b=93', './js/match.js?v=90&b=93', './js/bgm.js?v=90&b=93', './js/game.js?v=90&b=93',
+        './css/style.css?v=91&b=94', './js/data.js?v=91&b=94', './js/pvp.js?v=91&b=94', './js/match.js?v=91&b=94', './js/bgm.js?v=91&b=94', './js/game.js?v=91&b=94',
         './assets/hero-banner.jpg', './assets/secretaries/sec_haneul.webp', './assets/secretaries/sec_haneul_full.webp',
-        './assets/lobby/title-splash.webp?v=90&b=93',
+        './assets/lobby/title-splash.webp?v=91&b=94',
         './assets/lobby/stadium-night.webp', './assets/lobby/locker-tactics.webp',
         './assets/lobby/youth-night.webp', './assets/lobby/trophy-room.webp',
         './assets/lobby/transfer-stage.webp',

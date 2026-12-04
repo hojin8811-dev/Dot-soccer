@@ -358,6 +358,8 @@
       id: DS.SECRETARY_DEFAULT || 'sec_haneul',
       unlocked: [DS.SECRETARY_DEFAULT || 'sec_haneul'],
       tut: { done: false, step: 0, runs: 0 },
+      /* v91 — 창단식(구단명·유니폼·엠블럼)을 마쳤는지. 새 게임만 false */
+      found: false,
       brief: -1,
       hide: -1
     };
@@ -371,6 +373,9 @@
     if (!x.tut || typeof x.tut !== 'object') { x.tut = { done: false, step: 0, runs: 0 }; }
     if (typeof x.tut.done !== 'boolean') { x.tut.done = !!(S.totals && S.totals.matches > 0); }
     if (typeof x.tut.step !== 'number') { x.tut.step = 0; }
+    /* v91 — 창단식 완료 여부. 옛 세이브는 '이미 내 구단이 있는' 것으로 본다 */
+    if (x.found !== true && clubFounded()) { x.found = true; }
+    if (typeof x.found !== 'boolean') { x.found = false; }
     if (typeof x.brief !== 'number') { x.brief = -1; }
     if (typeof x.hide !== 'number') { x.hide = -1; }
     return x;
@@ -697,6 +702,14 @@
         d.secretary.tut = { done: !!(d.totals && d.totals.matches > 0), step: 0, runs: 0 };
       }
       if (typeof d.secretary.tut.done !== 'boolean') { d.secretary.tut.done = !!(d.totals && d.totals.matches > 0); }
+      /* v91 — 창단식: 경기를 치렀거나 구단명·유니폼·엠블럼을 이미 바꾼 세이브는 건너뛴다
+         (secretary 필드가 통째로 없는 옛 세이브도 위에서 기본값이 되므로 found!==true 로 판정) */
+      if (d.secretary.found !== true) {
+        d.secretary.found = !!(d.totals && d.totals.matches > 0) ||
+          !!(d.club && ((d.club.name && d.club.name !== '꼬마일레븐 FC') ||
+            (d.club.emblem && d.club.emblem !== 'bolt') ||
+            (d.club.kit && d.club.kit.shirt && d.club.kit.shirt !== '#c8432f')));
+      }
       if (typeof d.secretary.brief !== 'number') { d.secretary.brief = -1; }
       if (typeof d.secretary.hide !== 'number') { d.secretary.hide = -1; }
       if (!d.form || !d.form.length) { d.form = []; }
@@ -1502,13 +1515,24 @@
       ' alt="' + esc(sec.name) + ' ' + esc(sec.role) + ' 전신" draggable="false">' +
       '<div class="sec-link" aria-hidden="true"><i></i></div></div>';
   }
+  /* v91 — 무드별 패널 클래스: a=첫 브리핑 · f=창단식(넓은 카드) · b=경기 후/이벤트 보고 */
+  function secPanelCls(mood) {
+    if (mood === 'a') { return 'sec-tut'; }
+    if (mood === 'f') { return 'sec-tut sec-found'; }
+    return 'sec-card';
+  }
+  function secPanelLabel(mood) {
+    if (mood === 'a') { return '구단 비서 첫 브리핑'; }
+    if (mood === 'f') { return '구단 창단식'; }
+    return '구단 비서 경기 보고';
+  }
   function secStageHTML(mood, panelHTML, closeable) {
     return '<div class="sec-stage sec--' + mood + '">' +
       '<div class="sec-scrim"' + (closeable ? ' data-act="secclose"' : '') + '></div>' +
       '<div class="sec-glow"></div>' +
       secCastHTML(secCur()) +
-      '<div class="sec-panel ' + (mood === 'a' ? 'sec-tut' : 'sec-card') + '" role="dialog" aria-label="' +
-      (mood === 'a' ? '구단 비서 첫 브리핑' : '구단 비서 경기 보고') + '">' + panelHTML + '</div></div>';
+      '<div class="sec-panel ' + secPanelCls(mood) + '" role="dialog" aria-label="' +
+      secPanelLabel(mood) + '">' + panelHTML + '</div></div>';
   }
   function secStageOpen(mood, panelHTML, closeable) {
     var ov = document.getElementById('m-sec');
@@ -1536,7 +1560,7 @@
     st.className = 'sec-stage sec--' + mood;
     var p = st.querySelector('.sec-panel');
     if (p) {
-      p.className = 'sec-panel ' + (mood === 'a' ? 'sec-tut' : 'sec-card');
+      p.className = 'sec-panel ' + secPanelCls(mood);
       p.innerHTML = panelHTML;
       p.classList.remove('swap');
       /* 리플로우를 한 번 강제해 단계 교체 페이드가 매번 다시 돌게 */
@@ -1623,8 +1647,191 @@
       if (document.getElementById('modal') && document.getElementById('modal').className === 'on') { return; }
       var app = document.getElementById('app');
       if (app && app.classList.contains('in-match')) { return; }
+      /* v91 — 새 구단은 브리핑보다 먼저 창단식(이름·유니폼·엠블럼)을 한 번 거친다
+         (무대를 못 열면 그대로 첫 브리핑으로 넘어간다) */
+      if (!secState().found && secFoundOpen()) { return; }
       secTutOpen(x.tut.step || 0);
     }, 620);
+    return true;
+  }
+
+  /* ═════════════ v91 — 창단식(새 게임 첫 위자드) ═════════════
+     호진님 요청: "창단, 연출강화 쭉쭉 이어나가" — 키링 리뷰의 창단 위자드.
+       · 새 게임을 시작하면 비서 한하늘이 첫 브리핑 **전에** 한 번 물어본다:
+         “감독님, 먼저 우리 구단 이름과 유니폼부터 정하고 시작할까요?”
+       · 구단명 직접 입력 + 추천 이름 원탭 칩 4개 — 844×390 모바일 키보드 부담을 줄인다
+       · 유니폼(셔츠·반바지) 색과 엠블럼을 고르면 오른쪽 구단 카드가 **실시간**으로 바뀐다
+       · [창단 완료] → S.club 에 즉시 반영·저장하고 같은 무대에서 비서 첫 브리핑 1단계로 이어진다
+       · 이미 경기를 치렀거나 이름/유니폼/엠블럼을 바꾼 세이브는 대상이 아니다(clubFounded).
+     재료는 기존 '클럽 → 구단 꾸미기'와 같은 DS.KIT_COLORS · DS.EMBLEMS · DS.Art.drawEmblem. */
+  var FD_SUGGEST = ['꼬마일레븐 FC', '번개 유나이티드', '에메랄드 FC', '하늘바람 FC'];
+  var FD_DEFAULT = { name: '꼬마일레븐 FC', shirt: '#c8432f', shorts: '#16241f', emblem: 'bolt' };
+  var foundDraft = null;
+
+  /* 창단식 대상인가 — 경기를 치렀거나 이미 자기 구단을 꾸민 세이브는 '창단 완료'로 본다 */
+  function clubFounded() {
+    if (S.totals && S.totals.matches > 0) { return true; }
+    if (!S.club) { return false; }
+    if (S.club.name && S.club.name !== FD_DEFAULT.name) { return true; }
+    if (S.club.emblem && S.club.emblem !== FD_DEFAULT.emblem) { return true; }
+    if (S.club.kit && S.club.kit.shirt && S.club.kit.shirt !== FD_DEFAULT.shirt) { return true; }
+    return false;
+  }
+
+  function fdDraft() {
+    if (!foundDraft) {
+      var c = S.club || {}, k = c.kit || {};
+      foundDraft = {
+        name: c.name || FD_DEFAULT.name,
+        shirt: k.shirt || FD_DEFAULT.shirt,
+        shorts: k.shorts || FD_DEFAULT.shorts,
+        emblem: c.emblem || FD_DEFAULT.emblem
+      };
+    }
+    return foundDraft;
+  }
+
+  function secFoundHTML() {
+    var d = fdDraft(), i, chips = '', swA = '', swB = '', embs = '', e;
+    for (i = 0; i < FD_SUGGEST.length; i++) {
+      chips += '<button class="fdw-chip' + (d.name === FD_SUGGEST[i] ? ' on' : '') + '" data-act="fdchip" data-n="' +
+        esc(FD_SUGGEST[i]) + '">' + esc(FD_SUGGEST[i]) + '</button>';
+    }
+    for (i = 0; i < DS.KIT_COLORS.length; i++) {
+      swA += '<button class="fdw-sw' + (d.shirt === DS.KIT_COLORS[i] ? ' on' : '') + '" style="background:' + DS.KIT_COLORS[i] +
+        '" data-act="fdshirt" data-c="' + DS.KIT_COLORS[i] + '" aria-label="유니폼 색 ' + DS.KIT_COLORS[i] + '"></button>';
+      swB += '<button class="fdw-sw sm' + (d.shorts === DS.KIT_COLORS[i] ? ' on' : '') + '" style="background:' + DS.KIT_COLORS[i] +
+        '" data-act="fdshorts" data-c="' + DS.KIT_COLORS[i] + '" aria-label="반바지 색 ' + DS.KIT_COLORS[i] + '"></button>';
+    }
+    for (i = 0; i < DS.EMBLEMS.length; i++) {
+      e = DS.EMBLEMS[i];
+      embs += '<button class="fdw-emb' + (d.emblem === e.id ? ' on' : '') + '" data-act="fdemb" data-e="' + e.id +
+        '" title="' + esc(e.name) + '" aria-label="엠블럼 ' + esc(e.name) + '">' +
+        '<canvas width="24" height="27" data-emblem="' + e.id + '" data-kit="' + d.shirt + '|' + DS.Art.shade(d.shirt, 80) + '"></canvas></button>';
+    }
+    return '<div class="fdw-wrap">' +
+      '<div class="st-head"><div class="st-who"><span class="st-face" style="' + secFaceBg(secCur()) + '"></span>' +
+        '<b class="st-nm">' + esc(secCur().name) + '</b><span class="st-role">' + esc(secCur().role) + '</span></div>' +
+        '<div class="st-step"><i class="on"></i><em>창단식</em></div></div>' +
+      '<h1 class="st-title">감독님, 우리 <b>구단</b>을 창단합니다</h1>' +
+      '<div class="st-say">“감독님, 먼저 우리 구단 이름과 유니폼부터 정하고 시작할까요?”</div>' +
+      '<div class="fdw-body"><div class="fdw-left">' +
+        '<div class="fdw-field"><label for="fdw-name">구단명</label>' +
+          '<span class="fdw-count" id="fdw-count">' + (d.name || '').length + ' / 12</span>' +
+          '<input id="fdw-name" maxlength="12" value="' + esc(d.name) + '" placeholder="예) 꼬마일레븐 FC" autocomplete="off" spellcheck="false"></div>' +
+        '<div class="fdw-chips">' + chips + '</div>' +
+        '<div class="fdw-row"><span class="fdw-lab">유니폼</span><div class="fdw-sws" id="fdw-shirt">' + swA + '</div></div>' +
+        '<div class="fdw-row"><span class="fdw-lab">반바지</span><div class="fdw-sws" id="fdw-shorts">' + swB + '</div></div>' +
+        '<div class="fdw-row"><span class="fdw-lab">엠블럼</span><div class="fdw-embs" id="fdw-emb">' + embs + '</div></div>' +
+      '</div><div class="fdw-right"><div class="fdw-card">' +
+        '<span class="fdw-tag">MY CLUB</span>' +
+        '<canvas id="fdw-emblem" width="92" height="104" aria-label="구단 엠블럼 미리보기"></canvas>' +
+        '<b id="fdw-name-pv">' + esc(d.name || '이름 없음') + '</b>' +
+        '<div class="fdw-kit"><i id="fdw-shirt-pv" style="background:' + d.shirt + '"></i>' +
+          '<i id="fdw-shorts-pv" style="background:' + d.shorts + '"></i><em>홈 유니폼</em></div>' +
+        '<span class="fdw-set">구단명 · 유니폼 · 엠블럼이 그대로 저장됩니다</span>' +
+      '</div></div></div>' +
+      '<div class="st-foot"><span class="st-hint">이름은 [클럽 → 구단 꾸미기]에서 언제든 바꿀 수 있어요</span>' +
+        '<div class="st-btns"><button class="st-btn" data-act="fdskip">나중에</button>' +
+        '<button class="st-btn go" data-act="fddone">창단 완료</button></div></div></div>';
+  }
+
+  /* 미리보기만 다시 칠한다 — 입력 중인 <input>의 포커스·커서를 건드리지 않는다 */
+  function fdPaint() {
+    var d = fdDraft(), i, els, cv = document.getElementById('fdw-emblem');
+    var nm = document.getElementById('fdw-name-pv'), cnt = document.getElementById('fdw-count');
+    var sh = document.getElementById('fdw-shirt-pv'), so = document.getElementById('fdw-shorts-pv');
+    if (cv && DS.Art && DS.Art.drawEmblem) {
+      DS.Art.drawEmblem(cv, d.emblem, { shirt: d.shirt, trim: DS.Art.shade(d.shirt, 80) });
+    }
+    if (nm) { nm.textContent = d.name || '이름 없음'; }
+    if (cnt) { cnt.textContent = (d.name || '').length + ' / 12'; }
+    if (sh) { sh.style.background = d.shirt; }
+    if (so) { so.style.background = d.shorts; }
+    els = document.querySelectorAll('#m-sec .fdw-chips .fdw-chip');
+    for (i = 0; i < els.length; i++) { els[i].classList.toggle('on', els[i].getAttribute('data-n') === d.name); }
+    els = document.querySelectorAll('#m-sec #fdw-shirt .fdw-sw');
+    for (i = 0; i < els.length; i++) { els[i].classList.toggle('on', els[i].getAttribute('data-c') === d.shirt); }
+    els = document.querySelectorAll('#m-sec #fdw-shorts .fdw-sw');
+    for (i = 0; i < els.length; i++) { els[i].classList.toggle('on', els[i].getAttribute('data-c') === d.shorts); }
+    els = document.querySelectorAll('#m-sec #fdw-emb .fdw-emb');
+    for (i = 0; i < els.length; i++) { els[i].classList.toggle('on', els[i].getAttribute('data-e') === d.emblem); }
+    /* 엠블럼 미리보기 캔버스(작은 칩들)는 키트 색이 바뀌면 함께 다시 그린다 */
+    els = document.querySelectorAll('#m-sec #fdw-emb canvas[data-emblem]');
+    for (i = 0; i < els.length; i++) { els[i].setAttribute('data-kit', d.shirt + '|' + DS.Art.shade(d.shirt, 80)); }
+    if (typeof paintEmblems === 'function') {
+      var box = document.getElementById('m-sec');
+      if (box) { paintEmblems(box); }
+    }
+  }
+
+  function fdBind() {
+    var inp = document.getElementById('fdw-name');
+    if (!inp || inp.__fd) { return; }
+    inp.__fd = true;
+    inp.addEventListener('input', function () {
+      var d = fdDraft();
+      d.name = (inp.value || '').slice(0, 12);
+      fdPaint();
+    });
+    inp.addEventListener('keydown', function (e) {
+      if (!e || e.key !== 'Enter' || e.isComposing || e.keyCode === 229) { return; }
+      if (e.preventDefault) { e.preventDefault(); }
+      fdDone();
+    });
+  }
+
+  function secFoundOpen() {
+    if (!document.getElementById('m-sec')) { return false; }
+    foundDraft = null;
+    secStagePaint('f', secFoundHTML(), false);
+    fdBind();
+    fdPaint();
+    return true;
+  }
+
+  function fdDone() {
+    var d = fdDraft(), inp = document.getElementById('fdw-name');
+    var name = ((inp && inp.value) || d.name || '').trim().slice(0, 12);
+    if (name.length < 2) {
+      toast('구단명은 2자 이상이어야 합니다.');
+      if (inp) { try { inp.focus(); } catch (e) { /* 무시 */ } }
+      return null;
+    }
+    if (!S.club) { S.club = { name: FD_DEFAULT.name, emblem: FD_DEFAULT.emblem,
+      kit: { shirt: FD_DEFAULT.shirt, shorts: FD_DEFAULT.shorts, trim: '#f0e6cc' } }; }
+    if (!S.club.kit) { S.club.kit = { shirt: FD_DEFAULT.shirt, shorts: FD_DEFAULT.shorts, trim: '#f0e6cc' }; }
+    S.club.name = name;
+    S.club.emblem = d.emblem;
+    S.club.kit.shirt = d.shirt;
+    S.club.kit.shorts = d.shorts;
+    S.club.kit.trim = DS.Art.shade(d.shirt, 80);
+    if (!S.dex) { S.dex = { players: {}, emblems: {}, kits: {} }; }
+    if (!S.dex.emblems) { S.dex.emblems = {}; }
+    if (!S.dex.kits) { S.dex.kits = {}; }
+    S.dex.emblems[d.emblem] = 1;
+    S.dex.kits[d.shirt] = 1;
+    secState().found = true;
+    foundDraft = null;
+    save();
+    renderHeader();
+    toast('🎉 창단 완료 — ' + name + ' · 유니폼·엠블럼 저장');
+    /* 같은 무대에서 비서가 이어서 첫 브리핑 1단계를 연다(퇴장·재등장 없음) */
+    global.setTimeout(function () {
+      var ov = document.getElementById('m-sec');
+      if (!ov || !ov.classList.contains('on')) { return; }
+      secStagePaint('a', secTutPanelHTML(0));
+    }, 240);
+    return { name: name, emblem: d.emblem, shirt: d.shirt, shorts: d.shorts };
+  }
+
+  /* [나중에] — 기본 구단으로 시작하고 창단식은 다시 띄우지 않는다(꾸미기는 클럽에서) */
+  function fdSkip() {
+    secState().found = true;
+    foundDraft = null;
+    save();
+    secStagePaint('a', secTutPanelHTML(0));
+    toast('기본 구단으로 시작합니다 · [클럽 → 구단 꾸미기]에서 언제든 바꿀 수 있어요');
     return true;
   }
 
@@ -3424,7 +3631,7 @@
     cold.sort(function (a, b) { return DS.ensureForm(a).v - DS.ensureForm(b).v; });
     function row(p2) {
       var f2 = DS.ensureForm(p2), st = DS.formState(f2.st);
-      return '<div class="fd-row"><span class="fm-chip ' + st.k + '">' + st.icon + ' ' + st.name + '</span>' +
+      return '<div class="fdw-row"><span class="fm-chip ' + st.k + '">' + st.icon + ' ' + st.name + '</span>' +
         '<b>' + esc(shortName(p2.name)) + '</b><em>' + p2.pos + '</em>' + formBarsHTML(p2) +
         '<span class="fd-v">' + Math.round(f2.v) + '</span></div>';
     }
@@ -3433,7 +3640,7 @@
     for (i = 0; i < cold.length && i < 3; i++) { c += row(cold[i]); }
     if (!h) { h = '<div class="tiny muted">아직 절정·상승 선수가 없습니다. 경기를 치르면 폼이 살아납니다.</div>'; }
     if (!c) { c = '<div class="tiny muted">슬럼프 선수가 없습니다 — 라커룸이 차분합니다.</div>'; }
-    return '<div class="card fd-card"><div class="card-head"><span class="dot"></span><b>선수 기복 · 폼 드라마</b>' +
+    return '<div class="card fdw-card"><div class="card-head"><span class="dot"></span><b>선수 기복 · 폼 드라마</b>' +
       '<span class="meta">FORM · 최근 5경기</span></div>' +
       '<div class="fd-grid"><div class="fd-col hot"><div class="fd-h">🔥 뜨거운 선수</div>' + h + '</div>' +
       '<div class="fd-col cold"><div class="fd-h">🧊 식은 선수</div>' + c + '</div></div>' +
@@ -11804,6 +12011,20 @@
       return;
     }
     if (act === 'secclose') { secBriefClose(); return; }
+    /* ═════════ v91 — 창단식 위자드 ═════════ */
+    if (act === 'fdchip') {
+      var fdD = fdDraft();
+      fdD.name = (t.getAttribute('data-n') || '').slice(0, 12);
+      var fdI = document.getElementById('fdw-name');
+      if (fdI) { fdI.value = fdD.name; }
+      fdPaint();
+      return;
+    }
+    if (act === 'fdshirt') { fdDraft().shirt = t.getAttribute('data-c'); fdPaint(); return; }
+    if (act === 'fdshorts') { fdDraft().shorts = t.getAttribute('data-c'); fdPaint(); return; }
+    if (act === 'fdemb') { fdDraft().emblem = t.getAttribute('data-e'); fdPaint(); return; }
+    if (act === 'fddone') { fdDone(); return; }
+    if (act === 'fdskip') { fdSkip(); return; }
     /* 보고 행 → 비서가 내려간 뒤 그 자리로 (시트가 오버레이에 가리지 않게) */
     if (act === 'secjump') {
       var jAct = t.getAttribute('data-a');
@@ -13495,7 +13716,16 @@
       notices: function () { return secNotices(); },
       count: function () { return secNoticeCount(); },
       pick: function (id) { secPick(id); },
-      afterMatch: function () { secAfterMatch(); }
+      afterMatch: function () { secAfterMatch(); },
+      /* v91 — 창단식 QA 훅 */
+      found: {
+        open: function () { return secFoundOpen(); },
+        need: function () { return !secState().found; },
+        draft: function () { return foundDraft ? JSON.parse(JSON.stringify(foundDraft)) : null; },
+        done: function () { return fdDone(); },
+        skip: function () { return fdSkip(); },
+        club: clubFounded
+      }
     },
     save: save,
     /* v90 — 방어 코드 QA 훅(검수 하네스 전용) */

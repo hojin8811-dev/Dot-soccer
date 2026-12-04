@@ -4519,6 +4519,93 @@ body.sec-open .sec-banner { visibility: hidden; }
   box-shadow: 0 3px 10px rgba(240,193,90,.3);
 }
 
+/* ── v91 — 창단식 위자드(무드 f) ────────────────────────────────
+   비서 무대는 그대로 두고 패널만 600px 로 넓혀 구단명·유니폼·엠블럼과
+   실시간 미리보기(MY CLUB 카드)를 한 화면에 담는다. 844×390 기준. */
+#m-sec .sec--f .sec-scrim {
+  background: linear-gradient(90deg, rgba(4,16,13,.95) 0%, rgba(4,16,13,.92) 40%, rgba(4,16,13,.74) 62%, rgba(4,16,13,.30) 82%, rgba(4,16,13,.10) 100%);
+}
+#m-sec .sec--f .sec-panel {
+  left: 20px; top: 16px; width: 600px; padding: 13px 16px 12px; border-radius: 18px;
+  background: linear-gradient(180deg, rgba(10,30,26,.985), rgba(7,22,19,.99));
+  border: 1px solid rgba(240,193,90,.40);
+  box-shadow: 0 18px 44px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06);
+  backdrop-filter: blur(7px);
+}
+#m-sec .sec--f .st-title { font-size: 17px; margin-bottom: 1px; }
+#m-sec .sec--f .st-say { margin-bottom: 8px; }
+#m-sec .fdw-body { display: flex; gap: 12px; align-items: stretch; }
+#m-sec .fdw-left { flex: 1 1 auto; min-width: 0; }
+#m-sec .fdw-right { flex: 0 0 186px; }
+#m-sec .fdw-field { position: relative; }
+#m-sec .fdw-field label {
+  position: absolute; left: 2px; top: -1px; font-size: 8.5px; font-weight: 800;
+  color: #9fb3a7; letter-spacing: .3px;
+}
+#m-sec .fdw-count {
+  position: absolute; right: 2px; top: -1px; font-size: 8.5px; font-weight: 700; color: #7f948a;
+}
+#m-sec #fdw-name {
+  width: 100%; height: 31px; margin-top: 11px; padding: 0 10px; border-radius: 9px;
+  border: 1px solid rgba(240,193,90,.34); background: rgba(255,255,255,.055);
+  color: #fff8e6; font-size: 13px; font-weight: 800; letter-spacing: -.2px; outline: none;
+}
+#m-sec #fdw-name:focus { border-color: rgba(240,193,90,.85); background: rgba(240,193,90,.10); box-shadow: 0 0 0 2px rgba(240,193,90,.14); }
+#m-sec #fdw-name::placeholder { color: #6f8579; font-weight: 700; }
+#m-sec .fdw-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+#m-sec .fdw-chip {
+  height: 23px; padding: 0 9px; border-radius: 999px; font-size: 10px; font-weight: 800; flex: 0 0 auto;
+  color: #c3d3c7; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12);
+  white-space: nowrap;
+}
+#m-sec .fdw-chip.on { color: #241703; background: linear-gradient(180deg,#ffd97c,#e9b545); border-color: transparent; }
+#m-sec .fdw-row { display: flex; align-items: center; gap: 7px; margin-top: 6px; }
+#m-sec .fdw-lab { flex: 0 0 32px; font-size: 9px; font-weight: 800; color: #9fb3a7; letter-spacing: .2px; }
+#m-sec .fdw-sws, #m-sec .fdw-embs { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+/* 창단식에서는 브리핑의 비서 지시선(점선)을 쓰지 않는다 — 스와치 줄을 가로지른다 */
+#m-sec .sec--f .sec-link { display: none; }
+#m-sec .fdw-sw {
+  width: 19px; height: 19px; padding: 0; border-radius: 6px; border: 1.5px solid rgba(255,255,255,.20);
+  box-shadow: inset 0 -2px 3px rgba(0,0,0,.28); flex: 0 0 auto;
+}
+#m-sec .fdw-sw.sm { height: 15px; border-radius: 5px; }
+#m-sec .fdw-sw.on { border-color: #ffe6a8; box-shadow: 0 0 0 2px rgba(240,193,90,.42), inset 0 -2px 3px rgba(0,0,0,.28); }
+#m-sec .fdw-emb {
+  width: 27px; height: 30px; padding: 0; border-radius: 7px; display: grid; place-items: center;
+  background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.10); flex: 0 0 auto;
+}
+#m-sec .fdw-emb.on { background: rgba(240,193,90,.18); border-color: rgba(240,193,90,.85); box-shadow: 0 0 0 2px rgba(240,193,90,.16); }
+#m-sec .fdw-emb canvas { display: block; }
+/* 실시간 미리보기 카드 — 고른 엠블럼·이름·유니폼이 바로 바뀐다 */
+#m-sec .fdw-card {
+  height: 100%; min-height: 152px; border-radius: 14px; padding: 8px 10px 9px;
+  background:
+    radial-gradient(120% 90% at 50% -10%, rgba(240,193,90,.18), rgba(240,193,90,0) 62%),
+    linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.015));
+  border: 1px solid rgba(240,193,90,.26); display: flex; flex-direction: column; align-items: center;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+}
+#m-sec .fdw-tag { font-size: 7.5px; font-weight: 900; letter-spacing: 1.4px; color: #b9a678; }
+#m-sec #fdw-emblem { width: 74px; height: 84px; margin: 3px 0 2px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.45)); }
+#m-sec #fdw-name-pv {
+  max-width: 100%; font-size: 12.5px; font-weight: 900; color: #fff8e6; letter-spacing: -.3px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#m-sec .fdw-kit { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+#m-sec .fdw-kit i { width: 15px; height: 11px; border-radius: 3px; border: 1px solid rgba(255,255,255,.28); display: block; }
+#m-sec .fdw-kit em { font-style: normal; font-size: 8px; font-weight: 700; color: #93a89b; margin-left: 1px; }
+#m-sec .fdw-set { margin-top: auto; padding-top: 5px; font-size: 8px; font-weight: 600; color: #7f948a; text-align: center; line-height: 1.35; }
+/* 낮은 가로(740×360) — 패널을 좁혀 전신 비서와 겹치지 않게 한다 */
+@media (max-width: 800px), (max-height: 375px) {
+  #m-sec .sec--f .sec-panel { left: 14px; top: 11px; width: 548px; padding: 11px 13px 10px; }
+  #m-sec .sec--f .st-title { font-size: 15.5px; }
+  #m-sec .fdw-right { flex: 0 0 166px; }
+  #m-sec #fdw-emblem { width: 64px; height: 74px; }
+  #m-sec .fdw-card { min-height: 140px; }
+  #m-sec .fdw-sw { width: 17px; height: 17px; }
+  #m-sec .fdw-emb { width: 25px; height: 28px; }
+}
+
 /* ── 시안 B — 경기 후 보고 · 특별 이벤트 보고 ───────────────── */
 #m-sec .sc-top { display: flex; align-items: center; gap: 8px; }
 #m-sec .sc-face {
