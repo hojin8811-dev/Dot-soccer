@@ -826,8 +826,10 @@ def check_live(pg):
             lm = 'ERR ' + str(e)[:80]
         chk(m == lm, '라이브 md5 일치 — ' + rel, (m[:8], str(lm)[:12]))
     o = pg.evaluate("""() => ({ v: !!document.querySelector('meta[name=description]'), hooks: !!(window.DS && DS.game && DS.game.v78),
-      story: !!(window.DS && DS.game && DS.game.v78 && DS.game.v78.clubs().length >= 4) })""")
+      story: !!(window.DS && DS.game && DS.game.v78 && DS.game.v78.clubs().length >= 4),
+      errs: (window.__DS_ERRS || []).length, story4: !!DS.game.v78.states })""")
     chk(o['hooks'] and o['story'], '라이브에 v78 훅 · 가상 클럽 데이터', o)
+    chk(o.get('errs') == 0, '라이브 __DS_ERRS 0', o.get('errs'))
     pg.evaluate("() => { const G = DS.game; G.setTab('home'); }")
     pg.wait_for_timeout(400)
     pg.click('#screen-home [data-act="kickoff"]', force=True)
