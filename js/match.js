@@ -4007,6 +4007,8 @@
     v74t = blankV74();                           /* v74 — 상성·전술 궁합 계측 초기화 */
     v84t = blankV84();                           /* v84 — 골대·골인·슛 정확도 계측 초기화 */
     v86t = { n: 0, longN: 0, shortN: 0, escape: 0, mainN: 0, mixN: 0, last: null, log: [], dbg: null };  /* v86 — 골킥 팀컬러 계측 */
+    v92t = { auto: 0, direct: 0, goal: 0, save: 0, miss: 0, last: null };
+    pkClose(true);
     ball.net = null; ball.entryH = null;
     ball.tapT = 0; ball.tapSide = 0; ball.vz = 0;
     v69Count.frame = -1;
@@ -4352,6 +4354,7 @@
   M.stop = function () {
     M.running = false;
     cancelAnimationFrame(rafId);
+    pkClose(true);                       /* v92 — PK 무대도 함께 닫는다 */
     /* v30 — 골 임팩트·슬로모션·암전 상태를 반드시 닫는다 (다음 경기로 새면 안 됨) */
     goalCutinPend = 0; goalCutinWho = null;
     slowmo = { t: 0, t0: 0, k: 1 };
@@ -4845,6 +4848,8 @@
     trapOpen: 4.2           /* 짧은 후보의 여유 공간이 이보다 좁으면 탈출 롱킥 */
   };
   var v86t = { n: 0, longN: 0, shortN: 0, escape: 0, mainN: 0, mixN: 0, last: null, log: [] };
+  /* v92 — PK 직접 차기 계측(자동/직접·골/선방/실패) */
+  var v92t = { auto: 0, direct: 0, goal: 0, save: 0, miss: 0, last: null };
   function goalHalfW() { return V84.halfW; }
   function goalMouthX0() { return 50 - V84.halfW; }
   function goalMouthX1() { return 50 + V84.halfW; }
@@ -11713,6 +11718,11 @@
   }
 
   function executeSetpiece(sp) {
+    /* v92 — 우리 팀 PK 는 '직접 차기' 무대를 먼저 연다(자동·[자동 슛]이면 종전 자동 처리) */
+    if (sp && sp.type === 'pk' && !sp.pkPlan && !sp.pkAuto && pkInteractive(sp.side)) {
+      sp.t = 0.20;
+      if (pkBeginMatch(sp)) { return; }
+    }
     play.phase = 'play';
     play.setpiece = null;
     clearSetPos();
@@ -11723,6 +11733,8 @@
     var scorer = bestBoxTarget(side);
     var dist = Math.abs(ball.y - gy);
     var xg, tx, ty, dur, speed, by;
+    /* v92 — 직접 차기 결과(조준·높이·판정)를 담는 자리 */
+    var pkH = null, pkOn = null, pkGoal = null, pkPost = false, pkDive = null;
 
     /* 스로인 · 골킥: 던지거나 차서 동료에게 연결한다 (오프사이드 면제) */
     if (sp.type === 'throw' || sp.type === 'goalkick') {
@@ -11874,22 +11886,49 @@
       launchContest(sp, side);
       return;
     } else if (sp.type === 'pk') {
-      tx = clamp(50 + range(-4, 4), 42, 58);
-      ty = gy;
-      xg = 0.74;
-      /* v61 — PK 수호신: 상대 키퍼가 방향을 읽으면 성공률이 크게 떨어진다 */
-      var pkGk = goalkeeper(side === 'home' ? 'away' : 'home');
-      if (pkGk) {
-        var pkpb = pbOf(pkGk);
-        if (pkpb.gkPk > 0) {
-          xg *= (1 - clamp(pkpb.gkPk, 0, 0.5));
-          v61t.pkCut[pkGk.side] += 1;
-          bubbleUnique(pkGk, '🥅 읽었다!', '#9fe8ff', 1.2);
+      var pkPlan = sp.pkPlan || null;
+      if (pkPlan) {
+        /* v92 — 직접 차기: 플레이어의 조준·파워로 정해진 코스/판정을 그대로 쓴다 */
+        tx = pkPlan.tx;
+        ty = gy;
+        xg = pkPlan.xg;
+        dur = pkPlan.dur;
+        pkH = pkPlan.h;
+        pkOn = !!pkPlan.onTarget;
+        pkGoal = !!pkPlan.goal;
+        pkPost = !!pkPlan.post;
+        pkDive = pkPlan.keepDir;
+        by = taker || scorer;
+        if (pkPlan.keepRead) {
+          var pkGkR = goalkeeper(side === 'home' ? 'away' : 'home');
+          if (pkGkR) { v61t.pkCut[pkGkR.side] += 1; }
         }
+        v92t.direct += 1;
+        if (pkPlan.goal) { v92t.goal += 1; } else if (pkPlan.saved) { v92t.save += 1; } else { v92t.miss += 1; }
+        v92t.last = { gx: pkPlan.gx, gy: pkPlan.gy, power: pkPlan.power, xg: pkPlan.xg,
+          goal: !!pkPlan.goal, saved: !!pkPlan.saved, post: !!pkPlan.post, min: minute() };
+        say(pkPlan.say, pkPlan.goal ? 'goal' : (pkPlan.saved ? 'shot' : 'miss'));
+        bubble(by, pkPlan.goal ? '🎯 구석!' : (pkPlan.saved ? '🧤 선방!' : '😱 아깝다!'),
+          pkPlan.goal ? '#ffe98a' : '#9fe8ff', 1.3);
+      } else {
+        tx = clamp(50 + range(-4, 4), 42, 58);
+        ty = gy;
+        xg = 0.74;
+        /* v61 — PK 수호신: 상대 키퍼가 방향을 읽으면 성공률이 크게 떨어진다 */
+        var pkGk = goalkeeper(side === 'home' ? 'away' : 'home');
+        if (pkGk) {
+          var pkpb = pbOf(pkGk);
+          if (pkpb.gkPk > 0) {
+            xg *= (1 - clamp(pkpb.gkPk, 0, 0.5));
+            v61t.pkCut[pkGk.side] += 1;
+            bubbleUnique(pkGk, '🥅 읽었다!', '#9fe8ff', 1.2);
+          }
+        }
+        dur = 0.62;
+        by = taker || scorer;
+        say('⚽ 키커가 달려들어 찹니다!', 'shot');
+        v92t.auto += 1;
       }
-      dur = 0.62;
-      by = taker || scorer;
-      say('⚽ 키커가 달려들어 찹니다!', 'shot');
     } else {
       var direct = dist < 30;
       /* v40 — 직접 프리킥은 키커의 fk·t·s 를 실제 확률로 반영한다.
@@ -11945,12 +11984,16 @@
     onT += spQuality(by, sp.type === 'corner' ? 'ck' : 'fk') * 0.10;
     if (sp.type === 'pk') { onT = 0.90; }
     ball.shot = {
-      by: by, xg: xg, onTarget: chance(clamp(onT, 0.2, 0.94)), isGoal: chance(clamp(xg, 0.02, 0.8)),
-      long: dist > 26, tx: tx, gy: gy, ox: originX, oy: originY, pk: sp.type === 'pk'
+      by: by, xg: xg,
+      onTarget: (pkOn != null ? !!pkOn : chance(clamp(onT, 0.2, 0.94))),
+      isGoal: (pkGoal != null ? !!pkGoal : chance(clamp(xg, 0.02, 0.8))),
+      long: dist > 26, tx: tx, gy: gy, ox: originX, oy: originY, pk: sp.type === 'pk',
+      post: (pkOn != null ? !!pkPost : false),
+      h: (pkH != null ? pkH : null)
     };
     if (sp.type === 'pk') {
       var gkPk = goalkeeper(side === 'home' ? 'away' : 'home');
-      if (gkPk) { gkPk.diveT = 0.7; gkPk.diveDir = (tx - gkPk.x) >= 0 ? 1 : -1; }
+      if (gkPk) { gkPk.diveT = 0.7; gkPk.diveDir = (pkDive != null ? pkDive : ((tx - gkPk.x) >= 0 ? 1 : -1)); }
       if (by) { setPose(by, 'kick', 0.42); }
     }
     countShot(side, xg);
@@ -12432,7 +12475,8 @@
       crowdTick(dt);
       if (sp) {
         sp.t -= dt;
-        if (sp.t <= 0) { executeSetpiece(sp); }
+        /* v92 — 직접 차기 무대가 떠 있는 동안은 세트피스 시계를 세워 둔다 */
+        if (sp.t <= 0 && !PK.on) { executeSetpiece(sp); }
       } else { play.phase = 'play'; }
       lastHud += dt;
       if (hudDirty || lastHud > 0.5) { lastHud = 0; pushHud(); }
@@ -16045,6 +16089,9 @@
   M.qaSim = function (opts) {
     opts = opts || {};
     if (!M.running || M.phase === 'ended') { return null; }
+    var qaWas = PK.qaAuto;
+    PK.qaAuto = true;                 /* v92 — 하네스 시뮬은 PK 무대를 띄우지 않는다 */
+    pkClose(true);
     var stepDt = 1 / 60;
     var maxSteps = Math.round((opts.maxMin || 110) * PER_MIN / stepDt);
     var n = 0;
@@ -16062,6 +16109,7 @@
       step(stepDt);
       n += 1;
     }
+    PK.qaAuto = qaWas;
     var pos = possession.home / (possession.home + possession.away) * 100;
     return {
       steps: n, clock: Math.round(M.clock * 10) / 10, phase: M.phase,
@@ -16091,6 +16139,9 @@
   M.skipToEnd = function (opts) {
     opts = opts || {};
     if (!M.running || M.phase === 'ended') { return null; }
+    var qaWas2 = PK.qaAuto;
+    PK.qaAuto = true;                 /* v92 — 관리자 스킵은 PK 도 자동으로 넘긴다 */
+    pkClose(true);
     var stepDt = 1 / 60;
     var maxSteps = Math.round((opts.maxMin || 112) * PER_MIN / stepDt);
     var n = 0;
@@ -16100,6 +16151,7 @@
       step(stepDt);
       n += 1;
     }
+    PK.qaAuto = qaWas2;
     if (typeof hideWCut === 'function') { try { hideWCut(); } catch (eS) { /* 무시 */ } }
     if (typeof hideCutin === 'function') { try { hideCutin(); } catch (eC) { /* 무시 */ } }
     return {
@@ -17901,6 +17953,894 @@
   /* v63 — 시점 설정은 스크립트 로드 시점에 읽는다. 경기 HUD(사선/기본 버튼)가
      경기 시작(M.start) 전에 그려지므로, 여기서 한 번 반영해야 첫 렌더부터 라벨이 맞다. */
   isoLoadPref();
+
+  /* ═════════════════ v92 — 승부처 페널티킥(PK) 직접 차기 ═════════════════
+     호진님: "패널만" (직전 제안 '승부처 프리킥 · 페널티킥 직접 차기' 중 PK만).
+     ① 우리 팀 PK 찬스(정규 경기) — 피치 위가 'PK 직접 차기' 무대로 바뀐다.
+        골대와 골키퍼가 정면으로 보이고, 공에서 골문 쪽으로 손가락(마우스) 드래그로
+        방향·높이·파워를 직접 긋는다. 점선 예보 궤적 + 파워 게이지, 골대 안을 탭해도 찬다.
+        10초 카운트다운 · [자동 슛] · 자동(관전) 모드면 종전처럼 자동 처리.
+     ② 슛은 엔진의 진짜 슛으로 이어진다 — 공 궤적(골라인 통과 높이)·키퍼 다이빙·골대/선방
+        판정이 모두 엔진 것이고, 득점하면 v91 GOAL!! 연출이 그대로 터진다. 스코어·득점자·
+        어시스트·xG·슈팅 로그·결과서까지 엔진 데이터 그대로.
+     ③ 승부차기(FA컵·대륙 챔피언스·클럽 월드컵 무승부) — 우리 키커 5명 순서를 직접 차고
+        상대 키커는 자동. 승부차기 스코어는 종전과 같은 [우리, 상대] 형식으로 돌려준다. */
+  var PK = {
+    on: false, mode: '', host: null, cv: null, ctx: null, dpr: 1, w: 0, h: 0,
+    side: 'home', taker: null, gk: null, kickIdx: 0,
+    aim: { x: 0.52, y: 0.36 }, power: 0.74, aiming: false, drag: null,
+    time: 10, t0: 10, phase: 'aim', clock: 0, last: 0, raf: 0,
+    sp: null, plan: null, so: null, oppT: 0, res: '', resT: 0, resKind: '',
+    shot: null, qaAuto: false, lastOut: null,
+    tally: { n: 0, goal: 0, save: 0, miss: 0 }
+  };
+  var PK_TIME = 10;                 /* 카운트다운(초) — 방치해도 멈추지 않는다 */
+  PK.fast = 1;                      /* QA — 승부차기 연출 배속 */
+  var PK_SPREAD_K = 1.0;            /* QA — 조준 오차 배율 */
+
+  function pkRand() { return (Math.random() + Math.random() + Math.random() - 1.5) / 1.5; }
+  function pkSkillOf(p) {
+    var v = (p && p.player && p.player.set && typeof p.player.set.pk === 'number') ? p.player.set.pk : 5;
+    return clamp(v / 10, 0, 1);
+  }
+  function pkReadOf(gk) {
+    if (!gk) { return 0; }
+    var pb = pbOf(gk);
+    return clamp(pb.gkPk || 0, 0, 0.5);
+  }
+  function pkBarH() { return V84.halfW * 2 * V84.hK; }
+
+  /* 조준(gx −1..1 골문 안, 0..1 높이) + 파워 → 실제 슛 계획.
+     조준 오차(파워·키커 발) → 골문 안/밖 · 골대 · 키퍼 다이빙 커버리지로 골/선방을 가른다.
+     xG 는 같은 모델의 기대값이라 결과서·슈팅로그와 그대로 맞는다. */
+  function pkShotPlan(gx, gy, power, taker, gk) {
+    var q = pkSkillOf(taker), read = pkReadOf(gk);
+    var spread = (0.085 + 0.15 * power) * (1.20 - 0.55 * q) * PK_SPREAD_K;
+    var ax = clamp(gx + pkRand() * spread, -1.30, 1.30);
+    var ay = clamp(gy + pkRand() * spread * 0.85, -0.05, 1.26);
+    var inside = Math.abs(ax) <= 1.0 && ay <= 1.0 && ay >= 0.015;
+    var nearX = Math.abs(Math.abs(ax) - 1.0) <= 0.045;
+    var nearY = Math.abs(ay - 1.0) <= 0.045;
+    var post = !inside && (nearX || nearY) && Math.abs(ax) <= 1.07 && ay <= 1.07;
+    var saved = false, keepDir = ax >= 0 ? 1 : -1, keepRead = false, keepHigh = false, keepStay = false;
+    var pStay = clamp(0.30 + read * 0.30, 0.28, 0.48);
+    var pRead = clamp(0.46 + read * 0.55, 0.44, 0.74);
+    var reachK = 0.42 * (1 - 0.20 * power) * (1 + read * 0.45);
+    var coverSide = Math.abs(Math.abs(ax) - 0.52) <= reachK;
+    if (inside) {
+      keepStay = Math.random() < pStay;
+      keepHigh = Math.random() < 0.55;
+      var right = ax >= 0;
+      keepRead = Math.random() < pRead;
+      var diveDir = keepRead ? (right ? 1 : -1) : (right ? -1 : 1);
+      var kx = keepStay ? 0 : diveDir * 0.52;
+      var reach = keepStay ? 0.34 : reachK;
+      var cover = Math.abs(ax - kx) <= reach;
+      var vert = keepStay ? (ay <= 0.60) : (keepHigh ? ay <= 0.95 : ay <= 0.55);
+      saved = cover && vert;
+      keepDir = diveDir;
+    }
+    var xg;
+    if (inside) {
+      var pStaySave = (Math.abs(ax) <= 0.34 && ay <= 0.60) ? 1 : (ay <= 0.90 ? 0.22 : 0);
+      var diveVo = coverSide ? (0.55 * (ay <= 0.95 ? 1 : 0) + 0.45 * (ay <= 0.55 ? 1 : 0)) : 0;
+      var pSave = pStay * pStaySave + (1 - pStay) * pRead * diveVo;
+      xg = clamp(1 - pSave, 0.04, 0.93);
+    } else {
+      xg = post ? 0.03 : 0.01;
+    }
+    var goal = inside && !saved;
+    var dur = clamp(0.80 - 0.36 * power, 0.42, 0.86);
+    var plan = {
+      gx: Math.round(ax * 1000) / 1000, gy: Math.round(ay * 1000) / 1000,
+      power: Math.round(power * 100) / 100, xg: Math.round(xg * 1000) / 1000,
+      goal: goal, saved: saved, post: post, inside: inside, onTarget: inside,
+      keepDir: keepDir, keepRead: keepRead, keepHigh: keepHigh, keepStay: keepStay,
+      tx: 50 + ax * V84.halfW, h: clamp(ay, 0, 1.05) * pkBarH(), dur: dur
+    };
+    plan.say = goal ? '⚽ ' + (taker ? U.josa(short(taker.name), '이/가') : '키커가') + ' 골문 구석을 찔러 넣습니다!'
+      : (saved ? '🧤 ' + (gk ? short(gk.name) : '골키퍼') + '가 방향을 읽고 쳐냅니다!'
+        : (post ? '😱 골대를 강타합니다!' : '아쉽습니다 — 골문을 벗어납니다.'));
+    return plan;
+  }
+
+  /* 상대 키커(자동) — 승부차기에서만 쓴다 */
+  function pkOppPlan(rate) {
+    var r = typeof rate === 'number' ? rate : 0.72;
+    var scored = Math.random() < r, miss = !scored && Math.random() < 0.22;
+    var gx = (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.52);
+    var gy = 0.12 + Math.random() * 0.62;
+    if (miss) { gx = (Math.random() < 0.5 ? -1 : 1) * (1.02 + Math.random() * 0.16); }
+    else if (!scored) { gx = (Math.random() < 0.5 ? -1 : 1) * 0.30; gy = 0.25 + Math.random() * 0.3; }
+    return {
+      gx: Math.round(gx * 1000) / 1000, gy: Math.round(gy * 1000) / 1000, power: 0.7,
+      goal: scored && !miss, saved: !scored && !miss, post: false, inside: !miss,
+      onTarget: !miss, keepDir: gx >= 0 ? 1 : -1, keepHigh: gy > 0.55, keepStay: false,
+      xg: Math.round((scored ? 0.76 : 0.3) * 100) / 100, dur: 0.5,
+      ax: gx, ay: gy
+    };
+  }
+
+  /* ── 무대(오버레이) ───────────────────────────────────────── */
+  /* 무대는 body 에 fixed 로 띄우고 피치 사각형에 맞춘다.
+     (피치 래퍼는 border-radius + overflow:hidden 클립 레이어라, 그 안의 캔버스는 일부
+      브라우저에서 합성·래스터가 어긋나 무대가 잘리거나 비쳐 보일 수 있다) */
+  function pkPitchRect() {
+    var doc = global.document;
+    if (!doc) { return null; }
+    var w = doc.querySelector('#screen-match .pitch-wrap') || doc.querySelector('.pitch-wrap');
+    if (!w) { return null; }
+    var r = w.getBoundingClientRect();
+    if (!r.width || !r.height) { return null; }
+    return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+  }
+  function pkPlace() {
+    if (!PK.host) { return null; }
+    var r = pkPitchRect();
+    if (!r) { return null; }
+    PK.host.style.left = r.x + 'px';
+    PK.host.style.top = r.y + 'px';
+    PK.host.style.width = r.w + 'px';
+    PK.host.style.height = r.h + 'px';
+    return r;
+  }
+  function pkEls() {
+    if (PK.host && PK.host.parentNode) { return PK.host; }
+    var doc = global.document;
+    if (!doc) { return null; }
+    var rect0 = pkPitchRect();
+    if (!rect0) { return null; }
+    PK.host = doc.createElement('div');
+    PK.host.className = 'm-pk';
+    PK.host.innerHTML =
+      '<canvas class="pk-cv"></canvas>' +
+      '<div class="pk-hud">' +
+      '<div class="pk-who"><b>페널티킥</b><span class="pk-who-sub"></span></div>' +
+      '<div class="pk-time"><i></i><b>10.0</b></div>' +
+      '<button type="button" class="pk-auto" data-pk="auto">자동 슛</button>' +
+      '</div>' +
+      '<div class="pk-so"></div>' +
+      '<div class="pk-help">공에서 골문 쪽으로 <b>드래그</b> — 골대를 <b>탭</b>해도 됩니다</div>' +
+      '<div class="pk-res"></div>';
+    doc.body.appendChild(PK.host);
+    pkPlace();
+    PK.cv = PK.host.querySelector('.pk-cv');
+    PK.ctx = PK.cv.getContext('2d');
+    pkBind();
+    return PK.host;
+  }
+
+  function pkLocal(e) {
+    var r = PK.cv.getBoundingClientRect();
+    return { x: clamp(e.clientX - r.left, 0, PK.w), y: clamp(e.clientY - r.top, 0, PK.h) };
+  }
+  function pkAimFromPx(px, py) {
+    var G = pkGeom();
+    var gx = (px - G.cx) / (G.innerW / 2);
+    var gy = (G.gy - py) / G.innerH;
+    PK.aim.x = clamp(gx, -1.35, 1.35);
+    PK.aim.y = clamp(gy, -0.08, 1.30);
+  }
+  function pkBind() {
+    var cv = PK.cv;
+    if (!cv) { return; }
+    var down = function (e) {
+      if (!PK.on || PK.phase !== 'aim') { return; }
+      if (e.cancelable) { e.preventDefault(); }
+      var p = pkLocal(e);
+      PK.drag = { x0: p.x, y0: p.y, moved: 0 };
+      PK.aiming = true;
+      PK.power = 0.10;
+      pkAimFromPx(p.x, p.y);
+      try { cv.setPointerCapture(e.pointerId); } catch (e0) { /* 구형 */ }
+      pkDraw();
+    };
+    var move = function (e) {
+      if (!PK.drag || !PK.on || PK.phase !== 'aim') { return; }
+      if (e.cancelable) { e.preventDefault(); }
+      var p = pkLocal(e);
+      var d = Math.hypot(p.x - PK.drag.x0, p.y - PK.drag.y0);
+      PK.drag.moved = Math.max(PK.drag.moved, d);
+      PK.power = clamp(d / Math.max(90, Math.min(PK.w, PK.h) * 0.62), 0.12, 1);
+      pkAimFromPx(p.x, p.y);
+      pkDraw();
+    };
+    var up = function (e) {
+      if (!PK.on || PK.phase !== 'aim') { PK.drag = null; PK.aiming = false; return; }
+      var p = pkLocal(e);
+      var tap = PK.drag && PK.drag.moved < 11;
+      PK.drag = null; PK.aiming = false;
+      if (tap) {
+        var G = pkGeom();
+        var inGoal = Math.abs(p.x - G.cx) <= G.innerW / 2 + 6 && p.y <= G.gy + 2 && p.y >= G.barY - 8;
+        if (!inGoal) { PK.power = 0.74; pkDraw(); return; }
+        pkAimFromPx(p.x, p.y);
+        PK.power = 0.78;
+      }
+      pkFire(PK.aim.x, PK.aim.y, PK.power);
+    };
+    if (global.PointerEvent) {
+      cv.addEventListener('pointerdown', down);
+      cv.addEventListener('pointermove', move);
+      cv.addEventListener('pointerup', up);
+      cv.addEventListener('pointercancel', function () { PK.drag = null; PK.aiming = false; });
+    } else {
+      cv.addEventListener('touchstart', function (e) { down(e.touches[0]); }, { passive: false });
+      cv.addEventListener('touchmove', function (e) { move(e.touches[0]); }, { passive: false });
+      cv.addEventListener('touchend', function (e) { up(e.changedTouches[0] || e.touches[0]); });
+      cv.addEventListener('mousedown', down);
+      cv.addEventListener('mousemove', move);
+      cv.addEventListener('mouseup', up);
+    }
+    var bt = PK.host.querySelector('.pk-auto');
+    if (bt) {
+      bt.addEventListener('click', function (e) {
+        if (e && e.preventDefault) { e.preventDefault(); }
+        pkAutoShot();
+      });
+    }
+  }
+
+  function pkGeom() {
+    var w = PK.w, h = PK.h;
+    var gw = Math.min(w * 0.70, h * 2.05);
+    var gh = gw * 0.345;
+    var lw = Math.max(4, gw * 0.017);
+    var cx = w / 2;
+    var gy = h * 0.655;
+    var top = gy - gh;
+    return { w: w, h: h, cx: cx, gw: gw, gh: gh, lw: lw, gy: gy, barY: top,
+      innerW: gw - lw * 2, innerH: gh - lw };
+  }
+  function pkPt(gx, gy, G) {
+    return { x: G.cx + gx * (G.innerW / 2), y: G.gy - gy * G.innerH };
+  }
+  function pkBallPt(G) { return { x: G.cx, y: G.h * 0.875 }; }
+
+  function pkOpen(mode) {
+    var doc = global.document;
+    if (!doc) { return false; }
+    var el = pkEls();
+    if (!el) { return false; }
+    PK.mode = mode;
+    PK.on = true;
+    PK.phase = 'aim';
+    PK.drag = null; PK.aiming = false;
+    PK.time = PK_TIME; PK.t0 = PK_TIME;
+    PK.clock = 0; PK.last = 0; PK.res = ''; PK.resT = 0; PK.shot = null;
+    el.classList.add('on');
+    pkResize();
+    /* 레이아웃이 늦게 잡히는 경우(첫 프레임) 한 번 더 맞춘다 */
+    global.setTimeout(function () { if (PK.on) { pkResize(); pkDraw(); } }, 60);
+    pkHud();
+    pkDraw();
+    if (PK.raf) { cancelAnimationFrame(PK.raf); }
+    PK.raf = global.requestAnimationFrame(pkLoop);
+    return true;
+  }
+  function pkClose(quiet) {
+    PK.on = false; PK.phase = ''; PK.aiming = false; PK.drag = null; PK.shot = null;
+    if (PK.raf) { cancelAnimationFrame(PK.raf); PK.raf = 0; }
+    if (PK.host && PK.host.parentNode) { PK.host.parentNode.removeChild(PK.host); }
+    PK.host = null; PK.cv = null; PK.ctx = null;
+    PK.sp = null;
+  }
+  function pkResize() {
+    if (!PK.cv || !PK.host) { return; }
+    pkPlace();
+    var r = PK.host.getBoundingClientRect();
+    PK.w = Math.max(120, Math.round(r.width));
+    PK.h = Math.max(90, Math.round(r.height));
+    PK.dpr = clamp(global.devicePixelRatio || 1, 1, 2.5);
+    PK.cv.width = Math.round(PK.w * PK.dpr);
+    PK.cv.height = Math.round(PK.h * PK.dpr);
+    PK.cv.style.width = PK.w + 'px';
+    PK.cv.style.height = PK.h + 'px';
+    if (PK.ctx) { PK.ctx.setTransform(PK.dpr, 0, 0, PK.dpr, 0, 0); }
+  }
+
+  function pkHud() {
+    if (!PK.host) { return; }
+    var who = PK.host.querySelector('.pk-who');
+    var sub = PK.host.querySelector('.pk-who-sub');
+    var tb = PK.host.querySelector('.pk-time b');
+    var so = PK.host.querySelector('.pk-so');
+    var help = PK.host.querySelector('.pk-help');
+    var res = PK.host.querySelector('.pk-res');
+    var bt = PK.host.querySelector('.pk-auto');
+    var soOn = PK.mode === 'so' && PK.so;
+    if (who) { who.style.display = soOn ? 'none' : ''; }
+    if (sub && !soOn) {
+      sub.textContent = (PK.taker ? short(PK.taker.name) : '키커') + ' vs ' + (PK.gk ? short(PK.gk.name) : '골키퍼');
+    }
+    if (tb) { tb.textContent = PK.phase === 'aim' ? PK.time.toFixed(1) : (PK.phase === 'opp' ? '상대' : '—'); }
+    var clock = PK.host.querySelector('.pk-time');
+    if (clock) { clock.classList.toggle('off', PK.phase !== 'aim'); }
+    if (bt) { bt.style.display = PK.phase === 'aim' ? '' : 'none'; }
+    if (help) {
+      help.style.display = PK.phase === 'aim' ? '' : 'none';
+      var kickNo = soOn ? (PK.so.round + 1) : 0;
+      help.innerHTML = soOn
+        ? '<b>' + kickNo + '번째 키커' + (PK.taker ? ' · ' + esc_(PK.taker.name) : '') + '</b> — 드래그로 코스를 그어 차세요 · 탭도 됩니다 · ' + PK_TIME + '초'
+        : '골문 쪽으로 <b>드래그</b> — 골대를 <b>탭</b>해도 됩니다 · ' + PK_TIME + '초';
+    }
+    if (so) {
+      if (soOn) {
+        var html = '<div class="pk-so-top"><b>승부차기</b><span>' + esc_(PK.so.ourShort) +
+          ' <b class="o">' + PK.so.ours + '</b> : <b class="t">' + PK.so.theirs + '</b> ' + esc_(PK.so.oppShort) + '</span></div>' +
+          '<div class="pk-so-rows"><div><i class="who">' + esc_(PK.so.ourShort) + '</i>' + pkSoDots(PK.so.oKicks, 5) + '</div>' +
+          '<div><i class="who away">' + esc_(PK.so.oppShort) + '</i>' + pkSoDots(PK.so.tKicks, 5) + '</div></div>';
+        if (PK.so.sudden) { html += '<div class="pk-so-sud">서든데스</div>'; }
+        so.innerHTML = html;
+        so.classList.add('on');
+      } else {
+        so.innerHTML = ''; so.classList.remove('on');
+      }
+    }
+    if (res) {
+      res.textContent = PK.res || '';
+      res.className = 'pk-res' + (PK.resKind ? ' ' + PK.resKind : '') + (PK.res ? ' on' : '');
+    }
+  }
+  function pkSoDots(arr, n) {
+    var out = '', i;
+    for (i = 0; i < Math.max(n, arr.length); i++) {
+      var v = arr[i];
+      out += '<u class="' + (v === 1 ? 'hit' : (v === 0 ? 'miss' : 'wait')) + '">' +
+        (v === 1 ? '●' : (v === 0 ? '✕' : '·')) + '</u>';
+    }
+    return out;
+  }
+  function esc_(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function pkLoop(t) {
+    if (!PK.on) { return; }
+    if (!PK.last) { PK.last = t; }
+    var dt = Math.min(0.05, (t - PK.last) / 1000);
+    PK.last = t;
+    PK.clock += dt;
+    pkTick(dt);
+    pkDraw();
+    PK.raf = global.requestAnimationFrame(pkLoop);
+  }
+  function pkTick(dt) {
+    dt *= PK.fast || 1;
+    if (PK.phase === 'aim') {
+      PK.time -= dt;
+      var tb = PK.host && PK.host.querySelector('.pk-time b');
+      if (tb) { tb.textContent = Math.max(0, PK.time).toFixed(1); }
+      if (PK.time <= 0) { pkAutoShot(); return; }
+    } else if (PK.phase === 'shot') {
+      if (!PK.shot) { return; }
+      PK.shot.t += dt;
+      if (PK.shot.t >= PK.shot.dur + 0.32 && !PK.shot.done) {
+        PK.shot.done = true;
+        PK.phase = 'res';
+        PK.resT = 1.05;
+        pkApplyResult();
+      }
+    } else if (PK.phase === 'res') {
+      PK.resT -= dt;
+      if (PK.resT <= 0) { pkSoNext(); }
+    } else if (PK.phase === 'opp') {
+      PK.oppT -= dt;
+      if (PK.oppT <= 0) { pkOppKick(); }
+    }
+  }
+  function pkApplyResult() {
+    var p = PK.plan;
+    if (!p) { return; }
+    PK.res = p.goal ? '골!' : (p.saved ? '선방!' : (p.post ? '골대!' : '아웃!'));
+    PK.resKind = p.goal ? 'goal' : (p.saved ? 'save' : 'miss');
+    PK.tally.n += 1;
+    if (p.goal) { PK.tally.goal += 1; } else if (p.saved) { PK.tally.save += 1; } else { PK.tally.miss += 1; }
+    if (PK.so) {
+      if (PK.so.turn === 'ours') { PK.so.oKicks.push(p.goal ? 1 : 0); if (p.goal) { PK.so.ours += 1; } }
+      else { PK.so.tKicks.push(p.goal ? 1 : 0); if (p.goal) { PK.so.theirs += 1; } }
+      pkHud();
+    }
+  }
+
+  /* ── 슛 ───────────────────────────────────────────────── */
+  function pkFire(gx, gy, power) {
+    if (!PK.on || PK.phase !== 'aim') { return false; }
+    var plan = pkShotPlan(gx, gy, power, PK.taker, PK.gk);
+    PK.plan = plan;
+    if (PK.mode === 'match') {
+      /* 엔진의 진짜 슛으로 넘긴다 — 오버레이는 바로 닫고 공 궤적·키퍼 다이빙·골 연출은 엔진이 맡는다 */
+      var sp = PK.sp;
+      PK.lastOut = plan;
+      pkClose();
+      if (sp) { sp.pkPlan = plan; sp.t = 0.08; }
+      return true;
+    }
+    /* 승부차기 — 이 무대에서 직접 애니메이션 */
+    pkStartShot(plan);
+    return true;
+  }
+  function pkStartShot(plan) {
+    var G = pkGeom();
+    PK.shot = {
+      t: 0, dur: plan.dur || 0.5,
+      from: pkBallPt(G), to: pkPt(plan.gx, plan.gy, G),
+      plan: plan, done: false
+    };
+    PK.phase = 'shot';
+    PK.res = ''; PK.resKind = '';
+    pkHud();
+  }
+  function pkAutoShot() {
+    if (!PK.on || PK.phase !== 'aim') { return false; }
+    if (PK.mode === 'match') {
+      var sp = PK.sp;
+      sp.pkAuto = true; sp.t = 0.08;
+      pkClose();
+      return true;
+    }
+    /* 승부차기 [자동 슛] — 평범한 코스로 */
+    var p = pkShotPlan((Math.random() < 0.5 ? -1 : 1) * 0.62, 0.22 + Math.random() * 0.4, 0.74, PK.taker, PK.gk);
+    pkStartShot(p);
+    return true;
+  }
+
+  /* ── 승부차기 ─────────────────────────────────────────── */
+  function pkSoDecided(so) {
+    var o = so.oKicks.length, t = so.tKicks.length;
+    var remO = Math.max(0, 5 - o), remT = Math.max(0, 5 - t);
+    if (o <= 5 && t <= 5) {
+      if (so.ours > so.theirs + remT) { return true; }
+      if (so.theirs > so.ours + remO) { return true; }
+      if (o === 5 && t === 5 && o === t) { return so.ours !== so.theirs; }
+    }
+    if (o >= 5 && t >= 5 && o === t) { return so.ours !== so.theirs; }
+    return false;
+  }
+  function pkSoTurn() {
+    var so = PK.so;
+    if (!so || so.done) { return; }
+    if (pkSoDecided(so)) { pkSoFinish(); return; }
+    so.sudden = so.round >= 5;
+    PK.res = ''; PK.resKind = ''; PK.shot = null;
+    if (so.turn === 'ours') {
+      PK.phase = 'aim';
+      PK.time = PK_TIME; PK.t0 = PK_TIME;
+      var k = so.kickers[so.round % so.kickers.length] || { name: '키커', pk: 6 };
+      PK.taker = { name: k.name, player: { set: { pk: k.pk } } };
+      PK.gk = goalkeeper('away');
+      PK.side = 'home';
+      PK.aim = { x: (Math.random() < 0.5 ? -1 : 1) * 0.55, y: 0.34 };
+      PK.power = 0.74;
+      pkHud();
+    } else {
+      PK.phase = 'opp';
+      PK.oppT = 1.0;
+      PK.taker = { name: so.oppKicker || '상대 키커', player: { set: { pk: 6 } } };
+      PK.gk = goalkeeper('home');
+      PK.res = ''; PK.resKind = '';
+      pkHud();
+    }
+  }
+  function pkOppKick() {
+    var so = PK.so;
+    var plan = pkOppPlan(so.oppRate);
+    PK.plan = plan;
+    /* 상대 키커 이름 — 우리 수비수 중 하나를 돌려쓴다(연출용) */
+    var nm = null, i;
+    for (i = 0; i < players.length; i++) {
+      if (players[i].side === 'away' && !isGK(players[i])) { nm = players[i].name; break; }
+    }
+    so.oppKicker = nm || '상대 키커';
+    PK.taker = { name: so.oppKicker, player: { set: { pk: 6 } } };
+    pkStartShot(plan);
+  }
+  function pkSoNext() {
+    var so = PK.so;
+    if (!so || so.done) { return; }
+    if (pkSoDecided(so)) { pkSoFinish(); return; }
+    if (so.turn === 'ours') { so.turn = 'theirs'; }
+    else { so.turn = 'ours'; so.round += 1; }
+    pkSoTurn();
+  }
+  function pkSoFinish() {
+    var so = PK.so;
+    if (!so || so.done) { return; }
+    so.done = true;
+    var out = {
+      ours: so.ours, theirs: so.theirs, won: so.ours > so.theirs,
+      kicks: so.oKicks.slice(), oppKicks: so.tKicks.slice(),
+      rounds: Math.max(so.oKicks.length, so.tKicks.length),
+      ourShort: so.ourShort, oppShort: so.oppShort
+    };
+    var cb = so.onDone;
+    PK.res = out.won ? '승리!' : '패배…';
+    PK.resKind = out.won ? 'goal' : 'miss';
+    pkHud();
+    pkDraw();
+    pkClose();
+    if (cb) { global.setTimeout(function () { cb(out); }, 60); }
+  }
+
+  /* ── 그리기 ───────────────────────────────────────────── */
+  function pkDraw() {
+    var g = PK.ctx;
+    if (!g) { return; }
+    /* 레이아웃이 늦게 잡히거나 화면이 회전해도 무대가 찌그러지지 않게 매 프레임 크기를 맞춘다 */
+    if (PK.host) {
+      var pr0 = pkPitchRect();
+      var hr = PK.host.getBoundingClientRect();
+      if (!pr0 || Math.abs(hr.left - pr0.x) > 1 || Math.abs(hr.top - pr0.y) > 1 ||
+          Math.abs(hr.width - pr0.w) > 1 || Math.abs(hr.height - pr0.h) > 1) {
+        pkPlace(); pkResize(); g = PK.ctx;
+      } else if (Math.abs(hr.width - PK.w) > 1 || Math.abs(hr.height - PK.h) > 1) {
+        pkResize(); g = PK.ctx;
+      }
+    }
+    var G = pkGeom(), w = G.w, h = G.h;
+    /* 하늘 · 관중석 */
+    var sky = g.createLinearGradient(0, 0, 0, G.barY);
+    sky.addColorStop(0, '#04120e'); sky.addColorStop(0.6, '#082219'); sky.addColorStop(1, '#0d352a');
+    g.fillStyle = sky; g.fillRect(0, 0, w, G.barY + 2);
+    var lx = [w * 0.16, w * 0.84], li;
+    for (li = 0; li < 2; li++) {
+      var lg = g.createRadialGradient(lx[li], G.barY - h * 0.20, 2, lx[li], G.barY - h * 0.20, h * 0.34);
+      lg.addColorStop(0, 'rgba(255,246,205,.30)'); lg.addColorStop(0.45, 'rgba(200,241,105,.10)');
+      lg.addColorStop(1, 'rgba(200,241,105,0)');
+      g.fillStyle = lg; g.fillRect(0, 0, w, G.barY);
+      g.fillStyle = 'rgba(10,26,22,.9)'; g.fillRect(lx[li] - w * 0.02, G.barY - h * 0.30, w * 0.04, h * 0.06);
+      g.fillStyle = 'rgba(255,247,210,.85)'; g.fillRect(lx[li] - w * 0.035, G.barY - h * 0.245, w * 0.07, h * 0.018);
+    }
+    /* 관중 */
+    var crowdY = G.barY - h * 0.10;
+    g.fillStyle = '#0a1c18'; g.fillRect(0, crowdY, w, G.barY - crowdY);
+    var ci, cj;
+    for (ci = 0; ci < 46; ci++) {
+      var cxp = (ci * 37) % Math.round(w), cyp = crowdY + ((ci * 53) % Math.max(6, Math.round(G.barY - crowdY - 4)));
+      g.fillStyle = ['rgba(200,241,105,.20)', 'rgba(159,216,255,.16)', 'rgba(255,217,138,.18)', 'rgba(233,244,221,.12)'][ci % 4];
+      g.fillRect(cxp, cyp, 3, 3);
+    }
+    /* 잔디 */
+    var gr = g.createLinearGradient(0, G.barY, 0, h);
+    gr.addColorStop(0, '#2f7f3f'); gr.addColorStop(0.45, '#27703a'); gr.addColorStop(1, '#155029');
+    g.fillStyle = gr; g.fillRect(0, G.barY, w, h - G.barY);
+    var si;
+    for (si = 0; si < 6; si++) {
+      if (si % 2) { continue; }
+      var y0 = G.barY + (h - G.barY) * (si / 6), y1 = G.barY + (h - G.barY) * ((si + 1) / 6);
+      g.fillStyle = 'rgba(255,255,255,.045)';
+      g.beginPath(); g.moveTo(0, y0); g.lineTo(w, y0); g.lineTo(w, y1); g.lineTo(0, y1); g.closePath(); g.fill();
+    }
+    /* 골라인 · 페널티 스폿 */
+    g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(0, G.gy + 1); g.lineTo(w, G.gy + 1); g.stroke();
+    var bp = pkBallPt(G);
+    g.strokeStyle = 'rgba(255,255,255,.30)'; g.lineWidth = 1.5;
+    g.beginPath(); g.arc(bp.x, bp.y + 6, Math.max(7, h * 0.028), 0, Math.PI * 2); g.stroke();
+    pkDrawGoal(g, G);
+    pkDrawKeeper(g, G);
+    pkDrawBall(g, G, bp);
+    if (PK.phase === 'aim') { pkDrawPreview(g, G, bp); }
+    pkDrawGauge(g, G);
+  }
+
+  function pkDrawGoal(g, G) {
+    var lw = G.lw, x0 = G.cx - G.gw / 2, x1 = G.cx + G.gw / 2, top = G.barY, bot = G.gy;
+    var inX0 = x0 + lw, inX1 = x1 - lw, inTop = top + lw, inBot = bot - lw * 0.4;
+    var bw = inX1 - inX0, bh = inBot - inTop;
+    /* 골문 안 — 뒤로 갈수록 어두운 패널 */
+    var ins = g.createLinearGradient(0, inTop, 0, inBot);
+    ins.addColorStop(0, 'rgba(8,26,20,.86)'); ins.addColorStop(0.55, 'rgba(5,20,15,.92)'); ins.addColorStop(1, 'rgba(3,14,11,.96)');
+    g.fillStyle = ins; g.fillRect(inX0, inTop, bw, bh);
+    /* 뒤판(원근) */
+    var bx0 = inX0 + bw * 0.115, bx1 = inX1 - bw * 0.115;
+    var by0 = inTop + bh * 0.17, by1 = inBot - bh * 0.02;
+    /* 옆 그물 */
+    g.fillStyle = 'rgba(200,230,215,.045)';
+    g.beginPath(); g.moveTo(inX0, inTop); g.lineTo(inX0, inBot); g.lineTo(bx0, by1); g.lineTo(bx0, by0); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(inX1, inTop); g.lineTo(inX1, inBot); g.lineTo(bx1, by1); g.lineTo(bx1, by0); g.closePath(); g.fill();
+    /* 윗 그물 */
+    g.beginPath(); g.moveTo(inX0, inTop); g.lineTo(inX1, inTop); g.lineTo(bx1, by0); g.lineTo(bx0, by0); g.closePath(); g.fill();
+    var rip = 0;
+    if (PK.shot && PK.shot.plan && PK.shot.plan.goal) {
+      rip = clamp((PK.shot.t - PK.shot.dur * 0.9) / 0.55, 0, 1);
+      rip *= Math.sin(PK.clock * 17) * 0.5 + 0.5;
+    }
+    /* 옆 그물 결 */
+    g.strokeStyle = 'rgba(226,248,236,.16)'; g.lineWidth = 1;
+    var qi;
+    for (qi = 1; qi < 5; qi++) {
+      var qv = qi / 5;
+      g.beginPath();
+      g.moveTo(inX0, inTop + bh * qv * 0.92);
+      g.lineTo(bx0, by0 + (by1 - by0) * qv);
+      g.stroke();
+      g.beginPath();
+      g.moveTo(inX1, inTop + bh * qv * 0.92);
+      g.lineTo(bx1, by0 + (by1 - by0) * qv);
+      g.stroke();
+    }
+    /* 뒤 그물 — 세로(처짐) · 가로 */
+    g.strokeStyle = 'rgba(226,248,236,' + (0.30 + rip * 0.30) + ')';
+    var nv = 14, u, amp;
+    for (qi = 0; qi <= nv; qi++) {
+      u = qi / nv;
+      amp = rip * 9 * Math.sin(u * Math.PI) * (Math.sin(PK.clock * 15 + u * 7) * 0.5 + 0.5);
+      g.beginPath();
+      g.moveTo(bx0 + (bx1 - bx0) * u, by0);
+      g.quadraticCurveTo(bx0 + (bx1 - bx0) * u, (by0 + by1) / 2 + amp, bx0 + (bx1 - bx0) * u, by1 + amp * 0.6);
+      g.stroke();
+    }
+    var nh = 7;
+    for (qi = 0; qi <= nh; qi++) {
+      var v = qi / nh;
+      g.beginPath(); g.moveTo(bx0, by0 + (by1 - by0) * v); g.lineTo(bx1, by0 + (by1 - by0) * v); g.stroke();
+    }
+    /* 기둥·크로스바 */
+    var post = function (x, y, w2, h2) {
+      var pg = g.createLinearGradient(x, y, x + w2, y + h2);
+      pg.addColorStop(0, '#ffffff'); pg.addColorStop(0.55, '#eef6f2'); pg.addColorStop(1, '#c2d5cc');
+      g.fillStyle = pg;
+      g.beginPath(); g.roundRect ? g.roundRect(x, y, w2, h2, w2 * 0.42) : g.rect(x, y, w2, h2); g.fill();
+    };
+    post(x0, top, lw, bot - top);
+    post(x1 - lw, top, lw, bot - top);
+    post(x0 - lw * 0.10, top - lw * 0.62, G.gw + lw * 0.20, lw * 1.1);
+    /* 그림자 */
+    g.fillStyle = 'rgba(0,0,0,.22)';
+    g.beginPath(); g.ellipse(G.cx, bot + 3, G.gw * 0.52, Math.max(3, G.h * 0.012), 0, 0, Math.PI * 2); g.fill();
+  }
+
+  function pkDrawKeeper(g, G) {
+    var sway = Math.sin(PK.clock * 1.5) * 0.035;
+    var kx = G.cx + sway * (G.innerW / 2);
+    var ky = G.gy - G.innerH * 0.055;
+    var dive = 0, lift = 0;
+    if (PK.shot) {
+      var pr = Math.min(1, PK.shot.t / 0.34);
+      dive = (PK.shot.plan.keepDir || 1) * (PK.shot.plan.keepStay ? 0.12 : 0.62) * pr;
+      lift = (PK.shot.plan.keepHigh ? 0.55 : 0.16) * pr;
+    }
+    var px = G.cx + dive * (G.innerW / 2);
+    var py = ky - lift * G.innerH;
+    var s = Math.max(0.7, G.innerH / 96);
+    var ak = cfg && cfg.awayKit;
+    var body = (ak && ak.shirt) ? ak.shirt : (typeof ak === 'string' ? ak : '#ff4b4b');
+    var trim = (ak && ak.trim) ? ak.trim : '#ffffff';
+    g.save();
+    g.translate(px, py);
+    g.rotate(dive * (PK.shot ? 0.5 : 0.05));
+    /* 그림자 */
+    g.fillStyle = 'rgba(0,0,0,.28)';
+    g.beginPath(); g.ellipse(0, 4, 20 * s, 6 * s, 0, 0, Math.PI * 2); g.fill();
+    /* 다리 */
+    g.strokeStyle = '#22303a'; g.lineWidth = 5 * s; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-5 * s, -14 * s); g.lineTo(-8 * s, -1 * s); g.stroke();
+    g.beginPath(); g.moveTo(5 * s, -14 * s); g.lineTo(8 * s, -1 * s); g.stroke();
+    /* 몸통 */
+    g.fillStyle = body;
+    g.beginPath(); g.roundRect ? g.roundRect(-13 * s, -42 * s, 26 * s, 30 * s, 8 * s) : g.rect(-13 * s, -42 * s, 26 * s, 30 * s); g.fill();
+    g.fillStyle = trim; g.globalAlpha = 0.85;
+    g.fillRect(-13 * s, -30 * s, 26 * s, 3 * s);
+    g.globalAlpha = 1;
+    /* 팔(장갑) — 다이빙 방향으로 뻗는다 */
+    var armL = dive !== 0 ? (dive > 0 ? 0.15 : 1.0) : 0.55 + sway * 6;
+    g.strokeStyle = body; g.lineWidth = 6 * s;
+    g.beginPath(); g.moveTo(-12 * s, -38 * s); g.lineTo(-(16 + 10 * (1 - Math.abs(dive))) * s - 6 * s * (dive < 0 ? 1 : 0), (-30 + 12 * lift / 0.55) * s); g.stroke();
+    g.beginPath(); g.moveTo(12 * s, -38 * s); g.lineTo((16 + 10 * (1 - Math.abs(dive))) * s + 6 * s * (dive > 0 ? 1 : 0), (-30 + 12 * lift / 0.55) * s); g.stroke();
+    g.fillStyle = '#f4fbe9';
+    g.beginPath(); g.arc(-(20 + 14 * Math.abs(dive)) * s, (-28 + 12 * lift / 0.55) * s, 5 * s, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc((20 + 14 * Math.abs(dive)) * s, (-28 + 12 * lift / 0.55) * s, 5 * s, 0, Math.PI * 2); g.fill();
+    /* 머리 */
+    g.fillStyle = '#e8b98d';
+    g.beginPath(); g.arc(0, -50 * s, 9 * s, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#22262b';
+    g.beginPath(); g.arc(0, -54 * s, 9 * s, Math.PI, Math.PI * 2); g.fill();
+    g.restore();
+  }
+
+  function pkDrawBall(g, G, bp) {
+    var r = clamp(G.h * 0.045, 8, 16);
+    var bx = bp.x, by = bp.y, sc = 1;
+    if (PK.shot) {
+      var t = clamp(PK.shot.t / PK.shot.dur, 0, 1.12);
+      var u = Math.min(1, t);
+      var fr = PK.shot.from, to = PK.shot.to;
+      var arc = Math.sin(Math.PI * u) * G.innerH * (0.10 + 0.22 * (PK.shot.plan.gy || 0.3));
+      bx = fr.x + (to.x - fr.x) * u;
+      by = fr.y + (to.y - fr.y) * u - arc;
+      sc = 1 - 0.55 * u;
+      r *= sc;
+    }
+    g.fillStyle = 'rgba(0,0,0,.26)';
+    g.beginPath(); g.ellipse(bx, by + r * 1.05, r * 0.95, r * 0.30, 0, 0, Math.PI * 2); g.fill();
+    var bg = g.createRadialGradient(bx - r * 0.35, by - r * 0.4, r * 0.15, bx, by, r);
+    bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.65, '#f1f6f2'); bg.addColorStop(1, '#c9d6cc');
+    g.fillStyle = bg;
+    g.beginPath(); g.arc(bx, by, r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#1d2a24';
+    g.beginPath(); g.arc(bx, by, r * 0.30, 0, Math.PI * 2); g.fill();
+    var pi;
+    for (pi = 0; pi < 5; pi++) {
+      var a = (Math.PI * 2 / 5) * pi - 0.5;
+      g.fillStyle = 'rgba(29,42,36,.85)';
+      g.beginPath(); g.arc(bx + Math.cos(a) * r * 0.66, by + Math.sin(a) * r * 0.66, r * 0.16, 0, Math.PI * 2); g.fill();
+    }
+  }
+
+  function pkDrawPreview(g, G, bp) {
+    var pt = pkPt(PK.aim.x, PK.aim.y, G);
+    var inside = Math.abs(PK.aim.x) <= 1 && PK.aim.y <= 1 && PK.aim.y >= 0;
+    var edge = inside && (Math.abs(PK.aim.x) > 0.86 || PK.aim.y > 0.86);
+    var col = !inside ? '#ff8c78' : (edge ? '#ffd98a' : '#c8f169');
+    var cx = (bp.x + pt.x) / 2, cy = Math.min(bp.y, pt.y) - G.innerH * (0.10 + 0.22 * PK.power);
+    g.save();
+    g.setLineDash([4, 5]);
+    g.strokeStyle = 'rgba(255,255,255,.42)'; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(bp.x, bp.y); g.quadraticCurveTo(cx, cy, pt.x, pt.y); g.stroke();
+    g.setLineDash([]);
+    /* 도착 링 */
+    g.strokeStyle = col; g.lineWidth = 2.4;
+    g.beginPath(); g.arc(pt.x, pt.y, Math.max(9, G.innerH * 0.055), 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.65)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(pt.x - 4, pt.y); g.lineTo(pt.x + 4, pt.y); g.stroke();
+    g.beginPath(); g.moveTo(pt.x, pt.y - 4); g.lineTo(pt.x, pt.y + 4); g.stroke();
+    /* 파워 점 */
+    var n = 6, i;
+    for (i = 1; i <= n; i++) {
+      var u = i / (n + 1);
+      var x = (1 - u) * (1 - u) * bp.x + 2 * (1 - u) * u * cx + u * u * pt.x;
+      var y = (1 - u) * (1 - u) * bp.y + 2 * (1 - u) * u * cy + u * u * pt.y;
+      g.fillStyle = 'rgba(' + (inside ? '200,241,105' : '255,140,120') + ',' + (0.20 + 0.5 * u) + ')';
+      g.beginPath(); g.arc(x, y, 2.2 + 1.2 * u, 0, Math.PI * 2); g.fill();
+    }
+    g.restore();
+  }
+
+  function pkDrawGauge(g, G) {
+    var w = G.w, h = G.h;
+    var gw2 = Math.max(8, w * 0.014), gh2 = h * 0.26;
+    var x = Math.max(14, w - gw2 - Math.max(22, w * 0.035)), y = h * 0.62;
+    g.save();
+    g.fillStyle = 'rgba(6,22,18,.62)';
+    g.beginPath(); g.roundRect ? g.roundRect(x - 2, y - 2, gw2 + 4, gh2 + 4, (gw2 + 4) / 2) : g.rect(x - 2, y - 2, gw2 + 4, gh2 + 4); g.fill();
+    var p = clamp(PK.aiming ? PK.power : PK.power, 0, 1);
+    var fh = gh2 * p;
+    var pg = g.createLinearGradient(x, y + gh2, x, y);
+    pg.addColorStop(0, '#c8f169'); pg.addColorStop(0.55, '#ffd166'); pg.addColorStop(1, '#ff6b57');
+    g.fillStyle = pg;
+    g.beginPath(); g.roundRect ? g.roundRect(x, y + gh2 - fh, gw2, fh, gw2 / 2) : g.rect(x, y + gh2 - fh, gw2, fh); g.fill();
+    g.fillStyle = 'rgba(233,244,221,.85)';
+    g.font = '700 ' + Math.max(7, Math.round(h * 0.026)) + 'px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.fillText('파워', x + gw2 / 2, y - 6);
+    g.restore();
+  }
+
+  /* ── 엔진 연결 ─────────────────────────────────────────── */
+  function pkInteractive(side) {
+    return side === 'home' && !autoCards && !PK.qaAuto;
+  }
+  function pkBeginMatch(sp) {
+    var side = sp.side;
+    var taker = (sp.taker && !sp.taker.off) ? sp.taker : bestTaker(side, 'pk');
+    var gk = goalkeeper(side === 'home' ? 'away' : 'home');
+    PK.sp = sp;
+    PK.side = side;
+    PK.taker = taker;
+    PK.gk = gk;
+    PK.aim = { x: (Math.random() < 0.5 ? -1 : 1) * 0.58, y: 0.32 };
+    PK.power = 0.74;
+    if (!pkOpen('match')) {
+      /* 무대를 못 만들면(문서 없음) 자동 처리로 넘긴다 */
+      sp.pkAuto = true; sp.t = 0.08;
+      PK.sp = null;
+      return false;
+    }
+    setSit('pk', teamShort(side) + ' 페널티킥 — 직접 차기', true);
+    say('⚽ 페널티킥 직접 차기 — 골문 쪽으로 드래그해 코스를 그으세요! (10초 안에)', 'tactic');
+    return true;
+  }
+
+  /* QA · 검수 훅 */
+  M.pkState = function () {
+    return {
+      on: PK.on, mode: PK.mode, phase: PK.phase, time: Math.round(PK.time * 10) / 10,
+      aim: { x: Math.round(PK.aim.x * 100) / 100, y: Math.round(PK.aim.y * 100) / 100 },
+      power: Math.round(PK.power * 100) / 100,
+      taker: PK.taker ? PK.taker.name : null, gk: PK.gk ? PK.gk.name : null,
+      plan: PK.plan ? { goal: PK.plan.goal, saved: PK.plan.saved, post: PK.plan.post,
+        inside: PK.plan.inside, xg: PK.plan.xg, gx: PK.plan.gx, gy: PK.plan.gy,
+        keepDir: PK.plan.keepDir, tx: (typeof PK.plan.tx === 'number' ? Math.round(PK.plan.tx * 100) / 100 : null) } : null,
+      so: PK.so ? { ours: PK.so.ours, theirs: PK.so.theirs, round: PK.so.round, turn: PK.so.turn,
+        oKicks: PK.so.oKicks.slice(), tKicks: PK.so.tKicks.slice(), done: !!PK.so.done } : null,
+      tally: { n: PK.tally.n, goal: PK.tally.goal, save: PK.tally.save, miss: PK.tally.miss },
+      last: PK.lastOut ? { goal: PK.lastOut.goal, saved: PK.lastOut.saved, xg: PK.lastOut.xg } : null,
+      auto: !!autoCards, dom: !!PK.host
+    };
+  };
+  /* 무대 좌표(검수 하네스가 화면 픽셀 → 골문 좌표를 계산할 때) */
+  M.pkGeom = function () {
+    var G = pkGeom();
+    return { w: G.w, h: G.h, cx: G.cx, gy: G.gy, innerW: G.innerW, innerH: G.innerH,
+      barY: G.barY, gw: G.gw, lw: G.lw, ball: pkBallPt(G) };
+  };
+  /* v92 — 계측: 직접/자동 · 골/선방/실패 · 엔진 스코어·슈팅·xG·득점자와의 일치 확인용 */
+  M.v92 = function () {
+    var gl = [], i;
+    for (i = Math.max(0, goals.length - 6); i < goals.length; i++) {
+      gl.push({ min: goals[i].min, side: goals[i].side, name: goals[i].name, assist: goals[i].assist || '' });
+    }
+    return {
+      on: PK.on, mode: PK.mode, phase: PK.phase,
+      tally: { auto: v92t.auto, direct: v92t.direct, goal: v92t.goal, save: v92t.save, miss: v92t.miss },
+      last: v92t.last,
+      score: [M.homeScore, M.awayScore],
+      shots: { home: goalStats.homeShots, away: goalStats.awayShots },
+      xg: [Math.round(safeXg(homeXg) * 1000) / 1000, Math.round(safeXg(awayXg) * 1000) / 1000],
+      goals: gl,
+      auto: !!autoCards, speed: M.speed,
+      so: PK.so ? { ours: PK.so.ours, theirs: PK.so.theirs, round: PK.so.round, turn: PK.so.turn,
+        oKicks: PK.so.oKicks.slice(), tKicks: PK.so.tKicks.slice(), done: !!PK.so.done } : null
+    };
+  };
+  M.pkAim = function (gx, gy, power) {
+    if (!PK.on || PK.phase !== 'aim') { return false; }
+    PK.aim = { x: gx, y: gy };
+    PK.power = typeof power === 'number' ? clamp(power, 0.1, 1) : 0.74;
+    return pkFire(PK.aim.x, PK.aim.y, PK.power);
+  };
+  M.pkAuto = function () { return pkAutoShot(); };
+  M.pkClose = function () { pkClose(true); };
+  M.pkQaAuto = function (on) { PK.qaAuto = !!on; return PK.qaAuto; };
+  M.pkSpread = function (k) { if (typeof k === 'number') { PK_SPREAD_K = k; } return PK_SPREAD_K; };
+  M.pkFast = function (k) { PK.fast = (typeof k === 'number' && k > 0) ? k : 1; return PK.fast; };
+  /* QA — 같은 조준·파워로 여러 번 뽑아 기대 득점률(밸런스)을 잰다 */
+  M.pkSample = function (gx, gy, power, n) {
+    var taker = { name: 'QA', player: { set: { pk: 6 } } };
+    var gk = { name: 'QAGK', player: { set: {}, stats: { def: 50 } }, pbv: { gkPk: 0.15 } };
+    var k = 0, goal = 0, save2 = 0, miss2 = 0, xsum = 0, i;
+    for (i = 0; i < (n || 200); i++) {
+      var pl = pkShotPlan(gx, gy, power, taker, gk);
+      xsum += pl.xg;
+      if (pl.goal) { goal++; } else if (pl.saved) { save2++; } else { miss2++; }
+    }
+    return { n: n || 200, goal: goal, save: save2, miss: miss2,
+      rate: Math.round(goal / (n || 200) * 1000) / 1000, xg: Math.round(xsum / (n || 200) * 1000) / 1000 };
+  };
+
+  /* 승부차기 — game.js 가 무승부 결산 전에 부른다. 우리 키커는 직접, 상대는 자동. */
+  M.pkShootout = function (opts) {
+    opts = opts || {};
+    if (!M.running && !(global.document && global.document.getElementById('m-pitch'))) {
+      /* 무대가 없으면 즉시 자동 결산값을 돌려준다 */
+      var pa = 0, pb = 0;
+      var rate = typeof opts.oppRate === 'number' ? opts.oppRate : 0.72;
+      var sk = 0, i;
+      var ks = opts.kickers || [];
+      for (i = 0; i < ks.length; i++) { sk += clamp(0.62 + (ks[i].pk || 5) * 0.022, 0.55, 0.86); }
+      var mine = ks.length ? sk / ks.length : 0.72;
+      for (i = 0; i < 5; i++) { if (chance(mine)) { pa++; } if (chance(rate)) { pb++; } }
+      while (pa === pb) { if (chance(mine)) { pa++; } if (chance(rate)) { pb++; } }
+      if (opts.onDone) { opts.onDone({ ours: pa, theirs: pb, won: pa > pb, auto: true }); }
+      return false;
+    }
+    PK.so = {
+      kickers: (opts.kickers && opts.kickers.length) ? opts.kickers : [{ name: '키커', pk: 6 }],
+      ourShort: opts.ourShort || (cfg ? cfg.homeShort : '우리'),
+      oppShort: opts.oppShort || (cfg ? cfg.awayShort : '상대'),
+      oppRate: typeof opts.oppRate === 'number' ? opts.oppRate : 0.72,
+      round: 0, ours: 0, theirs: 0, oKicks: [], tKicks: [],
+      turn: 'ours', done: false, sudden: false, onDone: opts.onDone || null
+    };
+    PK.side = 'home';
+    if (!pkOpen('so')) {
+      PK.so = null;
+      return false;
+    }
+    pkSoTurn();
+    return true;
+  };
 
   DS.Match = M;
   /* v90 — 방어 코드 QA 훅(검수 하네스 전용) */

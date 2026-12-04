@@ -2439,7 +2439,7 @@
     var mine = st.length ? sum / st.length : 0.70;
     return pkPair(mine, 0.72);
   }
-  function cupApply(gf, ga) {
+  function cupApply(gf, ga, pkSo) {
     var c = S.cup;
     if (!c || !c.init || c.r >= CUP_ROUNDS.length) { return null; }
     var idx = c.r, tie = cupUserTie(idx);
@@ -2447,7 +2447,8 @@
     var opp = tie.h === 'me' ? tie.a : tie.h, home = tie.h === 'me';
     var drew = gf === ga, myPk = null, oppPk = null, won = gf > ga;
     if (drew) {
-      var p = pkShootout();
+      /* v92 — 직접 찬 승부차기 결과가 있으면 그대로 쓴다(스코어·진출 판정이 화면과 일치) */
+      var p = pkSo ? [pkSo.ours, pkSo.theirs] : pkShootout();
       myPk = p[0]; oppPk = p[1];
       won = myPk > oppPk;
       tie.pk = home ? [myPk, oppPk] : [oppPk, myPk];
@@ -7902,8 +7903,49 @@
     if (!opt.adminSkip) { tutMaybeStart(kind); }
   }
 
+  /* v92 — 승부차기 안내: 녹아웃(FA컵·대륙·클럽 월드컵) 무승부면 우리 키커가 직접 찬다.
+     자동(관전) 모드이거나 무대가 없으면 종전처럼 확률 시뮬레이션으로 결산한다. */
+  function pkSoKind(kind) { return kind === 'cup' || kind === 'cont' || kind === 'cwc'; }
+  function pkSoKickers() {
+    var st = starters().slice(), i;
+    st.sort(function (a, b) {
+      return ((b.set && b.set.pk) || 5) - ((a.set && a.set.pk) || 5);
+    });
+    var out = [];
+    for (i = 0; i < st.length && out.length < 5; i++) {
+      if (st[i].pos === 'GK') { continue; }
+      out.push({ id: st[i].id, name: st[i].name, pos: st[i].pos, pk: (st[i].set && st[i].set.pk) || 5 });
+    }
+    for (i = 0; i < st.length && out.length < 5; i++) {
+      out.push({ id: st[i].id, name: st[i].name, pos: st[i].pos, pk: (st[i].set && st[i].set.pk) || 5 });
+    }
+    return out;
+  }
+  function pkSoOpen(res, oppTeam, oppId, kind, venueHome, meta) {
+    if (res.__pkSoDone || res.pkSo) { return false; }
+    if (!pkSoKind(kind)) { return false; }
+    if (res.homeScore !== res.awayScore) { return false; }
+    var mk = DS.Match;
+    if (!mk || !mk.pkShootout) { return false; }
+    if (mk.isAuto && mk.isAuto()) { return false; }          /* 자동 관전 — 종전 시뮬레이션 */
+    if (res.__pkSoRun) { return true; }
+    res.__pkSoRun = true;
+    mk.pkShootout({
+      ourShort: S.club.name.split(' ')[0],
+      oppShort: oppTeam.short,
+      kickers: pkSoKickers(),
+      oppRate: 0.72,
+      onDone: function (out) {
+        res.pkSo = out;
+        res.__pkSoRun = false;
+        finishMatch(res, oppTeam, oppId, kind, venueHome, meta);
+      }
+    });
+    return true;
+  }
   function finishMatch(res, oppTeam, oppId, kind, venueHome, meta) {
     meta = meta || {};
+    if (pkSoOpen(res, oppTeam, oppId, kind, venueHome, meta)) { return; }
     var gf = res.homeScore, ga = res.awayScore;
     var win = gf > ga, draw = gf === ga;
     var base = win ? (420 + gf * 60 + (gf - ga) * 40) : (draw ? 210 : 110 + gf * 30);
@@ -8024,15 +8066,15 @@
       if (sm4Out) { smOut.s4 = sm4Out; }
     } else if (kind === 'cup') {
       /* v41 — FA컵: 무승부는 승부차기, 라운드 통과 상금·다음 라운드 대진 */
-      cupOut = cupApply(gf, ga);
+      cupOut = cupApply(gf, ga, res.pkSo);
       if (cupOut && cupOut.champion) { S.morale = clamp(S.morale + 8, 0, 100); }
     } else if (kind === 'cont') {
       /* v42 — 대륙 챔피언스: 16강 단판, 무승부는 승부차기 */
-      contOut = contApply(gf, ga);
+      contOut = contApply(gf, ga, res.pkSo);
       if (contOut && contOut.champion) { S.morale = clamp(S.morale + 8, 0, 100); }
     } else if (kind === 'cwc') {
       /* v60 — 세계 클럽 월드컵: 8강 단판, 무승부는 승부차기 */
-      cwcOut = lgCwcApply(gf, ga);
+      cwcOut = lgCwcApply(gf, ga, res.pkSo);
       if (cwcOut && cwcOut.champion) { S.morale = clamp(S.morale + 10, 0, 100); }
     } else if (kind === 'tower') {
       /* v42 — 챌린지 타워: 리그 라운드를 소모하지 않는다 */
@@ -8124,6 +8166,7 @@
       cup: cupOut || null,
       cont: contOut || null,
       cwc: cwcOut || null,
+      pkSo: res.pkSo || null,
       tower: (v42Out && v42Out.tower) || null,
       v42: v42Out || null,
       v44: v44Out || null,
@@ -10778,7 +10821,7 @@
       opp: opp, oppName: contName(opp), oppShort: contShort(opp), home: tie.h === 'me'
     };
   }
-  function contApply(gf, ga) {
+  function contApply(gf, ga, pkSo) {
     var c = S.v42.cont;
     if (!c || !c.init || !c.q || c.out || c.r >= DS.CONT_ROUNDS.length) { return null; }
     var idx = c.r, tie = contUserTie(idx);
@@ -10786,7 +10829,8 @@
     var opp = tie.h === 'me' ? tie.a : tie.h, home = tie.h === 'me';
     var drew = gf === ga, myPk = null, oppPk = null, won = gf > ga;
     if (drew) {
-      var p = pkShootout();
+      /* v92 — 직접 찬 승부차기 결과가 있으면 그대로 쓴다(스코어·진출 판정이 화면과 일치) */
+      var p = pkSo ? [pkSo.ours, pkSo.theirs] : pkShootout();
       myPk = p[0]; oppPk = p[1];
       won = myPk > oppPk;
       tie.pk = home ? [myPk, oppPk] : [oppPk, myPk];
@@ -13307,7 +13351,7 @@
       c.r++;
     }
   }
-  function lgCwcApply(gf, ga) {
+  function lgCwcApply(gf, ga, pkSo) {
     var L = ensureLong(), c = L.cwc;
     if (!c || !c.init || !c.q || c.out || c.r >= DS.CWC_ROUNDS.length) { return null; }
     var idx = c.r, tie = lgCwcUserTie(idx);
@@ -13315,7 +13359,8 @@
     var opp = tie.h === 'me' ? tie.a : tie.h, home = tie.h === 'me';
     var drew = gf === ga, myPk = null, oppPk = null, won = gf > ga;
     if (drew) {
-      var p = pkShootout();
+      /* v92 — 직접 찬 승부차기 결과가 있으면 그대로 쓴다(스코어·진출 판정이 화면과 일치) */
+      var p = pkSo ? [pkSo.ours, pkSo.theirs] : pkShootout();
       myPk = p[0]; oppPk = p[1];
       won = myPk > oppPk;
       tie.pk = home ? [myPk, oppPk] : [oppPk, myPk];

@@ -4850,3 +4850,91 @@ body.sec-open .sec-banner { visibility: hidden; }
   .op-cap p { font-size: 12.5px; max-width: 340px; }
   .op-head b { font-size: 14px; }
 }
+/* ═════════════ v92 — 승부처 페널티킥(PK) 직접 차기 무대 ═════════════
+   피치 위를 덮는 PK 무대. 골대·키퍼·공은 캔버스가 그리고, 머리글(키커/카운트다운/
+   [자동 슛])·승부차기 스코어·결과 문구만 DOM 으로 얹는다. 손가락·마우스 드래그를
+   그대로 받도록 캔버스는 touch-action:none. */
+.m-pk { position: fixed; left: 0; top: 0; width: 1px; height: 1px; z-index: 58; display: none; }
+.m-pk.on { display: block; animation: pkIn .2s ease; }
+@keyframes pkIn { from { opacity: 0; transform: scale(1.02); } to { opacity: 1; transform: none; } }
+.m-pk .pk-cv { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.m-pk .pk-hud {
+  position: absolute; left: 7px; right: 7px; top: 5px;
+  display: flex; align-items: center; gap: 6px; pointer-events: none;
+}
+.m-pk .pk-who {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  padding: 3px 9px; border-radius: 10px;
+  background: rgba(6, 26, 22, .80); border: 1px solid rgba(255, 217, 138, .55);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .35);
+}
+.m-pk .pk-who b { font-size: 9.5px; font-weight: 900; letter-spacing: .2px; color: #ffedb8; white-space: nowrap; }
+.m-pk .pk-who span { font-size: 9px; font-weight: 700; color: rgba(233, 244, 221, .82); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-pk .pk-time {
+  margin-left: auto; display: flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: 10px; background: rgba(6, 26, 22, .80);
+  border: 1px solid rgba(200, 241, 105, .45); transition: opacity .2s;
+}
+.m-pk .pk-time.off { opacity: .4; }
+.m-pk .pk-time i {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--lime);
+  box-shadow: 0 0 8px var(--lime); animation: sitPulse 1s ease-in-out infinite;
+}
+.m-pk .pk-time b {
+  font-size: 12px; font-weight: 900; color: #f4fbe9; letter-spacing: -.2px;
+  font-variant-numeric: tabular-nums;
+}
+.m-pk .pk-auto {
+  pointer-events: auto; height: 24px; padding: 0 10px; border-radius: 9px;
+  border: 1px solid rgba(200, 241, 105, .55); background: rgba(20, 58, 49, .92);
+  color: #eaffd0; font-size: 10px; font-weight: 900; letter-spacing: -.2px;
+}
+.m-pk .pk-auto:active { transform: translateY(1px); }
+.m-pk .pk-help {
+  position: absolute; left: 8px; right: 8px; bottom: 5px; text-align: center;
+  font-size: 9.5px; font-weight: 700; color: rgba(233, 244, 221, .74);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, .7); pointer-events: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.m-pk .pk-help b { color: #ffe98a; }
+.m-pk .pk-res {
+  position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%) scale(.7);
+  font-size: 30px; font-weight: 900; letter-spacing: -1.5px; font-style: italic;
+  opacity: 0; pointer-events: none; transition: opacity .16s, transform .16s;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, .65);
+  white-space: nowrap;
+}
+.m-pk .pk-res.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.m-pk .pk-res.goal { color: #ffe98a; text-shadow: 0 0 20px rgba(255, 217, 138, .9), 0 4px 16px rgba(0, 0, 0, .6); }
+.m-pk .pk-res.save { color: #9fe8ff; text-shadow: 0 0 18px rgba(159, 232, 255, .85), 0 4px 16px rgba(0, 0, 0, .6); }
+.m-pk .pk-res.miss { color: #ff9d8a; text-shadow: 0 0 18px rgba(255, 157, 138, .8), 0 4px 16px rgba(0, 0, 0, .6); }
+/* 승부차기 스코어보드 */
+.m-pk .pk-so {
+  position: absolute; left: 7px; top: 32px; display: none;
+  padding: 4px 9px 5px; border-radius: 11px; min-width: 148px;
+  background: rgba(6, 26, 22, .82); border: 1px solid rgba(159, 216, 255, .38);
+  pointer-events: none;
+}
+.m-pk .pk-so.on { display: block; }
+.m-pk .pk-so-top { display: flex; align-items: center; gap: 8px; }
+.m-pk .pk-so-top > b { font-size: 8.5px; font-weight: 900; letter-spacing: .6px; color: #9fd8ff; }
+.m-pk .pk-so-top span { margin-left: auto; font-size: 10px; font-weight: 800; color: rgba(233, 244, 221, .9); }
+.m-pk .pk-so-top span b { font-size: 13px; font-weight: 900; }
+.m-pk .pk-so-top span b.o { color: var(--lime); }
+.m-pk .pk-so-top span b.t { color: #ff9d8a; }
+.m-pk .pk-so-rows { margin-top: 2px; display: flex; flex-direction: column; gap: 1px; }
+.m-pk .pk-so-rows > div { display: flex; align-items: center; gap: 4px; }
+.m-pk .pk-so-rows i.who { font-style: normal; font-size: 7.5px; font-weight: 800; width: 44px; color: rgba(233, 244, 221, .72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-pk .pk-so-rows i.who.away { color: rgba(255, 176, 160, .8); }
+.m-pk .pk-so-rows u { text-decoration: none; font-size: 10px; font-weight: 900; width: 13px; text-align: center; color: rgba(233, 244, 221, .52); }
+.m-pk .pk-so-rows u.hit { color: var(--lime); }
+.m-pk .pk-so-rows u.miss { color: #ff8c78; }
+.m-pk .pk-so-sud { margin-top: 2px; font-size: 7.5px; font-weight: 900; color: #ffd98a; letter-spacing: .5px; }
+@media (max-width: 800px), (max-height: 375px) {
+  .m-pk .pk-who b { font-size: 9px; }
+  .m-pk .pk-who span { font-size: 8px; }
+  .m-pk .pk-auto { height: 21px; font-size: 9px; padding: 0 8px; }
+  .m-pk .pk-help { font-size: 8.5px; }
+  .m-pk .pk-res { font-size: 24px; }
+  .m-pk .pk-so { transform: scale(.92); transform-origin: left top; }
+}
