@@ -27,7 +27,7 @@
 
 **검증** — `scripts/v92_check.py` **35/35 PASS** (타이틀→오프닝 · 1~4장 · 앞뒤 이동 · [시작하기] → 로비 · `localStorage` 기억 · [? 가이드] 다시 보기 · 건너뛰기 토스트 · 세로 390×844 회전 안내 · `__DS_ERRS` 0 · 844×390 rect 실측 카피 넘침 0) · 캡처 `preview/v92/`
 
-**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=92&b=95`
+**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=92&b=95` (배포 커밋 `cf046f4` · Pages built · 라이브 md5 8/8 일치 · 라이브 실기: 타이틀 → 오프닝 1/4~4/4 → [시작하기] → 로비 · 오류 0 · `preview/v92/v92-live-opening-1.png`)
 
 # ⚽ 꼬마일레븐 FC v91 — 창단식 위자드(구단명·유니폼·엠블럼) · 골 도파민 연출(아케이드 GOAL!!·폭죽·2단 쉐이크) (`?v=91&b=94`)
 

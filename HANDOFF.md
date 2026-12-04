@@ -122,6 +122,8 @@
 API/[? 가이드] 다시 보기 · 건너뛰기 토스트 · 세로 390×844 회전 안내 · `window.__DS_ERRS` 0 · 페이지 오류 0 · 844×390 rect 실측: 카피 넘침 0 · 버튼 높이 38px · 바 겹침 0).
 v91 회귀 — `scripts/v91_check.py` 재실행 결과는 아래 참고. 캡처 `preview/v92/opening-1~4.png` · `opening-replay.png` · `opening-portrait-390x844.png` · `lobby-after.png` · `opening-{small-740x360,mid-1024x430,desk-1280x720}.png`.
 
+**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=92&b=95` (배포 커밋 `cf046f4` · Pages build **built** · 라이브 md5 8/8 일치: `index.html` `css/style.css` `js/game.js` `sw.js` `assets/opening/op-1~4.webp` · 라이브 실기 확인: 타이틀 → 오프닝 1/4 → 4/4 [시작하기] → 로비 · `localStorage` 1 · 페이지/콘솔 오류 0 · 캡처 `preview/v92/v92-live-opening-1.png`)
+
 **바뀐 파일** — `index.html`(오프닝 마크업 + `?v=92&b=95`), `css/style.css`(오프닝 4컷 스타일, 파일 끝), `js/game.js`(오프닝 모듈 · `titleHide` 훅 · `onAction('opening')` · 가이드 시트 버튼),
 `sw.js`(캐시 `dot-soccer-v92-20261205` · 오프닝 4장 프리캐시), `assets/opening/op-1~4.webp`(신규), `scripts/v92_check.py`(신규), `preview/v92/`(캡처), `README.md` · `HANDOFF.md`.
 
