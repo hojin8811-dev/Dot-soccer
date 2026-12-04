@@ -2498,6 +2498,28 @@ body.rot { overflow: hidden; }
   .m-side .tl-strip { height: 30px; }
   .m-side .m-acts .btn { height: 30px; }
 }
+/* ③ v83 — 390 높이(844×390 · 780×360)에서 사이드바가 20px 넘쳐 `선수 교체` 버튼
+      아래쪽이 잘리던 문제. 사이드바 총 높이를 334px(390 - 상단바 32 - 티커 24) 안으로
+      맞추기 위해 모멘텀·미션·스탯 줄의 여백만 조금씩 덜어낸다 — 전술 카드 높이(40px)와
+      `지시`·`선수 교체` 버튼 높이(30px)는 그대로 두어 누르는 감각은 바뀌지 않는다. */
+@media (orientation: landscape) and (max-height: 400px) {
+  .m-side { gap: 2px; padding: 3px 5px; }
+  .m-side .mom { padding: 3px 6px; }
+  .m-side .mom-top { margin-bottom: 2px; }
+  .m-side .mom-bar { height: 4px; }
+  .m-side .hand.v7 { gap: 2px; }
+  .m-side .m-mission { margin-bottom: 2px; padding: 2px 6px; }
+  .m-side .m-mission .mm-bar { margin-top: 2px; }
+  .m-side .m-mission .mm-hint { margin-top: 1px; font-size: 8px; }
+  .m-side .m-live { gap: 1px; padding: 2px 5px 3px; }
+  .m-side .m-live .lv-row { height: 11px; }
+  .m-side .m-live .lv-rate { height: 11px; }
+}
+/* ④ 360 높이(780×360)는 한 줄이 더 모자란다 — 간격만 1px 더 조이고 스탯 줄을 10px로 */
+@media (orientation: landscape) and (max-height: 380px) {
+  .m-side { gap: 1px; padding: 2px 5px; }
+  .m-side .m-live .lv-row { height: 10px; }
+}
 
 /* ═════════════════ v28 — 수석코치 하프타임 교체 추천서 ═════════════════
    하프타임(45')에 전반 평점·체력·경고를 근거로 [선발 → 벤치 후보]를 1:1로 붙여 보여주고,

@@ -1,13 +1,13 @@
-/*! 꼬마일레븐 FC v82 — 진짜 축구 AI(템포 3단계·포지션 앵커링·순환 패스·원투/오버래핑·세컨볼/블록·세트피스 대형) · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v82-20261204';
+/*! 꼬마일레븐 FC v83 — 포켓리그 스토리 스타일 공 연출(낮은 포물선·흰 잔상·톡톡 드리블·작은 공 무늬) + 결과서 진단·낮은 가로 레이아웃 · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v83-20261204';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=82&b=85', './js/data.js?v=82&b=85', './js/pvp.js?v=82&b=85', './js/match.js?v=82&b=85', './js/bgm.js?v=82&b=85', './js/game.js?v=82&b=85',
+        './css/style.css?v=83&b=86', './js/data.js?v=83&b=86', './js/pvp.js?v=83&b=86', './js/match.js?v=83&b=86', './js/bgm.js?v=83&b=86', './js/game.js?v=83&b=86',
         './assets/hero-banner.jpg',
-        './assets/lobby/title-splash.webp?v=82&b=85',
+        './assets/lobby/title-splash.webp?v=83&b=86',
         './assets/lobby/stadium-night.webp', './assets/lobby/locker-tactics.webp',
         './assets/lobby/youth-night.webp', './assets/lobby/trophy-room.webp',
         './assets/lobby/transfer-stage.webp',

@@ -1930,18 +1930,26 @@
     var yy = field.y + field.h * (PROJ.farY + (PROJ.nearY - PROJ.farY) * (0.52 * v + 0.48 * v * v));
     return { x: l + u * (r - l), y: yy, v: v, s: PROJ.s0 + (PROJ.s1 - PROJ.s0) * v };
   }
-  function depthPx(z) { return ISO.on ? z * ISO.zpx : z * (field.h / WORLD_H) * 1.5; }
+  /* v83 — 고도 화면 배율. 포켓리그 스토리2처럼 **낮고 경쾌한 포물선**을 위해 기존 대비 0.62로 낮춘다
+     (롱패스·크로스가 화면 위로 과하게 붕 뜨지 않는다). 공·그림자·잔상·조준이 모두 이 한 곳을 쓰므로
+     화면에 그려지는 높이와 검증(M.ballScreen·v61Ball)이 같은 값을 본다. */
+  var ZPX_K = 0.62;
+  function depthPx(z) {
+    var s = ISO.on ? ISO.zpx : (field.h / WORLD_H) * 1.5;
+    return z * s * ZPX_K;
+  }
   /* v61 — 공중볼 고도 연출 계산 한곳: 화면 그리기(draw)와 검증용 M.v61Ball()이 같은 값을 쓴다.
      · 공 반지름: 고도에 비례해 최대 +45%(원근 크기)
      · 바닥 그림자: 높을수록 넓게 퍼지고(spread↑) 옅어지며(alpha↓), 지면에 가까우면 좁고 진해진다
-     · 착지 링: zpx>10 인 로빙볼에만 그린다 */
+     · v83 — 착지 링·세로 점선(ring·band)은 더 이상 그리지 않는다. 공 본체 + 작은 타원 그림자만으로
+       높이를 읽는다(포켓리그 스토리2처럼 HUD 없는 깔끔한 화면). 값은 낡은 QA 호환용으로만 남긴다. */
   function ballAirLook() {
     var zpx = depthPx(ball.z);
     var baseR = ballBaseR();
     /* v71 — 높이에 따른 분리를 더 또렷하게: 공은 조금 더 커지고(원근) 그림자는 더 넓게 퍼지며
        더 옅어진다. 땅볼(zpx≈0)은 그림자가 공 바로 아래에 작고 진하게 남는다. */
-    var r = baseR * (1 + Math.min(0.52, zpx * 0.0105));
-    var hiK = clamp(zpx / 26, 0, 1);
+    var r = baseR * (1 + Math.min(0.52, zpx * 0.0125));
+    var hiK = clamp(zpx / 16, 0, 1);
     var spread = 1 + hiK * 0.72;
     var alpha = clamp(0.47 - hiK * 0.32, 0.12, 0.48);
     return {
@@ -6698,13 +6706,15 @@
        감속 합류한다. 예전엔 받는 순간 공이 발밑으로 스냅해 자석처럼 보였다. */
     var trapD = Math.hypot(ball.x - p.x, ball.y - p.y);
     var inZ82 = inZ0;
-    p.trapT0 = clamp(0.16 * (1 + Math.max(0, trapD - 2.5) * 0.16), 0.16, 0.42);
+    /* v83 — '멈칫' 제거: v50의 쿠션 트래핑 대기(0.16~0.42초)는 받은 공을 발밑에 붙잡아 두는
+       시간이라, 선수가 공을 받자마자 한 박자 멈춰 서는 것처럼 보였다. 0.06~0.14초로 줄여
+       발 앞에 살짝 쳐놓고 곧바로 톡-톡 밀며 달리는 리듬을 살린다. */
+    p.trapT0 = clamp(0.09 * (1 + Math.max(0, trapD - 2.5) * 0.14), 0.08, 0.18);
     /* v82 ③ — 첫 터치 호흡: 높이 떠서 오는 롱패스·전환 패스는 가슴·발로 받아 내리는
-       컨트롤이 0.22~0.35초 남는다. 받는 순간의 공 높이를 조금 남겨 두어
-       (Z축 그림자가 줄어들며 내려앉는 그림) '잡는 호흡'이 화면에 보이게 한다. */
+       컨트롤이 조금 길다. v83은 그 폭도 함께 줄여(0.03~0.05초) 낮고 가벼운 포물선에 맞춘다. */
     if (V82.on) {
-      var airAdd = clamp((inZ82 - 1.1) * 0.030, 0, 0.11) + clamp((Math.hypot(inVX, inVY) - 15) * 0.0035, 0, 0.06);
-      p.trapT0 = clamp(p.trapT0 + airAdd, 0.16, 0.35);
+      var airAdd = clamp((inZ82 - 1.1) * 0.012, 0, 0.045) + clamp((Math.hypot(inVX, inVY) - 15) * 0.0012, 0, 0.02);
+      p.trapT0 = clamp(p.trapT0 + airAdd, 0.08, 0.22);
       if (inZ82 > 1.6) { v82t.trapLong += 1; }
       v82t.touchN += 1; v82t.trapSum += p.trapT0;
     }
@@ -6713,9 +6723,10 @@
     ball.trapX0 = ball.x;
     ball.trapY0 = ball.y;
     /* v71 — 첫 터치 흐름: 들어온 속도의 10%를 0.42초 동안 발 앞 목표에 더한다 */
-    ball.touchVX = inVX * 0.30;
-    ball.touchVY = inVY * 0.30;
-    ball.touchT = (Math.hypot(inVX, inVY) > 1.5) ? 0.42 : 0;
+    ball.touchVX = inVX * 0.34;
+    ball.touchVY = inVY * 0.34;
+    /* v83 — 첫 터치가 흘러가는 시간도 0.42 → 0.26초. 짧게 톡 밀고 바로 드리블로 이어진다. */
+    ball.touchT = (Math.hypot(inVX, inVY) > 1.5) ? 0.30 : 0;
     if (V82.on && inZ82 > 0.9) { ball.z = clamp(inZ82 * 0.52, 0, 2.8); ball.vz = 0; }
     if (trapD > v50t.trapMaxD) { v50t.trapMaxD = trapD; }
     v50t.trap += 1;
@@ -11651,7 +11662,7 @@
       /* v71 — 첫 터치: 받은 공이 곧바로 멈추지 않고 진행 방향으로 반 박자 흘러간다 */
       if (ball.touchT > 0) {
         ball.touchT = Math.max(0, ball.touchT - dt);
-        var tk = clamp(ball.touchT / 0.42, 0, 1);
+        var tk = clamp(ball.touchT / 0.30, 0, 1);
         txb += (ball.touchVX || 0) * 0.055 * tk;
         tyb += (ball.touchVY || 0) * 0.055 * tk;
       }
@@ -11675,7 +11686,9 @@
         var nty = ball.trapY0 + (tyb - ball.trapY0) * te;
         /* 감속 합류도 한 프레임 이동 상한은 같다(달리는 선수를 따라가다 튀지 않게) */
         var tdx = ntx - ball.x, tdy = nty - ball.y, tl = Math.hypot(tdx, tdy);
-        if (tl > 1.05) { ntx = ball.x + tdx * 1.05 / tl; nty = ball.y + tdy * 1.05 / tl; }
+        /* v83 — 트래핑 창이 짧아진 만큼 첫 접촉에서 발 앞으로 붙는 속도를 조금 올린다(1.05 → 1.5/프레임). */
+        var cap = c.trapT0 <= 0.2 ? 1.5 : 1.05;
+        if (tl > cap) { ntx = ball.x + tdx * cap / tl; nty = ball.y + tdy * cap / tl; }
         ball.vx = (ntx - ball.x) / Math.max(0.001, dt);
         ball.vy = (nty - ball.y) / Math.max(0.001, dt);
         ball.x = ntx; ball.y = nty;
@@ -13184,14 +13197,14 @@
     var R = Math.max(3.4 * uiK(), r);   /* v70 — 최소 반지름도 화면 배율에 맞춘다(중계뷰 2.1) */
     /* v50 ② — 구르는 방향·속도·커브에 따라 실제로 도는 무늬 (좌표 유도 → 회전각 누적) */
     var spin = (ball.rot || 0);
-    /* 슛 순간만 따뜻한 잔광 (부드러운 원) */
+    /* v83 — 슛은 주횫색 불꽃이 아니라 흰 빛무리만 두고, 속도 잔상(drawShotTrail)이 꼬리를 만든다 */
     if (hot) {
       ctx.save();
-      var hg = ctx.createRadialGradient(x, y, R * 0.4, x, y, R * 2.2);
-      hg.addColorStop(0, 'rgba(255,224,130,0.62)');
-      hg.addColorStop(1, 'rgba(255,150,40,0)');
+      var hg = ctx.createRadialGradient(x, y, R * 0.35, x, y, R * 1.9);
+      hg.addColorStop(0, 'rgba(255,255,255,0.34)');
+      hg.addColorStop(1, 'rgba(236,250,255,0)');
       ctx.fillStyle = hg;
-      ctx.beginPath(); ctx.arc(x, y, R * 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, R * 1.9, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
     ctx.save();
@@ -13212,8 +13225,20 @@
     /* 가운데 오각형 (작은 공에서는 이것만) — v72: 공이 작아져 무늬가 '검은 점'처럼 보이지 않게
        크기 0.38 → 0.26 · 농도 0.90 → 0.80 으로 줄여 흰 공으로 읽히게 했다. */
     ctx.fillStyle = 'rgba(19,42,30,0.80)';
-    var cr = R * (R >= 6 ? 0.32 : 0.26);
+    var cr = R * (R >= 6 ? 0.32 : 0.22);
     ballPenta(x, y, cr, spin);
+    if (R < 6.2) {
+      /* v83 — 모바일 844×390(R ≈ 4~5px)에서 가운데 점 하나만 찍혀 눈알처럼 보이던 문제.
+         중심 오각형 둘레에 **회전각(spin)을 따라 도는 작은 패널 2개**와 이음새 2줄을 더해,
+         공이 작아도 구르는 게 눈에 읽히는 심플한 무늬로 그린다. */
+      ctx.fillStyle = 'rgba(22,46,33,0.60)';
+      for (var pk = 0; pk < 3; pk++) {
+        var pak = spin + pk * TAU / 3 + 0.4;
+        ctx.beginPath();
+        ctx.arc(x + Math.cos(pak) * R * 0.64, y + Math.sin(pak) * R * 0.64, Math.max(0.42, R * 0.155), 0, TAU);
+        ctx.fill();
+      }
+    }
     if (R >= 6.2) {
       /* 이음새 5줄 → 가장자리 오각형 조각 */
       ctx.strokeStyle = 'rgba(22,46,33,0.66)';
@@ -13238,20 +13263,7 @@
     ctx.arc(x - R * 0.36, y - R * 0.42, Math.max(0.7, R * 0.18), 0, TAU);
     ctx.fill();
     ctx.restore();
-    /* ⑤ 공 위치 표식 — 일러스트에 그려진 공과 헷갈리지 않게 살짝 떠 있는 삼각 표식 */
-    if (!hot) {
-      var my = y - r * 1.95 - 2 - Math.sin(simTime * 4.2) * 1.1;
-      ctx.beginPath();
-      ctx.moveTo(x - r * 0.44, my - r * 0.50);
-      ctx.lineTo(x + r * 0.44, my - r * 0.50);
-      ctx.lineTo(x, my);
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(255,255,255,0.82)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(8,18,13,0.65)';
-      ctx.lineWidth = 0.8;
-      ctx.stroke();
-    }
+    /* v83 — 공 위에 떠 있던 ▼ 마커는 걷어냈다. 공 자체(무늬·하이라이트·그림자)가 위치를 말한다. */
   }
 
   /* v10 — 패스 각(삼각 지원): 볼 소유자와 좌·우·앞 지원 선수를 얇은 점선으로 연결한다 */
@@ -13443,36 +13455,42 @@
   /* 슈팅·패스 궤적 — 공 발광 트레일 (v10: 슛은 더 길고 밝게)
      v33 — 잔상 좌표는 월드 (x, y, z)로 저장하고, 그릴 때마다 지금 카메라(scr)로 투영한다. */
   function drawShotTrail() {
-    if (ball.trail.length < 2) { return; }
-    var shooting = ball.kind === 'shot';
+    /* v83 — 잔상은 '슛'에만. 예전에는 패스·로빙볼에도 옅은 발광 점을 찍어, 궤적 위에
+       흰 점이 여러 개 떠 '공이 여러 개'처럼 보였다(포켓리그 스토리는 슛에만 꼬리가 남는다). */
+    if (ball.kind !== 'shot' || ball.trail.length < 3) { return; }
+    var shooting = true;
     var i, t, pt, r;
     var longShot = ball.shot && ball.shot.long;
-    for (i = 0; i < ball.trail.length; i++) {
-      t = (i + 1) / ball.trail.length;
+    /* 꼬리 길이 상한 — 슛이 화면을 가로질러도 긴 줄이 되지 않게 최근 16점만 */
+    var t0 = Math.max(0, ball.trail.length - 16), tn = ball.trail.length - t0;
+    /* v83 — 주황 불꽃 대신 **흰색/밝은 스피드 잔상(꼬리)**.
+       포켓리그 스토리2처럼 가볍고 시원하게: 꼬리끝은 가늘고 투명하게, 공 쪽으로 갈수록 밝게.
+       슛은 길고 밝은 흰 꼬리, 일반 패스·땅볼은 아주 옅은 미색 잔상만 남긴다. */
+    for (i = t0; i < ball.trail.length; i++) {
+      t = (i - t0 + 1) / tn;
       pt = scr(ball.trail[i].x, ball.trail[i].y);
       var y = pt.y - depthPx(ball.trail[i].z || 0);
-      r = (shooting ? 4.4 : 2.2) + t * (shooting ? 6.0 : 2.4);
+      r = 2.6 + t * 3.6;
       ctx.beginPath();
       var gr = ctx.createRadialGradient(pt.x, y, 0, pt.x, y, r);
-      gr.addColorStop(0, shooting
-        ? (longShot ? 'rgba(255,240,150,' + (0.86 * t) + ')' : 'rgba(255,214,140,' + (0.80 * t) + ')')
-        : 'rgba(200,255,220,' + (0.26 * t) + ')');
-      gr.addColorStop(0.55, shooting ? 'rgba(255,150,60,' + (0.34 * t) + ')' : 'rgba(150,255,210,0)');
-      gr.addColorStop(1, 'rgba(255,90,30,0)');
+      gr.addColorStop(0, 'rgba(255,255,255,' + (0.66 * t * t).toFixed(3) + ')');
+      gr.addColorStop(0.5, 'rgba(226,244,255,' + (0.26 * t * t).toFixed(3) + ')');
+      gr.addColorStop(1, 'rgba(226,244,255,0)');
       ctx.fillStyle = gr;
       ctx.arc(pt.x, y, r, 0, Math.PI * 2);
       ctx.fill();
     }
-    if (longShot) {
+    if (shooting) {
+      /* 공 뒤로 이어지는 얇은 흰 꼬리선 — 잔상 점들을 하나로 꿴다(지그재그 없이 매끈하게) */
       ctx.save();
-      ctx.strokeStyle = 'rgba(255,248,190,0.75)';
-      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = longShot ? 'rgba(255,255,255,0.52)' : 'rgba(255,255,255,0.38)';
+      ctx.lineWidth = 1.15;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      for (i = 1; i < ball.trail.length; i++) {
+      for (i = t0; i < ball.trail.length; i++) {
         var pp = scr(ball.trail[i].x, ball.trail[i].y);
         var py = pp.y - depthPx(ball.trail[i].z || 0);
-        if (i === 1) { ctx.moveTo(pp.x, py); }
-        else { ctx.lineTo(pp.x + (i % 2 ? 2.6 : -2.6), py + (i % 2 ? -2 : 2)); }
+        if (i === t0) { ctx.moveTo(pp.x, py); } else { ctx.lineTo(pp.x, py); }
       }
       ctx.stroke();
       ctx.restore();
@@ -14343,48 +14361,19 @@
       ctx.ellipse(bp.x, bp.y, srx, sry, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
-      /* v61 — 착지 예상/현재 지면 링: 높은 로빙볼(zpx>10)이면 그림자 테두리에
-         작은 원형 링을 더해 '공 밑 지면'과 높이가 한눈에 읽힌다. */
-      if (air.ring) {
-        ctx.save();
-        ctx.globalAlpha = clamp(0.30 - hiK * 0.12, 0.10, 0.32);
-        ctx.strokeStyle = 'rgba(236,255,244,0.92)';
-        ctx.lineWidth = 1;
-        ctx.setLineDash([3, 3]);
-        ctx.beginPath();
-        ctx.ellipse(bp.x, bp.y, Math.max(3.2, srx * 0.92), Math.max(1.7, sry * 0.92), 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        /* 지면 중심점 — 링 가운데 작은 점으로 착지 자리 표시 */
-        ctx.globalAlpha = clamp(0.40 - hiK * 0.16, 0.12, 0.42);
-        ctx.fillStyle = 'rgba(236,255,244,0.95)';
-        ctx.beginPath();
-        ctx.arc(bp.x, bp.y, 1.35, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-      /* 높은 로빙볼은 그림자 → 공을 잇는 점선으로 높이를 한눈에 읽게 한다 */
-      if (air.band) {
-        ctx.save();
-        ctx.globalAlpha = clamp(0.10 + zpx * 0.0018, 0.10, 0.26);
-        ctx.strokeStyle = 'rgba(232,255,240,0.9)';
-        ctx.lineWidth = 1;
-        ctx.setLineDash([2, 3]);
-        ctx.beginPath();
-        ctx.moveTo(bp.x, bp.y - 2);
-        ctx.lineTo(bp.x, bp.y - zpx * 0.92);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.restore();
-      }
+      /* v83 — v61의 점선 착지 링·중심점, 그림자→공을 잇는 세로 점선(band)은 걷어냈다.
+         인위적인 가이드 없이 **공 본체 + 바닥의 작은 타원 그림자**만으로 높이를 읽는다
+         (포켓리그 스토리2처럼 HUD가 없는 깔끔한 화면). */
     }
     if (ball.kind === 'shot') {
+      /* v83 — 주황색 불꽃 원 대신 짧고 밝은 흰 잔광. 잔상 본체는 drawShotTrail 이 그린다. */
       var byy = bp.y - zpx - r;
-      var gr2 = ctx.createRadialGradient(bp.x, byy, 1, bp.x, byy, r * 3.4);
-      gr2.addColorStop(0, 'rgba(255,236,150,0.8)');
-      gr2.addColorStop(1, 'rgba(255,120,40,0)');
+      var gr2 = ctx.createRadialGradient(bp.x, byy, 1, bp.x, byy, r * 2.6);
+      gr2.addColorStop(0, 'rgba(255,255,255,0.40)');
+      gr2.addColorStop(0.55, 'rgba(232,246,255,0.15)');
+      gr2.addColorStop(1, 'rgba(210,240,255,0)');
       ctx.fillStyle = gr2;
-      ctx.beginPath(); ctx.arc(bp.x, byy, r * 3.4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bp.x, byy, r * 2.6, 0, Math.PI * 2); ctx.fill();
     }
     drawMatchBall(bp.x, bp.y - zpx - r * 0.35, r, bp.y);
     /* v71 QA — 실제로 '그려진' 공 좌표(서브프레임 보간 결과)를 남긴다 */

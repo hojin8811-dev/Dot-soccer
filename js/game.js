@@ -5953,15 +5953,27 @@
     ourLine += ' · 지시 변경 ' + touchCh + '회 · 전술 카드 ' + cards + '회';
     lines.push(ourLine);
 
-    /* ── 진단 ── */
+    /* ── 진단 ──
+       v83 — 판정 분기가 'xG 우세 + 결과 미승리'를 먼저 봐서, 4:0 승리(xG 3.1 : 0.2, 슈팅 10 : 3)처럼
+       일방적으로 앞선 경기까지 마지막 else('팽팽')로 떨어졌다. 이제 수치로 우세/열세를 먼저 가리고
+       (xG 격차 0.4 이상, 또는 xG가 비기면서 슈팅 격차 4개 이상), 그 다음 결과와 조합한다. */
     var diag = [];
     var xgDiff = Math.round((xg[0] - xg[1]) * 10) / 10;
-    if (xg[0] >= xg[1] + 0.4 && gf <= ga) {
+    var shotDiff = (shots.home || 0) - (shots.away || 0);
+    var domK = 0;                       /* +1 = 우리 우세 · 0 = 팽팽 · -1 = 상대 우세 */
+    if (xgDiff >= 0.4) { domK = 1; }
+    else if (xgDiff <= -0.4) { domK = -1; }
+    else if (shotDiff >= 4) { domK = 1; }
+    else if (shotDiff <= -4) { domK = -1; }
+    if (domK > 0 && gf <= ga) {
       diag.push('xG <b>' + xg[0].toFixed(1) + ' : ' + xg[1].toFixed(1) + '</b>로 앞섰는데 슈팅 ' +
         shots.home + '개를 ' + gf + '골로 마무리 — <span class="cr-bad">결정력 부족</span>');
-    } else if (xgDiff <= -0.4) {
+    } else if (domK > 0) {
+      diag.push('기회의 질에서 앞섰습니다 (xG <b>' + xg[0].toFixed(1) + ' : ' + xg[1].toFixed(1) +
+        '</b>, 슈팅 ' + shots.home + ' : ' + shots.away + ') — ' + gf + '골로 그대로 결과');
+    } else if (domK < 0) {
       diag.push('상대에 더 좋은 기회를 내줬습니다 (xG <b>' + xg[0].toFixed(1) + ' : ' + xg[1].toFixed(1) + '</b>, 슈팅 ' +
-        shots.home + ' : ' + shots.away + ')');
+        shots.home + ' : ' + shots.away + ')' + (won ? ' — <span class="cr-bad">결과는 챙겼지만 내용은 밀렸습니다</span>' : ''));
     } else {
       diag.push('기회의 질은 팽팽했습니다 (xG <b>' + xg[0].toFixed(1) + ' : ' + xg[1].toFixed(1) + '</b>, 슈팅 ' +
         shots.home + ' : ' + shots.away + ')');
@@ -7948,48 +7960,63 @@
     }
   }
 
-  /* v22 ⑤ — 모멘텀 눈금 라벨(22M · 30M · 34M …)이 가까울 때 서로 겹치지 않게 배치한다.
-     실제 글자 폭을 재서 좌우 3px 여유를 두고 줄을 나누고(r0·r1·r2), 세 줄로도 자리가 없으면
-     오른쪽으로 밀어 최소 간격을 지킨다. */
+  /* v22 ⑤ / v83 — 모멘텀 눈금 라벨(22M · 30M · 34M …)이 가까울 때 서로 겹치지 않게 배치한다.
+     v22는 줄(r0·r1·r2)을 CSS top 으로만 나눠 ① 숨은 상태(display:none)에서는 글자 폭을
+     못 재 22px로 가정했고 ② 컨테이너 높이와 줄 위치가 어긋나면 라벨이 아래 요소를 덮었다.
+     v83은 글자 폭을 실제로 재고(숨김이면 캔버스 measureText), 줄마다 인라인 top 을 주며,
+     컨테이너 높이도 쓴 줄 수에 맞춰 늘린다 — 어떤 폭·코스트 조합에서도 라벨끼리 겹치지 않는다. */
+  var _momMeasure = null;
+  function momLabelWidth(el, text) {
+    var w = el.offsetWidth || 0;
+    if (w > 0) { return w; }
+    /* 숨은 상태 — 캔버스로 실제 글자 폭을 잰다(7px 900 본문 + 6px 'M') */
+    try {
+      if (!_momMeasure) { _momMeasure = document.createElement('canvas').getContext('2d'); }
+      _momMeasure.font = '900 7px system-ui, -apple-system, sans-serif';
+      var t = String(text || '').replace(/M\s*$/, '');
+      return Math.max(13, _momMeasure.measureText(t).width + 5.5);
+    } catch (e) { return 20; }
+  }
   function layoutMomScale(scale) {
-    var labels = scale.querySelectorAll('b'), i, j, r;
-    if (!labels.length) { return; }
+    var labels = scale.querySelectorAll('b'), i, j, r, rowH = 10, gap = 3;
+    if (!labels.length) { scale.style.height = ''; return; }
     var w = scale.clientWidth || 0;
-    if (w < 40) { w = 220; }
-    var rows = [[], [], []], used = 0;
+    if (w < 40) { w = parseFloat(scale.getAttribute('data-w')) || 200; }
+    var rows = [], used = 0;
     for (i = 0; i < labels.length; i++) {
       var el = labels[i];
       var pct = parseFloat(el.getAttribute('data-c')) || 0;
-      var lw = el.offsetWidth || 22;
-      var cx = w * pct / 100;
-      var left = cx - lw / 2, right = cx + lw / 2;
-      if (left < 1) { left = 1; right = left + lw; }
-      if (right > w - 1) { right = w - 1; left = right - lw; if (left < 1) { left = 1; } }
+      var lw = momLabelWidth(el, el.textContent);
+      if (lw > w - 2) { lw = Math.max(12, w - 2); }
+      var left = w * pct / 100 - lw / 2;
+      if (left < 1) { left = 1; }
+      if (left + lw > w - 1) { left = Math.max(1, w - 1 - lw); }
+      var right = left + lw;
       var placed = -1;
       for (r = 0; r < rows.length && placed < 0; r++) {
         var ok = true;
         for (j = 0; j < rows[r].length; j++) {
-          if (left < rows[r][j][1] + 3 && right > rows[r][j][0] - 3) { ok = false; break; }
+          if (left < rows[r][j][1] + gap && right > rows[r][j][0] - gap) { ok = false; break; }
         }
-        if (ok) { rows[r].push([left, right]); placed = r; }
+        if (ok) { placed = r; }
       }
       if (placed < 0) {
-        var last = rows[2][rows[2].length - 1];
-        var nl = last ? Math.min(w - lw - 1, last[1] + 3) : left;
-        if (nl < 1) { nl = 1; }
-        rows[2].push([nl, nl + lw]);
-        placed = 2;
+        if (rows.length < 3) { placed = rows.length; rows.push([]); }
+        else {
+          /* 세 줄로도 자리가 없으면 마지막 줄에서 오른쪽으로 밀어 최소 간격을 지킨다 */
+          var last = rows[2][rows[2].length - 1];
+          var nl = last ? Math.min(w - 1 - lw, last[1] + gap) : left;
+          if (nl < 1) { nl = 1; }
+          left = nl; right = nl + lw; placed = 2;
+        }
       }
+      rows[placed].push([left, right]);
       if (placed + 1 > used) { used = placed + 1; }
-      var finalLeft = ((left + right) / 2) / w * 100;
-      if (placed >= 0 && rows[placed][rows[placed].length - 1][0] !== left) {
-        var rw = rows[placed][rows[placed].length - 1];
-        finalLeft = ((rw[0] + rw[1]) / 2) / w * 100;
-      }
       el.className = 'r' + placed;
-      el.style.left = finalLeft.toFixed(2) + '%';
+      el.style.top = (placed * rowH) + 'px';
+      el.style.left = ((left + right) / 2 / w * 100).toFixed(2) + '%';
     }
-    scale.style.height = used >= 3 ? '31px' : (used === 2 ? '21px' : '11px');
+    scale.style.height = (used * rowH + 1) + 'px';
     scale.setAttribute('data-w', String(w));
   }
 
@@ -8015,7 +8042,10 @@
       ticks.innerHTML = th;
       ticks.setAttribute('data-costs', sig);
     }
-    if (scale && (scale.getAttribute('data-costs') !== sig || scale.getAttribute('data-w') !== String(scale.clientWidth))) {
+    /* v83 — 폭이 0인 숨은 상태(낮은 가로)에서는 다시 배치하지 않는다(매 프레임 재계산 방지).
+       화면이 다시 보이면 resize 경로(layoutMomScale 직접 호출)가 폭을 새로 잰다. */
+    var mw = scale ? scale.clientWidth : 0;
+    if (scale && (scale.getAttribute('data-costs') !== sig || (mw >= 40 && scale.getAttribute('data-w') !== String(mw)))) {
       var sh = '';
       for (t = 0; t < costs.length; t++) {
         sh += '<b data-c="' + costs[t] + '" style="left:' + costs[t] + '%">' + costs[t] + '<i>M</i></b>';

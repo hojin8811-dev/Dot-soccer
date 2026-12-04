@@ -240,7 +240,7 @@ def check_circ(pg):
     chk(tot['circ'] + tot['flat'] >= 3 * n, '② 앞이 막혔을 때 순환(백·횡) 패스가 경기당 3회 이상',
         round((tot['circ'] + tot['flat']) / n, 1))
     chk(tot['blocked'] / n >= 3, '③ 전방이 막힌 상황 자체가 실제로 발생(경기당 3회+)', round(tot['blocked'] / n, 1))
-    chk(0.2 <= tot['trap'] / n <= 0.36, '④ 첫 터치 호흡 0.20~0.36초', round(tot['trap'] / n, 3))
+    chk(0.06 <= tot['trap'] / n <= 0.20, '④ 첫 터치 호흡 0.06~0.20초(v83: 멈칫 없이 짧게)', round(tot['trap'] / n, 3))
     chk(tot['trapLong'] / n >= 10, '⑤ 롱패스·전환 패스에서 높이 받는 첫 터치가 경기당 10회+', round(tot['trapLong'] / n, 1))
     pg.evaluate(SEED, 9922)
     pg.evaluate(BUILD, {'hform': '4-3-3', 'htac': 'balanced', 'aform': '4-4-2', 'atac': 'balanced', 'hovr': 62, 'aovr': 62})
