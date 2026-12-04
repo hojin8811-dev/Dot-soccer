@@ -147,6 +147,10 @@ python3 scripts/v87_check.py ver live
 
 스크린샷 `preview/v87/` — `v87-market-open-844x390.png` · `v87-market-closed-844x390.png` · `v87-retire-33-844x390.png` · `v87-retire-empty-844x390.png` · `v87-condition-844x390.png` · `v87-smoke-report-844x390.png` · `v87-live-home.png`.
 
+**배포(2026-12-04)** — 커밋 **`c8ad7da`**(본편) → **`fb4fc08`**(라이브 캡처) → GitHub Pages 빌드 완료.
+`scripts/v87_check.py live` **9/9 PASS** — `js/game.js` `7c3dabe1` · `js/data.js` `5a6e67c6` · `css/style.css` `a3b8608f` · `index.html` `15fdee9a` · `sw.js` `79fdc6e0` **md5 5/5 일치**,
+라이브에서 `DS.game.market()` / `marketTick()` 훅 · 33세 은퇴 후보 · 메디컬룸 +4 동작 확인. 라이브 화면 `preview/v87/v87-live-home.png`(로비 [이적시장] 타일 `🔒 마감 · 겨울 이적시장 19R …`).
+
 ### ⑤ QA 훅 · 주의
 
 - `DS.game.market()` — `{ open, window, cur, key, stored, listings, myListings, ids, next, nextLabel, short }` (호출 시 `ensureMarket()` 1회).
