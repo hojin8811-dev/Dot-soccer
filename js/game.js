@@ -1485,8 +1485,9 @@
       '<div class="gd-lead">처음 오셨나요? <b>4단계면 끝</b> — 순서대로 하면 첫 시즌이 편해집니다.</div>' +
       '<div class="gd-steps">' + rows + '</div>' +
       '<div class="gd-foot2"><button class="btn sm gd-book" data-act="guidebook">? 초보 감독 도감 열기</button>' +
+      '<button class="btn sm gd-book" data-act="sectreplay">👩 비서 브리핑 다시 보기</button>' +
       '<button class="btn sm gd-book" data-act="opening">▶ 오프닝 다시 보기</button>' +
-      '<span>' + (pg.done >= pg.total ? '모두 끝냈습니다. 이제 원하는 대로 즐기세요' : '막히면 이 가이드 — 전술·체력·육성 공략이 한곳에') + '</span></div>',
+      '<span>' + (pg.done >= pg.total ? '모두 끝냈습니다. 이제 원하는 대로 즐기세요' : '막히면 이 가이드 · 비서 브리핑 — 전술·체력·육성 공략이 한곳에') + '</span></div>',
       'gd-sheet');
   }
 
@@ -1586,31 +1587,50 @@
      화면: #m-sec 오버레이(카드 최대 94vh · 내부 스크롤) + 홈 한 줄 배너 + 상단 [👩 비서] 칩.
      ══════════════════════════════════════════════════════════════════════════════ */
   var SEC_TUT_CACHE = null;
+  /* v94b — 첫 브리핑을 8단계로 확장(호진님: "초반에 튜토리얼도 더 자세히 많은걸 가르쳐 줄 수 있게")
+     ① 적성·배치  ② 킥오프·배속·지시  ③ 포메이션 상성  ④ 컨디션 회복
+     ⑤ 유소년 아카데미  ⑥ 이적시장·계약  ⑦ S매치·FA컵  ⑧ 첫 경기로
+     이미 브리핑을 마친 세이브(x.tut.done)에는 다시 뜨지 않고, 상단 [? 가이드] · 비서실에서 다시 본다. */
   function secTutDef() {
     if (SEC_TUT_CACHE) { return SEC_TUT_CACHE; }
     SEC_TUT_CACHE = [
     { k: 'hello', t: '감독님, 처음 뵙겠습니다',
       say: '감독님, 구단 비서 {name}입니다.',
-      b: '오늘부터 <b>감독님</b>의 구단 일을 제가 정리해 드리겠습니다. 어렵게 생각하실 것 없이, 제가 안내하는 <b>네 가지만</b> 순서대로 보시면 됩니다.' },
-    { k: 'squad', t: '① 스쿼드 · 전술부터',
-      say: '감독님, 선수는 제자리에 세우는 것만으로 달라집니다.',
-      b: '왼쪽 <b>[마이팀]</b>에서 포메이션과 선발 11인을 봅니다. 주 포지션과 자리가 맞으면 능력이 그대로 나오고, 딴 자리에 세우면 패스·슛이 흔들립니다. 헷갈리면 <b>[자동 배치]</b> 한 번이면 끝입니다.' },
-    { k: 'kickoff', t: '② 첫 경기는 [킥오프] 한 번',
+      b: '오늘부터 <b>감독님</b>의 구단 일을 제가 정리해 드리겠습니다. 첫 경기 전에 꼭 알아야 할 <b>여덟 가지만</b> 짧게 짚고 가겠습니다. 급하시면 <b>[건너뛰기]</b>를 눌러도 되고, 나중에 <b>비서실</b>에서 언제든 다시 볼 수 있습니다.' },
+    { k: 'squad', t: '① 선수는 제자리에 — 적성 8 이상',
+      say: '감독님, 같은 선수도 어디에 세우느냐에 따라 달라집니다.',
+      b: '<b>[마이팀]</b>에서 포메이션과 선발 11인을 봅니다. <b>주 포지션 적성 8~9</b>면 능력이 그대로 나오고, 옆자리(적성 7)부터는 패스·슽이 흔들리며 딴 자리는 크게 떨어집니다. 헷갈리면 <b>[자동 배치]</b> 한 번이면 끝입니다. 포지션을 바꾸려면 선수 상세창의 <b>🔄 포지션 변경</b>(등급별 2,500~9,000원), 경기 중에는 <b>교체 5명</b>까지 쓸 수 있습니다.' },
+    { k: 'kickoff', t: '② 첫 경기는 [킥오프], 경기 중엔 배속과 지시',
       say: '감독님, 공식전 카드의 금색 버튼 — 그게 킥오프입니다.',
-      b: '<b>[공식전]</b>의 다음 경기 카드에서 <b>킥오프</b>를 누르면 경기가 시작됩니다. 경기 중에는 리드하면 <b>[수비]</b>, 비기거나 뒤지면 <b>[총공세]</b> — 지시 하나로 흐름이 바뀝니다.' },
-    { k: 'cond', t: '③ 컨디션은 돈보다 시간',
+      b: '<b>[공식전]</b>의 다음 경기 카드에서 <b>킥오프</b>를 누르면 90분이 시작됩니다. 화면 위 <b>×1 · ×2 · ×3</b>으로 빨리 감고, <b>[지시]</b>에서 공격·균형·수비와 라인·압박을 바꿉니다. 리드하면 <b>[수비]</b>, 비기거나 뒤지면 <b>[총공세]</b> — 지시 하나로 흐름이 바뀝니다.' },
+    { k: 'scout', t: '③ 상대를 보고 포메이션을 고르십시오',
+      say: '감독님, 전력 5 차이는 상성으로 뒤집힙니다.',
+      b: '킥오프 전 <b>상대 스카우팅</b>에서 상대 포메이션·압박·주 공격 루트를 확인하십시오. <b>포메이션 상성</b>이 맞으면 전력 <b>5 정도 차이</b>는 메울 수 있고, 궁합이 나쁘면 강팀도 흔들립니다. [마이팀]에서 포메이션을 바꿔 주고 <b>[자동 배치]</b>로 자리만 맞추면 됩니다.' },
+    { k: 'cond', t: '④ 컨디션은 돈보다 시간',
       say: '감독님, 컨디션이 ' + COND_GATE + ' 아래면 킥오프가 막힙니다.',
       /* 수치(REST_GAIN · DRINK_PRICE)는 아래쪽에서 정의되므로 카드를 그릴 때 읽는다 */
       b: function () {
-        return '경기마다 컨디션이 <b>-12~16</b> 빠집니다. ' + COND_GATE + ' 아래면 킥오프가 잠기니, 클럽 &gt; 구단의 <b>무료 휴식(+' + restGainNow() + ')</b>을 라운드마다 한 번 쓰고, 급하면 <b>드링크 ' + fmt(DRINK_PRICE) + '</b>(+20)을 사십시오. 비싼 드링크보다 <b>쉬는 타이밍</b>이 이깁니다.';
+        return '경기마다 컨디션이 <b>-12~16</b> 빠집니다. <b>공식전 첫 화면의 💚 컨디션 회복</b>을 누르면 이번 라운드 무료 회복(+' + restGainNow() +
+          ')이 되고, 이미 썼다면 <b>드링크 ' + fmt(DRINK_PRICE) + '</b>(+20)이 열립니다. <b>' + COND_WARN + ' 아래는 경고, ' + COND_GATE +
+          ' 아래는 킥오프 잠금</b>이니 라운드마다 한 번씩 챙기십시오.';
       } },
-    { k: 'market', t: '④ 이적시장은 ' + MKT_WINDOWS[0].short + ' ' + MKT_WINDOWS[0].from + '~' + MKT_WINDOWS[0].to + 'R · ' + MKT_WINDOWS[1].short + ' ' + MKT_WINDOWS[1].from + '~' + MKT_WINDOWS[1].to + 'R',
+    { k: 'youth', t: '⑤ 유소년 아카데미 — 미래의 주전',
+      say: '감독님, 서너 시즌 뒤를 만드는 곳입니다.',
+      b: '클럽 &gt; <b>유소년</b>에서 유망주를 뽑아 키웁니다. 21세까지 성장이 빠르고 U-18 리그에 자동 출전하며, 크면 <b>1군 승격·계약</b>으로 바로 쓸 수 있습니다. 승격할지 잔류시킬지는 시즌 말에 감독님이 정합니다.' },
+    { k: 'market', t: '⑥ 이적시장은 ' + MKT_WINDOWS[0].short + ' ' + MKT_WINDOWS[0].from + '~' + MKT_WINDOWS[0].to + 'R · ' + MKT_WINDOWS[1].short + ' ' + MKT_WINDOWS[1].from + '~' + MKT_WINDOWS[1].to + 'R',
       say: '감독님, 창이 닫히면 영입도 협상도 잠깁니다.',
       /* 개장 구간은 MKT_WINDOWS 한 곳에서 읽는다(밸런스 조정 때 문구가 어긋나지 않게) */
       b: function () {
         var a = MKT_WINDOWS[0], c = MKT_WINDOWS[1];
-        return '이적시장은 <b>' + a.short + ' ' + a.from + '~' + a.to + '라운드</b>와 <b>' + c.short + ' ' + c.from + '~' + c.to + '라운드</b>에만 열립니다. 그 밖의 라운드는 마감이라 [이적시장]에서 영입·협상이 잠기니, 창이 열릴 때 필요한 자리를 채워 두십시오. 이제 첫 경기 치르러 가시죠, 감독님.';
-      } }
+        return '이적시장은 <b>' + a.short + ' ' + a.from + '~' + a.to + '라운드</b>와 <b>' + c.short + ' ' + c.from + '~' + c.to +
+          '라운드</b>에만 열립니다. 그 밖은 마감이라 영입·방출·협상이 잠깁니다. 창이 열릴 때 필요한 자리를 채우고 <b>주급</b>까지 확인하십시오.';
+      } },
+    { k: 'smatch', t: '⑦ 리그 밖에도 성장 루트가 있습니다',
+      say: '감독님, 리그만 뛰면 성장이 느립니다.',
+      b: '<b>[S매치]</b>에서 <b>친선 경기 · 챌린지 매치(보상 2배) · 유저 대전</b>을 돌려 보상과 경험을 챙기십시오. 시즌 중 <b>FA컵</b>은 단판 승부(무승부는 승부차기)라 보상이 큽니다. 리그 일정과는 별개니 부담 없이 도전하십시오.' },
+    { k: 'ready', t: '⑧ 이제 첫 경기입니다',
+      say: '감독님, 준비되셨습니다.',
+      b: '막히면 상단 <b>[? 가이드]</b>의 초보 감독 도감(전술·체력·육성)과 <b>비서실</b>의 <b>첫 브리핑 다시 보기</b>를 열어 보십시오. 이제 <b>[공식전]</b>에서 <b>킥오프</b>를 눌러 첫 경기를 시작하시지요, 감독님.' }
   ];
     return SEC_TUT_CACHE;
   }
@@ -1717,13 +1737,18 @@
     if (ov) { ov.classList.remove('out'); ov.classList.remove('on'); ov.innerHTML = ''; }
   }
   function secTutRowsHTML() {
-    var opp = nextOppStrength();
+    var opp = nextOppStrength(), nx = currentOpponent(), w = mktWindow(), left = secMarketLeft();
+    var yN = (S.youth && S.youth.intake) ? S.youth.intake.length : 0;
     return '<div class="st-rows">' +
       '<div class="st-row hot"><span class="no">1</span><b>스쿼드 · 전술</b><em>' + esc(S.formation) +
       ' · 전력 ' + teamPower() + ' vs ' + opp + ' · 조직력 ' + chemistry() + '</em><i class="tag">지금 여기</i></div>' +
-      '<div class="st-row"><span class="no">2</span><b>컨디션 · 휴식</b><em>경기마다 −8~−12 · ' + COND_WARN + ' 아래면 휴식</em></div>' +
-      '<div class="st-row"><span class="no">3</span><b>이적시장</b><em>' + MKT_WINDOWS[0].short + ' ' + MKT_WINDOWS[0].from + '~' + MKT_WINDOWS[0].to +
-      'R · ' + MKT_WINDOWS[1].short + ' ' + MKT_WINDOWS[1].from + '~' + MKT_WINDOWS[1].to + 'R에만 열립니다</em></div>' +
+      '<div class="st-row' + (S.condition < COND_WARN ? ' hot' : '') + '"><span class="no">2</span><b>컨디션 · 회복</b><em>' + S.condition +
+      ' · ' + (restAvailable() ? '무료 회복 +' + restGainNow() + ' 가능' : '무료 회복 사용함 · 드링크 ' + fmt(DRINK_PRICE)) +
+      ' · ' + COND_GATE + ' 아래면 킥오프 잠금</em></div>' +
+      '<div class="st-row"><span class="no">3</span><b>유소년 · 이적시장</b><em>유망주 ' + yN + '명 · ' +
+      (w ? w.short + ' 개장 · 마감까지 ' + left + 'R' : '이적시장 마감') + '</em></div>' +
+      '<div class="st-row"><span class="no">4</span><b>S매치 · FA컵</b><em>챌린지 ' + (S.challengeLeft || 0) + '회 남음 · ' +
+      (nx ? '다음 ' + esc(nextLabel()) + ' (' + (nx.home ? '홈' : '원정') + ')' : '일정 준비 중') + '</em></div>' +
       '</div>';
   }
   function secTutPanelHTML(step) {
@@ -4206,6 +4231,28 @@
       '<button class="btn sm primary" data-act="challenge" ' + (left <= 0 ? 'disabled' : '') + '>도전</button></div></div>';
   }
 
+  /* v94b — 로비 첫 화면의 컨디션 회복 한 줄
+     호진님: "컨디션 회복 메인에 띄어 달라했는데" — 키오프 버튼 바로 아래에서
+     현재 컨디션 · 이번 라운드 무료 회복 횟수 · 드링크 값을 한눈에 보여 주고, 누르면 바로 회복한다.
+     동작은 클럽 > 구단의 [팀 휴식]·[컨디션 드링크]와 같은 restTeam()/conddrink 를 쓴다. */
+  function condBarHTML() {
+    var avail = restAvailable(), full = S.condition >= 100, low = S.condition < COND_WARN, gate = S.condition < COND_GATE;
+    var cls = 'lb-cond' + (gate ? ' gate' : (low ? ' warn' : '')) + (full ? ' full' : '');
+    var st = full ? '최상' : (avail ? '무료 회복 1/1' : '무료 회복 사용함');
+    var act;
+    if (full) {
+      act = '<span class="lc-b off">가득 참</span>';
+    } else if (avail) {
+      act = '<button class="lc-b go" data-act="condrest">회복 +' + restGainNow() + ' ▲</button>';
+    } else {
+      act = '<button class="lc-b' + (S.money < DRINK_PRICE ? ' off' : '') + '" data-act="conddrink"' +
+        (S.money < DRINK_PRICE ? ' disabled' : '') + '>드링크 +20 · ' + fmt(DRINK_PRICE) + '</button>';
+    }
+    return '<div class="' + cls + '" title="경기마다 컨디션 -12~16 · ' + COND_GATE + ' 아래면 키오프가 잠깁니다">' +
+      '<span class="lc-ic">💚</span><span class="lc-t">컨디션 <b>' + S.condition + '</b></span>' +
+      '<span class="lc-s">' + st + '</span>' + act + '</div>';
+  }
+
   function renderHome() {
     var box = document.getElementById('screen-home');
     if (!box) { return; }
@@ -4302,6 +4349,7 @@
         '</div><div class="lb-cta"><button class="lb-kickbtn' + (isCup ? ' cup' : '') + '" data-act="kickoff">' +
         (isCup ? '🏆 ' : '⚽ ') +
         (S.condition < COND_GATE ? '컨디션 회복 후 킥오프 · ' + S.condition : (isCup ? 'FA컵 ' + cupNx.round + ' 킥오프' : '킥오프')) + ' <i>›</i></button>' +
+        condBarHTML() +
         '<div class="lb-mini">' +
         '<button data-act="scrollto" data-to="home-schedule">통합 일정</button>' +
         '<button data-act="scrollto" data-to="home-table">리그 순위표</button>' +

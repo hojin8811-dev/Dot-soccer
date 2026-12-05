@@ -3672,7 +3672,12 @@ main { margin-left: 64px; padding: 7px 8px 8px; }
 .lobby {
   display: grid; grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr);
   gap: 8px; height: calc(100dvh - 57px);
+  /* v94b — 어떤 환경에서 로비가 짜부라져도 타일 그림이 아래 시트를 덮지 않게 자른다 */
+  overflow: hidden;
 }
+/* v94b — 타일 칸이 고정 높이(118px 두 줄)로 줄어들 수 있는 구간에서는
+   로비가 짜부라지면 타일이 자기 칸을 넘어 시트를 덮는다. 타일 높이는 칸이 정한다. */
+.lb-tiles { align-content: stretch; }
 
 /* 히어로 — 야간 에메랄드 스타디움 + SD 에이스 */
 .lb-hero, .lb-tile { -webkit-tap-highlight-color: transparent; }
@@ -3758,6 +3763,29 @@ main { margin-left: 64px; padding: 7px 8px 8px; }
 }
 .lb-kickbtn i { font-style: normal; font-size: 15px; font-weight: 900; opacity: .65; }
 .lb-kickbtn:active { transform: translateY(1px); box-shadow: 0 3px 10px rgba(217,164,65,.28); }
+/* v94b — 로비 첫 화면 컨디션 회복 한 줄 (킥오프 바로 아래) */
+.lb-cond {
+  display: flex; align-items: center; gap: 5px; height: 24px; margin-top: 5px; padding: 0 4px 0 7px;
+  border-radius: 10px; border: 1px solid rgba(200,241,105,.26);
+  background: linear-gradient(180deg, rgba(200,241,105,.10), rgba(200,241,105,.04));
+  color: #e6f4d6; font-size: 9.5px; font-weight: 800; letter-spacing: -.2px;
+}
+.lb-cond .lc-ic { font-style: normal; font-size: 10.5px; flex: 0 0 auto; }
+.lb-cond .lc-t { flex: 0 0 auto; color: rgba(233,244,221,.86); }
+.lb-cond .lc-t b { font-size: 11.5px; font-weight: 900; color: #d8f3a6; }
+.lb-cond .lc-s { flex: 1 1 auto; min-width: 0; font-size: 8.5px; color: rgba(226,241,212,.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-cond .lc-b {
+  flex: 0 0 auto; height: 18px; padding: 0 8px; border-radius: 7px; cursor: pointer;
+  border: 1px solid rgba(242,201,106,.42); background: rgba(242,201,106,.16);
+  color: #ffe4a6; font-size: 9px; font-weight: 900; line-height: 16px;
+}
+.lb-cond .lc-b.go { border: none; color: #241802; background: linear-gradient(180deg,#ffe1a2,#e0ac4a); }
+.lb-cond .lc-b.off { border-color: rgba(255,255,255,.12); background: rgba(255,255,255,.05); color: rgba(226,241,212,.5); cursor: default; }
+.lb-cond.warn { border-color: rgba(242,201,106,.45); background: linear-gradient(180deg, rgba(242,201,106,.16), rgba(242,201,106,.05)); }
+.lb-cond.warn .lc-t b { color: #ffe0a0; }
+.lb-cond.gate { border-color: rgba(239,106,82,.55); background: linear-gradient(180deg, rgba(239,106,82,.18), rgba(239,106,82,.06)); }
+.lb-cond.gate .lc-t b { color: #ffb6a6; }
+.lb-cond.full .lc-t b { color: #c8f169; }
 .lb-mini { display: flex; gap: 4px; margin-top: 5px; }
 .lb-mini button {
   flex: 1 1 0; min-width: 0; height: 21px; padding: 0 6px; cursor: pointer;
@@ -3840,16 +3868,20 @@ main { margin-left: 64px; padding: 7px 8px 8px; }
 
 /* 좁은 화면(세로·소형) 보정 — 로비는 한 열로 */
 @media (max-width: 700px) {
-  .lobby { grid-template-columns: 1fr; height: auto; }
+  /* v94b — 한 열에서는 타일 행이 118px 고정이라 로비를 뷰포트 높이로 묶으면
+     타일이 자기 칸보다 커져 아래 '구단 정보' 시트(비서·스카우트 카드) 위로 올라와 가린다.
+     한 열·세로에서는 로비 높이를 내용에 맡기고(auto) 타일 두 줄을 꼭 지켜서
+     시트와 절대 겹치지 않게 한다(대신 main 이 스크롤한다). */
+  .lobby, #screen-home.has-brief .lobby { grid-template-columns: 1fr; height: auto; }
   .lb-hero { height: 220px; }
-  .lb-tiles { grid-template-columns: 1fr 1fr; grid-template-rows: 118px 118px; }
+  .lb-tiles { grid-template-columns: 1fr 1fr; grid-template-rows: 118px 118px; min-height: 244px; }
   .lobby-more { grid-template-columns: 1fr; }
   #home-scout { grid-column: 1 / -1; }
 }
 @media (orientation: portrait) {
-  .lobby { height: auto; }
+  .lobby, #screen-home.has-brief .lobby { height: auto; }
   .lb-hero { height: 216px; }
-  .lb-tiles { grid-template-rows: 112px 112px; }
+  .lb-tiles { grid-template-rows: 112px 112px; min-height: 232px; }
   .lobby-more { grid-template-columns: 1fr; }
   #home-scout { grid-column: auto; }
 }
@@ -3861,6 +3893,8 @@ main { margin-left: 64px; padding: 7px 8px 8px; }
    원인은 카드 높이(100dvh-57)가 줄어들 때 .lb-teams 가 자기 내용보다 작게 압축되며 위아래로
    넘치는 것 + 줄 간격·여백이 그대로인 것. 높이 구간별로 한 단계씩 조인다. */
 @media (orientation: landscape) and (max-height: 430px) {
+  .lb-cond { height: 22px; margin-top: 4px; font-size: 9px; }
+  .lb-cond .lc-b { height: 17px; line-height: 15px; font-size: 8.5px; }
   .lb-hero-in { padding: 7px 10px 8px; }
   .lb-kick { font-size: 8.5px; padding: 1px 6px; }
   .lb-rnd { font-size: 16px; letter-spacing: -.5px; }
@@ -4392,6 +4426,11 @@ body.admin-on .m-skip { display: inline-flex !important; align-items: center; }
 .sec-banner .sb-x { flex: 0 0 auto; width: 20px; height: 20px; border: none; background: rgba(255,255,255,.08); color: #c9d8c3; border-radius: 7px; font-size: 10px; font-weight: 900; }
 @keyframes secIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 #screen-home.has-brief .lobby { height: calc(100dvh - 92px); }
+/* v94b — 한 열(≤700px)·세로에서는 배너가 있든 없든 로비 높이를 내용에 맡긴다.
+   고정 높이 + 118px 고정 행이 겹치면 타일이 자기 칸을 넘어 ‘구단 정보’ 시트를 덮는다(제보). */
+@media (max-width: 700px), (orientation: portrait) {
+  .lobby, #screen-home.has-brief .lobby { height: auto; }
+}
 
 /* ═════════ v90 — 구단 비서 오버레이(#m-sec) : 전신 기상캐스터 무대 ═════════
    시안 A(첫 브리핑) · 시안 B(경기 후·특별 이벤트 보고)를 같은 무대로 그린다.
@@ -4399,7 +4438,7 @@ body.admin-on .m-skip { display: inline-flex !important; align-items: center; }
      · 오른쪽: 전신 비서 <img>(시안 A 368px · 시안 B 346px) + 발밑 그림자·후광
      · 등장 translateX(100px)→0 · opacity 0→1 0.45s / 퇴장 0.35s 스르륵
      · 스크림 좌 0.94 → 우 0.10 — 오른쪽 게임 화면이 비쳐 "게임 위에 서 있는" 느낌 */
-#m-sec { position: fixed; inset: 0; z-index: 58; display: none; padding: 0; }
+#m-sec { position: fixed; inset: 0; z-index: 58; display: none; padding: 0; height: 100vh; height: 100dvh; }
 #m-sec.on { display: block; }
 #m-sec .sec-stage { position: absolute; inset: 0; overflow: hidden; }
 body.sec-open .sec-banner { visibility: hidden; }
@@ -4450,10 +4489,18 @@ body.sec-open .sec-banner { visibility: hidden; }
   background: #f0c15a; box-shadow: 0 0 12px rgba(240,193,90,.95);
 }
 
-/* ── 브리핑 패널(공통) ───────────────────────────────────────── */
-#m-sec .sec-panel { position: absolute; color: #edf3ee; max-height: calc(100% - 32px); overflow: hidden; }
+/* ── 브리핑 패널(공통) ────────────────────────────────────────
+   v94b — 항목이 5줄 이상 쌓여도 하단 [비서실]·[확인] 버튼이 잘리지 않게
+     패널을 flex 컬럼으로 두고, 머리(제목·점수)·꼬리(버튼)는 flex-shrink:0 으로 고정
+     가운데 목록(.sc-list · .st-rows · .st-txt)만 flex:1 + overflow-y:auto 로 스크롤한다.
+     max-height 는 각 패널의 top 오프셋만큼 빼서 아래 여백 10px 를 남긴다. */
+#m-sec .sec-panel {
+  position: absolute; color: #edf3ee; display: flex; flex-direction: column;
+  max-height: calc(100% - 16px); overflow: hidden;
+}
 #m-sec .sec--a .sec-panel {
   left: 24px; top: 30px; width: 512px; padding: 15px 18px 14px; border-radius: 18px;
+  max-height: calc(100% - 40px);
   background: linear-gradient(180deg, rgba(10,30,26,.93), rgba(7,22,19,.95));
   border: 1px solid rgba(240,193,90,.36);
   box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
@@ -4464,6 +4511,22 @@ body.sec-open .sec-banner { visibility: hidden; }
   background: linear-gradient(180deg, rgba(13,37,32,.96), rgba(8,26,22,.97));
   border: 1px solid rgba(240,193,90,.30);
   box-shadow: 0 20px 44px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06);
+  max-height: calc(100% - 34px);
+}
+/* v94b — 머리·꼬리는 줄어들지 않는다(버튼이 절대 잘리지 않게) */
+#m-sec .st-head, #m-sec .st-title, #m-sec .st-say, #m-sec .st-foot,
+#m-sec .sc-top, #m-sec .sc-say, #m-sec .sc-foot { flex: 0 0 auto; }
+/* 가운데 목록만 스크롤 — 5줄이 넘어가도 여기서만 넘친다 */
+#m-sec .sc-list, #m-sec .st-rows { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+#m-sec .st-txt { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* 창단식(시안 f)은 폼 전체가 한 덩어리 — 좌우 배치는 그대로 두고 세로만 스크롤 */
+#m-sec .sec--f .fdw-wrap { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* 얇은 스크롤 막대 — 목록이 더 있다는 걸 보이게 */
+#m-sec .sc-list::-webkit-scrollbar, #m-sec .st-rows::-webkit-scrollbar, #m-sec .st-txt::-webkit-scrollbar,
+#m-sec .fdw-wrap::-webkit-scrollbar { width: 4px; }
+#m-sec .sc-list::-webkit-scrollbar-thumb, #m-sec .st-rows::-webkit-scrollbar-thumb,
+#m-sec .st-txt::-webkit-scrollbar-thumb, #m-sec .fdw-wrap::-webkit-scrollbar-thumb {
+  background: rgba(240,193,90,.35); border-radius: 4px;
 }
 #m-sec .sec-panel.swap { animation: secSwap .2s ease both; }
 
@@ -4531,6 +4594,7 @@ body.sec-open .sec-banner { visibility: hidden; }
   border: 1px solid rgba(240,193,90,.40);
   box-shadow: 0 18px 44px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06);
   backdrop-filter: blur(7px);
+  max-height: calc(100% - 26px);
 }
 #m-sec .sec--f .st-title { font-size: 17px; margin-bottom: 1px; }
 #m-sec .sec--f .st-say { margin-bottom: 8px; }
@@ -4684,8 +4748,16 @@ body.sec-open .sec-banner { visibility: hidden; }
 
 /* 낮은 가로(740×360 등) — 패널·전신이 서로 가리지 않게 폭을 줄인다 */
 @media (max-width: 800px), (max-height: 380px) {
-  #m-sec .sec--a .sec-panel { width: 470px; left: 18px; top: 22px; padding: 12px 15px 12px; }
-  #m-sec .sec--b .sec-panel { width: 486px; left: 16px; top: 20px; }
+  #m-sec .sec--a .sec-panel { width: 470px; left: 18px; top: 22px; padding: 12px 15px 12px; max-height: calc(100% - 32px); }
+  #m-sec .sec--b .sec-panel { width: 486px; left: 16px; top: 20px; padding: 10px 13px 10px; max-height: calc(100% - 30px); }
+  #m-sec .sec--f .sec-panel { max-height: calc(100% - 21px); }
+  /* v94b — 낮은 화면에서 5줄이 최대한 넉넉히 보이게 줄 간격만 살짝 좁힌다 */
+  #m-sec .sc-list { gap: 3px; margin-top: 6px; }
+  #m-sec .sc-row { padding: 4px 8px; }
+  #m-sec .sc-say { margin-top: 7px; padding: 7px 10px; }
+  #m-sec .sc-foot { margin-top: 7px; }
+  #m-sec .st-rows { gap: 4px; margin-top: 6px; }
+  #m-sec .st-foot { margin-top: 8px; }
   #m-sec .sec--a .sec-cast { right: 20px; }
   #m-sec .sec--b .sec-cast { right: 16px; }
   #m-sec .sec-link { display: none; }

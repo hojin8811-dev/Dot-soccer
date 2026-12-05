@@ -239,8 +239,9 @@
   }
 
   /* ═════════════════════════ 4. 전면 광고 훅 (리그 3경기마다 · 5초 뒤 건너뛰기) ═════════════════════════ */
-  /* AD_ON = false 한 줄이면 전면 광고 훅을 통째로 끈다(테스트 기간에 광고를 빼고 싶을 때) */
-  var AD_ON = true, AD_EVERY = 3, AD_SECONDS = 5, AD = { open: false, left: 0, timer: null, cb: null };
+  /* AD_ON = false 한 줄이면 전면 광고 훅을 통째로 끈다(테스트 기간에 광고를 빼고 싶을 때)
+     v94b — 테스트 기간에는 끈다. 출시할 때 이 한 줄만 true 로 되돌리면 3경기마다 광고가 다시 뜬다. */
+  var AD_ON = false, AD_EVERY = 3, AD_SECONDS = 5, AD = { open: false, left: 0, timer: null, cb: null };
   /* 리그 경기를 시작할 때 game.js 가 부른다. 이번 경기 전에 광고를 띄워야 하면 true(1회 소모). */
   function adDue(kind) {
     if (!AD_ON) { return false; }
