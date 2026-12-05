@@ -13,7 +13,7 @@
 
 **검증** — `scripts/v96_check.py ver dir air pass cam layout feel perf regress` **115/115 PASS** (방향 마커 22개·링 바깥 2.5~2.7px·끄면 그 자리 픽셀 변화 · 공중볼 z=12 공 1.35배·그림자 1.86배·고도 타원 · 패스·스루·크로스 줄기 33점·리시브 링·반달 아크 · 카메라 2.301·시야 1.13배·토큰 17.9~19.3px · 844×390/740×360 넘침 0 · 60fps · 90분 완주 `__DS_ERRS` 0) · 회귀 `scripts/v95_check.py` · `scripts/v94c_check.py` 170/170 · `scripts/v94b_check.py` 58/58 · `scripts/v94_check.py` 147/147 · 캡처 `preview/v96/`
 
-**배포** — https://hojin8811-dev.github.io/Dot-soccer/?v=96&b=102
+**배포** — 커밋 `a5a39de` · Pages **built** · **라이브 md5 7/7 일치** · https://hojin8811-dev.github.io/Dot-soccer/?v=96&b=102
 
 ---
 
