@@ -10,7 +10,7 @@
 | **④** | **가독성 4.5:1** — 13종 모달 × 844×390/740×360 실측에서 4.5:1 미달이던 잔여 부품(포지션 잠금 안내·성장 보상 줄·특기/성향 줄·적성 라벨·나이/기분 인라인 칩) 보정. 큰 밝은 블록 0 | `css/style.css` |
 | **⑤** | **용어** — `"골드"` → `"금화"` 2건 | `js/game.js` |
 
-**검증** — `scripts/v96b_check.py` **205/205 PASS** (`ver` 22 · `bug` 6 · `tone` 173 = 모달 13종 × 2해상도 · `touch`/`text` 27 · `flows` 6 · `match` 7 · `sim` 10 — 2시즌 시뮬 `__DS_ERRS` 0) · 회귀 `v96_check.py` 115/115 · `v95_check.py` 67/67 · `v94c_check.py` 170/170 · `v94b_check.py` 58/58 · `v94_check.py` 147/147 · 캡처 `preview/v96b/`
+**검증** — `scripts/v96b_check.py` **294/294 PASS** (`ver` 21 · `bug` 6 · `tone` 205 = 모달 13종 × 2해상도 · `touch`/`text` 27 · `flows` 6 · `match` 7 · `sim` 10 — 2시즌 시뮬 `__DS_ERRS` 0 · `live` 12) · 회귀 `v96_check.py` 115/115 · `v95_check.py` 67/67 · `v94c_check.py` 170/170 · `v94b_check.py` 58/58 · `v94_check.py` 147/147 · 캡처 `preview/v96b/`
 
 **배포** — 커밋 `8bb5ee4` · Pages **built** · **라이브 md5 7/7 일치** · https://hojin8811-dev.github.io/Dot-soccer/?v=96&b=103
 
