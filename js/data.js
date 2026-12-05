@@ -2124,6 +2124,14 @@
 
   var KIT_COLORS = ['#c8432f', '#2f5fa8', '#2a7a45', '#d08a1e', '#6a34c0', '#1b7f88', '#c03a76', '#2b2b2b', '#f0e6cc', '#7aa832'];
   DS.KIT_COLORS = KIT_COLORS;
+  /* v94 — 구단주 응원 팩(상점 1회 상품) 전용 색·엠블럼.
+     사면 창단식·클럽>구단 꾸미기에 함께 열린다(없으면 기본 목록 그대로 — 기존 화면 영향 0). */
+  var KIT_COLORS_OWNER = ['#d4af37', '#0e5a49'];
+  DS.KIT_COLORS_OWNER = KIT_COLORS_OWNER;
+  DS.kitColorsFor = function (owner) { return owner ? KIT_COLORS.concat(KIT_COLORS_OWNER) : KIT_COLORS.slice(); };
+  var EMBLEMS_OWNER = [{ id: 'laurel', name: '월계관' }];
+  DS.EMBLEMS_OWNER = EMBLEMS_OWNER;
+  DS.emblemsFor = function (owner) { return owner ? EMBLEMS.concat(EMBLEMS_OWNER) : EMBLEMS.slice(); };
 
   /* ─────────────────────────  선수 생성  ───────────────────────── */
   var USED = {};
@@ -4292,6 +4300,17 @@
         g.quadraticCurveTo(cx + k * u * 2.3 - u * 1.0, cy, cx + k * u * 2.3 - u * 0.5, cy - u * 3.4);
         g.fill();
       }
+    } else if (id === 'laurel') {
+      /* v94 — 구단주 전용 월계관: 양쪽 잎 갈래 + 가운데 별 */
+      var sd2;
+      for (sd2 = -1; sd2 <= 1; sd2 += 2) {
+        g.beginPath();
+        g.moveTo(cx + sd2 * u * 2.9, cy + u * 3.3);
+        g.quadraticCurveTo(cx + sd2 * u * 4.3, cy - u * 1.2, cx + sd2 * u * 1.5, cy - u * 3.5);
+        g.quadraticCurveTo(cx + sd2 * u * 2.6, cy - u * 0.8, cx + sd2 * u * 2.1, cy + u * 3.2);
+        g.closePath(); g.fill();
+      }
+      starPath(g, cx, cy + u * 0.1, 5, u * 1.35, u * 0.58); g.fill();
     } else if (id === 'moon') {
       g.beginPath(); g.arc(cx, cy, u * 3.4, 0, Math.PI * 2); g.fill();
       g.fillStyle = shade(shirt, -22);

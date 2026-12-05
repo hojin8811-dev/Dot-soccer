@@ -1,7 +1,8 @@
 # 인수인계 — 《꼬마일레븐 FC》 (`Dot-soccer`)
 
-> 기준 **v93 (`?v=93&b=96`) — 페널티킥(PK) 직접 차기: 골대 정면 무대 · 드래그/탭 슛 · 점선 예보·파워 게이지 · 10초 카운트다운 · 승부차기 우리 키커** · 2026-12-05
-> 라이브 **`https://hojin8811-dev.github.io/Dot-soccer/?v=93&b=96`**
+> 기준 **v94 (`?v=94&b=97`) — 테스트용 관리자 전용 구단 상점 · 인앱결제(IAP) 구조: 노출 제어(IAP_PUBLIC) · 스페셜 비서 10명 단품 1,900원 · 세이브 슬롯 2~5 · 감독 편의 패스 · 구단주 응원 팩 · 광고 제거 패스** · 2026-12-05
+> 라이브 **`https://hojin8811-dev.github.io/Dot-soccer/?v=94&b=97`**
+> 이전 기준 — **v93 (`?v=93&b=96`)** 페널티킥(PK) 직접 차기(PK 무대 · 드래그/탭 슛 · 10초 · 승부차기)
 > 이전 기준 — **v92 (`?v=92&b=95`)** 오프닝 4컷(자신만만한 취임 회견 · 무전술 파국 · 이제 당신이 감독 · 목표는 우승)
 > 이전 기준 — **v91 (`?v=91&b=94`)** 창단식 위자드(구단명·유니폼·엠블럼) · 골 도파민 연출(아케이드 GOAL!!·폭죽·2단 쉐이크)
 > 이전 기준 — **v90 (`?v=90&b=93`)** 기상캐스터 비서: 전신 브리핑(시안 A)·경기 후/특별 이벤트 보고(시안 B)·세이브 안전장치 5건
@@ -76,6 +77,7 @@
 > **v66 변경은 2-35절** — 크로스 존(사각지대) 발 슛 금지 → 컷백·크로스·안쪽 컷인 · 미니맵 제거 · 캔버스 641×334 · 토큰 0.49
 > **v65 변경은 2-34절** — 네 가지 공격 루트(측면 돌파·뒷공간 스루·아크 중거리·박스 2:1) · 반대편 전환 패스·고립 보정 · SEP_K 1.62 스페이싱
 > **v86 변경은 2-55절** — 팀컬러별 골킥(`goalKickProfile`: 티키타카 +3 · 점유 +2 · 짧은패스/롱볼억제 +1 · 직선롱볼 −3 …) · **주력 75% + 반대 25% 혼합**(`v86DecideWay`) · 롱 골킥(하프라인 낙하 58±7월드 · 속도 52 · 체공 1.0초 · 정점 z 10 · 공중은 지상 차단 면제 · 리시버 없는 루즈볼 경합) · 골킥 대형(CM/AM/FW 하프라인 대기 + 상대 1명 경합) · 갇힌 빌드업 팀의 탈출 롱킥 · `scripts/v86_check.py` · `?v=86&b=89`
+> **v94 변경은 2-62절** — **테스트용 관리자 상점**(`js/iap.js` 신규 · `IAP_PUBLIC=false` · 관리자 모드에서만 노출) · 상품표(비서 10명 1,900 · 슬롯 2~5 1,900 · 감독 편의 3,900 · 구단주 팩 1,900(1회) · 광고 제거 3,900) · 결제 브리지(AndroidBilling · TWA DigitalGoods · 테스트 결제/복원) · 권한은 세이브와 분리(`dot-soccer-iap-v1`) · 편의(빠른 진행·프리셋 3칸) · 광고 훅(리그 3경기·5초) · 세이브 슬롯 활성 포인터 · `scripts/v94_check.py` · `?v=94&b=97`
 > **v92 변경은 2-60절** — **오프닝 4컷**(`assets/opening/op-1~4.webp` 1600×900 ×4 = 765KB · `sw.js` 캐시) · 타이틀 '게임 시작' → 0.62초 뒤 `opMaybeAuto()` → 4장 → 로비(마지막 [시작하기]·[건너뛰기]) · 좌상단 `꼬마일레븐 · 오프닝`/우상단 `n / 4`/하단 CHAPTER 띠 + 제목 + 두 줄 카피 + 4점 + `[건너뛰기][이전][다음]` · `localStorage['dot-soccer-opening-v1']` 1회 기억 + `[? 가이드]` 시트 `[▶ 오프닝 다시 보기]`(`data-act="opening"`) · 실명·실제 협회 이름 0(전부 가상 '협회·전임 감독·낙하산') · 가로 전용이라 9:16 → **16:9**(844×390 cover · `object-position:center 18%`) · `scripts/v92_check.py` 35/35 · `?v=92&b=95`
 > **v93 변경은 2-61절** — **PK 직접 차기**(우리 팀 PK 찬스 → 피치 위 무대: 골대 정면·키퍼·공 · 공에서 골문 쪽으로 **드래그**로 방향·높이·파워(끈 길이) · **점선 예보 궤적 + 파워 게이지** · 골대 안 **탭** 보조 입력 · **10초 카운트다운 + [자동 슛]** · 자동(관전) 모드면 종전 자동) · **판정**(조준 오차(파워·키커 발) → 골문 안/밖·골대 · 키퍼 읽기(`gkPk`)·다이빙 커버리지 → 골/선방 · xG 는 같은 모델의 기대값) · 슛은 **엔진의 진짜 슛**으로 이어져 v91 GOAL!! 연출·스코어·득점자·xG·슈팅로그·결과서까지 그대로 · **승부차기**(FA컵·대륙·클럽 월드컵 무승부) 우리 키커 5명 직접 + 상대 자동 → `tie.pk`·결과서 `PK n-m` 일치 · `scripts/v93_check.py` 100/100 · `?v=93&b=96`
 > **v91 변경은 2-59절** — **창단식 위자드**(새 게임 부트 → 비서 한하늘 "감독님, 먼저 우리 구단 이름과 유니폼부터 정하고 시작할까요?" · `#m-sec` 무드 `f` 600px 패널 · 구단명 입력 + 추천 4칩 · 유니폼/반바지 10색 · 엠블럼 8종 · MY CLUB 카드 실시간 미리보기 · [창단 완료] → `S.club` 즉시 반영·저장 → 같은 무대에서 첫 브리핑 1단계 / [나중에] 기본 구단 · `S.secretary.found`(경기 치렀거나 이름·유니폼·엠블럼을 바꾼 세이브는 건너뜀)) · **골 도파민 연출**(2단 카메라 쉐이크 `kickCam(7.6,0.20,rot)` + 0.10초 뒤 잔진동 · 0.05초 화이트 → 0.15초 암전 → 팀컬러 비네트 · 0.075초 임팩트 정지 · 슬로모션 k 0.24 · 중앙 `GOAL!!` 아케이드 팝업(광선·사선판·색수차·스코어·득점자) · 화면 폭죽 158발 + 피치 컨페티 · 실점은 `실점` 회색빨강으로 구분 · 웹툰 카드는 팝업 0.88초 뒤 · ×2/×3은 `goalTempo`(1.0×배속)+컷인 생략으로 실제 1초대) · `scripts/v91_check.py` 103/103 · `?v=91&b=94`
@@ -176,6 +178,82 @@ v91 회귀 — `scripts/v91_check.py` 재실행 결과는 아래 참고. 캡처 
 - 캡처 `preview/v93/` — `v93-pk-aim-844x390.png` · `v93-pk-844x390.png` · `v93-pk-after-844x390.png` · `v93-pk-740x360.png` · `v93-so-844x390.png` · `v93-so-result-844x390.png` · `v93-match-report-844x390.png` · 라이브 `v93-live-pk-844x390.png` · `v93-live-goal-844x390.png` · `v93-live-so-844x390.png`
 - **QA 훅**(하네스 전용): `M.pkState()` · `M.pkAim(gx,gy,power)` · `M.pkAuto()` · `M.pkGeom()` · `M.v92()` · `M.pkSample(gx,gy,power,n)` · `M.pkFast(k)` · `M.pkShootout(opts)` · `M.pkQaAuto(on)`
 - **저장 호환** — 세이브 구조 변경 없음. `M.start()`·`M.stop()` 이 무대를 닫고, `qaSim`/`skipToEnd` 는 `PK.qaAuto` 로 자동 처리해 90분 시뮬이 멈추지 않는다
+
+## 2-62. v94 — 테스트용 관리자 전용 구단 상점 · 인앱결제(IAP) 구조 (`?v=94&b=97`, 2026-12-05)
+
+호진님 요청 원문 — *"아직은 테스트기간이니 관리자모드로만 상점열리게 세팅"*
+(직전 대화에서 확정한 상품표: 스페셜 비서 10명 단품 1,900원 · 세이브 슬롯 2~5 1,900원 · 감독 편의 패스 3,900원 ·
+구단주 응원 팩 1,900원(1회) · 광고 제거 패스 3,900원 · **무뽑기/확률 가챠 금지 = 확정 상품만**).
+
+### ① 노출 제어 — 일반 유저에게는 상점이 없다 (`js/iap.js`)
+
+| 구분 | 내용 |
+| --- | --- |
+| **플래그** | `js/iap.js` 의 **`var IAP_PUBLIC = false;`** 한 줄. `visible() = IAP_PUBLIC || 관리자 모드`. 출시 때 `true` 로 바꾸면 전체 공개 |
+| **관리자 판정** | 기존 v79 관리자 모드 그대로 — **구단 로고 5연타** 또는 **`?admin=1`**(v94에서 추가, `boot()` 에서 `S.admin.on=true`). 상태는 `S.admin.on` 에 남아 새로고침 유지 |
+| **보이는 곳** | ⑴ 헤더 `🛒 상점` 칩 ⑵ 비서실 `🛒 상점에서 해금` ⑶ **잠긴 비서 카드를 누르면** 상점의 그 비서 자리로(금색 포커스) ⑷ 잠금 표기가 `잠김` → `1,900원` |
+| **안 보이는 곳** | 일반 모드에서는 위 4가지가 **전부 없음**. `DS.IAP.open()` 도 차단(토스트 `상점은 테스트 기간 동안 관리자 모드에서만 열립니다`) · 잠긴 비서 탭은 종전 토스트 그대로 |
+| **자동 닫힘** | 관리자 모드를 끄면(5연타) 열려 있던 상점도 같이 닫힌다 |
+
+### ② 상품표 — 한 표에서만 바뀐다 (`js/iap.js`)
+
+| 상품 | id | 가격 | 효과 |
+| --- | --- | --- | --- |
+| 스페셜 비서 10명(단품) | `sec_yerin` … `sec_chaerin` | **1,900원 / 인** | `DS.SECRETARIES`(premium) 잠금 슬롯과 1:1 — 사면 `S.secretary.unlocked` 에 들어가고 바로 교체 가능 |
+| 세이브 슬롯 2~5 | `slot_2` … `slot_5` | **1,900원 / 슬롯** | 1번 무료. 2~5번 키 `dot-soccer-v3-slot-N` 개방 |
+| 감독 편의 패스 | `pass_coach` | **3,900원** | 친선·S매치·챌린지·타워 + 전력 6 이상 약한 리그 상대 `[⏭ 빠른 진행]`(실제 엔진 90분) · 전술 프리셋 **1 → 3칸** |
+| 구단주 응원 팩(1회) | `owner_pack` | **1,900원** | 헤더 `👑 구단주` · 전용 엠블럼 `laurel`(월계관) · 전용 유니폼 색 `#d4af37`·`#0e5a49` · **지원금 3,000**(세이브당 1회) |
+| 광고 제거 패스 | `pass_noads` | **3,900원** | 리그 3경기마다 5초 스킵 전면 광고 영구 제거(+`AndroidAds.setAdsRemoved(true)`) |
+
+- **확률형 뽑기·가챠 없음** — 상점 머리에 `확정 상품만 판매합니다 · 확률형 뽑기 없음` 상시 표기.
+- 비서 이름·역할·일러스트는 `DS.SECRETARIES` 에서 그대로 당겨 쓴다(별도 목록을 만들지 않는다).
+
+### ③ 결제 브리지 (`Bridge` 한 곳)
+
+| 경로 | 계약 |
+| --- | --- |
+| **Android WebView** | `window.AndroidBilling.purchase(sku)` → `'ok' / 'cancel' / 'fail' / JSON` — 비동기면 `window.DS_IAP_RESULT(ok, sku, token, err)` 콜백. 복원은 `AndroidBilling.restore()` → `[{sku, token}]` JSON |
+| **TWA(Play)** | `navigator.getDigitalGoodsService('https://play.google.com/billing').listPurchases()` — 결제 시트는 Play 가 띄우고, 돌아오면 **[🔄 구매 복원]** 으로 확인 |
+| **테스트** | 브리지가 없으면 테스트 결제 — 확인 시트에 `테스트 결제 · 실제로 청구되지 않습니다` 를 띄우고 0.55초 뒤 성공. 실제 청구 0 |
+| **광고** | `window.AndroidAds.showInterstitial()` · `setAdsRemoved(true)` (없으면 무시) |
+
+- **권한 저장은 세이브와 분리**: `localStorage['dot-soccer-iap-v1'] = {v:1, owns:{id:{at,src,token}}, ad:{n,shown,last}, log:[]}`.
+  세이브 슬롯을 바꾸거나 `게임 초기화` 를 해도 **산 상품은 그대로**(비소모성 상품의 정석). 부팅·구매 때마다 `iapApply()` 가 세이브에 반영한다.
+
+### ④ 상점 UI (`#m-iap` · `css/style.css` 끝)
+
+- 에메랄드 나이트(v68) 감성: 다크 에메랄드 글래스 패널 + 골드 테두리 + 크림/라임 버튼. **100% 한국어**.
+- 탭 3개 — `스페셜 비서`(10명 그리드 5×2) · `편의 · 패스`(패스 2종 카드 + 기능 3줄) · `구단 · 슬롯`(구단주 팩 + 슬롯 5줄).
+- 844×390 에서 **10명이 스크롤 없이 한 화면**(본문 265px = 내용 265px) · 740×360·915×412 넘침 0 · 머리에 `보유 n` · 아래에 `[🔄 구매 복원]`.
+- 결제 확인 시트(`.iap-confirm`) · Esc/✕ 닫기 · 관리자 모드 OFF 시 자동 닫힘.
+- 클릭은 **`data-iap`** 로만 받는다(`data-act` 는 game.js 라우터가 먼저 먹는다).
+
+### ⑤ 편의 기능 연결 (`js/game.js`)
+
+| 기능 | 구현 |
+| --- | --- |
+| **빠른 진행** | `quickSimEligible(kind)` — 패스 보유 + (smatch·challenge·tower·hof·farewell **또는** 우리 전력 − 상대 ≥ 6인 리그). 로비 히어로(비관리자) `.lb-qs`, 경기 HUD `#m-qs`, `startMatch(kind,{quickSim:true})` → `adminSkipWhenReady()` 와 같은 엔진 스킵. **가짜 점수 아님**(골·평점·폼·결과서·승점 그대로) |
+| **전술 프리셋 3칸** | `S.ctacSaves[3]`(1번은 기존 `S.ctacSave` 와 동기). `ctacSlotsHTML()` 이 `DS.IAP.presetSlots()` 만큼 그리고, 미보유면 `2·3 감독 편의 패스로 3칸` 잠금 줄 |
+| **구단주 팩** | `S.iapOwner.grant` 로 1회만 지원금 3,000 · `DS.kitColorsFor(owner)`·`DS.emblemsFor(owner)` 로 창단식·구단 꾸미기에 전용 색 2종·월계관 추가(`DS.Art.drawEmblem` 에 `laurel` 신규) |
+| **광고 훅** | `startMatch` 의 리그 분기에서 `DS.IAP.adDue('league')` → `adShow(cb)` 로 광고를 닫은 뒤 **같은 경기를 이어서** 시작(`opt.__adPassed` 로 재진입 1회). 3·6·9…번째 리그 경기 |
+| **세이브 슬롯** | `ACTIVE_SLOT`(1~5, `localStorage['dot-soccer-active-slot']`) — `save()`·`load()` 가 **활성 슬롯 키**로만 오간다. 슬롯 전환은 포인터만 바꾸고 `save()` 잠금(`SAVE_LOCK`)으로 이탈 자동 저장이 덮어쓰지 않게 함. `게임 초기화` 는 활성 슬롯만 비운다 |
+
+### ⑥ QA · 검증
+
+`scripts/v94_check.py ver gate shop buy slots ad quick regress` — **147/147 PASS** (콘솔/페이지/HTTP 오류 0)
+- **ver** 45 — 캐시 버스터 `?v=94&b=97` · sw 캐시 `dot-soccer-v94` · iap.js 프리캐시 · IAP_PUBLIC 한 줄 · 상품표/브리지/광고 구현 지점 · data.js `laurel` · CSS 클래스
+- **gate** 15 — 일반 모드(칩 0 · `visible()` false · `open()` 차단 · 비서실 버튼 0 · 잠금 '잠김' · 잠긴 비서 탭 무반응) / `?admin=1` / 로고 5연타 / 관리자 OFF 시 자동 닫힘 · 헤더 넘침 0
+- **shop** 21 — 3탭 · 비서 10명 1,900원 · 10명 한 화면(844×390) · 패스 3,900원×2 · 슬롯 5칸(4 잠금) · 구단주 팩 · 텍스트 넘침 0 · 이미지 10/10 · X/Esc 닫기 · 740×360
+- **buy** 23 — 테스트 결제 확인 시트 → 권한 부여 → 세이브 해금 → 카드 보유 → 새로고침 유지 → 비서 교체 유지 · 구단주 팩 지원금 3,000(1회, 중복 0) · 전용 색/엠블럼 · 월계관 픽셀 · 패스 효과 · 복원 안내
+- **slots** 12 — 잠긴 슬롯 차단 · 1번 무료 · 2번 구매 · 저장(49KB) · 메타 · 불러오기 후 금화/구단 복원 · 원래 슬롯 보존 · 활성 포인터
+- **ad** 11 — 3·6번째만 발동 · FA컵 0 · 5초 잠금 → 건너뛰기 · 콜백 1회 · 실제 킥오프 흐름 · 패스 보유 시 0
+- **quick** 8 — 패스 없음 차단 · 친선/타워/hof 가능·FA컵 불가 · 프리셋 3칸 · HUD 버튼 · 빠른 진행 90분 결과서 · 2번 칸 저장 · 넘침 0
+- **regress** 12 — 비서실 상점 버튼/가격 · 탭 5종 전환 · **90분 완주(×3, 60초)** · `__DS_ERRS` 0 · 옛 세이브 `ctacSaves` 보정 · 콘솔/HTTP 오류 0
+- **캡처** `preview/v94/` — `v94-lobby-normal-844x390` · `v94-lobby-admin-844x390` · `v94-shop-secretary|pass|club-844x390` · `v94-shop-confirm` · `v94-shop-owned` · `v94-shop-740x360` · `v94-shop-915x412` · `v94-ad-5s` · `v94-ad-kickoff` · `v94-quick-button` · `v94-quick-result` · `v94-quick-presets` · `v94-secretary-room` · `v94-owner-badge` · `v94-regress-result`
+
+**바뀐 파일** — `js/iap.js`(신규) · `js/game.js`(노출·편의·슬롯·광고 연결) · `js/data.js`(구단주 전용 색·엠블럼·`laurel` 드로잉) ·
+`index.html`(오버레이 2개 + iap.js + `?v=94&b=97`) · `css/style.css`(상점·광고·프리셋 슬롯) · `sw.js`(캐시 v94 · iap.js 프리캐시) ·
+`manifest.webmanifest` · `scripts/v94_check.py`(신규) · `preview/v94/` · `README.md` · `HANDOFF.md`
 
 ## 2-59. v91 — 창단식 위자드 + 골 도파민 연출 (`?v=91&b=94`, 2026-12-05)
 
@@ -3799,6 +3877,9 @@ v42 확인값 (2026-11-29, 로컬 Playwright Chromium 844×390 · `?v=42&b=44`):
 | `js/data.js` | 선수 500·감독 50·리그(**2부 상한 66**)·전술 카드 **18**·초상화 `DS.Art`·`POT_RANGE`/`fitPot`·소수 성장·`LOCK_FX`/`teamMood`/`potPct`·`INITIAL_EUN` + **v42 `PASSIVES`·`REP_TIERS`·`CONT_CLUBS`·`MGR_SKILLS`·`FORM_LV_XP`·`TOWER`·`RESEARCH`·`SPONSOR_DEALS`·`FACILITIES`(아카데미)·`FAC_LV_MAX`/`FAC_MASTER_TIER`/`coachSlots`·`potOf` 각성 보너스·아카데미 시설 일러스트** | ~4,480 |
 | `js/game.js` | 화면·라우팅 — `playerModal`(상세창) · `ctacHTML` · `moodHTML`/`rosterHTML` · `TUT_STEPS` · `seasonPrize` · `buildMatchCfg`/`qaCfg` · `talkHTML` · `coachOneLine` · **v47 `GUIDE_STEPS`(4단계)/`guideBookModal()`/`GUIDE_BOOK`/`guideBookBody()`/`hintBarHTML()`/`tipCardHTML()`/`guideTipsOn()`** · 결과서·세이브 + **v42 `ensureV42`/`repAdd`/`repHTML` · `v42Action`(액션 라우터) · `passiveHTML`/`awakenInfo`/`doAwaken`/`passPickModal` · `skillTreeHTML`/`skillFx`/`formationLvHTML` · `retireModal`/`doRetire`/`coachListHTML`/`mentorTick` · `contInit`/`contApply`/`contBracketHTML`/`contHTML` · `towerHTML`/`towerClear` · `facilityCardHTML`/`researchHTML`/`dealHTML`/`auditionHTML` · `renderClub` 서브탭 4개 · `v42Income`/`v42After`/`v42MatchPayload`** | ~8,570 |
 | `js/pvp.js` · `js/bgm.js` | 비동기 PvP(**`LIMITS.levelMax 40`·`powerMax 95`·`pvpRating` 잠재 상한**) / 테마 BGM | 705 / 675 |
+| `js/iap.js` | **v94 테스트 상점·인앱결제** — `IAP_PUBLIC`(=false) · 상품표(`secList`/`PASSES`/`ONCE`/`slotProducts`) · 권한 저장(`dot-soccer-iap-v1`) · `Bridge`(AndroidBilling·TWA DigitalGoods·테스트) · 상점 UI(`#m-iap` 3탭·결제 확인 시트) · 전면 광고 훅(`adDue`/`adShow` 5초) · `DS.IAP{owns,grant,open,adState,presetSlots,quickOK,state}` | ~640 |
+| `scripts/v94_check.py` | **v94 검증 하네스** — `[출력폴더] [ver\|gate\|shop\|buy\|slots\|ad\|quick\|regress\|ui\|live]`. 노출 제어 · 상점 3탭 · 테스트 결제/유지/복원 · 세이브 슬롯 전환 · 광고 3경기 · 빠른 진행/프리셋 · 90분 완주 | — |
+| `preview/v94/` | v94 스크린샷 — lobby-normal / lobby-admin / shop-secretary·pass·club / shop-confirm / shop-owned / shop-740x360 / shop-915x412 / ad-5s / ad-kickoff / quick-button·result·presets / secretary-room / owner-badge / regress-result | — |
 | `assets/portraits/pNNN.png` | 선수 초상화 **500장**(카드·상세창) | 78MB |
 | `assets/portraits/head/pNNN.png` | 피치 원형 토큰용 두상 **500장** | 24MB |
 | `css/style.css` | HUD·모달·회전 안내 + v41 `.cup-*`/`.bk-*`/`.aw-*`/`.hof-*`/`.bg-row`/`.trophy-card` + **v42 `.club-sub`/`.club-sum` · `.rep-*` · `.fac-mst` · `.aw-box`/`.aw-bar` · `.pslot`/`.passrow` · `.sk-grid`/`.sk-branch` · `.form-lv` · `.tw-row`/`.tw-*` · `.rs-row` · `.deal-card`/`.dc-*` · `.mday-row` · `.coach-row`/`.ret-row`/`.retire-hero` · `.aud-row`/`.aud-id`** + **v47 `.tb-guide` · `.gb-sheet`/`.gb-tabs`/`.gb-tab`/`.gb-row`/`.gb-no`/`.gb-tx`/`.gb-note`/`.gb-opt` · `.co-hint`(+`.compact`) · `.m-tip47` · `.adv-tip`** | ~3,130 |
@@ -3962,6 +4043,19 @@ v42 확인값 (2026-11-29, 로컬 Playwright Chromium 844×390 · `?v=42&b=44`):
 - **AI 전력 성장은 `lgOpenSeason` 안에서만** 한다 — `newSeason` 의 옛 `DS.TEAMS[i].strength + 1` 루프를 되살리면 이중 성장한다.
 - **클럽 월드컵 해금은 '지난 시즌' 대륙 성적**으로 판정한다(`lgCloseSeason` 스냅샷). `contInit()` 이 `v.cont` 를 새로 만들기 전에 스냅샷을 떠야 한다.
 - **특수 룰 패널티는 `v42MatchPayload` 의 `out.rule`** 로 들어간다(타워 룰과 같은 형식). 리그 경기에서만 붙고, 컵·대륙·월드컵에는 붙지 않는다.
+
+### 6-6. v94 주의 — 테스트 상점·인앱결제
+- **상점 공개는 `js/iap.js` 의 `IAP_PUBLIC` 한 값**이다. 화면 코드에 `true/false` 를 흩뿌리지 말 것 — `visible()` 이 유일한 판정이고, `game.js` 는 `iapShopOn()` 으로만 묻는다. 테스트 기간에는 **관리자 모드에서만** 열린다.
+- **권한은 세이브(`S`)가 아니라 `localStorage['dot-soccer-iap-v1']`** 에 있다. `S` 에 넣으면 세이브 슬롯을 바꾸거나 초기화할 때 산 상품이 사라진다(그건 환불 사고다). `S` 쪽은 `iapApply()` 가 파생시킨 **결과**(비서 해금·지원금 지급)만 갖는다.
+- **`iapApply()` 는 여러 번 불러도 안전해야 한다** — 비서 해금은 중복 push 를 막고, 지원금은 `S.iapOwner.grant` 로 세이브당 1회만. 이 가드를 지우면 새로고침마다 3,000원이 찍힌다.
+- **구단주 팩의 1회성은 세이브 단위**다. 게임을 초기화하면 새 구단이므로 지원금은 다시 지급된다(비소모성 권한 자체는 유지). 의도된 동작.
+- **세이브 슬롯은 `ACTIVE_SLOT` 포인터 하나로만 오간다** — `save()`·`load()` 가 `slotKeyOf(ACTIVE_SLOT)` 를 쓴다. `SAVE_KEY` 를 직접 `setItem` 하는 코드를 새로 넣으면 슬롯 모델이 깨진다.
+- **슬롯 전환 중 `SAVE_LOCK = 1`** — `beforeunload`·`visibilitychange` 의 자동 저장이 갈아끼운 세이브를 되돌려 쓰는 사고를 막는다(v94 개발 중 실제로 슬롯 전환이 취소됐다). 이 잠금을 풀면 다시 재발한다.
+- **`load()` 의 `ctacSave` if/else 사이에 코드를 끼워 넣지 말 것** — v94에서 3칸 배열 보정을 끼웠다가 `else` 가 다른 `if` 에 붙어 옛 세이브(전술 미저장)에서 `Cannot read properties of null` 로 세이브가 통째로 날아갔다. 보정은 `else` **뒤**에 둔다.
+- **광고는 `startMatch` 의 리그 분기에서만** — `DS.IAP.adDue()` 가 **호출 자체로 1회 소모**한다. 재진입은 `opt.__adPassed` 로 1회만. 다른 곳에서 `adDue` 를 부르면 카운트가 어긋나 3경기 주기가 깨진다.
+- **상점 클릭은 `data-iap`** 로만 받는다. `data-act` 로 달면 `game.js` 의 문서 클릭 라우터가 먼저 잡아 `onAction` 으로 보낸다.
+- **가격·구성은 `js/iap.js` 상품표 한 곳** — `1900`/`3900` 을 화면 코드에 직접 쓰지 말 것. 비서 목록도 `DS.SECRETARIES` 에서 당겨 쓴다(별도 명단을 만들면 v89와 어긋난다).
+- **빠른 진행은 가짜 점수가 아니다** — `adminSkipWhenReady()` 와 같은 `M.skipToEnd()` 를 쓴다. 새 경기 종류를 추가하면 `quickSimEligible` 의 화이트리스트도 같이 손본다(FA컵·대륙·월드컵은 제외 — 진행·보상이 걸린 경기).
 
 
 ## 2-43. v74 — 포메이션 상성 · 전술 궁합으로 OVR 5 차이 극복 (`?v=74&b=77`, 2026-12-03)

@@ -10,6 +10,10 @@
   var pick = U.pick;
 
   var SAVE_KEY = 'dot-soccer-v3-save';
+  /* v94 — 지금 플레이 중인 세이브 슬롯(1~5). 1번은 예전 그대로 SAVE_KEY, 2~5번은 별도 키.
+     세이브·로드는 '활성 슬롯' 키로만 오간다 — 슬롯을 갈아타도 각 슬롯의 진행이 서로 덮이지 않는다. */
+  var ACTIVE_SLOT = 1;
+  var SLOT_PTR_KEY = 'dot-soccer-active-slot';
   var MAX_SQUAD = 18;             /* v33 — 1군 정원 = 선발 11 + 벤치 7. (v32까지 22로 벤치에 앉을 수 없는 4명이 초과 승격됐다) */
   var SQUAD_FULL_MSG = '1군(선발+벤치 18명)이 가득 찼습니다. 선수를 방출/매각한 뒤 승격하세요.';
   var BENCH_SIZE = 7;
@@ -369,7 +373,8 @@
     var x = S.secretary;
     if (!Array.isArray(x.unlocked)) { x.unlocked = [DS.SECRETARY_DEFAULT || 'sec_haneul']; }
     if (x.unlocked.indexOf(DS.SECRETARY_DEFAULT || 'sec_haneul') < 0) { x.unlocked.unshift(DS.SECRETARY_DEFAULT || 'sec_haneul'); }
-    if (!x.id || x.unlocked.indexOf(x.id) < 0) { x.id = DS.SECRETARY_DEFAULT || 'sec_haneul'; }
+    /* v94 — 상점에서 산 스페셜 비서는 세이브의 unlocked 에 들어오기 전(부팅 직후)에도 선택을 유지한다 */
+    if (!x.id || (x.unlocked.indexOf(x.id) < 0 && !iapOwns(x.id))) { x.id = DS.SECRETARY_DEFAULT || 'sec_haneul'; }
     if (!x.tut || typeof x.tut !== 'object') { x.tut = { done: false, step: 0, runs: 0 }; }
     if (typeof x.tut.done !== 'boolean') { x.tut.done = !!(S.totals && S.totals.matches > 0); }
     if (typeof x.tut.step !== 'number') { x.tut.step = 0; }
@@ -491,9 +496,14 @@
      공간 부족·사생활 보호 모드에서 저장이 막히면 진행이 남지 않으므로, 오류를 남기고
      안내는 20초에 한 번만 띄운다(매 save 마다 토스트가 깜박이는 스팸 방지). */
   var SAVE_FAILED = 0, SAVE_ERR_MSG = '', SAVE_ERR_AT = 0;
+  /* v94 — 세이브 슬롯을 불러오는 중에는 저장을 잠근다.
+     페이지를 떠날 때(beforeunload·visibilitychange) 부르는 save() 가 방금 갈아끼운 세이브를
+     되돌려 쓰면 슬롯 전환이 취소되기 때문이다. */
+  var SAVE_LOCK = 0;
   function save() {
+    if (SAVE_LOCK) { return false; }
     try {
-      global.localStorage.setItem(SAVE_KEY, JSON.stringify(S));
+      global.localStorage.setItem(slotKeyOf(ACTIVE_SLOT), JSON.stringify(S));
       SAVE_FAILED = 0;
       SAVE_ERR_MSG = '';
       return true;
@@ -559,7 +569,7 @@
 
   function load() {
     try {
-      var raw = localStorage.getItem(SAVE_KEY);
+      var raw = localStorage.getItem(slotKeyOf(ACTIVE_SLOT));
       if (!raw) { return null; }
       var d = JSON.parse(raw);
       /* v90 [B-03] — 구세이브 검사(d.v !== 3..7)는 상위 버전 세이브를 통째로 버렸다.
@@ -691,6 +701,9 @@
           wide: Math.max(0, Math.min(100, Math.round(d.ctacSave.wide || 0)))
         };
       }
+      /* v94 — 전술 프리셋 3칸(감독 편의 패스). 옛 세이브는 1번 칸만 채운 3칸 배열로 보정한다 */
+      if (!Array.isArray(d.ctacSaves) || d.ctacSaves.length !== 3) { d.ctacSaves = [d.ctacSave || null, null, null]; }
+      if (!d.ctacSaves[0] && d.ctacSave) { d.ctacSaves[0] = d.ctacSave; }
       if (!d.tut || typeof d.tut !== 'object') { d.tut = { done: !!(d.totals && d.totals.matches > 0), step: 0, runs: 0 }; }
       if (typeof d.tut.done !== 'boolean') { d.tut.done = !!(d.totals && d.totals.matches > 0); }
       /* v89 — 구단 비서 상태 보정. 옛 세이브(이미 경기를 치른 구단)는 첫 브리핑을 접어 둔다. */
@@ -1157,6 +1170,8 @@
       applyAdminClass();
       renderHeader();
       if (currentTab === 'home') { renderHome(); }
+      /* v94 — 관리자 모드를 끄면 (관리자 전용) 상점도 같이 닫는다 */
+      if (!a.on && DS.IAP && DS.IAP.close) { DS.IAP.close(); }
       toast(a.on ? '🔧 관리자 모드 ON — 경기 스킵이 열렸습니다' : '관리자 모드 OFF');
       return a.on;
     }
@@ -1194,6 +1209,110 @@
     if (k === 'none') { toast('지금은 치를 경기가 없습니다.'); return false; }
     startMatch(k === 'cup' ? 'cup' : 'league', { adminSkip: true });
     return true;
+  }
+
+  /* ═════════════════  v94 — 테스트용 구단 상점(인앱결제) 연결  ═════════════════
+     상품표·권한 저장·결제 브리지·상점 UI 는 js/iap.js 가 맡고, 게임 상태에 닿는 효과만 여기서 처리한다.
+       · 스페셜 비서 해금        → S.secretary.unlocked
+       · 구단주 응원 팩(1회)     → 지원금 3,000 (세이브당 1번) + 헤더 👑 뱃지
+       · 세이브 슬롯 2~5         → localStorage 'dot-soccer-v3-slot-N' (1번은 기존 세이브 키 그대로)
+       · 감독 편의 패스          → 하위·친선 경기 [⏭ 빠른 진행] + 전술 프리셋 3칸
+     상점은 테스트 기간이라 관리자 모드(로고 5연타 · ?admin=1)에서만 보인다(iap.js 의 IAP_PUBLIC). */
+  var LIVE_KIND = 'league';
+  var IAP_SLOT_KEYS = ['dot-soccer-v3-save', 'dot-soccer-v3-slot-2', 'dot-soccer-v3-slot-3', 'dot-soccer-v3-slot-4', 'dot-soccer-v3-slot-5'];
+  function iapShopOn() { return !!(DS.IAP && DS.IAP.visible && DS.IAP.visible()); }
+  function iapOwns(id) { return !!(DS.IAP && DS.IAP.owns && DS.IAP.owns(id)); }
+  function iapWon(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원'; }
+  /* 하위·친선 경기인가 — 친선·S매치·챌린지·타워는 늘, 리그는 '우리보다 6 이상 약한 상대'만 */
+  function quickSimEligible(kind) {
+    if (!iapOwns('pass_coach')) { return false; }
+    if (DS.IAP.quickOK && DS.IAP.quickOK(kind)) { return true; }
+    if (kind === 'league') {
+      var o = currentOpponent();
+      if (!o) { return false; }
+      return (teamPower() - strengthOf(o.id)) >= 6;
+    }
+    return false;
+  }
+  /* 산 상품을 세이브에 반영 — iap.js 가 부팅·구매 때마다 부른다(여러 번 불러도 안전) */
+  function iapApply(id) {
+    var i, s, changed = false, x = secState();
+    for (i = 0; i < DS.SECRETARIES.length; i++) {
+      s = DS.SECRETARIES[i];
+      if (s.premium === true && iapOwns(s.id) && x.unlocked.indexOf(s.id) < 0) {
+        x.unlocked.push(s.id); changed = true;
+      }
+    }
+    if (iapOwns('owner_pack')) {
+      if (!S.iapOwner || typeof S.iapOwner !== 'object') { S.iapOwner = { grant: 0 }; }
+      if (!S.iapOwner.grant) {
+        S.iapOwner.grant = 1; S.iapOwner.at = Date.now();
+        moneyAdd(3000);
+        if (!S.log) { S.log = []; }
+        S.log.push('👑 구단주 응원 팩 — 지원금 3,000원 · 구단주 뱃지 · 전용 엠블럼·유니폼 색 해금');
+        changed = true;
+        try { toast('👑 구단주 응원 팩 — 지원금 3,000원이 들어왔습니다'); } catch (e0) { /* 무시 */ }
+      }
+    }
+    if (changed) { save(); }
+    try { renderHeader(); } catch (e1) { /* 무시 */ }
+    if (currentTab === 'home') { renderHome(); }
+    if (currentTab === 'club') { renderClub(); }
+    return true;
+  }
+  function iapPickSecretary(id) {
+    var s = DS.secretaryOf(id), x = secState();
+    if (!iapOwns(id)) { toast('아직 보유하지 않은 비서입니다'); return false; }
+    if (x.unlocked.indexOf(id) < 0) { x.unlocked.push(id); }
+    x.id = s.id; save(); renderHeader();
+    if (currentTab === 'home') { renderHome(); }
+    if (DS.IAP && DS.IAP.close) { DS.IAP.close(); }
+    toast(s.name + ' ' + s.role + ' — 이제 이 비서가 보고합니다');
+    return true;
+  }
+  /* 세이브 슬롯 — 1번은 기존 세이브 키, 2~5번은 별도 키. 1번은 늘 무료, 2~5번은 상점 개방. */
+  function slotKeyOf(n) { var i = clamp(n | 0, 1, 5); return IAP_SLOT_KEYS[i - 1]; }
+  function iapSlotMeta(n) {
+    var locked = !(DS.IAP && DS.IAP.ownsSlot && DS.IAP.ownsSlot(n));
+    var raw = null, d = null;
+    if (n === ACTIVE_SLOT) { d = S; }
+    else {
+      try { raw = localStorage.getItem(slotKeyOf(n)); } catch (e) { raw = null; }
+      if (raw) { try { d = JSON.parse(raw); } catch (e2) { d = null; } }
+    }
+    return {
+      n: n, locked: locked, empty: !d, cur: n === ACTIVE_SLOT,
+      club: (d && d.club && d.club.name) || '', season: (d && d.season) || 0,
+      money: (d && typeof d.money === 'number') ? d.money : 0,
+      round: (d && typeof d.round === 'number') ? (d.round + 1) : 0,
+      label: n === ACTIVE_SLOT ? '지금 플레이 중' : ''
+    };
+  }
+  function iapSlotSave(n) {
+    if (!(DS.IAP && DS.IAP.ownsSlot && DS.IAP.ownsSlot(n))) { return { ok: false, error: '잠긴 슬롯입니다' }; }
+    try {
+      if (n === ACTIVE_SLOT) { return save() ? { ok: true, n: n } : { ok: false, error: '저장 실패' }; }
+      var js = JSON.stringify(S);
+      localStorage.setItem(slotKeyOf(n), js);
+      return { ok: true, n: n, bytes: js.length };
+    } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+  }
+  function iapSlotLoad(n) {
+    if (!(DS.IAP && DS.IAP.ownsSlot && DS.IAP.ownsSlot(n))) { return { ok: false, error: '잠긴 슬롯입니다' }; }
+    if (n === ACTIVE_SLOT) { return { ok: false, error: '이미 ' + n + '번 슬롯에서 플레이 중입니다' }; }
+    var raw = null;
+    try { raw = localStorage.getItem(slotKeyOf(n)); } catch (e) { raw = null; }
+    if (!raw) { return { ok: false, error: '빈 슬롯입니다' }; }
+    var d = null; try { d = JSON.parse(raw); } catch (e2) { d = null; }
+    if (!d || !d.squad || !d.club) { return { ok: false, error: '세이브가 손상되었습니다' }; }
+    /* 지금 진행은 지금 슬롯에 그대로 남기고, 활성 슬롯만 바꿔 그 슬롯으로 갈아탄다.
+       갈아끼운 뒤에는 저장을 잠가, 페이지를 떠날 때의 자동 저장이 엉뚱한 슬롯을 덮지 않게 한다. */
+    save();
+    try { localStorage.setItem(SLOT_PTR_KEY, String(n)); } catch (e3) { return { ok: false, error: '저장 공간이 부족합니다' }; }
+    ACTIVE_SLOT = n;
+    SAVE_LOCK = 1;
+    global.setTimeout(function () { global.location.reload(); }, 60);
+    return { ok: true, n: n };
   }
 
   /* ═════════════════  v79 — 화면 그리드 빈 공간 자동 정리  ═════════════════
@@ -1265,6 +1384,9 @@
       '</div>' +
       '<div class="tb-chips">' +
       (adminOn() ? '<span class="tb-chip admin" data-act="admintap" title="관리자 모드 켜짐 · 5번 연속 터치로 끕니다">🔧 관리자</span>' : '') +
+      /* v94 — 구단주 응원 팩(1회) 보유 뱃지 · 관리자 모드에서만 보이는 테스트 상점 진입 */
+      (iapOwns('owner_pack') ? '<span class="tb-chip owner" title="구단주 응원 팩 보유 — 전용 엠블럼·유니폼 색 사용 가능">👑<em>구단주</em></span>' : '') +
+      (iapShopOn() ? '<button class="tb-chip tb-shop" data-act="iap" data-tab="sec" aria-label="구단 상점 열기" title="구단 상점 (테스트 기간 · 관리자 전용)">🛒<em>상점</em></button>' : '') +
       '<span class="tb-chip gold" title="보유 금화"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10h5M9.5 14h5"/></svg><em>금화</em>' + fmt(S.money) + '</span>' +
       '<span class="tb-chip" title="팬 수"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 7a3 3 0 0 1 0 6M18 20c0-2.4-1-4.5-2.6-5.6"/></svg><em>팬</em>' + fmt(S.fans) + '</span>' +
       /* v47 — 어느 탭에서든 한 번에 여는 초보 감독 도감 */
@@ -1698,14 +1820,17 @@
       chips += '<button class="fdw-chip' + (d.name === FD_SUGGEST[i] ? ' on' : '') + '" data-act="fdchip" data-n="' +
         esc(FD_SUGGEST[i]) + '">' + esc(FD_SUGGEST[i]) + '</button>';
     }
-    for (i = 0; i < DS.KIT_COLORS.length; i++) {
-      swA += '<button class="fdw-sw' + (d.shirt === DS.KIT_COLORS[i] ? ' on' : '') + '" style="background:' + DS.KIT_COLORS[i] +
-        '" data-act="fdshirt" data-c="' + DS.KIT_COLORS[i] + '" aria-label="유니폼 색 ' + DS.KIT_COLORS[i] + '"></button>';
-      swB += '<button class="fdw-sw sm' + (d.shorts === DS.KIT_COLORS[i] ? ' on' : '') + '" style="background:' + DS.KIT_COLORS[i] +
-        '" data-act="fdshorts" data-c="' + DS.KIT_COLORS[i] + '" aria-label="반바지 색 ' + DS.KIT_COLORS[i] + '"></button>';
+    /* v94 — 구단주 응원 팩 보유 시 전용 색 2종·엠블럼(월계관)까지 함께 보인다 */
+    var fdKit = DS.kitColorsFor(iapOwns('owner_pack'));
+    var fdEmb = DS.emblemsFor(iapOwns('owner_pack'));
+    for (i = 0; i < fdKit.length; i++) {
+      swA += '<button class="fdw-sw' + (d.shirt === fdKit[i] ? ' on' : '') + (DS.KIT_COLORS_OWNER.indexOf(fdKit[i]) >= 0 ? ' own' : '') + '" style="background:' + fdKit[i] +
+        '" data-act="fdshirt" data-c="' + fdKit[i] + '" aria-label="유니폼 색 ' + fdKit[i] + '"></button>';
+      swB += '<button class="fdw-sw sm' + (d.shorts === fdKit[i] ? ' on' : '') + (DS.KIT_COLORS_OWNER.indexOf(fdKit[i]) >= 0 ? ' own' : '') + '" style="background:' + fdKit[i] +
+        '" data-act="fdshorts" data-c="' + fdKit[i] + '" aria-label="반바지 색 ' + fdKit[i] + '"></button>';
     }
-    for (i = 0; i < DS.EMBLEMS.length; i++) {
-      e = DS.EMBLEMS[i];
+    for (i = 0; i < fdEmb.length; i++) {
+      e = fdEmb[i];
       embs += '<button class="fdw-emb' + (d.emblem === e.id ? ' on' : '') + '" data-act="fdemb" data-e="' + e.id +
         '" title="' + esc(e.name) + '" aria-label="엠블럼 ' + esc(e.name) + '">' +
         '<canvas width="24" height="27" data-emblem="' + e.id + '" data-kit="' + d.shirt + '|' + DS.Art.shade(d.shirt, 80) + '"></canvas></button>';
@@ -2121,7 +2246,8 @@
       h += '<button class="sec-item' + (on ? ' on' : '') + (un ? '' : ' lock') + '" data-act="secpick" data-id="' + s.id + '" aria-label="' + esc(s.name) + ' ' + (on ? '선택됨' : (un ? '선택' : '잠김')) + '">' +
         '<span class="si-face" style="' + secFaceBg(s) + '"></span>' +
         '<span class="si-tx"><b>' + esc(s.name) + '</b><span>' + esc(s.role) +
-        (un ? '' : ' · <i class="si-lock" title="' + esc(s.price || '프리미엄') + ' 비서">잠김</i>') + '</span></span>' +
+        (un ? '' : ' · <i class="si-lock" title="' + esc(s.price || '프리미엄') + ' 비서">' +
+          (iapShopOn() ? iapWon(DS.IAP.priceOf(s.id)) : '잠김') + '</i>') + '</span></span>' +
         (on ? '<span class="si-on">선택</span>' : '') +
         (s.fx && s.fx.rest ? '<span class="si-fx">휴식 +' + s.fx.rest + '</span>' : '') +
         '</button>';
@@ -2138,6 +2264,7 @@
     acts = '<button class="pri" data-act="sectreplay">첫 브리핑 다시 보기</button>' +
       '<button data-act="guidebook">? 초보 감독 도감</button>' +
       '<button data-act="guidesheet">4단계 가이드</button>' +
+      (iapShopOn() ? '<button data-act="iap" data-tab="sec">🛒 상점에서 해금</button>' : '') +
       (adminOn() ? '<button data-act="secunlock">🔧 전체 해금</button>' : '');
     setSheet('👩 ' + sec.name + ' · 구단 비서',
       '<div class="sec-room">' +
@@ -2148,14 +2275,22 @@
       '<div class="sr-acts">' + acts + '</div>' +
       '<div class="sec-h4"><b>보고할 일</b><span>' + (n.length ? n.length + '건' : '없음') + '</span></div>' + rows +
       '</div></div>' +
-      '<div class="sec-h4"><b>비서 교체</b><span>기본 1명 무료 · 스페셜 ' + (DS.SECRETARIES.length - 1) + '명은 준비 중</span></div>' +
+      '<div class="sec-h4"><b>비서 교체</b><span>기본 1명 무료 · 스페셜 ' + (DS.SECRETARIES.length - 1) + '명' + (iapShopOn() ? '은 상점에서 해금' : '은 준비 중') + '</span></div>' +
       '<div class="sec-roster">' + secRosterHTML() + '</div>' +
-      '<div class="tiny muted" style="margin-top:6px">비서는 보고와 안내를 맡습니다. 스페셜 비서는 전용 일러스트·대사와 소소한 보너스(예: 무료 휴식 +1)를 가지고 있으며, 해금하면 바로 갈아끼울 수 있습니다.</div>',
+      '<div class="tiny muted" style="margin-top:6px">비서는 보고와 안내를 맡습니다. 스페셜 비서는 전용 일러스트·대사와 소소한 보너스(예: 무료 휴식 +1)를 가지고 있으며, 해금하면 바로 갈아끼울 수 있습니다.' +
+      (iapShopOn() ? ' 스페셜 비서는 상점에서 한 명씩(1,900원) 해금합니다.' : '') + '</div>',
       'sec-sheet');
   }
   function secPick(id) {
     var x = secState(), s = DS.secretaryOf(id);
     if (!secUnlocked(id)) {
+      /* v94 — 잠긴 비서를 누르면 (테스트 기간 · 관리자 모드에서만) 상점의 그 비서 자리로 데려간다 */
+      if (iapShopOn()) {
+        closeModal();
+        DS.IAP.open('sec', id);
+        toast(s.name + ' 비서 — 상점에서 ' + iapWon(DS.IAP.priceOf(id)) + '에 해금할 수 있습니다');
+        return;
+      }
       toast(s.name + ' 비서는 아직 잠겨 있습니다 · 스페셜 비서(' + (s.price || '프리미엄') + ')');
       return;
     }
@@ -4143,6 +4278,7 @@
       heroHTML = '<div class="lb-hero' + (isCup ? ' cup' : '') + '">' +
         '<div class="lb-hero-art"></div><div class="lb-hero-fig"></div>' +
         (adminOn() ? '<button class="lb-adm" data-act="adminskip" title="관리자 모드 · 90분 경기를 즉시 시뮬레이션">⏭ 스킵</button>' : '') +
+        (!adminOn() && quickSimEligible(isCup ? 'cup' : 'league') ? '<button class="lb-adm lb-qs" data-act="quicksim" title="감독 편의 패스 · 90분을 실제 엔진으로 즉시 진행">⏭ 빠른 진행</button>' : '') +
         '<div class="lb-hero-in"><div class="lb-hero-copy">' +
         topHTML +
         '<div class="lb-teams">' +
@@ -6300,8 +6436,34 @@
     renderSquad();
     if (msg) { toast(msg); }
   }
+  /* v94 — 감독 편의 패스: 내 전술 저장칸 1 → 3 (슬롯 2·3은 패스 보유 시에만 보인다) */
+  function ctacSlotGet(n) {
+    if (n === 1) { return S.ctacSave || ((S.ctacSaves && S.ctacSaves[0]) || null); }
+    return (S.ctacSaves && S.ctacSaves[n - 1]) || null;
+  }
+  function ctacSlotSet(n, v) {
+    if (!Array.isArray(S.ctacSaves)) { S.ctacSaves = [null, null, null]; }
+    S.ctacSaves[n - 1] = v;
+    if (n === 1) { S.ctacSave = v; }
+  }
+  function ctacSlotsHTML() {
+    var nSlot = (DS.IAP && DS.IAP.presetSlots) ? DS.IAP.presetSlots() : 1;
+    var i, v, h = '';
+    for (i = 1; i <= nSlot; i++) {
+      v = ctacSlotGet(i);
+      h += '<div class="ctac-slot' + (v ? ' has' : '') + '"><b>' + i + '</b>' +
+        '<button class="ctac-sv-btn" data-act="ctacsave" data-n="' + i + '" title="슬롯 ' + i + '에 지금 전술 저장">💾</button>' +
+        '<button class="ctac-sv-btn' + (v ? '' : ' off') + '" data-act="ctacload" data-n="' + i + '"' + (v ? '' : ' disabled') + ' title="슬롯 ' + i + ' 불러오기">↩</button>' +
+        '<em>' + (v ? '라인 ' + v.line + ' · 압박 ' + v.press + ' · 측면 ' + v.wide : '빈 칸') + '</em></div>';
+    }
+    if (nSlot < 3) {
+      h += '<div class="ctac-slot lock" title="감독 편의 패스로 3칸까지 늘립니다"><b>2·3</b><span>감독 편의 패스로 3칸</span>' +
+        (iapShopOn() ? '<button class="ctac-sv-btn up" data-act="iap" data-tab="pass">🛒</button>' : '') + '</div>';
+    }
+    return h;
+  }
   function ctacHTML() {
-    var html = '', i, j, r, cur, pre = '', sv = S.ctacSave;
+    var html = '', i, j, r, cur, pre = '';
     for (i = 0; i < CTAC_ROWS.length; i++) {
       r = CTAC_ROWS[i]; cur = ctacIdx(r.k);
       html += '<div class="ctac-row"><div class="ctac-lb"><span>' + r.name + '</span><b>' + r.opts[cur] + '</b></div>' +
@@ -6319,11 +6481,7 @@
     }
     return html +
       '<div class="ctac-pre"><span class="ctac-pre-lb">원터치 프리셋</span><div class="ctac-pre-row">' + pre + '</div></div>' +
-      '<div class="ctac-sv">' +
-        '<button class="ctac-sv-btn" data-act="ctacsave">💾 내 저장</button>' +
-        '<button class="ctac-sv-btn' + (sv ? '' : ' off') + '" data-act="ctacload"' + (sv ? '' : ' disabled') + '>↩ 불러오기</button>' +
-        '<em>' + (sv ? '라인 ' + sv.line + ' · 압박 ' + sv.press + ' · 측면 ' + sv.wide : '저장된 전술 없음') + '</em>' +
-      '</div>' +
+      '<div class="ctac-sv">' + ctacSlotsHTML() + '</div>' +
       '<div class="tiny muted" style="margin-top:3px">경기 중에 바꿔도 즉시 반영됩니다 · 세이브에 저장됩니다</div>';
   }
   function moodHTML(compact) {
@@ -7886,9 +8044,18 @@
     if (kind === 'smatch' || kind === 'tower') { S.smatchTickets--; }
     if (kind === 'tower') { S.v42.tower.tries = (S.v42.tower.tries || 0); }
 
+    /* v94 — 리그 3경기마다 전면 광고(5초 뒤 건너뛰기) · 광고 제거 패스 보유 시 0회.
+       광고를 닫은 뒤 같은 경기를 그대로 이어서 시작한다(티켓·컨디션 판정은 이미 끝난 상태). */
+    if (kind === 'league' && !opt.__adPassed && DS.IAP && DS.IAP.adDue('league')) {
+      opt.__adPassed = 1;
+      save();
+      DS.IAP.adShow(function () { startMatch(kind, opt); });
+      return;
+    }
     /* v21b ⑥ — 실제로 킥오프까지 간 경기만 가이드 2단계로 기록 */
     if (kind === 'league') { guideMark('kickoff'); }
     save();
+    LIVE_KIND = kind;
     setTab('match');
     renderMatchLive(oppTeam, kind);
 
@@ -7898,9 +8065,11 @@
       if (DS.Match) { DS.Match.start(cfg); }
       /* v79 — 관리자 모드 스킵: 엔진이 뜨면 바로 90분을 돌린다 */
       if (opt.adminSkip) { adminSkipWhenReady(0); }
+      /* v94 — 감독 편의 패스 빠른 진행(하위·친선) */
+      if (opt.quickSim) { adminSkipWhenReady(0); }
     }, 60);
     /* v38 — 첫 공식전이면 엔진이 뜬 뒤 코치마크를 연다 (경기는 잠시 멈춘다) */
-    if (!opt.adminSkip) { tutMaybeStart(kind); }
+    if (!opt.adminSkip && !opt.quickSim) { tutMaybeStart(kind); }
   }
 
   /* v92 — 승부차기 안내: 녹아웃(FA컵·대륙·클럽 월드컵) 무승부면 우리 키커가 직접 찬다.
@@ -8794,6 +8963,8 @@
       '<button data-act="speed" data-v="3">×3</button></div>' +
       '<button class="tbtn ico" data-act="pause" id="m-pause">Ⅱ</button>' +
       '<button class="tbtn danger m-skip" data-act="adminskip" id="m-skip" title="관리자 모드 — 90분을 실제 엔진으로 즉시 시뮬레이션하고 결과서로 갑니다">⏭ 스킵</button>' +
+      /* v94 — 감독 편의 패스: 이 경기가 빠른 진행 대상이면 언제든 90분 시뮬 */
+      (quickSimEligible(kind) ? '<button class="tbtn danger m-qs" data-act="quicksim" id="m-qs" title="감독 편의 패스 — 90분을 실제 엔진으로 즉시 진행하고 결과서로 갑니다">⏭ 빠른 진행</button>' : '') +
       '<button class="tbtn danger" data-act="exitmatch">나가기</button>' +
       '</div></div>' +
 
@@ -11478,12 +11649,16 @@
     }
 
     var swatches = '', swatches2 = '', e, emb = '';
-    for (i = 0; i < DS.KIT_COLORS.length; i++) {
-      swatches += '<button class="swatch' + (S.club.kit.shirt === DS.KIT_COLORS[i] ? ' on' : '') + '" style="background:' + DS.KIT_COLORS[i] + '" data-act="kit" data-c="' + DS.KIT_COLORS[i] + '"></button>';
-      swatches2 += '<button class="swatch' + (S.club.kit.shorts === DS.KIT_COLORS[i] ? ' on' : '') + '" style="background:' + DS.KIT_COLORS[i] + '" data-act="shorts" data-c="' + DS.KIT_COLORS[i] + '"></button>';
+    /* v94 — 구단주 응원 팩: 전용 색 2종·월계관 엠블럼이 같은 줄에 더해진다 */
+    var kitList = DS.kitColorsFor(iapOwns('owner_pack'));
+    var embList = DS.emblemsFor(iapOwns('owner_pack'));
+    for (i = 0; i < kitList.length; i++) {
+      var owc = DS.KIT_COLORS_OWNER.indexOf(kitList[i]) >= 0 ? ' own' : '';
+      swatches += '<button class="swatch' + (S.club.kit.shirt === kitList[i] ? ' on' : '') + owc + '" style="background:' + kitList[i] + '" data-act="kit" data-c="' + kitList[i] + '"></button>';
+      swatches2 += '<button class="swatch' + (S.club.kit.shorts === kitList[i] ? ' on' : '') + owc + '" style="background:' + kitList[i] + '" data-act="shorts" data-c="' + kitList[i] + '"></button>';
     }
-    for (i = 0; i < DS.EMBLEMS.length; i++) {
-      e = DS.EMBLEMS[i];
+    for (i = 0; i < embList.length; i++) {
+      e = embList[i];
       emb += '<button class="embpick' + (S.club.emblem === e.id ? ' on' : '') + '" data-act="emblem" data-e="' + e.id + '">' +
         '<canvas width="26" height="30" data-emblem="' + e.id + '" data-kit="' + S.club.kit.shirt + '|' + S.club.kit.trim + '"></canvas></button>';
     }
@@ -12163,15 +12338,19 @@
       return;
     }
     if (act === 'ctacsave') {
-      S.ctacSave = { line: ctacVal('line'), press: ctacVal('press'), wide: ctacVal('wide'), at: Date.now() };
+      var cn1 = parseInt(t.getAttribute('data-n'), 10) || 1;
+      if (cn1 > 1 && !(DS.IAP && DS.IAP.presetSlots && DS.IAP.presetSlots() >= cn1)) { toast('슬롯 ' + cn1 + '은 감독 편의 패스가 필요합니다'); return; }
+      ctacSlotSet(cn1, { line: ctacVal('line'), press: ctacVal('press'), wide: ctacVal('wide'), at: Date.now() });
       save();
       renderSquad();
-      toast('현재 전술을 [내 저장]에 담았습니다');
+      toast('현재 전술을 ' + cn1 + '번 칸에 담았습니다');
       return;
     }
     if (act === 'ctacload') {
-      if (!S.ctacSave) { toast('저장된 전술이 없습니다.'); return; }
-      ctacApply(S.ctacSave, '내 전술 불러오기 · 경기 엔진에 바로 반영');
+      var cn2 = parseInt(t.getAttribute('data-n'), 10) || 1;
+      var csv = ctacSlotGet(cn2);
+      if (!csv) { toast('저장된 전술이 없습니다.'); return; }
+      ctacApply(csv, cn2 + '번 칸 전술 불러오기 · 경기 엔진에 바로 반영');
       return;
     }
     if (act === 'tutnext') { var ts1 = tutState(); if (ts1.step >= TUT_STEPS.length - 1) { tutFinish(true); toast('가이드 완료 · 경기를 시작합니다'); } else { tutOpen(ts1.step + 1); } return; }
@@ -12448,6 +12627,30 @@
     }
     /* ── v79 — 관리자 모드(로고 5번 터치) · 경기 스킵 ── */
     if (act === 'admintap') { adminTap(); return; }
+    /* v94 — 구단 상점(테스트 기간 · 관리자 모드에서만) */
+    if (act === 'iap') {
+      if (!DS.IAP) { toast('상점을 불러오지 못했습니다.'); return; }
+      if (!DS.IAP.visible()) { toast('상점은 테스트 기간 동안 관리자 모드에서만 열립니다.'); return; }
+      DS.IAP.open(t.getAttribute('data-tab') || 'sec', t.getAttribute('data-id') || null);
+      return;
+    }
+    /* v94 — 감독 편의 패스: 하위·친선 경기 원터치 시뮬(실제 엔진 90분) */
+    if (act === 'quicksim') {
+      if (!iapOwns('pass_coach')) { toast('감독 편의 패스가 필요합니다 · 상점에서 해금'); return; }
+      if (DS.Match && DS.Match.running && DS.Match.skipToEnd) {
+        if (!quickSimEligible(LIVE_KIND)) { toast('이 경기는 빠른 진행 대상이 아닙니다'); return; }
+        DS.Match.skipToEnd();
+        closeMatchOverlays();
+        toast('⏭ 빠른 진행 — 90분을 실제 엔진으로 돌렸습니다');
+        return;
+      }
+      var qk = nextMatchKind();
+      if (qk === 'none') { toast('지금은 치를 경기가 없습니다.'); return; }
+      var qn = qk === 'cup' ? 'cup' : 'league';
+      if (!quickSimEligible(qn)) { toast('빠른 진행은 친선·하위 경기에서만 됩니다'); return; }
+      startMatch(qn, { quickSim: true });
+      return;
+    }
     if (act === 'adminskip') {
       if (!adminOn()) { toast('관리자 모드가 꺼져 있습니다.'); return; }
       closeModal();
@@ -12753,7 +12956,10 @@
 
     if (act === 'reset') {
       if (global.confirm('정말 처음부터 다시 시작할까요? 저장 데이터가 사라집니다.')) {
-        localStorage.removeItem(SAVE_KEY);
+        /* v94 — 지금 플레이 중인 슬롯만 비운다(다른 슬롯의 구단은 그대로) */
+        localStorage.removeItem(slotKeyOf(ACTIVE_SLOT));
+        ACTIVE_SLOT = 1;
+        try { localStorage.setItem(SLOT_PTR_KEY, '1'); } catch (eR) { /* 무시 */ }
         defaultState();
         save();
         setTab('home');
@@ -12849,6 +13055,12 @@
 
   /* ═════════════════  부트 ═════════════════ */
   function boot() {
+    /* v94 — 활성 세이브 슬롯 복원(없거나 잠긴 슬롯이면 1번) */
+    try {
+      var as = parseInt(localStorage.getItem(SLOT_PTR_KEY), 10);
+      ACTIVE_SLOT = (as >= 1 && as <= 5) ? as : 1;
+      if (ACTIVE_SLOT > 1 && !(DS.IAP && DS.IAP.ownsSlot && DS.IAP.ownsSlot(ACTIVE_SLOT))) { ACTIVE_SLOT = 1; }
+    } catch (eSlot) { ACTIVE_SLOT = 1; }
     var saved = load();
     if (saved) { S = saved; } else { defaultState(); save(); }
     ensureLong();
@@ -12859,6 +13071,12 @@
     ensureV78();
     ensureFormsAll();
     ensureAdmin();
+    /* v94 — ?admin=1 로도 관리자 모드를 켠다(로고 5연타와 같은 상태). 상점 테스트용 진입로. */
+    try {
+      if (/(?:^|[?&])admin=1(?:&|$)/.test((global.location && global.location.search) || '')) {
+        ensureAdmin().on = true; save();
+      }
+    } catch (eAdm) { /* 무시 */ }
     applyAdminClass();
     /* v79 — 엔진의 경기 스킵(M.skipToEnd)은 언제 불려도 하프타임 패널을 먼저 닫는다 */
     if (DS.Match && DS.Match.skipToEnd && !DS.Match.__v79skip) {
@@ -14059,9 +14277,29 @@
         var a = ensureAdmin(); a.on = !!on; a.taps = 0; a.at = 0; save();
         applyAdminClass(); renderHeader();
         if (currentTab === 'home') { renderHome(); }
+        if (!a.on && DS.IAP && DS.IAP.close) { DS.IAP.close(); }
         return a.on;
       },
       skip: function () { return adminSkipNext(); }
+    },
+    /* v94 — 테스트 상점(IAP) 훅. 상품·권한은 js/iap.js, 효과는 game.js(스페셜 비서·지원금·슬롯·편의) */
+    iap: {
+      shopOn: iapShopOn,
+      owns: iapOwns,
+      open: function (tab, id) { return DS.IAP ? DS.IAP.open(tab, id) : false; },
+      apply: function (id) { return iapApply(id); },
+      pickSecretary: iapPickSecretary,
+      slots: function () { var o = [], i; for (i = 1; i <= 5; i++) { o.push(iapSlotMeta(i)); } return o; },
+      slotMeta: iapSlotMeta,
+      slotSave: iapSlotSave,
+      slotLoad: iapSlotLoad,
+      quick: quickSimEligible,
+      quickKind: function () { return LIVE_KIND; },
+      presetSlots: function () { return (DS.IAP && DS.IAP.presetSlots) ? DS.IAP.presetSlots() : 1; },
+      presetGet: ctacSlotGet,
+      presetSet: ctacSlotSet,
+      owner: function () { return iapOwns('owner_pack'); },
+      adState: function () { return DS.IAP ? DS.IAP.adState() : null; }
     },
     nat: {
       group: function (id) { var p = byId(id); return p ? natGroupOf(p.pos) : null; },

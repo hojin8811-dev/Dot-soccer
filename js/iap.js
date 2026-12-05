@@ -1,0 +1,667 @@
+/*! 꼬마일레븐 FC v94 — 테스트용 관리자 상점 · 인앱결제(IAP) 구조
+   ─────────────────────────────────────────────────────────────────────────────
+   호진님 지시(2026-12-05) — "아직은 테스트기간이니 관리자모드로만 상점열리게 세팅"
+   · 일반 유저에게는 상점이 **전혀 보이지 않는다**. 관리자 모드(구단 로고 5연타 · ?admin=1)에서만
+     상점 진입 버튼과 상점 모달이 열린다. 출시할 때는 아래 IAP_PUBLIC = true 한 줄이면 전체 공개.
+   · 상품은 **확정 상품만** — 확률형 뽑기/가챠 없음.
+       ① 스페셜 비서 10명 단품 1,900원 (DS.SECRETARIES 의 잠금 슬롯과 1:1)
+       ② 세이브 슬롯 확장 2~5번 1,900원 / 슬롯 (1번 무료)
+       ③ 감독 편의 패스 3,900원 (하위·친선 경기 원터치 시뮬 + 전술 프리셋 슬롯 3칸)
+       ④ 구단주 응원 팩 1,900원 (1회 · 구단주 뱃지 + 전용 엠블럼·유니폼 색 + 지원금 3,000)
+       ⑤ 광고 제거 패스 3,900원 (리그 3경기마다 5초 스킵 전면 광고 제거)
+   · 결제 브리지는 어댑터 한 곳(Bridge)에 모은다 — Android WebView(window.AndroidBilling) ·
+     TWA(navigator.getDigitalGoodsService) · 테스트(시뮬레이션). 실제 청구는 브리지가 없으면 없다.
+   · 구매(권한)는 세이브와 분리해 localStorage['dot-soccer-iap-v1'] 에 남긴다 — 세이브 슬롯을
+     바꾸거나 게임을 초기화해도 산 상품은 그대로다(비소모성 상품의 정석).
+   ───────────────────────────────────────────────────────────────────────────── */
+(function (global) {
+  'use strict';
+
+  var DS = global.DS = global.DS || {};
+
+  var IAP_PUBLIC = false;          /* ← 출시: true 한 줄이면 모든 유저에게 상점 공개 */
+  var IAP_TEST = true;             /* 테스트 기간 — 실제 청구 없는 '테스트 결제' 시뮬레이션 허용 */
+  var KEY = 'dot-soccer-iap-v1';
+  var WON = '원';
+  var TAB_ORDER = ['sec', 'pass', 'club'];
+  var TAB_NAME = { sec: '스페셜 비서', pass: '편의 · 패스', club: '구단 · 슬롯' };
+
+  /* ═════════════════════════ 1. 상품표 (가격·구성은 여기 한 표에서만 바뀐다) ═════════════════════════ */
+  /* 비서 10명은 DS.SECRETARIES(premium)에서 이름·역할·일러스트를 그대로 당겨 쓴다(1:1 연동). */
+  function secList() {
+    var out = [], i, s;
+    var arr = (DS.SECRETARIES || []);
+    for (i = 0; i < arr.length; i++) {
+      s = arr[i];
+      if (!s || s.premium !== true) { continue; }
+      out.push(s);
+    }
+    return out;
+  }
+
+  var PASSES = [
+    { id: 'pass_coach', kind: 'pass', tab: 'pass', price: 3900, name: '감독 편의 패스',
+      sub: '하위·친선 경기 원터치 시뮬 · 전술 프리셋 3칸',
+      feats: ['친선·S매치·챌린지·타워 경기를 [⏭ 빠른 진행]으로 한 번에',
+              '우리보다 전력이 6 이상 낮은 리그 상대도 빠른 진행',
+              '내 전술 프리셋 저장칸 1 → 3칸 (슬롯 2·3 개방)'],
+      ico: '⏭' },
+    { id: 'pass_noads', kind: 'pass', tab: 'pass', price: 3900, name: '광고 제거 패스',
+      sub: '리그 3경기마다 나오는 5초 전면 광고를 영구 제거',
+      feats: ['전면 광고(5초 뒤 건너뛰기)가 다시 나오지 않습니다',
+              'Play 광고 브리지에도 광고 제거를 알립니다(AndroidAds.setAdsRemoved)',
+              '경기·보상·연출은 그대로 — 화면만 끊기지 않습니다'],
+      ico: '🚫' }
+  ];
+  var ONCE = [
+    { id: 'owner_pack', kind: 'once', tab: 'club', price: 1900, name: '구단주 응원 팩',
+      sub: '구단주 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 3,000 (1회)',
+      feats: ['헤더에 👑 구단주 전용 뱃지',
+              '구단 꾸미기·창단식에 구단주 전용 엠블럼(월계관)과 유니폼 색 2종',
+              '시작 지원금 금화 3,000 (시즌 수입의 1/9 수준 — 밸런스 영향 없음)'],
+      ico: '👑' }
+  ];
+
+  function slotProducts() {
+    var out = [], n;
+    for (n = 2; n <= 5; n++) {
+      out.push({ id: 'slot_' + n, kind: 'slot', tab: 'club', slot: n, price: 1900,
+        name: '세이브 슬롯 ' + n + '번', sub: '1번은 무료 · ' + n + '번 슬롯 영구 개방',
+        ico: '💾' });
+    }
+    return out;
+  }
+
+  function allProducts() {
+    var out = [], i, list = secList();
+    for (i = 0; i < list.length; i++) {
+      out.push({ id: list[i].id, kind: 'secretary', tab: 'sec', price: 1900,
+        name: list[i].name + ' · ' + list[i].role, sub: list[i].tag,
+        art: list[i].art, ico: '👩' });
+    }
+    out = out.concat(PASSES, ONCE, slotProducts());
+    return out;
+  }
+  function productOf(id) {
+    var list = allProducts(), i;
+    for (i = 0; i < list.length; i++) { if (list[i].id === id) { return list[i]; } }
+    return null;
+  }
+  function productsOf(tab) {
+    var list = allProducts(), out = [], i;
+    for (i = 0; i < list.length; i++) { if (list[i].tab === tab) { out.push(list[i]); } }
+    return out;
+  }
+
+  /* ═════════════════════════ 2. 권한 저장 (세이브와 분리) ═════════════════════════ */
+  function blank() { return { v: 1, owns: {}, ad: { n: 0, shown: 0, last: -1 }, log: [] }; }
+  var ST = null;
+  function store() {
+    if (ST) { return ST; }
+    try {
+      var raw = global.localStorage.getItem(KEY), d = raw ? JSON.parse(raw) : null;
+      if (!d || typeof d !== 'object' || d.v !== 1) { d = blank(); }
+      if (!d.owns || typeof d.owns !== 'object') { d.owns = {}; }
+      if (!d.ad || typeof d.ad !== 'object') { d.ad = { n: 0, shown: 0, last: -1 }; }
+      if (typeof d.ad.n !== 'number') { d.ad.n = 0; }
+      if (typeof d.ad.shown !== 'number') { d.ad.shown = 0; }
+      if (typeof d.ad.last !== 'number') { d.ad.last = -1; }
+      if (!Array.isArray(d.log)) { d.log = []; }
+      ST = d;
+    } catch (e) { ST = blank(); }
+    return ST;
+  }
+  function persist() {
+    try { global.localStorage.setItem(KEY, JSON.stringify(store())); return true; }
+    catch (e) { global.__DS_IAP_ERR = String((e && e.message) || e); return false; }
+  }
+  function owns(id) {
+    var o = store().owns;
+    return !!(o && o[id] && o[id].on !== false);
+  }
+  function ownsSlot(n) { return n === 1 || owns('slot_' + n); }
+  function ownedCount() {
+    var o = store().owns, k, c = 0;
+    for (k in o) { if (o.hasOwnProperty(k) && o[k] && o[k].on !== false) { c++; } }
+    return c;
+  }
+  function grant(id, src, token) {
+    var p = productOf(id), st = store(), t = Date.now();
+    if (!p) { return { ok: false, error: 'unknown_product' }; }
+    if (owns(id)) { return { ok: false, error: 'already', product: p }; }
+    st.owns[id] = { at: t, src: src || 'test', token: token || '' };
+    st.log.push({ t: t, id: id, k: 'grant', src: src || 'test' });
+    if (st.log.length > 60) { st.log.shift(); }
+    persist();
+    apply(id);
+    return { ok: true, product: p };
+  }
+  function revoke(id) {
+    delete store().owns[id];
+    persist();
+    apply(id);
+  }
+  function resetAll() {
+    ST = blank();
+    persist();
+    apply(null);
+  }
+  /* 상품 효과는 게임 상태를 가진 game.js 가 적용한다(iap.js 는 상품·권한만 안다). */
+  function apply(id) {
+    try {
+      if (DS.game && DS.game.iap && DS.game.iap.apply) { DS.game.iap.apply(id); }
+      else { global.__DS_IAP_PENDING = true; }
+    } catch (e) { global.__DS_IAP_APPLY_ERR = String((e && e.message) || e); }
+    /* 광고 브리지에도 알린다(없으면 무시) */
+    if (id === 'pass_noads' && owns('pass_noads')) { bridgeAdsRemoved(); }
+    if (UI.open) { render(); }
+  }
+
+  /* ═════════════════════════ 3. 결제 브리지 어댑터 ═════════════════════════ */
+  /* 계약(Android WebView) — 앱 쪽에서 아래 두 함수를 노출하면 그대로 붙는다.
+       window.AndroidBilling.purchase(sku)  → 'ok' | 'cancel' | 'fail'  (동기로 돌려주거나)
+       window.DS_IAP_RESULT(ok, sku, token, err)  ← 비동기 콜백(있으면 이쪽을 먼저 쓴다)
+       window.AndroidBilling.restore()      → JSON 문자열 [{sku, token}, ...]
+     Play TWA — navigator.getDigitalGoodsService('https://play.google.com/billing')
+       .listPurchases() 로 복원, 결제는 Play 결제 시트가 맡는다(여기서는 확인만). */
+  var Bridge = {
+    kind: function () {
+      try {
+        if (global.AndroidBilling && typeof global.AndroidBilling.purchase === 'function') { return 'webview'; }
+        if (global.navigator && typeof global.navigator.getDigitalGoodsService === 'function') { return 'twa'; }
+      } catch (e) { /* 무시 */ }
+      return 'test';
+    },
+    label: function () {
+      var k = this.kind();
+      return k === 'webview' ? 'Android 결제' : (k === 'twa' ? 'Play 스토어 결제' : '테스트 결제');
+    },
+    /* cb({ok, cancel, token, error}) */
+    purchase: function (id, cb) {
+      var k = this.kind(), done = false;
+      function fin(r) { if (done) { return; } done = true; cb(r || { ok: false, error: 'no_result' }); }
+      if (k === 'webview') {
+        global.DS_IAP_RESULT = function (ok, sku, token, err) {
+          try { delete global.DS_IAP_RESULT; } catch (e) { global.DS_IAP_RESULT = null; }
+          if (sku && sku !== id) { return; }
+          fin(ok ? { ok: true, token: token || '' } : { ok: false, error: String(err || 'fail') });
+        };
+        try {
+          var r = global.AndroidBilling.purchase(id);
+          if (r === 'ok' || r === true) { fin({ ok: true, token: '' }); }
+          else if (r === 'cancel') { fin({ ok: false, cancel: true }); }
+          else if (r === 'fail' || r === false) { fin({ ok: false, error: 'fail' }); }
+          else if (typeof r === 'string' && r.charAt(0) === '{') {
+            var j = {}; try { j = JSON.parse(r); } catch (e2) { j = {}; }
+            if (j.ok) { fin({ ok: true, token: j.token || '' }); }
+            else { fin({ ok: false, error: String(j.error || 'fail'), cancel: !!j.cancel }); }
+          }
+          /* 그 밖(undefined·대기)는 DS_IAP_RESULT 콜백을 기다린다 */
+        } catch (e3) { fin({ ok: false, error: String(e3) }); }
+        global.setTimeout(function () { fin({ ok: false, error: 'timeout' }); }, 60000);
+        return;
+      }
+      if (k === 'twa') {
+        /* TWA: 실제 결제는 Play 결제 시트가 뜬다 — 여기서는 결제 후 권한 확인만 한다.
+           (웹에서 결제 시트를 띄우는 API 는 없으므로, 앱이 결제를 마치고 돌아오면 listPurchases 로 확인) */
+        fin({ ok: false, error: 'twa_confirm_needed' });
+        return;
+      }
+      /* 테스트 — 실제 청구 없음. 0.55초 뒤 성공 */
+      global.setTimeout(function () { fin({ ok: true, token: 'TEST-' + id + '-' + Date.now().toString(36) }); }, 550);
+    },
+    restore: function (cb) {
+      var k = this.kind();
+      if (k === 'webview' && global.AndroidBilling && typeof global.AndroidBilling.restore === 'function') {
+        try {
+          var r = global.AndroidBilling.restore(), list = [];
+          if (typeof r === 'string' && r) { try { list = JSON.parse(r) || []; } catch (e) { list = []; } }
+          else if (Array.isArray(r)) { list = r; }
+          return cb({ ok: true, list: list });
+        } catch (e2) { return cb({ ok: false, list: [], error: String(e2) }); }
+      }
+      if (k === 'twa') {
+        try {
+          global.navigator.getDigitalGoodsService('https://play.google.com/billing').then(function (svc) {
+            if (!svc || !svc.listPurchases) { return cb({ ok: false, list: [], error: 'no_service' }); }
+            return svc.listPurchases().then(function (arr) {
+              cb({ ok: true, list: (arr || []).map(function (x) { return { sku: x.itemId || x.sku, token: x.purchaseToken || '' }; }) });
+            });
+          }).catch(function (e3) { cb({ ok: false, list: [], error: String(e3) }); });
+        } catch (e4) { cb({ ok: false, list: [], error: String(e4) }); }
+        return;
+      }
+      cb({ ok: true, list: [], test: true });
+    }
+  };
+  function bridgeAdsRemoved() {
+    try { if (global.AndroidAds && typeof global.AndroidAds.setAdsRemoved === 'function') { global.AndroidAds.setAdsRemoved(true); } } catch (e) { /* 무시 */ }
+  }
+
+  /* ═════════════════════════ 4. 전면 광고 훅 (리그 3경기마다 · 5초 뒤 건너뛰기) ═════════════════════════ */
+  var AD_EVERY = 3, AD_SECONDS = 5, AD = { open: false, left: 0, timer: null, cb: null };
+  /* 리그 경기를 시작할 때 game.js 가 부른다. 이번 경기 전에 광고를 띄워야 하면 true(1회 소모). */
+  function adDue(kind) {
+    if (kind !== 'league') { return false; }
+    var st = store();
+    st.ad.n = (st.ad.n || 0) + 1;
+    persist();
+    if (owns('pass_noads')) { return false; }
+    if (st.ad.n % AD_EVERY !== 0) { return false; }
+    st.ad.shown = (st.ad.shown || 0) + 1;
+    st.ad.last = st.ad.n;
+    persist();
+    return true;
+  }
+  function adShow(cb) {
+    AD.cb = cb || function () {};
+    AD.open = true;
+    AD.left = AD_SECONDS;
+    buildAd();
+    var root = el('m-iap-ad');
+    if (root) { root.classList.add('on'); root.removeAttribute('aria-hidden'); }
+    try { if (global.AndroidAds && typeof global.AndroidAds.showInterstitial === 'function') { global.AndroidAds.showInterstitial(); } } catch (e) { /* 무시 */ }
+    adPaint();
+    if (AD.timer) { global.clearInterval(AD.timer); }
+    AD.timer = global.setInterval(function () {
+      AD.left -= 1;
+      adPaint();
+      if (AD.left <= 0) { adStop(); }
+    }, 1000);
+  }
+  function adStop() {
+    if (AD.timer) { global.clearInterval(AD.timer); }
+    AD.timer = null;
+  }
+  function adPaint() {
+    var root = el('m-iap-ad');
+    if (!root) { return; }
+    var b = root.querySelector('.iad-skip'), t = root.querySelector('.iad-count'), bar = root.querySelector('.iad-bar i');
+    var ready = AD.left <= 0;
+    if (t) { t.textContent = ready ? '광고 종료' : AD.left + '초'; }
+    if (b) {
+      b.disabled = !ready;
+      b.textContent = ready ? '건너뛰기 ✕' : '건너뛰기 (' + AD.left + ')';
+    }
+    if (bar) { bar.style.width = Math.max(0, Math.min(100, (1 - AD.left / AD_SECONDS) * 100)) + '%'; }
+    global.__DS_AD_STATE = AD.open ? ('on:' + AD.left) : 'off';
+  }
+  function adClose(byUser) {
+    if (!AD.open) { return false; }
+    adStop();
+    AD.open = false;
+    var root = el('m-iap-ad');
+    if (root) { root.classList.remove('on'); root.setAttribute('aria-hidden', 'true'); }
+    var cb = AD.cb; AD.cb = null;
+    global.__DS_AD_STATE = 'off';
+    if (byUser) { toast('광고를 건너뛰었습니다'); }
+    if (cb) { cb(); }
+    return true;
+  }
+  function buildAd() {
+    var root = el('m-iap-ad');
+    if (!root) { return; }
+    if (root.getAttribute('data-built') === '1') { return; }
+    root.setAttribute('data-built', '1');
+    root.innerHTML =
+      '<div class="iad-card">' +
+        '<div class="iad-top"><span class="iad-tag">AD · 광고</span><span class="iad-test">테스트 광고 — 실제 광고가 아닙니다</span></div>' +
+        '<div class="iad-body"><div class="iad-art"><b>⚽</b><span class="iad-count">5초</span></div>' +
+        '<div class="iad-txt"><b>리그 3경기마다 나오는 전면 광고 자리입니다</b>' +
+        '<span>5초가 지나면 [건너뛰기]가 열립니다. 광고 제거 패스를 보유하면 이 화면이 다시 나오지 않습니다.</span>' +
+        '<div class="iad-bar"><i></i></div></div></div>' +
+        '<div class="iad-foot"><button type="button" class="iad-skip" data-iap="ad-skip" disabled>건너뛰기 (5)</button>' +
+        (visible() ? '<button type="button" class="iad-buy" data-iap="ad-buy" data-id="pass_noads">광고 제거 패스 · 3,900원</button>' : '') +
+        '</div></div>';
+  }
+
+  /* ═════════════════════════ 5. 상점 UI ═════════════════════════ */
+  var UI = { open: false, tab: 'sec', focus: null, busy: null, confirm: null };
+  function el(id) { return global.document ? global.document.getElementById(id) : null; }
+  /* game.js 의 토스트를 빌려 쓴다(iap.js 는 화면 상태를 갖지 않는다) */
+  function toast(msg) {
+    try { if (DS.game && DS.game.toast) { DS.game.toast(msg); return; } } catch (e) { /* 무시 */ }
+    try { global.console && global.console.log('[iap] ' + msg); } catch (e2) { /* 무시 */ }
+  }
+  function num(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function won(n) { return num(n) + WON; }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function admin() {
+    try { return !!(DS.game && DS.game.admin && DS.game.admin.on && DS.game.admin.on()); } catch (e) { return false; }
+  }
+  function visible() { return IAP_PUBLIC || admin(); }
+
+  function build() {
+    var root = el('m-iap');
+    if (!root || root.getAttribute('data-built') === '1') { return root; }
+    root.setAttribute('data-built', '1');
+    root.innerHTML =
+      '<div class="iap-panel" role="dialog" aria-label="구단 상점">' +
+        '<div class="iap-head">' +
+          '<span class="iap-crest">🛒</span>' +
+          '<div class="iap-tt"><b>구단 상점</b><span>확정 상품만 판매합니다 · 확률형 뽑기 없음</span></div>' +
+          '<span class="iap-gate">' + (IAP_PUBLIC ? '정식 운영' : '테스트 기간 · 관리자 전용') + '</span>' +
+          '<div class="iap-head-r"><span class="iap-own" id="iap-own">보유 0</span>' +
+          '<button type="button" class="iap-x" data-iap="close" aria-label="상점 닫기">✕</button></div>' +
+        '</div>' +
+        '<div class="iap-tabs" id="iap-tabs">' + TAB_ORDER.map(function (k) {
+          return '<button type="button" class="iap-tab" data-iap="tab" data-tab="' + k + '">' + TAB_NAME[k] + '</button>';
+        }).join('') + '</div>' +
+        '<div class="iap-body" id="iap-body"></div>' +
+        '<div class="iap-foot"><span id="iap-foot-tx">구매는 이 기기의 스토어 계정으로 이뤄집니다 · 되돌리기는 스토어 환불 정책을 따릅니다</span>' +
+        '<button type="button" class="iap-restore" data-iap="restore">🔄 구매 복원</button></div>' +
+        '<div class="iap-confirm" id="iap-confirm" aria-hidden="true"></div>' +
+      '</div>';
+    return root;
+  }
+
+  function open(tab, focusId) {
+    if (!visible()) {
+      toast('상점은 테스트 기간 동안 관리자 모드에서만 열립니다');
+      return false;
+    }
+    build();
+    var root = el('m-iap');
+    if (!root) { return false; }
+    UI.open = true;
+    UI.tab = (TAB_ORDER.indexOf(tab) >= 0) ? tab : 'sec';
+    UI.focus = focusId || null;
+    root.classList.add('on');
+    root.setAttribute('aria-hidden', 'false');
+    if (global.document.body) { global.document.body.classList.add('iap-open'); }
+    render();
+    return true;
+  }
+  function close() {
+    UI.open = false;
+    UI.confirm = null;
+    var root = el('m-iap');
+    if (root) { root.classList.remove('on'); root.setAttribute('aria-hidden', 'true'); }
+    if (global.document.body) { global.document.body.classList.remove('iap-open'); }
+    return true;
+  }
+
+  function render() {
+    var root = el('m-iap');
+    if (!root) { return; }
+    var own = root.querySelector('#iap-own');
+    if (own) { own.textContent = '보유 ' + ownedCount(); }
+    var tabs = root.querySelectorAll('.iap-tab'), i;
+    for (i = 0; i < tabs.length; i++) {
+      tabs[i].classList.toggle('on', tabs[i].getAttribute('data-tab') === UI.tab);
+    }
+    var body = root.querySelector('#iap-body');
+    if (body) {
+      body.innerHTML = UI.tab === 'sec' ? secTabHTML() : (UI.tab === 'pass' ? passTabHTML() : clubTabHTML());
+      var f = UI.focus ? body.querySelector('[data-pid="' + UI.focus + '"]') : null;
+      if (f) { f.classList.add('focus'); }
+    }
+    renderConfirm();
+  }
+
+  function stateBtn(p) {
+    if (UI.busy === p.id) { return '<button type="button" class="ib-buy busy" disabled>결제 중…</button>'; }
+    if (owns(p.id)) {
+      if (p.kind === 'secretary') { return '<button type="button" class="ib-buy owned" data-iap="pick" data-id="' + p.id + '">보유 · 이 비서로</button>'; }
+      return '<button type="button" class="ib-buy owned" disabled>보유 중 ✓</button>';
+    }
+    return '<button type="button" class="ib-buy" data-iap="buy" data-id="' + p.id + '">' + won(p.price) + '</button>';
+  }
+
+  function secTabHTML() {
+    var list = productsOf('sec'), i, p, h = '';
+    h += '<div class="iap-note"><b>스페셜 비서 10명</b> — 비서실 잠금 슬롯과 그대로 연결됩니다. 사면 그 자리에서 해금되고, 보고·브리핑 대사와 일러스트가 바뀝니다. 인당 ' + won(1900) + ' · 기본 비서(한하늘)는 무료.</div>';
+    h += '<div class="iap-grid ksec">';
+    for (i = 0; i < list.length; i++) {
+      p = list[i];
+      h += '<div class="ib-card ksec' + (owns(p.id) ? ' have' : '') + '" data-pid="' + p.id + '">' +
+        '<div class="ib-face" style="background-image:url(\'' + p.art + '?v=94&b=97\')"></div>' +
+        '<div class="ib-tt"><b>' + esc(p.name.split(' · ')[0]) + '</b><span>' + esc(p.name.split(' · ')[1] || '스페셜 비서') + '</span></div>' +
+        '<div class="ib-tag">' + esc(p.sub || '') + '</div>' +
+        stateBtn(p) + '</div>';
+    }
+    h += '</div>';
+    return h;
+  }
+
+  function passTabHTML() {
+    var list = productsOf('pass'), i, p, h = '';
+    h += '<div class="iap-grid kpass">';
+    for (i = 0; i < list.length; i++) {
+      p = list[i];
+      h += '<div class="ib-card kpass' + (owns(p.id) ? ' have' : '') + '" data-pid="' + p.id + '">' +
+        '<div class="ib-pass-top"><span class="ib-ico">' + p.ico + '</span><div class="ib-tt"><b>' + esc(p.name) + '</b><span>' + esc(p.sub) + '</span></div>' +
+        (owns(p.id) ? '<span class="ib-ownpin">보유</span>' : '') + '</div>' +
+        '<ul class="ib-feats">' + p.feats.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>' +
+        '<div class="ib-row">' + stateBtn(p) + '<span class="ib-term">영구 · 1회 결제</span></div></div>';
+    }
+    h += '</div>';
+    h += '<div class="iap-note">감독 편의 패스의 [⏭ 빠른 진행]은 <b>가짜 점수가 아니라 실제 경기 엔진</b>을 90분 끝까지 돌립니다. 골·평점·폼·결과서·승점이 정상 경기와 똑같이 남습니다.</div>';
+    return h;
+  }
+
+  function clubTabHTML() {
+    var once = ONCE[0], i, h = '', rows = '', meta;
+    h += '<div class="iap-grid kclub">';
+    h += '<div class="ib-card kpass' + (owns(once.id) ? ' have' : '') + '" data-pid="' + once.id + '">' +
+      '<div class="ib-pass-top"><span class="ib-ico">' + once.ico + '</span><div class="ib-tt"><b>' + esc(once.name) + '</b><span>' + esc(once.sub) + '</span></div>' +
+      (owns(once.id) ? '<span class="ib-ownpin">보유</span>' : '') + '</div>' +
+      '<ul class="ib-feats">' + once.feats.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>' +
+      '<div class="ib-row">' + stateBtn(once) + '<span class="ib-term">1회 결제 · 계정 귀속</span></div></div>';
+
+    h += '<div class="ib-card slots"><div class="ib-pass-top"><span class="ib-ico">💾</span>' +
+      '<div class="ib-tt"><b>세이브 슬롯</b><span>1번 무료 · 2~5번 ' + won(1900) + ' / 슬롯</span></div></div>';
+    for (i = 1; i <= 5; i++) {
+      meta = slotMeta(i);
+      rows += '<div class="ib-slot' + (meta.cur ? ' cur' : '') + (ownsSlot(i) ? '' : ' lock') + '">' +
+        '<span class="ib-slot-n">' + i + '</span>' +
+        '<span class="ib-slot-tx">' + (meta.locked ? '잠김 · 상점에서 개방' :
+          (meta.empty ? '비어 있음' : esc(meta.club) + ' · 시즌 ' + meta.season + ' · ' + num(meta.money) + '원 · ' + meta.round + 'R')) + '</span>' +
+        (meta.locked ?
+          '<button type="button" class="ib-mini buy" data-iap="buy" data-id="slot_' + i + '">' + won(1900) + '</button>' :
+          '<button type="button" class="ib-mini" data-iap="slot-save" data-n="' + i + '"' + (meta.cur ? ' title="지금 플레이 중인 세이브"' : '') + '>저장</button>' +
+          (meta.cur || meta.empty ? '' : '<button type="button" class="ib-mini" data-iap="slot-load" data-n="' + i + '">불러오기</button>')) +
+        '</div>';
+    }
+    rows += '<div class="ib-slot-note">불러오면 그 슬롯의 구단으로 바로 이동합니다 — 지금 진행은 지금 슬롯에 그대로 남습니다</div>';
+    h += rows + '</div></div>';
+    return h;
+  }
+
+  function slotMeta(n) {
+    try {
+      if (DS.game && DS.game.iap && DS.game.iap.slotMeta) { return DS.game.iap.slotMeta(n); }
+    } catch (e) { /* 아래 기본값 */ }
+    return { n: n, locked: !ownsSlot(n), empty: n !== 1, cur: n === 1 };
+  }
+  function renderConfirm() {
+    var c = el('iap-confirm');
+    if (!c) { return; }
+    if (!UI.confirm) { c.classList.remove('on'); c.setAttribute('aria-hidden', 'true'); c.innerHTML = ''; return; }
+    var p = productOf(UI.confirm.id);
+    if (!p) { UI.confirm = null; return renderConfirm(); }
+    var test = Bridge.kind() === 'test';
+    c.classList.add('on');
+    c.setAttribute('aria-hidden', 'false');
+    c.innerHTML =
+      '<div class="ic-box"><div class="ic-top"><b>' + esc(p.name) + '</b><span>' + won(p.price) + '</span></div>' +
+      '<div class="ic-mid"><div class="ic-art">' + (p.art ? '<i style="background-image:url(\'' + p.art + '?v=94&b=97\')"></i>' : '<b>' + p.ico + '</b>') + '</div>' +
+      '<div class="ic-tx"><span>' + esc(p.sub || '') + '</span>' +
+      (test ? '<em class="ic-test">테스트 결제 · 실제로 청구되지 않습니다</em>' :
+        '<em class="ic-test real">' + Bridge.label() + ' · 실제 결제가 진행됩니다</em>') + '</div></div>' +
+      '<div class="ic-foot"><button type="button" class="ic-no" data-iap="ccancel">취소</button>' +
+      '<button type="button" class="ic-yes" data-iap="cyes" data-id="' + p.id + '">' + won(p.price) + ' 결제</button></div></div>';
+  }
+
+  function askBuy(id) {
+    if (!visible()) { return false; }
+    if (owns(id)) { toast('이미 보유한 상품입니다'); return false; }
+    UI.confirm = { id: id };
+    renderConfirm();
+    return true;
+  }
+
+  function doBuy(id) {
+    var p = productOf(id);
+    if (!p) { return false; }
+    UI.confirm = null;
+    renderConfirm();
+    UI.busy = id;
+    render();
+    Bridge.purchase(id, function (r) {
+      UI.busy = null;
+      if (!r || !r.ok) {
+        render();
+        if (r && r.cancel) { toast('결제를 취소했습니다'); }
+        else if (r && r.error === 'twa_confirm_needed') { toast('Play 결제 시트에서 결제를 마친 뒤 [구매 복원]을 눌러 주세요'); }
+        else { toast('결제를 마치지 못했습니다 · ' + ((r && r.error) || '알 수 없는 오류')); }
+        return;
+      }
+      var g = grant(id, Bridge.kind(), r.token);
+      render();
+      if (g.ok) { toast('✅ ' + p.name + ' 해금 완료' + (Bridge.kind() === 'test' ? ' (테스트 결제)' : '')); }
+      else { toast('이미 보유한 상품입니다'); }
+    });
+    return true;
+  }
+
+  function restore() {
+    if (!visible()) { return false; }
+    Bridge.restore(function (r) {
+      if (!r || !r.ok) { toast('구매 복원에 실패했습니다 · ' + ((r && r.error) || '')); return; }
+      var list = r.list || [], i, id, n = 0, miss = 0;
+      for (i = 0; i < list.length; i++) {
+        id = list[i] && (list[i].sku || list[i].id || list[i].itemId);
+        if (!id || !productOf(id)) { miss += 1; continue; }
+        if (owns(id)) { continue; }
+        if (grant(id, 'restore', list[i].token || '').ok) { n += 1; }
+      }
+      render();
+      if (r.test && !list.length) { toast('테스트 결제 모드 — 복원할 스토어 구매가 없습니다'); }
+      else if (!n) { toast(list.length ? '이미 모두 복원되어 있습니다' : '복원할 구매가 없습니다'); }
+      else { toast('구매 복원 — ' + n + '개 상품을 다시 열었습니다'); }
+      if (miss) { global.__DS_IAP_RESTORE_MISS = miss; }
+    });
+    return true;
+  }
+
+  /* ═════════════════════════ 6. 클릭 처리 (data-iap — game.js 의 data-act 와 겹치지 않는다) ═════════════════════════ */
+  function onIapClick(ev) {
+    var t = ev.target, a = null;
+    while (t && t !== global.document && !(t.getAttribute && t.getAttribute('data-iap'))) { t = t.parentNode; }
+    if (!t || !t.getAttribute) { return; }
+    a = t.getAttribute('data-iap');
+    if (!a) { return; }
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (a === 'close') { return close(); }
+    if (a === 'tab') { UI.tab = t.getAttribute('data-tab') || 'sec'; UI.focus = null; return render(); }
+    if (a === 'buy') { return askBuy(t.getAttribute('data-id')); }
+    if (a === 'ccancel') { UI.confirm = null; return renderConfirm(); }
+    if (a === 'cyes') { return doBuy(t.getAttribute('data-id')); }
+    if (a === 'restore') { return restore(); }
+    if (a === 'pick') {
+      var pid = t.getAttribute('data-id');
+      try { if (DS.game && DS.game.iap && DS.game.iap.pickSecretary) { DS.game.iap.pickSecretary(pid); } } catch (e) { /* 무시 */ }
+      return;
+    }
+    if (a === 'slot-save' || a === 'slot-load') {
+      var n = parseInt(t.getAttribute('data-n'), 10) || 1;
+      if (a === 'slot-save') {
+        var r1 = DS.game.iap.slotSave(n);
+        if (r1 && r1.ok) { toast('세이브 슬롯 ' + n + '번에 저장했습니다'); render(); }
+        else { toast('저장하지 못했습니다 · ' + ((r1 && r1.error) || '')); }
+      } else {
+        if (!global.confirm('세이브 슬롯 ' + n + '번을 불러올까요? 지금 진행은 지금 슬롯에 그대로 남습니다.')) { return; }
+        var r2 = DS.game.iap.slotLoad(n);
+        if (r2 && !r2.ok) { toast('불러오지 못했습니다 · ' + (r2.error || '')); }
+      }
+      return;
+    }
+    if (a === 'ad-skip') { return adClose(true); }
+    if (a === 'ad-buy') {
+      /* 광고 화면에서 바로 광고 제거 패스를 산다 — 광고를 닫고 상점의 그 상품으로 */
+      adClose(false);
+      open('pass', t.getAttribute('data-id') || 'pass_noads');
+      return askBuy(t.getAttribute('data-id') || 'pass_noads');
+    }
+  }
+
+  /* 키보드 Esc 로 닫기 — 상점·광고 모두 */
+  function onKey(ev) {
+    if (ev.key !== 'Escape') { return; }
+    if (AD.open && AD.left <= 0) { adClose(true); return; }
+    if (UI.open) { if (UI.confirm) { UI.confirm = null; renderConfirm(); } else { close(); } }
+  }
+
+  function bootIap() {
+    build();
+    buildAd();
+    if (global.document && !global.document.__dsIapHooked) {
+      global.document.__dsIapHooked = true;
+      global.document.addEventListener('click', onIapClick, true);
+      global.document.addEventListener('keydown', onKey);
+    }
+    /* game.js 가 준비됐으면 이미 산 상품을 세이브에 반영한다(비서 해금·지원금) */
+    try { if (DS.game && DS.game.iap && DS.game.iap.apply) { DS.game.iap.apply(null); } } catch (e) { /* 무시 */ }
+    try { if (owns('pass_noads')) { bridgeAdsRemoved(); } } catch (e2) { /* 무시 */ }
+  }
+
+  /* ═════════════════════════ 7. 바깥에 내놓는 API (game.js · QA 하네스) ═════════════════════════ */
+  DS.IAP = {
+    PUBLIC: IAP_PUBLIC,
+    TEST: IAP_TEST,
+    KEY: KEY,
+    TAB_NAME: TAB_NAME,
+    products: allProducts,
+    productsOf: productsOf,
+    productOf: productOf,
+    priceOf: function (id) { var p = productOf(id); return p ? p.price : 0; },
+    owns: owns,
+    ownedCount: ownedCount,
+    ownsSlot: ownsSlot,
+    visible: visible,
+    admin: admin,
+    open: open,
+    close: close,
+    isOpen: function () { return UI.open; },
+    render: render,
+    grant: grant,
+    revoke: revoke,
+    reset: resetAll,
+    restore: restore,
+    askBuy: askBuy,
+    buy: doBuy,
+    bridge: Bridge,
+    /* 광고 제어 — game.js 가 리그 경기 시작 때 부른다 */
+    adDue: adDue,
+    adShow: adShow,
+    adClose: adClose,
+    adState: function () { return { open: AD.open, left: AD.left, n: store().ad.n, shown: store().ad.shown, adEvery: AD_EVERY, owned: owns('pass_noads') }; },
+    /* 편의 기능 — game.js 가 판정한다(kind 화이트리스트) */
+    quickOK: function (kind) {
+      if (!owns('pass_coach')) { return false; }
+      return kind === 'smatch' || kind === 'challenge' || kind === 'tower' || kind === 'hof' || kind === 'farewell';
+    },
+    presetSlots: function () { return owns('pass_coach') ? 3 : 1; },
+    state: function () {
+      return {
+        visible: visible(), admin: admin(), public: IAP_PUBLIC, bridge: Bridge.kind(),
+        owns: Object.keys(store().owns), owned: ownedCount(),
+        ad: store().ad, presetSlots: owns('pass_coach') ? 3 : 1,
+        open: UI.open, tab: UI.tab, busy: UI.busy, confirm: UI.confirm && UI.confirm.id
+      };
+    }
+  };
+
+  if (global.document) {
+    if (global.document.readyState === 'loading') {
+      global.document.addEventListener('DOMContentLoaded', bootIap);
+    } else { bootIap(); }
+  }
+
+})(window);
