@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b332c" />
+<title>개인정보 처리방침 · 꼬마일레븐 FC</title>
+<meta name="description" content="《꼬마일레븐 FC》의 개인정보 처리방침입니다." />
+<link rel="icon" type="image/png" href="icons/icon-192.png" />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --deep:#061815;
+    --bg:#0b332c;
+    --panel:#0f4038;
+    --panel-2:#123f36;
+    --lime:#b6f06a;
+    --lime-soft:#d8ff9e;
+    --silk:#eaf7e2;
+    --muted:#a9c9b4;
+    --line:rgba(182,240,106,.22);
+    --ink:#12261f;
+    --ink-soft:#3f5a4e;
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html{ -webkit-text-size-adjust:100%; }
+  body{
+    background: radial-gradient(120% 60% at 50% 0%, #14513f 0%, #0b332c 46%, #061815 100%);
+    font-family:'Noto Sans KR','Apple SD Gothic Neo',sans-serif;
+    color:var(--silk);
+    line-height:1.8;
+    font-size:15.5px;
+    padding:0 0 44px;
+    word-break:keep-all;
+  }
+  .wrap{ max-width:760px; margin:0 auto; padding:0 16px; }
+
+  header.top{
+    margin:18px 0 16px;
+    border-radius:16px;
+    background: linear-gradient(160deg,#12513f 0%,#0b332c 60%,#071f1a 100%);
+    border:1.5px solid var(--line);
+    box-shadow:0 12px 30px rgba(0,0,0,.45), inset 0 0 0 1px rgba(216,255,158,.10);
+    padding:22px 18px 20px;
+    text-align:center;
+  }
+  header.top .icon{
+    width:72px; height:72px; border-radius:18px; display:block; margin:0 auto 12px;
+    border:1.5px solid rgba(182,240,106,.55);
+    box-shadow:0 6px 16px rgba(0,0,0,.5);
+    background:#0a2a22;
+  }
+  header.top .doc{ font-size:12px; letter-spacing:3.5px; color:var(--lime-soft); font-weight:700; }
+  header.top h1{ font-size:23px; line-height:1.35; margin:7px 0 4px; color:#f2ffe3; font-weight:900; letter-spacing:-.3px; }
+  header.top .date{
+    display:inline-block; margin-top:9px; padding:4px 13px 3px;
+    font-size:12.5px; color:#d6f2d9;
+    border:1px solid rgba(182,240,106,.40); border-radius:999px;
+    background:rgba(182,240,106,.08);
+  }
+
+  main{
+    background: linear-gradient(170deg,#0f3d34 0%,#0c332c 100%);
+    border:1.5px solid var(--line);
+    border-radius:16px;
+    box-shadow:0 14px 32px rgba(0,0,0,.42), inset 0 0 0 1px rgba(255,255,255,.04);
+    padding:20px 18px 22px;
+  }
+
+  .brief{
+    border:1px solid rgba(182,240,106,.35);
+    background: linear-gradient(160deg,rgba(182,240,106,.12),rgba(182,240,106,.04));
+    border-radius:12px; padding:14px 16px; margin-bottom:22px;
+  }
+  .brief .ttl{ color:var(--lime); font-size:13px; letter-spacing:1.5px; display:block; margin-bottom:7px; }
+  .brief ul{ list-style:none; }
+  .brief li{ position:relative; padding-left:15px; font-size:14.5px; margin-bottom:4px; color:#dff3dc; }
+  .brief li:last-child{ margin-bottom:0; }
+  .brief li:before{ content:''; position:absolute; left:2px; top:.72em; width:6px; height:6px; border-radius:50%; background:var(--lime); }
+
+  section{ padding:18px 0 6px; border-top:1px solid rgba(182,240,106,.13); }
+  section:first-of-type{ border-top:0; }
+  h2{ font-size:16px; font-weight:800; color:#f2ffe3; margin-bottom:9px; display:flex; align-items:center; gap:8px; }
+  h2 .no{
+    display:inline-block; min-width:28px; text-align:center; font-size:11.5px; font-weight:700;
+    color:#0b2b23; background:var(--lime); border-radius:6px; padding:1px 5px 0; letter-spacing:.5px;
+  }
+  p{ font-size:14.6px; color:#dcecda; margin-bottom:8px; }
+  p.sub{ font-size:13.8px; color:var(--muted); }
+  strong{ color:#fff; font-weight:700; }
+  em{ color:var(--lime-soft); font-style:normal; }
+  code{ font-size:13px; background:rgba(182,240,106,.12); border:1px solid rgba(182,240,106,.2); border-radius:5px; padding:1px 5px; color:#eaffc9; }
+
+  ul.dot{ list-style:none; margin:4px 0 8px; }
+  ul.dot li{ position:relative; padding-left:15px; font-size:14.4px; color:#dcecda; margin-bottom:5px; }
+  ul.dot li:before{ content:''; position:absolute; left:2px; top:.72em; width:5px; height:5px; border-radius:50%; background:rgba(182,240,106,.75); }
+
+  .items{ display:grid; gap:9px; margin:6px 0 10px; }
+  .item{ border:1px solid rgba(182,240,106,.16); background:rgba(6,26,21,.45); border-radius:10px; padding:11px 13px; }
+  .item .k{ font-size:13.5px; font-weight:700; color:var(--lime-soft); margin-bottom:3px; }
+  .item .v{ font-size:13.8px; color:#d5e8d3; }
+
+  .note{
+    border-left:3px solid var(--lime); background:rgba(182,240,106,.08);
+    padding:10px 13px; border-radius:0 8px 8px 0; font-size:13.6px; color:#e2f5da; margin:8px 0 6px;
+  }
+
+  .contact{
+    border:1.5px solid var(--line); border-radius:12px;
+    background: linear-gradient(160deg,#12463a,#0b2c25);
+    padding:14px 16px; margin-top:6px;
+  }
+  .contact .row{ display:flex; gap:8px; font-size:14.2px; margin-bottom:6px; flex-wrap:wrap; color:#e6f5e0; }
+  .contact .row:last-child{ margin-bottom:0; }
+  .contact .lb{ color:var(--lime); min-width:76px; font-weight:700; }
+  .contact a{ color:#eaffc9; text-decoration:underline; text-underline-offset:2px; word-break:break-all; }
+
+  footer{ text-align:center; color:#7fa08d; font-size:12.5px; margin-top:18px; line-height:1.9; }
+  footer .seal{
+    display:inline-block; margin-bottom:7px; padding:3px 10px 2px;
+    border:1px solid rgba(182,240,106,.35); border-radius:6px; color:#c8e6b8; font-size:11.5px; letter-spacing:2px;
+  }
+  a{ color:var(--lime-soft); }
+
+  @media (max-width:420px){
+    body{ font-size:15px; }
+    main{ padding:16px 14px 18px; }
+    header.top h1{ font-size:20px; }
+    .contact .row{ display:block; }
+    .contact .lb{ display:block; min-width:0; margin-bottom:1px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <img class="icon" src="icons/icon-192.png" alt="" />
+    <div class="doc">개 인 정 보  처 리 방 침</div>
+    <h1>꼬마일레븐 FC</h1>
+    <div class="date">시행일 2026년 12월 2일</div>
+  </header>
+
+  <main>
+
+    <div class="brief">
+      <b class="ttl">한눈에 보기</b>
+      <ul>
+        <li>게임 <b>세이브는 이 기기 안에만</b> 저장되고, 개발자 서버로 보내지 않습니다.</li>
+        <li>회원가입·로그인이 없고, 이름·전화번호·이메일·위치를 <b>요청하지 않습니다</b>.</li>
+        <li>유료 상품은 <b>Google Play 결제</b>로만 판매하며, 개발자는 <b>카드 정보를 받지 않습니다</b>.</li>
+        <li>현재 <b>광고·분석 도구를 사용하지 않습니다</b>. 도입 시 이 방침을 먼저 고지합니다.</li>
+      </ul>
+    </div>
+
+    <section>
+      <h2><span class="no">01</span>총칙</h2>
+      <p>《꼬마일레븐 FC》(이하 “게임”)는 <strong>김문지</strong>(이하 “개발자”)가 제작·운영하는 모바일·웹 게임입니다. 본 방침은 게임을 이용하는 분(이하 “이용자”)의 개인정보를 어떤 목적으로 어떤 항목까지 처리하는지 알리고, 이용자가 자신의 정보를 스스로 관리할 수 있도록 안내하기 위해 마련되었습니다.</p>
+      <p>본 방침은 「개인정보 보호법」 등 관련 법령을 따릅니다.</p>
+    </section>
+
+    <section>
+      <h2><span class="no">02</span>처리하는 정보와 목적</h2>
+      <div class="items">
+        <div class="item">
+          <div class="k">게임 세이브 (기기 저장)</div>
+          <div class="v">감독 이름, 구단·선수·리그 진행도, 전술·포메이션, 보유 재화(금화·팬), 구매한 인앱 상품의 사용 권한, 설정(음량·배속 등)이 이용자 기기의 저장소(<em>localStorage</em>)에만 저장됩니다. 개발자는 이 내용을 볼 수 없습니다.</div>
+        </div>
+        <div class="item">
+          <div class="k">결제 (Google Play 결제)</div>
+          <div class="v">구매한 상품, 주문 번호, 구매 일시, 환불 여부만 확인합니다. <em>신용카드 번호 등 결제 수단 정보는 Google Play가 처리</em>하며 개발자에게 전달되지 않습니다.</div>
+        </div>
+      </div>
+      <p class="sub">게임은 이름, 전화번호, 이메일, 주소, 사진, 연락처, 위치(GPS)를 직접 요청하지 않으며, 회원가입 없이 이용할 수 있습니다.</p>
+    </section>
+
+    <section>
+      <h2><span class="no">03</span>기기에 저장되는 정보와 삭제</h2>
+      <p>세이브 데이터는 기기 안에만 있으므로, 다음 방법으로 언제든 지울 수 있습니다.</p>
+      <ul class="dot">
+        <li>게임 안에서 <b>세이브 초기화(새 게임)</b>를 실행</li>
+        <li>브라우저(웹에서 이용한 경우)의 <b>사이트 데이터 삭제</b></li>
+        <li>앱을 <b>삭제(제거)</b>하면 앱 저장 공간의 데이터가 함께 삭제</li>
+      </ul>
+      <p class="sub">삭제한 세이브는 복구할 수 없습니다. 기기 밖에 사본을 두지 않기 때문입니다. 유료로 구매한 상품의 권한은 Google Play 계정에 남아 있어, 같은 계정으로 다시 설치하면 복원을 요청할 수 있습니다.</p>
+    </section>
+
+    <section>
+      <h2><span class="no">04</span>인앱 상품과 결제</h2>
+      <p>게임은 <strong>무료</strong>로 내려받아 즐길 수 있고, 일부 편의·후원 상품을 <strong>Google Play 결제</strong>로 판매합니다.</p>
+      <ul class="dot">
+        <li>결제는 <b>Google Play</b>가 처리하며, 개발자는 결제 수단 정보를 받지 않습니다.</li>
+        <li>구매·환불·청약철회는 <b>Google Play 정책과 고객센터</b>를 따릅니다.</li>
+        <li>상품은 게임을 이기기 위해 반드시 필요한 것이 아니며, <b>없이도 게임 전체를 즐길 수 있습니다</b>.</li>
+        <li>상품의 가격·구성은 스토어 등록 정보와 게임 안 상점 화면에 표시된 값이 기준입니다.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="no">05</span>제3자 제공과 처리 위탁</h2>
+      <p>개발자는 이용자의 개인정보를 <strong>판매하거나 제3자에게 제공하지 않습니다</strong>. 다만 게임 운영에 필요한 범위에서 아래 업체의 서비스를 이용하며, 해당 업체는 자사의 개인정보 처리방침에 따라 정보를 처리합니다.</p>
+      <div class="items">
+        <div class="item">
+          <div class="k">Google LLC — Google Play</div>
+          <div class="v">앱 배포·인앱 결제 처리 · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">policies.google.com/privacy</a></div>
+        </div>
+        <div class="item">
+          <div class="k">GitHub, Inc. — GitHub Pages</div>
+          <div class="v">게임 웹 파일 호스팅(접속 기록은 호스팅 사업자가 자체 정책에 따라 처리) · <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub 개인정보 보호정책</a></div>
+        </div>
+      </div>
+      <p class="sub">법령에 따라 수사기관이 적법한 절차로 요청하는 경우에는 관련 법령이 정한 범위에서 제공할 수 있습니다.</p>
+    </section>
+
+    <section>
+      <h2><span class="no">06</span>보관 기간과 파기</h2>
+      <ul class="dot">
+        <li><b>게임 세이브</b> — 이용자 기기에만 있고, 이용자가 지우거나 앱을 삭제할 때 파기됩니다.</li>
+        <li><b>결제 기록</b> — 전자상거래법 등 관련 법령이 정한 기간(계약·청약철회 기록 5년, 대금결제 기록 5년, 소비자 불만 기록 3년) 동안 보관될 수 있으며, 이 경우 해당 목적으로만 사용합니다.</li>
+      </ul>
+      <p>보관 기간이 끝난 정보는 지체 없이 파기합니다. 전자적 파일은 복구할 수 없는 방법으로 삭제합니다.</p>
+    </section>
+
+    <section>
+      <h2><span class="no">07</span>이용자의 권리와 행사 방법</h2>
+      <ul class="dot">
+        <li>이용자는 언제든지 자신의 정보에 대한 <b>열람·정정·삭제·처리 정지</b>를 요청할 수 있습니다.</li>
+        <li>기기 안의 세이브는 <b>03항의 방법</b>으로 이용자가 직접 삭제할 수 있습니다.</li>
+        <li>문의는 아래 문의처로 보내 주시면 <b>접수 후 10일 이내</b>에 답변합니다.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="no">08</span>아동의 개인정보</h2>
+      <p>게임은 만 14세 미만 아동을 주 이용자로 하지 않으며, 아동의 개인정보를 의도적으로 수집하지 않습니다. 보호자가 아동의 정보가 처리되었다고 판단되면 문의처로 알려 주시기 바랍니다. 확인 후 지체 없이 삭제하겠습니다.</p>
+    </section>
+
+    <section>
+      <h2><span class="no">09</span>안전성 확보 조치</h2>
+      <ul class="dot">
+        <li>게임은 <b>HTTPS</b>로 배포되어 전송 구간이 암호화됩니다.</li>
+        <li>개발자는 이용자의 세이브·개인 식별 정보에 접근할 수 있는 별도 서버를 두지 않습니다.</li>
+        <li>결제는 Google Play가 처리하며, 개발자는 결제 수단 정보를 보관하지 않습니다.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="no">10</span>방침의 변경</h2>
+      <p>본 방침이 바뀌면 <b>시행일 최소 7일 전</b>에 게임 내 공지 또는 이 페이지를 통해 알립니다. 광고·결제처럼 이용자에게 중요한 변경은 <b>30일 전</b>에 알립니다. 변경된 방침은 이 페이지에 게시한 날부터 효력이 발생합니다.</p>
+    </section>
+
+    <section>
+      <h2><span class="no">11</span>문의처</h2>
+      <div class="contact">
+        <div class="row"><span class="lb">개발자</span><span>김문지 (개인 개발자)</span></div>
+        <!-- 문의 이메일: 공개 주소 확정(2026-12-05) -->
+        <div class="row"><span class="lb">문의</span><a href="mailto:hojin8811@gmail.com">hojin8811@gmail.com</a></div>
+        <div class="row"><span class="lb">게임 주소</span><a href="https://hojin8811-dev.github.io/Dot-soccer/" target="_blank" rel="noopener">hojin8811-dev.github.io/Dot-soccer</a></div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <div class="seal">꼬마일레븐 FC</div>
+    <div>개인정보 처리방침 · 시행일 2026년 12월 2일</div>
+    <div>© 2026 김문지. All rights reserved.</div>
+  </footer>
+
+</div>
+</body>
+</html>
