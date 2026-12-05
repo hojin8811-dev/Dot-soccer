@@ -17,7 +17,8 @@
 | **⑨ 세이브 슬롯** | 1번 = 기존 `dot-soccer-v3-save`(무료) · 2~5번 `dot-soccer-v3-slot-N`. **활성 슬롯 포인터**로 갈아타므로 슬롯끼리 진행이 덮이지 않음. 저장·불러오기·메타(구단·시즌·금화·라운드) 표시 |
 
 **검증** — `scripts/v94_check.py ver gate shop buy slots ad quick regress` **147/147 PASS**(노출 제어 · 상점 3탭 · 테스트 결제/유지/복원 · 슬롯 전환 · 광고 3경기 · 빠른 진행/프리셋 · 90분 완주 · 콘솔/페이지/HTTP 오류 0) · 캡처 `preview/v94/`
-**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=94&b=97` (라이브 md5 일치 · 라이브 실기: 일반 모드 상점 0 / `?admin=1` 상점 10명 · 오류 0)
+**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=94&b=97` (커밋 `4196b1c` · Pages **built** · **라이브 md5 6/6 일치** · 라이브 실기: 일반 모드 상점 0 / `?admin=1` 상점 10명 → 테스트 결제 → 비서 해금·교체 → 전면 광고 5초 → 오류 0 · `preview/v94/v94-live-normal.png` · `v94-live-shop.png` · `v94-live-purchased.png`)
+**한 줄 스위치** — `js/iap.js` 의 `IAP_PUBLIC`(상점 전체 공개) · `IAP_TEST`(테스트 결제) · `AD_ON`(전면 광고 훅). 테스트 기간에는 광고를 끄고 싶으면 `var AD_ON = false;` 한 줄.
 
 # ⚽ 꼬마일레븐 FC v93 — 페널티킥(PK) 직접 차기 · 승부차기 우리 키커 (`?v=93&b=96`)
 

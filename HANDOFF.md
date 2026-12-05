@@ -249,6 +249,8 @@ v91 회귀 — `scripts/v91_check.py` 재실행 결과는 아래 참고. 캡처 
 - **ad** 11 — 3·6번째만 발동 · FA컵 0 · 5초 잠금 → 건너뛰기 · 콜백 1회 · 실제 킥오프 흐름 · 패스 보유 시 0
 - **quick** 8 — 패스 없음 차단 · 친선/타워/hof 가능·FA컵 불가 · 프리셋 3칸 · HUD 버튼 · 빠른 진행 90분 결과서 · 2번 칸 저장 · 넘침 0
 - **regress** 12 — 비서실 상점 버튼/가격 · 탭 5종 전환 · **90분 완주(×3, 60초)** · `__DS_ERRS` 0 · 옛 세이브 `ctacSaves` 보정 · 콘솔/HTTP 오류 0
+- **라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=94&b=97` (커밋 `4196b1c` · Pages **built** · `urllib` md5 6/6 일치: `index.html` `js/iap.js` `js/game.js` `js/data.js` `css/style.css` `sw.js` · 라이브 실기: 일반 모드 상점 0 → `?admin=1` 상점 10명 → 테스트 결제(윤세라) → 해금·교체 → 전면 광고 5초 → 오류 0 · `preview/v94/v94-live-normal.png` · `v94-live-shop.png` · `v94-live-purchased.png`)
+- **한 줄 스위치** — `js/iap.js` `IAP_PUBLIC`(상점 공개) · `IAP_TEST`(테스트 결제) · `AD_ON`(전면 광고 훅, `false` 면 광고 0)
 - **캡처** `preview/v94/` — `v94-lobby-normal-844x390` · `v94-lobby-admin-844x390` · `v94-shop-secretary|pass|club-844x390` · `v94-shop-confirm` · `v94-shop-owned` · `v94-shop-740x360` · `v94-shop-915x412` · `v94-ad-5s` · `v94-ad-kickoff` · `v94-quick-button` · `v94-quick-result` · `v94-quick-presets` · `v94-secretary-room` · `v94-owner-badge` · `v94-regress-result`
 
 **바뀐 파일** — `js/iap.js`(신규) · `js/game.js`(노출·편의·슬롯·광고 연결) · `js/data.js`(구단주 전용 색·엠블럼·`laurel` 드로잉) ·
