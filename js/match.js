@@ -14736,10 +14736,15 @@
   }
 
   /* 선수 1명 — 원형 초상화 토큰 (팀 링 · GK 뱃지 · 피로 게이지 · 소유자 펄스 · 액션 탄) */
-  /* ═════════════════════════════ v95 — 상용급 캐릭터 모션 ═════════════════════════════
+  /* ═════════════════════════════ v95 / v95b — 캐릭터 손맛·골 세리머니 ═════════════════════════════
      호진님: "좀 더 상용화 게임처럼 캐릭터 움직임과 손맛이 살아났으면" — 전적으로 맡김.
-     원형 얼굴 토큰(머리) 아래에 유니폼 몸통·어깨·양팔·양다리를 붙여, 동그란 바둑알이
-     잔디를 미끄러지는 느낌을 없앤다. 몸은 머리 토큰보다 뒤에 그려져 토큰이 '얼굴'로 읽힌다.
+     **v95b (2026-12-05)** 호진님이 v95 화면을 보고 "몸 팔 다리는 지우자.. 저게 너는 더 좋아보이이냐?ㅋㅋ"
+     → 몸통·어깨·반바지·양팔·양다리 렌더는 **V95.body = false** 로 끄고, 원래의 깔끔한
+       원형 토큰(얼굴 + 팀 컬러 링)으로 돌아간다. v95의 **타격감(임팩트·잔디·쉐이크)과
+       골 세리머니(동료 3명 합류)** 는 그대로 유지한다. 몸 코드는 지우지 않고 남겨,
+       V95.body = true 한 줄(또는 DS.Match.qaV95Body(1))로 되살릴 수 있게 둔다.
+     몸을 그릴 때의 설명(v95): 원형 얼굴 토큰(머리) 아래에 유니폼 몸통·어깨·양팔·양다리를 붙여,
+     동그란 바둑알이 잔디를 미끄러지는 느낌을 없앤다. 몸은 머리 토큰보다 뒤에 그려져 토큰이 '얼굴'로 읽힌다.
        · 좌표계: 머리 중심 = (0,0), 단위 = 캔버스 px(카메라 줌 전). 발끝(지면) y = gy.
        · 달리기: p.phase(속도에 도는 위상)로 좌우 발을 번갈아 내딛고 팔을 반대로 흔든다.
        · 포즈: kick/pass(찬 발 앞으로) · tackle(몸을 눕혀 발 뻗기) · dive(몸통을 옆으로)
@@ -14747,6 +14752,7 @@
        · 성능: 그라데이션·shadowBlur 없이 단색 6~8도형. 22명 × 매 프레임에도 가볍다. */
   var V95 = {
     on: true,
+    body: false,        /* v95b — 몸·팔·다리 렌더 OFF(호진님 지시). true 면 v95 몸통 모션 */
     bodyK: 1.90,        /* 지면까지 = 0.96r(머리 아래) + 1.90r(몸통·다리) */
     hipK: 1.02,         /* 골반 높이 = 지면에서 1.02r (다리 길이) */
     shoulderK: 0.42,    /* 어깨 높이(머리 중심 기준) */
@@ -14757,6 +14763,8 @@
   };
   var v95t = { body: 0, frames: 0, move: 0, sprint: 0, poses: {}, dust: 0, tap: 0, streak: 0, celeb: 0, impact: 0, dive: 0 };
   function v95PoseCount(name) { v95t.poses[name] = (v95t.poses[name] || 0) + 1; }
+  /* v95b — 몸을 실제로 그리는가. 머리 토큰 위치·그림자·말풍선 높이가 전부 이 값을 따른다 */
+  function v95BodyOn() { return !!(V95.on && V95.body); }
 
   /* 다리 한 줄 — 허벅지(피부)·정강이(양말)를 한 곡선으로, 끝에 부츠 */
   function v95Leg(hx, hy, fx, fy, sockCol, bootCol, r, face, skin, sockOn) {
@@ -14803,7 +14811,7 @@
 
   /* 몸통·반바지·팔·다리 — drawPlayer 의 머리 원보다 먼저(뒤에) 그린다 */
   function v95Body(p, r, pose, t, tf, gk) {
-    if (!V95.on || !(r > 1.2)) { return; }
+    if (!v95BodyOn() || !(r > 1.2)) { return; }
     v95t.body += 1;
     v95PoseCount(pose);
     var gy = r * 0.96 + r * V95.bodyK;
@@ -14962,9 +14970,11 @@
       l1 = l0 + r * (1.15 + 0.45 * (0.5 + 0.5 * Math.sin(simTime * 22 + i * 1.7)));
       ctx.globalAlpha = V95.streakA * (0.55 + 0.45 * (i === 1 ? 1 : 0.6));
       ctx.lineWidth = Math.max(0.6, r * 0.095);
+      /* v95b — 몸이 없으면 속도선도 토큰 높이(머리 중심)에 붙인다 */
+      var skY = v95BodyOn() ? r * V95.bodyK * 0.55 : r * 0.80;
       ctx.beginPath();
-      ctx.moveTo(g.x - dx * l0 - dy * off, g.y - dy * l0 + dx * off - r * V95.bodyK * 0.55);
-      ctx.lineTo(g.x - dx * l1 - dy * off, g.y - dy * l1 + dx * off - r * V95.bodyK * 0.55);
+      ctx.moveTo(g.x - dx * l0 - dy * off, g.y - dy * l0 + dx * off - skY);
+      ctx.lineTo(g.x - dx * l1 - dy * off, g.y - dy * l1 + dx * off - skY);
       ctx.stroke();
     }
     ctx.restore();
@@ -14998,8 +15008,8 @@
     /* ── v25 ② — 전력 질주·드라이브 모션 잔상 (v95: 머리 원 → 몸 전체 실루엣) ── */
     if (p.trail && p.trail.length && !gk) {
       var ti2, tr2, tg2, al2;
-      var ghostY = V95.on ? r * (0.96 + V95.bodyK * 0.62) : r * 0.96;
-      var ghostR = V95.on ? r * 1.02 : r;
+      var ghostY = v95BodyOn() ? r * (0.96 + V95.bodyK * 0.62) : r * 0.96;
+      var ghostR = v95BodyOn() ? r * 1.02 : r;
       for (ti2 = 0; ti2 < p.trail.length; ti2++) {
         tr2 = p.trail[ti2];
         al2 = (1 - clamp(tr2.t / 0.3, 0, 1)) * 0.17;
@@ -15080,8 +15090,8 @@
     if (isCarrier) { scale = 1.12 + 0.018 * Math.sin(t * 5.2); }
 
     var cx = g.x + slide;
-    /* v95 — 머리 중심을 몸통+다리 높이만큼 올린다(발끝이 지면에 닿게) */
-    var bodyLift = V95.on ? r * V95.bodyK : 0;
+    /* v95 — 머리 중심을 몸통+다리 높이만큼 올린다(발끝이 지면에 닿게) · v95b는 몸이 없으니 0 */
+    var bodyLift = v95BodyOn() ? r * V95.bodyK : 0;
     var cy = g.y - r * 0.96 - bodyLift + hop;   /* 원 아래가 몸통 위에 얹힌다 */
     /* v70 — 토큰은 0.30으로 작아졌지만 링·테두리·배지는 '화면에서 보이던 두께'를 유지한다.
        lk = 지금 토큰 반지름 / v69 토큰 반지름(5.9) → 절대 px 로 쓰인 선·글자를 이 배율로 줄인다. */
@@ -15094,7 +15104,7 @@
     ctx.globalAlpha = 0.46 - air * 0.20;
     ctx.fillStyle = '#02110c';
     ctx.beginPath();
-    ctx.ellipse(g.x + slide * 0.45, g.y + 1.2, r * ((V95.on ? 1.16 : 1.02) + air * 0.30), r * 0.36, 0, 0, PI2);
+    ctx.ellipse(g.x + slide * 0.45, g.y + 1.2, r * ((v95BodyOn() ? 1.16 : 1.02) + air * 0.30), r * 0.36, 0, 0, PI2);
     ctx.fill();
     ctx.restore();
 
@@ -15755,7 +15765,7 @@
       var sprH = (SPR_H * g.s) / 3.4;
       /* v95 — 머리 원 아래에 몸통이 붙어 선수가 그만큼 키가 커졌다. 말풍선·이름표는
          몸 전체(머리 꼭대기) 위로 올린다(발밑~머리 꼭대기 = 0.96r + 1.44r + r). */
-      if (V95.on) {
+      if (v95BodyOn()) {
         sprH = Math.max(5.6, SPR_H * g.s * TOKEN_R) * tokenScale() * (0.96 + V95.bodyK + 1.0);
       }
       var boxH = mB.bh + 3 * ukB;
@@ -17750,12 +17760,12 @@
           ph: Math.round((p.phase || 0) * 100) / 100,
           legF: Math.round(Math.sin(p.phase || 0) * 100) / 100,
           armF: Math.round(Math.cos(p.phase || 0) * 100) / 100,
-          figureHpx: Math.round(r * (0.96 + V95.bodyK + 1) * cam.z * 10) / 10
+          figureHpx: Math.round(r * (0.96 + (v95BodyOn() ? V95.bodyK : 0) + 1) * cam.z * 10) / 10
         });
       }
     }
     return {
-      on: V95.on, body: v95t.body, frames: v95t.frames, moving: moving, sprint: sprint,
+      on: V95.on, bodyOn: v95BodyOn(), body: v95t.body, frames: v95t.frames, moving: moving, sprint: sprint,
       poses: poses, parts: parts.length, partCap: PART_CAP,
       tap: v95t.tap, dust: v95t.dust, streak: v95t.streak, celeb: v95t.celeb,
       impact: v95t.impact, dive: v95t.dive, sample: sample,
@@ -17763,6 +17773,8 @@
     };
   };
   M.qaV95 = function (on) { V95.on = !(on === 0 || on === false); return V95.on; };
+  /* v95b — 몸·팔·다리 렌더만 끄고 켠다(타격감·세리머니는 V95.on 그대로) */
+  M.qaV95Body = function (on) { V95.body = !(on === 0 || on === false); return v95BodyOn(); };
   M.qaV95Reset = function () {
     v95t = { body: 0, frames: 0, move: 0, sprint: 0, poses: {}, dust: 0, tap: 0, streak: 0, celeb: 0, impact: 0, dive: 0 };
     return true;
@@ -17798,7 +17810,7 @@
     if (!p) { return; }
     var g = scr(p.x, p.y);
     var r = Math.max(5.6, SPR_H * g.s * TOKEN_R) * tokenScale();
-    var h = r * (0.96 + V95.bodyK + 1) + r * 0.25;
+    var h = r * (0.96 + (v95BodyOn() ? V95.bodyK : 0) + 1) + r * 0.25;
     ctx.save();
     ctx.strokeStyle = '#ff00ff';
     ctx.lineWidth = Math.max(1, 1.4 / cam.z);
@@ -17826,7 +17838,7 @@
     } else {
       setPose(pick, pose, 3.0);
     }
-    var rfig = Math.round(Math.max(5.6, SPR_H * 1 * TOKEN_R) * tokenScale() * (0.96 + V95.bodyK + 1) * cam.z);
+    var rfig = Math.round(Math.max(5.6, SPR_H * 1 * TOKEN_R) * tokenScale() * (0.96 + (v95BodyOn() ? V95.bodyK : 0) + 1) * cam.z);
     var gg = scr(pick.x, pick.y);
     return { name: pick.name, pos: pick.pos, pose: pose,
       px: Math.round(((gg.x - cam.x) * cam.z + W / 2) * 10) / 10,

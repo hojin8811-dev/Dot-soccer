@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""꼬마일레븐 FC v95 검수 — 상용급 캐릭터 모션 · 타격감 · 골 세리머니
+"""꼬마일레븐 FC v95b 검수 — 몸·팔·다리 제거(원형 토큰 복귀) · 타격감·골 세리머니 유지
 
-  ver    : ?v=95&b=100 일관성 · sw 캐시 dot-soccer-v95-20261205 · AD_ON=false · IAP_PUBLIC=false 그대로
-  body   : 22명 전원이 몸통·팔·다리를 그린다(그림 높이 28~50px) · V95 끄면 0으로 돌아간다
-  motion : 달리기 위상(legF)이 프레임마다 바뀐다 · 화면 픽셀 차이 · 드리블 풋터치 먼지 · 속도선
-  feel   : 골 → 골망 출렁임 + 세리머니 파티클 · GK 다이빙 · 슈팅 임팩트 링 · 카메라 쉐이크
+  ver    : ?v=95&b=101 일관성 · sw 캐시 dot-soccer-v95-20261205b · AD_ON=false · IAP_PUBLIC=false 그대로
+  body   : 몸·팔·다리 렌더 OFF(V95.body=false) — 프레임당 몸통 0 · 그림 높이 토큰만(발끝~머리 꼭대기)
+           · DS.Match.qaV95Body(1)로 되살리면 다시 그린다(코드 보존)
+  motion : 달리기 위상(legF)·화면 픽셀 변화 · 드리블 풋터치 먼지 · 속도선 — 몸 없이도 유지
+  feel   : 골 → 골망 출렁임 + 세리머니(동료 합류·환호) · GK 다이빙 먼지 · 슈팅 임팩트 링
   layout : 844×390 · 740×360 경기 화면(캔버스·넘침 0 · 오류 0)
   regress: 90분 완주(×3) · 결과서 · __DS_ERRS 0
-  shots  : preview/v95 캡처(달리기·드리블·슛·골·세리머니·다이빙·태클·740×360)
+  shots  : preview/v95b 캡처(인플레이·드리블·골·세리머니·임팩트·740×360)
   live   : 라이브 md5 7/7 · 라이브 실기 캡처
 
 사용:
@@ -23,9 +24,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = int(os.environ.get('PORT', '8975'))
 MODES = sys.argv[1:] or ['ver', 'body', 'motion', 'feel', 'layout', 'shots']
 LIVE = 'live' in MODES
-SHOT = os.path.join(REPO, 'preview/v95')
+SHOT = os.path.join(REPO, 'preview/v95b')
 os.makedirs(SHOT, exist_ok=True)
-Q = '?v=95&b=100'
+Q = '?v=95&b=101'
 BASE = 'https://hojin8811-dev.github.io/Dot-soccer/' if LIVE else 'http://127.0.0.1:%d/' % PORT
 RES, ERRS = [], []
 
@@ -90,49 +91,55 @@ def st(pg):
 
 # ─────────────────────────────── ver ───────────────────────────────
 def check_ver():
-    print('\n== ver: ?v=95&b=100 · sw 캐시 v95 · 광고/상점 스위치 그대로 ==', flush=True)
+    print('\n== ver: ?v=95&b=101 · sw 캐시 v95b · 광고/상점 스위치 그대로 ==', flush=True)
     ih, sw, mf, ia, mt = rd('index.html'), rd('sw.js'), rd('manifest.webmanifest'), rd('js/iap.js'), rd('js/match.js')
-    chk(ih.count('v=95&b=100') >= 10, 'index.html 캐시 버스터 v=95&b=100', ih.count('v=95&b=100'))
-    chk(ih.count('v=94&b=99') == 0 and sw.count('v=94&b=99') == 0 and mf.count('v=94&b=99') == 0,
-        'v=94&b=99 잔재 0', (ih.count('v=94&b=99'), sw.count('v=94&b=99'), mf.count('v=94&b=99')))
-    chk("var CACHE = 'dot-soccer-v95-20261205'" in sw, 'sw 캐시 이름 dot-soccer-v95-20261205', re.findall(r"dot-soccer-v[\w-]+", sw)[:1])
-    chk('js/match.js?v=95&b=100' in sw and 'css/style.css?v=95&b=100' in sw, 'sw 프리캐시 match.js·style.css b=100', '')
-    chk('index.html?v=95&b=100' in mf, 'manifest start_url b=100', re.findall(r'index\.html\?[^"]+', mf)[:1])
-    chk('v95' in ih.split('<title>')[1][:160] and '캐릭터 모션' in ih.split('<title>')[1][:200], 'title — v95 · 캐릭터 모션', ih.split('<title>')[1][:120])
-    chk('v95' in mf and '몸통' in mf, 'manifest 설명 — v95 · 몸통 모션', '')
+    chk(ih.count('v=95&b=101') >= 10, 'index.html 캐시 버스터 v=95&b=101', ih.count('v=95&b=101'))
+    chk(ih.count('v=95&b=100') == 0 and sw.count('v=95&b=100') == 0 and mf.count('v=95&b=100') == 0,
+        'v=95&b=100 잔재 0', (ih.count('v=95&b=100'), sw.count('v=95&b=100'), mf.count('v=95&b=100')))
+    chk("var CACHE = 'dot-soccer-v95-20261205b'" in sw, 'sw 캐시 이름 dot-soccer-v95-20261205b', re.findall(r"dot-soccer-v[\w-]+", sw)[:1])
+    chk('js/match.js?v=95&b=101' in sw and 'css/style.css?v=95&b=101' in sw, 'sw 프리캐시 match.js·style.css b=101', '')
+    chk('index.html?v=95&b=101' in mf, 'manifest start_url b=101', re.findall(r'index\.html\?[^"]+', mf)[:1])
+    chk('v95b' in ih.split('<title>')[1][:160] and '세리머니' in ih.split('<title>')[1][:200], 'title — v95b · 세리머니', ih.split('<title>')[1][:120])
+    chk('v95b' in mf and '원형' in mf, 'manifest 설명 — v95b · 원형 토큰', '')
     chk('var AD_ON = false' in ia and ia.count('var AD_ON') == 1, 'AD_ON=false 한 줄 그대로', re.findall(r'var AD_ON = \w+', ia))
     chk('var IAP_PUBLIC = false' in ia, 'IAP_PUBLIC=false 그대로', '')
-    for k in ['var V95 = {', 'function v95Body(', 'function v95Leg(', 'function v95Arm(', 'function v95Streaks(',
-              'M.v95 = function', 'M.qaV95Pose', 'function fxImpact(', "kind: 'impact'", 'function drawV95Mark(']:
+    for k in ['var V95 = {', 'body: false', 'function v95BodyOn(', 'function v95Body(', 'function v95Leg(', 'function v95Arm(',
+              'function v95Streaks(', 'M.v95 = function', 'M.qaV95Body = function', 'M.qaV95Pose', 'function fxImpact(',
+              "kind: 'impact'", 'function drawV95Mark(']:
         chk(k in mt, 'match.js 구현: ' + k, mt.count(k))
-    chk(mt.count('v95Body(p, r, pose, t, tf, gk)') >= 1, 'drawPlayer 가 몸통을 그린다', mt.count('v95Body(p, r, pose'))
+    chk(mt.count('v95Body(p, r, pose, t, tf, gk)') >= 1, 'drawPlayer 몸통 호출 지점 보존(코드 되살릴 수 있게)', mt.count('v95Body(p, r, pose'))
+    chk('if (!v95BodyOn() || !(r > 1.2)) { return; }' in mt, '몸통 함수가 v95b 플래그로 막힌다', '')
+    for k in ['function fxImpact(', 'function fxDivot(', 'function drawDecals(', 'kickCam(', 'cel.joins', 'function drawNetRipple(']:
+        chk(k in mt, '타격감·세리머니 코드 보존: ' + k, mt.count(k))
 
 
 # ─────────────────────────────── body ───────────────────────────────
 def check_body(pg):
-    print('\n== body: 22명 전원 몸통·팔·다리 · 그림 높이 · V95 스위치 ==', flush=True)
+    print('\n== body: 몸·팔·다리 OFF(원형 토큰) · 그림 높이 · 한 줄로 되살리기 ==', flush=True)
     boot(pg)
     kickoff(pg)
     pg.wait_for_timeout(1200)
     a = st(pg)
     frames = max(1, a['frames'])
-    chk(a['on'] is True, 'V95 켜짐', a['on'])
-    chk(a['body'] > 0 and a['body'] / frames >= 15, '프레임당 몸통 그리기 ≥ 15명', round(a['body'] / frames, 1))
+    chk(a['on'] is True, 'V95(손맛·세리머니) 켜짐', a['on'])
+    chk(a['bodyOn'] is False, '몸·팔·다리 렌더 OFF (v95b)', a['bodyOn'])
+    chk(a['body'] == 0, '프레임당 몸통 그리기 0', a['body'])
     hs = [s['figureHpx'] for s in a['sample']]
-    chk(all(28 <= h <= 50 for h in hs), '844×390 선수 그림 높이 28~50px', hs)
+    chk(all(12 <= h <= 26 for h in hs), '844×390 선수 그림 높이 12~26px (토큰만)', hs)
     chk(a['sample'][0]['r'] > 3.0, '토큰 반지름(줌 전) 3.0 이상', a['sample'][0]['r'])
-    chk(('run' in a['poses']) or ('dribble' in a['poses']), '달리는 포즈가 실제로 그려진다', a['poses'])
-    # 끄면 몸통 0, 켜면 다시 그린다
-    pg.evaluate("() => DS.Match.qaV95(0)")
-    pg.evaluate("() => DS.Match.qaV95Reset()")
-    pg.wait_for_timeout(700)
-    off = st(pg)
-    chk(off['body'] == 0 and off['on'] is False, 'V95 끄면 몸통 0 (기존 토큰 렌더로 복귀)', off['body'])
-    pg.evaluate("() => DS.Match.qaV95(1)")
+    chk(('run' in a['poses']) or ('dribble' in a['poses']), '달리는 포즈가 실제로 판정된다', a['poses'])
+    # 코드 보존 확인 — 켜면 다시 그린다
+    pg.evaluate("() => DS.Match.qaV95Body(1)")
     pg.evaluate("() => DS.Match.qaV95Reset()")
     pg.wait_for_timeout(700)
     on = st(pg)
-    chk(on['body'] > 0, 'V95 다시 켜면 몸통 복귀', on['body'])
+    chk(on['body'] > 0 and on['body'] / max(1, on['frames']) >= 15, 'qaV95Body(1) 이면 몸통이 다시 그려진다',
+        round(on['body'] / max(1, on['frames']), 1))
+    pg.evaluate("() => DS.Match.qaV95Body(0)")
+    pg.evaluate("() => DS.Match.qaV95Reset()")
+    pg.wait_for_timeout(700)
+    off = st(pg)
+    chk(off['body'] == 0 and off['bodyOn'] is False, 'qaV95Body(0) 이면 다시 원형 토큰', off['body'])
     ers = [e for e in ERRS if "favicon" not in e]
     chk(len(ers) == 0, "오류 0", ers[:2])
 
@@ -232,7 +239,7 @@ def check_feel(pg):
             break
         if c['arrived'] > best['arrived']:
             best = {'arrived': c['arrived'], 'celebrating': c['celebrating'], 'scD': c['scD']}
-            pg.screenshot(path=os.path.join(SHOT, 'v95-celebration-844x390.png'))
+            pg.screenshot(path=os.path.join(SHOT, 'v95b-feel-celebration-844x390.png'))
     chk(best['arrived'] >= 2, '동료 2명 이상이 득점자 옆에 실제로 도착', best)
     chk(best['celebrating'] >= 2, '도착한 동료가 celebrate 포즈', best)
     f2b = st(pg)
@@ -244,7 +251,7 @@ def check_feel(pg):
     pg.evaluate("() => DS.Match.qaV95Pose('dive', 'home')")
     pg.wait_for_timeout(360)
     f3 = st(pg)
-    chk(f3['dive'] > 0, 'GK 다이빙 포즈가 그려진다', f3['dive'])
+    chk(('dive' in f3['poses']) or f3['dive'] > 0, 'GK 다이빙 포즈가 잡힌다', (f3['poses'].get('dive'), f3['dive']))
     chk(f3['dust'] > 0, '다이빙이 잔디를 밀치며 먼지가 튄다', f3['dust'])
     errs = [e for e in ERRS if 'favicon' not in e]
     chk(len(errs) == 0, '오류 0', errs[:2])
@@ -267,8 +274,9 @@ def check_layout(pg):
         chk(box['sw'] <= vp[0] + 2, '%dx%d 가로 넘침 0' % vp, (box['sw'], vp[0]))
         a = st(pg)
         hs = [s['figureHpx'] for s in a['sample']]
-        chk(all(24 <= h <= 52 for h in hs), '%dx%d 선수 그림 높이 24~52px' % vp, hs)
-        pg.screenshot(path=os.path.join(SHOT, 'v95-match-%dx%d.png' % vp))
+        chk(all(12 <= h <= 28 for h in hs), '%dx%d 선수 그림 높이 12~28px (토큰만)' % vp, hs)
+        chk(a['body'] == 0, '%dx%d 몸·팔·다리 그리기 0' % vp, a['body'])
+        pg.screenshot(path=os.path.join(SHOT, 'v95b-match-%dx%d.png' % vp))
         errs = [e for e in ERRS if 'favicon' not in e]
         chk(len(errs) == 0, '%dx%d 오류 0' % vp, errs[:2])
         ERRS.clear()
@@ -293,46 +301,58 @@ def check_regress(pg):
     chk(fin, '90분 완주 — 결과서 도착 (%d초 · ×3)' % int(time.time() - t0),
         pg.evaluate("() => (document.getElementById('m-clock')||{}).textContent"))
     chk(pg.evaluate("() => (window.__DS_ERRS || []).length") == 0, '경기 중 __DS_ERRS 0', pg.evaluate("() => window.__DS_ERRS"))
-    pg.screenshot(path=os.path.join(SHOT, 'v95-regress-result-844x390.png'))
+    pg.screenshot(path=os.path.join(SHOT, 'v95b-regress-result-844x390.png'))
     errs = [e for e in ERRS if 'favicon' not in e]
     chk(len(errs) == 0, '콘솔·페이지·HTTP 오류 0', errs[:3])
 
 
 # ─────────────────────────────── shots ───────────────────────────────
 def check_shots(pg):
-    print('\n== shots: preview/v95 캡처 ==', flush=True)
+    print('\n== shots: preview/v95b 캡처 ==', flush=True)
     boot(pg)
     kickoff(pg)
     pg.wait_for_timeout(900)
-    pg.screenshot(path=os.path.join(SHOT, 'v95-inplay-844x390.png'))
+    pg.screenshot(path=os.path.join(SHOT, 'v95b-inplay-844x390.png'))
     pg.evaluate("() => DS.Match.debugDribble('home', 58)")
     pg.wait_for_timeout(700)
     for i in range(3):
-        pg.screenshot(path=os.path.join(SHOT, 'v95-dribble-%d-844x390.png' % i))
+        pg.screenshot(path=os.path.join(SHOT, 'v95b-dribble-%d-844x390.png' % i))
         pg.wait_for_timeout(110)
     pg.evaluate("() => DS.Match.setSpeed(3)")
     pg.wait_for_timeout(6000)
-    pg.screenshot(path=os.path.join(SHOT, 'v95-run-x3-844x390.png'))
+    pg.screenshot(path=os.path.join(SHOT, 'v95b-run-x3-844x390.png'))
     pg.evaluate("() => DS.Match.setSpeed(1)")
-    pg.evaluate("() => DS.Match.qaV95Pose('kick', 'home')")
-    pg.wait_for_timeout(200)
-    pg.screenshot(path=os.path.join(SHOT, 'v95-pose-kick-844x390.png'))
-    pg.evaluate("() => DS.Match.qaV95Pose('tackle', 'home')")
-    pg.wait_for_timeout(200)
-    pg.screenshot(path=os.path.join(SHOT, 'v95-pose-tackle-844x390.png'))
-    pg.evaluate("() => DS.Match.qaV95Pose('celebrate', 'home')")
-    pg.wait_for_timeout(200)
-    pg.screenshot(path=os.path.join(SHOT, 'v95-pose-celebrate-844x390.png'))
-    pg.evaluate("() => DS.Match.qaV95Pose('dive', 'home')")
-    pg.wait_for_timeout(200)
-    pg.screenshot(path=os.path.join(SHOT, 'v95-pose-dive-844x390.png'))
+    # 슈팅·태클 임팩트(충격 링) — 실제 플레이에서 임팩트가 터지는 프레임을 잡는다
+    pg.evaluate("() => DS.Match.setCutin(false)")
+    pg.evaluate("() => DS.Match.setSpeed(3)")
+    pg.evaluate("() => DS.Match.qaV95Reset()")
+    got = 0
+    for i in range(60):
+        pg.wait_for_timeout(120)
+        v = pg.evaluate("() => DS.Match.v95()")
+        if v['impact'] > got:
+            got = v['impact']
+            pg.screenshot(path=os.path.join(SHOT, 'v95b-impact-844x390.png'))
+            if got >= 3:
+                break
+    pg.evaluate("() => DS.Match.setSpeed(1)")
+    # 골 — 그물 출렁임 → 동료 합류 세리머니
     pg.evaluate("() => DS.Match.qaGoal('home')")
     for i in range(3):
         pg.wait_for_timeout(300)
-        pg.screenshot(path=os.path.join(SHOT, 'v95-goal-%d-844x390.png' % i))
-    pg.wait_for_timeout(800)
-    pg.screenshot(path=os.path.join(SHOT, 'v95-celebration-844x390.png'))
-    print('  shots → preview/v95/', flush=True)
+        pg.screenshot(path=os.path.join(SHOT, 'v95b-goal-%d-844x390.png' % i))
+    best = 0
+    for i in range(14):
+        pg.wait_for_timeout(250)
+        c = pg.evaluate("() => DS.Match.v95Celeb()")
+        if not c:
+            break
+        if c['arrived'] >= best:
+            best = c['arrived']
+            pg.screenshot(path=os.path.join(SHOT, 'v95b-celebration-844x390.png'))
+    pg.wait_for_timeout(200)
+    pg.screenshot(path=os.path.join(SHOT, 'v95b-celebration-end-844x390.png'))
+    print('  shots → preview/v95b/ (동료 합류 %d명)' % best, flush=True)
 
 
 # ─────────────────────────────── live ───────────────────────────────
@@ -349,7 +369,7 @@ def check_live(pg):
     for f in LIVE_FILES:
         q = '' if f.endswith(('.js', '.css')) is False else ''
         try:
-            req = urllib.request.Request(BASE + f + '?v=95&b=100', headers={'User-Agent': 'qa'})
+            req = urllib.request.Request(BASE + f + '?v=95&b=101', headers={'User-Agent': 'qa'})
             live = urllib.request.urlopen(req, timeout=25).read()
             loc = open(os.path.join(REPO, f), 'rb').read()
             same = md5(live) == md5(loc)
@@ -366,8 +386,8 @@ def check_live(pg):
     kickoff(pg)
     pg.wait_for_timeout(1500)
     a = st(pg)
-    chk(a['body'] > 0, '라이브 실기 — 몸통이 그려진다', a['body'])
-    pg.screenshot(path=os.path.join(SHOT, 'v95-live-match-844x390.png'))
+    chk(a['body'] == 0 and a['bodyOn'] is False, '라이브 실기 — 원형 토큰(몸 그리기 0)', (a['body'], a['bodyOn']))
+    pg.screenshot(path=os.path.join(SHOT, 'v95b-live-match-844x390.png'))
     errs = [e for e in ERRS if 'favicon' not in e]
     chk(len(errs) == 0, '라이브 오류 0', errs[:3])
 
