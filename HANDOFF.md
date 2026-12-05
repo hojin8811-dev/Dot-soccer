@@ -2,7 +2,7 @@
 
 > 기준 **v95b (`?v=95&b=101`) — 몸·팔·다리 제거(원형 토큰 복귀) · v95의 타격감·골 세리머니 유지** · 2026-12-05
 > 이전 기준 — **v95 (`?v=95&b=100`)** 상용급 캐릭터 모션: 원형 얼굴 토큰 아래 유니폼 몸통·어깨·양팔·양다리(달리기 스텝·보폭·팔 흔들림·호흡) + 행동별 포즈(드리블·패스·슛·태클·GK 다이빙·헤더·세리머니) + 슈팅 임팩트 링·잔디 뜯김·먼지, 골망 출렁임 위 손맛, 득점 세리머니(득점자 환호 + 동료 3명 실제 합류 + 불꽃/별/폐죽) — **v95b에서 몸·팔·다리 렌더만 껐고 나머지는 그대로**
-> 라이브 **`https://hojin8811-dev.github.io/Dot-soccer/?v=95&b=101`** — 라이브 md5 7/7 일치 · 라이브 실기 캡처 `preview/v95b/v95b-live-match-844x390.png` (배포 커밋은 아래 2-66절 마지막 줄)
+> 라이브 **`https://hojin8811-dev.github.io/Dot-soccer/?v=95&b=101`** — 커밋 `1f7a26e` · Pages **built** · **라이브 md5 7/7 일치** · 라이브 실기 캡처 `preview/v95b/v95b-live-match-844x390.png`(라이브 실기 몸 그리기 0 · 오류 0)
 > v95 라이브 (참고) — 커밋 `67cb2b4`(코드·캡처) · Pages **built** · 캡처 `preview/v95/v95-live-*.png`
 > 이전 기준 — **v94c (`?v=94&b=99`)** 다크 에메랄드 테마 통일 · 100% 한국어 · 토스트 상단 · 로비 한 장(접이식 구단 정보)
 > 이전 기준 — **v94 (`?v=94&b=97`)** 테스트용 관리자 전용 구단 상점 · 인앱결제(IAP) 구조: 노출 제어(IAP_PUBLIC) · 스페셜 비서 10명 단품 1,900원 · 세이브 슬롯 2~5 · 감독 편의 패스 · 구단주 응원 팩 · 광고 제거 패스
@@ -4548,3 +4548,9 @@ v94c까지 피치의 선수는 **원형 얼굴 토큰 하나**였다. 팀 링·�
 - 몸 다시 켜기: `DS.Match.qaV95Body(1)` (또는 `js/match.js`의 `V95.body: false` → `true`).
 - 몸 없이 토큰 위치·그림자를 만질 때는 `v95BodyOn()` 하나만 보면 된다(그림자·잔상·말풍선·계측이 모두 이 값을 따른다).
 - 화면 검증 훅: `DS.Match.v95()` → `{on, bodyOn, body, poses, tap, dust, streak, celeb, impact, dive, sample[{figureHpx}]}`.
+
+### ④ 배포 확인 (2026-12-05)
+- 커밋 **`1f7a26e`** — `fix(v95b): 몸·팔·다리 렌더 제거 — 원형 토큰 복귀 · 타격감·골 세리머니 유지`
+- GitHub Pages **built** (빌드 `1f7a26e`) · 라이브 **`https://hojin8811-dev.github.io/Dot-soccer/?v=95&b=101`**
+- **라이브 md5 7/7 일치** (index.html · js/match.js · js/game.js · js/data.js · css/style.css · sw.js · manifest.webmanifest)
+- **라이브 실기**: 원형 토큰(몸 그리기 0 · `bodyOn:false`) · 콘솔/페이지 오류 0 · 캡처 `preview/v95b/v95b-live-match-844x390.png`

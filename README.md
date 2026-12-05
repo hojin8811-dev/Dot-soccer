@@ -9,7 +9,10 @@
 | **③** | **골 세리머니도 그대로** — 득점 자리에서 환호 + **동료 3명이 실제로 달려와 둘러섬** + 별·파동·색종이·관중 플래시 + 2.2초 + 카메라 득점자 추적. 전면 골 컷인은 뺀 상태 유지(GOAL!! 팝업이 담당) | `js/match.js` |
 | **④** | **한 줄로 되살릴 수 있게** — 몸 코드(`v95Body/v95Leg/v95Arm`)는 지우지 않고 남겼다. `V95.body = true` 또는 `DS.Match.qaV95Body(1)` 로 v95 몸통 모션을 다시 켤 수 있다 | `js/match.js` |
 
-**검증** — `scripts/v95_check.py ver body motion feel layout regress` **PASS**(몸통 그리기 0 · 그림 높이 18~20px 토큰만 · qaV95Body(1)이면 22명 복귀 · 위상 변화 · 픽셀 변화 27,125 · 골망 변형 3.97월드 · 동료 3명 합류·celebrate · 90분 완주 __DS_ERRS 0) · 회귀 `scripts/v94c_check.py` 170/170 · `scripts/v94b_check.py` 58/58 · `scripts/v94_check.py` 147/147 · 캡처 `preview/v95b/`
+**검증** — `scripts/v95_check.py ver body motion feel layout regress` **PASS**(몸통 그리기 0 · 그림 높이 18~20px 토큰만 · qaV95Body(1)이면 22명 복귀 · 위상 변화 · 픽셀 변화 27,125 · 골망 변형 3.97월드 · 동료 3명 합류·celebrate · 90분 완주 __DS_ERRS 0) · 회귀 `scripts/v94c_check.py` 170/170 · `scripts/v94b_check.py` 58/58 · `scripts/v94_check.py` 147/147 · 캡처 `preview/v95b/`  
+**배포** — 커밋 `1f7a26e` · Pages **built** · **라이브 md5 7/7 일치** · https://hojin8811-dev.github.io/Dot-soccer/?v=95&b=101
+
+**배포** — 커밋 `1f7a26e` · Pages **built** · 라이브 md5 **7/7 일치** · `https://hojin8811-dev.github.io/Dot-soccer/?v=95&b=101`
 
 ---
 
