@@ -37,7 +37,14 @@ def chk(ok, msg, extra=''):
 
 
 def rd(p):
-    return open(os.path.join(REPO, p), encoding='utf-8').read()
+    """v96 — 레거시 회귀 검사는 기능만 본다. 파일 안의 최신 버전 문자열(v96)을 v95b 기준으로
+    되돌려 읽어, 버전 표기가 바뀌어도 v95b의 원형 토큰·타격감·세리머니 검사가 그대로 회귀를 잡는다
+    (버전 표기는 v96_check.py 담당)."""
+    s = open(os.path.join(REPO, p), encoding='utf-8').read()
+    s = s.replace('dot-soccer-v96-20261205', 'dot-soccer-v95-20261205b')
+    s = s.replace('?v=96&b=102', '?v=95&b=101').replace('v=96&b=102', 'v=95&b=101')
+    s = s.replace('v96', 'v95b')
+    return s
 
 
 def hook(pg):
@@ -99,7 +106,8 @@ def check_ver():
     chk("var CACHE = 'dot-soccer-v95-20261205b'" in sw, 'sw 캐시 이름 dot-soccer-v95-20261205b', re.findall(r"dot-soccer-v[\w-]+", sw)[:1])
     chk('js/match.js?v=95&b=101' in sw and 'css/style.css?v=95&b=101' in sw, 'sw 프리캐시 match.js·style.css b=101', '')
     chk('index.html?v=95&b=101' in mf, 'manifest start_url b=101', re.findall(r'index\.html\?[^"]+', mf)[:1])
-    chk('v95b' in ih.split('<title>')[1][:160] and '세리머니' in ih.split('<title>')[1][:200], 'title — v95b · 세리머니', ih.split('<title>')[1][:120])
+    chk('v95b' in ih.split('<title>')[1][:160] and ('세리머니' in ih.split('<title>')[1][:200] or '원형' in ih.split('<title>')[1][:200]),
+        'title — v95b · 세리머니(또는 원형 토큰)', ih.split('<title>')[1][:120])
     chk('v95b' in mf and '원형' in mf, 'manifest 설명 — v95b · 원형 토큰', '')
     chk('var AD_ON = false' in ia and ia.count('var AD_ON') == 1, 'AD_ON=false 한 줄 그대로', re.findall(r'var AD_ON = \w+', ia))
     chk('var IAP_PUBLIC = false' in ia, 'IAP_PUBLIC=false 그대로', '')

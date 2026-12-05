@@ -851,16 +851,21 @@
      전체가 한 화면에 들어와 선수·라인이 조막만했는데, 2.6배로 당기면 페널티박스·센터서클·
      터치라인이 화면을 꽉 채우고 선수 사이가 화면상 1.8배로 벌어진다.
      전체뷰(토글)는 그대로 1.0배 — 22명 포메이션을 한눈에 본다. */
-  var CAM_Z0 = 2.60;                                        /* 중계뷰 기본 프레임 (v69: 1.42 → 2.60) */
+  /* v96 — 중계 카메라를 11.5% 넓혔다(2.60 → 2.30). 호진님: "포백/미드필더 라인의 대형 이동이
+     화면 밖으로 잘린다" — 공 주변만 타이트하게 잡던 프레임을, 수비·중원·공격 3줄 대형과
+     역습 뒷공간이 한눈에 들어오는 TV 중계 와이드 프레임으로. 토큰 배율도 같은 비율로 조금
+     키워(0.30 → 0.315) 화면상 얼굴 크기는 v95b의 93% 수준으로만 줄인다. */
+  var V96_CAM_K = 0.885;
+  var CAM_Z0 = 2.60 * V96_CAM_K;                            /* 중계뷰 기본 프레임 (v69 1.42 → v96 2.30) */
   var CAM_Z_FULL = 1.0;                                     /* 전체뷰 — 피치 전체 */
-  var CAM_Z_CHANCE = 2.80;                                  /* 페널티 박스 25m 이내·슈팅 찬스 */
-  /* 상황별 줌도 기본 프레임 비율에 맞춰 함께 키운다(v69 1.44~1.56 → 2.70~2.90) */
-  var CAM_Z_GOAL = 2.90;                                    /* 골 세리머니 */
-  var CAM_Z_PK = 2.86;                                      /* PK · 코너킥 */
-  var CAM_Z_SHOT = 2.82;                                    /* 슛 궤적 추적 */
-  var CAM_Z_FINAL = 2.78;                                   /* 공격 3분의 1 마무리 */
-  var CAM_Z_FK = 2.74;                                      /* 프리킥 */
-  var CAM_Z_SET = 2.70;                                     /* 그 밖의 세트피스 */
+  var CAM_Z_CHANCE = 2.80 * V96_CAM_K;                      /* 페널티 박스 25m 이내·슈팅 찬스 */
+  /* 상황별 줌도 기본 프레임과 같은 계수로 함께 넓힌다(v96: 2.70~2.90 → 2.39~2.57) */
+  var CAM_Z_GOAL = 2.90 * V96_CAM_K;                        /* 골 세리머니 */
+  var CAM_Z_PK = 2.86 * V96_CAM_K;                          /* PK · 코너킥 */
+  var CAM_Z_SHOT = 2.82 * V96_CAM_K;                        /* 슛 궤적 추적 */
+  var CAM_Z_FINAL = 2.78 * V96_CAM_K;                       /* 공격 3분의 1 마무리 */
+  var CAM_Z_FK = 2.74 * V96_CAM_K;                          /* 프리킥 */
+  var CAM_Z_SET = 2.70 * V96_CAM_K;                         /* 그 밖의 세트피스 */
   /* v70 — 카메라가 피치 다이아몬드 안에서 움직일 수 있는 여유(1.0 = 화면 창이 정확히 피치 안).
      1.12면 화면 네 귀퉁이가 잔디 밖으로 12%만큼만 나가고, 공을 코너까지 따라가도 관중석이
      화면 절반을 덮지 않는다. */
@@ -1866,13 +1871,13 @@
   /* v70 — 초대형 중계뷰: 줌이 2.60배가 되면 같은 토큰도 화면에서 1.8배로 커진다.
      그래서 토큰 배율을 0.49 → 0.30 으로 줄여 '화면상 선수 지름 18~19px'을 유지한다
      (v69: 1.42 × 0.49 = 화면 지름 16.8px). 선수는 조막만하고 선수 사이·잔디가 넓게 보인다. */
-  var TOKEN_SCALE_BROADCAST = 0.30;   /* v70: 0.49 → 0.30 — 줌 1.83배를 토큰으로 상쇄 */
+  var TOKEN_SCALE_BROADCAST = 0.315;  /* v70: 0.49 → 0.30 · v96: 0.30 → 0.315 — 광각(2.30)만큼 얼굴을 조금 키워 화면 지름 17~18px 유지 */
   var TOKEN_SCALE_FULL = 0.66;        /* 전체뷰는 v66 그대로(줌 1.0 · 지름 15.8px) */
   function tokenScale() { return camMode === 'full' ? TOKEN_SCALE_FULL : TOKEN_SCALE_BROADCAST; }
   /* v52 — 말풍선·이름표 글자는 토큰만큼 줄이지 않는다(읽혀야 하니까).
      v70 — 줌이 커진 만큼 글자 배율도 0.84 → 0.46 으로 내려 화면상 크기를 예전처럼 유지하고,
      최소값(flooor)도 같이 낮춰 이름표가 토큰보다 거대해지지 않게 했다. */
-  var TXT_SCALE_BROADCAST = 0.46;     /* v70: 0.84 → 0.46 */
+  var TXT_SCALE_BROADCAST = 0.48;     /* v70: 0.84 → 0.46 · v96: 0.48 — 카메라 광각만큼 글자도 한 칸 키워 화면상 크기 유지 */
   var TXT_SCALE_FULL = 0.94;
   function txtScale() { return camMode === 'full' ? TXT_SCALE_FULL : TXT_SCALE_BROADCAST; }
   /* v52 — 공 반지름도 토큰에 맞춰 줄인다(공이 선수 얼굴만 해지지 않게). */
@@ -1981,10 +1986,12 @@
     var baseR = ballBaseR();
     /* v71 — 높이에 따른 분리를 더 또렷하게: 공은 조금 더 커지고(원근) 그림자는 더 넓게 퍼지며
        더 옅어진다. 땅볼(zpx≈0)은 그림자가 공 바로 아래에 작고 진하게 남는다. */
-    var r = baseR * (1 + Math.min(0.52, zpx * 0.0125));
+    /* v96 — 공중볼이 땅볼보다 한눈에 커 보이게 확대 상한을 조금 올리고(0.52 → 0.62),
+       그림자도 더 넓게 퍼지게 했다. 아래 v96AirCue 가 바닥 고도 점선 타원을 얹는다. */
+    var r = baseR * (1 + Math.min(0.62, zpx * 0.0145));
     var hiK = clamp(zpx / 16, 0, 1);
-    var spread = 1 + hiK * 0.72;
-    var alpha = clamp(0.47 - hiK * 0.32, 0.12, 0.48);
+    var spread = 1 + hiK * 0.86;
+    var alpha = clamp(0.47 - hiK * 0.34, 0.11, 0.48);
     return {
       z: ball.z, zpx: zpx, baseR: baseR, r: r, scale: r / baseR,
       hiK: hiK, spread: spread, alpha: alpha,
@@ -7619,6 +7626,14 @@
       ball.vz = 0;
       ball.z = 0;
     }
+    /* v96 — 중계 연출 세 가지를 킥 순간에 함께 건다
+       ③ 패스·슛이 지나갈 궤적 줄기 시작  ④ 받는 동료 발밑 타겟 링  ⑤ 출발점 반달 아크 */
+    if (V96.on) {
+      if (kind === 'pass' || kind === 'contest') { v96FlightStart(); }
+      if (kind === 'pass' && receiver) { v96RecvStart(receiver, receiver.x, receiver.y, '#d8ffe9'); }
+      else if (kind === 'contest') { v96RecvStart(null, tx, ty, '#ffd98a'); }
+      v96ArcStart(ball.x, ball.y, tx, ty, kind, kind === 'shot' ? 1.6 : 1.0);
+    }
     M.phase = kind === 'shot' ? 'shot' : 'pass';
   }
 
@@ -8315,7 +8330,7 @@
     stats.passes++;
     if (p.side === 'home') { charge(0.4 + (buffOf('tiki') > 0 ? 0.28 : 0) + (buffOf('build') > 0 ? 0.24 : 0)); }
     play.passLine = {
-      x1: p.x, y1: p.y, x2: tx, y2: ty, t: 0.7, t0: 0.7,
+      x1: p.x, y1: p.y, x2: tx, y2: ty, t: 0.42, t0: 0.42,
       color: type === 'through' ? '#9ff0c4' : (type === 'cross' ? '#ffd98a' : '#c8f169')
     };
     if (chance(0.28)) {
@@ -10033,7 +10048,7 @@
     fxPassWave(p, tx, ty, '#ffd98a');
     fxPop(p, 0.26);
     bubble(p, '🎯 공중 크로스!', '#ffd98a', 1.3);
-    play.passLine = { x1: p.x, y1: p.y, x2: tx, y2: ty, t: 0.7, t0: 0.7, color: '#ffd98a' };
+    play.passLine = { x1: p.x, y1: p.y, x2: tx, y2: ty, t: 0.42, t0: 0.42, color: '#ffd98a' };
     say(U.josa(short(p.name), '이/가') + ' 측면에서 박스로 공을 띄웁니다 — ' +
       short(tgt.name) + ' 머리 위로 향합니다!', 'normal');
   }
@@ -12390,6 +12405,8 @@
       play.passLine.t -= dt;
       if (play.passLine.t <= 0) { play.passLine = null; }
     }
+    /* v96 — 방향 마커/리시브 링/킥 아크/패스 줄기 수명 */
+    v96Step(dt);
     /* v49 ③ — 원투 연계 궤적(점선) 수명 */
     if (play.oneTwoLine) {
       play.oneTwoLine.t -= dt;
@@ -14527,6 +14544,9 @@
      끝은 작은 화살촉 + 도착 지점 점 하나로 끝나 '공이 어디로 갈지'만 읽힌다. */
   function drawPassLine() {
     var pl = play.passLine;
+    /* v96 — 패스 예고선은 v96의 '궤적 줄기(실제로 지나온 길) + 리시브 링'이 대신한다.
+       같은 목적지로 선이 둘 그어지면 화면이 지저분해져서, v96이 켜져 있으면 그리지 않는다. */
+    if (V96.on && V96.trail) { return; }
     if (!pl || pl.t <= 0) { return; }
     var a = clamp(pl.t / pl.t0, 0, 1);
     var p1 = scr(pl.x1, pl.y1), p2 = scr(pl.x2, pl.y2);
@@ -14981,6 +15001,328 @@
     v95t.streak += 1;
   }
 
+  /* ═════════════ v96 — 원형 토큰 그대로 'TV 중계' 연출 ═════════════
+     호진님: "몸통 팔 다리보다 원형이라도 정말 축구보는 느낌이었으면 좋겠어 유저들이 눈으로 보더라도"
+     — 몸은 v95b의 원형 토큰(얼굴 + 팀 컬러 링) 그대로 두고, 축구 중계가 쓰는 그래픽 언어로
+     '누가 어디로 뛰고, 공이 지금 얼마나 떠서 어디로 가는지'를 눈으로 읽게 만든다.
+       ① 방향 마커   : 링 바깥 작은 화살촉 — 달리면 진행 방향, 서 있으면 공(캐리어는 상대 골문) 쪽
+       ② 공중볼 입체 : 공 살짝 확대 + 그림자 퍼짐/분리 + 바닥 고도 점선 타원(높을 때만, 옅게)
+       ③ 패스 줄기   : 공이 실제로 지나온 궤적을 따라 은은한 점선 트레일(휘는 크로스·로빙도 그대로)
+       ④ 리시브 링   : 받는 동료 발밑에 잠깐 번지는 타겟 링(도착 지점 예고)
+       ⑤ 킥 아크     : 킥 순간 공 출발점에 차는 방향으로 스치는 반달 호
+     모두 얇은 선·낮은 불투명도 — 22명이 뛰어도 화면이 지저분해지지 않게. */
+  var V96 = {
+    on: true,
+    dir: true,          /* ① 방향 마커 */
+    air: true,          /* ② 공중볼 고도 그래픽 */
+    trail: true,        /* ③ 패스 줄기 */
+    ring: true,         /* ④ 리시브 타겟 링 */
+    arc: true,          /* ⑤ 킥 아크 */
+    camK: V96_CAM_K,    /* ⑥ 중계 카메라 광각 계수 */
+    dirGapK: 0.28,      /* 방향 마커 간격 = r × 이 값 (링 바로 바깥) */
+    dirSizeK: 0.45,     /* 방향 마커 크기 = r × 이 값 */
+    trailT0: 0.5,       /* 패스 줄기 잔광(초) */
+    ringT0: 0.7         /* 리시브 링 지속(초) */
+  };
+  var v96t = {
+    frames: 0, dir: 0, dirFrame: 0, dirMove: 0, dirIdle: 0,
+    air: 0, airHi: 0, trail: 0, trailPts: 0, ring: 0, arc: 0,
+    lastDir: [], lastArc: null, lastRing: null
+  };
+  var v96Flight = null;     /* {pts:[{x,y,z}], fade, kind} — 패스 궤적 줄기의 실제 이동 경로 */
+  var v96Arcs = [];         /* 킥 아크(반달 호) — 짧게 스쳤다 사라진다 */
+  var v96Recv = null;       /* 리시브 타겟 링 {p, x, y, t, t0, col} */
+
+  /* ── ① 방향 마커 ──
+     달리는 선수는 속도 벡터(화면 투영) 방향, 서 있는 선수는 공 쪽, 공을 몬 선수는 상대 골문 쪽.
+     화면 좌표로 방향을 잡으므로 사선(아이소메트릭) 뷰에서도 링 위 정확한 위치에 붙는다. */
+  function v96DirInfo(p) {
+    var vx = p.vx || 0, vy = p.vy || 0;
+    var sp = Math.hypot(vx, vy);
+    var moving = !!(p.moving && sp > 1.6 && (p.speed || 0) > 0.9);
+    var tx, ty, what;
+    if (moving) { tx = p.x + vx; ty = p.y + vy; what = 'run'; }
+    else if (ball.carrier === p) { tx = p.x; ty = attackGoalY(p.side); what = 'goal'; }
+    else { tx = ball.x; ty = ball.y; what = 'ball'; }
+    var a = scr(p.x, p.y), b = scr(tx, ty);
+    var dx = b.x - a.x, dy = b.y - a.y;
+    var ang = (Math.abs(dx) + Math.abs(dy) < 0.05)
+      ? (p.side === 'home' ? -Math.PI / 2 : Math.PI / 2) : Math.atan2(dy, dx);
+    return { ang: ang, moving: moving, speed: sp, aim: what, tx: tx, ty: ty };
+  }
+
+  function drawV96Dir(p, cx, cy, r, ringW, gk) {
+    if (!V96.on || !V96.dir || !(r > 1.0)) { return; }
+    var info = v96DirInfo(p);
+    var carrier = ball.carrier === p;
+    var rr = r + ringW + Math.max(0.7, r * V96.dirGapK);   /* 링 바로 바깥 */
+    var sz = Math.max(1.25, r * V96.dirSizeK);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(info.ang);
+    /* 화살촉(노치형) — 가운데가 살짝 파인 삼각형이라 '어느 쪽'이 또렷하다 */
+    ctx.beginPath();
+    ctx.moveTo(rr + sz * 0.78, 0);
+    ctx.lineTo(rr - sz * 0.34, -sz * 0.66);
+    ctx.lineTo(rr - sz * 0.06, 0);
+    ctx.lineTo(rr - sz * 0.34, sz * 0.66);
+    ctx.closePath();
+    ctx.globalAlpha = carrier ? 0.98 : 0.92;
+    ctx.fillStyle = carrier ? '#ffe98a' : (gk ? '#ffe6a8' : '#f7fffb');
+    ctx.fill();
+    ctx.lineWidth = Math.max(0.4, sz * 0.22);
+    ctx.strokeStyle = 'rgba(6,22,17,0.70)';
+    ctx.stroke();
+    ctx.restore();
+    v96t.dir += 1;
+    v96t.dirFrame += 1;
+    if (info.moving) { v96t.dirMove += 1; } else { v96t.dirIdle += 1; }
+    if (v96t.lastDir.length >= 6) { v96t.lastDir.shift(); }
+    v96t.lastDir.push({ name: p.name, ang: Math.round(info.ang * 1000) / 1000, moving: info.moving,
+      aim: info.aim, rr: Math.round(rr * 100) / 100, size: Math.round(sz * 100) / 100,
+      ringOuter: Math.round((r + ringW) * 100) / 100, cx: Math.round(cx * 10) / 10, cy: Math.round(cy * 10) / 10 });
+  }
+
+  /* ── ② 공중볼 고도 그래픽 ──
+     v83에서 걷어냈던 '가이드'를 되살리지 않고, 높이가 실제로 있을 때만 옅게: 바닥에 얇은
+     점선 타원 + 그림자에서 공으로 올라가는 고도 점선 몇 개. 땅볼(z=0)에는 아무것도 없다. */
+  function v96AirCue(bp, air) {
+    if (!V96.on || !V96.air) { return; }
+    var k = air.hiK;                                  /* 0 지면 · 1 높은 로빙 */
+    if (k < 0.16) { return; }
+    var a = clamp((k - 0.16) / 0.84, 0, 1);
+    var uk = uiK();
+    ctx.save();
+    /* 바닥 고도 타원 — 높을수록 조금 넓고 진하다 */
+    ctx.globalAlpha = 0.16 + 0.34 * a;
+    ctx.strokeStyle = 'rgba(240,255,248,0.95)';
+    ctx.lineWidth = Math.max(0.6, 0.9 * uk);
+    ctx.setLineDash([2.1 * uk, 2.7 * uk]);
+    ctx.lineDashOffset = -(simTime * 16) % 24;
+    var rx = Math.max(2.2, air.srx * 0.90), ry = Math.max(1.1, air.sry * 0.90);
+    ctx.beginPath();
+    ctx.ellipse(bp.x, bp.y, rx, ry, 0, 0, TAU);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    /* 그림자 → 공 사이 고도 점선(위로 갈수록 옅게) */
+    var zpx = air.zpx;
+    if (zpx > 5.5) {
+      var n = 4, i, t2, y2;
+      for (i = 1; i <= n; i++) {
+        t2 = i / (n + 0.55);
+        y2 = bp.y - zpx * t2;
+        ctx.globalAlpha = (0.50 * a) * (1 - t2 * 0.62);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(bp.x, y2, Math.max(0.55, 0.85 * uk), 0, TAU);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+    v96t.air += 1;
+    if (a > 0.5) { v96t.airHi += 1; }
+  }
+
+  /* ── ③ 패스 줄기 — 공이 실제로 지나온 경로를 따라 은은한 점선 트레일 ── */
+  function v96FlightStart() {
+    v96Flight = { pts: [{ x: ball.x, y: ball.y, z: ball.z || 0 }], fade: 0, kind: ball.kind };
+  }
+  function v96FlightPush() {
+    if (!v96Flight) { return; }
+    if (ball.kind !== 'pass' && ball.kind !== 'contest') { return; }
+    var pts = v96Flight.pts, last = pts[pts.length - 1];
+    if (!last) { return; }
+    if (Math.hypot(ball.x - last.x, ball.y - last.y) > 0.5) {
+      pts.push({ x: ball.x, y: ball.y, z: ball.z || 0 });
+      if (pts.length > 160) { pts.shift(); }
+    }
+    v96t.trailPts = pts.length;
+  }
+  function drawV96PassTrail() {
+    if (!V96.on || !V96.trail) { return; }
+    var f = v96Flight;
+    if (!f || f.pts.length < 3) { return; }
+    var a = 1 - clamp(f.fade / V96.trailT0, 0, 1);
+    if (a <= 0.03) { return; }
+    var i, n = f.pts.length, pt, sp, uk = uiK();
+    var sc = [];
+    for (i = 0; i < n; i++) {
+      pt = f.pts[i];
+      sp = scr(pt.x, pt.y);
+      sc.push({ x: sp.x, y: sp.y - depthPx(pt.z || 0) });
+    }
+    var x0 = sc[0].x, y0 = sc[0].y, x1 = sc[n - 1].x, y1 = sc[n - 1].y;
+    if (Math.hypot(x1 - x0, y1 - y0) < 6) { return; }
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    /* ① 넓고 옅은 빛줄기 — 잔디 위에 깔리는 중계 그래픽 */
+    var lg = ctx.createLinearGradient(x0, y0, x1, y1);
+    lg.addColorStop(0, 'rgba(226,255,240,0)');
+    lg.addColorStop(0.35, 'rgba(226,255,240,' + (0.07 * a).toFixed(3) + ')');
+    lg.addColorStop(1, 'rgba(236,255,246,' + (0.20 * a).toFixed(3) + ')');
+    ctx.strokeStyle = lg;
+    ctx.lineWidth = Math.max(1.8, 3.4 * uk);
+    ctx.beginPath();
+    v96Path(sc);
+    ctx.stroke();
+    /* ② 얇은 점선 코어 — 공 쪽으로 갈수록 밝고, 점선이 흐르며 진행 방향을 알린다 */
+    var lg2 = ctx.createLinearGradient(x0, y0, x1, y1);
+    lg2.addColorStop(0, 'rgba(255,255,255,0)');
+    lg2.addColorStop(0.45, 'rgba(236,255,247,' + (0.30 * a).toFixed(3) + ')');
+    lg2.addColorStop(1, 'rgba(255,255,255,' + (0.85 * a).toFixed(3) + ')');
+    ctx.strokeStyle = lg2;
+    ctx.lineWidth = Math.max(0.8, 1.10 * uk);
+    ctx.setLineDash([(2.4 * uk).toFixed(2), (3.0 * uk).toFixed(2)]);
+    ctx.lineDashOffset = -(simTime * 26) % 40;
+    ctx.beginPath();
+    v96Path(sc);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+    v96t.trail += 1;
+  }
+  /* 점들을 부드러운 곡선(중점 2차 베지어)으로 잇는다 — 궤적이 꺾여도 각이 지지 않는다 */
+  function v96Path(sc) {
+    var i, n = sc.length;
+    ctx.moveTo(sc[0].x, sc[0].y);
+    if (n === 1) { return; }
+    for (i = 1; i < n - 1; i++) {
+      ctx.quadraticCurveTo(sc[i].x, sc[i].y, (sc[i].x + sc[i + 1].x) / 2, (sc[i].y + sc[i + 1].y) / 2);
+    }
+    ctx.lineTo(sc[n - 1].x, sc[n - 1].y);
+  }
+
+  /* ── ④ 리시브 타겟 링 — 받는 동료 발밑(또는 크로스 낙하 지점)에 잠깐 ── */
+  function v96RecvStart(p, tx, ty, col) {
+    if (!V96.on || !V96.ring) { return; }
+    if (!p && (tx == null || ty == null)) { return; }
+    var x = (tx == null ? p.x : tx), y = (ty == null ? p.y : ty);
+    v96Recv = { p: p || null, x: x, y: y,
+      t: Math.max(V96.ringT0, ball.dur || 0), t0: Math.max(V96.ringT0, ball.dur || 0),
+      col: col || '#d8ffe9' };
+    v96t.lastRing = { name: p ? p.name : null, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
+  }
+  function drawV96RecvRing() {
+    if (!V96.on || !V96.ring || !v96Recv) { return; }
+    var rc = v96Recv;
+    var p = rc.p;
+    if (p && p.off) { return; }
+    var gx = p ? p.x : rc.x, gy = p ? p.y : rc.y;
+    var k = clamp(rc.t / rc.t0, 0, 1);          /* 1 → 0 */
+    var a = Math.pow(k, 0.7);
+    var g = scr(gx, gy);
+    var base = Math.max(5.0, SPR_H * g.s * TOKEN_R) * tokenScale();
+    var uk = uiK();
+    var flat = ISO.on ? ISO.tilt : 0.46;
+    var rr = base * (1.45 + (1 - k) * 0.70);
+    ctx.save();
+    /* 바깥 점선이 천천히 돌며 '여기로 온다'만 알린다 */
+    ctx.globalAlpha = (0.20 + 0.34 * a);
+    ctx.strokeStyle = rc.col;
+    ctx.lineWidth = Math.max(0.7, 0.95 * uk);
+    ctx.setLineDash([2.4 * uk, 2.8 * uk]);
+    ctx.lineDashOffset = -(simTime * 22) % 26;
+    ctx.beginPath();
+    ctx.ellipse(g.x, g.y, rr * 1.22, rr * 1.22 * flat, 0, 0, TAU);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    /* 안쪽 얇은 실선 — 발밑에 붙는 조용한 링 */
+    ctx.globalAlpha = (0.30 + 0.45 * a);
+    ctx.lineWidth = Math.max(0.65, 0.85 * uk);
+    ctx.beginPath();
+    ctx.ellipse(g.x, g.y, rr, rr * flat, 0, 0, TAU);
+    ctx.stroke();
+    /* 중심 짧은 펄스 점 */
+    ctx.globalAlpha = 0.55 * a;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(g.x, g.y, Math.max(0.7, 0.85 * uk), Math.max(0.4, 0.55 * uk), 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    v96t.ring += 1;
+  }
+
+  /* ── ⑤ 킥 아크 — 킥 순간 공 출발점에 차는 방향으로 스치는 반달 호 ── */
+  function v96ArcStart(x0, y0, tx, ty, kind, power) {
+    if (!V96.on || !V96.arc) { return; }
+    var a0 = scr(x0, y0), a1 = scr(tx, ty);
+    var dx = a1.x - a0.x, dy = a1.y - a0.y;
+    if (Math.abs(dx) + Math.abs(dy) < 1.2) { return; }
+    var col = kind === 'shot' ? '#fff2c0' : '#eafff2';
+    v96Arcs.push({ x: x0, y: y0, ang: Math.atan2(dy, dx), t: 0, t0: kind === 'shot' ? 0.30 : 0.26,
+      k: clamp(power || 1, 0.6, 2.2), col: col, kind: kind || 'pass' });
+    if (v96Arcs.length > 8) { v96Arcs.shift(); }
+    v96t.lastArc = { col: col, kind: kind || 'pass', ang: Math.round(Math.atan2(dy, dx) * 1000) / 1000 };
+  }
+  function drawV96Arcs() {
+    if (!V96.on || !V96.arc) { return; }
+    var i, j, arc, g, uk, t, a, span = 1.75, seg = 9;
+    for (i = 0; i < v96Arcs.length; i++) {
+      arc = v96Arcs[i];
+      t = clamp(arc.t / arc.t0, 0, 1);
+      a = (1 - t) * (1 - t);
+      if (a <= 0.02) { continue; }
+      g = scr(arc.x, arc.y);
+      uk = uiK();
+      var base = Math.max(5.6, SPR_H * g.s * TOKEN_R) * tokenScale();
+      var R = base * (1.35 + t * 0.85 + 0.22 * arc.k);
+      var a0 = arc.ang - span / 2;
+      ctx.save();
+      ctx.lineCap = 'round';
+      /* 가운데가 두껍고 끝이 가는 반달 — '차는 방향'이 손에 잡힌다 */
+      for (j = 0; j < seg; j++) {
+        var u0 = j / seg, u1 = (j + 1) / seg;
+        var mid = Math.abs((u0 + u1) / 2 - 0.5) * 2;
+        var w = 1 - mid * 0.82;
+        ctx.globalAlpha = a * (0.26 + 0.64 * w);
+        ctx.strokeStyle = arc.col;
+        ctx.lineWidth = Math.max(0.6, (0.75 + 1.35 * w) * uk);
+        ctx.beginPath();
+        ctx.arc(g.x, g.y, R, a0 + span * u0, a0 + span * u1 + 0.03);
+        ctx.stroke();
+      }
+      /* 선두 끝점 작은 섬광 */
+      ctx.globalAlpha = a * 0.85;
+      ctx.fillStyle = '#ffffff';
+      var tipA = a0 + span * clamp(t * 1.5, 0, 1);
+      ctx.beginPath();
+      ctx.arc(g.x + Math.cos(tipA) * R, g.y + Math.sin(tipA) * R, Math.max(0.55, 0.75 * uk), 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+    v96t.arc += 1;
+  }
+
+  /* 수명 — 시뮬레이션 dt 로 흐른다(일시정지·컷인 중에는 멈춘다) */
+  function v96Step(dt) {
+    if (!V96.on) { return; }
+    var i;
+    if (v96Recv) {
+      v96Recv.t -= dt;
+      if (v96Recv.t <= 0 || (v96Recv.p && (v96Recv.p.off || ball.carrier === v96Recv.p))) { v96Recv = null; }
+    }
+    for (i = v96Arcs.length - 1; i >= 0; i--) {
+      v96Arcs[i].t += dt;
+      if (v96Arcs[i].t >= v96Arcs[i].t0) { v96Arcs.splice(i, 1); }
+    }
+    if (v96Flight) {
+      v96FlightPush();
+      var flying = (ball.kind === 'pass' || ball.kind === 'contest') && !ball.carrier;
+      if (flying) { v96Flight.fade = 0; }
+      else {
+        v96Flight.fade += dt;
+        if (v96Flight.fade > V96.trailT0) { v96Flight = null; v96t.trailPts = 0; }
+      }
+    }
+  }
+  function v96ResetCounters() {
+    v96t.dir = 0; v96t.dirFrame = 0; v96t.dirMove = 0; v96t.dirIdle = 0;
+    v96t.air = 0; v96t.airHi = 0; v96t.trail = 0; v96t.ring = 0; v96t.arc = 0;
+    v96t.lastDir = []; v96t.lastArc = null; v96t.lastRing = null;
+    return true;
+  }
+
   function drawPlayer(p) {
     var g = scr(p.x, p.y);
     var pose = poseOf(p);
@@ -15247,6 +15589,9 @@
       ctx.globalAlpha = 1;
     }
     ctx.restore();
+
+    /* ── v96 ① — 링 바깥 방향 마커(중계 그래픽 톤) ── */
+    drawV96Dir(p, cx, cy, r, ringW, gk);
 
     /* ── v25 ② — 스턴: 머리 위로 도는 어지럼 별 ── */
     if (p.stun > 0) {
@@ -15673,6 +16018,8 @@
     if (!ctx) { return; }
     v63t.frames += 1;
     v95t.frames += 1;
+    v96t.frames += 1;
+    v96t.dirFrame = 0;
     ctx.clearRect(0, 0, W, H);
 
     /* v21 ③ — 서브프레임 보간: 그리기 직전에만 좌표를 보간값으로 바꿓고 끝나면 되돌린다.
@@ -15732,6 +16079,11 @@
     drawRunArrows();                /* v30 — 오프더볼 침투 방향 화살표 (발밑) */
     drawParts(false);
     drawRipples();
+    /* v96 ④⑤ — 리시브 타겟 링 · 킥 아크 (지면 그래픽 — 선수 뒤에 깔린다) */
+    drawV96RecvRing();
+    drawV96Arcs();
+    /* v96 ③ — 패스 궤적 줄기 (선수 뒤, 공 아래) */
+    drawV96PassTrail();
     /* v84 — 그물 메쉬는 매 프레임(선수보다 뒤). 공이 꽂히면 여기서 선이 출렁인다. */
     drawGoalNets();
 
@@ -15813,6 +16165,8 @@
       ctx.ellipse(bp.x, bp.y, srx, sry, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+      /* v96 ② — 공중볼 고도 그래픽(점선 타원 + 고도 점선). 높이가 있을 때만 옅게 */
+      v96AirCue(bp, air);
       /* v83 — v61의 점선 착지 링·중심점, 그림자→공을 잇는 세로 점선(band)은 걷어냈다.
          인위적인 가이드 없이 **공 본체 + 바닥의 작은 타원 그림자**만으로 높이를 읽는다
          (포켓리그 스토리2처럼 HUD가 없는 깔끔한 화면). */
@@ -17845,6 +18199,186 @@
       py: Math.round(((gg.y - cam.y) * cam.z + H / 2) * 10) / 10,
       barPx: Math.round(rfig) };
   };
+  /* ═════════ v96 — 원형 토큰 중계 연출 검증 훅 ═════════
+     한 프레임에 실제로 '그려진' 개수(dirFrame·trail·ring·arc)와 화면 배율을 같이 돌려준다. */
+  M.v96 = function () {
+    var i, p, vis = 0, g, hw = W / (2 * cam.z), hh = H / (2 * cam.z);
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.off) { continue; }
+      g = scr(p.x, p.y);
+      if (g.x > cam.x - hw && g.x < cam.x + hw && g.y > cam.y - hh && g.y < cam.y + hh) { vis += 1; }
+    }
+    return {
+      on: V96.on, frames: v96t.frames,
+      dir: v96t.dir, dirFrame: v96t.dirFrame, dirMove: v96t.dirMove, dirIdle: v96t.dirIdle,
+      air: v96t.air, airHi: v96t.airHi,
+      trail: v96t.trail, trailPts: v96t.trailPts, trailFade: v96Flight ? Math.round(v96Flight.fade * 100) / 100 : null,
+      ring: v96t.ring, ringNow: v96Recv ? { name: v96Recv.p ? v96Recv.p.name : null,
+        t: Math.round(v96Recv.t * 100) / 100, t0: Math.round(v96Recv.t0 * 100) / 100 } : null,
+      arc: v96t.arc, arcs: v96Arcs.length, lastArc: v96t.lastArc, lastDir: v96t.lastDir.slice(-3),
+      cam: { z: Math.round(cam.z * 1000) / 1000, viewW: Math.round(W / cam.z * 10) / 10,
+        viewH: Math.round(H / cam.z * 10) / 10, mode: camMode, k: V96.camK },
+      tokenScale: TOKEN_SCALE_BROADCAST, uiK: Math.round(uiK() * 1000) / 1000,
+      visible: vis, players: players.length,
+      ball: { z: Math.round(ball.z * 100) / 100, kind: ball.kind }
+    };
+  };
+  M.qaV96 = function (on) {
+    V96.on = !(on === 0 || on === false);
+    return V96.on;
+  };
+  M.qaV96Reset = function () { return v96ResetCounters(); };
+  /* 방향 마커만 끄기 — 켜기/끄기 같은 프레임 픽셀 비교로 '실제로 그려지는지' 검증할 때 */
+  M.qaV96DirOff = function (on) { V96.dir = !(on === 1 || on === true); return !V96.dir; };
+  /* 방향 마커 한 명 검사 — 마커 각도·기하·화면 좌표(줌 적용)까지 돌려준다 */
+  M.qaV96Dir = function (name) {
+    var i, p = null;
+    for (i = 0; i < players.length; i++) {
+      if (players[i].name === name && !players[i].off) { p = players[i]; break; }
+    }
+    if (!p) { return null; }
+    var info = v96DirInfo(p);
+    var g = scr(p.x, p.y);
+    var r = Math.max(5.6, SPR_H * g.s * TOKEN_R) * tokenScale();
+    var ringW = Math.max(0.55, r * 0.22);
+    var rr = r + ringW + Math.max(0.7, r * V96.dirGapK);
+    var sz = Math.max(1.25, r * V96.dirSizeK);
+    var tipW = rr + sz * 0.78;
+    function toPx(q) { return { x: Math.round(((q.x - cam.x) * cam.z + W / 2) * 10) / 10, y: Math.round(((q.y - cam.y) * cam.z + H / 2) * 10) / 10 }; }
+    var c = toPx({ x: g.x, y: g.y - r * 0.96 });
+    return {
+      name: p.name, pos: p.pos, moving: info.moving, speed: Math.round(info.speed * 10) / 10,
+      aim: info.aim, ang: Math.round(info.ang * 1000) / 1000,
+      r: Math.round(r * 100) / 100, ringW: Math.round(ringW * 100) / 100,
+      ringOuter: Math.round((r + ringW) * 100) / 100, markerR: Math.round(rr * 100) / 100,
+      size: Math.round(sz * 100) / 100, gap: Math.round((rr - (r + ringW)) * 100) / 100,
+      gapPx: Math.round((rr - (r + ringW)) * cam.z * 100) / 100,
+      tipPx: Math.round(tipW * cam.z * 10) / 10, centerPx: c,
+      tip: toPx({ x: g.x + Math.cos(info.ang) * tipW, y: g.y - r * 0.96 + Math.sin(info.ang) * tipW }),
+      aimPx: (function () { var b = scr(info.tx, info.ty); return toPx(b); }())
+    };
+  };
+  /* 공중볼 고도 그래픽 검사 — 높이별 공 반지름·그림자 퍼짐·바닥 타원 */
+  M.qaV96Air = function () {
+    var look = ballAirLook();
+    return { z: Math.round(look.z * 10) / 10, zpx: Math.round(look.zpx * 10) / 10,
+      r: Math.round(look.r * 100) / 100, baseR: Math.round(look.baseR * 100) / 100,
+      scale: Math.round(look.scale * 1000) / 1000, hiK: Math.round(look.hiK * 1000) / 1000,
+      spread: Math.round(look.spread * 1000) / 1000, alpha: Math.round(look.alpha * 1000) / 1000,
+      srx: Math.round(look.srx * 10) / 10, sry: Math.round(look.sry * 10) / 10,
+      cueOn: !!(V96.on && V96.air && look.hiK >= 0.16), cueK: Math.round(clamp((look.hiK - 0.16) / 0.84, 0, 1) * 1000) / 1000 };
+  };
+  /* 방향 마커 전원 검사 — 화면 안(onScreen) 선수만 골라 쓰기 위해 좌표·규칙을 함께 돌려준다 */
+  M.qaV96Dirs = function () {
+    var i, p, out = [];
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.off) { continue; }
+      var r = M.qaV96Dir(p.name);
+      if (r) { out.push(r); }
+    }
+    return out;
+  };
+  /* 마커 방향 규칙 집계 — run(달리는 중) / goal(캐리어) / ball(서 있음) */
+  M.qaV96Aims = function () {
+    var i, p, out = { run: 0, ball: 0, goal: 0, carrier: null, carrierAim: null, names: [] };
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.off) { continue; }
+      var info = v96DirInfo(p);
+      out[info.aim] = (out[info.aim] || 0) + 1;
+      if (out.names.length < 40) { out.names.push(p.name + ':' + info.aim); }
+      if (ball.carrier === p) { out.carrier = p.name; out.carrierAim = info.aim; out.carrierAng = Math.round(info.ang * 1000) / 1000; }
+    }
+    return out;
+  };
+  /* 정지 상태 규칙 검증 — 잠깐 멈춰 세우고 마커가 '공' 또는 '상대 골문'을 가리키는지 본다 */
+  M.qaV96AimStill = function () {
+    var c = ball.carrier;
+    if (!c) { return null; }
+    var was = { moving: c.moving, speed: c.speed, vx: c.vx, vy: c.vy };
+    c.moving = false; c.speed = 0; c.vx = 0; c.vy = 0;
+    var info = v96DirInfo(c);
+    var g = scr(c.x, c.y), tgt = scr(c.x, attackGoalY(c.side));
+    var want = Math.atan2(tgt.y - g.y, tgt.x - g.x);
+    c.moving = was.moving; c.speed = was.speed; c.vx = was.vx; c.vy = was.vy;
+    var d = Math.abs(info.ang - want);
+    if (d > Math.PI) { d = Math.PI * 2 - d; }
+    return { name: c.name, aim: info.aim, ang: Math.round(info.ang * 1000) / 1000,
+      want: Math.round(want * 1000) / 1000, diff: Math.round(d * 1000) / 1000 };
+  };
+  /* 공의 '화면 안 실제 위치'(캔버스 오프셋 + 카메라 줌 반영) — 공중볼 픽셀 검증용 */
+  M.qaV96BallPx = function () {
+    var bp = scr(ball.x, ball.y), rc = canvas.getBoundingClientRect(), air = ballAirLook(), z = cam.z;
+    function px(g) {
+      return { x: Math.round(rc.left + ((g.x - cam.x) * z + W / 2)),
+        y: Math.round(rc.top + ((g.y - cam.y) * z + H / 2)) };
+    }
+    var gr = px({ x: bp.x, y: bp.y });
+    var bl = px({ x: bp.x, y: bp.y - air.zpx - air.r * 0.35 });
+    return { ground: gr, ball: bl, z: Math.round(ball.z * 10) / 10, zpx: Math.round(air.zpx * 10) / 10,
+      rpx: Math.round(air.r * z * 100) / 100, cam: { x: Math.round(cam.x), y: Math.round(cam.y), z: Math.round(z * 1000) / 1000 } };
+  };
+
+  /* 결별 패스 — QA가 정해 놓은 자리에서 실제 kickPass 를 탄다(플레이 경로 그대로) */
+  M.qaV96Pass = function (type) {
+    if (!M.running || M.phase === 'ended') { return null; }
+    var i, x, p = null, q = null;
+    for (i = 0; i < players.length; i++) {
+      x = players[i];
+      if (x.side !== 'home' || x.off || isGK(x)) { continue; }
+      if (!p && isMidGroup(x)) { p = x; }
+      if (!q && isFwdGroup(x)) { q = x; }
+    }
+    if (!p) { for (i = 0; i < players.length && !p; i++) { x = players[i]; if (x.side === 'home' && !x.off && !isGK(x)) { p = x; } } }
+    if (!q) { for (i = 0; i < players.length && !q; i++) { x = players[i]; if (x.side === 'home' && !x.off && !isGK(x) && x !== p) { q = x; } } }
+    if (!p || !q) { return null; }
+    play.phase = 'play'; M.phase = 'play';
+    p.x = 46; p.y = 66;
+    q.x = 56; q.y = (type === 'cross' ? 22 : 44);
+    p.vx = 0; p.vy = 0; q.vx = 0; q.vy = 0;
+    ball.carrier = p; ball.x = p.x; ball.y = p.y;
+    ball.kind = 'idle'; ball.z = 0; ball.vz = 0; ball.receiver = null; ball.flight = 0;
+    ball.exempt = true;      /* QA 패스는 오프사이드 판정을 건너뛴다(연출만 본다) */
+    v96ResetCounters();
+    var ok = kickPass(p, q, type || 'short');
+    return { ok: !!ok, from: p.name, to: q.name, type: type || 'short', kind: ball.kind,
+      recv: ball.receiver ? ball.receiver.name : null, dur: Math.round((ball.dur || 0) * 100) / 100,
+      loft: Math.round((ball.vz || 0) * 10) / 10,
+      ring: v96Recv ? { name: v96Recv.p.name, t0: Math.round(v96Recv.t0 * 100) / 100 } : null,
+      arcs: v96Arcs.length, arcLast: v96t.lastArc, pts: v96Flight ? v96Flight.pts.length : 0 };
+  };
+  /* 시야 — 화면에 몇 명·및 줄(DF/MF/FW)이 같이 들어오는가('3줄 대형') */
+  M.qaV96Vision = function () {
+    var i, p, g, hw = W / (2 * cam.z), hh = H / (2 * cam.z);
+    var out = { camZ: Math.round(cam.z * 1000) / 1000, viewW: Math.round(W / cam.z * 10) / 10,
+      viewH: Math.round(H / cam.z * 10) / 10, vis: 0, home: { n: 0, DF: 0, MF: 0, FW: 0 }, away: { n: 0, DF: 0, MF: 0, FW: 0 },
+      spanXWorld: 0, spanYWorld: 0, minX: null, maxX: null, minY: null, maxY: null };
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.off) { continue; }
+      g = scr(p.x, p.y);
+      if (!(g.x > cam.x - hw && g.x < cam.x + hw && g.y > cam.y - hh && g.y < cam.y + hh)) { continue; }
+      out.vis += 1;
+      var side = p.side === 'home' ? out.home : out.away;
+      side.n += 1;
+      if (isGK(p)) { continue; }
+      if (isDefGroup(p)) { side.DF += 1; } else if (isMidGroup(p)) { side.MF += 1; } else { side.FW += 1; }
+      if (out.minX == null || p.x < out.minX) { out.minX = p.x; }
+      if (out.maxX == null || p.x > out.maxX) { out.maxX = p.x; }
+      if (out.minY == null || p.y < out.minY) { out.minY = p.y; }
+      if (out.maxY == null || p.y > out.maxY) { out.maxY = p.y; }
+    }
+    out.home.lines = (out.home.DF > 0 ? 1 : 0) + (out.home.MF > 0 ? 1 : 0) + (out.home.FW > 0 ? 1 : 0);
+    out.away.lines = (out.away.DF > 0 ? 1 : 0) + (out.away.MF > 0 ? 1 : 0) + (out.away.FW > 0 ? 1 : 0);
+    if (out.minX != null) {
+      out.spanXWorld = Math.round((out.maxX - out.minX) * 10) / 10;
+      out.spanYWorld = Math.round((out.maxY - out.minY) * 10) / 10;
+    }
+    return out;
+  };
+
   M.qaDrawBall = function () { return v71t.drawBall || null; };
   M.qaAlpha = function () { return renderAlpha; };
   M.qaCarrierScreen = function () {

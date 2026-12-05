@@ -1,10 +1,10 @@
 {
-  "name": "꼬마일레븐 FC — 에메랄드 나이트 스타디움 로비 · 현대 전술 축구 구단 경영 RPG",
+  "name": "꼬마일레븐 FC — 원형 토큰 중계 연출 · 현대 전술 축구 구단 경영 RPG",
   "short_name": "꼬마일레븐 FC",
-  "description": "꼬마일레븐 FC v95b — 깔끔한 원형 선수 토큰, 슈팅 임팩트·화면 흔들림, 골망 출렁임, 동료가 달려와 모이는 득점 세리머니. 100% 한국어, 844×390 한 화면.",
+  "description": "꼬마일레븐 FC v96 — 원형 선수 토큰 그대로, 방향 마커·공중볼 고도·패스 궤적 줄기·리시브 타겟 링·넓은 중계 카메라로 진짜 축구 중계처럼. 100% 한국어, 844×390 한 화면.",
   "lang": "ko",
   "dir": "ltr",
-  "start_url": "./index.html?v=95&b=101",
+  "start_url": "./index.html?v=96&b=102",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
@@ -16,19 +16,19 @@
   ],
   "icons": [
     {
-      "src": "icons/icon-192.png?v=95&b=101",
+      "src": "icons/icon-192.png?v=96&b=102",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png?v=95&b=101",
+      "src": "icons/icon-512.png?v=96&b=102",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-maskable-512.png?v=95&b=101",
+      "src": "icons/icon-maskable-512.png?v=96&b=102",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
