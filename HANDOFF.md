@@ -1,8 +1,11 @@
 # 인수인계 — 《꼬마일레븐 FC》 (`Dot-soccer`)
 
-> 기준 **v96 (`?v=96&b=102`) — 원형 토큰 그대로 'TV 중계' 연출: 방향 마커 · 공중볼 고도 그래픽 · 패스 궤적 줄기 · 리시브 타겟 링 · 킥 반달 아크 · 중계 카메라 11.5% 광각** · 2026-12-05
+> 기준 **v96b (`?v=96&b=103`) — 상용화 전 다듬기: 모달 다크 에메랄드 통일 · 닫기 버튼 44px 터치 · 모달 가독성(4.5:1) · 시즌 중복 지급 방지** · 2026-12-05
+> v96b는 **새 컨텐츠 없이** v96 위에 색·터치·예외 처리만 얹은 패치다 — v96의 원형 토큰·방향 마커·공중볼·패스 줄기·리시브 링·킥 아크·광각 카메라 그대로
+> 이전 기준 — **v96 (`?v=96&b=102`)** 원형 토큰 그대로 'TV 중계' 연출: 방향 마커 · 공중볼 고도 그래픽 · 패스 궤적 줄기 · 리시브 타겟 링 · 킥 반달 아크 · 중계 카메라 11.5% 광각
 > 이전 기준 — **v95b (`?v=95&b=101`)** 몸·팔·다리 제거(원형 토큰 복귀) · v95의 타격감·골 세리머니 유지 — **v96은 이 원형 토큰 렌더를 그대로 두고 연출만 얹었다**
-> 라이브 **`https://hojin8811-dev.github.io/Dot-soccer/?v=96&b=102`** — 커밋 `a5a39de` · Pages **built** · **라이브 md5 7/7 일치** · 라이브 실기 캡처 `preview/v96/v96-live-match-844x390.png`(방향 마커 22개 · 카메라 2.301 · 패스 줄기·리시브 링 · 오류 0)
+> 라이브 **`https://hojin8811-dev.github.io/Dot-soccer/?v=96&b=103`** — 커밋 `8bb5ee4` · Pages **built** · **라이브 md5 7/7 일치** · 라이브 실기 캡처 `preview/v96b/v96b-live-modal-844x390.png`(모달 다크 휘도 0.008 · 닫기 57×34 · 오류 0) · `preview/v96b/v96b-live-match-844x390.png`(방향 마커 22개 · 카메라 2.301)
+> v96 라이브 (참고) — 커밋 `a5a39de` · 캡처 `preview/v96/v96-live-match-844x390.png`
 > v95 라이브 (참고) — 커밋 `67cb2b4`(코드·캡처) · Pages **built** · 캡처 `preview/v95/v95-live-*.png`
 > 이전 기준 — **v94c (`?v=94&b=99`)** 다크 에메랄드 테마 통일 · 100% 한국어 · 토스트 상단 · 로비 한 장(접이식 구단 정보)
 > 이전 기준 — **v94 (`?v=94&b=97`)** 테스트용 관리자 전용 구단 상점 · 인앱결제(IAP) 구조: 노출 제어(IAP_PUBLIC) · 스페셜 비서 10명 단품 1,900원 · 세이브 슬롯 2~5 · 감독 편의 패스 · 구단주 응원 팩 · 광고 제거 패스
@@ -81,6 +84,7 @@
 > **v66 변경은 2-35절** — 크로스 존(사각지대) 발 슛 금지 → 컷백·크로스·안쪽 컷인 · 미니맵 제거 · 캔버스 641×334 · 토큰 0.49
 > **v65 변경은 2-34절** — 네 가지 공격 루트(측면 돌파·뒷공간 스루·아크 중거리·박스 2:1) · 반대편 전환 패스·고립 보정 · SEP_K 1.62 스페이싱
 > **v86 변경은 2-55절** — 팀컬러별 골킥(`goalKickProfile`: 티키타카 +3 · 점유 +2 · 짧은패스/롱볼억제 +1 · 직선롱볼 −3 …) · **주력 75% + 반대 25% 혼합**(`v86DecideWay`) · 롱 골킥(하프라인 낙하 58±7월드 · 속도 52 · 체공 1.0초 · 정점 z 10 · 공중은 지상 차단 면제 · 리시버 없는 루즈볼 경합) · 골킥 대형(CM/AM/FW 하프라인 대기 + 상대 1명 경합) · 갇힌 빌드업 팀의 탈출 롱킥 · `scripts/v86_check.py` · `?v=86&b=89`
+> **v96b 변경은 2-68절** — 모달 다크 에메랄드 통일(`#modal .sheet` 변수 재정의 `--card #102f28` · 하드코딩 크림 부품 40여 종 보정 · 버튼 UA 검정 글자 차단 · 인라인 색 칩 brightness 유지) · 닫기 버튼 26→**34px**·`::after inset -6px`(터치 **46px**) · `#modal .tiny` **10.5px** · 본문 대비 **4.5:1**(13종 모달 × 844×390/740×360 · 큰 밝은 블록 0) · **newSeason 이중 호출 핫픽스**(`S.seasonOver` 가드 + 1500ms 잠금 + 핸들러 가드 — 시즌 2→3·금화 28,700→30,500 중복 재현 차단) · '골드'→'금화' · `scripts/v96b_check.py` 205/205 · `?v=96&b=103`
 > **v94c 변경은 2-64절** — 다크 에메랄드 테마 통일(마이팀 우측·클럽 3서브탭·이적시장 매물·S매치 전적/베테랑/테마, 흰 배경 카드 0 · 포메이션 칩 대비 9.08:1) · 영문 잔재 → 한국어(1ST/2ND HALF KICK-OFF → 전반/후반 킥오프 · MOMENTUM → 모멘텀 · SPECIAL MATCH·TRANSFER·REST · CONDITION·FORM·THEME CHALLENGE·CLUB CHRONICLE·HALL OF FAME·PLAYER DETAIL·결과서 band) · 토스트 상단 중앙(58px · 경기 중 46px · pointer-events none) · 로비 `.lobby-more` 접이식 '구단 정보'(칩 → 자동 펼침+이동) · `scripts/v94c_check.py` · `?v=94&b=99`
 > **v94 변경은 2-62절** — **테스트용 관리자 상점**(`js/iap.js` 신규 · `IAP_PUBLIC=false` · 관리자 모드에서만 노출) · 상품표(비서 10명 1,900 · 슬롯 2~5 1,900 · 감독 편의 3,900 · 구단주 팩 1,900(1회) · 광고 제거 3,900) · 결제 브리지(AndroidBilling · TWA DigitalGoods · 테스트 결제/복원) · 권한은 세이브와 분리(`dot-soccer-iap-v1`) · 편의(빠른 진행·프리셋 3칸) · 광고 훅(리그 3경기·5초) · 세이브 슬롯 활성 포인터 · `scripts/v94_check.py` · `?v=94&b=97`
 > **v92 변경은 2-60절** — **오프닝 4컷**(`assets/opening/op-1~4.webp` 1600×900 ×4 = 765KB · `sw.js` 캐시) · 타이틀 '게임 시작' → 0.62초 뒤 `opMaybeAuto()` → 4장 → 로비(마지막 [시작하기]·[건너뛰기]) · 좌상단 `꼬마일레븐 · 오프닝`/우상단 `n / 4`/하단 CHAPTER 띠 + 제목 + 두 줄 카피 + 4점 + `[건너뛰기][이전][다음]` · `localStorage['dot-soccer-opening-v1']` 1회 기억 + `[? 가이드]` 시트 `[▶ 오프닝 다시 보기]`(`data-act="opening"`) · 실명·실제 협회 이름 0(전부 가상 '협회·전임 감독·낙하산') · 가로 전용이라 9:16 → **16:9**(844×390 cover · `object-position:center 18%`) · `scripts/v92_check.py` 35/35 · `?v=92&b=95`
@@ -4611,3 +4615,48 @@ v95b에서 몸·팔·다리를 지운 **원형 토큰을 그대로 두고**, 축
 - GitHub Pages **built** (빌드 `a5a39de`) · 라이브 **`https://hojin8811-dev.github.io/Dot-soccer/?v=96&b=102`**
 - **라이브 md5 7/7 일치** (index.html · js/match.js · js/game.js · js/data.js · css/style.css · sw.js · manifest.webmanifest)
 - **라이브 실기**: 방향 마커 22개 · 광각 카메라 **2.301**(계수 0.885) · 패스 줄기 16점 + 리시브 링 · 콘솔/페이지 오류 0 · 캡처 `preview/v96/v96-live-match-844x390.png`
+
+## 2-68. v96b — 모달 다크 에메랄드 통일 · 닫기 44px · 시즌 중복 지급 방지 (`?v=96&b=103`, 2026-12-05)
+
+호진님 지시 — *"이 게임은 이제 상용화 전 단계야. 이제 컨텐츠 추가보단 버그잡고 다듬어야해. 멈추지마"* + *"지금 만들어져있는 내 게임들을 참고해"*(삼국지·꼬마베이스볼·용병생존기의 톤·터치·문구 기준).
+**새 컨텐츠는 넣지 않았다.** v96 위에 색·터치·예외 처리만 얹었다.
+
+### ① 치명 버그 — 시즌이 두 번 넘어가고 상금이 두 번 들어갔다
+- 재현: 시즌 종료가 아닌 상태에서 `newSeason()` 을 두 번 부르면 **시즌 2→3 · 금화 28,700→30,500**.
+  모달이 닫히는 순간과 홈의 `data-act="newseason"` 버튼이 겹쳐 있어 모바일 연타로 실제 발생 가능했다.
+- 수정(`js/game.js`): `newSeason()` 첫 줄 `if (!S.seasonOver) { return false; }` + `NEWSEASON_AT` **1.5초 중복 잠금** + `ensureSeasonReview()` null 가드 + `newseason` 핸들러에도 `if (!S.seasonOver) { return; }`.
+- 정상 전환은 그대로 — 시즌 종료 상태에서 한 번 부르면 시즌 +1 · 상금 지급.
+- 용어: `"골드"` → `"금화"` 2건(영입 후보 문구).
+
+### ② 모달 다크 에메랄드 통일 (`css/style.css` 끝)
+- v94c가 본체 화면은 다크로 바꿨지만 **결과서·선수 상세 등 `.sheet` 모달만 종이/크림(#fbf9f2)** 으로 남아 톤이 어긋나고, 어두운 배경 위 흰 부품이 눈부시게 떠 보였다.
+- `#modal .sheet` 에서 변수만 다시 정의 — `--card #102f28 · --card2 #143a31 · --card3 #1b463b · --ink #eaf6dd · --ink2 #b6cfbf · --ink3 #93b3a4 · --line rgba(200,241,105,.16)` — 구조 색이 한 번에 뒤집힌다.
+- 하드코딩 크림/흰 부품은 개별 보정: `.x · .btn(+primary/dark/ghost/gold/red) · .chip(+lime/gold/coral/sky) · .kpis/.kpi · .bar · .bk-tie · .sec-item · .potg · .gk-chip · .evo-chip · .st3·.growth·.set-g · .pd-story · .fm-box(+hot/revive/slump) · .pc-box/.pc-chip · .sl-role · .gb-tab · .axchip/.axcard/.axeq · .staff-pick · .rs-row/.sf-row · .deckrow·.dstate · .lg-kpi · .rs-vet/.pc-vet · .ha-ph · .pslot · .sk-branch · .mcard/.mfx · .rv-sec · .sr-say/.sr-notice · input`.
+- `<button>` 이 UA 기본 **검정 글자**를 물려받지 않게 `#modal .sheet button { color:#eaf6dd }` (덱 카드 이름이 검정으로 남던 원인).
+- 인라인 `background:#색22;color:#색` 칩(성향·나이·전술 태그)은 **brightness 필터**로 색 구분을 유지하며 밝기만 올렸다.
+
+### ③ 터치·가독성 (삼국지 기준)
+- `.sheet-head .x`: 높이 **26 → 34px** · `min-width 44px` · `::after { inset:-6px }` → **터치 46px**.
+- `#modal .tiny`: **10 → 10.5px**.
+- 실측 대비 점검에서 4.5:1 미달이던 잔여 부품 보정 — `.pg-top/.pg-foot/.pot-gap · .gb-lead b/.gb-no/.gb-note · .set-row·.gr-row · .pc-lock · .apt-note · .pd-rows span · .aw-pill em · .sl-row .val · .sf-row .val · .mrow-side`.
+
+### ④ 검증 (`scripts/v96b_check.py` — 신규)
+| 모드 | 결과 | 내용 |
+| --- | --- | --- |
+| `ver` | **22/22** | b=103 · 캐시 `dot-soccer-v96-20261205b` · AD_ON/IAP_PUBLIC/V95.body · 다크 CSS 블록 · newSeason 가드 · '골드' 0 |
+| `bug` | **6/6** | 종료 아님 → 무변화 · 연속 호출 시즌 1회만 · 1.5초 잠금 · 핸들러 가드 · 정상 전환 유지 |
+| `tone` | **173/173** | 모달 **13종 × 844×390·740×360** — 시트 휘도 0.008 · 큰 밝은 블록 0 · 본문(9px+) 4.5:1 · 가로 짤림 0 · 닫기 34px/터치 46px · `.tiny` 10.5px · 긴 모달 스크롤 |
+| `touch`·`text` | **27/27** | 닫기 영역 · `.tiny` · NaN/undefined/[object Object]/'골드' 0 (모달·5탭) |
+| `flows` | **6/6** | 세이브(47KB)·새로고침 로드 · 슬롯 5칸 · 초기화(금화 7,200) · 유소년 · 은퇴 전직 |
+| `match` | **7/7** | 교체 **5명 성공·6번째 차단** · 일시정지/재개 · 나가기 → 홈 · 재입장 00분대 |
+| `sim` | **10/10** | **2시즌** 빠른 시뮬 — NaN·중복선수·대진중복·표 음수 0 · 시즌 전환 · 세이브/로드 · `__DS_ERRS 0` |
+| `live` | **12/12** | 라이브 md5 7/7 · 모달 다크 · 닫기 34px · v96 연출(마커 22·카메라 2.301) · 오류 0 |
+
+- **회귀** — `scripts/v96_check.py` **115/115** · `v95_check.py` **67/67** · `v94c_check.py` **170/170** · `v94b_check.py` **58/58** · `v94_check.py` **147/147**.
+  - 레거시 `rd()` shim에 **`dot-soccer-v96-20261205b` · `?v=96&b=103`** 치환을 추가했다.
+- **캡처** `preview/v96b/` — 모달 13종 × 2해상도(28장) · 닫기 확대 · 로비 · 라이브.
+
+### ⑤ 배포 확인 (2026-12-05)
+- 커밋 **`8bb5ee4`** — `feat(v96b): 모달 다크 에메랄드 통일 · 닫기 터치 44px · 시즌 중복 지급 방지 — 새 컨텐츠 없이 다듬기만`
+- GitHub Pages **built** · 라이브 **`https://hojin8811-dev.github.io/Dot-soccer/?v=96&b=103`** · **md5 7/7 일치**
+- **라이브 실기**: 모달 다크(휘도 0.008) · 닫기 57×34 · v96 연출 유지(마커 22 · 카메라 2.301) · `__DS_ERRS 0` · 콘솔 오류 0
