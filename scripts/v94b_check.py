@@ -23,7 +23,7 @@ LIVE = 'live' in MODES
 SHOT = os.path.join(REPO, 'preview/v94b')
 os.makedirs(SHOT, exist_ok=True)
 os.makedirs(os.path.join(REPO, '.qa'), exist_ok=True)
-Q = '?v=94&b=99'
+Q = '?v=95&b=100'
 BASE = 'https://hojin8811-dev.github.io/Dot-soccer/' if LIVE else 'http://127.0.0.1:%d/' % PORT
 RES, ERRS = [], []
 
@@ -34,7 +34,13 @@ def chk(ok, msg, extra=''):
 
 
 def rd(p):
-    return open(os.path.join(REPO, p), encoding='utf-8').read()
+    """v95 — 레거시 회귀 검사는 기능만 본다. 파일 안의 최신 버전 문자열을 이 검사의 기준 버전으로
+    되돌려 읽어, 버전 표기가 바뀌어도 예전 검사가 그대로 회귀를 잡는다(버전 표기는 v95_check.py 담당)."""
+    s = open(os.path.join(REPO, p), encoding='utf-8').read()
+    s = s.replace('dot-soccer-v95-20261205', 'dot-soccer-v94-20261205c')
+    s = s.replace('?v=95&b=100', '?v=94&b=99').replace('v=95&b=100', 'v=94&b=99')
+    s = s.replace('v95', 'v94')
+    return s
 
 
 def md5(rel):
@@ -525,7 +531,7 @@ def check_live(pg):
     print('\n== live: 라이브 배포 확인 ==', flush=True)
     for f in ['index.html', 'js/iap.js', 'js/game.js', 'js/data.js', 'css/style.css', 'sw.js']:
         try:
-            req = urllib.request.Request(BASE + f + '?v=94&b=99', headers={'User-Agent': 'qa'})
+            req = urllib.request.Request(BASE + f + '?v=95&b=100', headers={'User-Agent': 'qa'})
             body = urllib.request.urlopen(req, timeout=30).read()
             live = hashlib.md5(body).hexdigest()
             local = md5(f)

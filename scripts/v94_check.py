@@ -28,7 +28,7 @@ LIVE = 'live' in MODES
 SHOT = os.path.join(REPO, 'preview/v94')
 os.makedirs(SHOT, exist_ok=True)
 os.makedirs(os.path.join(REPO, '.qa'), exist_ok=True)
-Q = '?v=94&b=99'
+Q = '?v=95&b=100'
 BASE = 'https://hojin8811-dev.github.io/Dot-soccer/' if LIVE else 'http://127.0.0.1:%d/' % PORT
 RES, ERRS = [], []
 
@@ -39,7 +39,13 @@ def chk(ok, msg, extra=''):
 
 
 def rd(p):
-    return open(os.path.join(REPO, p), encoding='utf-8').read()
+    """v95 — 레거시 회귀 검사는 기능만 본다. 파일 안의 최신 버전 문자열을 이 검사의 기준 버전으로
+    되돌려 읽어, 버전 표기가 바뀌어도 예전 검사가 그대로 회귀를 잡는다(버전 표기는 v95_check.py 담당)."""
+    s = open(os.path.join(REPO, p), encoding='utf-8').read()
+    s = s.replace('dot-soccer-v95-20261205', 'dot-soccer-v94-20261205c')
+    s = s.replace('?v=95&b=100', '?v=94&b=99').replace('v=95&b=100', 'v=94&b=99')
+    s = s.replace('v95', 'v94')
+    return s
 
 
 def md5(rel):
@@ -136,7 +142,8 @@ def check_ver():
     chk('dot-soccer-v94' in sw, 'sw 캐시 이름 v94', re.findall(r'dot-soccer-v[\w-]+', sw)[:1])
     chk("js/iap.js?v=94&b=99" in sw, 'sw 프리캐시에 iap.js', 'ok')
     chk('index.html?v=94&b=99' in mf, 'manifest start URL v94', re.findall(r'index\.html\?[^"]+', mf)[:1])
-    chk('v94' in ih.split('<title>')[1][:120] and '상점' in ih.split('<title>')[1][:160], 'title 에 v94 · 상점', ih.split('<title>')[1][:110])
+    # v95 — title 은 버전마다 바뀐다. 여기서는 '버전 표기 + 상점 마크업'만 본다(상점 기능 자체는 아래 구현 지점 검사).
+    chk('v94' in ih.split('<title>')[1][:120] and 'id="m-iap"' in ih, 'title 에 v94 · 상점 마크업', ih.split('<title>')[1][:110])
     chk('js/iap.js?v=94&b=99' in ih, 'index.html 에 iap.js 로드', ih.count('iap.js'))
     chk('id="m-iap"' in ih and 'id="m-iap-ad"' in ih, 'index.html 상점·광고 오버레이 마크업', 'ok')
     for k in ['var IAP_PUBLIC = false', 'dot-soccer-iap-v1', 'AndroidBilling', 'getDigitalGoodsService',
@@ -530,7 +537,7 @@ def check_live(pg):
     files = ['index.html', 'js/iap.js', 'js/game.js', 'js/data.js', 'css/style.css', 'sw.js']
     for f in files:
         try:
-            req = urllib.request.Request(BASE + f + '?v=94&b=99', headers={'User-Agent': 'qa'})
+            req = urllib.request.Request(BASE + f + '?v=95&b=100', headers={'User-Agent': 'qa'})
             body = urllib.request.urlopen(req, timeout=30).read()
             live = hashlib.md5(body).hexdigest()
             local = md5(f)

@@ -727,6 +727,19 @@
     ball.bounces = 0;
     ball.tapT = V73.tapCoolMin + Math.random() * (V73.tapCoolMax - V73.tapCoolMin);
     v73t.taps += 1;
+    /* v95 — 드리블 풋터치 리듬: 발끝에서 잔디 먼지가 톡 튀고, 공이 발에 붙는 느낌 */
+    if (V95 && V95.on && ball.carrier) {
+      var dvi;
+      for (dvi = 0; dvi < 2; dvi++) {
+        spawnPart({
+          kind: 'dust', x: ball.x + range(-0.35, 0.35), y: ball.y + range(-0.35, 0.35), z: 0.05,
+          vx: -(dirX || 0) * range(0.8, 2.4) + range(-0.9, 0.9), vy: -(dirY || 0) * range(0.8, 2.4) + range(-0.9, 0.9),
+          vz: range(0.3, 1.2), g: 9, drag: 3.0, t0: 0.24 + Math.random() * 0.18,
+          size: 0.8 + Math.random() * 0.7, color: 'rgba(212,228,190,0.9)', a0: 0.48
+        });
+      }
+      v95t.tap += 1;
+    }
     if (v73t.ev.length < 400 && ball.carrier) {
       v73t.ev.push({ t: Math.round(simTime * 1000) / 1000, d: Math.round(Math.hypot(ball.x - ball.carrier.x, ball.y - ball.carrier.y) * 100) / 100,
         pv: Math.round(pspeed * 10) / 10, v: Math.round(Math.hypot(ball.vx, ball.vy) * 10) / 10, side: side });
@@ -2121,6 +2134,14 @@
         return;
       }
       if (cam.z > CAM_Z_FULL + 0.001) {
+        /* v95 — 세리머니: 득점자가 코너에 모여도 화면 안에 들어오도록, 마름모 클램프 대신
+           득점자를 40px 여유로 붙잡는다(관중석이 조금 보여도 환호 장면이 우선). */
+        if (goalStage === 'celebrate' && cel && cel.scorer) {
+          var sp2 = isoScreen(cel.scorer.x, cel.scorer.y), mg2 = 46 / cam.z;
+          cam.x = clamp(cam.x, sp2.x - hw + mg2, sp2.x + hw - mg2);
+          cam.y = clamp(cam.y, sp2.y - hh + mg2, sp2.y + hh - mg2);
+          return;
+        }
         /* v70 — 화면 창이 피치 다이아몬드(마름모) 안에 들어가는 중심 범위로 클램프.
            다이아몬드가 45°라 x·y를 따로 자르는 대신 마름모 경계(|dx|/ax + |dy|/ay ≤ 1)를 쓴다.
            이러면 화면이 거의 항상 잔디로 차고(관중석은 모서리만), 동시에 2축으로 따라간다. */
@@ -2129,10 +2150,13 @@
         var dx = cam.x - ISO.cx, dy = cam.y - ISO.cy;
         var t = Math.abs(dx) / ax + Math.abs(dy) / ay;
         if (t > 1) { cam.x = ISO.cx + dx / t; cam.y = ISO.cy + dy / t; }
-        /* 그래도 공이 화면 밖으로 나가지 않게 최소한만 밀어 준다(코너·골라인 끝) */
-        var bp = isoScreen(ball.x, ball.y), mgn = 8;
-        cam.x = clamp(cam.x, bp.x - hw + mgn, bp.x + hw - mgn);
-        cam.y = clamp(cam.y, bp.y - hh + mgn, bp.y + hh - mgn);
+        /* 그래도 공이 화면 밖으로 나가지 않게 최소한만 밀어 준다(코너·골라인 끝)
+           v95 — 세리머니 동안만은 공(골망 속) 대신 득점자·동료가 화면에 남게 둔다. */
+        if (goalStage !== 'celebrate') {
+          var bp = isoScreen(ball.x, ball.y), mgn = 8;
+          cam.x = clamp(cam.x, bp.x - hw + mgn, bp.x + hw - mgn);
+          cam.y = clamp(cam.y, bp.y - hh + mgn, bp.y + hh - mgn);
+        }
         return;
       }
       cam.x = ISO.cx; cam.y = ISO.cy;
@@ -2207,6 +2231,8 @@
       } else {
         sp = scr(cel.scorer.x, cel.scorer.y);
         tz = CAM_Z_GOAL; fx = sp.x; fy = sp.y;
+        /* v95 — 득점자와 합류한 동료가 한 프레임에 같이 들어오게 살짝 더 당긴다 */
+        if (V95.on) { tz = CAM_Z_GOAL * 0.94; fy = sp.y - H * 0.03 / tz; }
       }
     } else if (play.phase === 'setpiece' && play.setpiece) {
       g = goalMouthPt(play.setpiece.side);
@@ -2251,10 +2277,10 @@
        ⑥ 세리머니·GOAL 컷인은 실제 시간 기준 최소 1.15초 보장 — ×3에서도 묻히지 않는다
      팝업·폭죽·비네트·쉐이크 예약은 전부 realDt 로 깎여 배속과 무관하게 같은 길이로 보인다. */
   function goalTempo() {
-    /* ×1은 v90처럼 1.8초. ×2/×3 은 배속만큼 짧게 — 실제 1초 안팎으로 세리머니를 보여 준다 */
-    return Math.max(1.8, 1.0 * (M.speed || 1));
+    /* ×1 2.2초 — v95: 동료가 실제로 달려와 모이는 장면이 보이도록 1.8 → 2.2초(짧은 세리머니는 유지).
+       ×2/×3 은 배속만큼 짧게 — 실제 1초 안팎으로 세리머니를 보여 준다 */
+    return Math.max(2.2, 1.05 * (M.speed || 1));
   }
-
   function goalFireBurst(x, y, n, cols, spd) {
     var i, a, s;
     for (i = 0; i < n; i++) {
@@ -6916,6 +6942,10 @@
     }
     if (buffOf('tempo') > 0) { spd *= V45.tempoSpd; }
     if (buffOf('roar') > 0) { spd *= V45.roarSpd; }
+    /* v95 — 득점 세리머니: 득점자와 달려오는 동료는 환호하러 뛴다(모이는 장면이 1.8초 안에 보이게) */
+    if (V95.on && goalStage === 'celebrate' && cel && (p === cel.scorer || cel.joins.indexOf(p) >= 0)) {
+      spd *= 1.75;
+    }
     /* v45 — 공을 쫓는 수비의 접근 속도: 전방 압박 지시 · 커스텀 압박 · 압박/역습 카드가 직접 걸린다 */
     if (p.side === 'home' && ball.carrier && ball.carrier.side !== 'home' && !isGK(p)) {
       spd *= 1 + ((TOUCH_CHASE[touch.pressing] || 0) + ctacPress() * 0.4) * 0.01;
@@ -9546,7 +9576,10 @@
     fxKickSwing(p, longshot ? 2.4 : 1.2, fin && fin.color ? fin.color : (longshot ? '#ffb066' : '#fff2c0'));
     fxSparks(p.x, p.y, longshot ? 10 : 5, fin && fin.color ? fin.color : (longshot ? '#ffb066' : '#ffe28a'), longshot ? 9 : 6);
     fxDust(p, 4, 1.2);
-    kickCam(longshot ? 1.4 : 1.0, 0.16);
+    /* v95 — 킥 임팩트 손맛: 발끝에서 '딱' 터지는 충격 링 + 잔디 뜯긴 자국 */
+    fxImpact(p.x, p.y, 0.7, longshot ? 1.6 : 1.15, fin && fin.color ? fin.color : '#fff4cf');
+    fxDivot(p.x, p.y, longshot ? 2.1 : 1.4);
+    kickCam(longshot ? 1.9 : 1.4, 0.18);
     fxPop(p, 0.34);
     SND.kick(1);
     SND.cheer(0.30, 0.85);
@@ -9619,6 +9652,9 @@
         SND.groan();
         kickCam(2.6, 0.34);
         fxRing(p, '#c8f169', 1.2);
+        /* v95 — 골대 강타: 골문 자리에 금빛 충격 링·파편 */
+        fxImpact(clamp(s.tx, 40, 60), attackGoalY(p.side), 1.9, 1.5, '#eaffd2');
+        fxSparks(clamp(s.tx, 40, 60), attackGoalY(p.side), 8, '#f4ffdf', 8, 1.6);
         crowdUp(0.3);
         addRating(p, -0.01);
         /* v49 ① — 골대·크로스바를 맞고 나온 공이 박스 안에 살아 세컨드볼로 이어진다 */
@@ -10137,7 +10173,11 @@
     /* v25 ② — 선방 성공: 방패/섬광 링 + 글러브 섬광 */
     fxShieldRing(gk);
     fxKickSwing(gk, 1.4, '#d8f6ff');
-    kickCam(2.0, 0.26);
+    /* v95 — 선방 손맛: 글러브 앞 충격 링 + 몸이 미끄러진 잔디 자국 */
+    fxImpact(gk.x, gk.y, 1.2, 1.35, '#e6faff');
+    fxSlideMark(gk, 2.2);
+    fxGrass(gk, 4);
+    kickCam(2.4, 0.28);
     fxPop(gk, 0.42);
     SND.groan();
     SND.cheer(0.34, 1.0);
@@ -10576,6 +10616,10 @@
     if (netFx.amp > v84t.ripMax) { v84t.ripMax = Math.round(netFx.amp * 100) / 100; }
     SND.kick(0.35);                        /* 그물에 꽂히는 '퍽' */
     fxSparks(x, y, 5, '#f2fffb', 5, 0.9);
+    /* v95 — 그물 타격 손맛: 맞은 자리에 작은 충격 링 + 그물 천 조각이 튀는 먼지 */
+    fxImpact(x, y, Math.max(0.4, z), 0.9, '#f4fffa');
+    spawnPart({ kind: 'dust', x: x, y: y, z: Math.max(0.4, z), vx: 0, vy: 0, vz: 1.2,
+      g: 6, drag: 3.2, t0: 0.4, size: 1.1, color: 'rgba(236,255,248,0.85)', a0: 0.5, front: true });
   }
 
   /* v84 — 그물 속 공 물리. 골라인을 넘은 공이 그물 안쪽 깊이까지 진행하고,
@@ -10724,12 +10768,19 @@
     /* v91 — 초상화 GOAL 컷인은 ×1에서만(시뮬을 멈추므로). ×2/×3 은 아케이드 팝업·웹툰 카드로
        득점을 알리고 경기를 계속 굴린다 — 배속 유저의 템포를 끊지 않는다. */
     var cut1x = (M.speed || 1) < 1.5;
-    goalCutinPend = (isHome && cut1x) ? 0.95 : 0;
-    goalCutinWho = (isHome && cut1x) ? scorer : null;
+    /* v95 — 득점 순간엔 피치 위 세리머니 장면(득점자 환호 + 동료 3명 합류 + 불꽃)을 보여 준다.
+       화면을 통째로 덮는 초상화 컷인은 그 장면을 가려서 v95에서는 띄우지 않는다
+       (GOAL!! 아케이드 팝업·폐죽·비네트·쉐이크로 타격감은 그대로). */
+    goalCutinPend = (isHome && cut1x && !V95.on) ? 0.95 : 0;
+    goalCutinWho = (isHome && cut1x && !V95.on) ? scorer : null;
     /* ── v17 세레모니 준비: 득점자가 코너로 달려가고 동료 2~3명이 따라본다 ── */
-    var cgy = attackGoalY(side);
-    var ccx = scorer.x < 50 ? 6.5 : WORLD_W - 6.5;
-    cel = { scorer: scorer, corner: { x: ccx, y: cgy - goalDir(side) * 5.5 }, joins: [], off: [] };
+    /* v95 — 예전엔 골과 반대편 코너(최대 90유닛)까지 달렸는데, 세리머니는 1.8초라 아무도 도착하지
+       못하고 화면 밖으로 사라졌다. 이제 **득점한 자리에서 터치라인 쪽으로 3유닛만** 옮겨 서고,
+       가까운 동료 3명이 그 주위로 실제로 달려와 둘러싼다. */
+    var slice = scorer.x < 50 ? -1 : 1;
+    var ccx = clamp(scorer.x + slice * 0.8, 14, WORLD_W - 14);
+    var ccy = clamp(scorer.y - goalDir(side) * 0.8, 12, WORLD_H - 12);
+    cel = { scorer: scorer, corner: { x: ccx, y: ccy }, joins: [], off: [] };
     var near = [], qi, qq;
     for (qi = 0; qi < players.length; qi++) {
       qq = players[qi];
@@ -10740,8 +10791,8 @@
     for (qi = 0; qi < near.length && qi < 3; qi++) {
       cel.joins.push(near[qi].p);
       cel.off.push([
-        (qi === 0 ? -4.6 : (qi === 1 ? 4.6 : 0)),
-        -goalDir(side) * (qi === 2 ? 4.2 : 2.6)
+        (qi === 0 ? 0 : (qi === 1 ? -4.4 : 4.4)),
+        (qi === 0 ? 4.2 : -1.4)
       ]);
     }
     goalStage = 'celebrate';
@@ -10770,17 +10821,19 @@
         } else {
           /* v91 — 카드를 곧바로 깔면 GOAL!! 팝업·폭죽이 통째로 가려진다.
              임팩트 → 팝업(0.62초) → 웹툰 카드 순서로 늘어놓는다. */
-          goalCardPend = V91.cardDelay;
-          goalCardArgs = { kind: v62kind, sub: v62sub, name: short(scorer.name) };
-          v62card = true;
+          goalCardPend = V95.on ? 0 : V91.cardDelay;
+          goalCardArgs = V95.on ? null : { kind: v62kind, sub: v62sub, name: short(scorer.name) };
+          v62card = V95.on ? false : true;
         }
       }
       if (v62card) { goalCutinPend = 0; goalCutinWho = null; }
     }
   }
 
-  /* v17 — 세레모니 목표 좌표 (득점자 코너 · 동료 추종) */
-  function applyCelebration() {
+  /* v17 — 세레모니 목표 좌표 (득점자 코너 · 동료 추종)
+     v95 — 세리머니를 '장면'으로: 동료 3명이 실제로 달려와 둘러서고, 주기적으로
+     색종이·별·불꽃이 터지며 관중 플래시가 이어진다(과하지 않게 0.5초 간격). */
+  function applyCelebration(dt) {
     if (!cel) { return; }
     var i, j, sc = cel.scorer;
     if (sc && !sc.off) {
@@ -10790,9 +10843,44 @@
     for (i = 0; i < cel.joins.length; i++) {
       j = cel.joins[i];
       if (!j || j.off) { continue; }
-      j.tx = cel.corner.x + cel.off[i][0];
-      j.ty = cel.corner.y + cel.off[i][1];
-      if (d2(j, { x: j.tx, y: j.ty }) < 2.4) { setPose(j, 'celebrate', 0.9); }
+      j.tx = clamp(cel.corner.x + cel.off[i][0], 12, WORLD_W - 12);
+      j.ty = clamp(cel.corner.y + cel.off[i][1], 10, WORLD_H - 10);
+      if (d2(j, { x: j.tx, y: j.ty }) < 4.0) {
+        if (poseOf(j) !== 'celebrate') {
+          setPose(j, 'celebrate', 1.0);
+          /* 도착한 동료 머리 위로 환호 별·반짝임 */
+          fxRing(j, '#ffe98a', 0.85);
+          fxSparks(j.x, j.y, 4, '#fff0b0', 5, 1.2);
+        } else {
+          setPose(j, 'celebrate', 0.9);
+        }
+      }
+    }
+    /* 주기적 환호 파티클 — 득점자와 동료들 위로 0.5초마다 다른 색이 터진다 */
+    if (V95.on) {
+      cel.fxT = (cel.fxT || 0) + (dt || 0);
+      if (cel.fxT >= 0.5) {
+        cel.fxT = 0;
+        cel.fxN = (cel.fxN || 0) + 1;
+        var cols = ['#ffe28a', '#8ff0b6', '#78f2ff', '#ffc4f0', '#ffffff'];
+        var col = cols[cel.fxN % cols.length];
+        if (sc && !sc.off) {
+          spawnPart({ kind: 'star', x: sc.x + range(-1.2, 1.2), y: sc.y + range(-0.8, 0.8), z: 2.2,
+            vx: range(-1.6, 1.6), vy: range(-1.6, 1.6), vz: range(1.6, 3.4), g: 8, drag: 1.6,
+            t0: 0.9, size: 1.5, rot: Math.random() * 6, vr: range(-5, 5), color: col, a0: 0.95, front: true });
+          spawnPart({ kind: 'wave', x: sc.x, y: sc.y, t0: 0.7, size: 6.5, color: col, a0: 0.45, flat: 0.5 });
+        }
+        for (i = 0; i < cel.joins.length; i++) {
+          j = cel.joins[i];
+          if (!j || j.off) { continue; }
+          spawnPart({ kind: 'star', x: j.x + range(-0.8, 0.8), y: j.y + range(-0.6, 0.6), z: 1.8,
+            vx: range(-1.2, 1.2), vy: range(-1.2, 1.2), vz: range(1.2, 2.6), g: 8, drag: 1.6,
+            t0: 0.8, size: 1.1, rot: Math.random() * 6, vr: range(-4, 4), color: col, a0: 0.9, front: true });
+        }
+        crowdUp(0.16);
+        spawnFlash(); spawnFlash();
+        v95t.celeb += 1;
+      }
     }
   }
 
@@ -11001,6 +11089,10 @@
     setPose(defender, 'tackle', 0.52);
     fxRing(defender, buffOf('press') > 0 ? '#ff9f8a' : '#ffd98a', 0.78);
     fxPop(defender, 0.26);
+    /* v95 — 태클 충돌 손맛: 맞부딪는 순간의 충격 링 (강한 압박은 더 묵직하게) */
+    fxImpact(ball.x, ball.y, 0.5, buffOf('press') > 0 ? 1.05 : 0.85, '#ffe6a8');
+    fxSparks(defender.x, defender.y, 4, '#fff0c4', 5, 0.5);
+    kickCam(buffOf('press') > 0 ? 1.2 : 0.8, 0.14);
     /* v25 ② — 슬라이딩 잔디 뜯김·흙먼지 + 지면에 남는 슬라이딩 마크 */
     fxGrass(defender, 7);
     fxDust(defender, 4, 1.4);
@@ -12349,7 +12441,19 @@
       if (pp.bubble) { pp.bubble.t -= dt; if (pp.bubble.t <= 0) { pp.bubble = null; } }
       if (pp.skillT > 0) { pp.skillT -= dt; }
       if (pp.glow > 0) { pp.glow -= dt; }
-      if (pp.diveT > 0) { pp.diveT -= dt; }
+      if (pp.diveT > 0) {
+        pp.diveT -= dt;
+        /* v95 — GK 다이빙이 실제로 잔디를 밀치며 날아간다: 발밑 먼지·잔디가 줄줄이 튄다 */
+        if (V95.on && pp.diveT > 0.06) {
+          pp._diveDustT = (pp._diveDustT || 0) - dt;
+          if (pp._diveDustT <= 0) {
+            pp._diveDustT = 0.07;
+            fxDust(pp, 1, 0.85);
+            if (Math.random() < 0.5) { fxSparks(pp.x, pp.y, 1, '#dff6ff', 4, 0.3); }
+            v95t.dust += 1;
+          }
+        }
+      }
       if (pp.poseT > 0) { pp.poseT -= dt; if (pp.poseT <= 0) { pp.pose = null; } }
       if (pp.v62lift) { pp.v62lift.t -= dt; if (pp.v62lift.t <= 0) { pp.v62lift = null; } }
       if (pp.dribbleT > 0) { pp.dribbleT -= dt; }
@@ -12368,9 +12472,11 @@
       play.timer -= dt;
       updateNetBall(dt);              /* v84 — 골망 속 공(공이 그물에 꽂히고 떨어진다) */
       updateTargets(dt);
-      if (goalStage === 'celebrate' && cel) { applyCelebration(); }
+      if (goalStage === 'celebrate' && cel) { applyCelebration(dt); }
       for (i = 0; i < players.length; i++) { movePlayer(players[i], dt); }
-      separate();
+      /* v95 — 세리머니 동안은 밀어내기(separate)를 쉰다. 서로 달려든 동료가 득점자를
+         계속 밀어내 코너로 밀려가면 '모이는 장면'이 사라진다(허들이 허용되는 순간). */
+      if (goalStage !== 'celebrate') { separate(); }
       crowdTick(dt);
       updateCamera(dt);
       if (goalStage === 'celebrate') {
@@ -13406,6 +13512,22 @@
         ctx.lineWidth = Math.max(0.8, 2.6 * (1 - t));
         var rr2 = sz * (0.2 + t * 1.6);
         ctx.beginPath(); ctx.arc(g.x, y, rr2, 0, TAU); ctx.stroke();
+      } else if (k === 'impact') {
+        /* v95 — 타격 임팩트: 가운데가 부풀었다 꺼지는 충격 링 + 성긴 십자 섬광.
+           슛·선방·태클·골대 순간에만 쓰고, 눈부시지 않게 0.3초 안에 사라진다. */
+        var rrI = sz * (0.35 + t * 2.2);
+        ctx.globalAlpha = a;
+        ctx.strokeStyle = q.color;
+        ctx.lineWidth = Math.max(0.7, 2.8 * (1 - t) * (1 - t) + 0.4);
+        ctx.beginPath(); ctx.arc(g.x, y, rrI, 0, TAU); ctx.stroke();
+        ctx.globalAlpha = a * 0.8;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(0.6, 1.6 * (1 - t));
+        var fl = sz * (0.55 + t * 2.6);
+        ctx.beginPath();
+        ctx.moveTo(g.x - fl, y); ctx.lineTo(g.x + fl, y);
+        ctx.moveTo(g.x, y - fl * 0.72); ctx.lineTo(g.x, y + fl * 0.72);
+        ctx.stroke();
       } else if (k === 'swing') {
         ctx.globalAlpha = a * 0.95;
         ctx.strokeStyle = q.color;
@@ -13516,6 +13638,20 @@
   function fxSlideMark(p, len) {
     if (!p) { return; }
     decals.push({ x: p.x, y: p.y, ang: p.facing > 0 ? 0.22 : -0.22, life: 0, t0: 3.4, len: len || 3.4 });
+    if (decals.length > 14) { decals.shift(); }
+  }
+
+  /* v95 — 타격 임팩트 한 방: 충격 링·십자 섬광 + 짧은 파편. 손맛의 '딱' 소리 역할 */
+  function fxImpact(x, y, z, power, color) {
+    var w = power || 1;
+    spawnPart({ kind: 'impact', x: x, y: y, z: (z == null ? 1.1 : z), t0: 0.28 + 0.04 * w,
+      size: 2.4 * w, color: color || '#fff6d6', a0: 0.92, front: true });
+    v95t.impact += 1;
+  }
+
+  /* v95 — 강한 슛·슬라이딩 자리에 남는 잔디 뜯김 자국(작고 짧게) */
+  function fxDivot(x, y, len) {
+    decals.push({ x: x, y: y, ang: Math.random() * 6.28, life: 0, t0: 2.2, len: len || 1.6 });
     if (decals.length > 14) { decals.shift(); }
   }
 
@@ -14600,6 +14736,241 @@
   }
 
   /* 선수 1명 — 원형 초상화 토큰 (팀 링 · GK 뱃지 · 피로 게이지 · 소유자 펄스 · 액션 탄) */
+  /* ═════════════════════════════ v95 — 상용급 캐릭터 모션 ═════════════════════════════
+     호진님: "좀 더 상용화 게임처럼 캐릭터 움직임과 손맛이 살아났으면" — 전적으로 맡김.
+     원형 얼굴 토큰(머리) 아래에 유니폼 몸통·어깨·양팔·양다리를 붙여, 동그란 바둑알이
+     잔디를 미끄러지는 느낌을 없앤다. 몸은 머리 토큰보다 뒤에 그려져 토큰이 '얼굴'로 읽힌다.
+       · 좌표계: 머리 중심 = (0,0), 단위 = 캔버스 px(카메라 줌 전). 발끝(지면) y = gy.
+       · 달리기: p.phase(속도에 도는 위상)로 좌우 발을 번갈아 내딛고 팔을 반대로 흔든다.
+       · 포즈: kick/pass(찬 발 앞으로) · tackle(몸을 눕혀 발 뻗기) · dive(몸통을 옆으로)
+               · header/jump/acro(무릎 접기) · celebrate(두 팔 번쩍) · idle(숨쉬기)
+       · 성능: 그라데이션·shadowBlur 없이 단색 6~8도형. 22명 × 매 프레임에도 가볍다. */
+  var V95 = {
+    on: true,
+    bodyK: 1.90,        /* 지면까지 = 0.96r(머리 아래) + 1.90r(몸통·다리) */
+    hipK: 1.02,         /* 골반 높이 = 지면에서 1.02r (다리 길이) */
+    shoulderK: 0.42,    /* 어깨 높이(머리 중심 기준) */
+    strideK: 0.55,      /* 최대 보폭 */
+    liftK: 0.45,        /* 발 들어올림 */
+    armK: 0.36,         /* 팔 흔들림 */
+    streakA: 0.34       /* 전력 질주 속도선 농도 */
+  };
+  var v95t = { body: 0, frames: 0, move: 0, sprint: 0, poses: {}, dust: 0, tap: 0, streak: 0, celeb: 0, impact: 0, dive: 0 };
+  function v95PoseCount(name) { v95t.poses[name] = (v95t.poses[name] || 0) + 1; }
+
+  /* 다리 한 줄 — 허벅지(피부)·정강이(양말)를 한 곡선으로, 끝에 부츠 */
+  function v95Leg(hx, hy, fx, fy, sockCol, bootCol, r, face, skin, sockOn) {
+    var mx = hx * 0.45 + fx * 0.55;
+    var my = (hy + fy) * 0.5 - Math.abs(fx - hx) * 0.10;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = skin || '#f2c49b';
+    ctx.lineWidth = Math.max(1.15, r * 0.235);
+    ctx.beginPath();
+    ctx.moveTo(hx, hy);
+    ctx.quadraticCurveTo(mx, my, fx, fy);
+    ctx.stroke();
+    /* 양말 — 무릎 아래부터 발목까지 (거리에 따라 곡선 위 두 점을 잡는다) */
+    var t0 = (sockOn == null ? 0.45 : sockOn);
+    var ax = (1 - t0) * (1 - t0) * hx + 2 * (1 - t0) * t0 * mx + t0 * t0 * fx;
+    var ay = (1 - t0) * (1 - t0) * hy + 2 * (1 - t0) * t0 * my + t0 * t0 * fy;
+    /* 곡선을 t0 지점에서 잘라 낸 부분 곡선의 제어점 = (1-t0)·C + t0·B */
+    var cx2 = (1 - t0) * mx + t0 * fx, cy2 = (1 - t0) * my + t0 * fy;
+    ctx.strokeStyle = sockCol;
+    ctx.lineWidth = Math.max(1.1, r * 0.225);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.quadraticCurveTo(cx2, cy2, fx, fy);
+    ctx.stroke();
+    ctx.fillStyle = bootCol;
+    ctx.beginPath();
+    ctx.ellipse(fx + face * r * 0.07, fy + r * 0.01, r * 0.155, r * 0.100, 0, 0, TAU);
+    ctx.fill();
+  }
+
+  /* 팔 한 줄 — 어깨에서 팔꿈치를 거쳐 손까지, 위쪽은 소매(유니폼) */
+  function v95Arm(sx, sy, hx, hy, r, skin, sleeve) {
+    var ex = sx + (hx - sx) * 0.48, ey = sy + (hy - sy) * 0.52;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = skin;
+    ctx.lineWidth = Math.max(1.0, r * 0.165);
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(ex, ey, hx, hy); ctx.stroke();
+    ctx.strokeStyle = sleeve;
+    ctx.lineWidth = Math.max(1.1, r * 0.215);
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + (hx - sx) * 0.34, sy + (hy - sy) * 0.34); ctx.stroke();
+    ctx.fillStyle = skin;
+    ctx.beginPath(); ctx.arc(hx, hy, Math.max(0.65, r * 0.095), 0, TAU); ctx.fill();
+  }
+
+  /* 몸통·반바지·팔·다리 — drawPlayer 의 머리 원보다 먼저(뒤에) 그린다 */
+  function v95Body(p, r, pose, t, tf, gk) {
+    if (!V95.on || !(r > 1.2)) { return; }
+    v95t.body += 1;
+    v95PoseCount(pose);
+    var gy = r * 0.96 + r * V95.bodyK;
+    var hipY = gy - r * V95.hipK;
+    var shY = r * V95.shoulderK;
+    var spd = p.speed || 0;
+    var spdK = clamp(spd / 15, 0, 1.25);
+    var moving = !!p.moving && spd > 0.9;
+    var ph = p.phase || 0;
+    var face = p.facing || 1;
+    var stride = 0, lift = 0, swing = 0, bob = 0, bodyRot = 0, pivotY = hipY;
+    var armsUp = 0, armsOut = 0, tuck = 0;
+    var celebrate = false, divePose = false, legsPose = false;
+    var kickFwd = 0, kickUp = 0;
+
+    /* 유니폼 톤 — GK는 골드, 필드는 팀 컬러(머리 링과 같은 색) */
+    var shirt = gk ? '#f6c94a' : tf.ring;
+    var shirtHi = gk ? '#ffe89a' : tf.ring2;
+    var shorts = gk ? '#2a3646' : '#16283f';
+    var skin = '#f2c49b';
+    var sock = gk ? '#232b34' : '#eef3ea';
+    var boot = '#111a20';
+
+    if (moving) {
+      stride = r * V95.strideK * (0.45 + 0.55 * spdK);
+      lift = r * V95.liftK * (0.35 + 0.65 * spdK);
+      swing = r * V95.armK * (0.40 + 0.60 * spdK);
+      bob = -Math.abs(Math.sin(ph * 1.55)) * r * (p.sprint ? 0.12 : 0.07);
+      v95t.move += 1;
+      if (p.sprint) { v95t.sprint += 1; }
+    } else {
+      stride = r * 0.09;
+      lift = 0;
+      swing = r * 0.05;
+      bob = Math.sin(t * 2.2 + ph * 0.4) * r * 0.035;      /* 서 있을 때 가벼운 호흡 */
+    }
+
+    if (pose === 'kick') {
+      legsPose = true; kickFwd = face * r * 0.95; kickUp = r * 0.66; bodyRot = -face * 0.10;
+    } else if (pose === 'pass') {
+      legsPose = true; kickFwd = face * r * 0.62; kickUp = r * 0.36; bodyRot = -face * 0.06;
+    } else if (pose === 'tackle') {
+      legsPose = true; kickFwd = face * r * 1.02; kickUp = r * 0.14; bodyRot = face * 0.30; pivotY = hipY - r * 0.30;
+    } else if (pose === 'dive') {
+      divePose = true;
+      var dk = clamp(1 - (p.diveT || 0) / 0.7, 0, 1);
+      var dd = p.diveDir || 1;
+      bodyRot = dd * (0.45 + 0.95 * Math.sin(dk * Math.PI));
+      pivotY = r * 1.05;
+      armsOut = dd;
+      v95t.dive += 1;
+    } else if (pose === 'header' || pose === 'jump' || pose === 'acro') {
+      tuck = r * 0.34; armsUp = 0.55;
+    } else if (pose === 'celebrate') {
+      celebrate = true; armsUp = 1; v95t.celeb += 1;
+    } else if (pose === 'stun') {
+      bodyRot = Math.sin(t * 9) * 0.10;
+    }
+
+    /* 다리 좌표 */
+    var hipB = -r * 0.15, hipF = r * 0.15;
+    var bfx, bfy, ffx, ffy;
+    if (legsPose) {
+      bfx = -face * r * 0.20; bfy = gy;
+      ffx = kickFwd; ffy = gy - kickUp;
+    } else if (divePose) {
+      bfx = -armsOut * r * 0.80; bfy = gy - r * 0.10;
+      ffx = -armsOut * r * 0.58; ffy = gy - r * 0.28;
+    } else if (celebrate) {
+      bfx = -r * 0.22; bfy = gy - r * 0.10;
+      ffx = r * 0.22; ffy = gy - r * 0.18;
+    } else {
+      bfx = hipB * 0.45 + Math.sin(ph + Math.PI) * stride;
+      bfy = gy - Math.max(0, Math.cos(ph + Math.PI)) * lift - tuck * 0.8;
+      ffx = hipF * 0.45 + Math.sin(ph) * stride;
+      ffy = gy - Math.max(0, Math.cos(ph)) * lift - tuck;
+    }
+
+    /* 팔 좌표 — 달리면 다리와 반대로 흔들린다 */
+    var shXB = -r * 0.44, shXF = r * 0.44;
+    var arB = -swing, arF = swing;
+    var hbx, hby, hfx, hfy;
+    if (armsUp >= 1) {              /* 세리머니 — 두 팔 번쩍 */
+      hbx = -r * 0.92; hby = -r * 0.42;
+      hfx = r * 0.92; hfy = -r * 0.42;
+    } else if (armsOut) {           /* 다이빙 — 두 팔을 날아가는 쪽으로 */
+      hbx = armsOut * r * 1.18; hby = r * 0.20;
+      hfx = armsOut * r * 0.95; hfy = r * 0.46;
+    } else if (armsUp > 0) {        /* 헤더·점프 — 팔을 들어 균형 */
+      hbx = -r * 0.78; hby = -r * 0.10;
+      hfx = r * 0.78; hfy = -r * 0.10;
+    } else {
+      hbx = shXB - r * 0.16 + arB;
+      hby = shY + r * 0.86 - Math.max(0, Math.sin(ph + Math.PI)) * r * 0.14;
+      hfx = shXF + r * 0.16 + arF;
+      hfy = shY + r * 0.86 - Math.max(0, Math.sin(ph)) * r * 0.14;
+    }
+
+    ctx.save();
+    if (bob) { ctx.translate(0, bob); }
+    if (bodyRot) { ctx.translate(0, pivotY); ctx.rotate(bodyRot); ctx.translate(0, -pivotY); }
+
+    /* 뒤쪽 팔 → 다리(뒤·앞) → 반바지 → 몸통 → 앞쪽 팔 순서로 겹친다 */
+    v95Arm(shXB, shY + r * 0.20, hbx, hby, r, skin, shirt);
+    v95Leg(hipB, hipY, bfx, bfy, sock, boot, r, face, skin);
+    v95Leg(hipF, hipY, ffx, ffy, sock, boot, r, face, skin);
+
+    /* 반바지 */
+    ctx.fillStyle = shorts;
+    roundRect(-r * 0.54, hipY - r * 0.30, r * 1.08, r * 0.56, r * 0.14);
+    ctx.fill();
+
+    /* 몸통 — 어깨가 넓고 허리로 좁아지는 유니폼. 반바지와 경계가 보이게 Jersey를 조금 짧게 */
+    var sw2 = r * 0.62, hw2 = r * 0.50;
+    ctx.beginPath();
+    ctx.moveTo(-sw2, shY + r * 0.08);
+    ctx.quadraticCurveTo(0, shY - r * 0.18, sw2, shY + r * 0.08);
+    ctx.lineTo(hw2, hipY - r * 0.08);
+    ctx.quadraticCurveTo(0, hipY + r * 0.02, -hw2, hipY - r * 0.08);
+    ctx.closePath();
+    ctx.fillStyle = shirt;
+    ctx.fill();
+    /* 몸통 테두리 — 잔디 위에서 몸이 또렷하게 떼어 보이게 */
+    ctx.strokeStyle = 'rgba(6,20,16,0.55)';
+    ctx.lineWidth = Math.max(0.55, r * 0.075);
+    ctx.stroke();
+    /* 어깨 하이라이트(유니폼 톤) */
+    ctx.beginPath();
+    ctx.moveTo(-sw2 * 0.92, shY + r * 0.14);
+    ctx.quadraticCurveTo(0, shY - r * 0.08, sw2 * 0.92, shY + r * 0.14);
+    ctx.strokeStyle = shirtHi;
+    ctx.lineWidth = Math.max(0.7, r * 0.10);
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    v95Arm(shXF, shY + r * 0.20, hfx, hfy, r, skin, shirt);
+    ctx.restore();
+  }
+
+  /* 전력 질주 속도선 — 진행 반대 방향으로 짧은 흰 선 3줄 (몸 뒤에) */
+  function v95Streaks(p, r, g) {
+    if (!V95.on || !p.moving || !p.sprint || isGK(p)) { return; }
+    var vx = p.vx || 0, vy = p.vy || 0;
+    if (Math.hypot(vx, vy) < 6) { return; }
+    var g2 = scr(p.x - vx * 0.20, p.y - vy * 0.20);
+    var dx = g.x - g2.x, dy = g.y - g2.y, L = Math.hypot(dx, dy);
+    if (L < 0.3) { return; }
+    dx /= L; dy /= L;
+    var i, off, l0, l1;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(236,255,246,0.9)';
+    ctx.lineCap = 'round';
+    for (i = 0; i < 3; i++) {
+      off = (i - 1) * r * 0.36;
+      l0 = r * (0.85 + i * 0.20);
+      l1 = l0 + r * (1.15 + 0.45 * (0.5 + 0.5 * Math.sin(simTime * 22 + i * 1.7)));
+      ctx.globalAlpha = V95.streakA * (0.55 + 0.45 * (i === 1 ? 1 : 0.6));
+      ctx.lineWidth = Math.max(0.6, r * 0.095);
+      ctx.beginPath();
+      ctx.moveTo(g.x - dx * l0 - dy * off, g.y - dy * l0 + dx * off - r * V95.bodyK * 0.55);
+      ctx.lineTo(g.x - dx * l1 - dy * off, g.y - dy * l1 + dx * off - r * V95.bodyK * 0.55);
+      ctx.stroke();
+    }
+    ctx.restore();
+    v95t.streak += 1;
+  }
+
   function drawPlayer(p) {
     var g = scr(p.x, p.y);
     var pose = poseOf(p);
@@ -14622,9 +14993,13 @@
     var aura = auraOf(p);
     if (aura) { drawGroundAura(g.x, g.y, r, aura); }
 
-    /* ── v25 ② — 전력 질주·드라이브 모션 잔상 ── */
+    /* ── v95 — 전력 질주 속도선(몸 뒤) + 발밑 잔상 ── */
+    v95Streaks(p, r, g);
+    /* ── v25 ② — 전력 질주·드라이브 모션 잔상 (v95: 머리 원 → 몸 전체 실루엣) ── */
     if (p.trail && p.trail.length && !gk) {
       var ti2, tr2, tg2, al2;
+      var ghostY = V95.on ? r * (0.96 + V95.bodyK * 0.62) : r * 0.96;
+      var ghostR = V95.on ? r * 1.02 : r;
       for (ti2 = 0; ti2 < p.trail.length; ti2++) {
         tr2 = p.trail[ti2];
         al2 = (1 - clamp(tr2.t / 0.3, 0, 1)) * 0.17;
@@ -14634,7 +15009,7 @@
         ctx.globalAlpha = al2;
         ctx.fillStyle = tf.ring2;
         ctx.beginPath();
-        ctx.arc(tg2.x, tg2.y - r * 0.96, r * (0.92 - ti2 * 0.10), 0, PI2);
+        ctx.arc(tg2.x, tg2.y - ghostY, ghostR * (0.92 - ti2 * 0.10), 0, PI2);
         ctx.fill();
         ctx.restore();
       }
@@ -14705,7 +15080,9 @@
     if (isCarrier) { scale = 1.12 + 0.018 * Math.sin(t * 5.2); }
 
     var cx = g.x + slide;
-    var cy = g.y - r * 0.96 + hop;             /* 원 아래가 잔디에 닿는다 */
+    /* v95 — 머리 중심을 몸통+다리 높이만큼 올린다(발끝이 지면에 닿게) */
+    var bodyLift = V95.on ? r * V95.bodyK : 0;
+    var cy = g.y - r * 0.96 - bodyLift + hop;   /* 원 아래가 몸통 위에 얹힌다 */
     /* v70 — 토큰은 0.30으로 작아졌지만 링·테두리·배지는 '화면에서 보이던 두께'를 유지한다.
        lk = 지금 토큰 반지름 / v69 토큰 반지름(5.9) → 절대 px 로 쓰인 선·글자를 이 배율로 줄인다. */
     var lk = r / 5.9;
@@ -14717,8 +15094,16 @@
     ctx.globalAlpha = 0.46 - air * 0.20;
     ctx.fillStyle = '#02110c';
     ctx.beginPath();
-    ctx.ellipse(g.x + slide * 0.45, g.y + 1.2, r * (1.02 + air * 0.30), r * 0.36, 0, 0, PI2);
+    ctx.ellipse(g.x + slide * 0.45, g.y + 1.2, r * ((V95.on ? 1.16 : 1.02) + air * 0.30), r * 0.36, 0, 0, PI2);
     ctx.fill();
+    ctx.restore();
+
+    /* ── v95 — 몸통·팔·다리 (머리 원보다 뒤) ── */
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (tilt) { ctx.rotate(tilt); }
+    if (scale !== 1) { ctx.scale(scale, scale); }
+    v95Body(p, r, pose, t, tf, gk);
     ctx.restore();
 
     ctx.save();
@@ -15277,6 +15662,7 @@
   function draw() {
     if (!ctx) { return; }
     v63t.frames += 1;
+    v95t.frames += 1;
     ctx.clearRect(0, 0, W, H);
 
     /* v21 ③ — 서브프레임 보간: 그리기 직전에만 좌표를 보간값으로 바꿓고 끝나면 되돌린다.
@@ -15367,6 +15753,11 @@
       var ukB = uiK();
       var mB = bubbleFit(p.bubble.text, ukB);
       var sprH = (SPR_H * g.s) / 3.4;
+      /* v95 — 머리 원 아래에 몸통이 붙어 선수가 그만큼 키가 커졌다. 말풍선·이름표는
+         몸 전체(머리 꼭대기) 위로 올린다(발밑~머리 꼭대기 = 0.96r + 1.44r + r). */
+      if (V95.on) {
+        sprH = Math.max(5.6, SPR_H * g.s * TOKEN_R) * tokenScale() * (0.96 + V95.bodyK + 1.0);
+      }
       var boxH = mB.bh + 3 * ukB;
       var up = 0, guard = 0, q;
       var rx = clamp(g.x - mB.bw / 2, 2, Math.max(2, W - 2 - mB.bw));
@@ -15432,6 +15823,7 @@
       z: Math.round(ball.z * 1000) / 1000, a: Math.round(renderAlpha * 1000) / 1000,
       kind: ball.kind, carry: ball.carrier ? ball.carrier.name : null };
     drawNetRipple();
+    drawV95Mark();
     ctx.restore();
 
     /* v30 — 세리머니 → 킥오프 사이 짧은 암전 전환 (피치 위에서만, HUD는 살아 있음) */
@@ -17339,6 +17731,108 @@
   };
 
   /* v71 QA — 드리블 장면을 결정적으로 만든다(공을 최전방에 붙이고 앞으로 몬다) */
+  /* ═════════ v95 — 캐릭터 모션 검증 훅 ═════════ */
+  M.v95 = function () {
+    var i, p, moving = 0, sprint = 0, poses = {}, sample = [];
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.off) { continue; }
+      if (p.moving) { moving += 1; }
+      if (p.sprint) { sprint += 1; }
+      var ps = poseOf(p);
+      poses[ps] = (poses[ps] || 0) + 1;
+      if (sample.length < 4) {
+        var g = scr(p.x, p.y);
+        var r = Math.max(5.6, SPR_H * g.s * TOKEN_R) * tokenScale();
+        sample.push({
+          name: p.name, pos: p.pos, pose: ps, speed: Math.round((p.speed || 0) * 10) / 10,
+          sprint: !!p.sprint, r: Math.round(r * 100) / 100,
+          ph: Math.round((p.phase || 0) * 100) / 100,
+          legF: Math.round(Math.sin(p.phase || 0) * 100) / 100,
+          armF: Math.round(Math.cos(p.phase || 0) * 100) / 100,
+          figureHpx: Math.round(r * (0.96 + V95.bodyK + 1) * cam.z * 10) / 10
+        });
+      }
+    }
+    return {
+      on: V95.on, body: v95t.body, frames: v95t.frames, moving: moving, sprint: sprint,
+      poses: poses, parts: parts.length, partCap: PART_CAP,
+      tap: v95t.tap, dust: v95t.dust, streak: v95t.streak, celeb: v95t.celeb,
+      impact: v95t.impact, dive: v95t.dive, sample: sample,
+      bodyK: V95.bodyK, zoom: Math.round(cam.z * 1000) / 1000
+    };
+  };
+  M.qaV95 = function (on) { V95.on = !(on === 0 || on === false); return V95.on; };
+  M.qaV95Reset = function () {
+    v95t = { body: 0, frames: 0, move: 0, sprint: 0, poses: {}, dust: 0, tap: 0, streak: 0, celeb: 0, impact: 0, dive: 0 };
+    return true;
+  };
+  /* QA — 특정 포즈를 화면에 세워 캡처한다(다이빙은 GK, 나머지는 필드 선수) */
+  /* QA — 세리머니 집결도: 득점자·동료가 코너 목표에 얼마나 모였는지 */
+  M.v95Celeb = function () {
+    if (!cel) { return null; }
+    var i, j, out = { scorer: cel.scorer ? cel.scorer.name : null, corner: { x: Math.round(cel.corner.x * 10) / 10, y: Math.round(cel.corner.y * 10) / 10 },
+      scD: cel.scorer ? Math.round(d2(cel.scorer, cel.corner) * 10) / 10 : null,
+      sc: cel.scorer ? { x: Math.round(cel.scorer.x * 10) / 10, y: Math.round(cel.scorer.y * 10) / 10,
+        tx: Math.round(cel.scorer.tx * 10) / 10, ty: Math.round(cel.scorer.ty * 10) / 10,
+        sp: Math.round((cel.scorer.speed || 0) * 10) / 10 } : null,
+      scPose: cel.scorer ? poseOf(cel.scorer) : null, joins: [] };
+    for (i = 0; i < cel.joins.length; i++) {
+      j = cel.joins[i];
+      out.joins.push({ name: j.name, d: Math.round(d2(j, { x: j.tx, y: j.ty }) * 10) / 10, pose: poseOf(j), off: !!j.off,
+        x: Math.round(j.x * 10) / 10, y: Math.round(j.y * 10) / 10, sp: Math.round((j.speed || 0) * 10) / 10 });
+    }
+    out.arrived = out.joins.filter(function (q) { return q.d < 3.5; }).length;
+    out.celebrating = out.joins.filter(function (q) { return q.pose === 'celebrate'; }).length;
+    return out;
+  };
+  /* QA — 한 선수에게 표식을 두고 캡처하면, 화면에서 정확한 위치를 찾아 잘라 볼 수 있다 */
+  var v95Mark = null;
+  M.qaV95Mark = function (name) { v95Mark = name || null; return v95Mark; };
+  function drawV95Mark() {
+    if (!v95Mark) { return; }
+    var i, p = null;
+    for (i = 0; i < players.length; i++) {
+      if (players[i].name === v95Mark && !players[i].off) { p = players[i]; break; }
+    }
+    if (!p) { return; }
+    var g = scr(p.x, p.y);
+    var r = Math.max(5.6, SPR_H * g.s * TOKEN_R) * tokenScale();
+    var h = r * (0.96 + V95.bodyK + 1) + r * 0.25;
+    ctx.save();
+    ctx.strokeStyle = '#ff00ff';
+    ctx.lineWidth = Math.max(1, 1.4 / cam.z);
+    ctx.strokeRect(g.x - r * 1.55, g.y - h, r * 3.1, h + 4);
+    ctx.restore();
+  }
+  M.qaV95Pose = function (pose, side) {
+    if (!M.running) { return null; }
+    side = side === 'away' ? 'away' : 'home';
+    var i, p, best = null, bd = 1e9, d, g;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.off || p.side !== side) { continue; }
+      if (pose === 'dive') { if (!isGK(p)) { continue; } }
+      else if (isGK(p)) { continue; }
+      /* 화면 가운데(카메라 중심)에 가장 가까운 선수를 골라야 잘린 캡처가 안 나온다 */
+      g = scr(p.x, p.y);
+      d = Math.hypot(g.x - cam.x, g.y - cam.y);
+      if (d < bd) { bd = d; best = p; }
+    }
+    if (!best) { return null; }
+    var pick = best;
+    if (pose === 'dive') {
+      pick.diveT = 0.7; pick.diveDir = pick.facing || 1;
+    } else {
+      setPose(pick, pose, 3.0);
+    }
+    var rfig = Math.round(Math.max(5.6, SPR_H * 1 * TOKEN_R) * tokenScale() * (0.96 + V95.bodyK + 1) * cam.z);
+    var gg = scr(pick.x, pick.y);
+    return { name: pick.name, pos: pick.pos, pose: pose,
+      px: Math.round(((gg.x - cam.x) * cam.z + W / 2) * 10) / 10,
+      py: Math.round(((gg.y - cam.y) * cam.z + H / 2) * 10) / 10,
+      barPx: Math.round(rfig) };
+  };
   M.qaDrawBall = function () { return v71t.drawBall || null; };
   M.qaAlpha = function () { return renderAlpha; };
   M.qaCarrierScreen = function () {
