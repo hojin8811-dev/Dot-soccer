@@ -5775,3 +5775,238 @@ body.in-match #toast { top: 46px; bottom: auto; }
 }
 #screen-shop .mkt.special { border-color: rgba(240, 193, 90, .45); background: rgba(240, 193, 90, .10); }
 #screen-club .pot-tag { filter: brightness(1.6); }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   v96b — 모달 다크 에메랄드 통일 (새 컨텐츠 아님 · 색·대비·터치 영역만)
+   v94c에서 결과서·선수 상세 등 모달(.sheet)만 종이/크림(#fbf9f2)으로 남아
+   본체 에메랄드 나이트 테마와 톤이 어긋나고, 어두운 배경 위 흰 부품이
+   눈부시게 떠 보이던 것을 정리한다. ① 변수 재정의로 구조 색을 한 번에 뒤집고
+   ② 하드코딩된 크림/흰 부품만 개별 보정한다. 본체 화면 규칙은 건드리지 않는다.
+   ═══════════════════════════════════════════════════════════════════════ */
+#modal .sheet {
+  --card: #102f28; --card2: #143a31; --card3: #1b463b;
+  --ink: #eaf6dd; --ink2: #b6cfbf; --ink3: #93b3a4;
+  --line: rgba(200, 241, 105, .16); --line2: rgba(255, 255, 255, .10);
+  --shadow2: 0 2px 8px rgba(0, 0, 0, .38);
+  background: linear-gradient(166deg, #123429 0%, #0c2a23 62%, #0a2620 100%);
+  border: 1px solid rgba(200, 241, 105, .16);
+  box-shadow: 0 -12px 44px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(200, 241, 105, .06);
+  color: var(--ink);
+}
+#modal .sheet-head { border-bottom: 1px solid rgba(200, 241, 105, .16); }
+#modal .sheet-head b { color: #f3fbdf; }
+/* 닫기 — 26px → 34px, ::after 로 44px 터치 영역(삼국지 기준) */
+#modal .sheet-head .x {
+  height: 34px; min-width: 44px; padding: 0 12px; border-radius: 10px;
+  background: rgba(255, 255, 255, .09); border: 1px solid rgba(255, 255, 255, .14);
+  color: #e2f2d4; font-size: 11px; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center;
+  position: relative;
+}
+#modal .sheet-head .x::after { content: ""; position: absolute; inset: -6px; }
+#modal .sheet-head .x:active { background: rgba(255, 255, 255, .16); }
+#modal .tiny { font-size: 10.5px; }
+
+/* ── 공통: 카드 틀·구분선 ── */
+#modal .sheet .card { border-color: rgba(200, 241, 105, .16); box-shadow: none; }
+#modal .sheet .card.dark { border-color: rgba(200, 241, 105, .20); }
+#modal .sheet .band { color: #a9c4b4; }
+#modal .sheet .band::after { background: rgba(255, 255, 255, .12); }
+#modal .sheet .band span { color: #93b3a4; }
+#modal .sheet .muted { color: #b6cfbf; }
+#modal .sheet .sec b { color: #c6dcc9; }
+
+/* ── 버튼 ── */
+#modal .sheet .btn { background: rgba(255, 255, 255, .08); border-color: rgba(200, 241, 105, .20); color: #e6f7d2; }
+#modal .sheet .btn.primary { background: linear-gradient(180deg, #d6fb8a, #a8da4e); border-color: rgba(120, 170, 40, .55); color: #1e3a08; box-shadow: 0 4px 12px rgba(168, 218, 78, .28); }
+#modal .sheet .btn.dark { background: linear-gradient(180deg, #1d4a3d, #123029); border-color: rgba(200, 241, 105, .25); color: #e6f7d2; }
+#modal .sheet .btn.ghost { background: transparent; border-color: rgba(200, 241, 105, .22); color: #c6dcc9; }
+#modal .sheet .btn.gold { background: linear-gradient(180deg, #f3cf6a, #d9a92f); border-color: #b98d1f; color: #3a2a05; }
+#modal .sheet .btn.red { background: linear-gradient(180deg, #f58270, #dd5744); border-color: #c34b3a; color: #fff6f2; }
+
+/* ── 칩 ── */
+#modal .sheet .chip { background: rgba(255, 255, 255, .09); color: #cfe3d4; }
+#modal .sheet .chip.lime { background: rgba(200, 241, 105, .20); color: #dcf9a6; }
+#modal .sheet .chip.gold { background: rgba(240, 193, 90, .18); color: #ffe0a0; }
+#modal .sheet .chip.coral { background: rgba(239, 106, 82, .20); color: #ffb3a4; }
+#modal .sheet .chip.sky { background: rgba(87, 169, 224, .20); color: #a8d8f5; }
+#modal .sheet .chip.dark { background: rgba(255, 255, 255, .08); color: #dff0cf; }
+/* 인라인 색을 넣는 작은 칩(나이·기분·전술 태그)은 밝기만 올려 색 구분을 유지 */
+#modal .sheet .chip[style], #modal .sheet .rs-lk[style], #modal .sheet .md-label[style],
+#modal .sheet .md-score[style], #modal .sheet .tag[style], #modal .sheet .mrow-side em[style] {
+  filter: brightness(1.72) saturate(1.05);
+}
+
+/* ── KPI · 게이지 ── */
+#modal .sheet .kpis { background: rgba(200, 241, 105, .14); }
+#modal .sheet .kpi { background: rgba(9, 34, 28, .55); }
+#modal .sheet .kpi b { color: #eafbd2; }
+#modal .sheet .kpi b.lime { color: #c8f169; }
+#modal .sheet .kpi b.coral { color: #ff9d88; }
+#modal .sheet .kpi b.sky { color: #8ecbf2; }
+#modal .sheet .kpi b.gold { color: #ffd98a; }
+#modal .sheet .kpi span { color: rgba(233, 244, 221, .62); }
+#modal .sheet .bar { background: rgba(255, 255, 255, .13); }
+
+/* ── 표 ── */
+#modal .sheet .tbl th { color: #a9c4b4; }
+#modal .sheet .tbl td { border-bottom-color: rgba(255, 255, 255, .10); }
+#modal .sheet .tbl td.rk { color: #a9c4b4; }
+#modal .sheet .tbl tr.me { background: rgba(200, 241, 105, .12); }
+#modal .sheet .tbl tr.me td { color: #dcf9a6; }
+#modal .sheet .tbl tr.me td.rk { color: #c8f169; }
+#modal .sheet .tbl tr.z-ucl td.rk { color: #79b4f2; }
+#modal .sheet .tbl tr.z-uel td.rk, #modal .sheet .tbl tr.z-pro td.rk { color: #6fd4a1; }
+#modal .sheet .tbl tr.z-rel td.rk { color: #ff8f7a; }
+#modal .sheet .tbl tr.z-po td.rk { color: #79b4f2; }
+
+/* ── 목록 행 ── */
+#modal .sheet .rs-row { background: rgba(255, 255, 255, .05); }
+#modal .sheet .lg-row, #modal .sheet .staff-row { border-top-color: rgba(255, 255, 255, .10); }
+#modal .sheet .lg-row .s { color: #a9c4b4; }
+#modal .sheet .sl-row .nm em, #modal .sheet .ml-row .nm em { color: #93b3a4; }
+#modal .sheet .sl-row .val { color: #ffb85c; }
+#modal .sheet .sl-row .tag { background: rgba(255, 255, 255, .10); color: #cfe3d4; }
+#modal .sheet .sl-legend .sl-count { color: #b6cfbf; }
+#modal .sheet .sl-legend .sl-warn { color: #ffd98a; }
+#modal .sheet .sl-role.res { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .18); color: #c6dcc9; }
+
+/* ── 브래킷(대진표) ── */
+#modal .sheet .bk-h { color: #cfe3d4; }
+#modal .sheet .bk-h em { color: #93b3a4; }
+#modal .sheet .bk-tie { background: rgba(255, 255, 255, .06); }
+#modal .sheet .bk-tie.me { background: rgba(200, 241, 105, .20); }
+#modal .sheet .bk-t { color: #dcecd0; }
+#modal .sheet .bk-t.w { color: #ffffff; }
+#modal .sheet .bk-s { color: #eaf6dd; }
+#modal .sheet .bk-s em { color: #ff9d88; }
+#modal .sheet .bk-prow { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .12); }
+#modal .sheet .bk-prow.w i { color: #dcf9a6; }
+#modal .sheet .bk-prow.l { background: rgba(239, 106, 82, .14); border-color: rgba(239, 106, 82, .34); }
+#modal .sheet .bk-prow.l i { color: #ff9d88; }
+#modal .sheet .bk-prow.now { background: rgba(87, 169, 224, .14); border-color: rgba(87, 169, 224, .34); }
+
+/* ── 카드형 부품 ── */
+#modal .sheet .sec-item { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .12); }
+#modal .sheet .sec-item .si-tx b { color: #eaf6dd; }
+#modal .sheet .sec-item .si-tx span { color: #a9c4b4; }
+#modal .sheet .sec-item .si-lock { background: none; border: none; color: #e8c883; }
+#modal .sheet .sec-item .si-on { background: #d8f3a6; color: #1d5b3a; }
+#modal .sheet .sec-item .si-fx { color: #ffd98a; }
+#modal .sheet .potg { background: rgba(200, 241, 105, .10); border-color: rgba(200, 241, 105, .30); }
+#modal .sheet .st3, #modal .sheet .growth, #modal .sheet .set-g { background: rgba(255, 255, 255, .05); }
+#modal .sheet .pd-story { background: rgba(255, 255, 255, .05); color: #cfe3d4; }
+#modal .sheet .pd-edit input { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .16); color: #eaf6dd; }
+#modal .sheet .fm-box { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .12); box-shadow: none; }
+#modal .sheet .fm-box.revive { background: rgba(240, 193, 90, .10); border-color: rgba(240, 193, 90, .36); }
+#modal .sheet .fm-box.hot { background: rgba(239, 106, 82, .10); border-color: rgba(243, 195, 183, .32); }
+#modal .sheet .fm-box.slump, #modal .sheet .fm-box.deep { background: rgba(87, 169, 224, .10); border-color: rgba(140, 190, 230, .30); }
+#modal .sheet .fm-bar { background: rgba(255, 255, 255, .30); }
+#modal .sheet .fm-bar.empty { background: rgba(255, 255, 255, .16); }
+#modal .sheet .fm-gauge { background: rgba(255, 255, 255, .14); }
+#modal .sheet .fm-gauge em { color: #c6dcc9; }
+#modal .sheet .pc-box { background: rgba(255, 255, 255, .045); }
+#modal .sheet .pc-box.locked { background: rgba(255, 255, 255, .055); }
+#modal .sheet .pc-chip { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .12); }
+#modal .sheet .pc-cost { background: rgba(255, 255, 255, .06); }
+#modal .sheet .axcard { background: rgba(255, 255, 255, .06); }
+#modal .sheet .axcard .axk { color: #a9c4b4; }
+#modal .sheet .axcard em { color: #b6cfbf; }
+#modal .sheet .axchip { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .14); }
+#modal .sheet .axchip.k-shape { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .14); color: #c6dcc9; }
+#modal .sheet .axpick { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .12); }
+#modal .sheet .axeq { background: rgba(200, 241, 105, .12); border-color: rgba(200, 241, 105, .28); color: #dcf9a6; }
+#modal .sheet .staff-pick { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .12); }
+#modal .sheet .staff-pick.on { background: rgba(87, 169, 224, .14); border-color: #57a9e0; }
+#modal .sheet .sp-txt span, #modal .sheet .sp-n { color: #a9c4b4; }
+#modal .sheet .sf-ico { background: rgba(255, 255, 255, .08); }
+#modal .sheet .lg-kpi { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .10); }
+#modal .sheet .deckrow { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .12); }
+#modal .sheet .deckrow.on { background: rgba(200, 241, 105, .16); border-color: var(--lime2); }
+#modal .sheet .deckrow .dstate { background: rgba(255, 255, 255, .09); color: #c6dcc9; }
+#modal .sheet .deckrow .dstate.on { background: var(--lime); color: #1d3b07; }
+#modal .sheet .deckrow .dtxt b em { color: #b8e070; }
+#modal .sheet .pslot { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .12); }
+#modal .sheet .pslot.on { background: rgba(47, 143, 98, .16); border-color: rgba(111, 212, 161, .45); }
+#modal .sheet .sk-branch { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .12); }
+#modal .sheet .mcard { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .12); }
+#modal .sheet .mfx { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .12); }
+#modal .sheet .rv-sec { background: rgba(255, 255, 255, .055); border-color: rgba(255, 255, 255, .12); }
+#modal .sheet .aw-row { border-top-color: rgba(255, 255, 255, .12); }
+#modal .sheet .sr-say, #modal .sheet .sl-card .sl-say { background: rgba(200, 241, 105, .10); border-color: rgba(200, 241, 105, .25); color: #e2f2d4; }
+#modal .sheet .sr-say b { color: #c8f169; }
+#modal .sheet .sr-notice, #modal .sheet .sr-notice .tx { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .14); color: #e2f2d4; }
+#modal .sheet .sr-notice .go { color: #ffd98a; }
+
+/* ── 배지·작은 표식 ── */
+#modal .sheet .gk-chip { background: rgba(255, 255, 255, .10); color: #f0e6c4; }
+#modal .sheet .gk-role .gk-tx b { color: #ffe0a0; }
+#modal .sheet .gk-role .gk-tx em { color: #e3cd94; }
+#modal .sheet .gk-role .gk-badge { background: rgba(255, 255, 255, .10); border-color: rgba(240, 193, 90, .45); color: #f0e6c4; }
+#modal .sheet .evo-chip { background: rgba(200, 241, 105, .12); border-color: rgba(200, 241, 105, .28); color: #dcf9a6; }
+#modal .sheet .rs-vet, #modal .sheet .pc-vet { background: rgba(240, 193, 90, .18); color: #ffe0a0; }
+#modal .sheet .gb-tab { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .14); color: #cfe3d4; }
+#modal .sheet .gb-tab.on { background: rgba(200, 241, 105, .18); border-color: rgba(200, 241, 105, .38); color: #dcf9a6; }
+#modal .sheet .ha-ph { background: rgba(255, 255, 255, .10); }
+#modal .sheet .sub-item { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .12); }
+#modal .sheet .sub-item.on { background: rgba(200, 241, 105, .16); border-color: var(--lime2); }
+#modal .sheet .sub-item .sr { color: #b8e070; }
+#modal .sheet .sub-head span, #modal .sheet .sub-title { color: #93b3a4; }
+#modal .sheet .sub-min { color: #b6cfbf; }
+#modal .sheet .mrow-gr, #modal .sheet .mcard-gr { color: #b8e070; }
+
+/* ── 보정② — 실측(대비 4.5:1 미달)에서 잡힌 잔여 부품 ── */
+#modal .sheet .pg-top { color: #b6cfbf; }
+#modal .sheet .pg-top span b { color: #f2fbdd; }
+#modal .sheet .pot-gap { background: rgba(200, 241, 105, .16); color: #dcf9a6; }
+#modal .sheet .pg-foot { color: #a9c4b4; }
+#modal .sheet .potg.capped .pg-foot { color: #ffd98a; }
+#modal .sheet .pg-bar { background: rgba(255, 255, 255, .12); }
+#modal .sheet .pg-over { background: rgba(154, 123, 224, .14); color: #d9cbf7; }
+#modal .sheet .gb-lead b, #modal .sheet .gb-tx span b { color: #b8e070; }
+#modal .sheet .gb-no { background: rgba(200, 241, 105, .18); color: #dcf9a6; }
+#modal .sheet .gb-note { background: rgba(200, 241, 105, .10); color: #dcecc0; }
+#modal .sheet .axcard b, #modal .sheet .axchip { filter: brightness(1.5) saturate(1.05); }
+#modal .sheet .mrow-side em.on { color: #b8e070; }
+#modal .sheet .sf-row { border-top-color: rgba(255, 255, 255, .10); }
+#modal .sheet .sf-row .nm { color: #eaf6dd; }
+#modal .sheet .sf-row .nm em { color: #93b3a4; }
+#modal .sheet .sf-row .val { color: #ffb85c; }
+#modal .sheet .aw-pill em { color: rgba(233, 244, 221, .75); }
+#modal .sheet .mfx-ico, #modal .sheet .age-badge { filter: brightness(1.6) saturate(1.05); }
+/* <button> 은 UA 기본 글자색(검정)을 물려받지 않는다 — 다크 시트에서는 항상 밝게 */
+#modal .sheet button { color: #eaf6dd; }
+#modal .sheet .st3-row .lb { color: #b6cfbf; }
+#modal .sheet .st3-row .num { color: #f2fbdd; }
+#modal .sheet .apt-note.main { color: #b8e070; background: rgba(200, 241, 105, .10); }
+#modal .sheet .apt-note.t2 { color: #ffd98a; background: rgba(240, 193, 90, .14); }
+#modal .sheet .apt-note.t3, #modal .sheet .apt-note.t4 { color: #ff9d88; background: rgba(239, 106, 82, .14); }
+#modal .sheet .mrow-side { color: #ffc27a; }
+
+/* ── 입력 ── */
+#modal .sheet input, #modal .sheet select, #modal .sheet textarea {
+  background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .16); color: #eaf6dd;
+}
+#modal .sheet input::placeholder, #modal .sheet textarea::placeholder { color: rgba(233, 244, 221, .45); }
+
+/* v96b 보정③ — 남은 저대비(포지션 잠금 안내 · 성장 보상 줄 · 인라인 색 메모) */
+#modal .sheet .pc-lock { color: #ffe0a0; }
+#modal .sheet .pc-lock b { color: #fff0c4; }
+#modal .sheet .pc-lock span { color: #e3cd94; }
+#modal .sheet .gr-row { color: #b6cfbf; }
+#modal .sheet .gr-row b { color: #8ecbf2; }
+#modal .sheet .evo-cost { background: rgba(240, 193, 90, .16); border-color: rgba(240, 193, 90, .38); color: #ffe0a0; }
+#modal .sheet .evo-note { background: rgba(255, 255, 255, .05); }
+#modal .sheet .deckrow .newtag { background: #c3412d; }
+#modal .sheet [style*="color:#3c6414"], #modal .sheet [style*="color:#2f5410"],
+#modal .sheet [style*="color:#2f6b32"], #modal .sheet [style*="color:#3d6b12"] {
+  filter: brightness(1.95) saturate(1.05);
+}
+#modal .sheet .set-row span { color: #9ab8aa; }
+#modal .sheet .set-row b { color: #f2fbdd; }
+#modal .sheet .set-row b[style] { filter: brightness(1.7) saturate(1.05); }
+#modal .sheet .set-row em { color: #b6cfbf; }
+#modal .sheet .set-sk .sk { background: rgba(200, 241, 105, .18); color: #dcf9a6; }
+#modal .sheet .gr-row em { color: #b8e070; }
+#modal .sheet .pd-rows span { color: rgba(233, 244, 221, .62); }
+#modal .sheet .mrow-side[style] { filter: brightness(1.9) saturate(1.05); }

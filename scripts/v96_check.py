@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """꼬마일레븐 FC v96 검수 — 원형 토큰 그대로 'TV 중계' 연출 업그레이드
 
-  ver    : ?v=96&b=102 · sw 캐시 dot-soccer-v96-20261205 · AD_ON=false · IAP_PUBLIC=false · v95b(원형 토큰) 그대로
+  ver    : ?v=96&b=103 · sw 캐시 dot-soccer-v96-20261205b · AD_ON=false · IAP_PUBLIC=false · v95b(원형 토큰) 그대로
   dir    : ① 방향 마커 — 22명 전원 링 바깥 화살촉 · 달리면 진행 방향 / 서면 공 / 캐리어는 상대 골문
            · 실제로 그려지는지(켜기/끄기 픽셀 차이)·링 바깥 거리(화면 1.5~4.5px)
   air    : ② 공중볼 입체감 — 높을수록 공 확대(1.6→1.35배) · 그림자 분리 · 바닥 고도 점선 타원(높을 때만)
@@ -29,7 +29,7 @@ MODES = sys.argv[1:] or ['ver', 'dir', 'air', 'pass', 'cam', 'layout', 'feel', '
 LIVE = 'live' in MODES
 SHOT = os.path.join(REPO, 'preview/v96')
 os.makedirs(SHOT, exist_ok=True)
-Q = '?v=96&b=102'
+Q = '?v=96&b=103'
 BASE = 'https://hojin8811-dev.github.io/Dot-soccer/' if LIVE else 'http://127.0.0.1:%d/' % PORT
 RES, ERRS = [], []
 
@@ -122,15 +122,15 @@ def diff_box(p1, p2, box):
 
 # ─────────────────────────────── ver ───────────────────────────────
 def check_ver():
-    print('\n== ver: ?v=96&b=102 · sw 캐시 v96 · 광고/상점 스위치 · v95b 원형 토큰 그대로 ==', flush=True)
+    print('\n== ver: ?v=96&b=103 · sw 캐시 v96 · 광고/상점 스위치 · v95b 원형 토큰 그대로 ==', flush=True)
     ih, sw, mf, ia, mt = rd('index.html'), rd('sw.js'), rd('manifest.webmanifest'), rd('js/iap.js'), rd('js/match.js')
-    chk(ih.count('v=96&b=102') >= 10, 'index.html 캐시 버스터 v=96&b=102', ih.count('v=96&b=102'))
+    chk(ih.count('v=96&b=103') >= 10, 'index.html 캐시 버스터 v=96&b=103', ih.count('v=96&b=103'))
     chk(ih.count('v=95&b=101') == 0 and sw.count('v=95&b=101') == 0 and mf.count('v=95&b=101') == 0,
         'v=95&b=101 잔재 0', (ih.count('v=95&b=101'), sw.count('v=95&b=101'), mf.count('v=95&b=101')))
-    chk("var CACHE = 'dot-soccer-v96-20261205'" in sw, 'sw 캐시 이름 dot-soccer-v96-20261205',
+    chk("var CACHE = 'dot-soccer-v96-20261205b'" in sw, 'sw 캐시 이름 dot-soccer-v96-20261205b',
         re.findall(r"dot-soccer-v[\w-]+", sw)[:1])
-    chk('js/match.js?v=96&b=102' in sw and 'css/style.css?v=96&b=102' in sw, 'sw 프리캐시 match.js·style.css b=102', '')
-    chk('index.html?v=96&b=102' in mf, 'manifest start_url b=102', re.findall(r'index\.html\?[^"]+', mf)[:1])
+    chk('js/match.js?v=96&b=103' in sw and 'css/style.css?v=96&b=103' in sw, 'sw 프리캐시 match.js·style.css b=103', '')
+    chk('index.html?v=96&b=103' in mf, 'manifest start_url b=103', re.findall(r'index\.html\?[^"]+', mf)[:1])
     chk('v96' in ih.split('<title>')[1][:160] and '중계' in ih.split('<title>')[1][:200], 'title — v96 · 중계 연출',
         ih.split('<title>')[1][:110])
     chk('v96' in mf and '원형' in mf and '중계' in mf, 'manifest 설명 — v96 · 원형 토큰 · 중계', '')
@@ -553,7 +553,7 @@ def check_live(pg):
     ok = 0
     for f in LIVE_FILES:
         try:
-            req = urllib.request.Request(BASE + f + '?v=96&b=102', headers={'User-Agent': 'qa'})
+            req = urllib.request.Request(BASE + f + '?v=96&b=103', headers={'User-Agent': 'qa'})
             live = urllib.request.urlopen(req, timeout=25).read()
             loc = open(os.path.join(REPO, f), 'rb').read()
             same = md5(live) == md5(loc)

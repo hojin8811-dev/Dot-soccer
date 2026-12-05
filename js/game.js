@@ -6252,10 +6252,10 @@
         : (DS.FORMATIONS[m.formation].name || m.formation) + ' · ' + DS.formationLineup(m.formation) + ' 원클릭 적용') + '</button>' +
       '<div class="band">보유 감독 <span>' + S.managers.length + '명 / ' + DS.MANAGERS.length + '명</span></div>' +
       '<div class="mlist">' + ownHTML + '</div>' +
-      '<div class="band">영입 후보 <span>골드로 영입 · 즉시 선임</span></div>' +
+      '<div class="band">영입 후보 <span>금화로 영입 · 즉시 선임</span></div>' +
       '<div class="mlist">' + candHTML + '</div>' +
       '<div class="row between" style="margin-top:8px">' +
-      '<span class="tiny muted">후보 교체 · ' + fmt(scoutCost(REROLL_COST)) + ' 골드' + (scoutDiscount() ? ' (스카우터 -' + Math.round(scoutDiscount() * 100) + '%)' : '') + '</span>' +
+      '<span class="tiny muted">후보 교체 · ' + fmt(scoutCost(REROLL_COST)) + ' 금화' + (scoutDiscount() ? ' (스카우터 -' + Math.round(scoutDiscount() * 100) + '%)' : '') + '</span>' +
       '<button class="btn ghost sm" data-act="mgrreroll">후보 교체</button></div>';
 
     var mm = document.getElementById('modal');
@@ -8671,8 +8671,16 @@
     return Math.round(v / 100) * 100;
   }
 
+  /* v96b — 시즌은 '시즌 종료' 상태에서만 넘어간다.
+     버튼 연타·자동화·다른 창이 newSeason 을 두 번 부르면 상금·승격 보너스가 두 번 들어가고
+     시즌이 한 번에 두 칸 뛰었다(재현: 시즌 2 → 3 · 금화 28,700 → 30,500). 종료 상태가 아니면 아무것도 하지 않는다. */
+  var NEWSEASON_AT = 0;
   function newSeason() {
+    if (!S.seasonOver) { return false; }
+    if (Date.now() - NEWSEASON_AT < 1500) { return false; }
     var rv = ensureSeasonReview();
+    if (!rv) { return false; }
+    NEWSEASON_AT = Date.now();
     /* v60 — 이전 시즌 마감 스냅샷(대륙·컵 결과). 아래에서 오브젝트가 초기화되기 전에 뜬다. */
     var lgSnap = lgCloseSeason(rv);
     /* v60 — 특수 룰 시즌 결산(준수율 60% 이상이면 특별 보상) */
@@ -12794,7 +12802,7 @@
       if (S.money < 800) { toast('금화가 부족합니다.'); return; }
       S.money -= 800; S.smatchTickets++; save(); renderAll(); toast('S매치 이용권 +1'); return;
     }
-    if (act === 'newseason') { closeModal(); newSeason(); return; }
+    if (act === 'newseason') { if (!S.seasonOver) { return; } closeModal(); newSeason(); return; }
     if (act === 'report') { if (S.lastReport) { showReport(S.lastReport); } return; }
     if (act === 'seasonreview') { openSeasonReview(); return; }
     /* ── v41 시즌 콘텐츠 4종 ── */
