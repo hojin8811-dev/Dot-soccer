@@ -28,7 +28,7 @@ LIVE = 'live' in MODES
 SHOT = os.path.join(REPO, 'preview/v94')
 os.makedirs(SHOT, exist_ok=True)
 os.makedirs(os.path.join(REPO, '.qa'), exist_ok=True)
-Q = '?v=94&b=97'
+Q = '?v=94&b=99'
 BASE = 'https://hojin8811-dev.github.io/Dot-soccer/' if LIVE else 'http://127.0.0.1:%d/' % PORT
 RES, ERRS = [], []
 
@@ -130,14 +130,14 @@ def overflow(pg, sel):
 def check_ver():
     print('\n== ver: 버전 · 상품표 · 구현 지점 ==', flush=True)
     ih, sw, mf, gm, ia, cs, da = rd('index.html'), rd('sw.js'), rd('manifest.webmanifest'), rd('js/game.js'), rd('js/iap.js'), rd('css/style.css'), rd('js/data.js')
-    chk(ih.count('v=94&b=97') >= 10, 'index.html 캐시 버스터 v=94&b=97', ih.count('v=94&b=97'))
-    chk('v=93&b=96' not in ih and 'v=93&b=96' not in sw and 'v=93&b=96' not in mf, 'v=93&b=96 잔재 0',
-        (ih.count('v=93&b=96'), sw.count('v=93&b=96'), mf.count('v=93&b=96')))
+    chk(ih.count('v=94&b=99') >= 10, 'index.html 캐시 버스터 v=94&b=99', ih.count('v=94&b=99'))
+    chk('v=94&b=98' not in ih and 'v=94&b=98' not in sw and 'v=94&b=98' not in mf, 'v=94&b=98 잔재 0',
+        (ih.count('v=94&b=98'), sw.count('v=94&b=98'), mf.count('v=94&b=98')))
     chk('dot-soccer-v94' in sw, 'sw 캐시 이름 v94', re.findall(r'dot-soccer-v[\w-]+', sw)[:1])
-    chk("js/iap.js?v=94&b=97" in sw, 'sw 프리캐시에 iap.js', 'ok')
-    chk('index.html?v=94&b=97' in mf, 'manifest start URL v94', re.findall(r'index\.html\?[^"]+', mf)[:1])
+    chk("js/iap.js?v=94&b=99" in sw, 'sw 프리캐시에 iap.js', 'ok')
+    chk('index.html?v=94&b=99' in mf, 'manifest start URL v94', re.findall(r'index\.html\?[^"]+', mf)[:1])
     chk('v94' in ih.split('<title>')[1][:120] and '상점' in ih.split('<title>')[1][:160], 'title 에 v94 · 상점', ih.split('<title>')[1][:110])
-    chk('js/iap.js?v=94&b=97' in ih, 'index.html 에 iap.js 로드', ih.count('iap.js'))
+    chk('js/iap.js?v=94&b=99' in ih, 'index.html 에 iap.js 로드', ih.count('iap.js'))
     chk('id="m-iap"' in ih and 'id="m-iap-ad"' in ih, 'index.html 상점·광고 오버레이 마크업', 'ok')
     for k in ['var IAP_PUBLIC = false', 'dot-soccer-iap-v1', 'AndroidBilling', 'getDigitalGoodsService',
               'pass_coach', 'pass_noads', 'owner_pack', "id: 'slot_' + n", 'AD_EVERY = 3', 'AD_SECONDS = 5',
@@ -379,7 +379,8 @@ def check_ad(pg):
     boot(pg)
     fresh_iap(pg)
     seq = pg.evaluate("() => [1,2,3,4,5,6].map(() => DS.IAP.adDue('league'))")
-    chk(seq == [False, False, True, False, False, True], '리그 3경기마다 광고(1,2·4,5 없음 · 3,6 있음)', seq)
+    # v94b — 테스트 기간에는 AD_ON=false 로 전면 광고를 끈다(출시 때 true 한 줄). 3의 배수에도 뜨지 않는다.
+    chk(seq == [False] * 6, '테스트 기간 AD_ON=false — 리그 3의 배수에도 광고 없음(1~6 전부 false)', seq)
     chk(pg.evaluate("() => DS.IAP.adDue('cup')") is False, 'FA컵 경기는 광고 없음', '')
     pg.evaluate("() => DS.IAP.adShow(function () { window.__adDone = (window.__adDone || 0) + 1; })")
     pg.wait_for_timeout(400)
@@ -403,11 +404,10 @@ def check_ad(pg):
     pg.wait_for_timeout(300)
     pg.evaluate("() => document.querySelector('[data-act=kickoff]').click()")
     pg.wait_for_timeout(700)
-    chk(pg.evaluate("() => DS.IAP.adState().open") is True, '3번째 리그 킥오프 — 전면 광고가 먼저 뜬다', pg.evaluate("() => DS.IAP.adState()"))
+    chk(pg.evaluate("() => DS.IAP.adState().open") is False, '테스트 기간 3번째 리그 킥오프 — 광고 없이 경기 시작', pg.evaluate("() => DS.IAP.adState()"))
     pg.screenshot(path=os.path.join(SHOT, 'v94-ad-kickoff.png'))
-    pg.evaluate("() => { const s = document.querySelector('.iad-skip'); s.disabled = false; s.click(); }")
-    pg.wait_for_timeout(1200)
-    chk(pg.evaluate("() => !!(DS.Match && DS.Match.running)") is True, '광고를 닫으면 같은 경기가 그대로 시작', '')
+    pg.wait_for_timeout(300)
+    chk(pg.evaluate("() => !!(DS.Match && DS.Match.running)") is True, '광고가 끼지 않고 같은 경기가 그대로 시작', '')
     pg.evaluate("() => DS.Match.stop()")
     # 패스 보유
     pg.evaluate("() => DS.IAP.grant('pass_noads')")
@@ -530,7 +530,7 @@ def check_live(pg):
     files = ['index.html', 'js/iap.js', 'js/game.js', 'js/data.js', 'css/style.css', 'sw.js']
     for f in files:
         try:
-            req = urllib.request.Request(BASE + f + '?v=94&b=97', headers={'User-Agent': 'qa'})
+            req = urllib.request.Request(BASE + f + '?v=94&b=99', headers={'User-Agent': 'qa'})
             body = urllib.request.urlopen(req, timeout=30).read()
             live = hashlib.md5(body).hexdigest()
             local = md5(f)

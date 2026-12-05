@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """꼬마일레븐 FC v94b 검수 — 테스트 기간 일반 유저 전면 광고 끄기 (AD_ON=false)
 
-  ver     : 버전 문자열 ?v=94&b=98 일관성 · js/iap.js AD_ON=false · 광고 훅 코드 보존
+  ver     : 버전 문자열 ?v=94&b=99 일관성 · js/iap.js AD_ON=false · 광고 훅 코드 보존
   ad      : 일반 모드 — 리그 3경기(4회 킥오프) 광고 0 · 광고 카운터 0 · 기존 광고 화면 코드는 살아 있음
   regress : 90분 완주 · 로비/탭 · 콘솔·페이지·HTTP 오류 0 · 일반 모드 상점 0(회귀)
   ui      : 844×390 캡처(일반 로비 · 3번째 리그 킥오프=광고 없음 · 경기 중)
@@ -23,7 +23,7 @@ LIVE = 'live' in MODES
 SHOT = os.path.join(REPO, 'preview/v94b')
 os.makedirs(SHOT, exist_ok=True)
 os.makedirs(os.path.join(REPO, '.qa'), exist_ok=True)
-Q = '?v=94&b=98'
+Q = '?v=94&b=99'
 BASE = 'https://hojin8811-dev.github.io/Dot-soccer/' if LIVE else 'http://127.0.0.1:%d/' % PORT
 RES, ERRS = [], []
 
@@ -116,13 +116,13 @@ def check_ver():
     print('\n== ver: 버전 · AD_ON=false · 광고 훅 보존 ==', flush=True)
     ih, sw, mf, ia, gm, rm = (rd('index.html'), rd('sw.js'), rd('manifest.webmanifest'),
                               rd('js/iap.js'), rd('js/game.js'), rd('README.md'))
-    chk(ih.count('v=94&b=98') >= 10, 'index.html 캐시 버스터 v=94&b=98', ih.count('v=94&b=98'))
-    chk(ih.count('v=94&b=97') == 0 and sw.count('v=94&b=97') == 0 and mf.count('v=94&b=97') == 0,
-        'v=94&b=97 잔재 0 (index·sw·manifest)', (ih.count('v=94&b=97'), sw.count('v=94&b=97'), mf.count('v=94&b=97')))
-    chk('dot-soccer-v94-20261205b' in sw, 'sw 캐시 이름 갱신(v94b)', re.findall(r"dot-soccer-v[\w-]+", sw)[:1])
-    chk('js/iap.js?v=94&b=98' in sw, 'sw 프리캐시 iap.js?v=94&b=98', 'ok')
-    chk('index.html?v=94&b=98' in mf, 'manifest start URL v=94&b=98', re.findall(r'index\.html\?[^"]+', mf)[:1])
-    chk('js/iap.js?v=94&b=98' in ih, 'index.html 이 iap.js?v=94&b=98 로드', ih.count('iap.js'))
+    chk(ih.count('v=94&b=99') >= 10, 'index.html 캐시 버스터 v=94&b=99', ih.count('v=94&b=98'))
+    chk(ih.count('v=94&b=98') == 0 and sw.count('v=94&b=98') == 0 and mf.count('v=94&b=98') == 0,
+        'v=94&b=98 잔재 0 (index·sw·manifest)', (ih.count('v=94&b=97'), sw.count('v=94&b=97'), mf.count('v=94&b=97')))
+    chk('dot-soccer-v94-20261205c' in sw, 'sw 캐시 이름 갱신(v94b)', re.findall(r"dot-soccer-v[\w-]+", sw)[:1])
+    chk('js/iap.js?v=94&b=99' in sw, 'sw 프리캐시 iap.js?v=94&b=99', 'ok')
+    chk('index.html?v=94&b=99' in mf, 'manifest start URL v=94&b=99', re.findall(r'index\.html\?[^"]+', mf)[:1])
+    chk('js/iap.js?v=94&b=99' in ih, 'index.html 이 iap.js?v=94&b=99 로드', ih.count('iap.js'))
     chk('광고 없음' in ih.split('<title>')[1][:200], 'title 에 테스트 기간 광고 없음', ih.split('<title>')[1][:120])
     # 한 줄 스위치: 꺼져 있고, 켜는 자리는 한 곳뿐
     chk('var AD_ON = false' in ia, 'js/iap.js — AD_ON = false (광고 꺼짐)', re.findall(r'var AD_ON = \w+', ia))
@@ -135,7 +135,7 @@ def check_ver():
     chk("DS.IAP.adDue('league')" in gm and 'DS.IAP.adShow(function () { startMatch' in gm,
         'game.js — 킥오프 광고 훅 그대로(다시 켜면 동작)', gm.count('DS.IAP.adDue'))
     chk('var IAP_PUBLIC = false' in ia, '상점은 그대로 관리자 전용(IAP_PUBLIC=false)', 'ok')
-    chk(rm.count('v=94&b=98') >= 1 and rm.count('v=94&b=97') == 0, 'README 버전 일치', rm.count('v=94&b=98'))
+    chk(rm.count('v=94&b=99') >= 1 and rm.count('v=94&b=98') == 0, 'README 버전 일치', rm.count('v=94&b=99'))
     # v94b — 이번 패치 4건의 구현 지점
     chk('function condBarHTML' in gm and 'condBarHTML()' in gm, 'game.js — 로비 컨디션 회복 줄(condBarHTML)', gm.count('condBarHTML'))
     chk("data-act=\"condrest\"" in gm and 'restTeam()' in gm, 'game.js — 회복은 restTeam 과 같은 로직', gm.count('restTeam'))
@@ -525,7 +525,7 @@ def check_live(pg):
     print('\n== live: 라이브 배포 확인 ==', flush=True)
     for f in ['index.html', 'js/iap.js', 'js/game.js', 'js/data.js', 'css/style.css', 'sw.js']:
         try:
-            req = urllib.request.Request(BASE + f + '?v=94&b=98', headers={'User-Agent': 'qa'})
+            req = urllib.request.Request(BASE + f + '?v=94&b=99', headers={'User-Agent': 'qa'})
             body = urllib.request.urlopen(req, timeout=30).read()
             live = hashlib.md5(body).hexdigest()
             local = md5(f)

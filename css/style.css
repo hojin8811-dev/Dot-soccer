@@ -3671,7 +3671,7 @@ main { margin-left: 64px; padding: 7px 8px 8px; }
 #screen-home.on { display: block; }
 .lobby {
   display: grid; grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr);
-  gap: 8px; height: calc(100dvh - 57px);
+  gap: 8px; height: calc(100dvh - 105px);   /* v94c — 아래 '구단 정보' 토글까지 첫 화면에 들어오게 */
   /* v94b — 어떤 환경에서 로비가 짜부라져도 타일 그림이 아래 시트를 덮지 않게 자른다 */
   overflow: hidden;
 }
@@ -4425,7 +4425,7 @@ body.admin-on .m-skip { display: inline-flex !important; align-items: center; }
 .sec-banner .sb-go { flex: 0 0 auto; font-size: 8.5px; font-weight: 900; color: #241802; background: linear-gradient(180deg,#ffe1a2,#d9a441); border-radius: 8px; padding: 3px 7px; }
 .sec-banner .sb-x { flex: 0 0 auto; width: 20px; height: 20px; border: none; background: rgba(255,255,255,.08); color: #c9d8c3; border-radius: 7px; font-size: 10px; font-weight: 900; }
 @keyframes secIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-#screen-home.has-brief .lobby { height: calc(100dvh - 92px); }
+#screen-home.has-brief .lobby { height: calc(100dvh - 140px); }
 /* v94b — 한 열(≤700px)·세로에서는 배너가 있든 없든 로비 높이를 내용에 맡긴다.
    고정 높이 + 118px 고정 행이 겹치면 타일이 자기 칸을 넘어 ‘구단 정보’ 시트를 덮는다(제보). */
 @media (max-width: 700px), (orientation: portrait) {
@@ -5261,3 +5261,516 @@ body.sec-open .sec-banner { visibility: hidden; }
   .ib-tag { height: 17px; -webkit-line-clamp: 2; }
   .ib-face { max-height: 44px; }
 }
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   v94c — 다크 에메랄드 테마 통일 (호진님 제보: "여기만 하얘서 화면이 쪼개져 보인다")
+     · 마이팀 우측 패널 · 클럽 탭 전체(구단·유소년·유산·기록) · 이적시장 매물 카드
+       · S매치(전적·베테랑·테마·연습) · 로비 '구단 정보' 시트를 로비/상단바와 같은
+       어두운 에메랄드(#0d231b~#132f26 + 금색·민트 포인트)로 맞춘다.
+     · CSS 변수를 스코프마다 다시 선언해 .card · .chip · .btn · .kpi · .mkt 등
+       기존 컴포넌트가 그대로 어두운 팔레트를 따라가게 하고, 하드코딩된 밝은 색만
+       아래에서 개별 보정한다. 본문 #e9f2ed · 보조 #9ab8aa · 금색 테두리 rgba(218,184,108,.18)
+   ═════════════════════════════════════════════════════════════════════════════ */
+#screen-squad .sq-right,
+#screen-club,
+#screen-shop,
+#screen-smatch,
+.lobby-more {
+  --card: #12332b;
+  --card2: #0f2b24;
+  --card3: #163a31;
+  --ink: #e9f2ed;
+  --ink2: #9ab8aa;
+  --ink3: #93b3a4;
+  --line: rgba(218, 184, 108, .18);
+  color: #e9f2ed;
+}
+
+/* 카드 — 로비 벤토와 같은 결(위는 살짝 밝고 아래는 깊은 에메랄드) */
+#screen-squad .sq-right .sq-card,
+#screen-club > .card,
+#screen-club .grid2 > .card,
+#screen-shop > .card,
+#screen-shop .grid2 > .card,
+#screen-smatch > .card,
+#screen-smatch .grid2 > .card,
+.lobby-more > .card,
+.lobby-more .card.lm-item {
+  background: linear-gradient(160deg, rgba(21, 58, 47, .97), rgba(10, 33, 27, .97));
+  border: 1px solid rgba(218, 184, 108, .18);
+  color: #e9f2ed;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .30);
+}
+#screen-club .card-head b, #screen-shop .card-head b, #screen-smatch .card-head b,
+.lobby-more .card-head b, #screen-squad .sq-right .card-head b { color: #eaf6dd; }
+#screen-club .card-head .meta, #screen-shop .card-head .meta, #screen-smatch .card-head .meta,
+.lobby-more .card-head .meta, #screen-squad .sq-right .card-head .meta { color: #9ab8aa; }
+
+/* 칩 · 뱃지 · 버튼 */
+#screen-club .chip, #screen-shop .chip, #screen-smatch .chip, .lobby-more .chip,
+#screen-squad .sq-right .chip {
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(255, 255, 255, .09);
+  color: #d6e7dc;
+}
+#screen-club .chip.lime, #screen-shop .chip.lime, #screen-smatch .chip.lime, .lobby-more .chip.lime {
+  background: rgba(200, 241, 105, .20); border-color: rgba(200, 241, 105, .38); color: #d8f7a2;
+}
+#screen-club .chip.gold, #screen-shop .chip.gold, #screen-smatch .chip.gold, .lobby-more .chip.gold {
+  background: rgba(240, 193, 90, .18); border-color: rgba(240, 193, 90, .40); color: #ffd98a;
+}
+#screen-club .chip.sky, #screen-shop .chip.sky, #screen-smatch .chip.sky, .lobby-more .chip.sky {
+  background: rgba(87, 169, 224, .18); border-color: rgba(87, 169, 224, .40); color: #a9d9f7;
+}
+#screen-club .chip.coral, #screen-shop .chip.coral, #screen-smatch .chip.coral, .lobby-more .chip.coral {
+  background: rgba(239, 106, 82, .18); border-color: rgba(239, 106, 82, .38); color: #ffb3a2;
+}
+#screen-club .btn, #screen-shop .btn, #screen-smatch .btn, .lobby-more .btn,
+#screen-squad .sq-right .btn {
+  background: linear-gradient(180deg, #1b4438, #123029);
+  border-color: rgba(200, 241, 105, .22);
+  color: #e6f7d2;
+}
+#screen-club .btn.primary, #screen-shop .btn.primary, #screen-smatch .btn.primary,
+.lobby-more .btn.primary, #screen-squad .sq-right .btn.primary {
+  background: linear-gradient(180deg, #d6fb8a, #a8da4e); border-color: rgba(120, 170, 40, .5); color: #1e3a08;
+}
+#screen-club .btn.ghost, #screen-shop .btn.ghost, #screen-smatch .btn.ghost,
+.lobby-more .btn.ghost, #screen-squad .sq-right .btn.ghost {
+  background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .14); color: #cfe3d6;
+}
+#screen-club .btn.dark, #screen-shop .btn.dark, #screen-smatch .btn.dark, .lobby-more .btn.dark { color: #e6f7d2; }
+#screen-club .btn.red, #screen-shop .btn.red, #screen-smatch .btn.red, .lobby-more .btn.red { color: #fff6f2; }
+#screen-club .btn.gold, #screen-shop .btn.gold, #screen-smatch .btn.gold, .lobby-more .btn.gold { color: #3a2a05; }
+#screen-club .btn.locked, #screen-club .btn[disabled], #screen-shop .btn[disabled], #screen-smatch .btn[disabled] { opacity: .42; }
+
+/* KPI 묶음 */
+#screen-club .kpis, #screen-shop .kpis, #screen-smatch .kpis, .lobby-more .kpis,
+#screen-squad .sq-right .kpis { background: rgba(255, 255, 255, .10); }
+#screen-club .kpi, #screen-shop .kpi, #screen-smatch .kpi, .lobby-more .kpi,
+#screen-squad .sq-right .kpi { background: rgba(9, 34, 28, .55); }
+#screen-club .kpi b, #screen-shop .kpi b, #screen-smatch .kpi b, .lobby-more .kpi b,
+#screen-squad .sq-right .kpi b { color: #eafbd2; }
+#screen-club .kpi b.lime, #screen-shop .kpi b.lime, #screen-smatch .kpi b.lime, .lobby-more .kpi b.lime,
+#screen-squad .sq-right .kpi b.lime { color: var(--lime); }
+#screen-club .kpi b.coral, #screen-shop .kpi b.coral, #screen-smatch .kpi b.coral, .lobby-more .kpi b.coral { color: #ff9d88; }
+#screen-club .kpi b.sky, #screen-shop .kpi b.sky, #screen-smatch .kpi b.sky, .lobby-more .kpi b.sky { color: #8ec9f0; }
+#screen-club .kpi span, #screen-shop .kpi span, #screen-smatch .kpi span, .lobby-more .kpi span,
+#screen-squad .sq-right .kpi span { color: rgba(233, 244, 221, .52); }
+
+/* ── 마이팀 우측: 포메이션 목록 · 전술 태그 대비 ── */
+#screen-squad .sq-right .fchip {
+  background: rgba(255, 255, 255, .055);
+  border: 1px solid rgba(255, 255, 255, .12);
+  color: #cfe3d6;
+}
+#screen-squad .sq-right .fchip b { color: #eaf6dd; }
+#screen-squad .sq-right .fchip span { color: #9ab8aa; opacity: 1; }
+#screen-squad .sq-right .fchip.on {
+  background: linear-gradient(170deg, #d6fb8a, #a8da4e);
+  border-color: #a8da4e; color: #1d3b07;
+  box-shadow: 0 2px 8px rgba(120, 180, 50, .35);
+}
+#screen-squad .sq-right .fchip.on b { color: #1d3b07; }
+#screen-squad .sq-right .fchip.on span { color: #33580f; opacity: 1; }
+#screen-squad .sq-right .fchip.var.d { background: rgba(87, 169, 224, .14); border-color: rgba(87, 169, 224, .38); }
+#screen-squad .sq-right .fchip.var.w { background: rgba(240, 193, 90, .13); border-color: rgba(240, 193, 90, .34); }
+#screen-squad .sq-right .fchip.var.anom,
+#screen-squad .sq-right .fchip.anom { background: rgba(154, 123, 224, .16); border-color: rgba(154, 123, 224, .42); }
+#screen-squad .sq-right .fchip.anom b, #screen-squad .sq-right .fchip.var.anom b { color: #dcc9ff; }
+#screen-squad .sq-right .fchip.anom span { color: rgba(220, 201, 255, .82); }
+#screen-squad .sq-right .fchip .own { color: #c9a6ff; }
+#screen-squad .sq-right .fln {
+  background: rgba(255, 255, 255, .055);
+  border: 1px solid rgba(255, 255, 255, .10);
+  color: #eaf6dd;
+}
+#screen-squad .sq-right .fln b { color: #eaf6dd; }
+#screen-squad .sq-right .fln span { color: #9ab8aa; }
+#screen-squad .sq-right .sq-wage-line { border-top: 1px dashed rgba(255, 255, 255, .14); color: #9ab8aa; }
+#screen-squad .sq-right .sq-wage-line b { color: #ffb85c; }
+#screen-squad .sq-right .sq-wage-line span { color: #7c9a8c; }
+#screen-squad .sq-right .ctac-pre-btn,
+#screen-squad .sq-right .ctac-sv-btn { background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12); color: #d6e7dc; }
+#screen-squad .sq-right .ctac-sv-btn.off { color: #7c9a8c; }
+#screen-squad .sq-right .sq-syn .row span.chip { color: #d6e7dc; }
+
+/* 초보 힌트 줄(라임 종이) → 어두운 민트 유리 */
+#screen-squad .co-hint, #screen-club .co-hint {
+  background: rgba(200, 241, 105, .10);
+  border: 1px solid rgba(200, 241, 105, .30);
+  box-shadow: none;
+}
+#screen-squad .co-hint b, #screen-squad .co-hint span,
+#screen-club .co-hint b, #screen-club .co-hint span { color: #d8f7a2; }
+#screen-club .co-hint .co-more {
+  background: rgba(255, 255, 255, .07); border-color: rgba(200, 241, 105, .32); color: #d8f7a2;
+}
+#screen-club .co-hint .co-x { color: rgba(216, 247, 162, .6); }
+
+/* 감독 3축 칩 */
+#screen-club .axchip, #screen-squad .axchip {
+  background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .12); color: var(--ax);
+}
+#screen-club .axchip.k-shape, #screen-squad .axchip.k-shape {
+  background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .10); color: #9ab8aa;
+}
+
+/* ── 클럽 서브탭 머리 ── */
+#screen-club .club-sub {
+  background: linear-gradient(160deg, rgba(21, 58, 47, .96), rgba(10, 33, 27, .96));
+  border: 1px solid rgba(218, 184, 108, .18);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .26);
+}
+#screen-club .club-sub button { color: #9ab8aa; }
+#screen-club .club-sub button.on { background: linear-gradient(180deg, #d6fb8a, #a8da4e); color: #1d3b07; }
+#screen-club .club-sum { color: #9ab8aa; }
+
+/* 1군 선수단 · 롤 진화 · 스태프 목록 */
+#screen-club .rs-row { background: rgba(255, 255, 255, .045); }
+#screen-club .rs-row:hover { background: rgba(200, 241, 105, .12); }
+#screen-club .rs-row .nm, #screen-club .role-row .nm, #screen-club .rw-row .rw-n { color: #eaf6dd; }
+#screen-club .rs-row .ds, #screen-club .role-row .ds, #screen-club .rw-row .rw-p,
+#screen-club .rw-row .rw-l { color: #9ab8aa; }
+#screen-club .role-row, #screen-club .rw-row { border-bottom-color: rgba(255, 255, 255, .10); }
+#screen-club .minihead, #screen-club .rs-ph, #screen-shop .minihead, #screen-shop .rs-ph,
+#screen-smatch .minihead, .lobby-more .minihead {
+  background: rgba(255, 255, 255, .10); border: 1px solid rgba(255, 255, 255, .12);
+}
+#screen-club .empty-note, #screen-shop .empty-note, #screen-smatch .empty-note, .lobby-more .empty-note {
+  background: rgba(255, 255, 255, .05); color: #9ab8aa;
+}
+
+/* 폼 칩(선수 기복) — 어두운 배경에서 의미색은 반투명 틴트로 */
+#screen-club .fm-chip, #screen-shop .fm-chip, #screen-smatch .fm-chip {
+  background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .12); color: #cfe3d6;
+}
+#screen-club .fm-chip.up, #screen-shop .fm-chip.up, #screen-smatch .fm-chip.up {
+  background: rgba(166, 216, 76, .16); border-color: rgba(166, 216, 76, .36); color: #c8f169;
+}
+#screen-club .fm-chip.slump, #screen-shop .fm-chip.slump, #screen-smatch .fm-chip.slump {
+  background: rgba(87, 169, 224, .15); border-color: rgba(87, 169, 224, .36); color: #9fd4f5;
+}
+#screen-club .fm-chip.deep, #screen-shop .fm-chip.deep, #screen-smatch .fm-chip.deep {
+  background: rgba(154, 123, 224, .16); border-color: rgba(154, 123, 224, .40); color: #c9b6f5;
+}
+#screen-club .fm-chip.hot, #screen-shop .fm-chip.hot, #screen-smatch .fm-chip.hot {
+  background: rgba(239, 106, 82, .16); border-color: rgba(239, 106, 82, .38); color: #ffb3a2;
+}
+#screen-club .fm-chip.revive, #screen-shop .fm-chip.revive, #screen-smatch .fm-chip.revive {
+  background: rgba(240, 193, 90, .16); border-color: rgba(240, 193, 90, .38); color: #ffd98a;
+}
+#screen-club .fm-chip.stable, #screen-shop .fm-chip.stable, #screen-smatch .fm-chip.stable {
+  background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .12); color: #9ab8aa;
+}
+#screen-club .fm-box, #screen-club .fm-box.revive, #screen-club .fm-box.hot,
+#screen-club .fm-box.slump, #screen-club .fm-box.deep {
+  background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .10); color: #eaf6dd;
+}
+#screen-club .fm-nm, #screen-club .fm-hist, #screen-club .fm-note, #screen-club .fm-help { color: #9ab8aa; }
+#screen-club .fm-box .fm-nm { color: #eaf6dd; }
+#screen-club .fm-gauge { background: rgba(255, 255, 255, .12); }
+#screen-club .fm-bar { background: rgba(255, 255, 255, .20); }
+#screen-club .fm-bar.empty { background: rgba(255, 255, 255, .12); }
+#screen-club .fm-gauge em { color: #9ab8aa; }
+#screen-club .fd-row, #screen-club .fd-col { background: rgba(255, 255, 255, .045); border-color: rgba(255, 255, 255, .10); }
+#screen-club .fdw-card .card-head b { color: #eaf6dd; }
+
+/* 베테랑 뱃지 · 특훈 메뉴 · 계약 카드 · 스태프 선택 */
+#screen-club .vet-badge, #screen-smatch .vet-badge, .lobby-more .vet-badge {
+  background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .14); color: #ffd98a;
+}
+#screen-club .vet-badge.on, #screen-smatch .vet-badge.on {
+  background: rgba(240, 193, 90, .20); border-color: rgba(240, 193, 90, .50); color: #ffd98a; box-shadow: none;
+}
+#screen-club .vc-row, #screen-smatch .vc-row { border-top-color: rgba(255, 255, 255, .10); }
+#screen-club .vc-row b, #screen-smatch .vc-row b { color: #eaf6dd; }
+#screen-club .vc-row em, #screen-smatch .vc-row em { color: #9ab8aa; }
+#screen-club .vc-nous, #screen-smatch .vc-nous { color: #ffd98a; }
+#screen-club .menu2 button { background: rgba(255, 255, 255, .055); border: 1px solid rgba(255, 255, 255, .12); color: #d6e7dc; }
+#screen-club .menu2 button.on { background: rgba(200, 241, 105, .22); border-color: var(--lime2); color: #eafbd2; }
+#screen-club .menu2 button em { color: #9ab8aa; }
+#screen-club .deal-card { background: rgba(255, 255, 255, .055); border: 1px solid rgba(255, 255, 255, .12); color: #d6e7dc; }
+#screen-club .deal-card.on { background: rgba(47, 143, 98, .18); border-color: rgba(47, 143, 98, .55); }
+#screen-club .staff-pick { background: rgba(255, 255, 255, .055); border: 1px solid rgba(255, 255, 255, .12); color: #d6e7dc; }
+#screen-club .staff-pick.on { background: rgba(87, 169, 224, .18); border-color: #2f6f9e; box-shadow: none; }
+#screen-club .sp-txt b, #screen-club .staff-row .sf-id b { color: #eaf6dd; }
+#screen-club .sp-txt span, #screen-club .sf-id span, #screen-club .sp-n { color: #9ab8aa; }
+#screen-club .staff-row { border-top-color: rgba(255, 255, 255, .10); }
+#screen-club .sf-ico, #screen-club .sf-ico.coach, #screen-club .sf-ico.scout, #screen-club .sf-ico.academy {
+  background: rgba(255, 255, 255, .08); color: #d6e7dc;
+}
+#screen-club .sf-fx { color: var(--lime); }
+#screen-club .rs-head { color: #eaf6dd; }
+#screen-club .pick, #screen-shop .pick, #screen-smatch .pick,
+.lobby-more .pick, #screen-squad .sq-right .pick {
+  background: rgba(9, 34, 28, .85) !important; color: #e9f2ed !important;
+  border: 1px solid rgba(218, 184, 108, .28) !important;
+}
+#screen-club .formx, #screen-club .formx .fx { color: #9ab8aa; }
+#screen-club .apt-line { color: #cfe3d6; }
+#screen-club .apt-line.bad { color: #ffb3a2; }
+
+/* ── 이적시장 ── */
+#screen-shop .mkt { background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .10); }
+#screen-shop .mkt .nm { color: #eaf6dd; }
+#screen-shop .mkt .nm .pv { color: #eafbd2; }
+#screen-shop .mkt .art { background: rgba(255, 255, 255, .08); }
+#screen-shop .mkt .from, #screen-shop .mkt .fee span { color: #9ab8aa; }
+#screen-shop .mkt .fee b { color: #ffb85c; }
+#screen-shop .sl-row, #screen-shop .ml-row { border-bottom: 1px dashed rgba(255, 255, 255, .12); color: #d6e7dc; }
+#screen-shop .sl-row .nm, #screen-shop .ml-row b { color: #eaf6dd; }
+#screen-shop .sl-row .ph { background: rgba(255, 255, 255, .10); }
+#screen-shop .sl-role.st { background: rgba(200, 241, 105, .22); color: #d8f7a2; }
+#screen-shop .sl-role.bn { background: rgba(240, 193, 90, .20); color: #ffd98a; }
+#screen-shop .posbar, #screen-shop .posbar b { color: #9ab8aa; }
+
+/* ── S매치: 전적 · 테마 · 연습 · 베테랑 ── */
+#screen-smatch .bdg { background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12); color: #7c9a8c; }
+#screen-smatch .bdg.on { background: rgba(200, 241, 105, .22); border-color: rgba(200, 241, 105, .45); color: #d8f7a2; }
+#screen-smatch .theme-card.weekly {
+  background: linear-gradient(165deg, rgba(70, 50, 18, .55), rgba(24, 40, 30, .95));
+  border: 1px solid rgba(240, 193, 90, .38);
+}
+#screen-smatch .th-week { color: #ffd98a; }
+#screen-smatch .th-clr { color: var(--lime); }
+#screen-smatch .match-card.s4 {
+  background: linear-gradient(170deg, rgba(58, 46, 20, .72), rgba(14, 38, 30, .96));
+  border: 1px solid rgba(217, 178, 79, .40);
+}
+#screen-smatch .s4-line { background: rgba(240, 193, 90, .14); border: 1px solid rgba(240, 193, 90, .34); color: #ffe0a3; }
+#screen-smatch .vs-team .nm, #screen-smatch .match-card .nm { color: #eaf6dd; }
+#screen-smatch .vs-mid b { color: #eaf6dd; }
+#screen-smatch .vs-mid span, #screen-smatch .vs-team .st { color: #9ab8aa; }
+#screen-smatch .pvp-rival .tiny.muted, #screen-smatch .tiny.muted { color: #9ab8aa; }
+#screen-smatch .sm-group b, #screen-smatch .smg-sub { color: #d6e7dc; }
+#screen-smatch .smg-sub { color: #9ab8aa; }
+#screen-smatch .tw-row { border-top: 1px dashed rgba(255, 255, 255, .10); }
+#screen-smatch .tw-id b { color: #eaf6dd; }
+#screen-smatch .tw-id span, #screen-smatch .tw-id em { color: #9ab8aa; }
+
+/* ── 로비 '구단 정보' 시트(접이식) ── */
+.lobby-more { margin-top: 6px; display: block; padding: 0; background: none; border: 0; box-shadow: none; }
+.lm-body { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.lm-body > * { margin: 0 !important; }
+.lobby-more.open .lm-body { display: grid; }
+#home-table, #home-scout { grid-column: span 2; }
+#home-table { grid-column: 1 / -1; }
+.lm-toggle {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  padding: 7px 10px; border-radius: 12px; cursor: pointer; text-align: left;
+  background: linear-gradient(160deg, rgba(21, 58, 47, .92), rgba(10, 33, 27, .92));
+  border: 1px solid rgba(218, 184, 108, .18);
+  color: #eaf6dd; font: inherit; font-size: 11px; font-weight: 900;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .24);
+}
+.lm-toggle b { font-size: 11px; font-weight: 900; color: #eaf6dd; letter-spacing: -.2px; }
+.lm-toggle > span { flex: 1 1 auto; min-width: 0; font-size: 8.5px; font-weight: 700; color: #9ab8aa;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lm-toggle i { flex: 0 0 auto; font-style: normal; font-size: 10px; color: var(--lime); transition: transform .18s ease; }
+.lobby-more.open .lm-toggle i { transform: rotate(180deg); }
+.lm-body { display: none; padding-top: 6px; }
+.lobby-more.open .lm-body { display: block; }
+.lm-body > .lm-item, .lm-body > .card { margin-bottom: 8px; }
+
+/* 로비 시트 안: 일정 · 순위표 · 비서 대사 */
+.lobby-more .sched-row {
+  background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .10); color: #d6e7dc;
+}
+.lobby-more .sched-row .sch-when { color: #9ab8aa; }
+.lobby-more .sched-row .sch-sub { color: #9ab8aa; }
+.lobby-more .sched-row .sch-st { background: rgba(255, 255, 255, .10); color: #cfe3d6; }
+.lobby-more .sched-row.cup { background: rgba(240, 193, 90, .09); border-color: rgba(240, 193, 90, .28); }
+.lobby-more .sched-row.cup .sch-title { color: #ffd98a; }
+.lobby-more .sched-row.next { background: rgba(200, 241, 105, .12); border-color: rgba(200, 241, 105, .34); }
+.lobby-more .sched-row.next .sch-st { background: var(--lime); color: #25400a; }
+.lobby-more .sched-row.open { background: rgba(240, 193, 90, .16); border-color: rgba(240, 193, 90, .42); }
+.lobby-more .sched-row.open .sch-st { background: #f2c96a; color: #2a1c00; }
+.lobby-more .sched-row.past.win .sch-st { background: rgba(166, 216, 76, .30); color: #d8f7a2; }
+.lobby-more .sched-row.past.lose .sch-st { background: rgba(239, 106, 82, .26); color: #ffb3a2; }
+.lobby-more .sched-row.queued .sch-st { background: rgba(255, 255, 255, .10); color: #9ab8aa; }
+.lobby-more .sched-note, .lobby-more .tbl-note { color: #7c9a8c; }
+.lobby-more .cup-ch { background: rgba(255, 255, 255, .07); color: #9ab8aa; border: 1px solid rgba(255, 255, 255, .10); }
+.lobby-more .cup-ch.now, #home-schedule .cup-ch.now {
+  background: rgba(87, 169, 224, .18); color: #a9d9f7; border-color: rgba(87, 169, 224, .42);
+}
+.lobby-more .tbl th { color: #7c9a8c; border-bottom: 1px solid rgba(255, 255, 255, .12); }
+.lobby-more .tbl td { border-bottom: 1px solid rgba(255, 255, 255, .08); color: #d6e7dc; }
+.lobby-more .tbl td.rk { color: #7c9a8c; }
+.lobby-more .tbl tr.me { background: rgba(200, 241, 105, .14); }
+.lobby-more .tbl tr.me td, .lobby-more .tbl tr.me td.rk { color: #d8f7a2; }
+.lobby-more .zlegend { color: #7c9a8c; }
+.lobby-more .seg, .lobby-more .seg.mini { background: rgba(255, 255, 255, .07); }
+.lobby-more .seg button { color: #9ab8aa; }
+.lobby-more .seg button.on { background: var(--lime); color: #1d3b07; }
+.lobby-more .card.sl-card .sl-say {
+  background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .10); color: #d6e7dc;
+}
+.lobby-more .card.sl-card .sl-row { color: #9ab8aa; border-top: 1px dashed rgba(255, 255, 255, .10); }
+.lobby-more .card.sl-card .sl-row .tx b, .lobby-more .card.sl-card .sl-row b { color: #eaf6dd; }
+.lobby-more .rline { border-bottom: 1px solid rgba(255, 255, 255, .08); color: #d6e7dc; }
+.lobby-more .rline.away { color: #ffb3a2; }
+.lobby-more .pts-row .rl, .lobby-more .pts-row .pt { color: #9ab8aa; }
+.lobby-more .stat-line { color: #d6e7dc; }
+.lobby-more .gauge, .lobby-more .fm-gauge { background: rgba(255, 255, 255, .12); }
+.lobby-more .sec b, .lobby-more .sec i { color: #7c9a8c; }
+
+/* ═════════ v94c — 토스트: 하단 킥오프·건너뛰기·다음 버튼을 가리지 않게 상단 중앙 ═════════ */
+.toast {
+  top: calc(58px + env(safe-area-inset-top, 0px));
+  bottom: auto;
+  transform: translate(-50%, -10px);
+}
+.toast.on { transform: translate(-50%, 0); }
+#toast { top: calc(58px + env(safe-area-inset-top, 0px)); bottom: auto; }
+body.in-match #toast { top: 46px; bottom: auto; }
+
+/* v94c 보정 — 전술 지시 슬라이더 · 컵 경로 칩(#home-schedule id 규칙) · 베테랑 표식 */
+#screen-squad .sq-right .ctac-seg button { background: rgba(255, 255, 255, .10); border-color: rgba(255, 255, 255, .14); }
+#screen-squad .sq-right .ctac-seg button i { background: rgba(255, 255, 255, .28); }
+#screen-squad .sq-right .ctac-seg button.on { background: #24401a; border-color: #24401a; }
+#screen-squad .sq-right .ctac-sv-btn.off { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .12); color: #7c9a8c; }
+#screen-squad .sq-right .ctac-lb b { color: #c8f169; }
+#screen-squad .sq-right .ctac-pre-lb, #screen-squad .sq-right .ctac-sv em { color: #7c9a8c; }
+#home-schedule .cup-ch { background: rgba(255, 255, 255, .07); color: #9ab8aa; border: 1px solid rgba(255, 255, 255, .10); }
+#home-schedule .cup-ch.w { background: rgba(200, 241, 105, .20); color: #d8f7a2; border-color: rgba(200, 241, 105, .40); }
+#home-schedule .cup-ch.l { background: rgba(239, 106, 82, .18); color: #ffb3a2; border-color: rgba(239, 106, 82, .38); }
+#home-schedule .cup-ch.now { background: rgba(87, 169, 224, .18); color: #a9d9f7; border-color: rgba(87, 169, 224, .42); }
+#screen-club .rs-vet, #screen-shop .rs-vet, #screen-smatch .rs-vet, .lobby-more .rs-vet,
+#screen-squad .pc-vet {
+  background: rgba(240, 193, 90, .18); color: #ffd98a;
+}
+
+/* v94c 보정 — 100시즌 기록실 KPI · 유소년 포지션 필터 · 초상화 테두리 · 입력칸 */
+#screen-club .lg-kpi { background: rgba(255, 255, 255, .055); border: 1px solid rgba(255, 255, 255, .12); }
+#screen-club .lg-kpi b { color: #eafbd2; }
+#screen-club .lg-kpi b.lime { color: var(--lime); }
+#screen-club .lg-kpi span { color: #9ab8aa; }
+#screen-club .lg-row .s, #screen-club .lg-row .v { color: #cfe3d6; }
+#screen-club .lg-row .v.gold { color: #ffd98a; }
+#screen-club .lg-row .v.lime { color: var(--lime); }
+#screen-club .lg-skill { background: rgba(240, 193, 90, .10); border: 1px solid rgba(240, 193, 90, .28); }
+#screen-club .lg-skill .lgs-tx b { color: #ffd98a; }
+#screen-club .lg-skill .lgs-tx em { color: #d6b978; }
+#screen-club .pc, #screen-shop .pc, #screen-smatch .pc, .lobby-more .pc {
+  background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12); color: #cfe3d6;
+}
+#screen-club .pc.on, #screen-shop .pc.on, #screen-smatch .pc.on { background: var(--lime); color: #1d3b07; border-color: var(--lime2); }
+#screen-club .ph, #screen-shop .ph, #screen-smatch .ph, .lobby-more .ph {
+  background: rgba(255, 255, 255, .10); border-color: rgba(255, 255, 255, .14);
+}
+#screen-club input, #screen-club textarea, #screen-club .pd-edit input {
+  background: rgba(9, 34, 28, .85); color: #e9f2ed; border: 1px solid rgba(218, 184, 108, .28);
+}
+#screen-club .yth .ov, #screen-club .yth .pot b { color: #eafbd2; }
+#screen-club .yth { background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .10); }
+#screen-club .yth .nm { color: #eaf6dd; }
+#screen-club .yth .mt { color: #9ab8aa; }
+
+/* v94c — 발 칩(왼발·오른발·양발): 밝은 카드 기본값 + 어두운 화면에서는 밝은 틴트 */
+.chip.foot.f-l { background: rgba(47, 111, 191, .14); color: #2f6fbf; }
+.chip.foot.f-r { background: rgba(185, 60, 44, .14); color: #b93c2c; }
+.chip.foot.f-b { background: rgba(77, 122, 42, .16); color: #4d7a2a; }
+#screen-squad .sq-right .chip.foot.f-l, #screen-club .chip.foot.f-l, #screen-shop .chip.foot.f-l,
+#screen-smatch .chip.foot.f-l, .lobby-more .chip.foot.f-l { background: rgba(87, 169, 224, .20); color: #a9d9f7; }
+#screen-squad .sq-right .chip.foot.f-r, #screen-club .chip.foot.f-r, #screen-shop .chip.foot.f-r,
+#screen-smatch .chip.foot.f-r, .lobby-more .chip.foot.f-r { background: rgba(239, 106, 82, .20); color: #ffb3a2; }
+#screen-squad .sq-right .chip.foot.f-b, #screen-club .chip.foot.f-b, #screen-shop .chip.foot.f-b,
+#screen-smatch .chip.foot.f-b, .lobby-more .chip.foot.f-b { background: rgba(166, 216, 76, .18); color: #c8f169; }
+
+/* v94c 보정 ② — 중첩 카드(스카우팅 리포트 등) · 선수단 행 · 인라인 색 칩 */
+/* 카드 선택자를 자손까지 넓힌다(스카우팅 리포트처럼 카드 안에 카드가 있는 경우) */
+#screen-club .card, #screen-shop .card, #screen-smatch .card, .lobby-more .card {
+  background: linear-gradient(160deg, rgba(21, 58, 47, .97), rgba(10, 33, 27, .97));
+  border: 1px solid rgba(218, 184, 108, .18);
+  color: #e9f2ed;
+}
+.lobby-more .scout-card, #screen-club .scout-card, #screen-smatch .scout-card {
+  background: linear-gradient(160deg, rgba(21, 58, 47, .97), rgba(10, 33, 27, .97));
+  border: 1px solid rgba(218, 184, 108, .18);
+}
+.lobby-more .sc-id b, #screen-club .sc-id b { color: #eaf6dd; }
+.lobby-more .sc-id span, #screen-club .sc-id span { color: #93b3a4; }
+.lobby-more .sc-tag b, #screen-club .sc-tag b { color: var(--lime); }
+.lobby-more .sc-tag span, #screen-club .sc-tag span { color: #93b3a4; }
+.lobby-more .sc-tag, #screen-club .sc-tag { border-left-color: rgba(255, 255, 255, .14); }
+.lobby-more .sc-lane b, #screen-club .sc-lane b, .lobby-more .sc-lane span, #screen-club .sc-lane span { color: #cfe3d6; }
+.lobby-more .sc-danger-row, #screen-club .sc-danger-row { color: #f2e7e4; }
+.lobby-more .sc-pos, #screen-club .sc-pos { color: #c3d6ca; }
+.lobby-more .sc-foot, #screen-club .sc-foot { color: #93b3a4; }
+.lobby-more .sc-danger-row em, #screen-club .sc-danger-row em { color: #ff9d88; }
+.lobby-more .sc-tips li, #screen-club .sc-tips li, .lobby-more .sc-note, #screen-club .sc-note { color: #b9d0c2; }
+/* 스카우팅 안 포메이션 상성 블록(밝은 양피지) → 어두운 유리 */
+.lobby-more .mu-block, #screen-club .mu-block, #screen-smatch .mu-block {
+  background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .10); border-left: 3px solid #b9ac86;
+}
+.lobby-more .mu-block.mu-up, #screen-club .mu-block.mu-up { background: rgba(240, 193, 90, .12); border-left-color: #d9a441; }
+.lobby-more .mu-block.mu-up2, #screen-club .mu-block.mu-up2 { background: rgba(166, 216, 76, .12); border-left-color: #8fbf3f; }
+.lobby-more .mu-block.mu-down2, #screen-club .mu-block.mu-down2 { background: rgba(255, 170, 110, .10); border-left-color: #d99a5c; }
+.lobby-more .mu-block.mu-down, #screen-club .mu-block.mu-down { background: rgba(239, 106, 82, .12); border-left-color: #cf6a4e; }
+.lobby-more .mu-line b, #screen-club .mu-line b { color: #eaf6dd; }
+.lobby-more .mu-line span, #screen-club .mu-line span { color: #c3d6ca; }
+.lobby-more .mu-line span i, #screen-club .mu-line span i { color: #93b3a4; }
+.lobby-more .mu-line em, #screen-club .mu-line em { color: var(--lime); }
+.lobby-more .mu-tip1, #screen-club .mu-tip1 { color: #c3d6ca; }
+.lobby-more .mu-tip2, #screen-club .mu-tip2 { color: #ffd98a; }
+
+/* 1군 선수단 · 롤 행 글자 */
+#screen-club .rs-nm { color: #eaf6dd; }
+#screen-club .rs-nm em { color: #93b3a4; }
+#screen-club .rs-ov { color: #eafbd2; }
+#screen-club .rs-pot { color: #b9d0c2; }
+#screen-club .rs-lk { color: #ffd98a; }
+#screen-club .rs-row .tag, #screen-shop .sl-row .tag { color: #d8f7a2; background: rgba(200, 241, 105, .18); }
+/* 이적시장 방출 목록 값 */
+#screen-shop .sl-row .val, #screen-shop .ml-row .val { color: #ffb85c; }
+#screen-shop .sl-row .nm em { color: #93b3a4; }
+#screen-shop .sl-legend .sl-warn { color: #ffd98a; }
+#screen-shop .sl-row .nm, #screen-shop .ml-row .nm { color: #eaf6dd; }
+/* 인라인으로 색을 넣는 작은 칩(나이·기분·전술 태그)은 어두운 화면에서 밝기만 올린다 — 색 구분은 유지 */
+#screen-shop .mkt .chip[style], #screen-club .rs-row .chip[style], #screen-club .md-label[style],
+#screen-squad .sq-right .md-label[style], #screen-club .chip[style] { filter: brightness(1.55) saturate(1.05); }
+#screen-squad .sq-right .deckcard .tg { filter: brightness(1.55); }
+#screen-squad .sq-right .axchip { filter: brightness(1.45); }
+#screen-squad .co-hint .co-x { color: rgba(216, 247, 162, .75); }
+#screen-smatch .mu-wave2 { color: #ff9d88; }
+
+/* v94c 보정 ③ — 이적시장 세부 능력치 · 후원 계약 상태 · 감독 성장 줄 */
+#screen-shop .msub span, #screen-club .msub span, #screen-smatch .msub span { color: #b9d0c2; background: rgba(255, 255, 255, .06); }
+#screen-shop .msub b, #screen-club .msub b, #screen-smatch .msub b { color: #eafbd2; }
+#screen-shop .msub.gk span { background: rgba(240, 193, 90, .16); color: #ffd98a; }
+#screen-shop .msub.gk b { color: #ffe6b0; }
+#screen-club .dc-state { color: var(--lime); }
+#screen-club .dc-ico { filter: brightness(1.3); }
+#screen-club .mgr-grow { color: #c8f169; }
+#screen-club .mtag { filter: brightness(1.4); }
+
+/* v94c 보정 ④ — 라커룸 사기 수치 · 시너지 줄 · 순위표 존 색 · 숙적 인용문 */
+#screen-club .md-score[style], #screen-squad .sq-right .md-score[style],
+#screen-club .md-label[style], #screen-squad .sq-right .md-label[style] { filter: brightness(1.7) saturate(1.05); }
+#screen-club .md-mult b, #screen-squad .sq-right .md-mult b { color: #d8f7a2; }
+#screen-club .md-mult, #screen-squad .sq-right .md-mult, #screen-club .mood em { color: #9ab8aa; }
+.lobby-more .tbl tr.z-ucl td.rk, .lobby-more .tbl tr.z-po td.rk { color: #79b4f2; }
+.lobby-more .tbl tr.z-uel td.rk { color: #6fd4a1; }
+.lobby-more .tbl tr.z-rel td.rk { color: #ff8f7a; }
+.lobby-more .rvl-quote { color: #d9b48a; }
+#screen-club .mday-row { border-top-color: rgba(255, 255, 255, .12); color: #9ab8aa; }
+#screen-club .mday-row b { color: #eafbd2; }
+#screen-club .ret-row b, #screen-club .coach-row b { color: #eaf6dd; }
+#screen-club .ret-row, #screen-club .coach-row { border-top-color: rgba(255, 255, 255, .10); }
+#screen-squad .sq-right .chip[style], #screen-club .rs-lk, #screen-squad .sq-right .rs-lk { filter: brightness(1.45) saturate(1.05); }
+
+/* v94c 보정 ⑤ — 색 버튼은 색을 되돌린다(스코프 규칙이 눌러 버린 .gold/.red/.dark 배경 복원) */
+#screen-club .btn.gold, #screen-shop .btn.gold, #screen-smatch .btn.gold, .lobby-more .btn.gold,
+#screen-squad .sq-right .btn.gold {
+  background: linear-gradient(180deg, #f3cf6a, #d9a92f); border-color: #b98d1f; color: #3a2a05;
+}
+#screen-club .btn.red, #screen-shop .btn.red, #screen-smatch .btn.red, .lobby-more .btn.red,
+#screen-squad .sq-right .btn.red {
+  background: linear-gradient(180deg, #f58270, #dd5744); border-color: #c34b3a; color: #fff6f2;
+}
+#screen-club .btn.dark, #screen-shop .btn.dark, #screen-smatch .btn.dark, .lobby-more .btn.dark,
+#screen-squad .sq-right .btn.dark {
+  background: linear-gradient(180deg, #1d4a3d, #123029); border-color: rgba(200, 241, 105, .25); color: #e6f7d2;
+}
+#screen-shop .mkt.special { border-color: rgba(240, 193, 90, .45); background: rgba(240, 193, 90, .10); }

@@ -1,20 +1,19 @@
-# ⚽ 꼬마일레븐 FC v94b — 테스트 기간 광고 끄기 · 비서 브리핑 하단 버튼 수정 · 로비 겹침 수정 · 컨디션 회복 줄 · 첫 브리핑 8단계 (`?v=94&b=98`)
+# ⚽ 꼬마일레븐 FC v94c — 다크 에메랄드 테마 통일 · 100% 한국어 · 토스트 위치 · 로비 한 장 (`?v=94&b=99`)
 
-**v94b는 호진님이 보내 주신 제보 4건 + 튜토리얼 확장을 한 번에 묶은 패치**입니다(v94 위에 얹음).
+**v94c는 호진님이 플레이 QA로 짚어 주신 4가지를 "전체 진행" 승인으로 한 번에 묶은 패치**입니다(v94b 위에 얹음).
 
 | # | 무엇 | 어디 |
 | --- | --- | --- |
-| **①** | **테스트 기간 일반 유저에게 전면 광고 0** — `js/iap.js` `var AD_ON = false`. 출시 때 이 한 줄만 `true` 로 되돌리면 리그 3경기마다 5초 광고가 다시 돌아옴(광고 화면·카운트·건너뛰기·AndroidAds 브리지 코드는 그대로 보존) | `js/iap.js` |
-| **②** | **비서 브리핑 창(경기 후 보고) 하단 `비서실`·`확인` 버튼이 반쯤 잘리던 문제** — `.sec-panel` 을 `display:flex; flex-direction:column` 으로 바꾸고 머리(제목·점수)·꼬리(버튼)는 `flex: 0 0 auto`, 가운데 목록(`.sc-list`·`.st-rows`·`.st-txt`)만 `flex:1; min-height:0; overflow-y:auto` 로 스크롤. 패널 `max-height` 는 top 오프셋만큼 빼서 아래 10px 여백 유지. 시안 A·B·F 전부 적용 | `css/style.css` |
-| **③** | **`공식전` 로비에서 흰 카드(비서 · 스카우트)가 위쪽 타일(`나의 팀·전술`, `유소년 아카데미`)을 덮던 문제** — 한 열(≤700px)·세로 layout 에서 `.lobby` 가 `height:auto` 인데도 `#screen-home.has-brief .lobby` 의 고정 높이(100dvh−92)가 이겨 타일 칸이 짜부라지며 118px 고정 행이 시트 위로 넘쳤다. 한 열·세로에서는 로비 높이를 내용에 맡기고(auto) 타일 두 줄 `min-height` 를 고정, `.lobby` 에 `overflow:hidden` 안전장치 | `css/style.css` |
-| **④** | **로비 첫 화면에 `💚 컨디션 회복` 줄** — 킥오프 버튼 바로 아래에 현재 컨디션 · 이번 라운드 무료 회복 1/1 · 드링크 값을 한 줄로. 누르면 바로 회복(클럽 > 구단 휴식과 같은 `restTeam()`), 무료를 다 쓰면 드링크 버튼으로 바뀌고, 100 이면 `최상 · 가득 참`. 55 미만 경고색 · 40 미만(킥오프 잠금) 붉은색 | `js/game.js` `condBarHTML()` · `css/style.css` `.lb-cond` |
-| **⑤** | **첫 브리핑 확장 5 → 9단계** — ① 적성·배치 ② 킥오프·배속(×1~×3)·지시 ③ 포메이션 상성(OVR 5 뒤집기) ④ 컨디션·회복 ⑤ 유소년 ⑥ 이적시장·계약 ⑦ S매치·FA컵 ⑧ 첫 경기로. 이미 끝낸 세이브에는 다시 뜨지 않고, 상단 `? 가이드` · 비서실에서 다시 보기 | `js/game.js` `secTutDef()` |
+| **①** | **다크 에메랄드 테마 통일** — 로비·상단바는 어두운데 **마이팀 우측 패널 · 클럽 탭 전체(구단·유소년·유산·기록) · 이적시장 매물 카드 · S매치(통산 전적·베테랑·테마·연습)** 만 흰색/베이지(`#faf7ef`)로 남아 화면이 쪼개져 보이던 것을 로비와 같은 팔레트로 맞췄다. 카드 `rgba(21,58,47,.97)→rgba(10,33,27,.97)` 그라데이션 · 테두리 `rgba(218,184,108,.18)` · 본문 `#e9f2ed` · 보조 `#9ab8aa` · 민트/금색 포인트. 선택/비선택 포메이션 칩·전술 태그·전술 지시 슬라이더·선수단 행·발 칩까지 대비 4.5:1 이상 | `css/style.css` (다크 스코프 블록) |
+| **②** | **경기·로비 영문 잔재 → 100% 한국어** — 화면 중앙 `1ST HALF KICK-OFF` → **전반 킥오프**, `2ND HALF KICK-OFF` → **후반 킥오프**, 우측 `MOMENTUM` → **모멘텀**, `SPECIAL MATCH` → 특별 경기, `TRANSFER` → 이적시장, `REST · CONDITION` → 휴식 · 컨디션, `FORM · 최근 5경기` → 최근 5경기, `THEME CHALLENGE`·`CHALLENGE TOWER`·`ASYNC PVP`·`PRACTICE`·`CLUB CHRONICLE`·`HALL OF FAME`·`REPUTATION · TIER`·`SEASON RACE`·`SCOUTING`·`CONTINENTAL`·`DEAL`·`LAB`·`ACADEMY`·`AUDITION`·`MENTOR`·`PLAYER DETAIL` 도 한국어로. 경기 중 배너(미션·숙적전·선수 교체 아웃/인) · 하프타임 · 일시정지 · 오프사이드 트랩 · 압박 ×2 · 고립 · 터치라인 · 컷인 켬/끔 · 결과서 band(득점·감독·경고·선수 평점·경력·전술 맵·스코어) 까지. 포메이션 약어(`4-2-3-1`)·포지션(`ST/GK/CB`)·`OVR`·`xG`·`PK`·`FA컵`·`GOAL!` 연출은 그대로 | `js/match.js` · `js/game.js` |
+| **③** | **토스트 알림을 상단 중앙으로** — 하단 중앙에서 뜨던 `.toast`/`#toast` 가 튜토리얼 `건너뛰기`·`다음`, 로비 `킥오프`·`컨디션 회복` 버튼을 덮던 문제. **탑바 바로 아래(top 58px)** 로 올리고 `pointer-events:none` 유지, 경기 중에는 46px(점수판 아래) | `css/style.css` |
+| **④** | **로비 하단 중복 동선 정리** — 로비 첫 화면 아래에 길게 붙어 있던 옛 흰색 `.lobby-more` 카드 목록을 **접이식 `구단 정보` 한 줄**로 접었다(기본 접힘 = 첫 화면 한 장, 토글까지 화면 안). 4개 칩(통합 일정·리그 순위표·상대 스카우팅·전술 카드 편성)은 그대로 동작하고, 시트 안 카드로 가는 칩은 **자동으로 시트를 펼쳐** 해당 카드로 이동. 4대 타일·시트 카드 기능 접근 손실 0 | `js/game.js` `renderHome()` · `css/style.css` |
 
-**검증** — `scripts/v94b_check.py ver ad sec lobby cond tut regress ui` **PASS**(844×390 · 740×360 bounding box + 스크린샷 · 640×390 겹침 스캔 56뷰포트 0건) · 캡처 `preview/v94b/`
+**검증** — `scripts/v94c_check.py ver theme korean toast lobby shots` **PASS**(844×390 · 740×360 · 흰 배경 카드 0 · 대비 4.5:1 · 영문 잔재 0 · 토스트가 킥오프/튜토리얼/손패를 가리지 않음 · 4타일·4칩 동작) · 회귀 `scripts/v94b_check.py` **PASS** · `scripts/v94_check.py` **PASS** · 캡처 `preview/v94c/`
 
 ---
 
-# ⚽ 꼬마일레븐 FC v94 — 테스트 기간 관리자 전용 구단 상점 · 인앱결제(IAP) 구조 (`?v=94&b=98`)
+# ⚽ 꼬마일레븐 FC v94 (v94b 위 버전) — 테스트 기간 관리자 전용 구단 상점 · 인앱결제(IAP) 구조
 
 **v94는 "상점은 아직 관리자만" 버전**입니다. 호진님 지시 *"아직은 테스트기간이니 관리자모드로만 상점열리게 세팅"*.
 일반 유저에게는 상점이 **전혀 보이지 않고**, 관리자 모드(구단 로고 5연타 또는 `?admin=1`)에서만 상점 버튼과 모달이 열립니다.
@@ -33,7 +32,7 @@
 | **⑨ 세이브 슬롯** | 1번 = 기존 `dot-soccer-v3-save`(무료) · 2~5번 `dot-soccer-v3-slot-N`. **활성 슬롯 포인터**로 갈아타므로 슬롯끼리 진행이 덮이지 않음. 저장·불러오기·메타(구단·시즌·금화·라운드) 표시 |
 
 **검증** — `scripts/v94_check.py ver gate shop buy slots ad quick regress` **147/147 PASS**(노출 제어 · 상점 3탭 · 테스트 결제/유지/복원 · 슬롯 전환 · 광고 3경기 · 빠른 진행/프리셋 · 90분 완주 · 콘솔/페이지/HTTP 오류 0) · 캡처 `preview/v94/`
-**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=94&b=98` (커밋 `4196b1c` · Pages **built** · **라이브 md5 6/6 일치** · 라이브 실기: 일반 모드 상점 0 / `?admin=1` 상점 10명 → 테스트 결제 → 비서 해금·교체 → 전면 광고 5초 → 오류 0 · `preview/v94/v94-live-normal.png` · `v94-live-shop.png` · `v94-live-purchased.png`)
+**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/` (v94 시점 · 커밋 `4196b1c` · Pages **built** · **라이브 md5 6/6 일치** · 라이브 실기: 일반 모드 상점 0 / `?admin=1` 상점 10명 → 테스트 결제 → 비서 해금·교체 → 전면 광고 5초 → 오류 0 · `preview/v94/v94-live-normal.png` · `v94-live-shop.png` · `v94-live-purchased.png`)
 **한 줄 스위치** — `js/iap.js` 의 `IAP_PUBLIC`(상점 전체 공개) · `IAP_TEST`(테스트 결제) · `AD_ON`(전면 광고 훅). **v94b부터 테스트 기간에는 `AD_ON = false`** — 출시 때 `true` 한 줄이면 다시 켜집니다.
 
 # ⚽ 꼬마일레븐 FC v93 — 페널티킥(PK) 직접 차기 · 승부차기 우리 키커 (`?v=93&b=96`)

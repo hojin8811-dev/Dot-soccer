@@ -3414,7 +3414,7 @@
       mission.doneMin = Math.min(90, Math.floor(simTime / MATCH_SECONDS * 90));
       charge(25);
       say('🎯 미션 달성! ' + mission.label + ' — 모멘텀 +25 · 경기 후 재료 지급', 'tactic');
-      banner('MISSION', '🎯 ' + mission.label + ' 완료 · 모멘텀 +25', 'missionnote');
+      banner('미션', '🎯 ' + mission.label + ' 완료 · 모멘텀 +25', 'missionnote');
       SND.cheer(0.5, 1.2);
     }
     return {
@@ -4115,7 +4115,7 @@
     firstKickSide = Math.random() < 0.5 ? 'home' : 'away';
     halfNo = 1;
     resetKickoff(firstKickSide, {
-      label: '1ST HALF KICK-OFF',
+      label: '전반 킥오프',
       sub: cfg.homeShort + ' vs ' + cfg.awayShort + ' · ' + (firstKickSide === 'home' ? cfg.homeShort : cfg.awayShort) + ' 킥오프',
       dur: 1.1
     });
@@ -4131,7 +4131,7 @@
     if (v44cfg.rival) {
       momentum = clamp(momentum + 10, 0, 100);
       say('🔥 숙적전 — ' + (v44cfg.rivalName || cfg.awayName) + ' 과의 자존심 대결입니다. 선수들이 달아오릅니다 (모멘텀 +10).', 'tactic');
-      banner('RIVAL', '🔥 숙적전 · ' + (v44cfg.rivalName || cfg.awayName) + ' · 설전 승리 모멘텀 +10', 'rivalnote');
+      banner('숙적전', '🔥 숙적전 · ' + (v44cfg.rivalName || cfg.awayName) + ' · 설전 승리 모멘텀 +10', 'rivalnote');
     }
     if (mission) { say('🎯 경기 미션 — ' + mission.label + ' · ' + mission.hint + ' (달성 시 모멘텀 +25)', 'tactic'); }
     say('피치 위 상황 배너를 보고 전술 카드를 타이밍에 맞춰 쓰세요.', 'normal');
@@ -4272,14 +4272,14 @@
       try { if (DS.Bgm) { DS.Bgm.setHalf(false); } } catch (e) { /* 무시 */ }
       var s2 = firstKickSide === 'home' ? 'away' : 'home';
       resetKickoff(s2, {
-        label: '2ND HALF KICK-OFF',
+        label: '후반 킥오프',
         sub: '후반 시작 · ' + teamShort(s2) + ' 킥오프',
         dur: 1.1
       });
       /* v39 — 하프타임에 바꾼 선수를 후반 시작과 함께 다시 알린다 (패널에 가려 보지 못했을 수 있다) */
       if (subLog.length) {
         var lastSub = subLog[subLog.length - 1];
-        banner('🔄 SUBSTITUTION', 'OUT ' + lastSub.out + ' ↔ IN ' + lastSub.inn + (lastSub.pos ? ' · ' + lastSub.pos : ''), 'sub');
+        banner('🔄 선수 교체', lastSub.out + ' 아웃 ↔ ' + lastSub.inn + ' 인' + (lastSub.pos ? ' · ' + lastSub.pos : ''), 'sub');
         subFx(lastSub, lastSub.p);
       }
       /* v40 — 하프타임 팀 토크: 고른 한마디를 후반 시작 배너·중계로 다시 알리고 효과를 건다 */
@@ -4630,7 +4630,7 @@
     bubbleUnique(newP, '🔄 IN!', '#9fe8ff', 1.8);
   }
   function subAnnounce(info, newP) {
-    banner('🔄 SUBSTITUTION', 'OUT ' + info.out + ' ↔ IN ' + info.inn + (info.pos ? ' · ' + info.pos : ''), 'sub');
+    banner('🔄 선수 교체', info.out + ' 아웃 ↔ ' + info.inn + ' 인' + (info.pos ? ' · ' + info.pos : ''), 'sub');
     subFx(info, newP);
     say(U.josa(info.out, '이/가') + ' 나가고 ' + U.josa(info.inn, '이/가') + ' 들어옵니다. (' + info.min + "' 교체)", 'tactic');
   }
@@ -12065,7 +12065,7 @@
     play.atkSide = kickSide;
     play.counterT = 0; play.recoverT = 0; play.passLine = null; play.setpiece = null;
     kick = {
-      side: kickSide, t: 0, t0: dur || 1.0, label: label || 'KICK OFF', sub: sub || '',
+      side: kickSide, t: 0, t0: dur || 1.0, label: label || '킥오프', sub: sub || '',
       k1: pair.k1, k2: pair.k2, acc: 0, rings: 0
     };
     v25t.kickoff++;
@@ -12130,7 +12130,7 @@
 
   function resetKickoff(side, opts) {
     opts = opts || {};
-    kickoffSetup(side, opts.label || 'KICK OFF', opts.sub || '', opts.dur || 1.0);
+    kickoffSetup(side, opts.label || '킥오프', opts.sub || '', opts.dur || 1.0);
     M.phase = 'play';
     goalStage = null;
     cel = null;
@@ -13892,7 +13892,7 @@
       ctx.fillStyle = hexA(col, 0.95);
       ctx.font = '900 ' + (7 * uiK()).toFixed(1) + 'px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('PRESS ×2', g.x, g.y - s.y * 9.5);
+      ctx.fillText('압박 ×2', g.x, g.y - s.y * 9.5);
       ctx.textAlign = 'left';
       ctx.restore();
     }
@@ -14109,7 +14109,7 @@
     ctx.fillStyle = hexA(col, 0.9);
     ctx.font = '900 ' + (7 * uiK()).toFixed(1) + 'px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('ISOLATED', g.x, g.y - s.y * 10.5);
+    ctx.fillText('고립', g.x, g.y - s.y * 10.5);
     ctx.textAlign = 'left';
     ctx.restore();
   }
@@ -14381,7 +14381,7 @@
     ctx.fillStyle = '#9fd8ff';
     ctx.font = '900 ' + (8 * uiK()).toFixed(1) + 'px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('🚩 OFFSIDE TRAP · 일자 하이 라인', l.x + (r.x - l.x) * 0.5, l.y - 5 * uiK());
+    ctx.fillText('🚩 오프사이드 트랩 · 일자 하이 라인', l.x + (r.x - l.x) * 0.5, l.y - 5 * uiK());
     ctx.textAlign = 'left';
     ctx.restore();
   }
@@ -15177,7 +15177,7 @@
     ctx.textBaseline = 'middle';
     ctx.fillStyle = 'rgba(200,241,105,0.85)';
     ctx.font = '900 7.5px system-ui, sans-serif';
-    ctx.fillText('TOUCHLINE', x + 15, y + 9);
+    ctx.fillText('터치라인', x + 15, y + 9);
     ctx.fillStyle = '#ffffff';
     ctx.font = '900 12.5px system-ui, sans-serif';
     ctx.fillText(touchFx.label, x + 15, y + 20.5);
@@ -15490,7 +15490,7 @@
       ctx.fillStyle = '#d6ff8a';
       ctx.font = '800 16px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('HALF TIME', W / 2, H / 2 + 6);
+      ctx.fillText('하프타임', W / 2, H / 2 + 6);
       ctx.textAlign = 'left';
     }
     if (M.paused && M.running && !M.halftime && !artGateOn && !qaPauseHide) {
@@ -15499,7 +15499,7 @@
       ctx.fillStyle = '#eaffd0';
       ctx.font = '800 15px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('PAUSE', W / 2, H / 2 + 5);
+      ctx.fillText('일시정지', W / 2, H / 2 + 5);
       ctx.textAlign = 'left';
     }
     if (swap) {

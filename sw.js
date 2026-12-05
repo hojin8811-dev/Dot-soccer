@@ -1,15 +1,15 @@
 /*! 꼬마일레븐 FC v94 — 관리자 전용 테스트 상점(IAP 브리지 · 스페셜 비서 단품 · 세이브 슬롯 · 편의/광고제거 패스 · 구단주 팩) · PK 직접 차기 · 오프닝 4컷 · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v94-20261205b';
+var CACHE = 'dot-soccer-v94-20261205c';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=94&b=98', './js/data.js?v=94&b=98', './js/pvp.js?v=94&b=98', './js/match.js?v=94&b=98', './js/bgm.js?v=94&b=98', './js/game.js?v=94&b=98', './js/iap.js?v=94&b=98',
+        './css/style.css?v=94&b=99', './js/data.js?v=94&b=99', './js/pvp.js?v=94&b=99', './js/match.js?v=94&b=99', './js/bgm.js?v=94&b=99', './js/game.js?v=94&b=99', './js/iap.js?v=94&b=99',
         './assets/hero-banner.jpg', './assets/secretaries/sec_haneul.webp', './assets/secretaries/sec_haneul_full.webp',
-        './assets/lobby/title-splash.webp?v=94&b=98',
-        './assets/opening/op-1.webp?v=94&b=98', './assets/opening/op-2.webp?v=94&b=98',
-        './assets/opening/op-3.webp?v=94&b=98', './assets/opening/op-4.webp?v=94&b=98',
+        './assets/lobby/title-splash.webp?v=94&b=99',
+        './assets/opening/op-1.webp?v=94&b=99', './assets/opening/op-2.webp?v=94&b=99',
+        './assets/opening/op-3.webp?v=94&b=99', './assets/opening/op-4.webp?v=94&b=99',
         './assets/lobby/stadium-night.webp', './assets/lobby/locker-tactics.webp',
         './assets/lobby/youth-night.webp', './assets/lobby/trophy-room.webp',
         './assets/lobby/transfer-stage.webp',
