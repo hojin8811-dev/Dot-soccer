@@ -5774,3 +5774,4 @@ body.in-match #toast { top: 46px; bottom: auto; }
   background: linear-gradient(180deg, #1d4a3d, #123029); border-color: rgba(200, 241, 105, .25); color: #e6f7d2;
 }
 #screen-shop .mkt.special { border-color: rgba(240, 193, 90, .45); background: rgba(240, 193, 90, .10); }
+#screen-club .pot-tag { filter: brightness(1.6); }
