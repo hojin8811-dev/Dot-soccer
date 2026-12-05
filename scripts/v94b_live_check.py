@@ -23,6 +23,9 @@ for (w, h) in [(844, 390), (740, 360)]:
             S.guide = { done: {}, open: false, hidden: true }; S.condition = 58; S.restRound = -1; DS.game.save();
             DS.game.setTab('home'); }""")
         pg.wait_for_timeout(900)
+        pg.evaluate("() => { try { if (DS.game.secretary.found.need()) { DS.game.secretary.found.skip(); } } catch (e) {} }")
+        pg.evaluate("() => { const m = document.getElementById('m-sec'); if (m) { m.classList.remove('on'); m.innerHTML = ''; } document.body.classList.remove('sec-open'); const md = document.getElementById('modal'); if (md) { md.classList.remove('on'); md.innerHTML = ''; } }")
+        pg.wait_for_timeout(500)
         m = pg.evaluate("""() => { const g = s => { const e = document.querySelector(s); if (!e) return null;
             const b = e.getBoundingClientRect(); return { y: Math.round(b.top), bottom: Math.round(b.bottom), h: Math.round(b.height) }; };
             const t = g('.lb-tiles'), mo = g('.lobby-more'), bar = g('.lb-cond');
