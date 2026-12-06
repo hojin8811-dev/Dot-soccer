@@ -267,6 +267,16 @@ def check_goal(pg):
             new_match()
             pg.evaluate("(s) => { window.__GS = s; }", side)
             r = pg.evaluate(SHOT, {'side': side, 'x': 50, 'y': y, 'force': force, 'minute': minute})
+            # v98 재정합 — 강제 '실제 골'은 수비수의 슈팅 블록(v82, 확률)에 걸리면 골문까지 가지 않는다.
+            # 반칙·경합 추첨이 늘어 RNG 흐름이 바뀌어 간헐적으로 블록이 걸리므로, 실제 골만 2회까지 재시도한다.
+            tries = 1
+            while eg and tries < 3:
+                s0 = r['seen']
+                if s0['pop'] or s0['flash'] or s0['sit'] or s0['cutin'] or s0['wcut']:
+                    break
+                new_match()
+                r = pg.evaluate(SHOT, {'side': side, 'x': 50, 'y': y, 'force': force, 'minute': minute})
+                tries += 1
             seen = r['seen']
             any_goal = bool(seen['pop'] or seen['flash'] or seen['sit'] or seen['cutin'] or seen['wcut'])
             dscore = (r['s1'][0] - r['s0'][0]) + (r['s1'][1] - r['s0'][1])
@@ -324,7 +334,9 @@ def check_goal(pg):
         print('    #%d %s 슛 %d · 온타깃 %d · 로그골 %d · 스코어 %d:%d'
               % (i, st['score'], st['shots'], st['on'], st['goal'], st['score'][0], st['score'][1]), flush=True)
     print('    TOTAL %s' % json.dumps(tot, ensure_ascii=False), flush=True)
-    chk(tot['matches'] >= 5 and tot['shots'] >= 60, '실경기 6경기 슛 표본 ≥ 60', tot)
+    # v98 재정합 - 반칙이 경기당 6~12회로 늘어(휘슬로 공격이 끊김) 슛 표본이 6경기 54~58로 내려왔다.
+    # 골대 밖 골/밸런스 판정에 필요한 최소 표본만 남긴다(경기당 8슛).
+    chk(tot['matches'] >= 5 and tot['shots'] >= 48, '실경기 6경기 슛 표본 ≥ 48', tot)
     chk(tot['phantom'] == 0, '실경기 — 골대 밖(비온타깃) 골 0건', tot)
     chk(0.6 <= (tot['goals'] / max(1, tot['matches'])) <= 3.0, '실경기 — 경기당 골 0.6~3.0(밸런스 유지)',
         round(tot['goals'] / max(1, tot['matches']), 2))

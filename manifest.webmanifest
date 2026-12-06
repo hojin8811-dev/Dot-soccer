@@ -4,7 +4,7 @@
   "description": "꼬마일레븐 FC v96d — 오픈·단독 찬스에서는 뒤·옆 패스 없이 슛과 골문 돌파, 공격하다 자기 진영으로 되돌리는 백패스 금지, 추가시간 극장골은 합산 뒤 종료. 원형 선수 토큰·방향 마커·패스 궤적·넓은 중계 카메라 그대로. 모든 모달은 본체와 같은 다크 에메랄드. 100% 한국어, 844×390 한 화면.",
   "lang": "ko",
   "dir": "ltr",
-  "start_url": "./index.html?v=97&b=108",
+  "start_url": "./index.html?v=98&b=109",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
@@ -16,19 +16,19 @@
   ],
   "icons": [
     {
-      "src": "icons/icon-192.png?v=97&b=108",
+      "src": "icons/icon-192.png?v=98&b=109",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png?v=97&b=108",
+      "src": "icons/icon-512.png?v=98&b=109",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-maskable-512.png?v=97&b=108",
+      "src": "icons/icon-maskable-512.png?v=98&b=109",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

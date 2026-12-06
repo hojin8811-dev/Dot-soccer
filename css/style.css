@@ -3646,8 +3646,12 @@ body.rot { overflow: hidden; }
   color: #eef4e2; font-size: 11px; font-weight: 800;
 }
 .tb-chip svg { stroke: #cfe3b4; }
-.tb-chip.gold { border-color: rgba(242,201,106,.38); background: rgba(242,201,106,.09); color: #ffe9b4; }
+.tb-chip.gold { border-color: rgba(242,201,106,.38); background: rgba(242,201,106,.09); color: #ffe9b4; position: relative; }
 .tb-chip.gold svg { stroke: var(--gd); }
+/* v98 ⑩ — 금화 칩의 '광고 지원금 남음' 표식 */
+.tb-chip.gold .tb-ad { position: absolute; right: -1px; top: -5px; font-size: 8px; font-style: normal; line-height: 1; }
+.tb-chip.gold .tb-ad.hide { display: none; }
+.lb-mini button.ev.ad { border-color: rgba(200,241,105,.55); color: #e4ffb8; }
 .tb-chip.tb-guide { position: relative; padding-right: 8px; border-color: rgba(242,201,106,.42); }
 .tb-chip.tb-guide b { color: var(--gd); font-size: 12px; font-weight: 900; }
 .tb-guide .tb-gb {
@@ -5064,6 +5068,14 @@ body.sec-open .sec-banner { visibility: hidden; }
 }
 .iap.on, .iap-ad.on { display: flex; }
 .iap-ad { z-index: 245; }
+/* v98 — 보상형 광고 카드: 다크 에메랄드 톤 · 본문 대비 4.5:1 이상 */
+.rw-ad { z-index: 246; }
+.rw-card { background: linear-gradient(180deg, #113a30 0%, #0b2a24 60%, #08211c 100%) !important;
+  border-color: rgba(200, 241, 105, .28) !important; color: #eaf6ee; }
+.rw-art { background: linear-gradient(140deg, #1d4a3d, #0d2a23) !important; }
+.rw-claim { border-color: rgba(200,241,105,.62) !important; background: rgba(200,241,105,.18) !important; color: #e4ffb8 !important; }
+.rw-claim[disabled] { opacity: .5; }
+.rw-close { color: #eaf6ee; }
 
 /* ── 상점 패널 ── */
 .iap-panel {

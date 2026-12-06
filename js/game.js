@@ -19,6 +19,16 @@
   var BENCH_SIZE = 7;
   var DIV_SIZE = 20;              /* 1부 · 2부 각 20팀 */
   var DIV_TV = { 1: 260, 2: 120 }; /* 리그별 경기당 중계권 수입 (v27 — 2부 90→120: 38라운드 누적 +1,140) */
+  /* ═════════ v98 ⑨ — 경제 긴축 ═════════
+     호진님: "돈 버는건 좀더 쪼였으면해 너무 잘벌려" (시즌 2 시작에 5만+)
+     경기 수입·시즌/컵 상금 등 주요 현금 유입을 35% 줄인다(×0.65). 주급·컨디션 회복·영입
+     비용은 그대로 두어, 38라운드를 치르면 흑자는 나지만 폭이 절반 가까이 줄어 경영을 고민하게 된다.
+     （1시즌 38R 시뮬에서 파산 0·과도한 적자 0 을 v98_check.py 로 검증） */
+  var INCOME_K = 0.65;
+  function cash(v) {
+    var x = (typeof v === 'number' && isFinite(v)) ? v : 0;
+    return Math.max(0, Math.round(x * INCOME_K));
+  }
   var DIV_SPONSOR = { 1: 1.6, 2: 1 };
   var CAND_COST = 2200;
   var REROLL_COST = 300;
@@ -316,8 +326,71 @@
     return lineup;
   }
 
-  function autoBench(squad, lineup) {
-    var inLine = {}, i;
+  /* ═════════ v98 ⑤ — 짜 둔 선발 라인업 보존 ═════════
+     호진님: 사용자가 직접 짠 선발(S.lineup)이 은퇴·방출이나 포메이션 변경에서 통째로
+     autoLineup 으로 갈아엎이면 자리가 다 뒤바뀐다. 이제는
+       · 방출·은퇴: 빈 슬롯 한 자리만 가장 맞는 벤치/미출전 선수로 채우고 나머지는 그대로,
+       · 포메이션 변경: 지금 선발 11명을 그대로 두고 새 포메이션 슬롯에 적성 기준으로만 앉힌다.
+     [자동 배치] 버튼(act=autolineup)은 종전처럼 autoLineup 으로 전체를 새로 짠다. */
+  function slotFitScore(p, slot) {
+    var sc = DS.ratingOf(p);
+    if (p.pos === slot.pos) { sc += 30; }
+    else if (DS.posGroup(p.pos) === DS.posGroup(slot.pos)) { sc += 4; }
+    else { sc -= 12; }
+    sc += ((p.apt && p.apt[slot.pos]) || 1) * 2.2;
+    return sc;
+  }
+  /* 빈 슬롯만 채운다 — 이미 서 있는 선발은 건드리지 않는다 */
+  function fillHoleLineup(lineup, squad, formation) {
+    var slots = (DS.FORMATIONS[formation] || DS.FORMATIONS['4-4-2']).slots;
+    var out = lineup.slice(), used = {}, i, k, p, best, bs;
+    for (i = 0; i < out.length; i++) { if (out[i]) { used[out[i]] = 1; } }
+    for (i = 0; i < out.length && i < slots.length; i++) {
+      if (out[i]) { continue; }
+      best = null; bs = -1e9;
+      for (k = 0; k < squad.length; k++) {
+        p = squad[k];
+        if (used[p.id]) { continue; }
+        var sc = slotFitScore(p, slots[i]);
+        if (sc > bs) { bs = sc; best = p; }
+      }
+      if (best) { out[i] = best.id; used[best.id] = 1; }
+    }
+    return out;
+  }
+  /* 포메이션 변경 — 지금 선발 11명을 유지한 채 새 슬롯에 적성 순서로 배치 */
+  function reflowLineup(lineup, squad, formation) {
+    var slots = (DS.FORMATIONS[formation] || DS.FORMATIONS['4-4-2']).slots;
+    var byId = {}, ids = [], placed = {}, out = [], i, k, p, bestI, bs, pass;
+    for (i = 0; i < squad.length; i++) { byId[squad[i].id] = squad[i]; }
+    for (i = 0; i < lineup.length; i++) {
+      if (lineup[i] && byId[lineup[i]] && !placed[lineup[i]]) { ids.push(lineup[i]); placed[lineup[i]] = 1; }
+    }
+    placed = {};
+    for (i = 0; i < slots.length; i++) { out.push(null); }
+    /* 1) 주 포지션 일치 → 2) 같은 포지션군 → 3) 남은 자리 */
+    for (pass = 0; pass < 3; pass++) {
+      for (i = 0; i < slots.length; i++) {
+        if (out[i]) { continue; }
+        bestI = null; bs = -1e9;
+        for (k = 0; k < ids.length; k++) {
+          if (placed[ids[k]]) { continue; }
+          p = byId[ids[k]];
+          var same = (p.pos === slots[i].pos);
+          var grp = (DS.posGroup(p.pos) === DS.posGroup(slots[i].pos));
+          if (pass === 0 && !same) { continue; }
+          if (pass === 1 && !grp) { continue; }
+          var sc = slotFitScore(p, slots[i]);
+          if (sc > bs) { bs = sc; bestI = ids[k]; }
+        }
+        if (bestI) { out[i] = bestI; placed[bestI] = 1; }
+      }
+    }
+    /* 선발이 11명보다 적었으면 남은 자리를 벤치/미출전 선수로 채운다 */
+    return fillHoleLineup(out, squad, formation);
+  }
+
+  function autoBench(squad, lineup) {    var inLine = {}, i;
     for (i = 0; i < lineup.length; i++) { if (lineup[i]) { inLine[lineup[i]] = true; } }
     var rest = squad.filter(function (p) { return !inLine[p.id]; });
     rest.sort(function (a, b) { return DS.ratingOf(b) - DS.ratingOf(a); });
@@ -1390,7 +1463,8 @@
       /* v94 — 구단주 응원 팩(1회) 보유 뱃지 · 관리자 모드에서만 보이는 테스트 상점 진입 */
       (iapOwns('owner_pack') ? '<span class="tb-chip owner" title="구단주 응원 팩 보유 — 전용 엠블럼·유니폼 색 사용 가능">👑<em>구단주</em></span>' : '') +
       (iapShopOn() ? '<button class="tb-chip tb-shop" data-act="iap" data-tab="sec" aria-label="구단 상점 열기" title="구단 상점 (테스트 기간 · 관리자 전용)">🛒<em>상점</em></button>' : '') +
-      '<span class="tb-chip gold" title="보유 금화"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10h5M9.5 14h5"/></svg><em>금화</em>' + fmt(S.money) + '</span>' +
+      '<button class="tb-chip gold" data-act="adsheet" title="보유 금화 · 광고 보고 지원금 (하루 3회)" aria-label="금화 — 광고 보고 지원금"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10h5M9.5 14h5"/></svg><em>금화</em>' + fmt(S.money) +
+      '<i class="tb-ad' + (adRewardLeft('gold') > 0 ? '' : ' hide') + '">📺</i></button>' +
       '<span class="tb-chip" title="팬 수"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 7a3 3 0 0 1 0 6M18 20c0-2.4-1-4.5-2.6-5.6"/></svg><em>팬</em>' + fmt(S.fans) + '</span>' +
       /* v47 — 어느 탭에서든 한 번에 여는 초보 감독 도감 */
       /* v68 — 4단계 진행 배지(n/4)를 버튼 안에 접어 두고, 누르면 4단계 가이드 모달이 열린다 */
@@ -1613,7 +1687,7 @@
       say: '감독님, 컨디션이 ' + COND_GATE + ' 아래면 킥오프가 막힙니다.',
       /* 수치(REST_GAIN · DRINK_PRICE)는 아래쪽에서 정의되므로 카드를 그릴 때 읽는다 */
       b: function () {
-        return '경기마다 컨디션이 <b>-12~16</b> 빠집니다. <b>공식전 첫 화면의 💚 컨디션 회복</b>을 누르면 이번 라운드 무료 회복(+' + restGainNow() +
+        return '경기마다 컨디션이 빠집니다(승리 -5~8 · 무승부 -9~12 · 패배 -13~16). <b>공식전 첫 화면의 💚 컨디션 회복</b>을 누르면 이번 라운드 무료 회복(+' + restGainNow() +
           ')이 되고, 이미 썼다면 <b>드링크 ' + fmt(DRINK_PRICE) + '</b>(+20)이 열립니다. <b>' + COND_WARN + ' 아래는 경고, ' + COND_GATE +
           ' 아래는 킥오프 잠금</b>이니 라운드마다 한 번씩 챙기십시오.';
       } },
@@ -2028,7 +2102,7 @@
       var names = [];
       for (i = 0; i < rc.length && i < 3; i++) { names.push(rc[i].name + '(' + (rc[i].age || 0) + '세)'); }
       out.push({ k: 'retire', ic: '🎖', t: '은퇴 제안 대상 ' + rc.length + '명',
-        d: names.join(', ') + (rc.length > 3 ? ' 외' : ''), act: 'lobbygo', tab: 'club', sub: 'team' });
+        d: names.join(', ') + (rc.length > 3 ? ' 외' : ''), act: 'retirelist' });
     }
     ga = (S.youth && S.youth.gradAsk) ? S.youth.gradAsk.length : 0;
     if (ga) {
@@ -2626,7 +2700,7 @@
     };
     if (won) {
       c.best = Math.max(c.best || 0, idx + 1);
-      out.prize = CUP_PRIZE[idx];
+      out.prize = cash(CUP_PRIZE[idx]);
       out.fans = CUP_FANS[idx];
       S.money += out.prize;
       S.fans += out.fans;
@@ -2639,7 +2713,7 @@
     c.r = idx + 1;
     if (idx === CUP_ROUNDS.length - 1 && won) {
       out.champion = true;
-      out.prize += CUP_CHAMP;
+      out.prize += cash(CUP_CHAMP);
       out.fans += 300;
       S.money += CUP_CHAMP;
       S.fans += 300;
@@ -4238,6 +4312,51 @@
      호진님: "컨디션 회복 메인에 띄어 달라했는데" — v96c부터 킥오프 버튼 **옆 반**에서
      현재 컨디션 · 무료 회복 횟수 · 드링크 값을 한눈에 보여 주고, 누르면 바로 회복한다.
      동작은 클럽 > 구단의 [팀 휴식]·[컨디션 드링크]와 같은 restTeam()/conddrink 를 쓴다. */
+  /* ═════════ v98 ⑩ · ⑪ — 보상형 광고(하루 3회) ═════════
+     호진님: "하루３번 광고보고 돈 수급하게" · "컨디션도 보상형 광고"
+     · 금화 지원금 1,500 · 팀 컨디션 +20, 각각 하루 3회(iap.js 가 로컬 날짜로 센다).
+     · 유저가 직접 누를 때만 열린다 — 자동 전면 광고(AD_ON)와는 별개다. */
+  function adRewardLeft(kind) {
+    try { return (DS.IAP && DS.IAP.rewardLeft) ? DS.IAP.rewardLeft(kind) : 0; } catch (e) { return 0; }
+  }
+  function adRewardMax(kind) {
+    try { return (DS.IAP && DS.IAP.rewardDefs) ? DS.IAP.rewardDefs()[kind].perDay : 3; } catch (e) { return 3; }
+  }
+  function applyAdReward(kind, amount) {
+    var out = { ok: true, kind: kind };
+    if (kind === 'gold') {
+      S.money = moneyAdd(amount);
+      out.money = S.money;
+    } else if (kind === 'cond') {
+      var before = S.condition;
+      S.condition = clamp(S.condition + amount, 0, 100);
+      out.condition = S.condition; out.gain = S.condition - before;
+    }
+    save();
+    try { renderAll(); } catch (e2) { /* 경기 중이면 화면이 없다 */ }
+    return out;
+  }
+  function startAdReward(kind) {
+    if (!DS.IAP || !DS.IAP.rewardShow) { toast('광고를 불러올 수 없습니다.'); return false; }
+    var r = DS.IAP.rewardShow(kind, function (res) {
+      if (res && res.ok) { renderAll(); }
+    });
+    if (r && r.error === 'limit') { return false; }
+    return true;
+  }
+  function adSheet() {
+    var g = adRewardLeft('gold'), c = adRewardLeft('cond');
+    setSheet('광고 보고 지원금 · 하루 3회',
+      '<div class="tiny muted" style="margin-bottom:8px">원할 때 직접 누르는 보상형 광고입니다. 하루 3회까지, 자정(0시)에 다시 충전됩니다. 테스트 기간에는 5초 테스트 광고가 뜨고, 5초를 다 보면 보상이 들어옵니다.</div>' +
+      '<div class="card tight" style="margin:0 0 8px">' +
+      '<div class="rline"><span>💰 금화 지원금</span><b style="margin-left:auto">1,500</b><em class="tiny muted" style="margin-left:6px">오늘 ' + (3 - g) + '/3 사용</em></div>' +
+      '<div class="rline"><span>💚 팀 컨디션 회복</span><b style="margin-left:auto">+20</b><em class="tiny muted" style="margin-left:6px">오늘 ' + (3 - c) + '/3 사용</em></div></div>' +
+      '<button class="btn primary wide" data-act="adgold"' + (g > 0 ? '' : ' disabled') + '>📺 광고 보고 지원금 · 1,500 (' + g + '/3)</button>' +
+      '<button class="btn dark wide" style="margin-top:5px" data-act="adcond"' + (c > 0 ? '' : ' disabled') + '>📺 광고 보고 컨디션 +20 (' + c + '/3)</button>' + +
+      (g > 0 || c > 0 ? '' : '<div class="tiny muted" style="margin-top:6px">오늘 보상은 모두 받았습니다 — 내일 0시에 다시 3/3 으로 찼니다.</div>') +
+      '<button class="btn ghost wide" style="margin-top:6px" data-act="closemodal">닫기</button>');
+  }
+
   function condBarHTML() {
     var avail = restAvailable(), full = S.condition >= 100, low = S.condition < COND_WARN, gate = S.condition < COND_GATE;
     var poor = S.money < DRINK_PRICE;
@@ -4259,7 +4378,7 @@
       if (poor) { cls += ' off'; }
     }
     return '<button class="' + cls + '"' + attrs +
-      ' title="경기마다 컨디션 -12~16 · ' + COND_GATE + ' 아래면 킥오프가 잠깁니다">' +
+      ' title="경기 후 컨디션 — 승리 -5~8 · 무 -9~12 · 패 -13~16 · ' + COND_GATE + ' 아래면 킥오프가 잠깁니다">' +
       '<span class="lc-main">💚 ' + main + '</span>' +
       '<span class="lc-sub">' + sub + '</span></button>';
   }
@@ -4370,6 +4489,7 @@
         (S.events && S.events.pending ? '<button class="ev" data-act="eventopen">🎉 라커룸 이벤트</button>' : '') +
         (ensureV78().story.pending ? '<button class="ev story" data-act="storyopen">📨 편지 도착</button>' : '') +
         (S.condition < COND_WARN && restAvailable() ? '<button class="ev" data-act="rest">무료 휴식 +' + restGainNow() + '</button>' : '') +
+        (adRewardLeft('cond') > 0 ? '<button class="ev ad" data-act="adcond">📺 광고 회복 +20 (' + adRewardLeft('cond') + '/3)</button>' : '') +
         '</div></div></div></div>';
     } else {
       heroHTML = '<div class="lb-hero"><div class="lb-hero-art"></div><div class="lb-hero-in">' +
@@ -4845,7 +4965,7 @@
   }
 
   /* ═════════════════  v25 — 팀 컨디션 · 무료 휴식  ═════════════════
-     경기마다 컨디션이 12~16씩 빠지고, 회복은 라운드당 1회 무료 휴식과 유료 드링크뿐이다.
+     경기마다 컨디션이 빠지고(v98 — 승 -5~8 · 무 -9~12 · 패 -13~16), 회복은 라운드당 1회 무료 휴식과 유료 드링크뿐이다.
      컨디션이 게이트 미만이면 킥오프가 막히고, 그때는 조용한 토스트 대신 회복 선택 모달을 연다.
 
      v88 — 컨디션이 실제 '관리'가 되게 조정(호진님 승인 · 진단 보고서 P1):
@@ -4891,10 +5011,11 @@
     return '<div class="condbox">' +
       '<div class="cond-row"><span>현재 컨디션</span><b class="' + (S.condition < COND_WARN ? 'coral' : 'lime') + '">' + S.condition + '</b></div>' +
       '<div class="cond-bar"><i class="' + (S.condition < COND_WARN ? 'low' : '') + '" style="width:' + clamp(S.condition, 0, 100) + '%"></i></div>' +
-      '<div class="tiny muted" style="margin:6px 0 8px">경기 1회당 -12~16 · 메디컬룸 회복 +' + facValue('medical') + ' (경기당 순 -8~-12)' +
+      '<div class="tiny muted" style="margin:6px 0 8px">경기 후 승 -5~8 · 무 -9~12 · 패 -13~16 · 메디컬룸 회복 +' + facValue('medical') +
       ' · 이번 라운드 무료 휴식 ' + (restAvailable() ? '가능' : '사용함') + ' · 킥오프 게이트 ' + COND_GATE + '</div>' +
       '<button class="btn primary wide" data-act="condrest" ' + (restAvailable() ? '' : 'disabled') + '>팀 휴식 · 무료 (컨디션 +' + restGainNow() + ')</button>' +
       '<button class="btn dark wide" style="margin-top:5px" data-act="conddrink" ' + (S.money < DRINK_PRICE ? 'disabled' : '') + '>컨디션 드링크 · ' + fmt(DRINK_PRICE) + ' (+20)</button>' +
+      (adRewardLeft('cond') > 0 ? '<button class="btn dark wide" style="margin-top:5px" data-act="adcond">📺 광고 보고 회복 +20 (' + adRewardLeft('cond') + '/3)</button>' : '') +
       (pendingStart ? '<button class="btn ' + (canStart ? 'primary' : 'ghost') + ' wide" style="margin-top:5px" data-act="condgo" ' + (canStart ? '' : 'disabled') + '>' +
         (canStart ? '이 컨디션으로 킥오프' : '컨디션 ' + COND_GATE + ' 이상이어야 킥오프할 수 있습니다') + '</button>' : '') +
       '</div>';
@@ -5683,10 +5804,10 @@
     if (S.transfer) {
       S.transfer.myListings = (S.transfer.myListings || []).filter(function (x) { return x.id !== p.id; });
     }
-    /* 선발에 구멍이 생겼으면 자동으로 메운다 (빈 자리로 경기를 시작하지 않게) */
+    /* 선발에 구멍이 생겼으면 **그 자리만** 메운다 (v98 ⑤ — 짜 둔 라인업 보존) */
     var hole = false, hi2;
     for (hi2 = 0; hi2 < S.lineup.length; hi2++) { if (!S.lineup[hi2]) { hole = true; } }
-    if (hole) { S.lineup = autoLineup(S.squad, S.formation); }
+    if (hole) { S.lineup = fillHoleLineup(S.lineup, S.squad, S.formation); }
     S.bench = autoBench(S.squad, S.lineup);
   }
 
@@ -7352,7 +7473,8 @@
     for (i = 0; i < r.cautions.length; i++) {
       var c = r.cautions[i];
       caut += '<div class="rline ' + (c.side === 'away' ? 'away' : '') + '"><b>' + esc(c.name) + '</b>' +
-        '<span class="min">' + (c.half === 1 ? '후' : '전') + '반 ' + c.min + '분 · ' + (c.type === 'red' ? '퇴장' : '경고') + '</span></div>';
+        '<span class="min">' + (c.half === 1 ? '후' : '전') + '반 ' + c.min + '분 · ' + (c.type === 'red' ? '퇴장' : '경고') +
+        (c.reason ? ' · ' + esc(c.reason) : '') + '</span></div>';
     }
     var sorted = r.ratings.slice().sort(function (a, b) { return b.rating - a.rating; });
     for (i = 0; i < sorted.length; i++) {
@@ -7448,6 +7570,9 @@
       '<div class="rline"><span>관중</span><b style="margin-left:auto">' + fmt(r.attendance) + '명</b></div>' +
       '<div class="rline"><span>슛</span><b style="margin-left:auto">' + r.shots.home + ' : ' + r.shots.away + '</b></div>' +
       '<div class="rline"><span>패스 · 태클 · 선방</span><b style="margin-left:auto">' + r.passes + ' · ' + r.tackles + ' · ' + r.saves + '</b></div>' +
+      (r.cond ? '<div class="rline"><span>컨디션</span><b style="margin-left:auto">' + r.cond.before + ' → ' + r.cond.after +
+        ' <span class="' + (r.cond.delta >= 0 ? 'pos' : 'neg') + '">(' + (r.cond.delta >= 0 ? '+' : '') + r.cond.delta + ')</span>' +
+        ' <span class="tiny muted">' + (r.cond.result === 'W' ? '승리 — 소모 완화' : (r.cond.result === 'D' ? '무승부 — 보통' : '패배 — 기본 피로')) + '</span></b></div>' : '') +
       '<div class="rline"><span>MVP</span><b style="margin-left:auto">' + esc(r.mvp.name) + ' (' + r.mvpRating.toFixed(1) + ')</b></div></div>' +
       coachReview(r) +
       mapCardHTML(r) +
@@ -7976,6 +8101,10 @@
     }
     /* v44 — 숙적전 여부는 경기 cfg 를 만드는 이 시점에 확정한다(상대 캐시 재사용 시에도 정확) */
     prep.isRival = rivalIs(oppTeam) && kind === 'league';
+    /* v98 ⑥ — 커스텀 전술 지시(터치라인 4항목 · 슬라이더 3개)가 비어 있거나 옛 세이브여도
+       기본값으로 채워 **항상 엔진에 전달**한다(경기 시작에서 조용히 초기화되지 않게). */
+    if (!S.touch || typeof S.touch !== 'object') { S.touch = touchInit(); }
+    if (!S.ctac || typeof S.ctac !== 'object') { S.ctac = { line: 50, press: 50, wide: 50 }; }
 
     return {
       homeName: S.club.name,
@@ -8175,6 +8304,14 @@
     });
     return true;
   }
+  /* v98 ④ — 승/무/패 컨디션 소모. 이긴 경기는 절반 수준(-5~8), 무승부는 보통(-9~12),
+     패배는 기본 피로(-13~16). 메디컬룸 회복은 finishMatch 에서 따로 더한다. */
+  function condCostOf(result) {
+    if (result === 'W') { return U.irange(5, 8); }
+    if (result === 'D') { return U.irange(9, 12); }
+    return U.irange(13, 16);
+  }
+
   function finishMatch(res, oppTeam, oppId, kind, venueHome, meta) {
     meta = meta || {};
     if (pkSoOpen(res, oppTeam, oppId, kind, venueHome, meta)) { return; }
@@ -8193,7 +8330,7 @@
        무한 파밍으로 경제가 틀어지지 않게 하는 장치. */
     if (kind === 'pvp') { base = Math.round(base * 0.9); }
     /* v80 — 베테랑 고별전: 입장 수익 + 구단 헌정 (승리 15,000 · 무 11,000 · 패 9,000) */
-    if (kind === 'farewell') { base = win ? 15000 : (draw ? 11000 : 9000); }
+    if (kind === 'farewell') { base = 0; }   /* v98 ⑨ — 은퇴·고별전으로 금화를 주지 않는다(팬·명성만) */
     var farewellOut = null;
     if (kind === 'farewell') {
       var fwP = meta && meta.farewellId ? byId(meta.farewellId) : null;
@@ -8218,7 +8355,7 @@
     if (kind === 'league') { tv = DIV_TV[S.division] || 0; }
     /* v42 — 스폰서 계약(승리 수당·관중 수익) + 홈구장 매치데이 수익 */
     var v42in = v42Income(kind, meta, win);
-    var reward = base + spBonus + tv + facValue('shop') + v42in.money;
+    var reward = cash(base + spBonus + tv + facValue('shop') + v42in.money);
     if (kind === 'smatch' && S.smatchStreak >= 3) { reward = Math.round(reward * 1.25); }
     /* v90 [B-10] — 수입 항이 NaN/Infinity 가 되어도 금화가 함께 오염되지 않게(결과서 금액도 함께 정규화) */
     if (typeof reward !== 'number' || !isFinite(reward)) { reward = moneySafe(base); }
@@ -8239,8 +8376,14 @@
     }
     /* v87 — 컨디션 밸런스: 경기 소모 -12~16 · 메디컬룸(Lv.2) 회복 +4 → 경기당 순감소 -8~-12.
        (종전 -6~10 소모 + 회복 14 = 매 경기 +4~+8 상승해 컨디션 관리가 사라져 있었다.
-        호진님: "컨디션이 생각보다 안떨어져") */
-    S.condition = clamp(S.condition - U.irange(12, 16) + facValue('medical'), 12, 100);
+        호진님: "컨디션이 생각보다 안떨어져")
+       v98 ④ — 승/무/패 차등: 이긴 경기는 사기·회복 보너스로 소모가 절반 수준(약 -5~8),
+       무승부는 보통(-9~12), 패배는 기본 피로(-13~16). 메디컬룸 회복은 그대로 더한다. */
+    var condBefore = S.condition;
+    var condCost = condCostOf(win ? 'W' : (draw ? 'D' : 'L'));
+    S.condition = clamp(S.condition - condCost + facValue('medical'), 12, 100);
+    var condOut = { before: condBefore, after: S.condition, delta: S.condition - condBefore,
+      cost: condCost, medical: facValue('medical'), result: win ? 'W' : (draw ? 'D' : 'L') };
     S.money = moneyAdd(reward);
     /* v64 — 공식전 리그 라운드마다 1군 주급을 실제로 정산한다.
        경기 수입을 먼저 넣고, 그 돈에서 1군(선발 11 + 벤치 7) 주급을 뺀다.
@@ -8390,6 +8533,7 @@
       },
       reward: reward,
       wage: wageOut,
+      cond: condOut,
       points: points,
       expGain: expGain,
       reserve: reserveOut,
@@ -8677,7 +8821,8 @@
     var top = div === 1 ? 9000 : 4700, low = div === 1 ? 1800 : 900;
     var v = top + (low - top) * ((r - 1) / 19);
     if (div === 1 && r === 1) { v += 3400; }
-    return Math.round(v / 100) * 100;
+    /* v98 ⑨ — 시즌 상금도 ×0.65 로 쪼인다 */
+    return Math.round(v * INCOME_K / 100) * 100;
   }
 
   /* v96b — 시즌은 '시즌 종료' 상태에서만 넘어간다.
@@ -8698,7 +8843,7 @@
     var rank = ourRank();
     var prevDiv = S.division;          /* v42 — 직전 시즌 소속 리그(대륙 출전권 판정) */
     var prize = seasonPrize(S.division, rank);
-    var promoBonus = rv && rv.outcome === '승격' ? 12000 : 0;   /* v39 — 2,500 → 6,000 · v43 — 12,000 (승격 직후 1부 하위권 영입 1명분) */
+    var promoBonus = rv && rv.outcome === '승격' ? cash(12000) : 0;   /* v98 ⑨ — 승격 보너스도 ×0.65 */
     var me = tableRow('me');
     S.career.push({
       season: S.season, division: S.division, rank: rank, outcome: rv ? rv.outcome : '',
@@ -8925,9 +9070,25 @@
     { k: 'line', label: '수비 라인', opts: [['deep', '내리기'], ['standard', '표준'], ['high', '올리기']] },
     { k: 'focus', label: '공격 루트', opts: [['balance', '밸런스'], ['left', '좌측'], ['center', '중앙'], ['right', '우측']] }
   ];
+  /* v98 ⑥ — 이 화면(드로어·요약 줄)은 지금 엔진에 걸리는 **세이브된 지시**를 보여 줘야 한다.
+     v97c까지는 매번 touchInit() 기본값(S.tactics 기반)을 그려서, 지난 경기에서 고른
+     성향·압박·라인·공격 루트가 화면에서는 기본값으로 보이고 버튼 하이라이트도 어긋났다. */
+  function touchValid(k, v, fallback) {
+    var g = null, i;
+    for (i = 0; i < TOUCH_GROUPS.length; i++) { if (TOUCH_GROUPS[i].k === k) { g = TOUCH_GROUPS[i]; } }
+    if (!g) { return fallback; }
+    for (i = 0; i < g.opts.length; i++) { if (g.opts[i][0] === v) { return v; } }
+    return fallback;
+  }
   function touchInit() {
     var men = S.tactics === 'defense' ? 'defensive' : (S.tactics === 'attack' ? 'attacking' : (S.tactics === 'allout' ? 'allout' : 'balanced'));
-    return { mentality: men, pressing: 'normal', line: 'standard', focus: 'balance' };
+    var t = (S && S.touch) ? S.touch : null;
+    return {
+      mentality: touchValid('mentality', t && t.mentality, men),
+      pressing: touchValid('pressing', t && t.pressing, 'normal'),
+      line: touchValid('line', t && t.line, 'standard'),
+      focus: touchValid('focus', t && t.focus, 'balance')
+    };
   }
   function touchLabelOf(k, v) {
     var i, j, g;
@@ -10747,8 +10908,8 @@
   /* ═══════════════════ v80 — 은퇴 전직 3종 · 고별전 ═══════════════════
      호진님 선택: \"4. 1~3번 전부 조합\" (플레잉 코치 · 노련미 각성 · 고별전/전직)
        · 고별전: 은퇴식 전에 스페셜 경기를 한 번 치를 수 있다(이용권·라운드 소모 없음)
-         → 팬 +300 · 명성 +20 · 금화 15,000 · 선수 마지막 경기 기록
-       · 고별전 없이 바로 은퇴식: 팬 +200 · 명성 +8 · 금화 8,000 (대폭 보상)
+         → 팬 +300 · 명성 +20 · 선수 마지막 경기 기록 (v98 ⑨ — 은퇴 금화 지급 삭제)
+       · 고별전 없이 바로 은퇴식: 팬 +200 · 명성 +8 (v98 ⑨ — 금화 8,000 삭제)
        · 전직 3종: 🎓 전담 코치(코치 슬롯) · 🔭 수석 스카우터 · 🌱 아카데미 감독 */
   var STAFF_ROLES = {
     coach: {
@@ -10825,7 +10986,7 @@
       (done
         ? '<div class="rline"><span>고별전 보상</span><b style="margin-left:auto">팬 +' + (ensureV80().farewell.fans || 0) + ' · 명성 +' + (ensureV80().farewell.rep || 0) + '</b></div>' +
           '<div class="tiny muted">이제 전직 직책을 고르면 은퇴식이 열립니다.</div>'
-        : '<div class="tiny muted">고별전을 치르면 팬 +300 · 명성 +20 · 금화 15,000 을 받고, 치르지 않고 바로 은퇴하면 팬 +200 · 명성 +8 · 금화 8,000 을 받습니다.</div>' +
+        : '<div class="tiny muted">고별전을 치르면 팬 +300 · 명성 +20 을 받고, 치르지 않고 바로 은퇴하면 팬 +200 · 명성 +8 을 받습니다. 은퇴로 금화는 지급하지 않습니다.</div>' +
           '<button class="btn gold wide" style="margin-top:6px" data-act="farewellgo" data-id="' + p.id + '">🎖️ 고별전 치르기 (스페셜 · 라운드 소모 없음)</button>') +
       '</div>' +
       /* ② 전직 3종 */
@@ -10837,6 +10998,109 @@
       (full ? '이 직책은 정원이 찼습니다 — 다른 직책을 고르세요' : '은퇴식 열고 ' + staffRoleOf(role).name + '로 전직') + '</button>' +
       '<button class="btn ghost wide" style="margin-top:6px" data-act="closemodal">취소</button>');
   }
+  /* ═════════ v98 ⑧ — 은퇴 제안 대상 모아보기 · 원클릭/일괄 은퇴 ═════════
+     호진님: "은퇴자 찾아서 은퇴시키기 가 좀 빡쎄네ㅎ"
+     비서실 [은퇴 제안 대상 N명]이나 클럽 > 구단 [세대교체]에서 한 화면에 모아 보고,
+     한 명은 [은퇴] 한 번, 여러 명은 [대상자 일괄 은퇴]로 정리한다.
+     · 전직 직책은 빈자리 순서(전담 코치 → 수석 스카우터 → 아카데미 감독)로 자동 배정한다.
+     · 은퇴로 금화는 주지 않는다(⑨) — 명예의 전당 헌액 · 팬 · 명성만.
+     · 선수가 11명으로 줄면 더 이상 은퇴시키지 않는다(최소 인원 가드, doRetire 공통). */
+  function retireNextRole() {
+    var keys = ['coach', 'scout', 'academy'], i;
+    for (i = 0; i < keys.length; i++) { if (!staffRoleFull(keys[i])) { return keys[i]; } }
+    return null;
+  }
+  function retireDoableN() {
+    var rc = retireCandidates();
+    return Math.max(0, Math.min(rc.length, S.squad.length - 11));
+  }
+  function retireListRowsHTML() {
+    var cands = retireCandidates(), i, rows = '';
+    if (!cands.length) {
+      return '<div class="tiny muted">지금 은퇴 제안 대상이 없습니다 — 33세 이상, 또는 30세 이상으로 우리 구단 5시즌 이상을 뛰고 배터랑이 대상입니다.</div>';
+    }
+    for (i = 0; i < cands.length; i++) {
+      var cp = cands[i], ovr = DS.ratingOf(cp), fdone = farewellDoneOf(cp.id);
+      var inXI = S.lineup.indexOf(cp.id) >= 0;
+      rows += '<div class="ret-row">' +
+        '<span class="minihead" style="width:28px;height:28px"><img src="' + DS.Art.headSrc(cp) + '"></span>' +
+        '<div style="flex:1 1 auto;min-width:0"><b>' + esc(cp.name) + (inXI ? ' <span class="chip">선발</span>' : '') + '</b>' +
+        '<div class="tiny muted">' + cp.pos + ' · ' + (cp.age || 0) + '세 · ' + (cp.years || 0) + '시즌 · OVR ' + ovr +
+        ' · ' + (cp.apps || 0) + '경기 ' + (cp.goals || 0) + '골' + (fdone ? ' · 🎖 고별전 완료' : '') + '</div></div>' +
+        '<button class="btn sm primary" data-act="retirequick" data-id="' + cp.id + '">은퇴</button>' +
+        '<button class="btn sm ghost" data-act="retire" data-id="' + cp.id + '">은퇴식</button></div>';
+    }
+    return rows;
+  }
+  function retireListModal() {
+    var cands = retireCandidates(), canN = retireDoableN(), role = retireNextRole();
+    setSheet('은퇴 제안 대상 · ' + cands.length + '명',
+      '<div class="tiny muted" style="margin-bottom:6px">[은퇴] 한 번이면 바로 은퇴식이 열리고, 전직은 빈자리 순서(' +
+      (role ? staffRoleOf(role).icon + ' ' + staffRoleOf(role).name : '자리 없음 — 스태프 정리 필요') +
+      ')로 자동 배정됩니다. 고별전·직책을 직접 고르려면 [은퇴식]을 누르세요.</div>' +
+      '<div class="row" style="gap:6px;margin-bottom:6px">' +
+      '<button class="btn primary" style="flex:1 1 auto" data-act="retireall"' + (canN > 0 ? '' : ' disabled') + '>' +
+      '대상자 일괄 은퇴' + (canN > 0 ? ' (' + canN + '명)' : '') + '</button></div>' +
+      '<div class="card tight" style="margin:0 0 8px">' + retireListRowsHTML() + '</div>' +
+      '<div class="tiny muted">은퇴하면 명예의 전당에 헌액되고 팬 +200 · 명성 +8(고별전 완료 선수는 생략). 금화는 지급하지 않습니다.<br>' +
+      '1군은 11명 이상 유지되어야 하므로 지금은 최대 <b>' + canN + '명</b>까지 은퇴할 수 있습니다.</div>' +
+      '<div class="row" style="gap:6px;margin-top:8px">' +
+      '<button class="btn ghost" style="flex:1 1 auto" data-act="closemodal">닫기</button></div>');
+  }
+  function retireAllModal() {
+    var cands = retireCandidates(), canN = retireDoableN(), i, names = [], fans = 0, rep = 0;
+    for (i = 0; i < canN; i++) {
+      names.push(cands[i].name + '(' + (cands[i].age || 0) + '세)');
+      if (!farewellDoneOf(cands[i].id)) { fans += 200; rep += 8; }
+    }
+    setSheet('일괄 은퇴 — ' + canN + '명 확인',
+      '<div class="card tight" style="margin:0 0 8px"><div class="tiny" style="line-height:1.7">' + esc(names.join(' · ')) + '</div></div>' +
+      '<div class="card tight" style="margin:0 0 8px">' +
+      '<div class="rline"><span>은퇴 인원</span><b style="margin-left:auto">' + canN + '명</b></div>' +
+      '<div class="rline"><span>팬 · 명성</span><b style="margin-left:auto">+' + fans + ' · +' + rep + '</b></div>' +
+      '<div class="rline"><span>금화</span><b style="margin-left:auto">지급 없음</b></div>' +
+      '</div>' +
+      '<div class="tiny muted">전직은 빈자리 순서(전담 코치 → 수석 스카우터 → 아카데미 감독)로 자동 배정되고, 빈자리가 없으면 거기서 멈춥니다. 남은 선발 자리는 ⑤번 규칙대로 빈 슬롯만 다시 메웁니다.</div>' +
+      '<div class="row" style="gap:6px;margin-top:8px">' +
+      '<button class="btn ghost" style="flex:1 1 auto" data-act="retirelist">돌아가기</button>' +
+      '<button class="btn red" style="flex:1 1 auto" data-act="retireallok">일괄 은퇴 실행</button></div>');
+  }
+  /* 원클릭 — 빈 직책으로 바로 은퇴식 */
+  function doRetireQuick(id) {
+    var p = byId(id);
+    if (!p) { return; }
+    if (S.squad.length <= 11) { toast('선수가 11명 이하일 때는 은퇴시킬 수 없습니다.'); return; }
+    var role = retireNextRole();
+    if (!role) {
+      toast('전직 자리가 모두 찼습니다 — 스태프를 정리하거나 [은퇴식]에서 직책을 고르세요.');
+      retireModal(p);
+      return;
+    }
+    doRetire(p.id, role);
+    retireListModal();
+  }
+  function doRetireAll() {
+    var before = S.squad.length, done = 0, guard = 0, p, role;
+    while (guard++ < 24) {
+      var rc = retireCandidates();
+      if (!rc.length) { break; }
+      if (S.squad.length <= 11) { break; }
+      role = retireNextRole();
+      if (!role) { break; }
+      p = rc[0];
+      doRetire(p.id, role);
+      if (S.squad.length < before) { done += 1; before = S.squad.length; }
+      else { break; }
+    }
+    if (done) {
+      toast('🎖️ ' + done + '명 일괄 은퇴식 완료 — 명예의 전당 헌액 · 전직 자동 배정');
+      retireListModal();
+    } else {
+      toast('은퇴시킬 수 있는 대상이나 빈 전직 자리가 없습니다.');
+      retireListModal();
+    }
+  }
+
   /* 고별전 — 상대는 숙적(없으면 최강 구단). 이용권·리그 라운드를 쓰지 않는다. */
   function farewellOppTeam() {
     var rv = S.v44 && S.v44.rival;
@@ -10857,7 +11121,7 @@
     var ovr = Math.max(DS.ratingOf(p), p.ovrMax || 0);
     var potGain = 2 + Math.min(3, Math.floor(ovr / 12) - 5);
     var done = farewellDoneOf(p.id);
-    var gift = done ? null : { fans: 200, rep: 8, money: 8000 };
+    var gift = done ? null : { fans: 200, rep: 8, money: 0 };
     hofAdd(p, '은퇴식 · ' + def.name, 'retire');
     S.v42.retired.push({ id: p.id, name: p.name, pos: p.pos, ovr: ovr, age: p.age, season: S.season });
     if (S.v42.retired.length > 30) { S.v42.retired.shift(); }
@@ -11098,7 +11362,7 @@
     };
     if (won) {
       c.best = Math.max(c.best || 0, idx + 1);
-      out.prize = DS.CONT_PRIZE[idx];
+      out.prize = cash(DS.CONT_PRIZE[idx]);
       out.fans = DS.CONT_FANS[idx];
       out.rep = DS.CONT_REP[idx];
       S.money += out.prize;
@@ -11113,7 +11377,7 @@
     c.r = idx + 1;
     if (idx === DS.CONT_ROUNDS.length - 1 && won) {
       out.champion = true;
-      out.prize += DS.CONT_CHAMP;
+      out.prize += cash(DS.CONT_CHAMP);
       out.fans += 600;
       out.rep += DS.CONT_CHAMP_REP;
       S.money += DS.CONT_CHAMP;
@@ -11808,7 +12072,8 @@
         lgRecordHTML('chapter') + raceCardHTML() +
         hofHTML(5, null, true) +
         staffListHTML() +
-        '<div class="card span2"><div class="card-head"><b>세대교체</b><span class="meta">은퇴식 · 전직 3종</span></div>' +
+        '<div class="card span2"><div class="card-head"><b>세대교체</b><span class="meta">은퇴식 · 전직 3종</span>' +
+        (retireCandidates().length ? '<button class="btn sm primary" data-act="retirelist">은퇴 대상 모아보기 (' + retireCandidates().length + ')</button>' : '') + '</div>' +
         (function () {
           var cands = retireCandidates(), i2, rows = '';
           if (!cands.length) {
@@ -11965,6 +12230,11 @@
     if (act === 'mpex') { mpExchange(t.getAttribute('data-k')); return true; }
     if (act === 'skillbuy') { buySkill(t.getAttribute('data-k')); return true; }
     if (act === 'retire') { retireModal(byId(t.getAttribute('data-id'))); return true; }
+    /* v98 ⑧ — 은퇴 모아보기·원플릭·일괄 */
+    if (act === 'retirelist') { retireListModal(); return true; }
+    if (act === 'retirequick') { doRetireQuick(t.getAttribute('data-id')); return true; }
+    if (act === 'retireall') { retireAllModal(); return true; }
+    if (act === 'retireallok') { doRetireAll(); return true; }
     if (act === 'retirerole') { retireModal(byId(t.getAttribute('data-id')), t.getAttribute('data-k')); return true; }
     if (act === 'stafffire') { doStaffFire(t.getAttribute('data-id')); return true; }
     if (act === 'retirego') { doRetire(t.getAttribute('data-id'), t.getAttribute('data-k') || 'coach'); return true; }
@@ -12038,13 +12308,15 @@
   function doFormation(f) {
     if (!DS.FORMATIONS[f]) { return; }
     S.formation = f;
-    S.lineup = autoLineup(S.squad, f);
+    /* v98 ⑤ — 사용자가 짠 선발 11명은 그대로 두고 새 포메이션 슬롯에 적성 기준으로 앉힌다.
+       (자동 배치는 별도 [자동 배치] 버튼 — act=autolineup) */
+    S.lineup = reflowLineup(S.lineup, S.squad, f);
     S.bench = autoBench(S.squad, S.lineup);
     selId = null;
     autoRoles();
     save();
     renderAll();
-    toast((DS.FORMATIONS[f].name || f) + ' · ' + DS.formationLineup(f) + ' 적용');
+    toast((DS.FORMATIONS[f].name || f) + ' · ' + DS.formationLineup(f) + ' 적용 · 선발 유지');
   }
 
   function swapSlot(fromId, slot) {
@@ -12583,6 +12855,10 @@
       return;
     }
     if (act === 'condclub') { closeModal(); setTab('club'); return; }
+    /* v98 ⑩ · ⑪ — 보상형 광고 */
+    if (act === 'adsheet') { adSheet(); return; }
+    if (act === 'adgold') { startAdReward('gold'); return; }
+    if (act === 'adcond') { startAdReward('cond'); return; }
     if (act === 'condgo') {
       if (!pendingStart) { closeModal(); return; }
       var ps = pendingStart;
@@ -12901,6 +13177,16 @@
       v = t.getAttribute('data-v');
       S.tactics = v; save();
       if (DS.Match) { DS.Match.setTactics(v); }
+      /* v98 ⑥ — 전술 버튼도 터치라인 지시의 '성향'과 같은 상태를 쓴다(경기 밖에서 바꿔도
+         다음 킥오프에 그대로 걸리도록 세이브에도 맞춰 둔다). */
+      var mentMap = { defense: 'defensive', defensive: 'defensive', balanced: 'balanced',
+        attack: 'attacking', attacking: 'attacking', allout: 'allout' };
+      if (mentMap[v]) {
+        if (!S.touch) { S.touch = touchInit(); }
+        S.touch.mentality = mentMap[v];
+        save();
+        try { renderMatchIdle(); } catch (eTI) { /* 경기 화면이 아니면 무시 */ }
+      }
       var sib2 = document.querySelectorAll('#m-tactics button');
       for (j = 0; j < sib2.length; j++) { sib2[j].classList.toggle('on', sib2[j] === t); }
       toast(t.textContent + ' 전술로 전환');
@@ -13692,7 +13978,7 @@
     };
     if (won) {
       c.best = Math.max(c.best || 0, idx + 1);
-      out.prize = DS.CWC_PRIZE[idx]; out.fans = DS.CWC_FANS[idx]; out.rep = DS.CWC_REP[idx];
+      out.prize = cash(DS.CWC_PRIZE[idx]); out.fans = DS.CWC_FANS[idx]; out.rep = DS.CWC_REP[idx];
       S.money += out.prize; S.fans += out.fans;
       repAdd(out.rep, '클럽 월드컵 ' + DS.CWC_ROUNDS[idx] + ' 승리');
     } else { c.out = true; }
@@ -13701,7 +13987,7 @@
     c.r = idx + 1;
     if (idx === DS.CWC_ROUNDS.length - 1 && won) {
       out.champion = true;
-      out.prize += DS.CWC_CHAMP; out.fans += 900; out.rep += DS.CWC_CHAMP_REP;
+      out.prize += cash(DS.CWC_CHAMP); out.fans += 900; out.rep += DS.CWC_CHAMP_REP;
       S.money += DS.CWC_CHAMP; S.fans += 900;
       repAdd(DS.CWC_CHAMP_REP, '클럽 월드컵 우승');
       c.trophies = (c.trophies || 0) + 1;
@@ -14094,12 +14380,37 @@
       }
     },
     save: save,
+    /* v98 — 보상형 광고 보상 적용(iap.js 가 부른다) */
+    applyAdReward: function (kind, amount) { return applyAdReward(kind, amount); },
     /* v90 — 방어 코드 QA 훅(검수 하네스 전용) */
     qa: {
       autoLineup: function (squad, form) { return autoLineup(squad || S.squad, form || S.formation); },
       moneySafe: moneySafe,
       saveError: function () { return { fails: SAVE_FAILED, msg: SAVE_ERR_MSG }; },
-      saveNow: function () { return save(); }
+      saveNow: function () { return save(); },
+      /* v98 — ⑤·⑥·⑧·⑨ QA */
+      fillHole: function (lineup, squad, form) { return fillHoleLineup(lineup || S.lineup, squad || S.squad, form || S.formation); },
+      reflow: function (lineup, squad, form) { return reflowLineup(lineup || S.lineup, squad || S.squad, form || S.formation); },
+      removeFromSquad: function (id) { var p = byId(id); if (!p) { return false; } removeFromSquad(p); save(); return true; },
+      doFormation: function (f) { doFormation(f); return S.lineup.slice(); },
+      lineup: function () { return S.lineup.slice(); },
+      bench: function () { return S.bench.slice(); },
+      touchInit: function () { return touchInit(); },
+      ctacVal: ctacVal,
+      condCost: condCostOf,
+      incomeK: function () { return INCOME_K; },
+      cash: cash,
+      seasonPrize: seasonPrize,
+      retireCandidates: function () { return retireCandidates().map(function (p) { return { id: p.id, name: p.name, age: p.age, pos: p.pos }; }); },
+      retireNextRole: retireNextRole,
+      staff: function () { return JSON.parse(JSON.stringify(ensureV80().staff)); },
+      service: function () { return { condition: S.condition, money: S.money, squad: S.squad.length, round: S.round, season: S.season }; },
+      addPlayer: function (opt) {
+        var p = DS.makePlayer(Object.assign({ pos: 'CM', s: 5, t: 5, p: 5, pot: 90, rarity: 'eun',
+          trait: 'diligent', lock: 'fight', age: 34, tenure: 3, number: 30 + S.squad.length, name: 'QA노장' }, opt || {}));
+        S.squad.push(p); save(); return p.id;
+      },
+      resetDaily: function () { return DS.IAP && DS.IAP.rewardState ? DS.IAP.rewardState() : null; }
     },
     setTab: setTab,
     closeModal: function () { closeModal(); },

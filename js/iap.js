@@ -94,8 +94,7 @@
   }
 
   /* ═════════════════════════ 2. 권한 저장 (세이브와 분리) ═════════════════════════ */
-  function blank() { return { v: 1, owns: {}, ad: { n: 0, shown: 0, last: -1 }, log: [] }; }
-  var ST = null;
+  function blank() { return { v: 1, owns: {}, ad: { n: 0, shown: 0, last: -1 }, log: [] }; }  var ST = null;
   function store() {
     if (ST) { return ST; }
     try {
@@ -107,6 +106,10 @@
       if (typeof d.ad.shown !== 'number') { d.ad.shown = 0; }
       if (typeof d.ad.last !== 'number') { d.ad.last = -1; }
       if (!Array.isArray(d.log)) { d.log = []; }
+      if (!d.rw || typeof d.rw !== 'object') { d.rw = { day: '', gold: 0, cond: 0 }; }
+      if (typeof d.rw.day !== 'string') { d.rw.day = ''; }
+      if (typeof d.rw.gold !== 'number') { d.rw.gold = 0; }
+      if (typeof d.rw.cond !== 'number') { d.rw.cond = 0; }
       ST = d;
     } catch (e) { ST = blank(); }
     return ST;
@@ -316,6 +319,133 @@
         '<div class="iad-foot"><button type="button" class="iad-skip" data-iap="ad-skip" disabled>건너뛰기 (5)</button>' +
         (visible() ? '<button type="button" class="iad-buy" data-iap="ad-buy" data-id="pass_noads">광고 제거 패스 · 3,900원</button>' : '') +
         '</div></div>';
+  }
+
+  /* ═════════════════════════ 4b. 보상형 광고 (하루 3회 · 금화 / 컨디션) ═════════════════════════
+     호진님: "하루3번 광고보고 돈 수급하게" · "컨디션도 보상형 광고"
+     · 유저가 직접 누르는 Rewarded Ad — 일일 3회(로컬 날짜 YYYY-MM-DD 기준, 자정에 자동 초기화).
+     · Android 래퍼: window.AndroidAds.showRewarded(kind) → 끝나면 래퍼가
+       window.__DS_REWARD_CB(true/false) 를 부르면 지급(중단이면 false → 미지급).
+     · 일반 웹·테스트: 5초 카운트다운 테스트 광고 모달 — 5초 전에 닫으면 미지급,
+       5초 뒤 [보상 받기]로 지급한다. AD_ON(자동 전면 광고)과는 완전히 별개다. */
+  var REWARD_DEFS = {
+    gold: { key: 'gold', name: '금화 지원금', ico: '💰', amount: 1500, perDay: 3,
+      line: '광고를 끝까지 보면 금화 1,500을 받습니다' },
+    cond: { key: 'cond', name: '팀 컨디션 회복', ico: '💚', amount: 20, perDay: 3,
+      line: '광고를 끝까지 보면 팀 컨디션 +20' }
+  };
+  var RW = { open: false, kind: null, left: 0, timer: null, cb: null, day: '' };
+  function todayKey() {
+    var d = new Date();
+    function p2(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  }
+  function rwState() {
+    var st = store(), t = todayKey();
+    if (st.rw.day !== t) { st.rw = { day: t, gold: 0, cond: 0 }; persist(); }
+    return st.rw;
+  }
+  function rewardDef(kind) { return REWARD_DEFS[kind] || REWARD_DEFS.gold; }
+  function rewardUsed(kind) { var r = rwState(); return (r[kind] || 0); }
+  function rewardLeft(kind) { var d = rewardDef(kind); return Math.max(0, d.perDay - rewardUsed(kind)); }
+  function rwEl(id) { return global.document ? global.document.getElementById(id) : null; }
+  function rwToast(msg) {
+    try { if (DS.game && DS.game.toast) { DS.game.toast(msg); return; } } catch (e) { /* 무시 */ }
+    try { global.console && global.console.log('[reward] ' + msg); } catch (e2) { /* 무시 */ }
+  }
+  function rewardBuild() {
+    var root = rwEl('m-iap-rw');
+    if (!root || root.getAttribute('data-built') === '1') { return; }
+    root.setAttribute('data-built', '1');
+    root.innerHTML =
+      '<div class="iad-card rw-card">' +
+        '<div class="iad-top"><span class="iad-tag">AD · 보상형 광고</span><span class="iad-test">테스트 광고 — 실제 광고가 아닙니다</span></div>' +
+        '<div class="iad-body"><div class="iad-art rw-art"><b>📺</b><span class="iad-count rw-count">5초</span></div>' +
+        '<div class="iad-txt"><b class="rw-title">광고를 보는 중…</b>' +
+        '<span class="rw-sub">5초가 지나면 [보상 받기]가 열립니다. 그 전에 닫으면 보상은 지급되지 않습니다.</span>' +
+        '<div class="iad-bar"><i class="rw-bar"></i></div></div></div>' +
+        '<div class="iad-foot">' +
+        '<button type="button" class="iad-skip rw-close" data-iap="rw-close">닫기</button>' +
+        '<button type="button" class="iad-buy rw-claim" data-iap="rw-claim" disabled>보상 받기</button>' +
+        '</div></div>';
+  }
+  function rewardPaint() {
+    var root = rwEl('m-iap-rw');
+    if (!root) { return; }
+    var b = root.querySelector('.rw-claim'), t = root.querySelector('.rw-count'), bar = root.querySelector('.rw-bar');
+    var ready = RW.left <= 0;
+    if (t) { t.textContent = ready ? '완료' : RW.left + '초'; }
+    if (b) { b.disabled = !ready; b.textContent = ready ? '보상 받기' : '보상 받기 (' + RW.left + ')'; }
+    if (bar) { bar.style.width = Math.max(0, Math.min(100, (1 - RW.left / 5) * 100)) + '%'; }
+    global.__DS_RW_STATE = RW.open ? ('on:' + RW.left) : 'off';
+  }
+  function rewardStop() {
+    if (RW.timer) { global.clearInterval(RW.timer); }
+    RW.timer = null;
+  }
+  function rewardOpen(kind) {
+    var d = rewardDef(kind);
+    RW.kind = d.key; RW.open = true; RW.left = 5;
+    rewardBuild();
+    var root = rwEl('m-iap-rw');
+    if (root) {
+      var tt = root.querySelector('.rw-title'); if (tt) { tt.textContent = d.ico + ' ' + d.name + ' — ' + d.line; }
+      root.classList.add('on'); root.removeAttribute('aria-hidden');
+    }
+    rewardPaint();
+    rewardStop();
+    RW.timer = global.setInterval(function () {
+      RW.left -= 1;
+      rewardPaint();
+      if (RW.left <= 0) { rewardStop(); }
+    }, 1000);
+  }
+  function rewardClose() {
+    if (!RW.open) { return false; }
+    rewardStop();
+    RW.open = false; RW.kind = null;
+    var root = rwEl('m-iap-rw');
+    if (root) { root.classList.remove('on'); root.setAttribute('aria-hidden', 'true'); }
+    global.__DS_RW_STATE = 'off';
+    return true;
+  }
+  /* 지급 — 브리지에서도 부를 수 있게 window.__DS_REWARD_CB 로 노출 */
+  function rewardGrant(kind, ok) {
+    var d = rewardDef(kind);
+    if (!ok) { rwToast('광고가 중단되어 보상을 받지 못했습니다.'); rewardClose(); return { ok: false }; }
+    var left = rewardLeft(kind);
+    if (left <= 0) { rwToast('오늘 ' + d.name + ' 보상은 모두 받았습니다 (내일 0시 초기화)'); rewardClose(); return { ok: false, error: 'limit' }; }
+    var r = rwState();
+    r[d.key] = (r[d.key] || 0) + 1;
+    persist();
+    var out = { ok: true, kind: d.key, amount: d.amount, used: r[d.key], left: rewardLeft(d.key) };
+    try {
+      if (DS.game && DS.game.applyAdReward) { out.applied = DS.game.applyAdReward(d.key, d.amount); }
+    } catch (e) { global.__DS_RW_ERR = String((e && e.message) || e); }
+    rewardClose();
+    rwToast(d.ico + ' ' + d.name + ' · ' + (d.key === 'gold' ? num(d.amount) + ' 금화' : '컨디션 +' + d.amount) +
+      ' 지급 — 오늘 ' + out.used + '/' + d.perDay);
+    return out;
+  }
+  function rewardShow(kind, cb) {
+    var d = rewardDef(kind);
+    if (RW.open) { return { ok: false, error: 'busy' }; }
+    if (rewardLeft(d.key) <= 0) {
+      rwToast('오늘 ' + d.name + ' 보상은 모두 받았습니다 — 내일 0시에 다시 3회 충전됩니다.');
+      return { ok: false, error: 'limit' };
+    }
+    RW.cb = cb || null;
+    /* Android 래퍼 — showRewarded(kind) 후 __DS_REWARD_CB(true/false) */
+    try {
+      if (global.AndroidAds && typeof global.AndroidAds.showRewarded === 'function') {
+        global.__DS_REWARD_CB = function (ok) { var r = rewardGrant(d.key, ok !== false); if (RW.cb) { RW.cb(r); } };
+        global.AndroidAds.showRewarded(d.key);
+        return { ok: true, bridge: 'android' };
+      }
+    } catch (e) { /* 브리지 실패 → 테스트 모달 */ }
+    global.__DS_REWARD_CB = function (ok) { var r = rewardGrant(d.key, ok !== false); if (RW.cb) { RW.cb(r); } };
+    rewardOpen(d.key);
+    return { ok: true, bridge: 'test' };
   }
 
   /* ═════════════════════════ 5. 상점 UI ═════════════════════════ */
@@ -586,6 +716,14 @@
       return;
     }
     if (a === 'ad-skip') { return adClose(true); }
+    /* v98 — 보상형 광고: 닫기(미지급) / 5초 뒤 보상 받기 */
+    if (a === 'rw-close') { return rewardGrant(RW.kind, false); }
+    if (a === 'rw-claim') {
+      if (RW.left > 0) { return; }
+      var rwOut = rewardGrant(RW.kind, true);
+      if (RW.cb) { RW.cb(rwOut); RW.cb = null; }
+      return;
+    }
     if (a === 'ad-buy') {
       /* 광고 화면에서 바로 광고 제거 패스를 산다 — 광고를 닫고 상점의 그 상품으로 */
       adClose(false);
@@ -644,6 +782,18 @@
     adDue: adDue,
     adShow: adShow,
     adClose: adClose,
+    /* v98 — 보상형 광고(하루 3회 · 금화/컨디션) */
+    rewardDefs: function () { return REWARD_DEFS; },
+    rewardLeft: rewardLeft,
+    rewardUsed: rewardUsed,
+    rewardShow: rewardShow,
+    rewardGrant: rewardGrant,
+    rewardState: function () {
+      var r = rwState();
+      return { day: r.day, today: todayKey(), gold: r.gold || 0, cond: r.cond || 0,
+        leftGold: rewardLeft('gold'), leftCond: rewardLeft('cond'), open: RW.open, left: RW.left };
+    },
+    rewardClose: rewardClose,
     adState: function () { return { open: AD.open, left: AD.left, n: store().ad.n, shown: store().ad.shown, adEvery: AD_EVERY, owned: owns('pass_noads') }; },
     /* 편의 기능 — game.js 가 판정한다(kind 화이트리스트) */
     quickOK: function (kind) {
