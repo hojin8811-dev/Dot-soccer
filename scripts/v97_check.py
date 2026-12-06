@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """꼬마일레븐 FC v97 검수 — 경기장 비율 1.54:1 확장 · 다크 테마 글자 묻힘 전수 수정
 
-  ver   : ?v=97&b=106 · sw 캐시 dot-soccer-v97-20261206 · WORLD_H 154 · v97 마커
+  ver   : ?v=97&b=107 · sw 캐시 dot-soccer-v97-20261206 · WORLD_H 154 · v97 마커
   pitch : 구장 비율(154/100) · 박스·6야드·스팟·센터서클(원형) 실측 · '전체' 뷰 4모서리 수용 · 중원 폭
   contrast : 전 화면·모달 글자 대비 4.5:1 미달 0건 (scripts/v97_contrast.py 를 그대로 돌린다)
   solo  : 단독 찬스(홈·어웨이) — 뒤·옆 백패스 0 · 슛/골문 앞 킬패스/전진 드라이브로 전환
@@ -28,7 +28,7 @@ MODES = sys.argv[1:] or ['ver', 'pitch', 'contrast', 'back']
 LIVE = 'live' in MODES
 SHOT = os.path.join(REPO, 'preview/v97')
 os.makedirs(SHOT, exist_ok=True)
-Q = '?v=97&b=106'
+Q = '?v=97&b=107'
 BASE = 'https://hojin8811-dev.github.io/Dot-soccer/' if LIVE else 'http://127.0.0.1:%d/' % PORT
 RES, ERRS = [], []
 
@@ -150,15 +150,15 @@ def start(pg, seed=4242, hovr=62, aovr=62, hform='4-4-2', aform='4-3-3', on=1):
 
 # ─────────────────────────────── ver ───────────────────────────────
 def check_ver():
-    print('\n== ver: ?v=97&b=106 · sw dot-soccer-v97-20261206 · WORLD_H 154', flush=True)
+    print('\n== ver: ?v=97&b=107 · sw dot-soccer-v97-20261206b · WORLD_H 154', flush=True)
     ih, sw, mf, mt, gm, hd, rdme = (rd('index.html'), rd('sw.js'), rd('manifest.webmanifest'),
                                     rd('js/match.js'), rd('js/game.js'), rd('HANDOFF.md'), rd('README.md'))
-    chk(ih.count('v=97&b=106') >= 10, 'index.html 캐시 버스터 v=97&b=106', ih.count('v=97&b=106'))
-    chk('b=105' not in ih and 'b=105' not in sw and 'b=105' not in mf, 'b=105 잔재 0',
-        (ih.count('b=105'), sw.count('b=105'), mf.count('b=105')))
-    chk("var CACHE = 'dot-soccer-v97-20261206'" in sw, 'sw 캐시 이름 dot-soccer-v97-20261206', '')
-    chk("'dot-soccer-v96-20261206b'" not in sw, 'sw 옛 캐시 이름 0', '')
-    chk('v=97&b=106' in mf, 'manifest start_url·아이콘 v=97&b=106', '')
+    chk(ih.count('v=97&b=107') >= 10, 'index.html 캐시 버스터 v=97&b=107', ih.count('v=97&b=107'))
+    chk('b=106' not in ih and 'b=106' not in sw and 'b=106' not in mf, 'b=106 잔재 0',
+        (ih.count('b=106'), sw.count('b=106'), mf.count('b=106')))
+    chk("var CACHE = 'dot-soccer-v97-20261206b'" in sw, 'sw 캐시 이름 dot-soccer-v97-20261206b', '')
+    chk("'dot-soccer-v97-20261206';" not in sw and "'dot-soccer-v96-20261206b';" not in sw, 'sw 옛 캐시 이름 0', '')
+    chk('v=97&b=107' in mf, 'manifest start_url·아이콘 v=97&b=107', '')
     chk('var WORLD_H = 154;' in mt, 'match.js — WORLD_H = 154', re.search(r'var WORLD_H = \d+', mt).group(0))
     chk('var PITCH_K = WORLD_H / 120;' in mt, 'PITCH_K 배율 상수', '')
     chk('var MID_Y = WORLD_H / 2;' in mt, 'MID_Y(하프라인) 상수', '')
@@ -214,7 +214,7 @@ def check_solo(pg):
     boot(pg)
     kickoff(pg)
     for side in ('home', 'away'):
-        gy = 0 if side == 'home' else 120
+        gy = 0 if side == 'home' else 154   # v97b - WORLD_H 154 기준(120 월드 시절 값이 남아 어웨이 골문 자리가 틀렸다)
         dr = -1 if side == 'home' else 1
         for label, d0 in (('골문 22', 22), ('골문 31', 31)):
             y = gy - dr * d0
@@ -244,7 +244,7 @@ OPEN_PROBE = r"""
   M.qaV96D(a.on);
   const v0 = M.v96d().t;
   /* 오픈 찬스 대역(골문 20, 중앙) — 수비가 붙기 전에 여러 번 잡는다 */
-  for (let i = 0; i < 900; i++) { M.qaHoldBall(a.side, 50, a.side === 'home' ? 20 : 100); M.qaStep(1); }
+  for (let i = 0; i < 900; i++) { M.qaHoldBall(a.side, 50, a.side === 'home' ? 20 : 134); M.qaStep(1); }
   const v1 = M.v96d().t;
   const d = {};
   for (const k in v1) { if (typeof v1[k] === 'number' && typeof v0[k] === 'number') { d[k] = v1[k] - v0[k]; } }
@@ -552,7 +552,7 @@ def check_shots(pg):
 
 # ─────────────────────────────── live ───────────────────────────────
 def check_live(pg):
-    print('\n== live: 배포 확인 (?v=97&b=106)', flush=True)
+    print('\n== live: 배포 확인 (?v=97&b=107)', flush=True)
     import urllib.request
     for rel in ['index.html', 'css/style.css', 'js/game.js', 'js/match.js', 'js/data.js', 'sw.js', 'manifest.webmanifest']:
         loc = md5(rel)
@@ -565,7 +565,7 @@ def check_live(pg):
     pg.wait_for_timeout(2800)
     v = pg.evaluate("""() => ({ ver: (document.querySelector('script[src*=match]') || {}).src || '',
         pitch: typeof DS.Match.v97Pitch })""")
-    chk('v=97&b=106' in v['ver'], '라이브 실기 — match.js v=97&b=106', v['ver'][-44:])
+    chk('v=97&b=107' in v['ver'], '라이브 실기 — match.js v=97&b=107', v['ver'][-44:])
     chk(v['pitch'] == 'function', '라이브 실기 — v97Pitch 훅 존재', v['pitch'])
     pg.evaluate(CLEAN)
     pg.wait_for_timeout(300)

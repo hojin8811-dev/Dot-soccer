@@ -8938,7 +8938,7 @@
     }
     return v;
   }
-  function touchSummary(cur) {
+  function touchSummaryParts(cur) {
     cur = cur || touchInit();
     /* v45 — 지시가 숫자로 무엇을 바꿨는지 앞에 붙인다(슈팅 시도 · 수비 접근 속도).
        스트립 폭이 좁아 라벨은 짧게, 배율은 한 번만 보여 준다. */
@@ -8949,8 +8949,19 @@
     if (ch) { head += ' 접근' + (ch > 0 ? '+' : '') + ch + '%'; }
     var short = { '전방 압박': '전방', '밸런스': '양쪽', '표준': '기본' };
     var lab = function (k, v) { var s = touchLabelOf(k, v); return short[s] || s; };
-    return head + ' · ' + lab('mentality', cur.mentality) + ' · ' + lab('pressing', cur.pressing) + ' · ' +
-      lab('line', cur.line) + ' · ' + lab('focus', cur.focus);
+    /* v97b ③ — 4항목은 구분자 좁게(가운데점 공백 없이) 붙여 한 줄에 들어가게 한다 */
+    var vals = lab('mentality', cur.mentality) + '·' + lab('pressing', cur.pressing) + '·' +
+      lab('line', cur.line) + '·' + lab('focus', cur.focus);
+    return { head: head, vals: vals };
+  }
+  function touchSummary(cur) {
+    var p = touchSummaryParts(cur);
+    return p.head + ' · ' + p.vals;
+  }
+  /* v97b ③ — 스트립은 두 줄: 위(작게) 효과 숫자 · 아래(굵게) 지시 4항목 */
+  function touchSummaryHTML(cur) {
+    var p = touchSummaryParts(cur);
+    return '<b class="tl-num">' + p.head + '</b><i class="tl-vals">' + p.vals + '</i>';
   }
   function touchDrawerHTML() {
     var cur = touchInit(), html = '', i, j, g;
@@ -8970,7 +8981,7 @@
   function updateTouchHud(st) {
     if (!st) { return; }
     var chips = document.getElementById('m-tl-chips');
-    if (chips) { chips.textContent = touchSummary(st); }
+    if (chips) { chips.innerHTML = touchSummaryHTML(st); }
     /* v29 ③ — 하단 감독 줄: 감독 성향이 아니라 지금 내가 내린 지시(성향)를 실시간으로 보여 준다 */
     var cs = document.getElementById('m-tk-style');
     if (cs && st.mentality) {
@@ -9077,7 +9088,7 @@
       '</div>' +
       /* v20 ① — 라이브 터치라인 지시: 한 줄 요약 + 탭하면 열리는 지시판 */
       '<div class="m-tac"><button class="tl-strip" id="m-tl-strip" data-act="touchdrawer">' +
-      '<span class="tl-lbl">지시</span><span class="tl-chips" id="m-tl-chips">' + esc(touchSummary()) + '</span><span class="tl-go">조작 ›</span></button></div>' +
+      '<span class="tl-lbl">지시</span><span class="tl-chips" id="m-tl-chips">' + touchSummaryHTML() + '</span><span class="tl-go">조작 ›</span></button></div>' +
       '<div class="m-acts"><button class="btn dark sm wide" data-act="subs">선수 교체</button></div>' +
       '<div class="m-touch" id="m-touch">' + touchDrawerHTML() + '</div>' +
       '</aside></div>' +

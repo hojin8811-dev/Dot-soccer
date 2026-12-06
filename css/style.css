@@ -6122,3 +6122,102 @@ body.in-match #toast { top: 46px; bottom: auto; }
 .tok .apt-w { background: #a5371f; }
 .tok.apt-near .apt-w { background: #7d5410; }
 .tier.t-dong { background: radial-gradient(circle at 34% 28%, #c08d52 0%, #7d4f16 55%, #4e2c05 100%); }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   v97b ② — 경기 오버레이(하프타임 추천서 · 선수 교체 · 첫 경기 코치마크) 다크 에메랄드 통일
+   호진님 제보: 경기 화면·다른 모달은 다크 에메랄드인데 '수석코치 하프타임 교체 추천서'만
+   옛 밝은 크림(#fbf9f2)이라 경기 중 갑자기 눈부시게 튄다.
+   → #m-overlay 에 모달과 같은 변수를 다시 선언해 구조 색(.card2·.ink·.line)을 한 번에 뒤집고,
+     양피지 기준으로 잡아 둔 하드코딩 색(추천 행 태그·적성·경고·팀 토크·교체 목록)만 개별 보정한다.
+     본체 화면 규칙은 건드리지 않는다(#modal .sheet 과 같은 방식).
+   ═══════════════════════════════════════════════════════════════════════ */
+#m-overlay {
+  --card: #12332b; --card2: #0f2b24; --card3: #163a31;
+  --ink: #eaf6dd; --ink2: #b6cfbf; --ink3: #9dbcb0;
+  --line: rgba(200, 241, 105, .16);
+  color: #eaf6dd;
+}
+#m-overlay .adv-panel,
+#m-overlay .sub-panel {
+  background: linear-gradient(166deg, #123429 0%, #0c2a23 62%, #0a2620 100%);
+  border: 1px solid rgba(200, 241, 105, .20);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(200, 241, 105, .06);
+  color: var(--ink);
+}
+#m-overlay .adv-head b, #m-overlay .sub-head b { color: #f3fbdf; }
+#m-overlay .adv-meta, #m-overlay .adv-sub,
+#m-overlay .sub-head span, #m-overlay .sub-min, #m-overlay .sub-title { color: var(--ink3); }
+#m-overlay .adv-row { background: var(--card2); border-color: rgba(218, 184, 108, .16); }
+#m-overlay .adv-row.done { background: rgba(200, 241, 105, .10); border-color: rgba(140, 190, 60, .42); }
+#m-overlay .adv-name { color: #f2fbdd; }
+#m-overlay .adv-ar { color: var(--ink3); }
+#m-overlay .adv-lmeta span { color: var(--ink2); }
+#m-overlay .adv-st.hot { color: #ff9d88; }
+#m-overlay .adv-tag { background: rgba(240, 193, 90, .16); color: #f2cf8a; border-color: rgba(240, 193, 90, .38); }
+#m-overlay .adv-tag.t1 { background: rgba(120, 190, 255, .14); color: #9fd8ff; border-color: rgba(120, 190, 255, .34); }
+#m-overlay .adv-tag.t2 { background: rgba(239, 106, 82, .16); color: #ffb3a2; border-color: rgba(239, 106, 82, .36); }
+#m-overlay .adv-tag.t9 { background: rgba(255, 255, 255, .08); color: #c3d6c9; border-color: rgba(255, 255, 255, .16); }
+/* 적성 배지(○/△/×) — 밝은 양피지 칩이 다크 패널에서 혼자 눈부시지 않게 같은 톤으로 */
+#m-overlay .adv-fit.f1 { background: rgba(150, 220, 90, .22); color: #d3f7a0; }
+#m-overlay .adv-fit.f2 { background: rgba(170, 220, 130, .18); color: #d8f0c0; }
+#m-overlay .adv-fit.f3 { background: rgba(240, 193, 90, .20); color: #ffd98a; }
+#m-overlay .adv-fit.f4 { background: rgba(239, 106, 82, .20); color: #ffb3a2; }
+#m-overlay .adv-l2 .adv-ovr { color: #c8f169; }
+#m-overlay .adv-diff.up { color: #7fe2a0; }
+#m-overlay .adv-diff.down { color: #ff9d88; }
+#m-overlay .adv-bench { color: var(--ink3); }
+#m-overlay .adv-go[disabled] { background: rgba(255, 255, 255, .08); color: #9dbcb0; box-shadow: none; }
+#m-overlay .adv-ok { color: #c8f169; }
+#m-overlay .adv-none { background: rgba(200, 241, 105, .09); border-color: rgba(140, 190, 60, .42); }
+#m-overlay .adv-none b { color: #f2fbdd; }
+#m-overlay .adv-none span { color: var(--ink2); }
+#m-overlay .adv-warn { color: #ff9d88; }
+#m-overlay .adv-tip { background: rgba(200, 241, 105, .10); border-color: rgba(200, 241, 105, .34); }
+#m-overlay .adv-tip b { color: #c8f169; }
+#m-overlay .adv-tip span { color: var(--ink2); }
+/* 하프타임 팀 토크 */
+#m-overlay .tt-box { background: rgba(200, 241, 105, .08); border-color: rgba(140, 190, 60, .30); }
+#m-overlay .tt-head b { color: #eaf6dd; }
+#m-overlay .tt-head span { color: var(--ink3); }
+#m-overlay .tt-btn { background: var(--card2); border-color: rgba(255, 255, 255, .12); }
+#m-overlay .tt-btn b { color: #eaf6dd; }
+#m-overlay .tt-btn em { color: var(--ink3); }
+#m-overlay .tt-btn.on { background: rgba(200, 241, 105, .20); border-color: var(--lime2); }
+#m-overlay .tt-btn.on b { color: #f2fbdd; }
+/* 선수 교체 목록 */
+#m-overlay .sub-item { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .12); color: #eaf6dd; }
+#m-overlay .sub-item.on { background: rgba(200, 241, 105, .18); border-color: var(--lime2); }
+#m-overlay .sub-item .sr { color: #c8f169; }
+#m-overlay .sub-item .sp { color: var(--ink3); }
+#m-overlay .sub-mood { color: var(--ink2); }
+#m-overlay .sub-mood b { filter: brightness(1.75) saturate(1.05); }
+#m-overlay .sub-log b { color: #eaf6dd; }
+/* 첫 공식전 코치마크 카드 */
+#m-overlay .tut-card {
+  background: linear-gradient(166deg, #14382d 0%, #0d2b24 70%, #0a2620 100%);
+  border: 1px solid rgba(200, 241, 105, .22);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .55);
+}
+#m-overlay .tut-kicker { color: #9dbcb0; }
+#m-overlay .tut-kicker b { color: #c8f169; }
+#m-overlay .tut-title { color: #f3fbdf; }
+#m-overlay .tut-body { color: #cfe0d6; }
+#m-overlay .tut-body b { color: #eaf6dd; }
+#m-overlay .tut-dots i { background: rgba(200, 241, 105, .22); }
+#m-overlay .tut-dots i.on { background: #c8f169; }
+#m-overlay .btn.ghost { color: #dcece0; border-color: rgba(255, 255, 255, .22); }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   v97b ③ — 우측 사이드바 `지시` 줄: 4항목 + `조작 ›`가 잘리지 않게 두 줄로 접는다
+   v97까지는 한 줄에 "슛 100% · 균형 · 보통 · 기본 · 양쪽"을 밀어 넣어 844×390 에서도
+   `기...`로 잘렸다(실측 137px 필요 / 113px 자리). 위(작게) = 지시 효과 숫자, 아래(굵게) = 4항목.
+   ═══════════════════════════════════════════════════════════════════════ */
+.tl-chips { display: flex; flex-direction: column; justify-content: center; gap: 0; line-height: 1.1; overflow: hidden; }
+.tl-num {
+  display: block; font-size: 8px; font-weight: 800; letter-spacing: -.1px;
+  color: rgba(233, 244, 221, .66); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tl-vals {
+  display: block; font-style: normal; font-size: 9.5px; font-weight: 900; letter-spacing: -.3px;
+  color: #eaf6dd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}

@@ -14615,6 +14615,13 @@
     ctx.fill();
   }
 
+  /* v97b ① — 화면에 실제로 그려지는 공 반지름(최소 3.4×uiK). 이름표를 공 아래로 비켜 놓을 때
+     같은 값을 써야 "그려진 공"과 "그려진 이름표"가 겹치지 않는다. */
+  function ballDrawR() { return Math.max(3.4 * uiK(), ballAirLook().r); }
+  /* v97b ① — 공 소유자 이름표는 공을 다 그린 뒤(공보다 위) 한 번만 그린다 */
+  var carrierPlate = null;
+  var v97bt = { plate: null, ball: null, moved: 0 };
+
   function drawMatchBall(x, y, r, groundY) {
     var hot = ball.kind === 'shot';
     var airborne = ball.z > 0.05;
@@ -15897,9 +15904,17 @@
     /* ── 체력 경고 게이지 (40% 이하) ── */
     if (p.stam <= 40) { drawFatigue(p, cx, cy, r, ringW); }
 
-    /* ── GK 뱃지 · 공 소유자 이름표 ── */
+    /* ── GK 뱃지 · 공 소유자 이름표 ──
+       v97b ① — 이름표를 여기서 바로 그리면, 뒤이어 그리는 공(발 앞·발밑)이 이름 첫 글자를
+       덮어 '조찬영'이 'ㅈ[⚽]영'처럼 읽혔다. 그래서 그리기를 **공 뒤로 미루고**(렌더 함수에서
+       공을 다 그린 다음 drawNamePlate 호출), 공이 이름표 쪽으로 그려졌으면 그 아래로 내린다. */
     if (isCarrier) {
-      drawNamePlate(p, cx, g.y + 4.2 * lk, tf);
+      var bScr = scr(ball.x, ball.y), bA2 = ballAirLook();
+      var bBottom = bScr.y - bA2.zpx - bA2.r * 0.35 + ballDrawR();   /* 그려진 공의 아래 끝 */
+      var py0 = g.y + 4.2 * lk;
+      var py1 = Math.max(py0, bBottom + 1.2 * uiK());
+      if (py1 > py0 + 0.2) { v97bt.moved += 1; }
+      carrierPlate = { p: p, cx: cx, y: py1, tf: tf };
     } else if (gk) {
       var gb = clamp(r * 0.62, 1.9, 4.2 * lk);
       var gw = Math.max(6.2, gb * 3.0);
@@ -15932,7 +15947,8 @@
     var label = short(p.name);
     var lh = lb + 3.1 * uk;
     var tw2 = ctx.measureText(label).width + lh * 0.9;
-    ctx.fillStyle = 'rgba(6,26,22,0.82)';
+    /* v97b ① — 잔디·그림자 위에서도 글자가 읽히게 판을 살짝 더 짙게(0.82 → 0.90) */
+    ctx.fillStyle = 'rgba(6,26,22,0.90)';
     roundRect(cx - tw2 / 2, y, tw2, lh, lh / 2);
     ctx.fill();
     ctx.strokeStyle = tf.ring2;
@@ -15942,6 +15958,9 @@
     ctx.fillStyle = tf.text;
     ctx.fillText(label, cx, y + lh / 2 + 0.4 * uk);
     ctx.textAlign = 'left';
+    /* v97b 검수용 — 이름표 사각형과 글자 크기(공 겹침 자동 측정) */
+    v97bt.plate = { name: p.name, short: label, x: Math.round((cx - tw2 / 2) * 10) / 10, y: Math.round(y * 10) / 10,
+      w: Math.round(tw2 * 10) / 10, h: Math.round(lh * 10) / 10, lb: Math.round(lb * 100) / 100 };
   }
 
   /* 체력 40% 이하 경고 — 토큰 우상단 점 + 링 바깥 게이지 (노랑 25~40% / 빨강 25% 미만) */
@@ -16365,6 +16384,7 @@
 
     drawShotTrail();
 
+    carrierPlate = null; v97bt.plate = null;   /* v97b ① — 이번 프레임 공 소유자 이름표 자리 */
     for (i = 0; i < arr.length; i++) { drawPlayer(arr[i]); }
     /* v29 ② — 세트피스 니어/파포스트 라벨은 토큰 위에 */
     drawSetpieceLabels();
@@ -16449,6 +16469,13 @@
       ctx.beginPath(); ctx.arc(bp.x, byy, r * 2.6, 0, Math.PI * 2); ctx.fill();
     }
     drawMatchBall(bp.x, bp.y - zpx - r * 0.35, r, bp.y);
+    /* v97b ① — 공을 다 그린 뒤에 공 소유자 이름표를 그린다(공이 이름 글자를 덮지 않게) */
+    if (carrierPlate) {
+      drawNamePlate(carrierPlate.p, carrierPlate.cx, carrierPlate.y, carrierPlate.tf);
+      carrierPlate = null;
+    }
+    v97bt.ball = { x: Math.round(bp.x * 10) / 10, y: Math.round((bp.y - zpx - r * 0.35) * 10) / 10,
+      r: Math.round(ballDrawR() * 100) / 100 };
     /* v71 QA — 실제로 '그려진' 공 좌표(서브프레임 보간 결과)를 남긴다 */
     v71t.drawBall = { x: Math.round(bp.x * 100) / 100, y: Math.round((bp.y - zpx) * 100) / 100,
       z: Math.round(ball.z * 1000) / 1000, a: Math.round(renderAlpha * 1000) / 1000,
@@ -18813,6 +18840,23 @@
     play.atkSide = side;
     return { name: p.name, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 };
   };
+  /* v97b QA — 공 소유자 이름표가 공에 가리는지 도형으로 잰다(이름표 사각형 ∩ 공 원).
+     overlap 0 = 안 겹침 · gap = 공 아래 끝과 이름표 위 사이 여백(px) */
+  M.v97b = function () {
+    var pl = v97bt.plate, b = v97bt.ball;
+    var out = { plate: pl, ball: b, moved: v97bt.moved, overlap: null, gap: null, view: camMode,
+      box: { w: W, h: H } };
+    if (pl && b) {
+      var nx = clamp(b.x, pl.x, pl.x + pl.w);
+      var ny = clamp(b.y, pl.y, pl.y + pl.h);
+      var d = Math.hypot(b.x - nx, b.y - ny);
+      out.overlap = Math.round(Math.max(0, b.r - d) * 100) / 100;
+      out.gap = Math.round((pl.y - (b.y + b.r)) * 100) / 100;
+    }
+    return out;
+  };
+  M.qaV97bReset = function () { v97bt.moved = 0; return true; };
+
   /* v75 QA — 수비 라인·GK 스냅샷(양 팀). 프레임 단위로 읽어 표·그래프로 쓴다. */
   M.v75 = function () {
     function one(side) {
