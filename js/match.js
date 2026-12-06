@@ -9747,15 +9747,16 @@
     xg *= 1 + (finK - 1) * 0.35;
     /* v54 — ⚡ 캐논 감아차기: 결정력·xG 폭증 */
     if (lsk) { xg *= V54.legendShotXg; }
+    /* v97c — 골 추첨은 v97과 같은 자리·같은 순서로 뽑아 RNG 흐름을 바꾸지 않고,
+       판정만 '골문 안으로 향한(onTarget) 슛'으로 묶는다. v97까지는 `if (!onTarget) xg *= 0.12`
+       뒤에도 이 추첨이 그대로 쓰여, 공이 포스트 바깥(shotAimX = hw+0.45~4.9)으로 날아가는데
+       GOAL!! 팝업·전광판·컷인이 뜨는 '골대 밖 골'이 가능했다. 골대 강타(post)도 골이 아니다. */
+    var goalRoll = chance(clamp(xg, 0.01, 0.66));
     /* v84 — 조준을 골문 기하(V84)에 맞춘다. 온타깃은 골포스트 안쪽, 빗나감은 포스트 바로 바깥,
        골대 타격은 포스트·크로스바 정확히. (v83까지는 온타깃이 38~62로 조준돼 골문(44.6~55.4) 밖으로
        나간 공이 '골'이 되는 판정·렌더 불일치가 있었다) */
     var postHit = V84.on && !onTarget && chance(V84.postK);
-    /* v97c — 골은 '골문 안으로 향한(onTarget) 슛'만 성립한다. v97까지는 `if (!onTarget) xg *= 0.12`
-       뒤에도 isGoal 추첨이 남아, 공이 포스트 바깥(shotAimX = hw+0.45~4.9)으로 날아가는데
-       GOAL!! 팝업·전광판·컷인이 뜨는 '골대 밖 골'이 경기당 0.1~0.2개 새어 나왔다.
-       골대 강타(post)도 골이 아니다 — 판정과 화면(조준점)을 같은 기준으로 묶는다. */
-    var isGoal = onTarget && !postHit && chance(clamp(xg, 0.01, 0.66));
+    var isGoal = onTarget && !postHit && goalRoll;
     if (qaShotForce) {
       if (typeof qaShotForce.post === 'boolean') { postHit = !!qaShotForce.post && !onTarget; }
       if (typeof qaShotForce.isGoal === 'boolean') { isGoal = !!qaShotForce.isGoal && onTarget && !postHit; }

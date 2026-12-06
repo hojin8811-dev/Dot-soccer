@@ -6,9 +6,9 @@
 | --- | --- | --- |
 | **①** | **경기 결과 모달 글자색이 배경에 묻히지 않는다** — `🎙 수석코치 한 줄`(1.07:1) · `📋 약점/분석` 카드(`상대/우리/진단` 1.18 · bullet 1.18 · 라벨 1.85) · 주급 정산 · 선수 평점 · 성장 태그 · xG맵 탭 · 2군 리그 줄 · 폼 칩을 다크 팔레트로. `v97_contrast.py`를 경기 결과서(모든 보상/대회 섹션)와 나머지 모달 23종까지 확장해 **저대비 0건** | `css/style.css` (v97c 절) · `scripts/v97_contrast.py` |
 | **②** | **종료 휘슬 보류가 홈·원정 모두 동작** — 검사가 홈 공을 자기 진영(y=100)에 붙들고 있었고, QA 훅이 상한(18초) 타이머를 매 프레임 되돌렸다. 홈 36/원정 118로 교정 + `qaEndWatch`를 읽기 전용으로 → `v97_check end` **15/15** | `scripts/v97_check.py` · `js/match.js` `v96dHoldLast` |
-| **③** | **골이 들어가지 않았는데 GOAL 표시가 뜨지 않는다** — 골 판정을 **온타깃·비골대강타** 슛으로 한정(골대 밖 골 0) · 85분+ 발사 카드를 `⏱ 극장 슛!`으로(선방·빗나감에 GOAL 카드 0) · 하프타임/새 경기로 새던 GOAL 예약 카드·전광판 잔상 소거 | `js/match.js` `shoot()` · `WCUT.late` · `clearGoalShow()` · `M.start` |
+| **③** | **골이 들어가지 않았는데 GOAL 표시가 뜨지 않는다** — 골 판정을 **온타깃·비골대강타** 슛으로 한정(골대 밖 골 0 · 24경기 1.33골) · 85분+ 발사 카드를 `⏱ 극장 슛!`으로(선방·빗나감에 GOAL 카드 0) · 하프타임/새 경기로 새던 GOAL 예약 카드·전광판 잔상 소거 | `js/match.js` `shoot()` · `WCUT.late` · `clearGoalShow()` · `M.start` |
 
-**검증** — `scripts/v97c_check.py` `ver` 15 · `contrast` 7(합계 **0 low-contrast**) · `end` 4(`v97_check end` 15/15) · `goal` 25(골대 밖·골대 강타·선방 → GOAL 0 / 실제 골만 GOAL · 실경기 6경기 80슛 골대 밖 골 **0**) · 회귀 `v97b_check` **87/87** · `__DS_ERRS 0`
+**검증** — `scripts/v97c_check.py` `ver` 15 · `contrast` 7(합계 **0 low-contrast**) · `end` 4(`v97_check end` 15/15) · `goal` 25(골대 밖·골대 강타·선방 → GOAL 0 / 실제 골만 GOAL · 실경기 6경기 60+슛 골대 밖 골 **0** · 24경기 1.33골) · 회귀 `v97b_check` **87/87** · `__DS_ERRS 0`
 
 **라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=97&b=108` — 커밋 `be425cb` · Pages **built** · **라이브 md5 7/7 일치** · 라이브 실기 `scripts/v97c_check.py live` **12/12** · 캡처 `preview/v97c/`
 

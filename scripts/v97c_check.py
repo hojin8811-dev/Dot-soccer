@@ -104,7 +104,8 @@ def check_ver():
     chk('v96dHoldLast' in mt and 'var w = v96dHoldLast;' in mt,
         'match.js — qaEndWatch 부작용 제거(상한 타이머 보존)', '')
     # ③ 골 판정 ↔ 화면 일치
-    chk('var isGoal = onTarget && !postHit && chance(' in mt, 'match.js — 골은 온타깃·비(非)골대강타 슛만', '')
+    chk('var goalRoll = chance(' in mt and 'var isGoal = onTarget && !postHit && goalRoll;' in mt,
+        'match.js — 골은 온타깃·비(非)골대강타 슛만(RNG 순서 유지)', '')
     chk("late: { img: 'assets/cutin/cutin-goal-shot.webp', word: '⏱ 극장 슛!'" in mt,
         'match.js — 85분+ 발사 카드는 극장 슛(GOAL 문구 0)', '')
     chk('M.qaShotForce = function' in mt and 'M.v97c = function' in mt,
