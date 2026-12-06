@@ -8,7 +8,7 @@
 | **②** | **하프타임 추천서도 다크 에메랄드** — `#m-overlay` 가 변수를 재선언하지 않아 `.adv-panel`/`.sub-panel` 만 루트 양피지(#fbf9f2)를 물려받아 경기 중 혼자 눈부셨다. `#m-overlay` 에 모달과 같은 변수 + 그라데이션을 주고, 하드코딩 크림 부품(추천 태그·적성 배지·OVR·경고·팀 토크·교체 목록·코치마크 카드)을 개별 교정 — 대비 4.5:1 미달 0 | `css/style.css` (v97b 절) |
 | **③** | **우측 `지시` 줄이 잘리지 않는다** — 한 줄에 4항목 + 효과 숫자를 밀어 넣어 `슛 100% · 균형 · 보통 · 기...` 로 잘렸다(137px 필요/113px 자리). **두 줄**로 접는다 — 위 8px `슛×1.3 접근+9%`, 아래 9.5px `총공세·전방·올리기·우측`, 오른쪽 `조작 ›` 온전 | `js/game.js` `touchSummaryHTML()` · `css/style.css` `.tl-num/.tl-vals` |
 
-**검증** — `scripts/v97b_check.py` **88항목 PASS** (`ver` 12 · `plate` 20/20 — 중계·전체 × 홈·어웨이 스윕, 이름표∩공 **overlap 0**, 옛 자리였다면 겹쳤던 프레임 60~130 · `half` 22/22 — 844×390·740×360, 패널 휘도 0.02 · 크림 잔재 0 · 대비 4.5:1 미달 **0건** · `strip` 34/34 — 4조합 × 2해상도 말줄임 0) · 회귀 `v97_check` ver 13/13 · pitch 14/14 · contrast 3/3 · solo·open 29/29 · `__DS_ERRS 0`
+**검증** — `scripts/v97b_check.py` **87항목 PASS** (`ver` 11 · `plate` 20/20 — 중계·전체 × 홈·어웨이 스윕, 이름표∩공 **overlap 0**, 옛 자리였다면 겹쳤던 프레임 60~130 · `half` 22/22 — 844×390·740×360, 패널 휘도 0.02 · 크림 잔재 0 · 대비 4.5:1 미달 **0건** · `strip` 34/34 — 4조합 × 2해상도 말줄임 0) · 회귀 `v97_check` ver 13/13 · pitch 14/14 · contrast 3/3 · solo·open 29/29 · `__DS_ERRS 0`
 
 **라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=97&b=107` — 커밋 `e54f4e1` · Pages **built** · **라이브 md5 7/7 일치** · 라이브 실기 `scripts/v97b_check.py live` 10/10 · `live plate` 30/30 · `live strip` 44/44 · 캡처 `preview/v97b/`(`v97b-live-halftime-844x390.png`)
 
