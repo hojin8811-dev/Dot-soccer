@@ -4352,7 +4352,7 @@
       '<div class="rline"><span>💰 금화 지원금</span><b style="margin-left:auto">1,500</b><em class="tiny muted" style="margin-left:6px">오늘 ' + (3 - g) + '/3 사용</em></div>' +
       '<div class="rline"><span>💚 팀 컨디션 회복</span><b style="margin-left:auto">+20</b><em class="tiny muted" style="margin-left:6px">오늘 ' + (3 - c) + '/3 사용</em></div></div>' +
       '<button class="btn primary wide" data-act="adgold"' + (g > 0 ? '' : ' disabled') + '>📺 광고 보고 지원금 · 1,500 (' + g + '/3)</button>' +
-      '<button class="btn dark wide" style="margin-top:5px" data-act="adcond"' + (c > 0 ? '' : ' disabled') + '>📺 광고 보고 컨디션 +20 (' + c + '/3)</button>' + +
+      '<button class="btn dark wide" style="margin-top:5px" data-act="adcond"' + (c > 0 ? '' : ' disabled') + '>📺 광고 보고 컨디션 +20 (' + c + '/3)</button>' +
       (g > 0 || c > 0 ? '' : '<div class="tiny muted" style="margin-top:6px">오늘 보상은 모두 받았습니다 — 내일 0시에 다시 3/3 으로 찼니다.</div>') +
       '<button class="btn ghost wide" style="margin-top:6px" data-act="closemodal">닫기</button>');
   }
@@ -5082,12 +5082,19 @@
     }
     return y;
   }
-  /* v42 — 새 유소년에게 코치·아카데미·스폰서·감독 스킬의 잠재 보정을 얹는다 */
-  function applyYouthBonus(p) {
+  /* v42 — 새 유소년에게 코치·아카데미·스폰서·감독 스킬의 잠재 보정을 얹는다
+     v99 ⑤ — 보너스는 **기본 추첨 등급의 잠재 구간 안에서만** 오른다.
+     호진님: "한 시즌 돌면 레전드 다 챙김" — 전에는 +4~8만 받아도 금 85~88이 89를 넘어
+     등급이 레전드로 승격됐다. 이제 은 ≤84 · 금 ≤88 · 원더키드 ≤92 로 막혀서
+     레전드는 기본 추첨 5%(잠재 89~92)에서만 나온다. 등급·잠재·별 표기 불일치도 생기지 않는다. */
+  function applyYouthBonus(p, forceBonus) {
     if (!p) { return p; }
-    var bonus = youthPotBonus();
+    var bonus = (typeof forceBonus === 'number') ? forceBonus : youthPotBonus();
+    var base = (typeof p.pot === 'number') ? p.pot : 70;
+    var tier = DS.youthPotTier(base);          /* 보너스 전(추첨 원본) 구간 */
     if (bonus > 0) {
-      p.pot = clamp((typeof p.pot === 'number' ? p.pot : 70) + bonus, 20, 94);
+      var cap = (tier && typeof tier.max === 'number') ? tier.max : 94;
+      p.pot = clamp(base + bonus, 20, Math.min(94, cap));
       p.rarity = DS.youthRarityForPot(p.pot);
       p.potTier = DS.youthPotTier(p.pot).key;
     }
@@ -5838,6 +5845,202 @@
     toast(p.name + ' 영입 완료 · ' + fmt(mktFee) + ' · 주급 ' + fmt(L.wage));
   }
 
+  /* ═══════════════════════  v99 ③ — 영입 협상(밀당)  ═══════════════════════
+     호진님: "영입이 한 번에 바로 안 되고, 등급·OVR에 따라 1~2번 튕기면서
+     조건을 올려 오고, 다시 협상하고 마지막에 도장 찍는 느낌으로."
+     · 선수·감독 모두 같은 흐름: 제안 → 역제안(+10~20%) → (재역제안) → 도장.
+     · 등급(금·레전드)이나 OVR 82+는 2회, 그 밖은 1회 튕긴다.
+     · 연타로 이중 영입·이중 차감이 생기지 않게: 단계 확인 + 이적시장 매물 재확인 +
+       이미 영입/선임된 대상인지 확인으로 막는다(확인은 실행 직전에 한 번 더).
+     · 자금이 모자라면 버튼을 잠그고 '얼마가 모자란지'를 그 자리에서 보여 준다. */
+  var negoSess = null;
+  var negoBusy = false;
+  var NEGO_WHY = {
+    player: [
+      '구단이 "이 금액으론 안 됩니다" — 이적료를 조금 더 부르고 있습니다.',
+      '선수가 "이 구단 비전이 맞나" 고민하며 조건을 올려 왔습니다.',
+      '다른 구단이 더 높은 금액을 제시했다며 역제안이 왔습니다.',
+      '에이전트가 "주급·이적료를 조금만 더" 하며 버티고 있습니다.'
+    ],
+    manager: [
+      '감독이 "계약 기간·대우를 더 주셔야" 하며 조건을 올려 왔습니다.',
+      '감독이 구단 비전과 전력 보강 계획을 물으며 계약금을 더 요구합니다.',
+      '다른 구단에서도 감독에게 손을 내밀었다며 재협상을 요청합니다.'
+    ]
+  };
+
+  function negoBouncesOf(rarity, ovr) {
+    if (rarity === 'legend' || rarity === 'geum' || (typeof ovr === 'number' && ovr >= 82)) { return 2; }
+    return 1;
+  }
+  function negoRaise(fee) {
+    var k = 1.10 + Math.random() * 0.10;             /* +10~20% */
+    return Math.max(50, Math.round(fee * k / 50) * 50);
+  }
+  function negoWhy(kind, i) {
+    var list = NEGO_WHY[kind] || NEGO_WHY.player;
+    return list[(i || 0) % list.length];
+  }
+  function negoFeeOf(s) {
+    if (!s) { return 0; }
+    return s.kind === 'player' ? marketFee(s.fee) : Math.round(s.fee);
+  }
+
+  function negoStart(kind, id) {
+    if (kind === 'player') {
+      if (!mktOpen()) { toast('이적시장이 마감됐습니다 · ' + mktNextLabel()); return; }
+      var t = ensureMarket(), i, L = null;
+      for (i = 0; i < t.listings.length; i++) { if (t.listings[i].id === id) { L = t.listings[i]; } }
+      if (!L) { toast('이미 마감된 매물입니다.'); return; }
+      if (squadFull()) { openSquadFullSheet({ kind: 'sign', id: id }); return; }
+      var p = listingPlayer(L);
+      if (!p) { toast('매물 정보를 찾을 수 없습니다.'); return; }
+      negoSess = { kind: 'player', id: id, stage: 'offer', base: L.fee, fee: L.fee, bump: 0,
+        bounces: negoBouncesOf(p.rarity, DS.ratingOf(p)), wage: L.wage || 0,
+        name: p.name, pos: p.pos, age: p.age, ovr: DS.ratingOf(p), rarity: p.rarity, why: '',
+        pic: DS.Art.portraitSrc(p) };
+    } else {
+      var sm = DS.managerOf(id);
+      if (!sm) { return; }
+      if (S.managers.indexOf(sm.id) >= 0) { toast('이미 보유한 감독입니다.'); return; }
+      var price = Math.round(DS.managerPrice(sm));
+      negoSess = { kind: 'manager', id: id, stage: 'offer', base: price, fee: price, bump: 0,
+        bounces: negoBouncesOf(sm.rarity, null), wage: 0,
+        name: sm.name, pos: sm.formation, age: sm.age, ovr: null, rarity: sm.rarity, why: '',
+        pic: DS.Art.managerHead(sm) };
+    }
+    negoRender();
+  }
+
+  function negoRender() {
+    var s = negoSess;
+    if (!s) { return; }
+    var feeNow = negoFeeOf(s), short = S.money < feeNow, lack = feeNow - S.money;
+    var rc = (DS.RARITY[s.rarity] || { name: '은', color: '#2f6f9e' });
+    var head = '<div class="nego-hero">' +
+      '<div class="nego-face">' + (s.pic ? '<img src="' + s.pic + '" alt="">' : '') + '</div>' +
+      '<div class="nego-id"><b>' + esc(s.name) + '</b>' +
+      '<span class="nego-sub">' + esc(String(s.pos || '')) + (s.age ? ' · ' + s.age + '세' : '') +
+      (s.ovr != null ? ' · OVR ' + s.ovr : '') + '</span>' +
+      '<span class="chip" style="background:' + rc.color + '22;color:' + rc.color + '">' + rc.name + '</span></div></div>';
+    var kv = '<div class="nego-kv"><span>' + (s.kind === 'player' ? '이적료' : '계약금') + '</span><b>' + fmt(feeNow) + '</b></div>' +
+      (s.kind === 'player' && s.wage ? '<div class="nego-kv"><span>주급</span><b>' + fmt(s.wage) + '</b></div>' : '') +
+      '<div class="nego-kv"><span>보유 자금</span><b class="' + (short ? 'red' : '') + '">' + fmt(S.money) + '</b></div>';
+    var body, cls = '';
+    if (s.stage === 'offer') {
+      body = head + kv +
+        '<div class="nego-note">상대와 접촉합니다. 등급·OVR에 따라 <b>' + s.bounces + '번</b>의 역제안이 올 수 있습니다 ' +
+        '(이적료·계약금이 10~20% 오른 조건). 재협상해서 마지막에 도장을 찍으면 영입이 확정됩니다.</div>' +
+        (short ? '<div class="nego-lack">자금이 ' + fmt(lack) + ' 모자랍니다 — 먼저 선수를 내놓거나 자금을 마련하세요.</div>' : '') +
+        '<div class="nego-btns"><button class="btn primary grow" data-act="negooffer"' + (short ? ' disabled' : '') + '>영입 제안</button>' +
+        '<button class="btn ghost" data-act="negocancel">취소</button></div>';
+    } else if (s.stage === 'counter') {
+      body = head + kv +
+        '<div class="nego-why">' + esc(s.why) + '</div>' +
+        '<div class="nego-diff">' + (s.kind === 'player' ? '이적료' : '계약금') + ' ' + fmt(s.prev) +
+        ' → <b>' + fmt(feeNow) + '</b> <em>+' + Math.round((s.fee / s.base - 1) * 100) + '%</em></div>' +
+        (short ? '<div class="nego-lack">자금이 ' + fmt(lack) + ' 모자랍니다 — 이 조건은 지금 받아들일 수 없습니다.</div>' : '') +
+        '<div class="nego-btns"><button class="btn primary grow" data-act="negocounter"' + (short ? ' disabled' : '') + '>재제안 · ' + fmt(feeNow) + '</button>' +
+        '<button class="btn ghost" data-act="negocancel">취소</button></div>';
+    } else {
+      cls = 'nego-stamp-on';
+      body = head + kv +
+        '<div class="nego-stamp">✓ 조건 합의 — 이제 도장만 남았습니다</div>' +
+        '<div class="nego-note">최종 ' + (s.kind === 'player' ? '이적료 ' : '계약금 ') + '<b>' + fmt(feeNow) + '</b>' +
+        (s.kind === 'player' ? ' · 주급 ' + fmt(s.wage) : '') + '</div>' +
+        (short ? '<div class="nego-lack">자금이 ' + fmt(lack) + ' 모자랍니다 — 도장을 찍을 수 없습니다.</div>' : '') +
+        '<div class="nego-btns"><button class="btn primary grow" data-act="negostamp"' + (short ? ' disabled' : '') + '>도장 찍고 ' +
+        (s.kind === 'player' ? '영입 확정' : '선임 확정') + '</button>' +
+        '<button class="btn ghost" data-act="negocancel">취소</button></div>';
+    }
+    setSheet(s.kind === 'player' ? '영입 협상 · 선수' : '영입 협상 · 감독',
+      '<div class="nego" data-stage="' + s.stage + '">' + body + '</div>', 'nego-sheet');
+  }
+
+  /* 렌더용 — 지금 세션의 매물 열람 객체를 찾는다(없으면 null) */
+  function ensureMarketListing(id) {
+    var t = S.transfer, i;
+    if (!t || !t.listings) { return null; }
+    for (i = 0; i < t.listings.length; i++) { if (t.listings[i].id === id) { return t.listings[i]; } }
+    return null;
+  }
+
+  function negoOffer() {
+    var s = negoSess;
+    if (!s || s.stage !== 'offer') { return; }
+    s.prev = s.fee;
+    s.why = negoWhy(s.kind, 0);
+    s.bump = 1;
+    s.fee = negoRaise(s.base);
+    s.stage = 'counter';
+    negoRender();
+  }
+
+  function negoCounter() {
+    var s = negoSess;
+    if (!s || s.stage !== 'counter') { return; }
+    if (s.bump < s.bounces) {
+      s.prev = s.fee;
+      s.bump += 1;
+      s.why = negoWhy(s.kind, s.bump - 1);
+      s.fee = negoRaise(s.fee);
+      negoRender();
+      return;
+    }
+    s.stage = 'stamp';
+    negoRender();
+  }
+
+  function negoCancel() {
+    var kind = negoSess ? negoSess.kind : null;
+    negoSess = null; negoBusy = false;
+    closeModal();
+    if (kind === 'manager') { managerRoom(); }
+    else { renderShop(); }
+  }
+
+  /* 마지막 도장 — 여기서만 실제로 차감한다(연타·중복 방지) */
+  function negoStamp() {
+    var s = negoSess;
+    if (!s || s.stage !== 'stamp' || negoBusy) { return; }
+    negoBusy = true;
+    try {
+      var fee = negoFeeOf(s);
+      if (s.kind === 'player') {
+        var t = ensureMarket(), i, L = null;
+        for (i = 0; i < t.listings.length; i++) { if (t.listings[i].id === s.id) { L = t.listings[i]; } }
+        if (!L) { toast('이미 마감된 매물입니다.'); negoSess = null; negoBusy = false; closeModal(); renderShop(); return; }
+        if (squadFull()) { toast('선수단 정원이 가득했습니다 — 선수를 방출한 뒤 다시 시도하세요.'); negoBusy = false; return; }
+        if (S.money < fee) { toast('이적료가 부족합니다 (' + fmt(fee) + ')'); negoBusy = false; negoRender(); return; }
+        /* 확정 이적료를 매물에 반영해 두고 기존 영입 경로로 넘긴다(저장 데이터 호환) */
+        L.fee = s.fee; L.negotiated = 1;
+        negoSess = null;
+        closeModal();
+        doSignListing(s.id);
+        negoBusy = false;
+        return;
+      }
+      var sm = DS.managerOf(s.id);
+      if (!sm) { negoSess = null; negoBusy = false; closeModal(); return; }
+      if (S.managers.indexOf(sm.id) >= 0) { toast('이미 보유한 감독입니다.'); negoSess = null; negoBusy = false; closeModal(); managerRoom(); return; }
+      if (S.money < fee) { toast('금화가 부족합니다 (' + fmt(fee) + ')'); negoBusy = false; negoRender(); return; }
+      S.money -= fee;
+      S.managers.push(sm.id);
+      S.manager = sm.id;
+      S.mgrCand = (S.mgrCand || []).filter(function (x) { return x !== sm.id; });
+      S.log.push('S' + S.season + ' 감독 영입 — ' + sm.name + ' · 계약금 ' + fmt(fee) + ' (협상 ' + s.bump + '회)');
+      save();
+      negoSess = null; negoBusy = false;
+      closeModal();
+      renderAll();
+      managerRoom();
+      toast(sm.name + ' 감독 영입 · 선임 완료 · ' + fmt(fee));
+    } catch (eN) {
+      negoBusy = false;
+      toast('영입 처리 중 문제가 생겼습니다 — 다시 시도해 주세요.');
+    }
+  }
+
   function doNegotiate(id) {
     if (!mktOpen()) { toast('이적시장이 마감됐습니다 · ' + mktNextLabel()); return; }
     var t = ensureMarket(), i, L = null;
@@ -5962,7 +6165,7 @@
         subStatLine(p) +
         '<div class="fee"><b>' + fmt(marketFee(L.fee)) + '</b><span>주급 ' + fmt(L.wage) + (scoutDiscount() ? ' · 스카우터 -' + Math.round(scoutDiscount() * 100) + '%' : '') + '</span></div>' +
         '<div class="row mkt-btns">' +
-        '<button class="btn primary sm" data-act="sign" data-id="' + L.id + '" ' + ((!open || S.money < marketFee(L.fee)) ? 'disabled' : '') + '>영입</button>' +
+        '<button class="btn primary sm" data-act="sign" data-id="' + L.id + '" ' + ((!open) ? 'disabled' : '') + '>영입</button>' +
         '<button class="btn ghost sm" data-act="nego" data-id="' + L.id + '" ' + ((!open || L.negotiated || (L.negoTries || 0) >= 3) ? 'disabled' : '') + '>' + (L.negotiated ? '협상 완료' : ((L.negoTries || 0) >= 3 ? '협상 소진' : '협상 ' + (3 - (L.negoTries || 0)) + '회')) + '</button>' +
         '</div></div></div>';
     }
@@ -6670,6 +6873,11 @@
   }
   function moodHTML(compact) {
     var m = DS.teamMood(S.morale, S.form), i, f, dots = '';
+    /* v99 ④ — 합산 점수만 보이던 팀 분위기 카드에 **실제 사기 수치**와 **결정력 보정치**를
+       함께 적는다. 호진님: "사기 숫자가 안 보여서 얼마인지 모르겠다".
+       하드코딩이 아니라 지금 세이브의 S.morale 과 DS.teamMood 계산값을 그대로 읽어 쓴다
+       (경기 뒤 사기·폼이 바뀌면 이 함수가 다시 그려지며 같이 갱신된다). */
+    var rawMorale = clamp(Math.round(typeof S.morale === 'number' ? S.morale : 66), 0, 100);
     for (i = 0; i < m.form.length; i++) {
       f = m.form[i];
       dots += '<i class="md-dot ' + (f === 'W' ? 'w' : (f === 'D' ? 'd' : 'l')) + '">' + (f === 'W' ? '승' : (f === 'D' ? '무' : '패')) + '</i>';
@@ -6677,10 +6885,12 @@
     if (!m.form.length) { dots = '<span class="tiny muted">아직 경기 기록이 없습니다</span>'; }
     return '<div class="mood">' +
       '<div class="md-top"><span class="md-label" style="background:' + m.color + '22;color:' + m.color + '">' + m.label + '</span>' +
-      '<b class="md-score" style="color:' + m.color + '">' + m.score + '</b><em>사기 + 최근 흐름</em></div>' +
+      '<b class="md-score" style="color:' + m.color + '">' + m.score + '</b><em>분위기</em>' +
+      '<span class="md-raw">사기 <b>' + rawMorale + '</b></span></div>' +
       '<div class="md-form">' + dots + '</div>' +
       (compact ? '' : '<div class="tiny muted" style="margin-top:3px">' + m.desc + '</div>') +
-      '<div class="md-mult">결정력 ×' + m.mult.toFixed(3) + ' · 전술 시너지 <b>' + (lockSynText() || '없음') + '</b></div></div>';
+      '<div class="md-mult">결정력 ×' + m.mult.toFixed(3) + ' <span class="md-mk">(사기 ' + rawMorale +
+      ' 기준)</span> · 전술 시너지 <b>' + (lockSynText() || '없음') + '</b></div></div>';
   }
   function lockSynText() {
     var syn = DS.lockSynergy(starters()), out = [], i;
@@ -7027,9 +7237,23 @@
     var pad = 7, legH = 18;   /* v25 — 하단 범례가 잘리지 않게 여유를 준다 */
     var pw = w - pad * 2, ph = h - pad * 2 - legH;
     /* v25 — 경기 화면과 같은 방향: 월드 y=0(홈의 공격 골문)이 오른쪽. 이전에는 좌우가 뒤집혀
-       우리 슈팅이 상대 골문 반대편에 찍혔다. */
-    var X = function (wy) { return pad + (1 - clamp(wy, 0, 120) / 120) * pw; };
-    var Y = function (wx) { return pad + (clamp(wx, 0, 100) / 100) * ph; };
+       우리 슈팅이 상대 골문 반대편에 찍혔다.
+       v99 ⑥ — v97에서 피치가 120 → 154로 길어졌는데 미니맵만 120 기준이라
+       (a) 중앙선·박스·골문이 실제 좌표와 어긋나고 (b) **y가 120을 넘는 슛(상대 골문 쪽)이
+       120으로 잘려 왼쪽 골라인 한 줄에 세로로 겹쳐** 찍혔다. 호진님 제보의 빨강 세로줄이다.
+       이제 경기 엔진의 실제 좌표(M.geom)를 그대로 쓴다. */
+    var G = (DS.Match && DS.Match.geom) ? DS.Match.geom() : null;
+    var WH = (G && G.worldH) ? G.worldH : 154;
+    var WW = (G && G.worldW) ? G.worldW : 100;
+    var boxD = (G && G.boxD) ? G.boxD : 24.25;
+    var boxX0 = (G && G.boxX0) ? G.boxX0 : 20.35, boxX1 = (G && G.boxX1) ? G.boxX1 : 79.65;
+    var sixD = (G && G.sixD) ? G.sixD : 8.08;
+    var sixX0 = (G && G.sixX0) ? G.sixX0 : 36.53, sixX1 = (G && G.sixX1) ? G.sixX1 : 63.47;
+    var circR = (G && G.circ) ? G.circ : 13.46;
+    var goalHW = (G && G.goalHalfW) ? G.goalHalfW : 7.6;
+    var midY = (G && G.midY) ? G.midY : WH / 2;
+    var X = function (wy) { return pad + (1 - clamp(wy, 0, WH) / WH) * pw; };
+    var Y = function (wx) { return pad + (clamp(wx, 0, WW) / WW) * ph; };
     var i, sh, xg, rad, col;
     c.clearRect(0, 0, w, h);
     /* 잔디 */
@@ -7044,17 +7268,23 @@
     c.strokeStyle = 'rgba(210,240,220,.42)';
     c.lineWidth = 1;
     c.strokeRect(pad + 0.5, pad + 0.5, pw - 1, ph - 1);
-    c.beginPath(); c.moveTo(X(60), pad); c.lineTo(X(60), pad + ph); c.stroke();
-    c.beginPath(); c.arc(X(60), Y(50), Math.min(pw, ph) * 0.14, 0, Math.PI * 2); c.stroke();
-    /* 페널티 박스 (양쪽) */
-    var boxW = Math.abs(X(16.5) - X(0));
-    c.strokeRect(Math.min(X(0), X(16.5)), Y(21), boxW, Y(79) - Y(21));
-    c.strokeRect(Math.min(X(120), X(103.5)), Y(21), boxW, Y(79) - Y(21));
+    c.beginPath(); c.moveTo(X(midY), pad); c.lineTo(X(midY), pad + ph); c.stroke();
+    c.beginPath();
+    c.ellipse(X(midY), Y(WW / 2), circR / WH * pw, circR / WW * ph, 0, 0, Math.PI * 2);
+    c.stroke();
+    /* 페널티 박스 · 골 에어리어 (양쪽) */
+    var boxW = boxD / WH * pw, sixW = sixD / WH * pw;
+    c.strokeRect(Math.min(X(0), X(boxD)), Y(boxX0), boxW, Y(boxX1) - Y(boxX0));
+    c.strokeRect(Math.min(X(WH), X(WH - boxD)), Y(boxX0), boxW, Y(boxX1) - Y(boxX0));
+    c.strokeRect(Math.min(X(0), X(sixD)), Y(sixX0), sixW, Y(sixX1) - Y(sixX0));
+    c.strokeRect(Math.min(X(WH), X(WH - sixD)), Y(sixX0), sixW, Y(sixX1) - Y(sixX0));
     /* 골문 */
     c.strokeStyle = 'rgba(200,241,105,.65)';
     c.lineWidth = 2;
-    c.beginPath(); c.moveTo(pad, Y(43)); c.lineTo(pad, Y(57));
-    c.moveTo(pad + pw, Y(43)); c.lineTo(pad + pw, Y(57)); c.stroke();
+    c.beginPath();
+    c.moveTo(pad, Y(WW / 2 - goalHW)); c.lineTo(pad, Y(WW / 2 + goalHW));
+    c.moveTo(pad + pw, Y(WW / 2 - goalHW)); c.lineTo(pad + pw, Y(WW / 2 + goalHW));
+    c.stroke();
     /* v25b — 유니폼 색이 아니라 경기 화면과 같은 고정 팔레트(파랑 vs 빨강).
        초록·검정 유니폼 구단을 만나도 xG맵 점이 잔디와 겹치지 않는다. */
     var TC = (DS.Match && DS.Match.teamColors) || { home: '#2f8dff', away: '#ff4b4b' };
@@ -9279,11 +9509,21 @@
     var buffs = document.getElementById('m-buffs');
     if (buffs) {
       var html = '', i, b2;
-      for (i = 0; i < st.buffs.length; i++) {
+      /* v99 ② — 낮은 가로(844×390 등)에서는 발동 칩을 **한 줄**로 줄인다.
+         칩이 줄바꿈하면 모멘텀 카드가 세로로 자라 우측 [지시]·[선수 교체]가 밀려 잘렸다.
+         피치 우상단 '⚡ 전술 발동' 스트립이 전체 목록을 그대로 보여주므로,
+         사이드바는 첫 칩 + '+N' 만 남긴다. */
+      var narrowB = ((global.innerHeight || 900) <= 470);
+      var shownB = (narrowB && st.buffs.length > 1) ? 1 : st.buffs.length;
+      for (i = 0; i < shownB; i++) {
         b2 = st.buffs[i];
         html += '<span class="buffchip v25" style="--bc:' + (b2.color || '#c8f169') + '">' +
           '<b>' + esc(b2.tag || '') + '</b>' + esc(b2.name || b2.key) + ' <em>' + b2.left + 's</em>' +
           '<span class="bc-bar"><i style="width:' + (b2.pct == null ? 100 : b2.pct) + '%"></i></span></span>';
+      }
+      if (shownB < st.buffs.length) {
+        html += '<span class="buffchip v25 more" title="피치 우상단에 발동 중인 전술 전체가 보입니다">+' +
+          (st.buffs.length - shownB) + '</span>';
       }
       buffs.innerHTML = html;
     }
@@ -10494,7 +10734,7 @@
     save();
     closeModal();
     toast(p.name + ' 방출 · ' + fmt(fee) + ' 회수');
-    if (pending && pending.kind === 'sign') { doSignListing(pending.id); }
+    if (pending && pending.kind === 'sign') { negoStart('player', pending.id); }
     else if (pending && pending.kind === 'youth') { doYouthPromote(pending.id); }
     else { renderAll(); }
   }
@@ -12745,18 +12985,14 @@
       return;
     }
     if (act === 'mgrsign') {
-      var sm = DS.managerOf(t.getAttribute('data-id'));
-      if (!sm || S.managers.indexOf(sm.id) >= 0) { return; }
-      var mprice = DS.managerPrice(sm);
-      if (S.money < mprice) { toast('금화가 부족합니다.'); return; }
-      S.money -= mprice;
-      S.managers.push(sm.id);
-      S.manager = sm.id;
-      S.mgrCand = (S.mgrCand || []).filter(function (x) { return x !== sm.id; });
-      save(); renderAll(); managerRoom();
-      toast(sm.name + ' 감독 영입 · 선임 완료');
+      /* v99 ③ — 바로 선임하지 않고 협상(밀당) 화면을 연다 */
+      negoStart('manager', t.getAttribute('data-id'));
       return;
     }
+    if (act === 'negooffer') { negoOffer(); return; }
+    if (act === 'negocounter') { negoCounter(); return; }
+    if (act === 'negostamp') { negoStamp(); return; }
+    if (act === 'negocancel') { negoCancel(); return; }
     if (act === 'mgrreroll') {
       if (S.money < REROLL_COST) { toast('금화가 부족합니다.'); return; }
       S.money -= REROLL_COST;
@@ -12869,7 +13105,7 @@
     }
 
     /* ── v21: 이적시장 ── */
-    if (act === 'sign') { doSignListing(t.getAttribute('data-id')); return; }
+    if (act === 'sign') { negoStart('player', t.getAttribute('data-id')); return; }
     if (act === 'nego') { doNegotiate(t.getAttribute('data-id')); return; }
     /* v44 — 정원 초과 동선 · 유소년 승격식 */
     if (act === 'releasefor') {
@@ -14405,6 +14641,37 @@
       retireNextRole: retireNextRole,
       staff: function () { return JSON.parse(JSON.stringify(ensureV80().staff)); },
       service: function () { return { condition: S.condition, money: S.money, squad: S.squad.length, round: S.round, season: S.season }; },
+      /* v99 ④ — 사기 표시 검증용: 화면에 찍힌 값과 내부 계산값을 그대로 대조한다 */
+      mood: function () {
+        var m = DS.teamMood(S.morale, S.form);
+        return { morale: S.morale, score: m.score, mult: m.mult, label: m.label,
+          form: (S.form || []).slice(), moraleRaw: clamp(Math.round(typeof S.morale === 'number' ? S.morale : 66), 0, 100) };
+      },
+      /* v99 ⑤ — 유소년 인테이크 등급 분포(n회). forceBonus를 주면 그 보너스를 강제로 얹는다 */
+      youthIntake: function (n, forceBonus) {
+        n = Math.max(1, Math.min(2000, n || 100));
+        var i, p, raw = {}, bon = {}, legacy = {}, potM = { raw: 0, bon: 0 }, legRaw = 0, legBon = 0, legOld = 0;
+        var fb = (typeof forceBonus === 'number') ? forceBonus : youthPotBonus();
+        for (i = 0; i < n; i++) {
+          p = DS.makeYouthProspect({});
+          raw[p.rarity] = (raw[p.rarity] || 0) + 1;
+          potM.raw += p.pot;
+          if (p.rarity === 'legend') { legRaw += 1; }
+          /* v99 ⑤ 비교용 — 수정 전 규칙(보너스를 94까지 그대로 더하고 등급을 다시 계산) */
+          var oldPot = clamp(p.pot + fb, 20, 94), oldRar = DS.youthRarityForPot(oldPot);
+          legacy[oldRar] = (legacy[oldRar] || 0) + 1;
+          if (oldRar === 'legend') { legOld += 1; }
+          var q = applyYouthBonus(p, (typeof forceBonus === 'number') ? forceBonus : undefined);
+          bon[q.rarity] = (bon[q.rarity] || 0) + 1;
+          potM.bon += q.pot;
+          if (q.rarity === 'legend') { legBon += 1; }
+        }
+        return { n: n, bonusNow: youthPotBonus(), forceBonus: (typeof forceBonus === 'number') ? forceBonus : null,
+          appliedBonus: fb, raw: raw, withBonus: bon, legacy: legacy,
+          legendRaw: legRaw, legendBonus: legBon, legendLegacy: legOld,
+          potAvgRaw: Math.round(potM.raw / n * 10) / 10, potAvgBonus: Math.round(potM.bon / n * 10) / 10 };
+      },
+      youthBonusNow: function () { return youthPotBonus(); },
       addPlayer: function (opt) {
         var p = DS.makePlayer(Object.assign({ pos: 'CM', s: 5, t: 5, p: 5, pot: 90, rarity: 'eun',
           trait: 'diligent', lock: 'fight', age: 34, tenure: 3, number: 30 + S.squad.length, name: 'QA노장' }, opt || {}));

@@ -6333,3 +6333,79 @@ body.in-match #toast { top: 46px; bottom: auto; }
 /* 안내 문구 — 크림 배경이 남은 곳 */
 #modal .sheet .empty-note { background: rgba(255, 255, 255, .06); color: #b6cfbf; }
 #modal .sheet .deckrow .dr-art em[style] { filter: brightness(1.9) saturate(1.05); }
+
+/* ═════════════ v99 ② — '전술 발동' 보라 칩이 떠도 우측 [지시]·[선수 교체]가 밀리지 않게
+   844×390 실측(수정 전): 하프스페이스 침투(보라) 칩이 뜨면 모멘텀 카드가 30 → 52px,
+   두 장이면 74px까지 자라고, 손패 카드가 min-content 아래로 줄지 못해(v27b 규칙)
+   지시 스트립(332~362) · 선수 교체(364~394)가 사이드바(334px) 밖으로 31px 밀려
+   스크롤해야만 닿았다. 4장이면 416px까지 내려가 화면 밖으로 완전히 잘렸다.
+   → ① 발동 칩은 한 줄 고정(넘치는 개수는 '+N', 전체 목록은 피치 우상단 '⚡ 전술 발동' 스트립)
+     ② 손패 영역이 남는 높이를 정확히 받도록 basis 0 (카드 40px 하한은 유지)
+     ③ 그래도 모자라면 사이드바 자체를 스크롤시키지 않고 버튼이 항상 보이게 한다. */
+@media (orientation: landscape) and (max-height: 470px) {
+  .m-side .mom-buffs { flex-wrap: nowrap; overflow: hidden; max-height: 20px; }
+  .m-side .buffchip.v25 { flex: 0 0 auto; white-space: nowrap; }
+  .m-side .buffchip.v25.more { background: rgba(200, 241, 105, .26); color: #eaffb8; font-weight: 900; padding: 1px 5px; }
+  .m-side .mom { flex: 0 0 auto; }
+  /* 미션 카드의 설명 한 줄을 접어 그 높이를 버튼 자리로 돌린다 (제목·진행도는 그대로) */
+  .m-side .m-mission .mm-hint { display: none; }
+  .m-side .m-mission { padding: 2px 6px 3px; }
+}
+
+/* ═════════════ v99 ④ — 팀 분위기 카드: 합산 점수 옆에 실제 사기 수치(md-raw)를 붙인다.
+   390×844·844×390 모두에서 한 줄에 들어가게 작은 칩으로 두고, 좁으면 줄바꿈 대신 오른쪽 정렬. */
+.mood .md-top { flex-wrap: wrap; row-gap: 2px; }
+.mood .md-raw { margin-left: auto; flex: 0 0 auto; font-size: 8.5px; font-weight: 800; color: var(--ink3);
+  padding: 1px 7px; border-radius: 8px; background: rgba(0, 0, 0, .06); border: 1px solid var(--line); white-space: nowrap; }
+.mood .md-raw b { font-size: 10.5px; font-weight: 900; color: var(--ink); letter-spacing: -.3px; }
+.mood .md-mult .md-mk { font-size: 8px; font-weight: 700; color: var(--ink3); opacity: .85; }
+#screen-squad .sq-right .mood .md-raw, #screen-club .mood .md-raw { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .16); }
+#screen-squad .sq-right .mood .md-raw b, #screen-club .mood .md-raw b { color: #f2fbdf; }
+
+/* ═════════════ v99 ③ — 영입 협상(밀당) 시트: 제안 → 역제안 → 도장
+   어두운 시트(v97b 다크 에메랄드) 위에서도 대비 4.5:1을 지키는 값만 쓴다. */
+.nego { display: flex; flex-direction: column; gap: 6px; }
+.nego-hero { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 12px;
+  background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .12); }
+.nego-face { flex: 0 0 auto; width: 54px; height: 54px; border-radius: 10px; overflow: hidden;
+  background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .16); }
+.nego-face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; }
+.nego-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nego-id b { font-size: 14px; font-weight: 900; color: #f2fbdf; letter-spacing: -.4px; }
+.nego-sub { font-size: 10px; font-weight: 700; color: #a9c4b4; }
+.nego-id .chip { align-self: flex-start; font-size: 9px; font-weight: 900; height: 17px; padding: 0 6px; }
+.nego-kv { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 9px;
+  background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .09); }
+.nego-kv span { font-size: 10px; font-weight: 800; color: #a9c4b4; }
+.nego-kv b { margin-left: auto; font-size: 13px; font-weight: 900; color: #eaf6dd; letter-spacing: -.3px; }
+.nego-kv b.red { color: #ff9f8a; }
+.nego-note { font-size: 9.5px; line-height: 1.55; font-weight: 700; color: #cfe3d4; word-break: keep-all; }
+.nego-note b { color: #c8f169; }
+.nego-why { padding: 7px 9px; border-radius: 10px; font-size: 10px; line-height: 1.5; font-weight: 800;
+  color: #f4e9c4; background: rgba(240, 193, 90, .12); border: 1px solid rgba(240, 193, 90, .34);
+  word-break: keep-all; }
+.nego-diff { font-size: 11px; font-weight: 800; color: #cfe3d4; }
+.nego-diff b { font-size: 13px; font-weight: 900; color: #ffd98a; }
+.nego-diff em { font-style: normal; font-size: 10px; font-weight: 900; color: #ff9f8a; }
+.nego-lack { padding: 6px 8px; border-radius: 9px; font-size: 9.5px; line-height: 1.45; font-weight: 800;
+  color: #ffc9bd; background: rgba(239, 106, 82, .14); border: 1px solid rgba(239, 106, 82, .36); }
+.nego-stamp { padding: 8px 9px; border-radius: 10px; font-size: 11px; font-weight: 900; text-align: center;
+  color: #1d3b07; background: linear-gradient(170deg, #d6fb8a, #a8da4e); border: 1px solid #9ccb45;
+  animation: negoStampIn .3s ease-out; }
+@keyframes negoStampIn { from { transform: scale(.96); opacity: .5; } to { transform: none; opacity: 1; } }
+.nego-sheet .btn[disabled] { opacity: .45; }
+
+/* v99 ③ — 협상 시트가 390 높이에서 한 화면에 들어오게: 본문 여백을 조이고 버튼은 한 줄에 둔다 */
+.nego { gap: 5px; }
+.nego-hero { padding: 6px 7px; }
+.nego-kv { padding: 4px 8px; }
+.nego-btns { display: flex; gap: 6px; align-items: stretch; margin-top: 2px; }
+.nego-btns .btn { height: 38px; font-size: 12px; font-weight: 900; white-space: nowrap; }
+.nego-btns .btn.primary { flex: 1 1 auto; min-width: 0; }
+.nego-btns .btn.ghost { flex: 0 0 auto; padding: 0 14px; }
+@media (max-height: 420px) {
+  .nego-hero { padding: 5px 7px; }
+  .nego-face { width: 46px; height: 46px; }
+  .nego-note { font-size: 9px; line-height: 1.45; }
+  .nego-btns .btn { height: 34px; font-size: 11.5px; }
+}

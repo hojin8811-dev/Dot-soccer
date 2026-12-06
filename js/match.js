@@ -1135,6 +1135,10 @@
     return Math.max(1, c - (v42cfg.cardCost || 0));
   }
   var qaTurbo = false;             /* v33 QA — 검증 하네스에서만 참 */
+  /* v99 ① — 공 보유자 데드락(제자리 정지·행동 불능) 안전장치 상태.
+     호진님 제보: "공 들고 멈춰서 아무것도 안 하는 장면" — 2.6초 이상 같은 자리에 머물면
+     강제로 전진 드리블·패스·클리어링으로 탈출한다. 발동 횟수와 사유를 남겨 QA에서 검증한다. */
+  var stuckGuard = { t: 0, ax: 0, ay: 0, owner: null, fired: 0, strikes: 0, log: [], spFired: 0, spLog: [] };
   /* v33 — 두 팀 선발 평균 OVR 차이(홈 − 원정). 경합·차단·슛 확률과 전술 카드 무게에 반영한다. */
   var powerGap = 0;
   var teamOvr = { home: 0, away: 0 };
@@ -4123,6 +4127,9 @@
     v45t = { calls: 0, pressTackle: 0, counterTackle: 0, tikiKeep: 0, throughOk: 0, longShot: 0, lockSave: 0, apexShot: 0, lastPressCall: -99 };
     tacCallFx = { t: 0, t0: 1.7, text: '', color: '#c8f169' };
     pressChain = { n: 0, t: 0 };
+    /* v99 ① — 데드락 감시 상태도 경기마다 새로 시작한다(A/B 스위치는 유지) */
+    (function () { var offKeep = !!(stuckGuard && stuckGuard.off);
+      stuckGuard = { t: 0, ax: 0, ay: 0, owner: null, fired: 0, strikes: 0, log: [], spFired: 0, spLog: [], off: offKeep }; })();
     v25t = {
       spawn: 0, peak: 0, cards: 0, overlays: 0, confetti: 0,
       dive: 0, tackle: 0, save: 0, kickSwing: 0, passWave: 0, aura: 0,
@@ -12934,6 +12941,111 @@
     if (M.running) { rafId = requestAnimationFrame(loop); }
   }
 
+  /* ═════════════ v99 ① — 공 보유자 데드락 안전장치 ═════════════
+     · 대상: 오픈 플레이에서 공 보유자(또는 루즈볼)가 같은 자리에 2.6초 이상 멈춰 있는 상태.
+     · 발동하지 않는 상태: 하프타임·일시정지(step 자체가 돌지 않음) · 킥오프 세리머니(kick) ·
+       컷인(cutinHold) · 골 세리머니/세트피스(위에서 early return) · PK 직접 차기(PK.on).
+     · 탈출 순서: ① 골키퍼면 전방 클리어 ② 앞선 동료가 있으면 전진 패스
+       ③ 아니면 전진 드리블 ④ 같은 자리에서 또 막히면(3번째) 골문 방향 클리어. */
+  var STUCK_LIMIT = 2.6;          /* 초 — 공·보유자가 이만큼 머물면 탈출 */
+  var STUCK_MOVE = 2.4;           /* 월드 단위 — 기준점에서 이만큼 벗어나면 '정상 이동'으로 보고 리셋 */
+
+  function stuckReset(owner) {
+    stuckGuard.t = 0;
+    stuckGuard.owner = owner || null;
+    stuckGuard.ax = ball.x; stuckGuard.ay = ball.y;
+  }
+
+  function stuckLogPush(entry) {
+    if (stuckGuard.log.length >= 40) { stuckGuard.log.shift(); }
+    stuckGuard.log.push(entry);
+  }
+
+  function stuckTick(dt) {
+    var c = ball.carrier, moved;
+    if (stuckGuard.off) { return; }
+    /* 시간 끌기(wasteT)·드라이브 중은 '일부러 버티는' 정상 상태라 건드리지 않는다 */
+    if (c && (c.wasteT > 0 || c.driveT > 0)) { stuckReset(c); return; }
+    if (play.phase !== 'play') { stuckReset(c); return; }
+    moved = Math.hypot(ball.x - stuckGuard.ax, ball.y - stuckGuard.ay);
+    if (c !== stuckGuard.owner || moved > STUCK_MOVE) {
+      stuckGuard.strikes = 0;          /* 정상적으로 움직였으니 탈출 단계도 초기화 */
+      stuckReset(c); return;
+    }
+    stuckGuard.t += dt;
+    if (stuckGuard.t < STUCK_LIMIT) { return; }
+    stuckGuard.strikes += 1;
+    stuckGuard.fired += 1;
+    stuckLogPush({ t: Math.round(simTime * 10) / 10, min: minute(),
+      kind: c ? 'carrier' : 'loose', side: c ? c.side : null, name: c ? c.name : null,
+      x: Math.round(ball.x), y: Math.round(ball.y), strikes: stuckGuard.strikes });
+    try {
+      if (global.console && global.console.warn) {
+        global.console.warn('[v99] 데드락 탈출 #' + stuckGuard.fired + ' — ' +
+          (c ? c.name : '루즈볼') + ' ' + Math.round(ball.x) + ',' + Math.round(ball.y));
+      }
+    } catch (eSL) { /* 로그는 선택 */ }
+    forceStuckEscape(c);
+    stuckReset(ball.carrier);
+  }
+
+  function forceStuckEscape(c) {
+    var gd, mate, i, q, d;
+    if (!c) {
+      /* 루즈볼 정체 — 가장 가까운 선수에게 실제로 굴려 준다(누가 잡든 경기는 이어진다).
+         2번째부터는 그 선수가 바로 잡는다 — 같은 자리에서 계속 멈춰 있는 상태를 풀어야 한다. */
+      var nearP = null, nearD = 1e9, pi2, pq, pd2;
+      for (pi2 = 0; pi2 < players.length; pi2++) {
+        pq = players[pi2];
+        if (pq.off) { continue; }
+        pd2 = Math.hypot(pq.x - ball.x, pq.y - ball.y);
+        if (pd2 < nearD) { nearD = pd2; nearP = pq; }
+      }
+      ball.kind = 'idle'; ball.aim = null; ball.receiver = null; ball.from = null;
+      ball.z = 0; ball.vz = 0; ball.flight = 0;
+      ball.shot = null;
+      play.looseT = 0.2;
+      if (nearP && stuckGuard.strikes >= 2) {
+        ball.x = nearP.x; ball.y = nearP.y; ball.vx = 0; ball.vy = 0;
+        giveBall(nearP);
+        bubbleUnique(nearP, '⚡ 루즈볼 회수', '#c8f169', 1.0);
+        return;
+      }
+      if (nearP) {
+        var bx = nearP.x - ball.x, by = nearP.y - ball.y, bl = Math.hypot(bx, by) || 1;
+        var sp2 = Math.min(14, Math.max(7, bl * 1.6));
+        ball.vx = bx / bl * sp2; ball.vy = by / bl * sp2;
+        bubbleUnique(nearP, '⚡ 루즈볼 탈출', '#9fd8ff', 0.9);
+      } else {
+        ball.vx = 6; ball.vy = 0;
+      }
+      return;
+    }
+    gd = goalDir(c.side);
+    if (isGK(c) || stuckGuard.strikes >= 3) {
+      /* 골키퍼 정지 · 같은 자리에서 3번째 → 골문 방향으로 길게 걷어낸다 */
+      kickBall(c, clamp(c.x + range(-26, 26), 8, 92),
+        clamp(c.y + gd * range(38, 60), 6, WORLD_H - 6), c.side === 'home' ? 58 : 54, 'pass', null, 1);
+      bubbleUnique(c, '🥾 정지 탈출 · 클리어링', '#ffd98a', 1.1);
+      return;
+    }
+    /* ② 전진 패스 — 앞선 동료가 있으면 한 번에 넘긴다 */
+    mate = forwardTarget(c);
+    if (mate && kickPass(c, mate, 'longkick')) {
+      bubbleUnique(c, '⚡ 정지 탈출 · 전진 패스', '#9fd8ff', 1.1);
+      actionTimer = 0.14;
+      return;
+    }
+    /* ③ 두 번째까지는 전진 드리블 — 골문 방향으로 목표를 새로 잡아 준다 */
+    c.dribbleX = clamp(c.x + range(-4, 4), 7, WORLD_W - 7);
+    c.dribbleY = clamp(c.y + gd * range(10, 16) * PITCH_K, 6, WORLD_H - 6);
+    c.dribbleT = 0.9;
+    c.kind = 'dribble';
+    c.driveT = 0;
+    actionTimer = 0.12;
+    bubbleUnique(c, '⚡ 정지 탈출 · 전진 드리블', '#c8f169', 1.1);
+  }
+
   function step(dt) {
     if (M.phase === 'ended') { return; }
     simFrame++;
@@ -13203,6 +13315,15 @@
         sp.t -= dt;
         /* v92 — 직접 차기 무대가 떠 있는 동안은 세트피스 시계를 세워 둔다 */
         if (sp.t <= 0 && !PK.on) { executeSetpiece(sp); }
+        /* v99 ① — 세트피스 시계가 다 지났는데도 차지 않는 상태(행동 불능)면 한 번 더 밀어 준다.
+           PK 직접 차기(PK.on)는 사용자 입력을 기다리는 정상 대기라 건드리지 않는다. */
+        else if (sp.t <= -1.2 && !PK.on) {
+          stuckGuard.spFired += 1;
+          if (stuckGuard.spLog.length < 20) {
+            stuckGuard.spLog.push({ t: Math.round(simTime * 10) / 10, min: minute(), type: sp.type, side: sp.side });
+          }
+          executeSetpiece(sp);
+        }
       } else { play.phase = 'play'; }
       lastHud += dt;
       if (hudDirty || lastHud > 0.5) { lastHud = 0; pushHud(); }
@@ -13212,6 +13333,9 @@
     if (play.phase === 'kickoff') {
       play.phase = 'play';
     }
+
+    /* v99 ① — 공 보유자 데드락 감시(오픈 플레이). 하프타임·일시정지·세리머니·컷인은 위에서 빠졌다. */
+    stuckTick(dt);
 
     /* 안전장치: 공이 경기장 밖으로 크게 벗어나면 루즈볼로 회수 (공이 무한히 날아가는 정지 방지) */
     if (ball.x < -10 || ball.x > WORLD_W + 10 || ball.y < -10 || ball.y > WORLD_H + 10) {
@@ -18986,6 +19110,51 @@
   M.qaV96 = function (on) {
     V96.on = !(on === 0 || on === false);
     return V96.on;
+  };
+  /* ═════════ v99 — 데드락 탈출 계측 훅 ═════════
+     호진님 제보 검증용: 발동 횟수(fired) · 세트피스 밀어주기(spFired) · 최근 로그.
+     슛 원점 분포도 함께 돌려줘 xG맵·슛 몰림 검수에 바로 쓴다(골문까지 거리는 120월드 기준). */
+  M.v99 = function () {
+    var i, s, d, w, gd, buckets = [0, 0, 0, 0, 0], goals = 0;
+    for (i = 0; i < shotLog.length; i++) {
+      s = shotLog[i];
+      d = Math.abs(s.y - attackGoalY(s.side)) / PITCH_K;
+      if (d < 6.3) { buckets[0] += 1; }
+      else if (d < 11) { buckets[1] += 1; }
+      else if (d < 18.9) { buckets[2] += 1; }
+      else if (d < 28) { buckets[3] += 1; }
+      else { buckets[4] += 1; }
+      if (s.isGoal) { goals += 1; }
+    }
+    return {
+      stuck: { fired: stuckGuard.fired, spFired: stuckGuard.spFired,
+        strikes: stuckGuard.strikes, t: Math.round(stuckGuard.t * 100) / 100,
+        log: stuckGuard.log.slice(), spLog: stuckGuard.spLog.slice() },
+      shots: shotLog.map(function (q) {
+        var dd = Math.abs(q.y - attackGoalY(q.side)) / PITCH_K;
+        return { side: q.side, x: q.x, y: q.y, d: Math.round(dd * 10) / 10,
+          w: Math.round(Math.abs(q.x - 50) * 10) / 10, xg: q.xg,
+          on: q.onTarget, goal: q.isGoal, min: q.min, set: q.set };
+      }),
+      buckets: { six: buckets[0], box: buckets[1], edge: buckets[2], long: buckets[3], deep: buckets[4] },
+      goals: goals, n: shotLog.length
+    };
+  };
+  /* v99 ① — 안전장치 A/B용 끄기(검증 하네스 전용). 0 = 끔 */
+  M.qaV99Stuck = function (on) { stuckGuard.off = (on === 0 || on === false); return !stuckGuard.off; };
+  M.qaV99Reset = function () {
+    stuckGuard.fired = 0; stuckGuard.spFired = 0; stuckGuard.strikes = 0;
+    stuckGuard.log = []; stuckGuard.spLog = []; return true;
+  };
+  /* v99 ⑥ — 결과서 미니맵(슈팅 xG맵)이 쓰는 실제 피치 좌표.
+     v97에서 월드가 120 → 154로 길어졌는데 미니맵은 120 기준으로 남아
+     상대 골문 쪽 슛(y>120)이 잘려 골라인 한 줄에 겹쳐 찍혔다. 여기서 진짜 값을 내려준다. */
+  M.geom = function () {
+    return { worldW: WORLD_W, worldH: WORLD_H, midY: MID_Y, pitchK: PITCH_K,
+      boxD: ISO_PITCH.boxD, boxX0: ISO_PITCH.boxX0, boxX1: ISO_PITCH.boxX1,
+      sixD: ISO_PITCH.sixD, sixX0: ISO_PITCH.sixX0, sixX1: ISO_PITCH.sixX1,
+      spotD: ISO_PITCH.spotD, circ: ISO_PITCH.circY, corner: ISO_PITCH.cornerY,
+      goalHalfW: V84.halfW };
   };
   M.qaV96Reset = function () { return v96ResetCounters(); };
   /* 방향 마커만 끄기 — 켜기/끄기 같은 프레임 픽셀 비교로 '실제로 그려지는지' 검증할 때 */
