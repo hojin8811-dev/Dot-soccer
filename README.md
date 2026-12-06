@@ -11,7 +11,7 @@
 
 **검증** — `scripts/v96d_check.py` **92/92 PASS** (`ver` 10 · `solo` 21 · `open` 8 · `back` 38 = 32경기 · `end` 15) · **32경기 A/B**: 평균 골 **1.16 → 1.47** · 슈팅 **10.6 → 13.3** · 0:0 **10/32 → 4/32** · **공격 전개→자기 진영 백패스 129건 → 0건** · 단독 찬스 뒤·옆 패스 **0** · 극장골 **0/3 → 3/3** 합산 · `__DS_ERRS 0` · 회귀 `v96c_check.py` 244/244 · `v96b_check.py` 282/282 · `v96_check.py` 115/115 · `v95_check.py` 67/67 · `v94c_check.py` 170/170 · `v94b_check.py` 58/58 · `v94_check.py` 147/147
 
-**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=96&b=105` · 커밋 `6fc4c9e` · Pages **built** · **md5 7/7 일치** · 라이브 실기 `scripts/v96d_check.py live` **14/14 PASS** · `preview/v96d/v96d-live-lobby-844x390.png`
+**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=96&b=105` · 커밋 `588d611`(feat `6fc4c9e`) · Pages **built** · **md5 7/7 일치** · 라이브 실기 `scripts/v96d_check.py live` **14/14 PASS** · `preview/v96d/v96d-live-lobby-844x390.png`
 
 
 
