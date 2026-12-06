@@ -1,15 +1,15 @@
-/*! 꼬마일레븐 FC v96b — 원형 토큰 중계 연출 · 모달 다크 통일(방향 마커 · 공중볼 고도 · 패스 줄기 · 리시브 링 · 킥 아크 · 광각 카메라) · 관리자 전용 테스트 상점(IAP 브리지 · 스페셜 비서 단품 · 세이브 슬롯 · 편의/광고제거 패스 · 구단주 팩) · PK 직접 차기 · 오프닝 4컷 · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v96-20261206';
+/*! 꼬마일레븐 FC v96d — 원형 토큰 중계 연출 · 모달 다크 통일(방향 마커 · 공중볼 고도 · 패스 줄기 · 리시브 링 · 킥 아크 · 광각 카메라) · 관리자 전용 테스트 상점(IAP 브리지 · 스페셜 비서 단품 · 세이브 슬롯 · 편의/광고제거 패스 · 구단주 팩) · PK 직접 차기 · 오프닝 4컷 · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v96-20261206b';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=96&b=104', './js/data.js?v=96&b=104', './js/pvp.js?v=96&b=104', './js/match.js?v=96&b=104', './js/bgm.js?v=96&b=104', './js/game.js?v=96&b=104', './js/iap.js?v=96&b=104',
+        './css/style.css?v=96&b=105', './js/data.js?v=96&b=105', './js/pvp.js?v=96&b=105', './js/match.js?v=96&b=105', './js/bgm.js?v=96&b=105', './js/game.js?v=96&b=105', './js/iap.js?v=96&b=105',
         './assets/hero-banner.jpg', './assets/secretaries/sec_haneul.webp', './assets/secretaries/sec_haneul_full.webp',
-        './assets/lobby/title-splash.webp?v=96&b=104',
-        './assets/opening/op-1.webp?v=96&b=104', './assets/opening/op-2.webp?v=96&b=104',
-        './assets/opening/op-3.webp?v=96&b=104', './assets/opening/op-4.webp?v=96&b=104',
+        './assets/lobby/title-splash.webp?v=96&b=105',
+        './assets/opening/op-1.webp?v=96&b=105', './assets/opening/op-2.webp?v=96&b=105',
+        './assets/opening/op-3.webp?v=96&b=105', './assets/opening/op-4.webp?v=96&b=105',
         './assets/lobby/stadium-night.webp', './assets/lobby/locker-tactics.webp',
         './assets/lobby/youth-night.webp', './assets/lobby/trophy-room.webp',
         './assets/lobby/transfer-stage.webp',

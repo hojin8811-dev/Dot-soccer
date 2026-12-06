@@ -1416,6 +1416,7 @@
   var trans = { side: null, t: 0, t0: TRANS_SECONDS, kind: null };
   var oneTwo = null;                                   /* 진행 중인 원투(월 패스) */
   var carrierSolo = false;                             /* v84 — 이번 판단에서 '단독 찬스'인가 */
+  var carrierOpen = false;                             /* v96d — 이번 판단에서 '오픈 찬스'인가 */
   var aiPosture = 'balanced';                          /* away 팀 감독의 현재 포스처 */
   var aiCheckIdx = 0;
   var shotLog = [];                                    /* {side,x,y,xg,onTarget,isGoal,min,scorer} */
@@ -4039,6 +4040,8 @@
     v73t = blankV73();                           /* v73 — 톡·롤 드리블 계측 초기화 */
     v74t = blankV74();                           /* v74 — 상성·전술 궁합 계측 초기화 */
     v84t = blankV84();                           /* v84 — 골대·골인·슛 정확도 계측 초기화 */
+    v96dt = blankV96D();                         /* v96d — 단독·오픈 찬스 패스·자기 진영 백패스 계측 초기화 */
+    v96dEndStart = 0;                            /* v96d ⑤ — 종료 보류 타이머 초기화 */
     v86t = { n: 0, longN: 0, shortN: 0, escape: 0, mainN: 0, mixN: 0, last: null, log: [], dbg: null };  /* v86 — 골킥 팀컬러 계측 */
     v92t = { auto: 0, direct: 0, goal: 0, save: 0, miss: 0, last: null };
     pkClose(true);
@@ -4833,6 +4836,43 @@
     boxXgK: 0.90,           /* 위 보정으로 늘어난 득점을 상쇄하는 박스 슛 xG 계수 */
     postK: 0.32             /* 빗나간 슛 중 골대(포스트·크로스바)를 맞는 비율 — v83과 동일 */
   };
+  /* ═════════════ v96d — 오픈 찬스·단독 찬스의 백패스·엉뚱한 패스 금지 ═════════════
+     호진님: "적팀들도 우리팀과 똑같은거지? 왜 우리 수비가 없는데 슛을 안쏘고 백패스를 해?"
+             "분명 볼을 잡고 오픈찬스인데 이상한곳으로 패스를 해"
+             "공격을 하다가 내 진영으로 백패스를 하는것도 웃겨" ("중간에서 볼 돌릴때는 상관없는데")
+     ① 단독·오픈 찬스: 뒤·옆 패스 금지. 골문 앞 더 좋은 위치(나보다 4 이상 가깝고 마크 없는)
+        동료에게 찔러 주는 킬패스만 허용하고, 없으면 골문 방향 전진 드라이브.
+     ② 슛 사거리: V84.soloDist(34)와 shootRange(28) 사이 28~34 구간에서도 슛을 판단한다.
+        단 26 밖은 무리한 장거리 슛 대신 드라이브로 좁힌 뒤 26 안에서 확실히 때린다.
+     ③ 공격 전개 깊이(진행도 > 0.62)에서 자기 진영(< 0.48)으로 크게 되돌리는 백패스 금지.
+        중원(0.48~0.62)에서의 볼 돌리기는 그대로 허용한다.
+     ④ v82 순환 패스의 '앞이 막혔다' 판정이 단독·오픈 찬스에서까지 백패스 가산을 주던 것을 막는다. */
+  var V96D = {
+    on: true,
+    killFwd: 4.0,         /* 킬패스: 나보다 골문에 이만큼(4) 이상 가까운 동료만 */
+    killOpen: 3.2,        /* 킬패스: 가까운 수비수가 이만큼(3.2) 떨어진 동료만 */
+    soloSureD: 26,        /* 단독 찬스 — 이 거리 안이면 슛을 거의 확정 */
+    soloSure: 0.97,
+    soloDriveD: 26,       /* 단독 찬스 — 26 밖(26~34)은 장거리 대신 전진 드라이브 */
+    soloFarShotK: 0.12,   /*  그래도 가끔은 중거리를 때린다 */
+    soloFarShot: 0.30,
+    openShotD: 20,        /* 오픈 찬스 — 이 거리 안에서 슈팅 라인이 열려 있으면 슛 하한 */
+    openShot: 0.55,
+    ownBackFrom: 0.62,    /* 공격 전개 깊이(진행도) — 이 위에서 */
+    ownBackTo: 0.48,      /* 자기 진영(진행도) — 이 아래로 크게 되돌리는 패스 금지 */
+    endAtkProg: 0.75,     /* ⑤ 종료 휘슬 보류 — 공격 중(공라인 30유닛 이내 = 진행도 0.75) */
+    endBallD: 30,         /* ⑤ 종료 휘슬 보류 — 공이 공라인 30유닛 이내(리바운드·크로스 도착 전) */
+    endHoldMax: 18        /* ⑤ 공격·세트피스로 미룬 종료의 상한(시뮬레이션 초) */
+  };
+  function blankV96D() {
+    return { solo: 0, soloShot: 0, soloDrive: 0, soloKill: 0, soloNone: 0, soloPass: 0, soloSkip: 0,
+      open: 0, openShot: 0, openDrive: 0, openKill: 0, openPass: 0, openSkip: 0,
+      circBackBlocked: 0, backPickBlocked: 0, wideBlocked: 0,
+      ownBackCand: 0, ownBack: 0, backPathCand: 0, backPathBlocked: 0, soloBadPass: 0, last: [],
+      endHold: 0, endHoldGoal: 0, endHoldSP: 0, endHoldAtk: 0, endHoldBall: 0, endHoldMax: 0 };
+  }
+  var v96dt = blankV96D();
+  var v96dEndStart = 0;          /* v96d ⑤ — 종료가 미뤄지기 시작한 simTime */
   /* ═════════ v86 — 팀컬러별 골킥: 하프라인 롱 골킥 vs 짧은 후방 빌드업 ═════════
      호진님: "골킥으로 한번에 중앙선까지 가는게 없네" / "그것도 팀컬러 아냐?" /
              "티키타카, 점유율, 빌드업 아닌이상?"
@@ -7508,7 +7548,10 @@
     for (i = 0; i < players.length; i++) {
       q = players[i];
       if (q.side !== p.side || q === p || q.off || isGK(q)) { continue; }
-      fwd = (p.y - q.y) * dirF;
+      /* v96d ⑥ — 부호 버그: (p.y − q.y) × goalDir 는 '뒤'를 앞으로 읽어,
+         전환 창에서 자기 진영 CB를 골라 백패스하던 원인이었다.
+         (q.y − p.y) × goalDir > 0 이 골문 쪽으로 진행이다. */
+      fwd = (V96D.on ? (q.y - p.y) : (p.y - q.y)) * dirF;
       if (fwd < 5) { continue; }
       if (isOffsidePos(q)) { continue; }
       open = nearestOpponent(q, 24).dist;
@@ -7793,6 +7836,18 @@
     var wingP69 = V69.on && sty.key === 'wingplay';    /* v69 ④ — 측면 오버래핑 팀 */
     var fewOpt69 = V69.on && numAdvOf(p.side) < 0;    /* v69 ① — 수적 열세 팀의 패스 선택 */
     var dist = Math.abs(p.y - attackGoalY(p.side));   /* v39 — 골문까지 거리(공격 3분의 1 판단) */
+    /* v96d — 이번 패스 판단에서 '단독 찬스·오픈 찬스'인가.
+       decide() 밖(침투·세트피스 등)에서 불려도 같은 기준으로 막히도록 여기서 직접 다시 잰다. */
+    var myProg96 = progressOf(p.side, p.y);
+    var solo96 = false, open96 = false;
+    if (V96D.on) {
+      solo96 = V84.on && dist < V84.soloDist && myProg96 > 0.52 && goalLaneClear(p, dist).clear;
+      if (!solo96) {
+        var op96 = nearestOpponent(p, 40);
+        open96 = dist < 22 && Math.abs(p.x - 50) < 22 && (op96.player ? op96.dist : 40) > 2.5;
+      }
+    }
+    var soloOpen96 = solo96 || open96;
     /* v29 ① — 측면에서 압박을 받는 볼 소유자는 반대편 넓게 열린 동료를 먼저 본다.
        수비가 공 쪽으로 몰리면 약측은 반드시 비어 있고, 그 한 번의 전환이 가장 값싼 탈압박이다. */
     var oppNear = nearestOpponent(p, 16);
@@ -7859,7 +7914,22 @@
       /* v84 — 단독 찬스에서는 뒤·옆으로 돌리는 패스를 아예 후보에서 뺀다.
          (골문까지 길이 열렸는데 백패스로 찬스를 흘리던 흐름을 끊는다 → 전진 패스·드리블·슛) */
       if (carrierSolo && fwd < 1.5) { v84t.soloBackTry += 1; continue; }
+      /* v96d ③ — 공격 전개 깊이(진행도 > 0.62)에서 자기 진영(< 0.48)으로 크게 되돌리는 패스는 후보에서 뺀다.
+         중원(0.48~0.62)의 볼 돌리기는 그대로 둔다(호진님: "중간에서 볼 돌릴때는 상관없는데"). */
+      if (V96D.on && myProg96 > V96D.ownBackFrom && progressOf(p.side, q.y) < V96D.ownBackTo) {
+        v96dt.ownBackCand += 1; continue;
+      }
       open = nearestOpponent(q, 26).dist;
+      /* v96d ① — 단독·오픈 찬스에서는 '골문 앞 더 좋은 위치의 동료'에게 찌르는 킬패스만 남긴다.
+         (나보다 골문에 4 이상 가깝고 · 마크가 없고 · 오프사이드가 아닌 동료) */
+      if (soloOpen96) {
+        var qd96 = Math.abs(q.y - attackGoalY(p.side));
+        var free96 = open >= V96D.killOpen || (q.runT > 0.35 && open >= 2.4);
+        if (!(fwd >= V96D.killFwd && qd96 <= dist - V96D.killFwd && free96 && !isOffsidePos(q))) {
+          if (solo96) { v96dt.soloSkip += 1; } else { v96dt.openSkip += 1; }
+          continue;
+        }
+      }
       /* v65 — 반대편 전환(switch) · 횡방향 전개 · 고립 보정 */
       var isOppositeSide = Math.abs(q.x - p.x) > 30;
       var sideBonus = (isOppositeSide && open > 8) ? V65.sideK : 0;
@@ -8001,7 +8071,7 @@
       /* v82 ③ — 순환 패스 · 반대 전환: 앞이 막혔을 때 중앙 미드필더·수비수에게 내주는
          백패스와 반대편을 뒤으는 횡패스의 가중치를 올린다. */
       var v82circ = '';
-      if (V82.on) {
+      if (V82.on && !soloOpen96) {
         var v82lat = Math.abs(q.x - p.x);
         if (!v82FwdOpen && d < 32 && open > 7) {
           if (fwd < -1.5) {
@@ -8026,7 +8096,7 @@
         if (fwd < 0) { score -= 14; }
       }
       /* v39c — 공격 진영 후진 패스(fwd < -1.5)는 후보에서 분리해 두고, 전진 후보가 하나도 없을 때만 쓴다 */
-      backPick = play.stage !== 'build' && backZoneNow && fwd < -1.5 && !(V82.on && !v82FwdOpen);
+      backPick = play.stage !== 'build' && backZoneNow && fwd < -1.5 && !(V82.on && !v82FwdOpen) && !soloOpen96;
       if (backPick) {
         if (score > bestBackScore) { bestBackScore = score; bestBack = { q: q, d: d, fwd: fwd, open: open, circ: v82circ }; }
         continue;
@@ -8034,7 +8104,15 @@
       if (score > bestScore) { bestScore = score; best = { q: q, d: d, fwd: fwd, open: open, circ: v82circ }; }
     }
     if (!best) { best = bestBack; }
-    if (!best) { return false; }
+    if (!best) {
+      /* v96d — 단독·오픈 찬스인데 골문 앞 킬패스가 없었다 → 호출한 쪽이 전진 드라이브로 넘어간다 */
+      if (solo96) { v96dt.soloNone += 1; }
+      return false;
+    }
+    /* v96d 계측 — 단독·오픈 찬스에서 실제로 내준 패스는 전부 골문 앞 킬패스다 */
+    if (soloOpen96) {
+      if (solo96) { v96dt.soloPass += 1; v96dt.soloKill += 1; } else { v96dt.openPass += 1; v96dt.openKill += 1; }
+    }
     /* v82 ③ 계측 — 실제로 나간 순환·전환 패스 */
     if (V82.on && best.circ) {
       if (best.circ === 'back') { v82t.circ += 1; }
@@ -8108,6 +8186,36 @@
     }
     /* v35 — 측면 돌파 집계: 공격 3분의 1 지역의 터치라인 근처로 공이 들어가면 '측면 진입' */
     if ((q.x < 22 || q.x > 78) && progressOf(p.side, q.y) > 0.66) { v35t.flankEntry[p.side] += 1; }
+    /* v96d ③ 계측 — 공격 전개 깊이에서 자기 진영으로 되돌린 패스(패스 경로 전체를 한 곳에서 잡는다) */
+    if (true) {
+      var kpP96 = progressOf(p.side, p.y), kpQ96 = progressOf(p.side, q.y);
+      if (kpP96 > V96D.ownBackFrom && kpQ96 < V96D.ownBackTo) {
+        v96dt.ownBack += 1;
+        if (v96dt.last.length < 40) {
+          v96dt.last.push({ k: 'ownBack', side: p.side, type: type,
+            p: Math.round(kpP96 * 100) / 100, q: Math.round(kpQ96 * 100) / 100,
+            from: p.pos, to: q.pos, min: minute(),
+            at: (function () { try { var s = (new Error()).stack.split('\n'); return s.slice(2, 5).join(' | '); } catch (e) { return ''; } })() });
+        }
+      }
+    }
+    /* v96d ① 계측 — 단독 찬스에서 뒤·옆(골문보다 멀어지는) 패스가 나갔는가.
+       (V96D 끔/켬 모두 재서 A/B 근거로 쓴다. 골문 앞 동료(박스 안)로 가는 컷백은 정상으로 본다) */
+    if (V84.on && !isGK(q)) {
+      var kd96 = Math.abs(p.y - attackGoalY(p.side));
+      if (progressOf(p.side, p.y) > 0.52 && kd96 < V84.soloDist && goalLaneClear(p, kd96).clear) {
+        var kfwd96 = (q.y - p.y) * goalDir(p.side);
+        var qBox96 = Math.abs(q.y - attackGoalY(p.side)) < V54.boxD;
+        if (kfwd96 < V96D.killFwd && !qBox96) {
+          v96dt.soloBadPass += 1;
+          if (v96dt.last.length < 40) {
+            v96dt.last.push({ k: 'soloBad', side: p.side, type: type, fwd: Math.round(kfwd96 * 10) / 10,
+              d: Math.round(kd96 * 10) / 10, from: p.pos, to: q.pos, min: minute(),
+              at: (function () { try { var s = (new Error()).stack.split('\n'); return s.slice(2, 5).join(' | '); } catch (e) { return ''; } })() });
+          }
+        }
+      }
+    }
     var dir = goalDir(p.side);
     var tx, ty, speed;
     var err = buffOf('tiki') > 0 ? V45.tikiErr : (buffOf('build') > 0 ? V45.buildErr : 3.0);
@@ -8601,6 +8709,10 @@
     }
     /* ③ 폭이 비어 있으면 측면 전개로 박스 앞까지 */
     var wv = wideOutlet(p);
+    /* v96d — 단독·오픈 찬스에서 때우기식 측면 패스 금지(골문보다 멀어지면 버린다) */
+    if (wv && V96D.on && (carrierSolo || carrierOpen) && (wv.y - p.y) * goalDir(p.side) < V96D.killFwd) {
+      wv = null; v96dt.wideBlocked += 1;
+    }
     if (wv && chance(0.46)) {
       if (kickPass(p, wv, 'progressive')) { v48t.penetrate += 1; v48t.boxPass += 1; actionTimer = 0.18; return true; }
     }
@@ -8612,8 +8724,9 @@
   /* 압박을 받을 때 안전한 백패스/원터치 옵션 */
   function backPass(p) {
     var dir = goalDir(p.side), best = null, bv = -1, i, q, d, back, open, v;
-    /* v84 — 단독 찬스에서는 백패스를 아예 하지 않는다 */
-    if (carrierSolo) { v84t.soloBackTry += 1; return false; }
+    var myProg96b = progressOf(p.side, p.y);
+    /* v84 — 단독 찬스에서는 백패스를 아예 하지 않는다 (v96d — 오픈 찬스도 같다) */
+    if (carrierSolo || (V96D.on && carrierOpen)) { v84t.soloBackTry += 1; return false; }
     /* v39 — 공격 3분의 1(골문 24 앞)에서는 백패스를 아예 하지 않는다.
        오픈 찬스에서도 공을 뒤로 돌려슴 유저 제보의 직접 원인이다. */
     if (Math.abs(p.y - attackGoalY(p.side)) < 24) { v39t.atkThirdBlocked += 1; return false; }
@@ -8631,6 +8744,10 @@
       d = Math.hypot(q.x - p.x, q.y - p.y);
       if (d < 6 || d > 24) { continue; }
       back = (q.y - p.y) * dir;                 /* 뒤쪽 = 음수 */
+      /* v96d ③ — 공격 전개 깊이에서 자기 진영으로 되돌리는 백패스 후보는 버린다 */
+      if (V96D.on && myProg96b > V96D.ownBackFrom && progressOf(p.side, q.y) < V96D.ownBackTo) {
+        v96dt.backPathCand += 1; continue;
+      }
       open = nearestOpponent(q, 22).dist;
       v = open * 1.4 - Math.abs(d - 12) * 0.5 + (back < 0 ? 8 : 0) - back * 0.2;
       /* 정체 중에는 앞쪽 동료만 남긴다 */
@@ -8766,6 +8883,14 @@
       if (d < 13 || d > 48) { continue; }
       open = nearestOpponent(q, 24).dist;
       if (open < 6.5) { continue; }
+      /* v96d ③ — 공격 전개 깊이에서 자기 진영으로 되돌리는 측면 전개는 버린다
+         (호진님: "공격을 하다가 내 진영으로 백패스를 하는것도 웃겨") */
+      if (V96D.on) {
+        var wpP96 = progressOf(p.side, p.y), wpQ96 = progressOf(p.side, q.y);
+        if (wpP96 > V96D.ownBackFrom && wpQ96 < V96D.ownBackTo) { v96dt.wideBlocked += 1; continue; }
+        /* v96d ① — 단독·오픈 찬스에서는 골문보다 뒤로 빼는 측면 패스도 버린다 */
+        if ((carrierSolo || carrierOpen) && (q.y - p.y) * goalDir(p.side) < -V96D.killFwd) { continue; }
+      }
       prog = progressOf(p.side, q.y);
       if (prog < 0.40 || isOffsidePos(q)) { continue; }
       v = open * 1.1 + prog * 16 + (Math.abs(p.x - 50) < 17 && crowd >= 3 ? 12 : 0)
@@ -8826,6 +8951,8 @@
   function decide() {
     var p = ball.carrier;
     if (!p) { return; }
+    /* v96d — 이번 판단의 찬스 플래그는 매번 새로 잡는다(다른 경로에서 읽을 때 옛 값이 남지 않게) */
+    carrierSolo = false; carrierOpen = false;
     /* v18 ① — GK는 이 함수의 나머지 분기를 타지 않는다 (드리블 금지) */
     if (isGK(p)) {
       v18t.gkDecision += 1;
@@ -8911,7 +9038,6 @@
     var laneV84 = goalLaneClear(p, dist);
     var soloNow = V84.on && dist < V84.soloDist && progressOf(p.side, p.y) > 0.52 && laneV84.clear;
     carrierSolo = soloNow;
-    if (soloNow) { v84t.solo += 1; }
     var tac = effTactic(p.side);
     var sty = styleOf(p.side);
     /* v39 — 공격 3분의 1과 오픈 찬스. 유저 제보: 최전방이 수비 없는 오픈 찬스에서도
@@ -8919,6 +9045,9 @@
        dist < 24 = 골문 24단위 앞(공격 3분의 1), pressure 는 가까운 수비수까지의 거리다. */
     var inAtkThird = dist < 24;
     var openChance = dist < 22 && Math.abs(p.x - 50) < 22 && pressure > 2.5;
+    carrierOpen = openChance && V96D.on;      /* v96d — 패스 후보·백패스 금지에 함께 걸린다 */
+    if (soloNow) { v84t.solo += 1; v96dt.solo += 1; }
+    if (carrierOpen) { v96dt.open += 1; }
     if (openChance) { v39t.openChance[p.side] += 1; }
     v39t.zone[p.side][bandOf(dist)] += 1;
     /* v39 — 전력차 체감: 크게 열세인 팀은 압박을 받으면 전개를 이어 가지 못하고 걷어낸다.
@@ -9013,6 +9142,16 @@
         return;
       }
       v66t.cutinCool += 1;
+      /* v96d ① — 컷인 쿨타임에 걸린 단독·오픈 찬스: 옆·뒤로 돌리지 않고 골문 쪽(중앙)으로 접어 들어간다 */
+      if (V96D.on && (soloNow || openChance) && laneV84.clear) {
+        if (soloNow) { v96dt.soloDrive += 1; } else { v96dt.openDrive += 1; }
+        p.dribbleX = clamp(p.x + (50 - p.x) * 0.55, 7, 93);
+        p.dribbleY = clamp(p.y + goalDir(p.side) * range(1.2, 3.4), 5, WORLD_H - 5);
+        p.dribbleT = 0.55;
+        p.kind = 'dribble';
+        actionTimer = 0.34;
+        return;
+      }
     }
 
     /* v54 — 포처: 박스 안에서 공을 받으면 주우지 않고 원터치로 때린다(골문 앞에서만 사는 공격수) */
@@ -9021,8 +9160,10 @@
       shoot(p, dist);
       return;
     }
-    /* v54 — 타겟맨: 골문을 등지고 받았으면 돌아서지 않고 2선에 떨군다(레이오프 → 컷백·세컨볼) */
-    if (mroleOf(p) === 'target' && dist < 24 && progressOf(p.side, p.y) > 0.58 && pressure < 6.2 && chance(V54.targetHold)) {
+    /* v54 — 타겟맨: 골문을 등지고 받았으면 돌아서지 않고 2선에 떨군다(레이오프 → 컷백·세컨볼)
+       v96d — 단독·오픈 찬스에서는 떨구지 않고 때린다(뒤로 떨구는 패스가 찬스를 날렸다) */
+    if (mroleOf(p) === 'target' && dist < 24 && progressOf(p.side, p.y) > 0.58 && pressure < 6.2 &&
+        !(V96D.on && (soloNow || carrierOpen)) && chance(V54.targetHold)) {
       var lay = layOffTarget(p);
       if (lay && kickPass(p, lay, 'wall')) {
         v54t.targetLay[p.side] += 1;
@@ -9043,12 +9184,13 @@
        차지 않고 ① 1:1 돌파 ② 박스 침투 패스 ③ 측면 전개 ④ 전진 드리블을 먼저 시도한다. */
     if (dist >= V48.penMin && !inBox && dist < shootRange && pressure >= V48.penPress &&
         !longCard && !longMaster && !openFree &&
+        !(V96D.on && soloNow && dist <= V96D.soloSureD) &&   /* v96d — 단독 찬스는 치고 들어가기보다 슛 */
         chance(clamp(V48.penK * (0.85 + dribbleSkill(p) * 0.4) * (dist < 20 ? 1.55 : 1), 0.18, 0.90))) {
       v48t.penetrateTry += 1;
       if (penetrate(p, dist, pressure, opp)) { return; }
     }
     /* v65 ④ — 받자마자 2:1: 박스 부근에서 공을 받았고 곁에 동료가 있으면 벽패스로 수비를 지운다 */
-    if (p.box21Mate && simTime < (p.box21T || 0)) {
+    if (p.box21Mate && simTime < (p.box21T || 0) && !(V96D.on && (soloNow || carrierOpen))) {
       var m21 = p.box21Mate;
       p.box21Mate = null;
       if (m21 && !m21.off && m21.side === p.side &&
@@ -9073,6 +9215,7 @@
        '박스로 들어가는 마지막 패스' 구간까지 넓혀, 실제 2:1 장면이 경기마다 나오게 했다) */
     if (dist < V54.boxD + 12 && progressOf(p.side, p.y) > 0.58 && pressure < V65.box21Press &&
         simTime - v65t.lastBox21[p.side] > V65.box21Cool &&
+        !(V96D.on && (soloNow || carrierOpen)) &&
         v65t.route[p.side].box21 < 6 && chance(V65.box21K)) {
       v65t.try[p.side].box21 += 1;
       var mate21 = boxPairTarget(p);
@@ -9092,6 +9235,7 @@
     }
     /* v65 ③ — 컷백 → 아크 정면 중거리: 박스 측면에서 골문 각이 없으면 아크로 낮게 깔아 준다 */
     if (inBox && Math.abs(p.x - 50) > 11 && dist < V54.boxD && pressure < V65.box21Press &&
+        !(V96D.on && soloNow) &&
         simTime - v65t.lastArc[p.side] > V65.arcCool && chance(V65.arcK)) {
       v65t.try[p.side].arc += 1;
       var arcT = arcFrontTarget(p);
@@ -9118,8 +9262,9 @@
       shoot(p, dist);
       return;
     }
-    /* 1) 슛 — v66: 크로스 존(사각지대)에서는 발 슛을 하지 않는다 */
-    if (dist < shootRange && !cz) {
+    /* 1) 슛 — v66: 크로스 존(사각지대)에서는 발 슛을 하지 않는다
+       v96d: 단독 찬스(soloNow)면 슛 사거리(기본 28) 밖 28~34 구간에서도 슛 판단을 탄다 */
+    if ((dist < shootRange || (V96D.on && soloNow)) && !cz) {
       /* v21 ① — 박스 안·1:1·하프스페이스의 명확한 찬스는 주저 없이 때린다.
          (예전에는 근접 압박(pressure<2.2)이면 0.45배로 깎여 찬스가 패스로 샜다) */
       /* v48 — 중거리 기본 확률 대폭 하향 (박스 안 1.0 · 11.5~15.5 0.48~0.58 ·
@@ -9185,7 +9330,26 @@
         v66t.cutinShot[p.side] += 1;
       }
       /* v84 — 단독 찬스는 주저 없이 때린다. (박스 안이면 사실상 100%) */
-      if (soloNow) { pShot = Math.max(pShot, inBox ? 1 : V84.soloShot); }
+      /* v96d ② — 26 안에서는 거의 확정 슛, 26 밖(26~34)은 무리한 장거리 대신
+         전진 드라이브로 거리를 좁혀 26 안에서 확실히 때린다(헛발 장거리 난사 방지). */
+      if (soloNow) {
+        if (V96D.on && dist > V96D.soloDriveD && !longCard && !longMaster) {
+          if (!chance(V96D.soloFarShotK)) {
+            v96dt.soloDrive += 1;
+            driveForward(p, dist);
+            actionTimer = 0.20;
+            return;
+          }
+          pShot = Math.max(pShot, V96D.soloFarShot);
+        } else {
+          pShot = Math.max(pShot, inBox ? 1 : (dist <= V96D.soloSureD ? V96D.soloSure : V84.soloShot));
+        }
+      }
+      /* v96d ② — 오픈 찬스: 골문 앞 20 안에서 슛 라인이 열려 있으면 한 번 더 과감히 */
+      if (V96D.on && openChance && !soloNow && dist < V96D.openShotD && laneV84.clear) {
+        pShot = Math.max(pShot, V96D.openShot);
+        v96dt.openShot += 1;
+      }
       v48t.shotTry[p.side] += 1;
       if (inBox) { v48t.diag.boxShotTry += 1; }
       if (chance(pShot)) {
@@ -9233,8 +9397,12 @@
     var stallCent = Math.abs(p.x - 50) < 17;
     if ((stallCent && centerCrowd(p) >= 3) || (p.x < 34 || p.x > 66)) {
       var wOut = wideOutlet(p);
-      /* v84 — 단독 찬스에서 옆으로 벌리는 패스는 '전진'일 때만 (골문까지 열린 길을 버리지 않는다) */
-      if (soloNow && wOut && (wOut.y - p.y) * goalDir(p.side) < 6) { wOut = null; }
+      /* v84 — 단독 찬스에서 옆으로 벌리는 패스는 '전진'일 때만 (골문까지 열린 길을 버리지 않는다)
+         v96d — 오픈 찬스까지 넓혔고, 기준도 '골문에 4 이상 가깝다'로 조인다 */
+      if ((soloNow || carrierOpen) && wOut && (wOut.y - p.y) * goalDir(p.side) < (V96D.on ? V96D.killFwd : 6)) {
+        wOut = null;
+        if (V96D.on) { v96dt.wideBlocked += 1; }
+      }
       if (wOut && chance(clamp(0.55 + ctacWing() * 0.14 + (lockKeyOf(p) === 'crea' ? 0.05 : 0), 0.3, 0.82))) {
         var farSide = Math.abs(wOut.x - p.x) > 24;
         if (kickPass(p, wOut, farSide ? 'switchLong' : 'progressive')) {
@@ -9320,6 +9488,14 @@
       return;
     }
     /* 3) 패스 */
+    /* v96d ① — 단독·오픈 찬스: 골문 앞 킬패스를 못 찾으면 뒤·옆으로 돌리지 않고 골문으로 전진한다 */
+    if (V96D.on && (soloNow || carrierOpen)) {
+      if (passBall(p)) { v39t.act[p.side].pass += 1; return; }
+      if (soloNow) { v96dt.soloDrive += 1; } else { v96dt.openDrive += 1; }
+      driveForward(p, dist);
+      actionTimer = 0.22;
+      return;
+    }
     if (pressure < 6 || chance(0.72)) {
       if (passBall(p)) { v39t.act[p.side].pass += 1; return; }
     }
@@ -12576,7 +12752,7 @@
       if (play.phase === 'play' && ball.carrier) { samplePositions(); }
     }
 
-    if (!halftimeDone && simTime >= (45 + addedTime.first) * PER_MIN) {
+    if (!halftimeDone && simTime >= (45 + addedTime.first) * PER_MIN && !v96dHoldEnd()) {
       halftimeDone = true;
       M.paused = true;
       M.halftime = true;
@@ -12596,7 +12772,8 @@
       if (cfg.onHalftime) { cfg.onHalftime(); }
       return;
     }
-    if (halftimeDone && simTime >= (90 + addedTime.second) * PER_MIN) { endMatch(); return; }
+    /* v96d ⑤ — 날아가는 슛·골 세리머니·공격 마무리 전에는 끝내지 않는다(극장골 합산) */
+    if (halftimeDone && simTime >= (90 + addedTime.second) * PER_MIN && !v96dHoldEnd()) { endMatch(); return; }
 
     /* 오프사이드 트랩 — v18 ③: 일자 하이 라인이 유지되는 동안에는 상대가 라인을 넘는 순간을
        실제로 잡아낸다 (v17은 라인이 1프레임 만에 풀려 이 판정도 거의 걸리지 않았다) */
@@ -13162,6 +13339,43 @@
   }
 
   /* ─────────────────────────  종료  ───────────────────────── */
+  /* v96d ⑤ — 종료 휘슬 보류: 실제 주심처럼 슛이 끝나고 공격이 마무리된 뒤에 끝낸다.
+     호진님: "극장골 터졌는디 합산 안되고 끝남" / "축구에서도 한참 공격땐 안끝냄"
+     보류 대상 — ① 슛·기둥이_공이 날아가는 중 ② 골 판정·세리머니·컷인 진행 중(끝까지 대기)
+                 ③ 코너·프리킥·PK 등 세트피스 진행 중 ④ 상대 진영 공격 3분의 1(공라인 30 이내) 작업 중
+                 ⑤ 공이 공라인 30 이내에 있는 오픈 플레이(리바운드·크로스 도착 전)
+     안전장치 — 공격·세트피스로 미룬 경우 추가시간 종료 뒤 최대 18초(endHoldMax)만, 이후엔 종료. */
+  function v96dHoldEnd() {
+    if (!V96D.on) { return false; }
+    if (M.phase === 'ended') { return false; }
+    var goalFlow = false, hold = false;
+    if (play.phase === 'goal' || goalStage === 'celebrate' || goalCutinPend > 0 || cutinHold > 0 || ball.kind === 'net') {
+      goalFlow = true; hold = true;
+    }
+    if (ball.kind === 'shot') { hold = true; }
+    if (play.phase === 'setpiece') {
+      /* 세트피스 중에서도 공격 세트피스(코너·프리킥·PK)만 보류 — 스로인·골킥은 그대로 끝낸다 */
+      var spT96 = play.setpiece ? play.setpiece.type : '';
+      if (spT96 === 'corner' || spT96 === 'fk' || spT96 === 'indirect' || spT96 === 'pk') {
+        hold = true; v96dt.endHoldSP += 1;
+      }
+    }
+    if (ball.carrier && progressOf(ball.carrier.side, ball.carrier.y) > V96D.endAtkProg) {
+      hold = true; v96dt.endHoldAtk += 1;
+    }
+    if (play.phase === 'play' && Math.min(ball.y, WORLD_H - ball.y) <= V96D.endBallD) {
+      hold = true; v96dt.endHoldBall += 1;
+    }
+    if (!hold) { v96dEndStart = 0; return false; }
+    if (!v96dEndStart) { v96dEndStart = simTime; }
+    v96dt.endHold += 1;
+    if (goalFlow) { v96dt.endHoldGoal += 1; return true; }        /* 골 연출은 합산·세리머니까지 끝까지 */
+    if (simTime - v96dEndStart <= V96D.endHoldMax) { return true; }
+    v96dt.endHoldMax += 1;
+    v96dEndStart = 0;
+    return false;
+  }
+
   function endMatch() {
     M.phase = 'ended';
     M.running = false;
@@ -18926,6 +19140,81 @@
             v: Math.round((netFx.imp.z / Math.max(0.01, goalBarWorld())) * 100) / 100 },
       t: JSON.parse(JSON.stringify(v84t))
     };
+  };
+  /* ═════════ v96d QA — 단독·오픈 찬스 패스 금지 · 자기 진영 백패스 금지 ═════════ */
+  M.v96d = function () {
+    var t = JSON.parse(JSON.stringify(v96dt));
+    return {
+      cfg: { on: V96D.on, killFwd: V96D.killFwd, killOpen: V96D.killOpen, soloSureD: V96D.soloSureD,
+        soloSure: V96D.soloSure, soloDriveD: V96D.soloDriveD, soloFarShotK: V96D.soloFarShotK,
+        soloFarShot: V96D.soloFarShot, openShotD: V96D.openShotD, openShot: V96D.openShot,
+        ownBackFrom: V96D.ownBackFrom, ownBackTo: V96D.ownBackTo },
+      t: t,
+      carrier: ball.carrier ? { name: ball.carrier.name, side: ball.carrier.side, pos: ball.carrier.pos,
+        prog: Math.round(progressOf(ball.carrier.side, ball.carrier.y) * 100) / 100,
+        solo: carrierSolo, open: carrierOpen } : null
+    };
+  };
+  M.qaV96D = function (on) { V96D.on = !(on === 0 || on === false); return V96D.on; };
+  /* v96d ⑤ QA — 경기 시계를 직접 옮긴다(추가시간·종료 휘슬 검증용). 하프타임·추가시간 플래그도 맞춰 둔다. */
+  M.qaClockSet = function (min, add2, atHalf) {
+    if (!M.running) { return null; }
+    var m = (typeof min === 'number') ? min : 0;
+    simTime = m * PER_MIN;
+    M.clock = Math.min(90, simTime / PER_MIN);
+    addedDecided.first = true;
+    if (!addedTime.first) { addedTime.first = 2; }
+    if (atHalf) {
+      /* 전반 종료 직전 장면 — 하프타임 플래그는 그대로 두고 추가시간만 맞춘다 */
+      addedTime.first = (typeof add2 === 'number') ? add2 : (addedTime.first || 2);
+      halftimeDone = false; M.halftime = false; M.paused = false;
+    } else if (m >= 45.0001) { halftimeDone = true; }
+    if (!atHalf && m >= 90) {
+      addedDecided.second = true;
+      addedTime.second = (typeof add2 === 'number') ? add2 : (addedTime.second || 2);
+    }
+    v96dEndStart = 0;
+    return { clock: Math.round(M.clock * 100) / 100, simTime: Math.round(simTime * 100) / 100,
+      half: halftimeDone, added: [addedTime.first, addedTime.second] };
+  };
+  /* v96d ⑤ QA — 추가시간 종료 직전에 '날아가는 슛'을 직접 만들어 놓는다(하네스 전용, 결과는 실제 골 판정 경로). */
+  M.qaTheater = function (side, secs) {
+    if (!M.running) { return null; }
+    side = side === 'away' ? 'away' : 'home';
+    var i, p = null, q;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q.side !== side || q.off || isGK(q)) { continue; }
+      if (!p) { p = q; }
+      if (q.pos === 'ST' || q.pos === 'CF') { p = q; break; }
+    }
+    if (!p) { return null; }
+    var gy = attackGoalY(side), dir = goalDir(side);
+    kick = null; play.setpiece = null; play.phase = 'play'; M.phase = 'play';
+    ball.carrier = null; ball.from = null; ball.receiver = null; ball.pass = null; ball.crossKind = null;
+    ball.kind = 'shot'; ball.trail = []; ball.contest = null; ball.offside = null;
+    ball.x = 50; ball.y = gy - dir * 6; ball.z = 0.8;
+    ball.bx0 = ball.x; ball.by0 = ball.y;
+    ball.flight = 0; ball.dur = (typeof secs === 'number' && secs > 0) ? secs : 0.6;
+    ball.aim = { x: 50, y: gy };
+    ball.shot = { by: p, xg: 0.85, onTarget: true, isGoal: true, long: false, tx: 50, gy: gy,
+      ox: ball.x, oy: ball.y, second: false, h: 0.8 };
+    ball.entryH = 0.8;
+    countShot(side, 0.85);
+    return { by: p.name, y: Math.round(ball.y * 10) / 10, dur: ball.dur, kind: ball.kind };
+  };
+  /* v96d QA — 종료 보류 상태 단발 조회(종료 휘슬이 미뤄지는 조건) */
+  M.qaEndWatch = function () {
+    var w = v96dHoldEnd();
+    return { hold: w, since: Math.round(v96dEndStart * 100) / 100, t: JSON.parse(JSON.stringify(v96dt)),
+      ball: { kind: ball.kind, y: Math.round(ball.y * 10) / 10 },
+      phase: play.phase, clock: Math.round(M.clock * 100) / 100 };
+  };
+  M.qaV96DTune = function (o) {
+    if (o) { for (var k in o) { if (o.hasOwnProperty(k) && V96D.hasOwnProperty(k)) { V96D[k] = o[k]; } } }
+    return { on: V96D.on, killFwd: V96D.killFwd, killOpen: V96D.killOpen, soloSureD: V96D.soloSureD,
+      soloDriveD: V96D.soloDriveD, openShotD: V96D.openShotD, openShot: V96D.openShot,
+      ownBackFrom: V96D.ownBackFrom, ownBackTo: V96D.ownBackTo };
   };
   /* v84 QA — 단독 찬스·정확도 A/B */
   M.qaV84 = function (on) { V84.on = !(on === 0 || on === false); return V84.on; };

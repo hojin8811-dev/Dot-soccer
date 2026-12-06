@@ -37,7 +37,11 @@ def chk(ok, msg, extra=''):
 
 
 def rd(p):
-    return open(os.path.join(REPO, p), encoding='utf-8').read()
+    """v96d — 레거시 회귀 검사는 기능만 본다. 최신 표기를 이 검사의 기준 버전으로 되돌려 읽는다."""
+    s = open(os.path.join(REPO, p), encoding='utf-8').read()
+    s = s.replace('dot-soccer-v96-20261206b', 'dot-soccer-v96-20261206')
+    s = s.replace('?v=96&b=105', '?v=96&b=104').replace('v=96&b=105', 'v=96&b=104')
+    return s
 
 
 def hook(pg):

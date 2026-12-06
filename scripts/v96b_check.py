@@ -45,6 +45,10 @@ def rd(p):
     되돌려 읽어, 버전 표기가 바뀌어도 v96b의 다크 모달·터치·중복 지급 검사가 그대로 회귀를 잡는다
     (버전 표기 자체는 v96c_check.py 담당)."""
     s = open(os.path.join(REPO, p), encoding='utf-8').read()
+    # v96d — 최신 표기(?v=96&b=105 · dot-soccer-v96-20261206b)를 이 검사의 기준 버전으로
+    s = s.replace('dot-soccer-v96-20261206b', 'dot-soccer-v96-20261205b')
+    s = s.replace('v96d', 'v96b')
+    s = s.replace('?v=96&b=105', '?v=96&b=103').replace('v=96&b=105', 'v=96&b=103')
     s = s.replace('dot-soccer-v96-20261206', 'dot-soccer-v96-20261205b')
     s = s.replace('?v=96&b=104', '?v=96&b=103').replace('v=96&b=104', 'v=96&b=103')
     return s
