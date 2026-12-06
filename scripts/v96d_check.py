@@ -498,7 +498,7 @@ def check_shots(pg):
 def check_live(pg):
     print('\n== live: 배포 확인', flush=True)
     import urllib.request
-    for rel in ['index.html', 'js/match.js', 'sw.js', 'manifest.webmanifest']:
+    for rel in ['index.html', 'css/style.css', 'js/game.js', 'js/match.js', 'js/data.js', 'sw.js', 'manifest.webmanifest']:
         loc = md5(rel)
         try:
             remote = hashlib.md5(urllib.request.urlopen(BASE + rel + '?cb=' + str(int(time.time())), timeout=25).read()).hexdigest()
@@ -506,18 +506,61 @@ def check_live(pg):
             remote = 'ERR ' + str(e)[:60]
         chk(loc == remote, '라이브 md5 일치 ' + rel, loc[:8] + ' vs ' + str(remote)[:8])
     pg.goto(BASE + Q + '&notitle=1&noopening=1', wait_until='load')
-    pg.wait_for_timeout(2600)
+    pg.wait_for_timeout(2800)
     v = pg.evaluate("""() => ({ ver: (document.querySelector('script[src*=match]') || {}).src || '',
-        v96d: typeof DS.Match.v96d, qa: typeof DS.Match.qaV96D, endless: typeof DS.Match.qaClockSet })""")
+        v96d: typeof DS.Match.v96d, qa: typeof DS.Match.qaV96D, clock: typeof DS.Match.qaClockSet })""")
     chk('v=96&b=105' in v['ver'], '라이브 실기 — match.js v=96&b=105', v['ver'][-40:])
-    chk(v['v96d'] == 'function' and v['qa'] == 'function', '라이브 실기 — v96d 훅 존재', v)
-    if pg.evaluate("() => !DS.Match.running"):
+    chk(v['v96d'] == 'function' and v['qa'] == 'function' and v['clock'] == 'function',
+        '라이브 실기 — v96d 훅 존재', v)
+    pg.evaluate(CLEAN)
+    pg.wait_for_timeout(300)
+    if not pg.evaluate("() => DS.Match.running"):
         pg.evaluate("() => document.querySelector('[data-act=kickoff]').click()")
-        pg.wait_for_timeout(2200)
-    r = pg.evaluate("() => { const M = DS.Match; M.qaPause(true); M.qaV96D(1); M.qaStep(120); return M.v96d().cfg; }")
-    chk(r and r.get('on') is True and abs(r.get('ownBackFrom', 0) - 0.62) < 1e-6, '라이브 실기 — V96D 기본값', r)
+        pg.wait_for_timeout(2400)
+    cfg = pg.evaluate("() => { const M = DS.Match; M.qaPause(true); M.qaV96D(1); M.qaStep(120); return M.v96d().cfg; }")
+    chk(cfg and cfg.get('on') is True and abs(cfg.get('ownBackFrom', 0) - 0.62) < 1e-6, '라이브 실기 — V96D 기본값', cfg)
+    # 라이브 실기 — 실제 경기 한 판: 자기 진영 백패스 0 · 단독 찬스 슛 · 오류 0
+    pg.evaluate("() => { const M = DS.Match; M.qaPause(true); M.qaV96TuneProbe = 0; }")
+    r = pg.evaluate("""() => { const M = DS.Match; if (M.running) { M.stop(); }
+        return { needStart: true }; }""")
+    pg.evaluate("""() => { const M = DS.Match;
+        M.start(Object.assign({}, {
+          homeName: 'H', awayName: 'A', homeShort: 'H', awayShort: 'A',
+          homeKit: '#2f8dff', awayKit: '#ff4b4b', homeEmblem: 1, awayEmblem: 2,
+          lineup: null
+        })); }""") if False else None
+    # 실제 로비 라인업으로 한 경기 (kickoff 상태 그대로 시뮬)
+    pg.evaluate("() => { const M = DS.Match; if (!M.running) { document.querySelector('[data-act=kickoff]').click(); } }")
+    pg.wait_for_timeout(2300)
+    sim = pg.evaluate("""() => { const M = DS.Match; if (!M.running) { return null; }
+        M.qaPause(true); M.qaV96D(1);
+        const r = M.qaSim({ maxMin: 100 });
+        if (!r) { return null; }
+        return { home: r.home, away: r.away, shots: r.shots, clock: r.clock, phase: r.phase, t: M.v96d().t };
+    }""")
+    if sim:
+        print('  라이브 한 경기 %d-%d 슈팅 %s · 단독 %d 슛 %d 드라이브 %d · 자기진영 백패스 %d'
+              % (sim['home'], sim['away'], sim['shots'], sim['t']['solo'], sim['t']['soloShot'] if 'soloShot' in sim['t'] else 0,
+                 sim['t']['soloDrive'], sim['t']['ownBack']), flush=True)
+        chk(sim['t']['ownBack'] == 0, '라이브 실기 — 공격 전개→자기 진영 백패스 0', sim['t']['ownBack'])
+        chk(sim['t']['soloDrive'] + sim['t']['soloKill'] + sim['t']['soloPass'] + sim['t']['soloNone'] > 0,
+            '라이브 실기 — 단독 찬스가 슛/드라이브/킬패스로 해소', {k: sim['t'][k] for k in ('solo', 'soloDrive', 'soloKill', 'soloPass', 'soloNone')})
+        chk(sim['phase'] == 'ended', '라이브 실기 — 90분 완주', sim['phase'])
+    else:
+        chk(False, '라이브 실기 — 한 경기 시뮬', 'not running')
     errs = [e for e in ERRS if 'favicon' not in e]
-    chk(len(errs) == 0, '라이브 실기 — 콘솔·페이지 오류 0', errs[:2])
+    ds = pg.evaluate("() => (window.__DS_ERRS || []).slice(0, 5)")
+    chk(len(errs) == 0 and len(ds) == 0, '라이브 실기 — 콘솔·페이지 오류 0 · __DS_ERRS 0', {'c': errs[:2], 'ds': ds})
+    # 라이브 캡처 — 저장을 비우고 새로 열어 로비(라이브 빌드 화면)
+    pg.evaluate("() => { try { localStorage.clear(); } catch (e) {} }")
+    pg.goto(BASE + Q + '&notitle=1&noopening=1', wait_until='load')
+    pg.wait_for_timeout(2600)
+    pg.evaluate(CLEAN)
+    pg.wait_for_timeout(600)
+    pg.evaluate(HIDE)
+    pg.wait_for_timeout(200)
+    pg.screenshot(path=os.path.join(SHOT, 'v96d-live-lobby-844x390.png'))
+    print('  SHOT preview/v96d/v96d-live-lobby-844x390.png', flush=True)
 
 
 def main():

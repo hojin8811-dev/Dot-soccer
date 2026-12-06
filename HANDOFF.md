@@ -6,7 +6,7 @@
 > 이전 기준 — **v96b (`?v=96&b=103`)** 모달 다크 에메랄드 통일 · 닫기 버튼 44px 터치 · 모달 가독성(4.5:1) · 시즌 중복 지급 방지
 > 이전 기준 — **v96 (`?v=96&b=102`)** 원형 토큰 그대로 'TV 중계' 연출: 방향 마커 · 공중볼 고도 그래픽 · 패스 궤적 줄기 · 리시브 타겟 링 · 킥 반달 아크 · 중계 카메라 11.5% 광각
 > 이전 기준 — **v95b (`?v=95&b=101`)** 몸·팔·다리 제거(원형 토큰 복귀) · v95의 타격감·골 세리머니 유지 — **v96은 이 원형 토큰 렌더를 그대로 두고 연출만 얹었다**
-> 라이브 **`https://hojin8811-dev.github.io/Dot-soccer/?v=96&b=105`** — 커밋 `(배포 뒤 기입)` · Pages **built** · **라이브 md5 7/7 일치** · 라이브 실기 `scripts/v96d_check.py live` PASS · 캡처 `preview/v96d/`
+> 라이브 **`https://hojin8811-dev.github.io/Dot-soccer/?v=96&b=105`** — 커밋 `6fc4c9e` · Pages **built** · **라이브 md5 7/7 일치** · 라이브 실기 `scripts/v96d_check.py live` **14/14 PASS**(v96d 훅 · V96D 기본값 · 라이브 한 경기 자기 진영 백패스 0 · 90분 완주 · `__DS_ERRS 0`) · 캡처 `preview/v96d/v96d-live-lobby-844x390.png`
 > v96c 라이브 (참고) — 커밋 `3fc7b0d` · 캡처 `preview/v96c/v96c-live-lobby-844x390.png` · `v96c-live-kickoff-844x390.png` · `v96c-live-topbar-740x360.png`
 > v96 라이브 (참고) — 커밋 `a5a39de` · 캡처 `preview/v96/v96-live-match-844x390.png`
 > v95 라이브 (참고) — 커밋 `67cb2b4`(코드·캡처) · Pages **built** · 캡처 `preview/v95/v95-live-*.png`
@@ -4675,11 +4675,12 @@ v95b에서 몸·팔·다리를 지운 **원형 토큰을 그대로 두고**, 축
 | `open` | 8/8 | 홈·원정 오픈 찬스 900프레임 — **백패스 0** · 슛 22/30 · 킬패스·드라이브 전환 |
 | `back` | 38/38 | **32경기** 시뮬 — 매 경기 `ownBack` 0 · 홈·원정 합계 0건 · 후보 차단 1,029회 · 평균 골 1.47 · 슈팅 13.3 · 단독 슛 225 · `__DS_ERRS 0` |
 | `end` | 15/15 | 극장골 3/3(홈·원정, 끔 0/3) · 공격 지속 18.1초 상한 종료 · 전반 종가 슛 합산 후 하프타임 · 오류 0 |
-| `live` | 배포 뒤 | 라이브 md5 4/4 · 실기 `M.v96d()`·`V96D` 기본값 · 오류 0 |
+| `live` | 14/14 | 라이브 md5 **7/7 일치**(index·style·game·match·data·sw·manifest) · 실기 `match.js?v=96&b=105` · `M.v96d()`·`M.qaV96D`·`M.qaClockSet` · **라이브 한 경기 자기 진영 백패스 0** · 90분 완주 · 오류 0 |
 
 - **회귀** — `v96c_check.py` **244/244**(ver 10 · lobby 130 · cond 16 · kick+top 88) · `v96b_check.py` **282/282** · `v96_check.py` **115/115** · `v95_check.py` **67/67**(`body motion feel` 27/27 · 기본 순서에서 '세리머니 환호 파티클' 1건은 기존에 알려진 확률 검사 플래키 — 단독 재실행 통과) · `v94c_check.py` **170/170** · `v94b_check.py` **58/58** · `v94_check.py` **147/147**.
   - 레거시 `rd()` shim에 **`dot-soccer-v96-20261206b` · `?v=96&b=105` · `v96d`** 치환을 추가했다(기능만 보는 회귀는 자기 기준 버전으로 되돌려 읽는다).
-- **캡처** `preview/v96d/` — `v96d-match-844x390.png` · `v96d-solo-844x390.png` · `v96d-solo-shot-844x390.png`
+- **캡처** `preview/v96d/` — `v96d-match-844x390.png` · `v96d-solo-shot-844x390.png` · `v96d-goal-844x390.png`(극장골 1:0) · `v96d-solo-844x390.png` · `v96d-live-lobby-844x390.png`
+- **배포 확인 (2026-12-06)** — 커밋 **`6fc4c9e`** · Pages **built** · 라이브 **md5 7/7** · 라이브 실기 **14/14**(위 `live` 행)
 - **손대지 않은 것** — `js/game.js` · `css/style.css` · 로비·모달·카드·경제·세이브. 새 컨텐츠 0.
 
 ## 2-69. v96c — 로비 킥오프·회복 반반 · 첫 킥오프도 내 포메이션대로 · 경기 상단 바 한 줄 (`?v=96&b=104`, 2026-12-06)
