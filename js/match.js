@@ -1059,6 +1059,10 @@
   }
   var WCUT = {
     goal: { img: 'assets/cutin/cutin-goal-shot.webp', word: '🔥 GOAL!', tag: '결정적 한 방', color: '#ffd166' },
+    /* v97c — 85분 이후 '슛이 떴다'만으로 GOAL! 카드를 깔면, 그 슛이 선방·골대 밖으로 끝났을 때
+       골이 들어가지 않았는데 GOAL 표시가 뜬다. 발사 순간 카드는 '극장 슛!'으로 바꾸고,
+       실제 골은 goal() 이 띄우는 cele/goal 카드로만 알린다。 */
+    late: { img: 'assets/cutin/cutin-goal-shot.webp', word: '⏱ 극장 슛!', tag: '경기 끝자락', color: '#ffd166' },
     save: { img: 'assets/cutin/cutin-gk-save.webp', word: '⚡ SUPER SAVE!', tag: '골문을 닫았다', color: '#7ee0ff' },
     header: { img: 'assets/cutin/cutin-header.webp', word: '🦅 HEADER!', tag: '공중제압', color: '#ffe28a' },
     cele: { img: 'assets/cutin/cutin-celebration.webp', word: '🏆 CELEBRATION!', tag: '극장골', color: '#ffb066' }
@@ -2366,6 +2370,21 @@
       ctx.stroke();
       ctx.restore();
     }
+  }
+
+  /* v97c — 골 연출·예약 카드를 한 번에 걷는다. 하프타임처럼 경기가 M.paused 로 멈추면
+     goalCardPend(0.62초)·goalCutinPend(0.95초) 타이머가 얼어붙어, 전반 종료 직전 골의
+     GOAL 카드·팝업·전광판 점멸이 후반 시작과 함께 엉뚱한 장면에서 튀어나왔다. */
+  function clearGoalShow() {
+    goalCutinPend = 0; goalCutinWho = null;
+    goalCardPend = 0; goalCardArgs = null;
+    goalPop = { t: 0, t0: 0, ours: true, word: '', score: '', name: '' };
+    goalVig = { t: 0, t0: 0, ours: true };
+    goalFreeze = 0; goalShakeQ.length = 0;
+    flash.t = 0;
+    cutinHold = 0;
+    try { hideCutin(); } catch (eC) { /* 무시 */ }
+    try { hideWCut(); } catch (eW) { /* 무시 */ }
   }
 
   /* 득점 순간 한 번에 — 쉐이크·정지·슬로모션·팝업·비네트·폭죽을 건다 */
@@ -4115,6 +4134,8 @@
     goalVig = { t: 0, t0: 0, ours: true };
     goalFreeze = 0; goalShakeQ.length = 0; goalFire.length = 0;
     goalCardPend = 0; goalCardArgs = null; goalFxN = { ours: 0, theirs: 0 };
+    /* v97c — 지난 경기의 골 전광판이 남아 새 경기 킥오프에서 '골' 표시가 뜨지 않게 초기화 */
+    flash = { t: 0, t0: 2.4, side: 'home', score: '0 : 0', name: '' };
     netFx = { t: 0, t0: V84.ripT, side: 'home', amp: 0, imp: { x: 50, y: 0, z: 1.2 }, hitN: 0 };
     crowd = { energy: 0, acc: 0, flashes: [], wave: 0 };
     lastGoalXg = 0; lastGoalAssist = '';
@@ -4313,6 +4334,7 @@
     M.paused = false;
     M.halftime = false;
     lastT = 0;
+    if (wasHalf) { clearGoalShow(); }   /* v97c — 후반 시작과 함께 이전 골 연출 잔상 제거 */
     /* v25 ③ — 후반 시작도 '확실한 킥오프': 반대 팀이 센터에서 시작한다 */
     if (wasHalf) {
       halfNo = 2;
@@ -4884,6 +4906,7 @@
   }
   var v96dt = blankV96D();
   var v96dEndStart = 0;          /* v96d ⑤ — 종료가 미뤄지기 시작한 simTime */
+  var v96dHoldLast = false;      /* v96d ⑤ — 마지막 종료 판정 결과(하네스가 부작용 없이 읽는다) */
   /* ═════════ v86 — 팀컬러별 골킥: 하프라인 롱 골킥 vs 짧은 후방 빌드업 ═════════
      호진님: "골킥으로 한번에 중앙선까지 가는게 없네" / "그것도 팀컬러 아냐?" /
              "티키타카, 점유율, 빌드업 아닌이상?"
@@ -9618,6 +9641,7 @@
     if (dist < V54.boxD && openS) { acc += V84.boxAcc; }
     if (soloS) { acc += V84.soloAcc; }
     var onTarget = chance(clamp(acc, 0.2, V84.accCap));
+    if (qaShotForce && typeof qaShotForce.onTarget === 'boolean') { onTarget = qaShotForce.onTarget; }
     var xg = clamp(0.62 * Math.exp(-distOld / 11) + p.player.stats.atk / 2600, 0.02, 0.52) * qk * V39_XG;
     if (distOld < 11.5) { xg += 0.075; }
     if (fit === 'strong') { xg += 0.015; }
@@ -9723,11 +9747,19 @@
     xg *= 1 + (finK - 1) * 0.35;
     /* v54 — ⚡ 캐논 감아차기: 결정력·xG 폭증 */
     if (lsk) { xg *= V54.legendShotXg; }
-    var isGoal = chance(clamp(xg, 0.01, 0.66));
     /* v84 — 조준을 골문 기하(V84)에 맞춘다. 온타깃은 골포스트 안쪽, 빗나감은 포스트 바로 바깥,
        골대 타격은 포스트·크로스바 정확히. (v83까지는 온타깃이 38~62로 조준돼 골문(44.6~55.4) 밖으로
        나간 공이 '골'이 되는 판정·렌더 불일치가 있었다) */
     var postHit = V84.on && !onTarget && chance(V84.postK);
+    /* v97c — 골은 '골문 안으로 향한(onTarget) 슛'만 성립한다. v97까지는 `if (!onTarget) xg *= 0.12`
+       뒤에도 isGoal 추첨이 남아, 공이 포스트 바깥(shotAimX = hw+0.45~4.9)으로 날아가는데
+       GOAL!! 팝업·전광판·컷인이 뜨는 '골대 밖 골'이 경기당 0.1~0.2개 새어 나왔다.
+       골대 강타(post)도 골이 아니다 — 판정과 화면(조준점)을 같은 기준으로 묶는다. */
+    var isGoal = onTarget && !postHit && chance(clamp(xg, 0.01, 0.66));
+    if (qaShotForce) {
+      if (typeof qaShotForce.post === 'boolean') { postHit = !!qaShotForce.post && !onTarget; }
+      if (typeof qaShotForce.isGoal === 'boolean') { isGoal = !!qaShotForce.isGoal && onTarget && !postHit; }
+    }
     var tx = shotAimX(fit, fs, onTarget, postHit);
     /* 골라인 통과 높이(월드 z). 0.45~크로스바 사이 — 골문 위쪽 구석으로도 들어간다. */
     var barH = goalBarWorld();
@@ -9758,7 +9790,7 @@
       if (fin && (fin.kind === 'header' || fin.kind === 'dive') && xg >= 0.24) {
         v62wk = 'header'; v62ws = '결정적 헤더 챈스 · ' + minute() + "'";
       } else if (minute() >= 85 && xg >= 0.18) {
-        v62wk = 'goal'; v62ws = '극장 슛 · ' + minute() + "'";
+        v62wk = 'late'; v62ws = '극장 슛 · ' + minute() + "'";
       }
       if (v62wk && webtoonCutin(v62wk, v62ws, { name: short(p.name) })) { v62t.suppress = 1; }
     }
@@ -12776,6 +12808,7 @@
       halftimeDone = true;
       M.paused = true;
       M.halftime = true;
+      clearGoalShow();                 /* v97c — 전반 종료 직전 골의 GOAL 카드·팝업을 후반으로 끌고 가지 않는다 */
       for (var hi = 0; hi < players.length; hi++) {
         players[hi].stam = clamp(players[hi].stam + 11, 3, 100);
       }
@@ -13366,6 +13399,7 @@
                  ⑤ 공이 공라인 30 이내에 있는 오픈 플레이(리바운드·크로스 도착 전)
      안전장치 — 공격·세트피스로 미룬 경우 추가시간 종료 뒤 최대 18초(endHoldMax)만, 이후엔 종료. */
   function v96dHoldEnd() {
+    v96dHoldLast = false;
     if (!V96D.on) { return false; }
     if (M.phase === 'ended') { return false; }
     var goalFlow = false, hold = false;
@@ -13386,13 +13420,14 @@
     if (play.phase === 'play' && Math.min(ball.y, WORLD_H - ball.y) <= V96D.endBallD) {
       hold = true; v96dt.endHoldBall += 1;
     }
-    if (!hold) { v96dEndStart = 0; return false; }
+    if (!hold) { v96dEndStart = 0; v96dHoldLast = false; return false; }
     if (!v96dEndStart) { v96dEndStart = simTime; }
     v96dt.endHold += 1;
-    if (goalFlow) { v96dt.endHoldGoal += 1; return true; }        /* 골 연출은 합산·세리머니까지 끝까지 */
-    if (simTime - v96dEndStart <= V96D.endHoldMax) { return true; }
+    if (goalFlow) { v96dt.endHoldGoal += 1; v96dHoldLast = true; return true; }   /* 골 연출은 합산·세리머니까지 끝까지 */
+    if (simTime - v96dEndStart <= V96D.endHoldMax) { v96dHoldLast = true; return true; }
     v96dt.endHoldMax += 1;
     v96dEndStart = 0;
+    v96dHoldLast = false;
     return false;
   }
 
@@ -19179,6 +19214,28 @@
   };
   /* v62 QA — 멈춤 화면에서 연출을 한 프레임씩 끊어 찍기 위한 하네스용 정지(PAUSE 오버레이 숨김) */
   var qaPauseHide = false;
+  /* v97c QA — 슛 결과를 강제해 '골대 밖 슛/골대 강타/선방'에서 GOAL 표시가 뜨지 않는지 본다.
+     {onTarget, post, isGoal} 중 지정한 값만 덮어쓴다(하네스 전용, 기본 null). */
+  var qaShotForce = null;
+  M.qaShotForce = function (o) { qaShotForce = o || null; return qaShotForce; };
+  /* v97c QA — 지금 화면에 뜬 골 표시(팝업·전광판·상황 배너·컷인·웹툰 카드)를 한 번에 읽는다. */
+  M.v97c = function () {
+    var sit = global.document ? global.document.getElementById('m-sit') : null;
+    var cut = global.document ? global.document.getElementById('m-cutin') : null;
+    var wc = global.document ? global.document.getElementById('m-wcut') : null;
+    return {
+      score: [M.homeScore, M.awayScore], phase: M.phase, play: play.phase,
+      clock: Math.round(M.clock * 100) / 100, speed: M.speed || 1,
+      pop: goalPop.t > 0 ? { on: true, word: goalPop.word, score: goalPop.score, name: goalPop.name } : { on: false },
+      flash: flash.t > 0 ? { on: true, name: flash.name, score: flash.score } : { on: false },
+      vig: goalVig.t > 0, shake: goalShakeQ.length, freeze: Math.round(goalFreeze * 1000) / 1000,
+      pend: { cutin: Math.round(goalCutinPend * 1000) / 1000, card: Math.round(goalCardPend * 1000) / 1000 },
+      sit: sit ? { on: sit.className.indexOf(' on') >= 0, text: (sit.textContent || '').slice(0, 40) } : null,
+      cutin: cut ? { on: cut.classList.contains('on'), text: (cut.textContent || '').slice(0, 60) } : null,
+      wcut: wc ? { on: wc.classList.contains('on'), text: (wc.textContent || '').slice(0, 90) } : null,
+      net: ball.kind === 'net', netT: ball.net ? Math.round(ball.net.t * 100) / 100 : null
+    };
+  };
   M.qaPause = function (on) {
     qaPauseHide = !!on;
     M.paused = !!on;
@@ -19269,7 +19326,9 @@
   };
   /* v96d QA — 종료 보류 상태 단발 조회(종료 휘슬이 미뤄지는 조건) */
   M.qaEndWatch = function () {
-    var w = v96dHoldEnd();
+    /* v97c — 예전에는 여기서 v96dHoldEnd()를 '다시' 불러, 상한(18초)이 찬 프레임에
+       타이머를 되돌려 버렸다(하네스가 볼수록 휘슬이 영원히 안 남). 마지막 판정 결과를 읽기만 한다. */
+    var w = v96dHoldLast;
     return { hold: w, since: Math.round(v96dEndStart * 100) / 100, t: JSON.parse(JSON.stringify(v96dt)),
       ball: { kind: ball.kind, y: Math.round(ball.y * 10) / 10 },
       phase: play.phase, clock: Math.round(M.clock * 100) / 100 };

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """꼬마일레븐 FC v97b 검수 — 실플레이 불편점 3건(이름표·하프타임 다크·지시 줄) 폴리싱
 
-  ver    : ?v=97&b=107 · sw 캐시 dot-soccer-v97-20261206b · v97b 마커 · b=106 잔재 0
+  ver    : ?v=97&b=108 · sw 캐시 dot-soccer-v97-20261206c · v97b 마커 · b=107 잔재 0
   plate  : 공 소유자 이름표 ↔ 공 비겹침(중계·전체 뷰 × 홈·어웨이 × 위치 스윕)
            · moved(옛 자리였다면 겹쳤던 프레임) > 0 으로 '고치기 전 증상'도 함께 남긴다
   half   : 하프타임 추천서가 다크 에메랄드(패널 휘도 ≤ 0.10 · 크림 잔재 0 · 글자 대비 4.5:1 이상)
@@ -37,7 +37,7 @@ CON = _load('v97con', os.path.join(HERE, 'v97_contrast.py'))
 
 PORT = int(os.environ.get('PORT', '9011'))
 LIVE = 'live' in sys.argv[1:]
-Q = '?v=97&b=107'
+Q = '?v=97&b=108'
 BASE = (os.environ.get('URL') or 'https://hojin8811-dev.github.io/Dot-soccer/') if LIVE else 'http://127.0.0.1:%d/' % PORT
 MODES = sys.argv[1:] or ['ver', 'plate', 'half', 'strip']
 SHOT = os.path.join(REPO, 'preview/v97b')
@@ -94,16 +94,16 @@ def start(pg, seed=4242, on=1):
 
 # ─────────────────────────────── ver ───────────────────────────────
 def check_ver():
-    print('\n== ver: ?v=97&b=107 · sw dot-soccer-v97-20261206b · v97b 마커', flush=True)
+    print('\n== ver: ?v=97&b=108 · sw dot-soccer-v97-20261206c · v97b 마커', flush=True)
     ih, sw, mf = rd('index.html'), rd('sw.js'), rd('manifest.webmanifest')
     mt, gm, cs = rd('js/match.js'), rd('js/game.js'), rd('css/style.css')
     hd, rdme = rd('HANDOFF.md'), rd('README.md')
-    chk(ih.count('v=97&b=107') >= 10, 'index.html 캐시 버스터 v=97&b=107', ih.count('v=97&b=107'))
-    chk('b=106' not in ih and 'b=106' not in sw and 'b=106' not in mf, 'b=106 잔재 0',
-        (ih.count('b=106'), sw.count('b=106'), mf.count('b=106')))
-    chk("var CACHE = 'dot-soccer-v97-20261206b'" in sw, 'sw 캐시 이름 dot-soccer-v97-20261206b', '')
-    chk("'dot-soccer-v97-20261206'" not in sw, 'sw 옛 캐시 이름(20261206) 0', '')
-    chk('v=97&b=107' in mf, 'manifest start_url·아이콘 v=97&b=107', '')
+    chk(ih.count('v=97&b=108') >= 10, 'index.html 캐시 버스터 v=97&b=108', ih.count('v=97&b=108'))
+    chk('b=107' not in ih and 'b=107' not in sw and 'b=107' not in mf, 'b=107 잔재 0',
+        (ih.count('b=107'), sw.count('b=107'), mf.count('b=107')))
+    chk("var CACHE = 'dot-soccer-v97-20261206c'" in sw, 'sw 캐시 이름 dot-soccer-v97-20261206c', '')
+    chk("'dot-soccer-v97-20261206b'" not in sw, 'sw 옛 캐시 이름(b) 0', '')
+    chk('v=97&b=108' in mf, 'manifest start_url·아이콘 v=97&b=108', '')
     chk('var WORLD_H = 154;' in mt, 'v97 구장 유지 — WORLD_H 154', '')
     chk('function ballDrawR' in mt and 'M.v97b = function' in mt, 'match.js — v97b 이름표 측정 훅', '')
     chk('carrierPlate' in mt and "ctx.fillStyle = 'rgba(6,26,22,0.90)'" in mt,

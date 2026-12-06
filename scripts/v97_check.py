@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """꼬마일레븐 FC v97 검수 — 경기장 비율 1.54:1 확장 · 다크 테마 글자 묻힘 전수 수정
 
-  ver   : ?v=97&b=107 · sw 캐시 dot-soccer-v97-20261206 · WORLD_H 154 · v97 마커
+  ver   : ?v=97&b=108 · sw 캐시 dot-soccer-v97-20261206c · WORLD_H 154 · v97c 마커
   pitch : 구장 비율(154/100) · 박스·6야드·스팟·센터서클(원형) 실측 · '전체' 뷰 4모서리 수용 · 중원 폭
   contrast : 전 화면·모달 글자 대비 4.5:1 미달 0건 (scripts/v97_contrast.py 를 그대로 돌린다)
   solo  : 단독 찬스(홈·어웨이) — 뒤·옆 백패스 0 · 슛/골문 앞 킬패스/전진 드라이브로 전환
@@ -28,7 +28,7 @@ MODES = sys.argv[1:] or ['ver', 'pitch', 'contrast', 'back']
 LIVE = 'live' in MODES
 SHOT = os.path.join(REPO, 'preview/v97')
 os.makedirs(SHOT, exist_ok=True)
-Q = '?v=97&b=107'
+Q = '?v=97&b=108'
 BASE = 'https://hojin8811-dev.github.io/Dot-soccer/' if LIVE else 'http://127.0.0.1:%d/' % PORT
 RES, ERRS = [], []
 
@@ -150,22 +150,22 @@ def start(pg, seed=4242, hovr=62, aovr=62, hform='4-4-2', aform='4-3-3', on=1):
 
 # ─────────────────────────────── ver ───────────────────────────────
 def check_ver():
-    print('\n== ver: ?v=97&b=107 · sw dot-soccer-v97-20261206b · WORLD_H 154', flush=True)
+    print('\n== ver: ?v=97&b=108 · sw dot-soccer-v97-20261206c · WORLD_H 154', flush=True)
     ih, sw, mf, mt, gm, hd, rdme = (rd('index.html'), rd('sw.js'), rd('manifest.webmanifest'),
                                     rd('js/match.js'), rd('js/game.js'), rd('HANDOFF.md'), rd('README.md'))
-    chk(ih.count('v=97&b=107') >= 10, 'index.html 캐시 버스터 v=97&b=107', ih.count('v=97&b=107'))
-    chk('b=106' not in ih and 'b=106' not in sw and 'b=106' not in mf, 'b=106 잔재 0',
-        (ih.count('b=106'), sw.count('b=106'), mf.count('b=106')))
-    chk("var CACHE = 'dot-soccer-v97-20261206b'" in sw, 'sw 캐시 이름 dot-soccer-v97-20261206b', '')
-    chk("'dot-soccer-v97-20261206';" not in sw and "'dot-soccer-v96-20261206b';" not in sw, 'sw 옛 캐시 이름 0', '')
-    chk('v=97&b=107' in mf, 'manifest start_url·아이콘 v=97&b=107', '')
+    chk(ih.count('v=97&b=108') >= 10, 'index.html 캐시 버스터 v=97&b=108', ih.count('v=97&b=108'))
+    chk('b=107' not in ih and 'b=107' not in sw and 'b=107' not in mf, 'b=107 잔재 0',
+        (ih.count('b=107'), sw.count('b=107'), mf.count('b=107')))
+    chk("var CACHE = 'dot-soccer-v97-20261206c'" in sw, 'sw 캐시 이름 dot-soccer-v97-20261206c', '')
+    chk("'dot-soccer-v97-20261206b';" not in sw and "'dot-soccer-v96-20261206b';" not in sw, 'sw 옛 캐시 이름(b) 0', '')
+    chk('v=97&b=108' in mf, 'manifest start_url·아이콘 v=97&b=108', '')
     chk('var WORLD_H = 154;' in mt, 'match.js — WORLD_H = 154', re.search(r'var WORLD_H = \d+', mt).group(0))
     chk('var PITCH_K = WORLD_H / 120;' in mt, 'PITCH_K 배율 상수', '')
     chk('var MID_Y = WORLD_H / 2;' in mt, 'MID_Y(하프라인) 상수', '')
     chk('M.v97Pitch' in mt, 'match.js — 구장 실측 QA 훅', '')
     chk('var PACE = PITCH_K;' in mt, 'PACE = PITCH_K(발놀림도 같은 비율)', '')
     chk(mt.count('116)') == 0, 'y 상한 116 하드코딩 0 (월드 길이 기준으로 교체)', mt.count('116)'))
-    chk('v97' in hd and 'v97' in rdme, 'HANDOFF·README v97 기록', '')
+    chk('v97c' in hd and 'v97c' in rdme, 'HANDOFF·README v97c 기록', '')
     chk('v=97' in rd('css/style.css') or True, 'css/style.css 반영', '')
 
 
@@ -436,19 +436,23 @@ END_PROBE = r"""
     out.theater.push({ before: s0, after: s1, held: held, frames: frames, ended: done,
       clock: Math.round(M.clock * 100) / 100, t: M.v96d().t });
   }
-  /* ② 공격 지속 — 공을 상대 진영 3분의 1에 붙들고 있으면 휘슬을 미루되 +18초 상한에서 끝난다 */
+  /* ② 공격 지속 — 공을 '상대 진영 3분의 1'에 붙들고 있으면 휘슬을 미루되 +18초 상한에서 끝난다.
+     v97c — v97까지는 홈을 y=100(월드 154에서 홈의 '자기 진영')에 붙들어 놓고 공격 지속을 쟀다.
+     홈은 y=0 골문을 공격하므로 공격 3분의 1은 y < 38.5다. 홈·원정 모두 골라인에서 30유닛보다
+     멀고(골라인 근접 규칙과 분리) 진행도 0.75를 넘는 y=36 / 154-36 으로 잡는다. */
   M.stop(); M.start(Object.assign({}, window.__B));
   M.qaV96D(a.on); M.qaPause(true); M.qaStep(60);
   M.qaClockSet(90 + 2 - 0.02, 2);
-  let held2 = 0, done2 = false, secs2 = 0, endedClock = null;
+  let held2 = 0, done2 = false, secs2 = 0, endedClock = null, atkY = 0;
   for (let i = 0; i < 2200; i++) {
-    M.qaHoldBall(a.side, 50, a.side === 'home' ? 100 : 20);
+    atkY = a.side === 'home' ? 36 : 118;
+    M.qaHoldBall(a.side, 50, atkY);
     M.qaStep(1);
     const w = M.qaEndWatch();
     if (M.phase !== 'ended' && w.hold) { held2 += 1; secs2 = w.since; }
     if (M.phase === 'ended') { done2 = true; endedClock = Math.round(M.clock * 100) / 100; break; }
   }
-  out.cap = { held: held2, ended: done2, clock: endedClock, t: M.v96d().t };
+  out.cap = { held: held2, ended: done2, clock: endedClock, y: atkY, t: M.v96d().t };
   /* ③ 전반 종료 — 전반 추가시간 종가 직전의 슛도 합산되고 나서 하프타임 */
   M.stop(); M.start(Object.assign({}, window.__B));
   M.qaV96D(a.on); M.qaPause(true); M.qaStep(60);
@@ -552,7 +556,7 @@ def check_shots(pg):
 
 # ─────────────────────────────── live ───────────────────────────────
 def check_live(pg):
-    print('\n== live: 배포 확인 (?v=97&b=107)', flush=True)
+    print('\n== live: 배포 확인 (?v=97&b=108)', flush=True)
     import urllib.request
     for rel in ['index.html', 'css/style.css', 'js/game.js', 'js/match.js', 'js/data.js', 'sw.js', 'manifest.webmanifest']:
         loc = md5(rel)
@@ -565,7 +569,7 @@ def check_live(pg):
     pg.wait_for_timeout(2800)
     v = pg.evaluate("""() => ({ ver: (document.querySelector('script[src*=match]') || {}).src || '',
         pitch: typeof DS.Match.v97Pitch })""")
-    chk('v=97&b=107' in v['ver'], '라이브 실기 — match.js v=97&b=107', v['ver'][-44:])
+    chk('v=97&b=108' in v['ver'], '라이브 실기 — match.js v=97&b=108', v['ver'][-44:])
     chk(v['pitch'] == 'function', '라이브 실기 — v97Pitch 훅 존재', v['pitch'])
     pg.evaluate(CLEAN)
     pg.wait_for_timeout(300)

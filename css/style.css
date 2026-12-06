@@ -6221,3 +6221,103 @@ body.in-match #toast { top: 46px; bottom: auto; }
   display: block; font-style: normal; font-size: 9.5px; font-weight: 900; letter-spacing: -.3px;
   color: #eaf6dd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   v97c ① — 경기 결과 모달 다크 대비 (호진님 캡처: 수석코치 한 줄 · 약점/분석 카드)
+   v96b에서 모달(.sheet)을 다크 에메랄드로 뒤집었는데, 결과서 부품(.cr1·.coach-rev·
+   주급 정산·선수 평점·성장·xG맵 탭)은 크림 카드(#fbf9f2) 위에 얹던 어두운 초록/회색
+   글자를 그대로 쓰고 있어 다크 카드(#102f28)에서 1.0~2.7:1로 묻혔다.
+   → 결과서 부품만 다크 팔레트로 다시 칠한다(밝은 글자 · 뱃지는 불투명 배경).
+   ═══════════════════════════════════════════════════════════════════════ */
+/* 수석코치 한 줄 */
+#modal .sheet .cr1-top b { color: #e4f2cd; }
+#modal .sheet .cr1-top em { color: #1d3b07; background: #d6fb8a; border-color: #a8da4e; }
+#modal .sheet .cr1-tx { color: #f2fbdf; }
+#modal .sheet .cr1-ch { color: #dcecc0; background: rgba(200, 241, 105, .16); border-color: rgba(200, 241, 105, .34); }
+#modal .sheet .cr1-ch.on { color: #ffe3a8; background: rgba(193, 145, 27, .30); border-color: rgba(240, 193, 90, .55); }
+
+/* 수석코치 총평(약점/분석) 카드 */
+#modal .sheet .cr-head { color: #f0f9e2; }
+#modal .sheet .cr-head em { color: #1d3b07; background: #d6fb8a; border-color: #a8da4e; }
+#modal .sheet .cr-k { color: #dcecc0; background: rgba(200, 241, 105, .18); }
+#modal .sheet .cr-v { color: #eaf6dd; }
+#modal .sheet .cr-v b { color: #ffffff; }
+#modal .sheet .cr-fix li { color: #eaf6dd; }
+#modal .sheet .cr-fix li::marker { color: #c8f169; }
+#modal .sheet .cr-good { color: #b8e070; }
+#modal .sheet .cr-bad { color: #ff9d88; }
+#modal .sheet .cr-note { color: #a9c4b4; }
+
+/* 주급 정산 · 득점(원정) */
+#modal .sheet .wage-set .w-in, #modal .sheet .wage-set .w-net b.pos { color: #b8e070; }
+#modal .sheet .wage-set .w-out, #modal .sheet .wage-set .w-net b.neg { color: #ff9d88; }
+#modal .sheet .wage-set .w-short[style] { filter: brightness(1.9) saturate(1.05); }
+#modal .sheet .rline.away { color: #ffb3a4; }
+
+/* 선수 평점 · 성장 */
+#modal .sheet .pts-row .pt { color: #b8e070; }
+#modal .sheet .pts-row.mvp { background: rgba(200, 241, 105, .16); }
+#modal .sheet .pts-row.mvp .nm { color: #f2fbdf; }
+#modal .sheet .pts-row .rl { color: #a9c4b4; }
+#modal .sheet .ex-v { color: #b8e070; }
+#modal .sheet .ex-nm em { color: #a9c4b4; }
+#modal .sheet .ex-tag.yth { color: #14300a; background: #c8f169; }
+#modal .sheet .ex-tag.bloom { color: #0d2a1c; background: #7fd8a9; }
+#modal .sheet .ex-tag.plateau { color: #2a1c02; background: #f0c15a; }
+#modal .sheet .ex-tag.decline { color: #2a0f08; background: #ff9d88; }
+#modal .sheet .ex-bar { background: rgba(255, 255, 255, .16); }
+
+/* 슈팅 xG맵 · 평균 포지션 탭 */
+#modal .sheet .rmap-tab { background: rgba(255, 255, 255, .08); border-color: rgba(200, 241, 105, .22); color: #cfe3d4; }
+#modal .sheet .rmap-tab.on { background: linear-gradient(170deg, #d6fb8a, #a8da4e); border-color: #a8da4e; color: #1d3b07; }
+#modal .sheet .rmap-side { background: rgba(255, 255, 255, .08); border-color: rgba(200, 241, 105, .22); color: #cfe3d4; }
+#modal .sheet .rmap-side.on { background: #d6fb8a; border-color: #d6fb8a; color: #1d3b07; }
+#modal .sheet .rmap-note { color: #a9c4b4; }
+/* 2군 리그 결과 줄 */
+#modal .sheet .rl-head .rl-sc { color: #ff9d88; }
+#modal .sheet .rl-rt { color: #8ecbf2; }
+#modal .sheet .rl-ex { color: #b8e070; }
+#modal .sheet .rl-up { color: #7fe2a0; }
+#modal .sheet .rl-nm { color: #f2fbdf; }
+#modal .sheet .rl-ov { color: #eaf6dd; }
+/* 폼 드라마(선수 기복) — 결과서 카드 안에서도 본체와 같은 다크 틴트 */
+#modal .sheet .fm-chip { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .12); color: #cfe3d6; }
+#modal .sheet .fm-chip.up { background: rgba(166, 216, 76, .16); border-color: rgba(166, 216, 76, .36); color: #c8f169; }
+#modal .sheet .fm-chip.slump { background: rgba(87, 169, 224, .15); border-color: rgba(87, 169, 224, .36); color: #9fd4f5; }
+#modal .sheet .fm-chip.deep { background: rgba(154, 123, 224, .16); border-color: rgba(154, 123, 224, .40); color: #c9b6f5; }
+#modal .sheet .fm-chip.hot { background: rgba(239, 106, 82, .16); border-color: rgba(239, 106, 82, .38); color: #ffb3a2; }
+#modal .sheet .fm-chip.revive { background: rgba(240, 193, 90, .16); border-color: rgba(240, 193, 90, .38); color: #ffd98a; }
+#modal .sheet .fm-chip.stable { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .12); color: #b6cfbf; }
+#modal .sheet .fr-row { border-top-color: rgba(255, 255, 255, .10); }
+#modal .sheet .fr-row em { color: #a9c4b4; }
+#modal .sheet .fr-line { color: #b6cfbf; }
+
+/* v97c ② — 결과서 밖 나머지 모달 다크 대비 (자동 측정 37건 → 0건) */
+/* 포메이션 상성 도감 — 크림 카드/어두운 글자를 다크 에메랄드 팔레트로 */
+#modal .sheet .mu-dex-top b { color: #f2fbdf; }
+#modal .sheet .mu-dex-top span { color: #a9c4b4; }
+#modal .sheet .mu-dex-lead { color: #cfe3d4; }
+#modal .sheet .mu-dex-lead b { color: #c8f169; }
+#modal .sheet .mu-dex-row { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .12); }
+#modal .sheet .mu-dex-row.mu-up { background: rgba(240, 193, 90, .14); border-color: rgba(240, 193, 90, .38); }
+#modal .sheet .mu-dex-row.mu-up2 { background: rgba(200, 241, 105, .13); border-color: rgba(200, 241, 105, .32); }
+#modal .sheet .mu-dex-row.mu-down2 { background: rgba(239, 106, 82, .10); border-color: rgba(239, 106, 82, .26); }
+#modal .sheet .mu-dex-row.mu-down { background: rgba(239, 106, 82, .16); border-color: rgba(239, 106, 82, .38); }
+#modal .sheet .mu-dex-f b { color: #f2fbdf; }
+#modal .sheet .mu-dex-f span { color: #a9c4b4; }
+#modal .sheet .mu-dex-b { color: #dcecc0; }
+#modal .sheet .mu-dex-t { color: #cfe3d4; }
+#modal .sheet .mu-dex-t em { color: #ffd98a; }
+#modal .sheet .mu-dex-note { color: #a9c4b4; border-top-color: rgba(255, 255, 255, .12); }
+
+/* 전술 카드 덱 — 카드별 범주 색(인라인 7px)이 어두운 배경에 묻힘 → 밝기만 올려 색 구분 유지 */
+#modal .sheet .deckrow .dtxt b em[style] { filter: brightness(1.9) saturate(1.05); }
+
+/* 선수 상세 — 각성 상자 제목 · 라커룸 성향 인라인 색 */
+#modal .sheet .aw-box { background: rgba(240, 193, 90, .10); border-color: rgba(240, 193, 90, .34); box-shadow: none; }
+#modal .sheet .aw-head b { color: #ffd98a; }
+#modal .sheet .growth .tiny b[style], #modal .sheet .syn-fx b[style] { filter: brightness(1.65) saturate(1.05); }
+
+/* 안내 문구 — 크림 배경이 남은 곳 */
+#modal .sheet .empty-note { background: rgba(255, 255, 255, .06); color: #b6cfbf; }
+#modal .sheet .deckrow .dr-art em[style] { filter: brightness(1.9) saturate(1.05); }
