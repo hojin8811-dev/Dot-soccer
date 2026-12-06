@@ -1255,6 +1255,24 @@ body.in-match main { margin-left: 0; padding: 0; overflow: hidden; }
   border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06);
   color: #dfeece; font-size: 10px; font-weight: 800; cursor: pointer;
 }
+/* v96c — 호진님 "컷인·자동·스킵·나가기가 두 줄로 꺾인다":
+   상단 바 글자는 절대 줄바꿈하지 않고(white-space: nowrap · flex-shrink 0),
+   폭이 모자라면 팀 이름만 말줄임으로 줄어든다. 740×360 · 관리자(.m-skip)까지 한 줄. */
+.m-top { flex-wrap: nowrap; }
+.m-top .tbtn, .m-top .seg.mini button, .m-top .mt-clock, .m-top .mt-comp { flex: 0 0 auto; white-space: nowrap; }
+.mt-tools { flex: 0 0 auto; flex-wrap: nowrap; }
+.mt-team { flex: 0 1 auto; }
+.mt-name { min-width: 0; }
+@media (max-width: 800px) {
+  .m-top { gap: 6px; }
+  .mt-tools { gap: 3px; }
+  .m-top .tbtn { padding: 0 7px; font-size: 9.5px; }
+  .m-top .tbtn.ico { width: 28px; padding: 0; }
+  .m-top .tbtn.view { min-width: 52px; padding: 0 6px; }
+  .m-top .seg.mini button { min-width: 25px; padding: 0 4px; }
+  .m-top .mt-clock { padding: 2px 5px; }
+  .m-top .mt-comp { padding: 0 5px; font-size: 8px; }
+}
 .tbtn.ico { width: 34px; padding: 0; }
 .tbtn.on { background: var(--lime); color: #1d3b07; border-color: var(--lime); }
 .tbtn.danger { color: #ffbdb0; border-color: rgba(255, 120, 100, .38); }
@@ -3763,29 +3781,38 @@ main { margin-left: 64px; padding: 7px 8px 8px; }
 }
 .lb-kickbtn i { font-style: normal; font-size: 15px; font-weight: 900; opacity: .65; }
 .lb-kickbtn:active { transform: translateY(1px); box-shadow: 0 3px 10px rgba(217,164,65,.28); }
-/* v94b — 로비 첫 화면 컨디션 회복 한 줄 (킥오프 바로 아래) */
+/* v96c — 킥오프 반 · 컨디션 회복 반 (호진님 "킥오프 반으로 나눠서 옆엔 회복")
+   v96b까지는 컨디션 회복 줄(.lb-cond)이 킥오프 버튼 **아래**로 내려가 세로 24px 를 먹고,
+   오른쪽 캐릭터 일러스트 위에 놓여 '드링크 +20 · 1,200' 이 묻혔다.
+   이제 한 줄 grid 로 나란히 — 왼쪽 킥오프, 오른쪽 회복 버튼(같은 높이). */
+.lb-cta-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; align-items: stretch; }
+.lb-cta-row .lb-kickbtn { width: 100%; min-width: 0; }
 .lb-cond {
-  display: flex; align-items: center; gap: 5px; height: 24px; margin-top: 5px; padding: 0 4px 0 7px;
-  border-radius: 10px; border: 1px solid rgba(200,241,105,.26);
-  background: linear-gradient(180deg, rgba(200,241,105,.10), rgba(200,241,105,.04));
-  color: #e6f4d6; font-size: 9.5px; font-weight: 800; letter-spacing: -.2px;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0;
+  min-width: 0; height: 40px; padding: 0 9px; border-radius: 12px; cursor: pointer; text-align: left;
+  overflow: hidden;
+  border: 1px solid rgba(200,241,105,.52);
+  background: linear-gradient(180deg, #103f33 0%, #06201a 100%);
+  box-shadow: 0 6px 16px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.08);
 }
-.lb-cond .lc-ic { font-style: normal; font-size: 10.5px; flex: 0 0 auto; }
-.lb-cond .lc-t { flex: 0 0 auto; color: rgba(233,244,221,.86); }
-.lb-cond .lc-t b { font-size: 11.5px; font-weight: 900; color: #d8f3a6; }
-.lb-cond .lc-s { flex: 1 1 auto; min-width: 0; font-size: 8.5px; color: rgba(226,241,212,.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lb-cond .lc-b {
-  flex: 0 0 auto; height: 18px; padding: 0 8px; border-radius: 7px; cursor: pointer;
-  border: 1px solid rgba(242,201,106,.42); background: rgba(242,201,106,.16);
-  color: #ffe4a6; font-size: 9px; font-weight: 900; line-height: 16px;
+.lb-cond .lc-main {
+  max-width: 100%; font-size: 12px; font-weight: 900; letter-spacing: -.3px; color: #dcf7a8;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15;
 }
-.lb-cond .lc-b.go { border: none; color: #241802; background: linear-gradient(180deg,#ffe1a2,#e0ac4a); }
-.lb-cond .lc-b.off { border-color: rgba(255,255,255,.12); background: rgba(255,255,255,.05); color: rgba(226,241,212,.5); cursor: default; }
-.lb-cond.warn { border-color: rgba(242,201,106,.45); background: linear-gradient(180deg, rgba(242,201,106,.16), rgba(242,201,106,.05)); }
-.lb-cond.warn .lc-t b { color: #ffe0a0; }
-.lb-cond.gate { border-color: rgba(239,106,82,.55); background: linear-gradient(180deg, rgba(239,106,82,.18), rgba(239,106,82,.06)); }
-.lb-cond.gate .lc-t b { color: #ffb6a6; }
-.lb-cond.full .lc-t b { color: #c8f169; }
+.lb-cond .lc-sub {
+  max-width: 100%; font-size: 8.5px; font-weight: 800; color: rgba(226,241,212,.82);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2;
+}
+.lb-cond.warn { border-color: rgba(242,201,106,.62); background: linear-gradient(180deg, #3b2c10 0%, #1b1305 100%); }
+.lb-cond.warn .lc-main { color: #ffe0a0; }
+.lb-cond.gate { border-color: rgba(239,106,82,.72); background: linear-gradient(180deg, #3f1812 0%, #1d0a07 100%); }
+.lb-cond.gate .lc-main { color: #ffb6a6; }
+.lb-cond.full { border-color: rgba(200,241,105,.38); background: linear-gradient(180deg, #14362c 0%, #08221b 100%); cursor: default; }
+.lb-cond.full .lc-main { color: #c8f169; }
+.lb-cond.off { cursor: default; }
+.lb-cond.off .lc-main { color: rgba(226,241,212,.66); }
+.lb-cond.off .lc-sub { color: rgba(226,241,212,.68); }
+.lb-cond:active:not(.off):not([disabled]) { transform: translateY(1px); }
 .lb-mini { display: flex; gap: 4px; margin-top: 5px; }
 .lb-mini button {
   flex: 1 1 0; min-width: 0; height: 21px; padding: 0 6px; cursor: pointer;
@@ -3893,8 +3920,10 @@ main { margin-left: 64px; padding: 7px 8px 8px; }
    원인은 카드 높이(100dvh-57)가 줄어들 때 .lb-teams 가 자기 내용보다 작게 압축되며 위아래로
    넘치는 것 + 줄 간격·여백이 그대로인 것. 높이 구간별로 한 단계씩 조인다. */
 @media (orientation: landscape) and (max-height: 430px) {
-  .lb-cond { height: 22px; margin-top: 4px; font-size: 9px; }
-  .lb-cond .lc-b { height: 17px; line-height: 15px; font-size: 8.5px; }
+  .lb-cond { height: 34px; padding: 0 8px; }
+  .lb-cond .lc-main { font-size: 10.5px; }
+  .lb-cond .lc-sub { font-size: 8px; }
+  .lb-cta-row { gap: 6px; }
   .lb-hero-in { padding: 7px 10px 8px; }
   .lb-kick { font-size: 8.5px; padding: 1px 6px; }
   .lb-rnd { font-size: 16px; letter-spacing: -.5px; }
@@ -3922,6 +3951,9 @@ main { margin-left: 64px; padding: 7px 8px 8px; }
   .lb-hero-in { padding: 6px 9px 7px; }
   .lb-team canvas { width: 18px; height: 21px; }
   .lb-kickbtn { height: 32px; font-size: 12px; }
+  .lb-cond { height: 32px; }
+  .lb-cond .lc-main { font-size: 10px; }
+  .lb-cond .lc-sub { font-size: 7.5px; }
 }
 
 .lb-mu {

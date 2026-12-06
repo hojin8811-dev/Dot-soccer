@@ -12112,13 +12112,46 @@
      0.9~1.1초 동안 휘슬·파동 링·배너를 보여 준 뒤, 센터 서클 키커가 실제 첫 패스를
      하며 경기가 출발한다. 멈춰 서서 어중간하게 시작하는 프레임을 없했다. */
   function kickoffPositions(kickSide) {
-    var i, p, home;
+    var i, p, home, j, minB, maxB, line, kk;
+    /* v96c — 킥오프에서도 '내 포메이션 그대로' (호진님: "첫 시작시 내 포메이션대로 시작 안함")
+       v96b까지는 자기 진영으로 clamp 만 해서 3-3-1-3W 의 CM·AM·LWF·ST 가 전부 하프라인
+       한 줄(y=61.2/69.8)에 붙어 3-7-0 처럼 보였다. 이제는 팀 대형 전체를 자기 진영 안으로
+       **압축**한다 — 가장 앞선 선수가 킬오프 라인에 서고, 가장 깊은 선수(수비)는 제자리.
+       줄 간격·좌우 폭의 비율이 그대로 남아 킥오프 순간에도 3-3-1-3 · 4-4-2 대형이 읽힌다. */
+    var lineOf = { home: 61.2, away: WORLD_H - 61.2 };
+    /* 킬오프 팀/수비 팀의 최전방 라인 — 수비 팀은 센터 서클(반지름 9.15) 밖 */
+    var defLine = { home: 69.8, away: WORLD_H - 69.8 };
+    var range = { home: null, away: null };
+    for (j = 0; j < 2; j++) {
+      var sd = j ? 'away' : 'home';
+      minB = Infinity; maxB = -Infinity;
+      for (i = 0; i < players.length; i++) {
+        p = players[i];
+        if (p.off || p.side !== sd || isGK(p)) { continue; }
+        if (p.baseY < minB) { minB = p.baseY; }
+        if (p.baseY > maxB) { maxB = p.baseY; }
+      }
+      range[sd] = { min: minB, max: maxB };
+    }
     for (i = 0; i < players.length; i++) {
       p = players[i];
       if (p.off) { continue; }
       home = p.side === 'home';
+      line = (p.side === kickSide ? lineOf : defLine)[p.side];
+      var rr = range[p.side];
+      if (isGK(p) || !rr || !isFinite(rr.min) || !isFinite(rr.max) || rr.max - rr.min < 0.5) {
+        /* GK · 측정 불가 — 자기 진영 안으로만 밀어 넣는다 */
+        p.y = home ? clamp(p.baseY, 61.2, WORLD_H - 3) : clamp(p.baseY, 3, WORLD_H - 61.2);
+      } else if (home) {
+        /* home — 자기 골문이 y=WORLD_H. 가장 깊은 아웃필드(rr.max)는 그대로, 최전방은 line */
+        kk = clamp((rr.max - line) / (rr.max - rr.min), 0.05, 1);
+        p.y = clamp(rr.max - (rr.max - p.baseY) * kk, 3, WORLD_H - 3);
+      } else {
+        /* away — 자기 골문이 y=0. 미러링이라 가장 깊은 아웃필드(rr.min)는 그대로, 최전방은 line */
+        kk = clamp((line - rr.min) / (rr.max - rr.min), 0.05, 1);
+        p.y = clamp(rr.min + (p.baseY - rr.min) * kk, 3, WORLD_H - 3);
+      }
       p.x = clamp(p.baseX, 4, WORLD_W - 4);
-      p.y = home ? clamp(p.baseY, 61.2, WORLD_H - 3) : clamp(p.baseY, 3, WORLD_H - 61.2);
       p.tx = p.x; p.ty = p.y;
       p.vx = 0; p.vy = 0; p.moving = false; p.speed = 0; p.frame = 0;
       p.stun = 0; p.diveT = 0; p.bubble = null; p.throughRun = null;
@@ -19883,6 +19916,24 @@
   };
 
   DS.Match = M;
+  /* v96c QA — 킥오프 대형: 선수별 포메이션 기본 좌표(baseX/baseY)와 현재 좌표(x,y).
+     "첫 시작시 내 포메이션대로 시작 안함" 검증용 — 슬롯 좌표와 실제 킥오프 자리를 나란히 본다. */
+  M.qaShape = function () {
+    var out = [], i, p;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (!p) { continue; }
+      out.push({
+        side: p.side, pos: p.pos, role: p.role, name: p.name, off: !!p.off,
+        bx: Math.round(p.baseX * 10) / 10, by: Math.round(p.baseY * 10) / 10,
+        x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10
+      });
+    }
+    return {
+      formation: { home: formationOf('home'), away: formationOf('away') },
+      phase: play ? play.phase : '', kick: !!kick, min: minute(), players: out
+    };
+  };
   /* v90 — 방어 코드 QA 훅(검수 하네스 전용) */
   M.qaSafeNum = safeNum;
   M.qaXg = safeXg;

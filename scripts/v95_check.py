@@ -41,6 +41,8 @@ def rd(p):
     되돌려 읽어, 버전 표기가 바뀌어도 v95b의 원형 토큰·타격감·세리머니 검사가 그대로 회귀를 잡는다
     (버전 표기는 v96_check.py 담당)."""
     s = open(os.path.join(REPO, p), encoding='utf-8').read()
+    s = s.replace('dot-soccer-v96-20261206', 'dot-soccer-v95-20261205b')
+    s = s.replace('?v=96&b=104', '?v=95&b=101').replace('v=96&b=104', '?v=95&b=101')
     s = s.replace('dot-soccer-v96-20261205b', 'dot-soccer-v95-20261205b')
     s = s.replace('dot-soccer-v96-20261205', 'dot-soccer-v95-20261205b')
     s = s.replace('?v=96&b=103', '?v=95&b=101').replace('v=96&b=103', 'v=95&b=101')

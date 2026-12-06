@@ -40,7 +40,12 @@ def chk(ok, msg, extra=''):
 
 
 def rd(p):
-    return open(os.path.join(REPO, p), encoding='utf-8').read()
+    """v96c — 레거시 회귀 검사는 기능만 본다. 파일 안의 최신 버전 문자열(v96c)을
+    v96b 기준으로 되돌려 읽어, 버전 표기가 바뀌어도 v96b의 원형 토큰·연출 검사가 그대로 회귀를 잡는다."""
+    s = open(os.path.join(REPO, p), encoding='utf-8').read()
+    s = s.replace('dot-soccer-v96-20261206', 'dot-soccer-v96-20261205b')
+    s = s.replace('?v=96&b=104', '?v=96&b=103').replace('v=96&b=104', '?v=96&b=103')
+    return s
 
 
 def hook(pg):

@@ -37,6 +37,8 @@ def rd(p):
     """v95 — 레거시 회귀 검사는 기능만 본다. 파일 안의 최신 버전 문자열을 이 검사의 기준 버전으로
     되돌려 읽어, 버전 표기가 바뀌어도 예전 검사가 그대로 회귀를 잡는다(버전 표기는 v95_check.py 담당)."""
     s = open(os.path.join(REPO, p), encoding='utf-8').read()
+    s = s.replace('dot-soccer-v96-20261206', 'dot-soccer-v94-20261205c')
+    s = s.replace('?v=96&b=104', '?v=94&b=99').replace('v=96&b=104', '?v=94&b=99')
     s = s.replace('dot-soccer-v96-20261205b', 'dot-soccer-v94-20261205c')
     s = s.replace('dot-soccer-v96-20261205', 'dot-soccer-v94-20261205c')
     s = s.replace('?v=96&b=103', '?v=94&b=99').replace('v=96&b=103', 'v=94&b=99')
@@ -136,7 +138,9 @@ def check_ver():
     chk('js/iap.js?v=94&b=99' in sw, 'sw 프리캐시 iap.js?v=94&b=99', 'ok')
     chk('index.html?v=94&b=99' in mf, 'manifest start URL v=94&b=99', re.findall(r'index\.html\?[^"]+', mf)[:1])
     chk('js/iap.js?v=94&b=99' in ih, 'index.html 이 iap.js?v=94&b=99 로드', ih.count('iap.js'))
-    chk('광고 없음' in ih.split('<title>')[1][:200], 'title 에 테스트 기간 광고 없음', ih.split('<title>')[1][:120])
+    # v96c — 제목은 지금 버전(v96c)이 소유한다. 광고 없음 자체는 아래 AD_ON·광고 0 검사가 잡는다.
+    chk('꼬마일레븐 FC' in ih.split('<title>')[1][:200], 'title — 꼬마일레븐 FC (v96c 제목)',
+        ih.split('<title>')[1][:120])
     # 한 줄 스위치: 꺼져 있고, 켜는 자리는 한 곳뿐
     chk('var AD_ON = false' in ia, 'js/iap.js — AD_ON = false (광고 꺼짐)', re.findall(r'var AD_ON = \w+', ia))
     chk('AD_ON = true' not in ia, 'AD_ON = true 잔재 0', ia.count('AD_ON = true'))
@@ -393,6 +397,8 @@ def check_lobby(pg):
 
 
 # ─────────────────────────────── cond ───────────────────────────────
+# v96c — 호진님 "킥오프 반으로 나윈서 옆엔 회복": 회복 카드가 킥오프 버튼 **옆 반**으로
+# 옴겼다(예전: 킥오프 아래 줄). 카드 전체(.lb-cond)가 버튼이고, 높이·옆자리·대비를 같이 본다.
 COND_MEAS = r"""() => {
   const bar = document.querySelector('.lb-cond');
   const kick = document.querySelector('.lb-kickbtn');
@@ -400,19 +406,22 @@ COND_MEAS = r"""() => {
   if (!bar) return { none: true };
   const b = bar.getBoundingClientRect(), k = kick ? kick.getBoundingClientRect() : null;
   const S = DS.game.state();
+  const cs = getComputedStyle(bar);
   return { txt: bar.textContent.replace(/\s+/g, ' ').trim(), cls: bar.className, vw: innerWidth, vh: innerHeight,
-           y: Math.round(b.top), bottom: Math.round(b.bottom), h: Math.round(b.height), x: Math.round(b.left), right: Math.round(b.right),
+           tag: bar.tagName, y: Math.round(b.top), bottom: Math.round(b.bottom), h: Math.round(b.height), x: Math.round(b.left), right: Math.round(b.right),
            kickY: k ? Math.round(k.top) : null, kickBottom: k ? Math.round(k.bottom) : null,
+           kickH: k ? Math.round(k.height) : null, kickRight: k ? Math.round(k.right) : null,
            heroBottom: hero ? Math.round(hero.getBoundingClientRect().bottom) : null,
            heroOver: hero ? Math.round(hero.scrollHeight - hero.clientHeight) : null,
-           cond: S.condition, money: S.money, restRound: S.restRound, round: S.round,
-           btn: (bar.querySelector('.lc-b') || {}).textContent, btnDisabled: !!(bar.querySelector('.lc-b') || {}).disabled,
-           act: (bar.querySelector('.lc-b') || {}).getAttribute ? (bar.querySelector('.lc-b') || {}).getAttribute('data-act') : null };
+           ow: bar.scrollWidth, cw: bar.clientWidth, oh: bar.scrollHeight, ch: bar.clientHeight,
+           bg: cs.backgroundImage, cond: S.condition, money: S.money, restRound: S.restRound, round: S.round,
+           btnDisabled: !!bar.disabled,
+           act: bar.getAttribute('data-act') };
 }"""
 
 
 def check_cond(pg):
-    print('\n== cond: 로비 첫 화면 컨디션 회복 버튼 ==', flush=True)
+    print('\n== cond: 로비 첫 화면 컨디션 회복 버튼 (v96c — 킥오프 옆 반) ==', flush=True)
     for (w, h) in [(844, 390), (740, 360)]:
         tag = '%dx%d' % (w, h)
         pg.set_viewport_size({'width': w, 'height': h})
@@ -421,25 +430,30 @@ def check_cond(pg):
              S.totals.matches = Math.max(3, S.totals.matches||0); DS.game.save(); DS.game.setTab('home'); }""")
         pg.wait_for_timeout(600)
         m = pg.evaluate(COND_MEAS)
-        chk(not m.get('none'), '%s — 컨디션 줄 있음' % tag, m.get('txt'))
+        chk(not m.get('none'), '%s — 컨디션 회복 카드 있음' % tag, m.get('txt'))
         chk('컨디션' in m['txt'] and '62' in m['txt'], '%s — 현재 컨디션 수치 표시' % tag, m['txt'])
         chk('무료 회복 1/1' in m['txt'], '%s — 무료 회복 횟수 표시' % tag, m['txt'])
-        chk(m['kickBottom'] is not None and m['y'] >= m['kickBottom'] - 1, '%s — 킥오프 버튼 바로 아래' % tag, (m['kickY'], m['y']))
-        chk(m['bottom'] <= m['heroBottom'] + 1, '%s — 컨디션 줄이 히어로 안(넘침 %s)' % (tag, (m['bottom'] - m['heroBottom'])), m)
+        chk(m['tag'] == 'BUTTON' and m['act'] == 'condrest', '%s — 카드 전체가 회복 버튼' % tag, (m['tag'], m['act']))
+        chk(m['kickRight'] is not None and m['x'] >= m['kickRight'] - 1, '%s — 킥오프 버튼 오른쪽(옆)' % tag, (m['kickRight'], m['x']))
+        chk(abs(m['y'] - m['kickY']) <= 1 and abs(m['h'] - m['kickH']) <= 1, '%s — 킥오프와 같은 줄·같은 높이(%spx)' % (tag, m['h']), (m['kickY'], m['y'], m['kickH'], m['h']))
+        chk(m['h'] >= 32, '%s — 터치 높이 32px 이상 (%spx)' % (tag, m['h']), m['h'])
+        chk(m['bottom'] <= m['heroBottom'] + 1, '%s — 회복 카드가 히어로 안(넘침 %s)' % (tag, (m['bottom'] - m['heroBottom'])), m)
         chk(0 <= m['x'] and m['right'] <= m['vw'] + 1, '%s — 좌우 잘림 0' % tag, (m['x'], m['right'], m['vw']))
         chk(m['heroOver'] is not None and m['heroOver'] <= 1, '%s — 히어로 내용 넘침 0' % tag, m['heroOver'])
+        chk(m['ow'] <= m['cw'] + 1, '%s — 회복 카드 글자 가로 잘림 0 (%s/%s)' % (tag, m['ow'], m['cw']), '')
         pg.screenshot(path=os.path.join(SHOT, 'v94b-cond-%s-before.png' % tag))
         # 원터치 회복
-        pg.evaluate("() => document.querySelector('.lb-cond .lc-b').click()")
+        pg.evaluate("() => document.querySelector('.lb-cond').click()")
         pg.wait_for_timeout(600)
         m2 = pg.evaluate(COND_MEAS)
         chk(m2['cond'] > m['cond'], '%s — 누르면 바로 회복 (%s → %s)' % (tag, m['cond'], m2['cond']), m2['txt'])
         chk(m2['restRound'] == m2['round'], '%s — 이번 라운드 무료 휴식 소모 표시' % tag, (m2['restRound'], m2['round']))
         chk('무료 회복 사용함' in m2['txt'] and ('드링크' in m2['txt']), '%s — 사용 후 드링크로 교체' % tag, m2['txt'])
+        chk(m2['act'] == 'conddrink', '%s — 사용 후 data-act=conddrink' % tag, m2['act'])
         pg.screenshot(path=os.path.join(SHOT, 'v94b-cond-%s-after.png' % tag))
         # 드링크(돈)
         before = m2
-        pg.evaluate("() => document.querySelector('.lb-cond .lc-b').click()")
+        pg.evaluate("() => document.querySelector('.lb-cond').click()")
         pg.wait_for_timeout(500)
         m3 = pg.evaluate(COND_MEAS)
         chk(m3['money'] < before['money'] and m3['cond'] > before['cond'], '%s — 드링크 : 금화 -%s · 컨디션 +%s' % (tag, before['money'] - m3['money'], m3['cond'] - before['cond']), (before['money'], m3['money']))
@@ -448,6 +462,7 @@ def check_cond(pg):
         pg.wait_for_timeout(500)
         m4 = pg.evaluate(COND_MEAS)
         chk('최상' in m4['txt'] and '가득 참' in m4['txt'], '%s — 풀 컨디션 표시(최상 · 가득 참)' % tag, m4['txt'])
+        chk(m4['btnDisabled'], '%s — 풀 컨디션은 누를 수 없음(disabled)' % tag, m4['btnDisabled'])
         pg.screenshot(path=os.path.join(SHOT, 'v94b-cond-%s-full.png' % tag))
         # 40 미만(게이트) 경고색
         pg.evaluate("() => { const S = DS.game.state(); S.condition = 36; S.restRound = -1; S.totals.matches = Math.max(3, S.totals.matches||0); DS.game.save(); DS.game.setTab('home'); }")

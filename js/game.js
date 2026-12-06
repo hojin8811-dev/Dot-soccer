@@ -4235,25 +4235,33 @@
   }
 
   /* v94b — 로비 첫 화면의 컨디션 회복 한 줄
-     호진님: "컨디션 회복 메인에 띄어 달라했는데" — 키오프 버튼 바로 아래에서
-     현재 컨디션 · 이번 라운드 무료 회복 횟수 · 드링크 값을 한눈에 보여 주고, 누르면 바로 회복한다.
+     호진님: "컨디션 회복 메인에 띄어 달라했는데" — v96c부터 킥오프 버튼 **옆 반**에서
+     현재 컨디션 · 무료 회복 횟수 · 드링크 값을 한눈에 보여 주고, 누르면 바로 회복한다.
      동작은 클럽 > 구단의 [팀 휴식]·[컨디션 드링크]와 같은 restTeam()/conddrink 를 쓴다. */
   function condBarHTML() {
     var avail = restAvailable(), full = S.condition >= 100, low = S.condition < COND_WARN, gate = S.condition < COND_GATE;
+    var poor = S.money < DRINK_PRICE;
     var cls = 'lb-cond' + (gate ? ' gate' : (low ? ' warn' : '')) + (full ? ' full' : '');
-    var st = full ? '최상' : (avail ? '무료 회복 1/1' : '무료 회복 사용함');
-    var act;
+    var main, sub, attrs;
     if (full) {
-      act = '<span class="lc-b off">가득 참</span>';
+      cls += ' off';
+      main = '컨디션 100 · 최상';
+      sub = '가득 참 · 회복할 필요 없음';
+      attrs = ' type="button" disabled aria-disabled="true"';
     } else if (avail) {
-      act = '<button class="lc-b go" data-act="condrest">회복 +' + restGainNow() + ' ▲</button>';
+      main = '회복 +' + restGainNow();
+      sub = '컨디션 ' + S.condition + ' · 무료 회복 1/1';
+      attrs = ' type="button" data-act="condrest"';
     } else {
-      act = '<button class="lc-b' + (S.money < DRINK_PRICE ? ' off' : '') + '" data-act="conddrink"' +
-        (S.money < DRINK_PRICE ? ' disabled' : '') + '>드링크 +20 · ' + fmt(DRINK_PRICE) + '</button>';
+      main = '드링크 +20 · ' + fmt(DRINK_PRICE);
+      sub = '컨디션 ' + S.condition + ' · 무료 회복 사용함';
+      attrs = ' type="button" data-act="conddrink"' + (poor ? ' disabled aria-disabled="true"' : '');
+      if (poor) { cls += ' off'; }
     }
-    return '<div class="' + cls + '" title="경기마다 컨디션 -12~16 · ' + COND_GATE + ' 아래면 키오프가 잠깁니다">' +
-      '<span class="lc-ic">💚</span><span class="lc-t">컨디션 <b>' + S.condition + '</b></span>' +
-      '<span class="lc-s">' + st + '</span>' + act + '</div>';
+    return '<button class="' + cls + '"' + attrs +
+      ' title="경기마다 컨디션 -12~16 · ' + COND_GATE + ' 아래면 킥오프가 잠깁니다">' +
+      '<span class="lc-main">💚 ' + main + '</span>' +
+      '<span class="lc-sub">' + sub + '</span></button>';
   }
 
   function renderHome() {
@@ -4349,10 +4357,11 @@
         (isCup ? ' · 무승부는 승부차기' : '') + '</div>' +
         muHeroHTML(prepH) +
         nextUpHTML() +
-        '</div><div class="lb-cta"><button class="lb-kickbtn' + (isCup ? ' cup' : '') + '" data-act="kickoff">' +
+        '</div><div class="lb-cta"><div class="lb-cta-row"><button class="lb-kickbtn' + (isCup ? ' cup' : '') + '" data-act="kickoff">' +
         (isCup ? '🏆 ' : '⚽ ') +
         (S.condition < COND_GATE ? '컨디션 회복 후 킥오프 · ' + S.condition : (isCup ? 'FA컵 ' + cupNx.round + ' 킥오프' : '킥오프')) + ' <i>›</i></button>' +
         condBarHTML() +
+        '</div>' +
         '<div class="lb-mini">' +
         '<button data-act="scrollto" data-to="home-schedule">통합 일정</button>' +
         '<button data-act="scrollto" data-to="home-table">리그 순위표</button>' +
