@@ -8187,16 +8187,14 @@
     /* v35 — 측면 돌파 집계: 공격 3분의 1 지역의 터치라인 근처로 공이 들어가면 '측면 진입' */
     if ((q.x < 22 || q.x > 78) && progressOf(p.side, q.y) > 0.66) { v35t.flankEntry[p.side] += 1; }
     /* v96d ③ 계측 — 공격 전개 깊이에서 자기 진영으로 되돌린 패스(패스 경로 전체를 한 곳에서 잡는다) */
-    if (true) {
-      var kpP96 = progressOf(p.side, p.y), kpQ96 = progressOf(p.side, q.y);
-      if (kpP96 > V96D.ownBackFrom && kpQ96 < V96D.ownBackTo) {
-        v96dt.ownBack += 1;
-        if (v96dt.last.length < 40) {
-          v96dt.last.push({ k: 'ownBack', side: p.side, type: type,
-            p: Math.round(kpP96 * 100) / 100, q: Math.round(kpQ96 * 100) / 100,
-            from: p.pos, to: q.pos, min: minute(),
-            at: (function () { try { var s = (new Error()).stack.split('\n'); return s.slice(2, 5).join(' | '); } catch (e) { return ''; } })() });
-        }
+    var kpP96 = progressOf(p.side, p.y), kpQ96 = progressOf(p.side, q.y);
+    if (kpP96 > V96D.ownBackFrom && kpQ96 < V96D.ownBackTo) {
+      v96dt.ownBack += 1;
+      if (v96dt.last.length < 40) {
+        v96dt.last.push({ k: 'ownBack', side: p.side, type: type,
+          p: Math.round(kpP96 * 100) / 100, q: Math.round(kpQ96 * 100) / 100,
+          from: p.pos, to: q.pos, min: minute(),
+          at: (function () { try { var s = (new Error()).stack.split('\n'); return s.slice(2, 5).join(' | '); } catch (e) { return ''; } })() });
       }
     }
     /* v96d ① 계측 — 단독 찬스에서 뒤·옆(골문보다 멀어지는) 패스가 나갔는가.
