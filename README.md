@@ -17,7 +17,7 @@
 
 **검증** — `scripts/v98_check.py` **ver 13 · foul 12 · fk 18 · sub 9 · cond 8 · lineup 8 · tac 6 · rate 11 · retire 19 · econ 11 · ad 16 · balance 5 · shots 1 · regress 3 · live 11** · `balance` **32경기 1.41골 · 반칙 7.09 · `__DS_ERRS 0`** · 회귀 `v97c end 15/15 · goal 14/14` · `v97b 76/76` · `v97 pitch 14/14`
 
-**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=98&b=109` — 커밋 `__COMMIT__` · Pages **built** · **md5 7/7** · 캡처 `preview/v98/`
+**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=98&b=109` — 커밋 `ed49990` · Pages **built** · **md5 7/7** · 캡처 `preview/v98/`
 
 # ⚽ 꼬마일레븐 FC v97c — 경기 결과 모달 다크 대비 · 종료 휘슬 보류 · '골 안 들어갔는데 GOAL 표시' 전수 수정 (`?v=97&b=108`)
 
