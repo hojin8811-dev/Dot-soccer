@@ -10,7 +10,7 @@
 
 **검증** — `scripts/v97c_check.py` `ver` 15 · `contrast` 7(합계 **0 low-contrast**) · `end` 4(`v97_check end` 15/15) · `goal` 25(골대 밖·골대 강타·선방 → GOAL 0 / 실제 골만 GOAL · 실경기 6경기 60+슛 골대 밖 골 **0** · 24경기 1.33골) · 회귀 `v97b_check` **87/87** · `__DS_ERRS 0`
 
-**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=97&b=108` — 커밋 `be425cb` · Pages **built** · **라이브 md5 7/7 일치** · 라이브 실기 `scripts/v97c_check.py live` **12/12** · 캡처 `preview/v97c/`
+**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=97&b=108` — 커밋 `97f772f` · Pages **built** · **라이브 md5 7/7 일치** · 라이브 실기 `scripts/v97c_check.py live` **12/12** · 캡처 `preview/v97c/`
 
 # ⚽ 꼬마일레븐 FC v97b — 실플레이 불편점 3건: 이름표·하프타임 다크·지시 줄 (`?v=97&b=107`)
 
