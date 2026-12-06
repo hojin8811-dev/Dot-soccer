@@ -8,7 +8,7 @@
 | **②** | **첫 킥오프도 내 포메이션대로** — `kickoffPositions()` 가 자기 진영으로 **clamp** 만 해서 3-3-1-3W 의 CM·AM·LWF·ST 가 전부 하프라인 한 줄에 붙었다(3-7-0 처럼 보임). 팀 대형 전체를 자기 진영 안으로 **압축** — 최전방이 킥오프 라인, 가장 깊은 아웃필드는 제자리, GK 그대로. 줄 간격·좌우 폭 비율이 남아 3-3-1-3 · 4-4-2 가 킥오프 순간에도 읽힌다 | `js/match.js` `kickoffPositions()` · QA `M.qaShape()` |
 | **③** | **경기 상단 바 한 줄** — 컷인·자동·스킵·나가기가 두 줄로 꺾여 글자가 잘렸다(`white-space` 없음 + flex-shrink). 버튼 전부 `nowrap` + `flex: 0 0 auto`, 폭이 모자라면 **팀 이름만** 말줄임. 844×390 · 740×360 · 관리자 스킵 · 편의 패스 '빠른 진행'까지 한 줄 | `css/style.css` `.m-top` |
 
-**검증** — `scripts/v96c_check.py` **244/244 PASS** (`ver` 10 · `lobby` 130 = 2해상도 × 4상태 · `cond` 16 · `kick` 66 = 포메이션 8종 × 킥오프 대형 · `top` 22) · 회귀 `v96b_check.py` 282/282 · `v96_check.py` 115/115 · `v95_check.py` 67/67 · `v94c_check.py` 170/170 · `v94b_check.py` 58/58 · `v94_check.py` 147/147 · 캡처 `preview/v96c/`
+**검증** — `scripts/v96c_check.py` **244/244 PASS** (`ver` 10 · `lobby` 130 = 2해상도 × 4상태 · `cond` 16 · `kick` 66 = 포메이션 8종 × 킥오프 대형 · `top` 22) · 라이브 `https://hojin8811-dev.github.io/Dot-soccer/?v=96&b=104` · 커밋 `3fc7b0d` · Pages **built** · **라이브 md5 7/7 일치** · 라이브 실기 `scripts/v96c_live.py` **12/12 PASS** · 회귀 `v96b_check.py` 282/282 · `v96_check.py` 115/115 · `v95_check.py` 67/67 · `v94c_check.py` 170/170 · `v94b_check.py` 58/58 · `v94_check.py` 147/147 · 캡처 `preview/v96c/`
 
 ---
 
