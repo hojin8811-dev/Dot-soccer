@@ -4679,7 +4679,7 @@ v95b에서 몸·팔·다리를 지운 **원형 토큰을 그대로 두고**, 축
 
 - **회귀** — `v96c_check.py` **244/244**(ver 10 · lobby 130 · cond 16 · kick+top 88) · `v96b_check.py` **282/282** · `v96_check.py` **115/115** · `v95_check.py` **67/67**(`body motion feel` 27/27 · 기본 순서에서 '세리머니 환호 파티클' 1건은 기존에 알려진 확률 검사 플래키 — 단독 재실행 통과) · `v94c_check.py` **170/170** · `v94b_check.py` **58/58** · `v94_check.py` **147/147**.
   - 레거시 `rd()` shim에 **`dot-soccer-v96-20261206b` · `?v=96&b=105` · `v96d`** 치환을 추가했다(기능만 보는 회귀는 자기 기준 버전으로 되돌려 읽는다).
-- **캡처** `preview/v96d/` — `v96d-match-844x390.png` · `v96d-solo-shot-844x390.png` · `v96d-goal-844x390.png`(극장골 1:0) · `v96d-solo-844x390.png` · `v96d-live-lobby-844x390.png`
+- **캡처** `preview/v96d/` — `v96d-match-844x390.png`(경기 중) · `v96d-solo-shot-844x390.png`(단독 찬스 슛) · `v96d-goal-844x390.png`(극장골 1:0 합산) · `v96d-live-lobby-844x390.png`(라이브 빌드 로비)
 - **배포 확인 (2026-12-06)** — 커밋 **`6fc4c9e`**(feat) → `467e1ed`(라이브 확인 문서) → **`588d611`**(계측 `if(true)` 래퍼 정리, 동작 변화 0) · Pages **built** · 라이브 **md5 7/7** · 라이브 실기 **14/14**(위 `live` 행)
 - **손대지 않은 것** — `js/game.js` · `css/style.css` · 로비·모달·카드·경제·세이브. 새 컨텐츠 0.
 
