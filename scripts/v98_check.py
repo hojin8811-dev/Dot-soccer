@@ -666,9 +666,19 @@ def check_retire(pg):
     n0 = pg.evaluate("() => DS.game.state().squad.length")
     cands = pg.evaluate("() => DS.game.qa.retireCandidates()")
     chk(len(cands) >= 5, '은퇴 제안 대상 5명+', len(cands))
-    pg.evaluate("() => DS.game.act('retirelist')")
-    pg.wait_for_timeout(300)
-    txt = pg.evaluate("() => (document.getElementById('modal') || {}).textContent || ''")
+    # 비서실 보고 목록 → 은퇴 대상 줄 클릭 → 모달
+    pg.evaluate("() => { DS.game.renderAll(); DS.game.act('secretary'); }")
+    pg.wait_for_timeout(350)
+    row = pg.evaluate("""() => {
+      const b = document.querySelector('#modal .sr-notice[data-act=retirelist]');
+      if (!b) { return null; }
+      b.click();
+      return true;
+    }""")
+    pg.wait_for_timeout(700)
+    secTxt = pg.evaluate("() => (document.getElementById('modal') || {}).textContent || ''")
+    chk(row is True and '은퇴 제안 대상' in secTxt, '비서실 은퇴 줄 → 모아보기 모달 바로 열림', secTxt[:60])
+    txt = secTxt
     chk('은퇴 제안 대상' in txt and '노장QA' in txt, '비서실/클럽 → 은퇴 모아보기 모달', txt[:70])
     nbtn = pg.evaluate("() => document.querySelectorAll('#modal [data-act=retirequick]').length")
     bbtn = pg.evaluate("() => document.querySelectorAll('#modal [data-act=retireall]').length")

@@ -15,7 +15,7 @@
 | **⑨** | **경제 긴축 + 은퇴 금화 삭제** — 경기 수입·시즌/컵 상금·승격 보너스 **×0.65**(12라운드 순수익 **+274**/라운드, 파산 0). 은퇴 선물·고별전 **금화 지급 0**(팬·명성·명예의 전당만) | `js/game.js` `INCOME_K`·`cash()` |
 | **⑩⑪** | **하루 3회 보상형 광고** — **금화 1,500** · **컨디션 +20**, 각각 3/3(자정 초기화). 상단 금화 칩(📺)·로비 회복 줄·컨디션 모달에서 진입. Android `AndroidAds.showRewarded`, 웹은 **5초 테스트 광고**(중단 미지급). 자동 전면 광고(`AD_ON`)는 계속 꺼짐 | `js/iap.js` `REWARD_DEFS`·`rewardShow()` · `js/game.js` |
 
-**검증** — `scripts/v98_check.py` **ver 13 · foul 12 · fk 18 · sub 9 · cond 8 · lineup 8 · tac 6 · rate 11 · retire 19 · econ 11 · ad 16 · balance 5 · shots 1 · regress 3 · live 11** · `balance` **32경기 1.41골 · 반칙 7.09 · `__DS_ERRS 0`** · 회귀 `v97c end 15/15 · goal 14/14` · `v97b 76/76` · `v97 pitch 14/14`
+**검증** — `scripts/v98_check.py` **ver 13 · foul 12 · fk 18 · sub 9 · cond 8 · lineup 8 · tac 6 · rate 11 · retire 16 · econ 11 · ad 16 · balance 5 · shots 1 · regress 3 · live 11** · `balance` **32경기 1.41골 · 반칙 7.09 · `__DS_ERRS 0`** · 회귀 `v97c end 15/15 · goal 14/14` · `v97b 76/76` · `v97 pitch 14/14`
 
 **라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=98&b=109` — 커밋 `ed49990` · Pages **built** · **md5 7/7** · 캡처 `preview/v98/`
 
