@@ -10,7 +10,7 @@
 
 **검증** — `scripts/v97b_check.py` **88항목 PASS** (`ver` 12 · `plate` 20/20 — 중계·전체 × 홈·어웨이 스윕, 이름표∩공 **overlap 0**, 옛 자리였다면 겹쳤던 프레임 60~130 · `half` 22/22 — 844×390·740×360, 패널 휘도 0.02 · 크림 잔재 0 · 대비 4.5:1 미달 **0건** · `strip` 34/34 — 4조합 × 2해상도 말줄임 0) · 회귀 `v97_check` ver 13/13 · pitch 14/14 · contrast 3/3 · solo·open 29/29 · `__DS_ERRS 0`
 
-**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=97&b=107` (커밋 `PUSH_SHA` · Pages built · 라이브 md5 7/7 · 캡처 `preview/v97b/`)
+**라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=97&b=107` — 커밋 `e54f4e1` · Pages **built** · **라이브 md5 7/7 일치** · 라이브 실기 `scripts/v97b_check.py live` 10/10 · `live plate` 30/30 · `live strip` 44/44 · 캡처 `preview/v97b/`(`v97b-live-halftime-844x390.png`)
 
 # ⚽ 꼬마일레븐 FC v97 — 경기장 비율 1.54:1 확장 · 다크 글자 묻힘 전수 수정 (`?v=97&b=106`)
 

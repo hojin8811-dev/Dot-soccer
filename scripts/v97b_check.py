@@ -398,7 +398,7 @@ def check_live(pg):
         body = r.body()
         chk(hashlib.md5(body).hexdigest() == md5(rel), '라이브 md5 %s' % rel,
             hashlib.md5(body).hexdigest()[:8] + ' / ' + md5(rel)[:8])
-    pg.goto(BASE + Q, wait_until='load')
+    pg.goto(BASE + Q + '&notitle=1&noopening=1', wait_until='load')
     pg.wait_for_timeout(2500)
     v = pg.evaluate("() => ({ v: (document.querySelector('script[src*=\"game.js\"]') || {}).src || '', errs: (window.__DS_ERRS || []).length })")
     chk('b=107' in v['v'], '라이브 ?v=97&b=107 로드', v['v'][-30:])
