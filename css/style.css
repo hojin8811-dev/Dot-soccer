@@ -6042,3 +6042,83 @@ body.in-match #toast { top: 46px; bottom: auto; }
 #modal .sheet .gr-row em { color: #b8e070; }
 #modal .sheet .pd-rows span { color: rgba(233, 244, 221, .62); }
 #modal .sheet .mrow-side[style] { filter: brightness(1.9) saturate(1.05); }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   v97 — 다크 테마 글자 묻힘 전수 수정 (호진님 캡처 2건 + 자동 대비 측정)
+   ① 마이팀 우측 '포메이션 변형' 활성 카드: .var.w/.var.d/.var.anom 의 어두운 배경 규칙이
+      .fchip.on 의 밝은 배경을 이겨(선택자 우선순위) 활성 카드만 어두운 초록 배경 + 어두운 글자가 됐다.
+      → 선택 상태를 마지막에 다시 선언해 항상 밝은 라임(또는 보라) 배경 + 어두운 글자로 되돌린다.
+   ② 비서실 모달: 밝은 양피지 기준으로 잡아 둔 .sr-name/.sr-role/.sr-tag/.sec-h4/.sr-acts 버튼이
+      다크 모달에서 그대로 남아 1.1~1.5:1 이었다. → 다크 에메랄드 팔레트로 다시 칠한다.
+   ③ 그 밖에 자동 측정에서 4.5:1 미달로 잡힌 부품(빨간 CTA·포지션 뱃지·등급 뱃지·축 칩).
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ① 마이팀 — 선택된 변형 카드는 언제나 '밝은 배경 + 어두운 글자' */
+#screen-squad .sq-right .fchip.var.on,
+#screen-squad .sq-right .fchip.var.d.on,
+#screen-squad .sq-right .fchip.var.w.on {
+  background: linear-gradient(170deg, #d6fb8a, #a8da4e);
+  border-color: #a8da4e;
+  color: #14300a;
+  box-shadow: 0 2px 8px rgba(120, 180, 50, .38);
+}
+#screen-squad .sq-right .fchip.var.on b,
+#screen-squad .sq-right .fchip.var.d.on b,
+#screen-squad .sq-right .fchip.var.w.on b { color: #14300a; }
+#screen-squad .sq-right .fchip.var.on span,
+#screen-squad .sq-right .fchip.var.on span.fl,
+#screen-squad .sq-right .fchip.var.d.on span.fl,
+#screen-squad .sq-right .fchip.var.w.on span.fl { color: #2c5209; opacity: 1; }
+#screen-squad .sq-right .fchip.var.anom.on,
+#screen-squad .sq-right .fchip.anom.on {
+  background: linear-gradient(170deg, #e6d6ff, #b79cf7);
+  border-color: rgba(168, 140, 245, .9);
+  color: #1d0f30;
+  box-shadow: 0 2px 8px rgba(138, 92, 214, .38);
+}
+#screen-squad .sq-right .fchip.var.anom.on b,
+#screen-squad .sq-right .fchip.anom.on b { color: #1d0f30; }
+#screen-squad .sq-right .fchip.var.anom.on span.fl,
+#screen-squad .sq-right .fchip.anom.on span { color: #33205a; opacity: 1; }
+#screen-squad .sq-right .fchip.var .own { color: #d6b8ff; }
+#screen-squad .sq-right .fchip.var.on .own,
+#screen-squad .sq-right .fchip.var.anom.on .own { color: #3a1f6b; }
+
+/* ② 비서실 모달 — 다크 에메랄드 팔레트 */
+#modal .sheet .sec-room .sr-name { color: #f4faef; }
+#modal .sheet .sec-room .sr-role { color: #b9d2c2; }
+#modal .sheet .sec-room .sr-tag { color: #a3bdad; }
+#modal .sheet .sec-h4 b { color: #eaf6dd; }
+#modal .sheet .sec-h4 span { color: #a9c4b4; }
+#modal .sheet .sec-room .sr-acts button {
+  background: rgba(255, 255, 255, .09);
+  border: 1px solid rgba(255, 255, 255, .20);
+  color: #eaf6dd;
+}
+#modal .sheet .sec-room .sr-acts button:hover { background: rgba(255, 255, 255, .14); }
+#modal .sheet .sec-room .sr-acts button.pri {
+  background: linear-gradient(180deg, #ffe1a2, #d9a441);
+  border: none;
+  color: #241802;
+}
+#modal .sheet .sr-none { color: #a9c4b4; }
+
+/* ③ 자동 대비 측정에서 남은 부품 */
+#screen-club .btn.red, #screen-shop .btn.red, #screen-smatch .btn.red, .lobby-more .btn.red,
+#screen-squad .sq-right .btn.red {
+  background: linear-gradient(180deg, #c8492f, #a5371f); border-color: #8f2d18; color: #fff6f2;
+}
+#modal .sheet .btn.red { background: linear-gradient(180deg, #c8492f, #a5371f); border-color: #8f2d18; color: #fff6f2; }
+.pb.mf { background: #26743c; }
+.pb.fw { background: #a83a29; }
+.pb.gk { background: #2b628c; }
+.pb.df { background: #2a62a8; }
+.tier.t-dong { background: radial-gradient(circle at 34% 28%, #d8b184 0%, #9a6524 55%, #6b3f0e 100%); }
+#screen-club .axchip.strip.k-route { color: #cbb0ff; }
+#screen-club .dc-ico { color: #7cc4f0; }
+/* ③-2 v97 — 적성 경고 줄·뱃지 (다크 위 4.5:1) */
+#screen-squad .sq-apt .apt-line { color: #f2cf88; background: rgba(232, 163, 58, .16); }
+#screen-squad .sq-apt .apt-line.bad { color: #ffb3a2; background: rgba(200, 67, 47, .18); }
+.tok .apt-w { background: #a5371f; }
+.tok.apt-near .apt-w { background: #7d5410; }
+.tier.t-dong { background: radial-gradient(circle at 34% 28%, #c08d52 0%, #7d4f16 55%, #4e2c05 100%); }

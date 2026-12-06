@@ -21,14 +21,15 @@ os.environ['LD_LIBRARY_PATH'] = '/workspace/.cache/syslibs/usr/lib/x86_64-linux-
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PORT = int(os.environ.get('PORT', '8997'))
+PORT = int(os.environ.get('PORT', '9070'))
 MODES = sys.argv[1:] or ['ver', 'solo', 'open', 'back', 'end']
 LIVE = 'live' in MODES
 SHOT = os.path.join(REPO, 'preview/v96d')
 os.makedirs(SHOT, exist_ok=True)
-Q = '?v=96&b=105'
+Q = '?v=97&b=106'
 BASE = 'https://hojin8811-dev.github.io/Dot-soccer/' if LIVE else 'http://127.0.0.1:%d/' % PORT
 RES, ERRS = [], []
+WH = int(re.search(r'var WORLD_H = (\d+)', open(os.path.join(REPO, 'js/match.js'), encoding='utf-8').read()).group(1))
 
 
 def chk(ok, msg, extra=''):
@@ -210,7 +211,7 @@ def check_solo(pg):
     boot(pg)
     kickoff(pg)
     for side in ('home', 'away'):
-        gy = 0 if side == 'home' else 120
+        gy = 0 if side == 'home' else WH
         dr = -1 if side == 'home' else 1
         for label, d0 in (('골문 22', 22), ('골문 31', 31)):
             y = gy - dr * d0
@@ -240,7 +241,7 @@ OPEN_PROBE = r"""
   M.qaV96D(a.on);
   const v0 = M.v96d().t;
   /* 오픈 찬스 대역(골문 20, 중앙) — 수비가 붙기 전에 여러 번 잡는다 */
-  for (let i = 0; i < 900; i++) { M.qaHoldBall(a.side, 50, a.side === 'home' ? 20 : 100); M.qaStep(1); }
+  for (let i = 0; i < 900; i++) { M.qaHoldBall(a.side, 50, a.side === 'home' ? 20 : (a.wh - 20)); M.qaStep(1); }
   const v1 = M.v96d().t;
   const d = {};
   for (const k in v1) { if (typeof v1[k] === 'number' && typeof v0[k] === 'number') { d[k] = v1[k] - v0[k]; } }
@@ -256,7 +257,7 @@ def check_open(pg):
     kickoff(pg)
     for side in ('home', 'away'):
         start(pg, seed=5100 + (9 if side == 'away' else 0), on=1)
-        r = pg.evaluate(OPEN_PROBE, {'side': side, 'on': 1})
+        r = pg.evaluate(OPEN_PROBE, {'side': side, 'on': 1, 'wh': WH})
         d = r['d']
         print('  %s — 오픈 %d · 슛 %d · 드라이브 %d · 킬패스 %d · 킬패스없음(드라이브 전환) %d · 후보차단 %d'
               % (side, d['open'], d['openShot'], d['openDrive'], d['openKill'],
@@ -386,7 +387,7 @@ END_PROBE = r"""
   M.qaClockSet(90 + 2 - 0.02, 2);
   let held2 = 0, done2 = false, secs2 = 0, endedClock = null;
   for (let i = 0; i < 2200; i++) {
-    M.qaHoldBall(a.side, 50, a.side === 'home' ? 100 : 20);
+    M.qaHoldBall(a.side, 50, a.side === 'home' ? (a.wh - 20) : 20);
     M.qaStep(1);
     const w = M.qaEndWatch();
     if (M.phase !== 'ended' && w.hold) { held2 += 1; secs2 = w.since; }
@@ -423,7 +424,7 @@ def check_end(pg):
         for on in (0, 1):
             start(pg, seed=6200 + (11 if side == 'away' else 0), on=on)
             pg.evaluate("() => { DS.Match.qaClockSet(85, 2); }")
-            r = pg.evaluate(END_PROBE, {'side': side, 'on': on, 'tries': 3})
+            r = pg.evaluate(END_PROBE, {'side': side, 'on': on, 'tries': 3, 'wh': WH})
             th = [x for x in r['theater'] if not x.get('bad')]
             held = sum(1 for x in th if x['held'] > 0)
             goals = sum(1 for x in th if x['after'] > x['before'])
