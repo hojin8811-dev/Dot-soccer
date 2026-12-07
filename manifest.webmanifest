@@ -1,10 +1,10 @@
 {
   "name": "꼬마일레븐 FC — 원형 토큰 중계 연출 · 현대 전술 축구 구단 경영 RPG",
   "short_name": "꼬마일레븐 FC",
-  "description": "꼬마일레븐 FC v100b — 선수 초상화 700종(p501~p700 · 필드 180 + GK 20)을 연결하고, 우리 1·2군·유소년·이적시장·1·2부 리그 39개 구단까지 같은 얼굴이 겹치지 않도록 통합 중복 방지(시즌 얼굴 장부)를 넣었습니다. v100의 시안 A BGM 3테마(로비·경기·빅매치 · 클라이맥스 레이어) · 2.5D 플로팅 독 · 2.5D 엠블럼 9종은 그대로. 축구 구단 경영 RPG, 100% 한국어.",
+  "description": "꼬마일레븐 FC v101 — 화면의 주요 틀(왼쪽 플로팅 독 · 로비 다음 경기 히어로 · 오른쪽 메뉴 카드 4장 · 상단 칩 · 하단 구단 정보 바 · 모든 모달 시트)에 두꺼운 앤틱 골드 테두리를 두르고, 활성 탭과 킥오프는 밝은 골드와 글로우로 강조한 UI 프레임 패치입니다. 카드 속 작은 배지·서브 버튼은 1.5px 반투명 골드로 얇게 정리. 선수 초상화 700종 연결(v100b)과 시안 A BGM 3테마·2.5D 독·엠블럼 9종은 그대로. 축구 구단 경영 RPG, 100% 한국어.",
   "lang": "ko",
   "dir": "ltr",
-  "start_url": "./index.html?v=100&b=112",
+  "start_url": "./index.html?v=101&b=113",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
@@ -16,19 +16,19 @@
   ],
   "icons": [
     {
-      "src": "icons/icon-192.png?v=100&b=112",
+      "src": "icons/icon-192.png?v=101&b=113",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png?v=100&b=112",
+      "src": "icons/icon-512.png?v=101&b=113",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-maskable-512.png?v=100&b=112",
+      "src": "icons/icon-maskable-512.png?v=101&b=113",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
