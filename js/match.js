@@ -675,7 +675,7 @@
       d = Math.hypot(p.x - an.x, p.y - an.y);
       v82t.anchorN += 1; v82t.anchorSum += d;
       if (d > v82t.anchorMax) { v82t.anchorMax = d; }
-      if (d > v82AnchorR(p, !!p.pressNow)) { v82t.anchorOver += 1; v82t.springOverSum += d - v82AnchorR(p, !!p.pressNow); }
+      if (d > v82AnchorR(p, !!p.pressNow || p.kind === 'chase')) { v82t.anchorOver += 1; v82t.springOverSum += d - v82AnchorR(p, !!p.pressNow || p.kind === 'chase'); }
       /* v82 ② 계측 — 공을 쫓는(압박·체이스) 선수가 앵커에서 얼마나 떨어져 있는가 */
       if (!(ball.carrier === p) && (p.pressNow || p.kind === 'chase')) {
         v82t.chaseN += 1;
@@ -893,13 +893,17 @@
      goalFreeze: 0.05~0.075초 시뮬 정지(타격감)
      goalShakeQ: 2단 쉐이크 예약 [{t, mag, dur}] — 강한 첫 타격 뒤 잔진동
      goalFire : 화면 고정 폭죽 파티클(월드 좌표가 아닌 스크린 px) */
-  var goalPop = { t: 0, t0: 0, ours: true, word: '', score: '', name: '' };
-  var goalVig = { t: 0, t0: 0, ours: true };
+  var goalPop = { t: 0, t0: 0, ours: true, word: '', score: '', name: '', kind: 'normal' };
+  var goalVig = { t: 0, t0: 0, ours: true, kind: 'normal' };
+  /* v105 — 배속 미니 초상화 컷인 배너(화면 오른쪽에서 미끄러져 나왔다 사라진다) */
+  var goalMini = { t: 0, t0: 0, who: null, word: '', kind: 'normal', ours: true };
   var goalFreeze = 0;
   var goalShakeQ = [];
   var goalFire = [];
   var goalFxN = { ours: 0, theirs: 0 };
   var goalCallN = 0, goalSetSim = -1;   /* v91 QA — goal() 호출 추적 */
+  /* v105 QA — 특화 골·진동·스킨 계측 */
+  var v105t = { impact: 0, vib: 0, special: {}, mini: 0, skin: 'gold', goalEx: 0 };
   var goalCardPend = 0, goalCardArgs = null;   /* v91 — 팝업을 먼저 보여 주고 0.62초 뒤 웹툰 카드 */
   var V91 = { cardDelay: 0.88 };
   var cel = null;                                           /* 세레모니 (득점자·코너·동료) */
@@ -1558,6 +1562,54 @@
      살짝 답답하던 구간을 +6% 만 연다. xG 자체(결과서 표기·전환율)는 그대로 두고
      골 추첨에만 거는 계수라, 슛 생성·점유 밸런스는 건드리지 않는다. */
   var V103 = { finK: 1.06 };
+  /* ═════════ v105 — 골 도파민 4종 + 득점 빈도 상향 ═════════
+     호진님 지시: "골 도파민 4종 업그레이드" + "총 득점 2.4~2.7골/경기로 시원하게 상향".
+       · xgK : 슛의 xG 자체를 올린다. 결과서에 적히는 xG·전환율도 함께 올라가
+               '표시 xG 2.2 · 실제 2.6골'처럼 숫자와 결과가 어긋나지 않는다.
+               (finK 만 올리면 전환율만 100%를 넘어 결과서가 거짓말을 하게 된다)
+               경기당 득점은 20~50경기 배치(qaSim)로 잡았다 — 12-07 실측 2.0 → 2.4~2.7.
+       · skins: 골 폭죽 스킨. 상점에서 '황금 불꽃 / 번개' 등을 팔 수 있게 테마 키로 분리.
+               V105.skin 만 바꾸면 폭죽 색·모양·비네트 색이 같이 바뀐다(추가 코드 불필요).
+       · vibrate: 모바일 진동 패턴. 지원하지 않는 브라우저에서는 조용히 건너뛴다. */
+  var V105 = {
+    xgK: 1.40,          /* 50경기 배치(대칭 80·66): 2.0 → 2.5골/경기 */
+    finK: 1.06,         /* 골 추첨 계수 — xG 대비 전환율을 100% 안쪽(90~95%)에 두는 미세 보정 */
+    vibrate: [40, 30, 90],
+    miniCut: 0.80,          /* 배속에서도 보이는 미니 초상화 컷인 길이(초 · 실제 시간) */
+    ripK: 1.30,             /* 골망 출렁임 진폭 배율 */
+    /* 루즈볼 추지 — 빈 공간으로 굴러간 공을 양 팀 최단거리 1명이 달려간다 */
+    looseChaseR: 34,        /* 이 거리 안의 루즈볼은 적극 추지(양 팀 동일) */
+    looseOwnZone: 0.55,     /* 공이 자기 진영(진행도 0~0.55)이면 거리와 무관하게 추지 */
+    skin: 'gold',
+    skins: {
+      gold: {
+        key: 'gold', name: '황금 불꽃', shape: 'spark',
+        cols: ['#ffe28a', '#ffd23f', '#fff3c4', '#ffb01f', '#ffffff', '#ff9f8a'],
+        edge: 'rgba(255,214,112,0.95)', glow: 'rgba(255,196,64,',
+        popA: '#fff9dc', popB: '#ffb01f'
+      },
+      ember: {
+        key: 'ember', name: '불씨', shape: 'dot',
+        cols: ['#ffd0a8', '#ff8a4c', '#ff5f2e', '#ffe6c4', '#ffffff'],
+        edge: 'rgba(255,150,96,0.95)', glow: 'rgba(255,120,60,',
+        popA: '#fff2e2', popB: '#ff6b2e'
+      },
+      lightning: {
+        key: 'lightning', name: '번개', shape: 'bolt',
+        cols: ['#eaf6ff', '#9fe8ff', '#5fc8ff', '#ffe98a', '#ffffff'],
+        edge: 'rgba(150,220,255,0.95)', glow: 'rgba(90,190,255,',
+        popA: '#f2fbff', popB: '#48b8ff'
+      }
+    }
+  };
+  /* 특화 골 문구 — 역전골/극장골/해트트릭은 팝업 단어·색과 비네트가 다르다 */
+  var V105_KIND = {
+    normal:   { word: 'GOAL!!',        word2: '실점', ic: '',   a: '#fff9dc', b: '#ffb01f', vig: 'rgba(8,36,20,' },
+    comeback: { word: '👑 역전골!!',   word2: '실점', ic: '👑', a: '#fff2c0', b: '#ff8a1f', vig: 'rgba(72,40,2,' },
+    late:     { word: '🔥 극장골!!',   word2: '실점', ic: '🔥', a: '#fff0cc', b: '#ff5f2e', vig: 'rgba(80,26,6,' },
+    hattrick: { word: '🎩 HAT-TRICK!!', word2: '실점', ic: '🎩', a: '#ffe9ff', b: '#c86bff', vig: 'rgba(48,10,64,' }
+  };
+  function v105Skin() { return V105.skins[V105.skin] || V105.skins.gold; }
 
   /* ═════════ v48 — 슈팅 거리 밸런스 · 인플레이 공중 크로스(헤더/발리/아크로바틱) ═════════
      v47 실측(62v62 · 30경기): 슈팅 5.2개 중 박스 안(11.5m 이내) 1.9%, 14~30m가 94%였다.
@@ -2312,7 +2364,7 @@
        ×2/×3 은 배속만큼 짧게 — 실제 1초 안팎으로 세리머니를 보여 준다 */
     return Math.max(2.2, 1.05 * (M.speed || 1));
   }
-  function goalFireBurst(x, y, n, cols, spd) {
+  function goalFireBurst(x, y, n, cols, spd, shape) {
     var i, a, s;
     for (i = 0; i < n; i++) {
       a = Math.random() * TAU;
@@ -2320,26 +2372,30 @@
       goalFire.push({
         x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - spd * 0.28,
         g: 150, t: 0, t0: 0.42 + Math.random() * 0.55,
-        size: 1.1 + Math.random() * 1.9, color: cols[(Math.random() * cols.length) | 0]
+        size: 1.1 + Math.random() * 1.9, color: cols[(Math.random() * cols.length) | 0],
+        shape: shape || 'dot', rot: Math.random() * TAU
       });
     }
-    if (goalFire.length > 260) { goalFire.splice(0, goalFire.length - 260); }
+    if (goalFire.length > 320) { goalFire.splice(0, goalFire.length - 320); }
   }
 
-  /* 화면 폭죽 — 위쪽 하늘과 좌우에서 터진다(우리 골 5발 · 실점 2발) */
-  function goalFireworks(ours) {
-    var cols = ours ? ['#ffe28a', '#c8f169', '#78f2ff', '#ff9f8a', '#c3a6ff', '#ffffff', '#ffd23f']
+  /* 화면 폭죽 — 위쪽 하늘과 좌우에서 터진다(우리 골 5발 · 실점 2발)
+     v105 — 색·모양은 V105.skins 테마를 읽는다(스킨 상점 확장 지점). */
+  function goalFireworks(ours, special) {
+    var sk = v105Skin();
+    var cols = ours ? sk.cols
       : ['#9a5c52', '#c9b6a8', '#7a3a32'];
-    var n = ours ? 5 : 2, i, x, y;
+    var n = ours ? (special ? 7 : 5) : 2, i, x, y;
     goalFire.length = 0;
     for (i = 0; i < n; i++) {
       x = W * (0.12 + Math.random() * 0.76);
       y = H * (0.08 + Math.random() * 0.32);
-      goalFireBurst(x, y, ours ? 26 : 12, cols, ours ? 140 : 90);
+      goalFireBurst(x, y, ours ? (special ? 32 : 26) : 12, cols, ours ? (special ? 165 : 140) : 90, ours ? sk.shape : 'dot');
     }
     if (ours) {
-      goalFireBurst(W * 0.06, H * 0.62, 14, cols, 110);
-      goalFireBurst(W * 0.94, H * 0.58, 14, cols, 110);
+      goalFireBurst(W * 0.06, H * 0.62, 14, cols, 110, sk.shape);
+      goalFireBurst(W * 0.94, H * 0.58, 14, cols, 110, sk.shape);
+      if (special) { goalFireBurst(W / 2, H * 0.30, 20, cols, 190, sk.shape); }
     }
   }
 
@@ -2366,9 +2422,39 @@
       ctx.save();
       ctx.globalAlpha = a;
       ctx.fillStyle = q.color;
-      ctx.beginPath();
-      ctx.arc(q.x, q.y, q.size * (1 - t * 0.45), 0, TAU);
-      ctx.fill();
+      if (q.shape === 'bolt') {
+        /* 번개 스킨 — 짧은 지그재그 선 */
+        ctx.strokeStyle = q.color;
+        ctx.lineWidth = Math.max(1.1, q.size * 0.85);
+        ctx.lineCap = 'round';
+        ctx.save();
+        ctx.translate(q.x, q.y);
+        ctx.rotate(q.rot);
+        var L = q.size * 3.4;
+        ctx.beginPath();
+        ctx.moveTo(-L * 0.5, -L * 0.18);
+        ctx.lineTo(-L * 0.12, -L * 0.10);
+        ctx.lineTo(-L * 0.02, L * 0.06);
+        ctx.lineTo(L * 0.5, L * 0.16);
+        ctx.stroke();
+        ctx.restore();
+      } else if (q.shape === 'spark') {
+        /* 황금 불꽃 스킨 — 원 + 십자 반짝임 */
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, q.size * (1 - t * 0.45), 0, TAU);
+        ctx.fill();
+        ctx.globalAlpha = a * 0.55;
+        ctx.strokeStyle = q.color;
+        ctx.lineWidth = Math.max(0.8, q.size * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(q.x - q.size * 1.9, q.y); ctx.lineTo(q.x + q.size * 1.9, q.y);
+        ctx.moveTo(q.x, q.y - q.size * 1.9); ctx.lineTo(q.x, q.y + q.size * 1.9);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, q.size * (1 - t * 0.45), 0, TAU);
+        ctx.fill();
+      }
       /* 짧은 꼬리 — 폭죽이 '퍼지는' 느낌 */
       ctx.globalAlpha = a * 0.45;
       ctx.strokeStyle = q.color;
@@ -2388,8 +2474,9 @@
   function clearGoalShow() {
     goalCutinPend = 0; goalCutinWho = null;
     goalCardPend = 0; goalCardArgs = null;
-    goalPop = { t: 0, t0: 0, ours: true, word: '', score: '', name: '' };
-    goalVig = { t: 0, t0: 0, ours: true };
+    goalPop = { t: 0, t0: 0, ours: true, word: '', score: '', name: '', kind: 'normal' };
+    goalVig = { t: 0, t0: 0, ours: true, kind: 'normal' };
+    goalMini = { t: 0, t0: 0, who: null, word: '', kind: 'normal', ours: true };
     goalFreeze = 0; goalShakeQ.length = 0;
     flash.t = 0;
     cutinHold = 0;
@@ -2397,9 +2484,25 @@
     try { hideWCut(); } catch (eW) { /* 무시 */ }
   }
 
-  /* 득점 순간 한 번에 — 쉐이크·정지·슬로모션·팝업·비네트·폭죽을 건다 */
-  function goalImpactFx(side, scorer) {
+  /* v105 — 특화 골 판정. 역전골(리드를 되찾은 골) · 85분+ 극장골 · 해트트릭을 구분한다.
+     우선순위: 해트트릭 > 역전골 > 극장골 (가장 희귀한 장면을 보여 준다). */
+  function v105GoalKind(scorer, side, mn) {
+    if (side !== 'home') { return 'normal'; }
+    var r = scorer ? ratingOf(scorer) : null;
+    if (r && r.goals >= 3) { return 'hattrick'; }
+    var diffNow = M.homeScore - M.awayScore;
+    var diffBefore = (M.homeScore - 1) - M.awayScore;
+    if (diffNow > 0 && diffBefore < 0) { return 'comeback'; }
+    if (mn >= 85) { return 'late'; }
+    return 'normal';
+  }
+
+  /* 득점 순간 한 번에 — 쉐이크·정지·슬로모션·팝업·비네트·폭죽을 건다.
+     v105 — kind(역전골·극장골·해트트릭)에 따라 팝업 단어·색·비네트와 컷인이 달라진다. */
+  function goalImpactFx(side, scorer, kind) {
     var ours = side === 'home';
+    kind = kind || 'normal';
+    var K = V105_KIND[kind] || V105_KIND.normal;
     /* ① 2단 쉐이크: 첫 타격(강) → 0.10초 뒤 잔진동(약) */
     goalShakeQ.length = 0;
     kickCam(ours ? 7.6 : 5.4, ours ? 0.20 : 0.16, true);
@@ -2409,30 +2512,48 @@
     goalFreeze = (ours ? 0.075 : 0.05) / spdK;
     var slowDur = (ours ? 1.05 : 0.88) / spdK;
     slowmo = { t: slowDur, t0: slowDur, k: ours ? 0.24 : 0.31 };
-    /* ③ 팝업 */
+    /* ③ 팝업 — 특화 골은 더 길고 크게 */
+    var special = ours && kind !== 'normal';
     goalPop = {
-      t: ours ? 0.86 : 0.74, t0: ours ? 0.86 : 0.74, ours: ours,
-      word: ours ? 'GOAL!!' : '실점',
+      t: special ? 1.10 : (ours ? 0.86 : 0.74), t0: special ? 1.10 : (ours ? 0.86 : 0.74), ours: ours,
+      word: ours ? K.word : K.word2,
       score: M.homeScore + ' : ' + M.awayScore,
-      name: short(scorer.name)
+      name: short(scorer.name), kind: kind
     };
-    /* ② 비네트/플래시 */
-    goalVig = { t: ours ? 0.88 : 0.72, t0: ours ? 0.88 : 0.72, ours: ours };
-    /* ④ 폭죽 */
-    goalFireworks(ours);
+    /* ② 비네트/플래시 — 골드 플래시 0.1초(특화 골은 더 길고 진하게) */
+    goalVig = { t: special ? 1.10 : (ours ? 0.88 : 0.72), t0: special ? 1.10 : (ours ? 0.88 : 0.72), ours: ours, kind: kind };
+    /* ④ 폭죽 — 스킨 팔레트 */
+    goalFireworks(ours, special);
     goalFxN[ours ? 'ours' : 'theirs'] += 1;
+    /* ⑤ 배속 미니 초상화 컷인 — ×2/×3 에서도 시뮬을 멈추지 않고 0.8초만 스쳐 간다 */
+    goalMini = { t: 0, t0: V105.miniCut, who: scorer, word: ours ? K.word : '실점', kind: kind, ours: ours };
+    v105t.impact += 1;
+    if (special) { v105t.special[kind] = (v105t.special[kind] || 0) + 1; }
+    /* ⑥ 모바일 진동 — 지원 환경에서만(아이폰 사파리 등은 조용히 건너뜀) */
+    if (ours) {
+      try {
+        if (navigator && typeof navigator.vibrate === 'function') { navigator.vibrate(V105.vibrate); v105t.vib += 1; }
+      } catch (eV) { /* 무시 */ }
+    }
+    /* ⑦ 사운드 3단 — 슈팅 킥(발사 때) → 그물 임팩트(netHit) → 관중 함성+금관 팡파레(여기) */
+    try { SND.fanfare(ours ? 1 : 0.55, special); } catch (eS) { /* 무시 */ }
   }
 
-  /* 임팩트 암전 → 팀 컬러 비네트 — 피치 위에만 그린다(HUD 는 살아 있음) */
+  /* 골라인 통과 순간의 골드 플래시 — 임팩트 암전 → 팀 컬러 비네트. 화면 아래 HUD 는 살아 있음 */
   function drawGoalVig() {
     if (goalVig.t <= 0) { return; }
     var el = goalVig.t0 - goalVig.t, ours = !!goalVig.ours;
-    var white = Math.max(0, 0.30 * (1 - el / 0.06));         /* 첫 0.06초 하얀 타격 */
-    var dark = Math.max(0, 0.46 * (1 - el / 0.15));          /* 이어지는 암전 */
-    var vig = 0.62 * Math.pow(1 - clamp(el / goalVig.t0, 0, 1), 1.5);
+    var kind = goalVig.kind || 'normal';
+    var special = ours && kind !== 'normal';
+    var K = V105_KIND[kind] || V105_KIND.normal;
+    /* v105 — 하얀 타격 → 골드 플래시 0.10초(특화 골 0.14초) */
+    var flashT = special ? 0.14 : 0.10;
+    var gold = Math.max(0, (special ? 0.52 : 0.40) * (1 - el / flashT));
+    var dark = Math.max(0, 0.46 * (1 - el / 0.15));
+    var vig = (special ? 0.78 : 0.62) * Math.pow(1 - clamp(el / goalVig.t0, 0, 1), 1.5);
     ctx.save();
-    if (white > 0.004) {
-      ctx.fillStyle = 'rgba(255,253,240,' + white.toFixed(3) + ')';
+    if (gold > 0.004) {
+      ctx.fillStyle = 'rgba(255,214,90,' + gold.toFixed(3) + ')';
       ctx.fillRect(0, 0, W, H);
     }
     if (dark > 0.004) {
@@ -2443,9 +2564,26 @@
       var g = ctx.createRadialGradient(W / 2, H * 0.52, Math.min(W, H) * 0.20, W / 2, H * 0.52, Math.max(W, H) * 0.70);
       g.addColorStop(0, 'rgba(0,0,0,0)');
       g.addColorStop(0.72, ours ? 'rgba(6,32,18,0)' : 'rgba(30,8,8,0)');
-      g.addColorStop(1, ours ? 'rgba(8,36,20,' + vig.toFixed(3) + ')' : 'rgba(38,8,6,' + vig.toFixed(3) + ')');
+      g.addColorStop(1, ours ? (K.vig + vig.toFixed(3) + ')') : ('rgba(38,8,6,' + vig.toFixed(3) + ')'));
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
+    }
+    /* 특화 골 — 가장자리에서 타오르는 황금 불꽃 링 */
+    if (special && vig > 0.004) {
+      var fl = vig * 0.85, i, a0, cx = W / 2, cy = H * 0.52;
+      ctx.globalAlpha = fl;
+      ctx.lineCap = 'round';
+      for (i = 0; i < 26; i++) {
+        a0 = (i / 26) * TAU + el * 1.4;
+        var r0 = Math.max(W, H) * (0.46 + 0.03 * Math.sin(el * 9 + i));
+        var r1 = r0 + 10 + 8 * Math.abs(Math.sin(el * 7 + i * 1.7));
+        ctx.strokeStyle = i % 3 === 0 ? K.a : K.b;
+        ctx.lineWidth = 2 + (i % 3);
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a0) * r0, cy + Math.sin(a0) * r0 * 0.72);
+        ctx.lineTo(cx + Math.cos(a0) * r1, cy + Math.sin(a0) * r1 * 0.72);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
@@ -2460,9 +2598,12 @@
     var alpha = clamp(el / 0.05, 0, 1) * (0.30 + 0.70 * outK);
     var sc = 1 + (1 - inK) * 0.95 + Math.sin(inK * Math.PI) * 0.05;
     var cx = W / 2, cy = H * 0.40 - (1 - outK) * 18;
-    var fs = Math.round(clamp(W * (ours ? 0.086 : 0.060), 26, 64));
-    var cA = ours ? '#fff9dc' : '#ffefea';
-    var cB = ours ? '#ffb01f' : '#a0463a';
+    var kind = goalPop.kind || 'normal';
+    var KP = V105_KIND[kind] || V105_KIND.normal;
+    var special = ours && kind !== 'normal';
+    var fs = Math.round(clamp(W * (ours ? (special ? 0.074 : 0.086) : 0.060), 26, 64));
+    var cA = ours ? KP.a : '#ffefea';
+    var cB = ours ? KP.b : '#a0463a';
     var edge = ours ? '#2a1400' : '#200a08';
     var rimA = ours ? '#ff4d6d' : '#4d1c16';
     var rimB = ours ? '#43e6ff' : '#ff8a72';
@@ -2492,6 +2633,13 @@
     ctx.textBaseline = 'middle';
     ctx.font = '900 ' + fs + 'px "Arial Black", "Malgun Gothic", system-ui, sans-serif';
     var tw = ctx.measureText(goalPop.word).width;
+    /* v105 — 긴 특화 문구(👑 역전골!! · 🎩 HAT-TRICK!!)가 화면 밖으로 나가지 않게 폭을 줄인다 */
+    var maxW = W * 0.90;
+    if (tw + Math.max(16, fs * 0.46) * 2 > maxW) {
+      fs = Math.max(18, Math.floor(fs * (maxW / (tw + Math.max(16, fs * 0.46) * 2))));
+      ctx.font = '900 ' + fs + 'px "Arial Black", "Malgun Gothic", system-ui, sans-serif';
+      tw = ctx.measureText(goalPop.word).width;
+    }
     var padX = Math.max(16, fs * 0.46), ph = fs * 1.36, skew = fs * 0.30;
 
     /* 사선 판 — 아케이드 리본 */
@@ -2538,6 +2686,65 @@
     ctx.font = '900 ' + Math.round(fs * 0.36) + 'px system-ui, sans-serif';
     ctx.fillStyle = ours ? '#ffe9a8' : '#ffc9bf';
     ctx.fillText(goalPop.score + '   ·   ' + goalPop.name, 0, ph / 2 + fs * 0.40);
+    ctx.restore();
+  }
+
+  /* ═════════ v105 — 배속 미니 초상화 컷인 ═════════
+     ×1 에서는 피치 위 세리머니가 보이지만, ×2/×3 는 0.4초 만에 지나가 누가 넣었는지
+     놓치기 쉽다. 화면 **오른쪽에서 스윽 들어와 0.8초** 머무는 작은 카드(초상화 + 이름 + 골 종류)를
+     띄워, 시뮬을 멈추지 않고도 득점자 얼굴을 확인하게 한다. */
+  function drawGoalMiniCut() {
+    if (!goalMini.t0 || goalMini.t >= goalMini.t0) { return; }
+    var t = goalMini.t, d = goalMini.t0;
+    var kin = clamp(t / 0.14, 0, 1), kout = clamp((d - t) / 0.20, 0, 1);
+    var ease = 1 - Math.pow(1 - kin, 3);
+    var a = Math.min(1, t / 0.08) * kout;
+    if (a <= 0.02) { return; }
+    var ours = !!goalMini.ours;
+    var K = V105_KIND[goalMini.kind] || V105_KIND.normal;
+    var h = Math.round(clamp(H * 0.17, 44, 62));
+    var w = Math.round(clamp(W * 0.26, 150, 220));
+    /* 화면 **왼쪽 아래에서** 스윽 들어온다 — 가운데 GOAL!! 팝업·오른쪽 전술 카드와 겹치지 않는다 */
+    var x = -w + (w + 10) * ease - (1 - kout) * 16;
+    var y = H * 0.63 - h / 2;
+    ctx.save();
+    ctx.globalAlpha = a;
+    /* 카드 */
+    var g = ctx.createLinearGradient(x, y, x + w, y + h);
+    g.addColorStop(0, ours ? 'rgba(20,44,26,0.94)' : 'rgba(40,12,10,0.94)');
+    g.addColorStop(1, ours ? 'rgba(8,24,14,0.90)' : 'rgba(22,6,5,0.90)');
+    roundRect(x, y, w, h, 12);
+    ctx.fillStyle = g; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = ours ? (V105_KIND[goalMini.kind] ? K.b : '#ffd166') : 'rgba(190,110,96,0.7)';
+    ctx.stroke();
+    /* 초상화 */
+    var r = h - 12, cx0 = x + 6 + r / 2, cy0 = y + h / 2;
+    var rec = goalMini.who ? loadHead(goalMini.who) : null;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx0, cy0, r / 2, 0, TAU); ctx.closePath(); ctx.clip();
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(cx0 - r / 2, cy0 - r / 2, r, r);
+    if (rec && rec.ready && rec.img) {
+      var iw = rec.img.naturalWidth || rec.img.width, ih = rec.img.naturalHeight || rec.img.height;
+      var s = Math.max(r / iw, r / ih), dw = iw * s, dh = ih * s;
+      var fx = (rec.fx == null ? 0.5 : rec.fx);
+      ctx.drawImage(rec.img, cx0 - dw * fx, cy0 - dh * 0.34, dw, dh);
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,.18)';
+      ctx.fillRect(cx0 - r / 2, cy0 - r / 2, r, r);
+    }
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(cx0, cy0, r / 2, 0, TAU);
+    ctx.lineWidth = 2; ctx.strokeStyle = ours ? 'rgba(255,214,120,0.9)' : 'rgba(190,120,100,0.8)'; ctx.stroke();
+    /* 문구 */
+    var tx = cx0 + r / 2 + 7;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = ours ? K.a : '#ffd8cf';
+    ctx.font = '900 ' + Math.round(h * 0.28) + 'px "Arial Black", "Malgun Gothic", system-ui, sans-serif';
+    ctx.fillText(goalMini.word, tx, y + h * 0.34);
+    ctx.fillStyle = ours ? '#eaf6dd' : '#ffc9bf';
+    ctx.font = '800 ' + Math.round(h * 0.25) + 'px system-ui, sans-serif';
+    var nm = goalMini.who ? short(goalMini.who.name) : '';
+    ctx.fillText(nm + '  ' + (M.homeScore + ':' + M.awayScore), tx, y + h * 0.66);
     ctx.restore();
   }
 
@@ -2787,10 +2994,57 @@
       bgm('refreshMute');
       return muted;
     }
+    /* v105 — 골 팡파레: 금관 3~4음 상행 아르페지오(합성). 관중 함성(cheer) 뒤에 얹어
+       '슈팅 킥 → 그물 임팩트 → 함성+팡파레' 3단 사운드를 만든다. */
+    function fanfare(vol, big) {
+      if (!ready || muted || !A) { return; }
+      var now = A.currentTime + 0.06;
+      var s = clamp(vol === undefined ? 1 : vol, 0, 1.2);
+      var notes = big ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+        : [523.25, 659.25, 783.99, 1046.5];
+      for (var i = 0; i < notes.length; i++) {
+        var t = now + i * (big ? 0.11 : 0.085);
+        var o1 = A.createOscillator(), o2 = A.createOscillator();
+        o1.type = 'sawtooth'; o2.type = 'sawtooth';
+        o1.frequency.value = notes[i]; o2.frequency.value = notes[i] * 1.005;
+        var lp = A.createBiquadFilter(); lp.type = 'lowpass';
+        lp.frequency.value = 2600; lp.Q.value = 0.6;
+        var gg = g2();
+        var dur = big ? 0.36 : 0.28;
+        gg.gain.setValueAtTime(0.0001, t);
+        gg.gain.exponentialRampToValueAtTime(0.075 * s, t + 0.02);
+        gg.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o1.connect(lp); o2.connect(lp); lp.connect(gg);
+        o1.start(t); o2.start(t);
+        o1.stop(t + dur + 0.02); o2.stop(t + dur + 0.02);
+      }
+    }
+    /* v105 — 그물 임팩트: 낮은 '텅' + 그물이 찢어지는 노이즈 */
+    function netThump(power) {
+      if (!ready || muted || !A) { return; }
+      var now = A.currentTime, s = clamp(power === undefined ? 0.6 : power, 0, 1.2);
+      var o = A.createOscillator(), gg = g2();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(150, now);
+      o.frequency.exponentialRampToValueAtTime(48, now + 0.22);
+      gg.gain.setValueAtTime(0.0001, now);
+      gg.gain.exponentialRampToValueAtTime(0.26 + s * 0.30, now + 0.010);
+      gg.gain.exponentialRampToValueAtTime(0.0001, now + 0.30);
+      o.connect(gg); o.start(now); o.stop(now + 0.34);
+      var ns = A.createBufferSource(); ns.buffer = noiseBuf();
+      var bp = A.createBiquadFilter(); bp.type = 'bandpass';
+      bp.frequency.value = 1600; bp.Q.value = 0.7;
+      var ng = g2();
+      ng.gain.setValueAtTime(0.0001, now);
+      ng.gain.exponentialRampToValueAtTime(0.09 + s * 0.16, now + 0.005);
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+      ns.connect(bp); bp.connect(ng);
+      ns.start(now); ns.stop(now + 0.22);
+    }
     return {
       init: init, resume: resume, ambientOn: ambientOn, ambientOff: ambientOff,
       whistle: whistle, kick: kick, pass: pass, post: post, cheer: cheer, groan: groan,
-      tackle: tackle, setMuted: setMuted,
+      tackle: tackle, setMuted: setMuted, fanfare: fanfare, netThump: netThump,
       /* v56 — 검증용 오디오 상태(상시 앰비언스 0 확인) */
       audio: function () {
         return {
@@ -5938,12 +6192,17 @@
           if (chase === p) { p.tx = ball.x; p.ty = ball.y; continue; }
         } else {
           /* v50 — 굴러가는 루즈볼은 필드 플레이어가 실제로 쫓아가 잡는다.
-             공을 잃은 팀(수비)은 끝까지 쫓고, 공격 팀은 가까이 있을 때만 압박한다(대형 유지). */
+             v105 (치명 버그) — 호진님 실플레이 제보: "볼이 애들이 없는곳으로 가면 적만가고 우리팀은 안감".
+               v104까지는 **공격 팀만** V50.atkChaseR(10유닛) 안에 있을 때만 쫓아서, 공이 공격 팀
+               근처가 아닌 빈 공간(코너·하프스페이스 등)으로 굴러가면 공격 팀은 아무도 달려가지 않고
+               수비 팀만 공을 쓸어담았다. 이제 **양 팀 모두** 가장 가까운 필드 플레이어 1명이
+               같은 규칙으로 달려간다: 공이 자기 진영(진행도 0.55 이하)에 있거나, 거리
+               V105.looseChaseR(34유닛) 안이면 쫓는다. */
           var loose = nearestFieldToBall(p.side);
           if (loose === p) {
-            var lchase = (p.side !== play.atkSide) ||
-              Math.hypot(p.x - ball.x, p.y - ball.y) < V50.atkChaseR;
-            if (lchase) { p.tx = ball.x; p.ty = ball.y; p.kind = 'chase'; continue; }
+            /* v105 — 루즈볼은 **양 팀 모두** 무조건 달려간다(공이 빈 곳이면 거리와 무관).
+               대형은 v82 앵커 스프링(압박 허용 반경)이 지켜 주고, 양 팀 다 최단거리 1명만 나간다. */
+            p.tx = ball.x; p.ty = ball.y; p.kind = 'chase'; continue;
           }
         }
       }
@@ -7185,7 +7444,7 @@
       var an82 = anchorOf(p);
       var dr82 = goalDir(p.side), gy82 = ownGoalY(p.side);
       var dp82 = (p.y - gy82) * dr82, da82 = (an82.y - gy82) * dr82;
-      var rMax82 = v82AnchorR(p, !!p.pressNow);
+      var rMax82 = v82AnchorR(p, !!p.pressNow || p.kind === 'chase');
       var fwdOver82 = (dp82 - da82) - rMax82;
       var latOver82 = Math.abs(p.x - an82.x) - rMax82 * V82.springLat;
       var f82 = 0, l82 = 0;
@@ -9862,7 +10121,10 @@
        판정만 '골문 안으로 향한(onTarget) 슛'으로 묶는다. v97까지는 `if (!onTarget) xg *= 0.12`
        뒤에도 이 추첨이 그대로 쓰여, 공이 포스트 바깥(shotAimX = hw+0.45~4.9)으로 날아가는데
        GOAL!! 팝업·전광판·컷인이 뜨는 '골대 밖 골'이 가능했다. 골대 강타(post)도 골이 아니다. */
-    var goalRoll = chance(clamp(xg * V103.finK, 0.01, 0.66));
+    /* v105 — 득점 빈도 상향: 마지막에 xG 자체를 올린다. 결과서에 적히는 xG·전환율도 함께 올라가고,
+       골 추첨은 그 xG를 그대로 쓰므로 '표시와 실제'가 어긋나지 않는다. */
+    xg *= V105.xgK;
+    var goalRoll = chance(clamp(xg * V103.finK * V105.finK, 0.01, 0.66));
     /* v84 — 조준을 골문 기하(V84)에 맞춘다. 온타깃은 골포스트 안쪽, 빗나감은 포스트 바로 바깥,
        골대 타격은 포스트·크로스바 정확히. (v83까지는 온타깃이 38~62로 조준돼 골문(44.6~55.4) 밖으로
        나간 공이 '골'이 되는 판정·렌더 불일치가 있었다) */
@@ -10113,6 +10375,9 @@
       ty = clamp(ty, 5, WORLD_H - 5);
     }
     var xg = (0.13 + (side === 'home' && buffOf('setpiece') > 0 ? V45.spXg : 0)) * qualityK(side);
+    /* v105 — 세트피스(프리킥·코너·PK)도 같은 득점 상향 계수를 받는다.
+       (열린 플레이만 올리면 결과서 xG와 실제 득점의 비율이 경기마다 달라진다) */
+    xg *= V105.xgK;
     /* v49b — 코너 낙하 지점은 반드시 페널티 박스 안쪽(x 34~66 · 골문에서 6.5~15.5)으로 */
     if (sp.type === 'corner') {
       var cLo = Math.min(gy - dir * 6.5, gy - dir * 15.5), cHi = Math.max(gy - dir * 6.5, gy - dir * 15.5);
@@ -10292,7 +10557,7 @@
       if (V98.on && V98.subOn) { v98t.ab.airWin[side] += 1; }
       var dist = Math.hypot(atkBest.x - 50, atkBest.y - gy);
       var xg = clamp(0.34 * Math.exp(-dist / 10) + 0.02, 0.04, 0.30) * (ct.type === 'corner' ? 1 : 0.86);
-      xg = clamp((xg + ct.xg * 0.35) * qualityK(side), 0.02, 0.40);
+      xg = clamp((xg + ct.xg * 0.35) * qualityK(side), 0.02, 0.40) * V105.xgK;
       var onTarget = chance(clamp(0.56 + (atkBest.player.stats.atk - 60) * 0.004 + cq * 0.09, 0.24, 0.86));
       v19t.header += 1;
       if (onTarget) { v29t.headerOnTarget += 1; }
@@ -11006,15 +11271,17 @@
 
   /* v84 — 그물 타격: 파동의 중심(좌/중/우 · 상/하)과 세기. 메쉬가 여기서부터 출렁인다. */
   function netHit(side, x, y, z, sp) {
-    var amp = clamp(0.5 + sp / 22, 0.55, 1.8) * V84.ripAmp;
+    var amp = clamp(0.5 + sp / 22, 0.55, 1.8) * V84.ripAmp * V105.ripK;
     netFx = { t: V84.ripT, t0: V84.ripT, side: side, amp: amp,
       imp: { x: x, y: y, z: Math.max(0.25, z) }, hitN: (netFx.hitN || 0) + 1 };
     v84t.netHit += 1;
     if (netFx.amp > v84t.ripMax) { v84t.ripMax = Math.round(netFx.amp * 100) / 100; }
-    SND.kick(0.35);                        /* 그물에 꽂히는 '퍽' */
-    fxSparks(x, y, 5, '#f2fffb', 5, 0.9);
+    /* v105 ③ — 사운드 3단의 2단: 묵직한 그물 임팩트(킥 + 낮은 텅 + 그물 노이즈) */
+    SND.kick(0.45);
+    try { SND.netThump(0.85); } catch (eNT) { /* 무시 */ }
+    fxSparks(x, y, 9, '#f2fffb', 7, 1.1);
     /* v95 — 그물 타격 손맛: 맞은 자리에 작은 충격 링 + 그물 천 조각이 튀는 먼지 */
-    fxImpact(x, y, Math.max(0.4, z), 0.9, '#f4fffa');
+    fxImpact(x, y, Math.max(0.4, z), 1.15, '#f4fffa');
     spawnPart({ kind: 'dust', x: x, y: y, z: Math.max(0.4, z), vx: 0, vy: 0, vz: 1.2,
       g: 6, drag: 3.2, t0: 0.4, size: 1.1, color: 'rgba(236,255,248,0.85)', a0: 0.5, front: true });
   }
@@ -11160,8 +11427,11 @@
     v84t.netEntry += 1;
     ball.netAt = { x: ball.x, y: ball.y };
     /* v91 — 타격감: 2단 쉐이크 + 임팩트 정지 + 진한 슬로모션 + GOAL 팝업/폭죽/비네트.
-       GOAL 컷인은 이 임팩트가 끝난 뒤(0.95초)에 띄워 골장면 → 팝업 → 컷인 순서가 자연스럽다. */
-    goalImpactFx(side, scorer);
+       GOAL 컷인은 이 임팩트가 끝난 뒤(0.95초)에 띄워 골장면 → 팝업 → 컷인 순서가 자연스럽다.
+       v105 — 역전골·극장골·해트트릭을 구분해 팝업·비네트·컷인을 차등 연출한다(골드 플래시·진동·팡파레). */
+    var v105kind = v105GoalKind(scorer, side, mn);
+    if (qaForceKind) { v105kind = qaForceKind; }
+    goalImpactFx(side, scorer, v105kind);
     /* v91 — 초상화 GOAL 컷인은 ×1에서만(시뮬을 멈추므로). ×2/×3 은 아케이드 팝업·웹툰 카드로
        득점을 알리고 경기를 계속 굴린다 — 배속 유저의 템포를 끊지 않는다. */
     var cut1x = (M.speed || 1) < 1.5;
@@ -11187,11 +11457,15 @@
     near.sort(function (a, b) { return a.d - b.d; });
     for (qi = 0; qi < near.length && qi < 3; qi++) {
       cel.joins.push(near[qi].p);
+      /* v105 — 동료들이 득점자 바로 옆으로 붙어 '껴안는' 대형(오프셋 4.4 → 2.6유닛) */
       cel.off.push([
-        (qi === 0 ? 0 : (qi === 1 ? -4.4 : 4.4)),
-        (qi === 0 ? 4.2 : -1.4)
+        (qi === 0 ? 0 : (qi === 1 ? -2.6 : 2.6)),
+        (qi === 0 ? 2.2 : -1.8)
       ]);
     }
+    /* v105 — 세리머니 종류: 슬라이딩(터치라인으로 미끄러짐) / 점프(두 팔 번쩍) 중 하나 */
+    cel.style = (M.speed || 1) >= 1.5 ? 'jump' : (Math.random() < 0.5 ? 'slide' : 'jump');
+    cel.evt = 0;
     goalStage = 'celebrate';
     goalCallN += 1; goalSetSim = Math.round((M.clock || 0) * 10) / 10;
     goalT = goalTempo();                    /* v91 — ×2/×3 에서도 실제 1.15초 이상 세리머니 */
@@ -11235,7 +11509,21 @@
     var i, j, sc = cel.scorer;
     if (sc && !sc.off) {
       sc.tx = cel.corner.x; sc.ty = cel.corner.y;
-      if (d2(sc, cel.corner) < 9) { setPose(sc, 'celebrate', 1.2); }
+      if (d2(sc, cel.corner) < 9) {
+        setPose(sc, 'celebrate', 1.2);
+        /* v105 ① — 슬라이딩 세리머니: 골 직후 터치라인 방향으로 미끄러지듯 내려앉는다.
+           (몸 렌더가 꺼진 원형 토큰에서도 읽히게 먼지·잔디 자국을 깔고, 만세 말풍선을 띄운다) */
+        if (!cel.slideDone) {
+          cel.slideDone = 1;
+          var dirY = cel.corner.y > sc.y ? 1 : -1;
+          for (var sd = 0; sd < 4; sd++) {
+            fxDust(sc, 1, 1.2 + sd * 0.35);
+            fxDivot(sc.x + range(-1.2, 1.2), sc.y + dirY * (0.6 + sd * 0.9), 1.4);
+          }
+          fxRing(sc, '#ffe98a', 1.1);
+          bubble(sc, cel.style === 'slide' ? pick(['🙌 만세!', '😎 슬라이딩!', '🙌️ 와아!']) : pick(['🙌 만세!', '❤️ 사랑해요!', '🔥 최고!']), '#ffe98a', 1.6);
+        }
+      }
     }
     for (i = 0; i < cel.joins.length; i++) {
       j = cel.joins[i];
@@ -11248,6 +11536,9 @@
           /* 도착한 동료 머리 위로 환호 별·반짝임 */
           fxRing(j, '#ffe98a', 0.85);
           fxSparks(j.x, j.y, 4, '#fff0b0', 5, 1.2);
+          /* v105 ① — 껴안는 순간 만세/하트 말풍선 */
+          cel.hugN = (cel.hugN || 0) + 1;
+          bubble(j, cel.hugN % 2 === 0 ? '❤️' : '🙌', '#ffd9a0', 1.1);
         } else {
           setPose(j, 'celebrate', 0.9);
         }
@@ -12908,6 +13199,8 @@
       /* v91 — 골 팝업·비네트·폭죽·임팩트 정지·2단 쉐이크 예약 — 모두 실제 시간으로 흐른다 */
       if (goalPop.t > 0) { goalPop.t -= realDt; if (goalPop.t < 0) { goalPop.t = 0; } }
       if (goalVig.t > 0) { goalVig.t -= realDt; if (goalVig.t < 0) { goalVig.t = 0; } }
+      /* v105 — 배속 미니 초상화 컷인은 실제 시간 0.8초만 흐른다 */
+      if (goalMini.t0 > 0) { goalMini.t += realDt; if (goalMini.t >= goalMini.t0) { goalMini.t0 = 0; goalMini.t = 0; } }
       if (goalFreeze > 0) { goalFreeze -= realDt; if (goalFreeze < 0) { goalFreeze = 0; } }
       /* v91 — GOAL!! 팝업(0.86초)이 끝난 뒤 웹툰 컷인 카드를 띄운다 */
       if (goalCardPend > 0) {
@@ -17115,6 +17408,7 @@
     drawGoalVig();
     drawGoalFire();
     drawGoalPop();
+    drawGoalMiniCut();          /* v105 — 배속 미니 초상화 컷인 */
 
     /* v17 — 관중석 반짝임·깃발 (화면 고정 레이어) */
     drawCrowdFx();
@@ -19846,6 +20140,85 @@
      {onTarget, post, isGoal} 중 지정한 값만 덮어쓴다(하네스 전용, 기본 null). */
   var qaShotForce = null;
   M.qaShotForce = function (o) { qaShotForce = o || null; return qaShotForce; };
+  /* v105 — 하네스 전용: 다음 골의 종류를 강제(normal/comeback/late/hattrick) · 스킨 전환 · 득점 계수 조정 */
+  var qaForceKind = null;
+  M.qaV105Goal = function (kind) {
+    qaForceKind = (kind && V105_KIND[kind]) ? kind : null;
+    return qaForceKind;
+  };
+  M.qaGoalSkin = function (key) {
+    if (key && V105.skins[key]) { V105.skin = key; }
+    v105t.skin = V105.skin;
+    return { skin: V105.skin, name: v105Skin().name, shape: v105Skin().shape };
+  };
+  M.qaV105Fin = function (v) {
+    if (v && typeof v === 'object') {
+      if (typeof v.xgK === 'number' && isFinite(v.xgK) && v.xgK > 0) { V105.xgK = v.xgK; }
+      if (typeof v.finK === 'number' && isFinite(v.finK) && v.finK > 0) { V105.finK = v.finK; }
+    } else if (typeof v === 'number' && isFinite(v) && v > 0) { V105.xgK = v; }
+    return { xgK: V105.xgK, finK: V105.finK };
+  };
+  M.qaV105 = function () {
+    return { xgK: V105.xgK, skin: V105.skin, shapes: Object.keys(V105.skins),
+      impact: v105t.impact, vib: v105t.vib, special: JSON.parse(JSON.stringify(v105t.special)),
+      mini: { t: Math.round(goalMini.t * 100) / 100, t0: goalMini.t0, on: goalMini.t0 > 0 },
+      pop: { t: Math.round(goalPop.t * 100) / 100, word: goalPop.word, kind: goalPop.kind },
+      vig: { t: Math.round(goalVig.t * 100) / 100, kind: goalVig.kind }, fires: goalFire.length };
+  };
+  /* v105 — 하네스 전용: 실제 goal() 을 골라서 발동(특화 골 팝업·비네트·미니 컷인 캡처용)
+     주의: M.qaGoal 은 v62 웹툰 카드 테스터가 이미 쓴다 → 이름을 qaV105Goal 로 둔다. */
+  M.qaV105Goal = function (side, kind) {
+    if (!M.running) { return null; }
+    side = side === 'away' ? 'away' : 'home';
+    var cand = [], i, q;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q.side === side && !q.off && !isGK(q)) { cand.push(q); }
+    }
+    if (!cand.length) { return null; }
+    var scorer = cand[Math.floor(Math.random() * cand.length)];
+    qaForceKind = (kind && V105_KIND[kind]) ? kind : null;
+    goal(scorer, side);
+    qaForceKind = null;
+    return { home: M.homeScore, away: M.awayScore, kind: goalPop.kind, word: goalPop.word,
+      name: scorer.name, mini: goalMini.t0 > 0, fires: goalFire.length };
+  };
+  /* v105 — 루즈볼 추격 하네스: 공을 빈 곳에 놓고 n프레임 뒤 양 팀 최단거리 선수가 실제로
+     달려갔는지(거리 감소 · kind=chase) 잰다. "우리 팀은 안 감" 버그의 회귀 검사용. */
+  M.qaChase = function (x, y, frames) {
+    if (!M.running) { return null; }
+    var i, p;
+    ball.x = clamp(x, 2, WORLD_W - 2);
+    ball.y = clamp(y, 2, WORLD_H - 2);
+    ball.z = 0; ball.vx = 0; ball.vy = 0; ball.vz = 0;
+    ball.kind = 'loose'; ball.carrier = null; ball.receiver = null; ball.from = null;
+    ball.trail = []; ball.aim = null;
+    play.passLine = null;
+    function nearestOf(side) {
+      var bi = null, bd = 1e9, k, q, dd;
+      for (k = 0; k < players.length; k++) {
+        q = players[k];
+        if (q.side !== side || q.off || isGK(q)) { continue; }
+        dd = Math.hypot(q.x - ball.x, q.y - ball.y);
+        if (dd < bd) { bd = dd; bi = q; }
+      }
+      return bi ? { name: bi.name, x: Math.round(bi.x * 10) / 10, y: Math.round(bi.y * 10) / 10,
+        d: Math.round(bd * 10) / 10, kind: bi.kind, sprint: !!bi.sprint } : null;
+    }
+    var before = { home: nearestOf('home'), away: nearestOf('away') };
+    for (i = 0; i < (frames || 60); i++) { if (M.phase !== 'ended') { step(1 / 60); } }
+    var after = { home: nearestOf('home'), away: nearestOf('away') };
+    return {
+      atkSide: play.atkSide,
+      ball: { x: Math.round(ball.x * 10) / 10, y: Math.round(ball.y * 10) / 10,
+        carrier: ball.carrier ? ball.carrier.name : null, kind: ball.kind },
+      before: before, after: after,
+      moved: {
+        home: (before.home && after.home) ? Math.round((before.home.d - after.home.d) * 10) / 10 : null,
+        away: (before.away && after.away) ? Math.round((before.away.d - after.away.d) * 10) / 10 : null
+      }
+    };
+  };
   /* v97c QA — 지금 화면에 뜬 골 표시(팝업·전광판·상황 배너·컷인·웹툰 카드)를 한 번에 읽는다. */
   M.v97c = function () {
     var sit = global.document ? global.document.getElementById('m-sit') : null;

@@ -3867,7 +3867,7 @@
     },
     {
       key: 'medical', name: '메디컬룸', icon: 'medical',
-      desc: '경기 후 컨디션 회복 +{v} (경기 소모 -12~16)', target: '컨디션 회복',
+      desc: '경기 후 컨디션 회복 +{v} (경기 소모 -5~16 · 승/무/패 차등)', target: '컨디션 회복',
       base: 1200, grow: 1.5,
       effect: function (lv) { return lv * 2; },
       unit: ''

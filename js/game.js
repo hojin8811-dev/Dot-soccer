@@ -1853,7 +1853,7 @@
       go: { t: '컨디션 · 회복', d: '무료 회복 · 드링크 · 메디컬룸', tab: 'club', sub: 'team', tag: '회복' },
       /* 수치(REST_GAIN · DRINK_PRICE)는 아래쪽에서 정의되므로 카드를 그릴 때 읽는다 */
       b: function () {
-        return '경기마다 컨디션이 빠져요(승 -5~8 · 무 -9~12 · 패 -13~16). 공식전 첫 화면의 <b>💚 컨디션 회복</b>을 누르면 이번 라운드 <b>무료 회복(+' + REST_GAIN +
+        return '경기마다 컨디션이 빠져요(' + condCostText() + '). 공식전 첫 화면의 <b>💚 컨디션 회복</b>을 누르면 이번 라운드 <b>무료 회복(+' + REST_GAIN +
           ')</b>, 이미 썼다면 <b>드링크 ' + fmt(DRINK_PRICE) + '</b>(+20)가 열려요. <b>[킥오프]</b>를 누르면 90분이 시작되고, 화면 위 <b>×1 · ×2 · ×3</b>으로 빨리 감을 수 있어요.';
       } },
     { k: 'market', t: '③ 이적시장은 창이 열릴 때만, 유소년은 미래의 주전',
@@ -2798,12 +2798,20 @@
   function secResultHead(gf, ga) {
     return '<b>감독님, <u>' + gf + ' : ' + ga + '</u> ' + secResultWord(gf, ga) + '</b> 보고드립니다.';
   }
+  /* v105 (B1) — 경기 엔진의 goal.min·caution.min 은 **경기 전체 기준 분**(1~90)이다.
+     결과서가 전·후반으로 나눠 보여 주므로 후반은 45를 빼서 쓴다.
+     (v104까지는 `후반 50분`처럼 후반 라벨에 전체 분을 붙여 45분이 더해져 보였다 → `후반 5분`.) */
+  function halfMinOf(x) {
+    var mn = Number(x && x.min);
+    if (!isFinite(mn)) { return 0; }
+    return (x && x.half === 1) ? Math.max(1, mn - 45) : mn;
+  }
+  function halfLabelOf(x) { return (x && x.half === 1) ? '후반 ' : '전반 '; }
   function secGoalLine(lr) {
     var g = lr && lr.goals ? lr.goals : [], i, last = null;
     for (i = 0; i < g.length; i++) { if (g[i] && g[i].side === 'home') { last = g[i]; } }
     if (!last) { return '무득점 — 다음 경기에서 만회하겠습니다'; }
-    /* 엔진의 goal.half 는 0(전반) / 1(후반) — 결과서 표기(g.half === 1 ? '후' : '전')와 같은 규칙 */
-    return (last.half === 1 ? '후반 ' : '전반 ') + last.min + '분 ' + last.name + ' 골' + (last.assist ? ' · 도움 ' + last.assist : '');
+    return halfLabelOf(last) + halfMinOf(last) + '분 ' + last.name + ' 골' + (last.assist ? ' · 도움 ' + last.assist : '');
   }
   function secCardHead(sec, pill, sub) {
     return '<div class="sc-top"><div class="sc-face" style="' + secFaceBg(sec) + '"></div>' +
@@ -5045,7 +5053,7 @@
       if (poor) { cls += ' off'; }
     }
     return '<button class="' + cls + '"' + attrs +
-      ' title="경기 후 컨디션 — 승리 -5~8 · 무 -9~12 · 패 -13~16 · ' + COND_GATE + ' 아래면 킥오프가 잠깁니다">' +
+      ' title="경기 후 컨디션 — ' + condCostText() + ' · ' + COND_GATE + ' 아래면 킥오프가 잠깁니다">' +
       '<span class="lc-main">💚 ' + main + '</span>' +
       '<span class="lc-sub">' + sub + '</span></button>';
   }
@@ -5150,13 +5158,13 @@
         '</div>' +
         '<div class="lb-mini">' +
         '<button data-act="scrollto" data-to="home-schedule">통합 일정</button>' +
-        '<button data-act="scrollto" data-to="home-table">리그 순위표</button>' +
-        '<button data-act="scrollto" data-to="home-scout">상대 스카우팅</button>' +
-        '<button data-act="deck">전술 카드 편성</button>' +
-        (S.events && S.events.pending ? '<button class="ev" data-act="eventopen">🎉 라커룸 이벤트</button>' : '') +
-        (ensureV78().story.pending ? '<button class="ev story" data-act="storyopen">📨 편지 도착</button>' : '') +
-        (S.condition < COND_WARN && restAvailable() ? '<button class="ev" data-act="rest">무료 휴식 +' + restGainNow() + '</button>' : '') +
-        (adRewardLeft('cond') > 0 ? '<button class="ev ad" data-act="adcond">📺 광고 회복 +20 (' + adRewardLeft('cond') + '/3)</button>' : '') +
+        '<button data-act="scrollto" data-to="home-table">순위표</button>' +
+        '<button data-act="scrollto" data-to="home-scout">스카우팅</button>' +
+        '<button data-act="deck">전술 덱</button>' +
+        (S.events && S.events.pending ? '<button class="ev" data-act="eventopen">🎉 라커룸</button>' : '') +
+        (ensureV78().story.pending ? '<button class="ev story" data-act="storyopen">📨 편지</button>' : '') +
+        (S.condition < COND_WARN && restAvailable() ? '<button class="ev" data-act="rest">💚 휴식 +' + restGainNow() + '</button>' : '') +
+        (adRewardLeft('cond') > 0 ? '<button class="ev ad" data-act="adcond">📺 회복 +20 (' + adRewardLeft('cond') + '/3)</button>' : '') +
         '</div></div></div></div>';
     } else {
       heroHTML = '<div class="lb-hero"><div class="lb-hero-art"></div><div class="lb-hero-in">' +
@@ -5174,13 +5182,13 @@
       '<i class="lb-art" style="background-image:url(assets/lobby/locker-tactics.webp)"></i>' +
       '<span class="lb-shade"></span>' +
       '<b class="lb-ttl">나의 팀 · 전술</b>' +
-      '<span class="lb-sub">' + S.formation + ' · 전력 ' + power + ' · 조직력 ' + chem + '</span>' +
+      '<span class="lb-sub">' + S.formation + ' · 조직 ' + chem + '</span>' +
       '<em class="lb-go">›</em></button>' +
       '<button class="lb-tile t-youth" data-act="lobbygo" data-tab="club" data-sub="youth">' +
       '<i class="lb-art" style="background-image:url(assets/lobby/youth-night.webp)"></i>' +
       '<span class="lb-shade"></span>' +
       '<b class="lb-ttl">유소년 아카데미</b>' +
-      '<span class="lb-sub">' + (gradAskN ? '졸업 결정 대기 ' + gradAskN + '명' : '유망주 ' + yNow + '명' + (yPot ? ' · 최고 잠재 ' + yPot : '')) + '</span>' +
+      '<span class="lb-sub">' + (gradAskN ? '졸업 대기 ' + gradAskN + '명' : '유망주 ' + yNow + '명' + (yPot ? ' · 잠재 ' + yPot : '')) + '</span>' +
       '<em class="lb-go">›</em></button>' +
       '<button class="lb-tile t-record" data-act="lobbygo" data-tab="club" data-sub="record">' +
       '<i class="lb-art" style="background-image:url(assets/lobby/trophy-room.webp)"></i>' +
@@ -5192,7 +5200,7 @@
       '<i class="lb-art" style="background-image:url(assets/lobby/transfer-stage.webp)"></i>' +
       '<span class="lb-shade"></span>' +
       '<b class="lb-ttl">이적시장 · 스카우트</b>' +
-      '<span class="lb-sub">' + mktShortLabel() + '</span>' +
+      '<span class="lb-sub">' + mktTileLabel() + '</span>' +
       '<em class="lb-go">›</em></button>';
 
     var lastHTML = '';
@@ -5553,6 +5561,7 @@
       '<button class="btn dark sm" data-act="autolineup">자동 배치</button>' +
       '<button class="btn sm" data-act="rolesheet">역할 지정</button>' +
       '<button class="btn primary sm" data-act="evolvelist">롤 진화</button>' +
+      '<button class="btn ghost sm rel" data-act="releaselist" title="1군 선수를 방출합니다(확인 모달)">선수 방출</button>' +
       '<button class="btn ghost sm" data-act="tutreplay" title="첫 공식전 코치마크를 다시 봅니다">조작 가이드</button>' +
       '</div>' +
       deckCardHTML() +
@@ -5683,7 +5692,7 @@
     return '<div class="condbox">' +
       '<div class="cond-row"><span>현재 컨디션</span><b class="' + (S.condition < COND_WARN ? 'coral' : 'lime') + '">' + S.condition + '</b></div>' +
       '<div class="cond-bar"><i class="' + (S.condition < COND_WARN ? 'low' : '') + '" style="width:' + clamp(S.condition, 0, 100) + '%"></i></div>' +
-      '<div class="tiny muted" style="margin:6px 0 8px">경기 후 승 -5~8 · 무 -9~12 · 패 -13~16 · 메디컬룸 회복 +' + facValue('medical') +
+      '<div class="tiny muted" style="margin:6px 0 8px">경기 후 ' + condCostText() + ' · 메디컬룸 회복 +' + facValue('medical') +
       ' · 이번 라운드 무료 휴식 ' + (restAvailable() ? '가능' : '사용함') + ' · 킥오프 게이트 ' + COND_GATE + '</div>' +
       '<button class="btn primary wide" data-act="condrest" ' + (restAvailable() ? '' : 'disabled') + '>팀 휴식 · 무료 (컨디션 +' + restGainNow() + ')</button>' +
       '<button class="btn dark wide" style="margin-top:5px" data-act="conddrink" ' + (S.money < DRINK_PRICE ? 'disabled' : '') + '>컨디션 드링크 · ' + fmt(DRINK_PRICE) + ' (+20)</button>' +
@@ -6402,6 +6411,15 @@
     if (w) { return '🟢 ' + w.short + ' 이적시장 ' + w.from + '~' + w.to + 'R 개장'; }
     n = mktNextInfo();
     return '🔒 마감 · ' + (n.nextSeason ? '다음 시즌 여름 1R' : n.w.short + ' 이적시장 ' + n.round + 'R') + ' 개장';
+  }
+  /* v105 (B5) — 로비 타일 한 줄(740×360 에서 126px)에 들어가는 짧은 표기.
+      사탕 리포트: "740×360 이적시장 타일 '마감 · 다음 시즌 예정 …' 잘림".
+      타일에서는 '마감 · 다음 시즌 1R' 만 쓰고, 자세한 창 정보는 [이적시장] 안내 줄이 말한다. */
+  function mktTileLabel() {
+    var w = mktWindow(), n;
+    if (w) { return '🟢 ' + w.short + ' ' + w.from + '~' + w.to + 'R 개장'; }
+    n = mktNextInfo();
+    return '🔒 마감 · ' + (n.nextSeason ? '다음 시즌 ' + n.w.from + 'R' : n.w.short + ' ' + n.round + 'R') + ' 개장';
   }
 
   /* v42 — 구단 명성 [전국구] 이상이면 이적시장에 '특급 매물' 1명이 붙는다.
@@ -7689,7 +7707,11 @@
         '<label style="flex:0 0 76px">등번호<input id="pd-num" type="number" min="1" max="99" value="' + p.number + '"></label>' +
         '<button class="btn primary" data-act="saveplayer" data-id="' + p.id + '">저장</button></div>' +
         '<button class="btn dark wide" style="margin-top:8px" data-act="evolve" data-id="' + p.id + '"' + (canEvolve(p) ? '' : ' disabled aria-disabled="true"') + '>' +
-        (canEvolve(p) ? '롤 진화 · ' + fmt(EVO_COST) : '롤 진화 · Lv.' + evoNeed(p) + '부터') + '</button>'
+        (canEvolve(p) ? '롤 진화 · ' + fmt(EVO_COST) : '롤 진화 · Lv.' + evoNeed(p) + '부터') + '</button>' +
+        /* v105 (B6) — 사탕 리포트: "스쿼드 화면에 성인 방출 버튼 없음".
+           선수 상세창에서 바로 방출할 수 있게 확인 모달로 잇는 빨간 버튼을 둔다. */
+        '<button class="btn rel wide" style="margin-top:6px" data-act="releaseask" data-id="' + p.id + '">' +
+        '선수 방출 · ' + fmt(Math.round(DS.marketValue(p) * 0.92 / 50) * 50) + ' 회수</button>'
         : (inYouth ? '<div class="empty-note">유소년 아카데미 선수입니다. 코칭으로 키워 1군에 승격할 수 있어요.</div>'
           : '<div class="empty-note">영입 전 후보 선수입니다. 이적시장에서 영입하면 이름과 등번호를 바꿀 수 있어요.</div>'));
 
@@ -8373,14 +8395,14 @@
     for (i = 0; i < r.goals.length; i++) {
       var g = r.goals[i];
       goals += '<div class="rline ' + (g.side === 'away' ? 'away' : '') + '">' +
-        '<b>' + esc(g.name) + '</b><span class="min">' + (g.half === 1 ? '후' : '전') + '반 ' + g.min + '분</span>' +
+        '<b>' + esc(g.name) + '</b><span class="min">' + halfLabelOf(g) + halfMinOf(g) + '분</span>' +
         (g.assist ? '<span class="min" style="margin-left:4px">도움 ' + esc(g.assist) + '</span>' : '') + '</div>';
     }
     if (!r.cautions.length) { caut = '<div class="rline empty">경고 없음</div>'; }
     for (i = 0; i < r.cautions.length; i++) {
       var c = r.cautions[i];
       caut += '<div class="rline ' + (c.side === 'away' ? 'away' : '') + '"><b>' + esc(c.name) + '</b>' +
-        '<span class="min">' + (c.half === 1 ? '후' : '전') + '반 ' + c.min + '분 · ' + (c.type === 'red' ? '퇴장' : '경고') +
+        '<span class="min">' + halfLabelOf(c) + halfMinOf(c) + '분 · ' + (c.type === 'red' ? '퇴장' : '경고') +
         (c.reason ? ' · ' + esc(c.reason) : '') + '</span></div>';
     }
     var sorted = r.ratings.slice().sort(function (a, b) { return b.rating - a.rating; });
@@ -9244,12 +9266,21 @@
     });
     return true;
   }
-  /* v98 ④ — 승/무/패 컨디션 소모. 이긴 경기는 절반 수준(-5~8), 무승부는 보통(-9~12),
-     패배는 기본 피로(-13~16). 메디컬룸 회복은 finishMatch 에서 따로 더한다. */
+  /* v98 ④ — 승/무/패 컨디션 소모. 이긴 경기는 절반 수준(5~8), 무승부는 보통(9~12),
+     패배는 기본 피로(13~16). 메디컬룸 회복은 finishMatch 에서 따로 더한다.
+     v105 (B2) — 화면에 쓰는 안내 숫자는 전부 이 표와 condCostText()만 읽는다.
+       사탕 리포트(P: "가이드는 -8~-12, 실제 소모는 -12~-16")처럼 가이드와 엔진이
+       서로 다른 숫자를 보여 주던 자리를 한 곳으로 모안다. */
+  var COND_COST = { W: [5, 8], D: [9, 12], L: [13, 16] };
   function condCostOf(result) {
-    if (result === 'W') { return U.irange(5, 8); }
-    if (result === 'D') { return U.irange(9, 12); }
-    return U.irange(13, 16);
+    var r = COND_COST[result === 'W' ? 'W' : (result === 'D' ? 'D' : 'L')];
+    return U.irange(r[0], r[1]);
+  }
+  /* 화면·가이드 공용 문구 — '승 -5~8 · 무 -9~12 · 패 -13~16' */
+  function condCostText() {
+    return '승 -' + COND_COST.W[0] + '~' + COND_COST.W[1] +
+      ' · 무 -' + COND_COST.D[0] + '~' + COND_COST.D[1] +
+      ' · 패 -' + COND_COST.L[0] + '~' + COND_COST.L[1];
   }
 
   function finishMatch(res, oppTeam, oppId, kind, venueHome, meta) {
@@ -11438,23 +11469,66 @@
       '<div class="tiny muted" style="margin-top:4px">내 선수 최고 순위 — 득점 ' + (r.myScorerRank || '—') + '위 · 도움 ' + (r.myAssistRank || '—') + '위 · 베스트11 경쟁 ' + r.best11Mine + '명. 시즌 시상식에서 수상하면 보너스와 패시브를 받습니다.</div></div>';
   }
 
-  /* ── 정원 18/18 초과 동선 — 거절 토스트 대신 바로 방출/교체 화면 ── */
+  /* ── 정원 18/18 초과 동선 — 거절 토스트 대신 바로 방출/교체 화면 ──
+     v105 (B3·B7) — 사탕 리포트:
+       B3 "18/18 정원 초과 방출 시트에 영입할 선수 정보(이름·OVR·가격)가 안 나옴"
+       B7 "844×390 에서 시트 하단 [나중에] 버튼이 잘림"
+     → 시트 상단에 **영입/승격 대상 카드**(이름·포지션·OVR·가격·잔액 변화)를 두고,
+       하단 바는 .sf-foot 로 분리해 sticky 로 바닥에 고정한다(목록만 스크롤). */
+  function squadFullTarget(pending) {
+    if (!pending || !pending.id) { return null; }
+    if (pending.kind === 'youth') {
+      var y = null;
+      try { y = youthById(pending.id); } catch (e) { y = null; }
+      if (!y) { return null; }
+      return { kind: 'youth', name: y.name, pos: y.pos, ovr: DS.ratingOf(y), age: y.age,
+        price: 0, feeNote: '유소년 승격 · 이적료 없음' };
+    }
+    var t = null;
+    try { t = ensureMarket(); } catch (e) { t = null; }
+    var L = null, i;
+    if (t && t.listings) {
+      for (i = 0; i < t.listings.length; i++) { if (t.listings[i].id === pending.id) { L = t.listings[i]; } }
+    }
+    var p = L ? listingPlayer(L) : byId(pending.id);
+    if (!p) { return null; }
+    var fee = L ? marketFee(L.fee) : Math.round(DS.marketValue(p));
+    return { kind: 'sign', name: p.name, pos: p.pos, ovr: DS.ratingOf(p), age: p.age,
+      price: fee, feeNote: L && L.special ? '특급 매물 · 이적료' : '이적료' };
+  }
+  function squadFullTargetHTML(pending) {
+    var t = squadFullTarget(pending);
+    if (!t) { return ''; }
+    var money = Math.max(0, Math.round(S.money || 0));
+    var after = money - (t.price || 0);
+    var short = after < 0;
+    return '<div class="sf-target">' +
+      '<div class="sf-t-top"><span class="sf-t-tag">' + (t.kind === 'youth' ? '🎓 1군 승격 대상' : '🛒 영입 대상') + '</span>' +
+      '<b class="sf-t-name">' + esc(t.name) + '</b><span class="sf-t-meta">' + t.pos + ' · OVR <b>' + t.ovr + '</b> · ' + t.age + '세</span></div>' +
+      '<div class="sf-t-money"><span>' + t.feeNote + '</span><b>' + (t.price ? fmt(t.price) : '0원') + '</b>' +
+      '<i>→</i><span>보유</span><b>' + fmt(money) + '</b><i>→</i><span>잔액</span>' +
+      '<b class="' + (short ? 'bad' : 'ok') + '">' + fmt(after) + '</b></div>' +
+      (short ? '<div class="sf-t-warn">잔액이 ' + fmt(-after) + ' 모자랍니다. 아래에서 방출하면 이어서 진행할 수 있습니다.</div>' : '') +
+      '</div>';
+  }
   function openSquadFullSheet(pending) {
     var list = S.squad.slice().sort(function (a, b) { return DS.ratingOf(a) - DS.ratingOf(b); }), i, rows = '', p;
+    var pendStr = pending ? (pending.kind + ':' + pending.id) : '';
     for (i = 0; i < Math.min(6, list.length); i++) {
       p = list[i];
       rows += '<div class="sf-row r-' + squadRoleOf(p) + '"><span class="ph"><img src="' + DS.Art.headSrc(p) + '" alt=""></span>' +
         '<span class="nm">' + tierDot(p) + ' ' + esc(shortName(p.name)) + '<em>' + p.pos + ' · OVR ' + DS.ratingOf(p) + '</em></span>' +
         roleBadge(p) +
         '<span class="val">' + fmt(Math.round(DS.marketValue(p) * 0.92 / 50) * 50) + '</span>' +
-        '<button class="btn sm red" data-act="releasefor" data-id="' + p.id + '" data-pending="' + esc(pending ? (pending.kind + ':' + pending.id) : '') + '">방출</button></div>';
+        '<button class="btn sm red" data-act="releasefor" data-id="' + p.id + '" data-pending="' + esc(pendStr) + '">방출</button></div>';
     }
     setSheet('선수단 정원 18/18',
-      '<div class="tiny" style="margin-bottom:6px">1군 정원(선발 11 + 벤치 7 = 18명)이 가득 찼습니다. 아래에서 방출할 선수를 고르면 즉시 정리하고, ' +
+      squadFullTargetHTML(pending) +
+      '<div class="tiny sf-note">1군 정원(선발 11 + 벤치 7 = 18명)이 가득 찼습니다. 아래에서 방출할 선수를 고르면 ' +
       (pending ? (pending.kind === 'sign' ? '영입' : '승격') + '까지 한 번에 처리합니다.' : '다시 영입/승격할 수 있습니다.') + '</div>' +
-      '<div class="tiny muted" style="margin-bottom:5px">가장 약한 선수부터 보여 줍니다 · 방출 시 이적료의 92% 회수</div>' +
-      rows +
-      '<div class="row between" style="margin-top:7px"><span class="tiny muted">선수단 ' + S.squad.length + '/18</span>' +
+      '<div class="tiny muted sf-note2">가장 약한 선수부터 보여 줍니다 · 방출 시 이적료의 92% 회수</div>' +
+      '<div class="sf-list">' + rows + '</div>' +
+      '<div class="sf-foot"><span class="tiny muted">선수단 <b>' + S.squad.length + '/18</b></span>' +
       '<button class="btn primary sm" data-act="closemodal">나중에</button></div>', 'sf-sheet');
   }
   function releaseFor(id, pending) {
@@ -11473,6 +11547,52 @@
     if (pending && pending.kind === 'sign') { negoStart('player', pending.id); }
     else if (pending && pending.kind === 'youth') { doYouthPromote(pending.id); }
     else { renderAll(); }
+  }
+
+  /* ── v105 (B6) — 마이팀에서 성인 선수 방출 ──
+     사탕 리포트: "18명 중 벤치 7명이 45경기 0분 … 스쿼드 화면에 성인 방출 버튼 없음".
+     마이팀 [선수 방출] → 스쿼드 목록 시트 → 선수별 [방출] → **확인 모달** 2단계로 둔다.
+     실수로 명단이 비지 않게 확인 없이는 빠지지 않고, 금액·자리·유소년 여부를 보여 준다. */
+  function releaseFeeOf(p) { return Math.round(DS.marketValue(p) * 0.92 / 50) * 50; }
+  function openReleaseList() {
+    var list = S.squad.slice().sort(function (a, b) { return DS.ratingOf(a) - DS.ratingOf(b); }), i, rows = '', p;
+    for (i = 0; i < list.length; i++) {
+      p = list[i];
+      rows += '<div class="sf-row r-' + squadRoleOf(p) + '"><span class="ph"><img src="' + DS.Art.headSrc(p) + '" alt=""></span>' +
+        '<span class="nm">' + tierDot(p) + ' ' + esc(shortName(p.name)) + '<em>' + p.pos + ' · OVR ' + DS.ratingOf(p) + ' · ' + p.age + '세</em></span>' +
+        roleBadge(p) +
+        '<span class="val">' + fmt(releaseFeeOf(p)) + '</span>' +
+        '<button class="btn sm red" data-act="releaseask" data-id="' + p.id + '">방출</button></div>';
+    }
+    setSheet('선수 방출 · 1군 ' + S.squad.length + '/18',
+      '<div class="tiny">방출할 선수를 고르면 <b>확인 모달</b>이 뜨고, 확인해야 명단에서 빠집니다.' +
+      ' 방출하면 이적료의 92%를 돌려받고 명예의 전당에 기록됩니다 (최소 12명 유지).</div>' +
+      '<div class="tiny muted" style="margin:3px 0">가장 약한 선수부터 보여 줍니다</div>' +
+      '<div class="sf-list">' + rows + '</div>' +
+      '<div class="sf-foot"><span class="tiny muted">선수단 <b>' + S.squad.length + '/18</b></span>' +
+      '<button class="btn primary sm" data-act="closemodal">닫기</button></div>', 'sf-sheet');
+  }
+  function openReleaseAsk(id) {
+    var p = byId(id);
+    if (!p) { return; }
+    if (S.squad.indexOf(p) < 0) { toast('1군 명단에 없는 선수입니다.'); return; }
+    var fee = releaseFeeOf(p);
+    var isYouth = DS.isYouthOrigin(p) || !!p.youth;
+    var starter = S.lineup.indexOf(p.id) >= 0;
+    setSheet('방출 확인 · ' + p.pos,
+      '<div class="rel-ask">' +
+      '<div class="rel-p"><span class="ph"><img src="' + DS.Art.headSrc(p) + '" alt=""></span>' +
+      '<div><b>' + tierDot(p) + ' ' + esc(p.name) + '</b>' +
+      '<em>' + p.pos + ' · OVR ' + DS.ratingOf(p) + ' · ' + p.age + '세 · ' + DS.RARITY[p.rarity].name +
+      (isYouth ? ' · 유소년 출신' : '') + '</em>' +
+      (starter ? '<span class="rel-sl">선발 11인</span>' : '') + '</div></div>' +
+      '<div class="rel-money">회수 <b>' + fmt(fee) + '</b><span> → 잔액 <b>' + fmt(Math.max(0, Math.round(S.money || 0)) + fee) + '</b></span></div>' +
+      '<div class="tiny rel-warn">' + (starter ? '지금 선발 명단에 있는 선수입니다. 방출하면 그 자리는 가장 알맞은 벤치 선수로 자동 교체됩니다.<br>' : '') +
+      '방출은 되돌릴 수 없고, 명예의 전당에 기록됩니다. (선수단 최소 12명)</div>' +
+      '<div class="row" style="gap:6px;margin-top:8px"><button class="btn ghost grow" data-act="releaselist">취소</button>' +
+      '<button class="btn red grow" data-act="releaseok" data-id="' + p.id + '"' + (S.squad.length <= 12 ? ' disabled aria-disabled="true"' : '') + '>방출 확정 · ' + fmt(fee) + '</button></div>' +
+      (S.squad.length <= 12 ? '<div class="tiny rel-warn">선수단이 12명 이하라 더 방출할 수 없습니다.</div>' : '') +
+      '</div>');
   }
 
   /* ── 유소년 MVP → 1군 승격식 ── */
@@ -13874,6 +13994,15 @@
       releaseFor(t.getAttribute('data-id'), pp && pp[0] ? { kind: pp[0], id: pp.slice(1).join(':') } : null);
       return;
     }
+    /* v105 (B6) — 마이팀 성인 선수 방출: 목록 → 확인 모달 → 실행 */
+    if (act === 'releaselist') { openReleaseList(); return; }
+    if (act === 'releaseask') { openReleaseAsk(t.getAttribute('data-id')); return; }
+    if (act === 'releaseok') {
+      var rok = byId(t.getAttribute('data-id'));
+      if (!rok) { closeModal(); return; }
+      releaseFor(rok.id, null);
+      return;
+    }
     if (act === 'cerpromote') { doCeremonyPromote(t.getAttribute('data-id')); return; }
     if (act === 'cerclose') { closeModal(); return; }
     if (act === 'youthceremony') { openYouthCeremony(); return; }
@@ -15411,6 +15540,18 @@
       touchInit: function () { return touchInit(); },
       ctacVal: ctacVal,
       condCost: condCostOf,
+      condCostText: condCostText,
+      /* v105 — 방출·정원 초과 시트 QA(하네스 전용) */
+      squadSheet: function (pending) {
+        var t = null;
+        try { t = ensureMarket(); } catch (e) { t = null; }
+        var id = pending && pending.id ? pending.id : (t && t.listings && t.listings[0] ? t.listings[0].id : '');
+        openSquadFullSheet({ kind: (pending && pending.kind) || 'sign', id: id });
+        return true;
+      },
+      releaseList: function () { openReleaseList(); return true; },
+      releaseAsk: function (id) { openReleaseAsk(id || (S.squad[0] && S.squad[0].id)); return true; },
+      halfMin: halfMinOf,
       incomeK: function () { return INCOME_K; },
       cash: cash,
       seasonPrize: seasonPrize,

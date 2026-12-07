@@ -6799,3 +6799,110 @@ main { margin-left: 84px; }
 #modal .wip-msg { margin: 0; font-size: 12.5px; line-height: 1.6; font-weight: 700; color: #eaf6dd; word-break: keep-all; }
 #modal .wip-sub { margin: 0; font-size: 11px; line-height: 1.5; color: #a9c4b4; word-break: keep-all; }
 #modal .wip-wrap .btn.wide { margin-top: 5px; }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   v105 — 사탕 리포트 버그·UX 4종
+   B4 844×390 홈 퀵버튼 말줄임(`전술 카드 …`, `🎉 라커룸 …`) — 라벨을 줄이고,
+      그래도 자리가 모자라면(이벤트·편지·회복 버튼까지 6~8개) 두 줄로 접어
+      글자가 `...` 로 잘리지 않게 한다.
+   B5 740×360 이적시장 타일 한 줄 잘림 — 타일 문구를 짧게(js) + 한 줄 안전 폭.
+   B3/B7 정원 18/18 방출 시트 — 상단 영입 대상 카드 · 하단 [나중에] 는 sticky.
+   ═══════════════════════════════════════════════════════════════════════ */
+/* B4 — 퀵버튼: 같은 폭으로 늘리되, 넘치면 다음 줄로 (말줄임 대신 줄바꿈) */
+.lb-mini { flex-wrap: wrap; row-gap: 3px; }
+.lb-mini button { flex: 1 1 auto; }
+@media (orientation: landscape) {
+  /* 844·740 가로 — 버튼 글자가 잘리지 않도록 최소 폭을 글자 폭에 맞춘다 */
+  .lb-mini button { min-width: 34px; }
+}
+/* B5 — 타일 한 줄: 넘칠 때만 살짝 줄여 한 줄에 담는다(잘림 대신 축소) */
+.lb-tile .lb-sub { letter-spacing: -.2px; }
+@media (orientation: landscape) and (max-width: 780px) {
+  .lb-tile .lb-sub { font-size: 8px; letter-spacing: -.35px; }
+  .lb-tile .lb-ttl { font-size: 10.5px; }
+}
+
+/* B3 — 영입 대상 카드 */
+#modal .sheet .sf-target {
+  border-radius: 12px; padding: 7px 9px; margin-bottom: 6px;
+  background: linear-gradient(160deg, rgba(255, 226, 150, .10), rgba(200, 241, 105, .05));
+  border: 1px solid rgba(242, 201, 106, .38);
+}
+#modal .sheet .sf-t-top { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+#modal .sheet .sf-t-tag {
+  font-size: 9px; font-weight: 900; color: #1d2a08;
+  background: linear-gradient(180deg, #ffe1a2, #e6bd63); border-radius: 999px; padding: 2px 7px;
+}
+#modal .sheet .sf-t-name { font-size: 13px; font-weight: 900; color: #fff6dc; letter-spacing: -.3px; }
+#modal .sheet .sf-t-meta { font-size: 10px; font-weight: 800; color: #b6cfbf; }
+#modal .sheet .sf-t-meta b { color: #eaf6dd; }
+#modal .sheet .sf-t-money {
+  display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; margin-top: 4px;
+  font-size: 9.5px; font-weight: 800; color: #a9c4b4;
+}
+#modal .sheet .sf-t-money b { font-size: 10.5px; color: #ffe3a4; }
+#modal .sheet .sf-t-money b.ok { color: #c8f169; }
+#modal .sheet .sf-t-money b.bad { color: #ff9d88; }
+#modal .sheet .sf-t-money i { font-style: normal; color: #6f8f80; }
+#modal .sheet .sf-t-warn {
+  margin-top: 4px; font-size: 9.5px; font-weight: 800; color: #ffb0a0;
+}
+#modal .sheet .sf-note { line-height: 1.45; margin-bottom: 2px; }
+#modal .sheet .sf-note2 { margin-bottom: 3px; }
+/* B7 — 목록만 스크롤, 하단 [나중에] 는 항상 보이게 */
+#modal .sheet.sf-sheet .sheet-body { display: flex; flex-direction: column; gap: 2px; }
+#modal .sheet.sf-sheet .sf-list { flex: 1 1 auto; min-height: 0; }
+#modal .sheet.sf-sheet .sf-foot {
+  position: sticky; bottom: 0; z-index: 2;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 4px -14px calc(-18px - var(--safe-b)) -14px;
+  padding: 7px 14px calc(7px + var(--safe-b));
+  background: linear-gradient(180deg, rgba(12, 42, 35, .72), #0a2620 42%);
+  border-top: 1px solid rgba(200, 241, 105, .16);
+}
+#modal .sheet.sf-sheet .sf-foot .btn { flex: 0 0 auto; }
+@media (orientation: landscape) and (max-height: 400px) {
+  /* 844×390 — 대상 카드를 한 줄로 눌러 목록·버튼 자리를 확보한다 */
+  #modal .sheet.sf-sheet .sf-target { padding: 5px 8px; margin-bottom: 4px; }
+  #modal .sheet.sf-sheet .sf-row { padding: 2px 0; }
+  #modal .sheet.sf-sheet .sf-t-name { font-size: 12px; }
+}
+
+/* B6 — 마이팀 선수 방출 (목록 · 확인 모달) */
+.btn.rel {
+  color: #ffd9cf; border-color: rgba(255, 120, 100, .55);
+  background: rgba(120, 30, 20, .38);
+}
+#modal .sheet .rel-p { display: flex; align-items: center; gap: 8px; }
+#modal .sheet .rel-p .ph {
+  width: 46px; height: 46px; border-radius: 50%; overflow: hidden; flex: 0 0 auto;
+  background: rgba(255, 255, 255, .08); border: 1px solid rgba(242, 201, 106, .35);
+}
+#modal .sheet .rel-p .ph img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 32%; }
+#modal .sheet .rel-p b { display: block; font-size: 13px; font-weight: 900; color: #fff6dc; }
+#modal .sheet .rel-p em { font-style: normal; font-size: 10px; font-weight: 700; color: #b6cfbf; }
+#modal .sheet .rel-p em b.rel-sl { color: #c8f169; }
+#modal .sheet .rel-money {
+  margin-top: 7px; font-size: 10.5px; font-weight: 800; color: #a9c4b4;
+  padding: 6px 8px; border-radius: 10px; background: rgba(0, 0, 0, .22);
+}
+#modal .sheet .rel-money b { color: #ffe3a4; font-size: 12px; }
+#modal .sheet .rel-warn { margin-top: 6px; font-size: 9.5px; line-height: 1.5; color: #ffb0a0; }
+
+/* v105 보정 — 대상 카드 구분선 · 스티키 하단에 마지막 행이 가리지 않게 여백 */
+#modal .sheet .sf-t-meta { padding-left: 7px; border-left: 1px solid rgba(255, 255, 255, .18); }
+#modal .sheet .sf-list { padding-bottom: 36px; }
+#modal .sheet.sf-sheet .sf-row:last-child { margin-bottom: 2px; }
+
+/* v105 보정2 — 목록은 자기 상자 안에서만 스크롤(하단 바에 행이 겹쳐 보이지 않게) */
+#modal .sheet.sf-sheet .sheet-body { overflow: hidden; }
+#modal .sheet.sf-sheet .sf-list {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  -webkit-overflow-scrolling: touch; padding-bottom: 2px;
+}
+#modal .sheet .rel-p em b.rel-sl { color: #c8f169; }
+#modal .sheet .rel-sl {
+  display: inline-block; margin-top: 3px; font-size: 8.5px; font-weight: 900;
+  color: #1d3b07; background: linear-gradient(180deg, #d6fb8a, #a8da4e);
+  border-radius: 999px; padding: 1px 7px;
+}

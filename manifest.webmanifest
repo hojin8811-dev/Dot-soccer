@@ -4,7 +4,7 @@
   "description": "꼬마일레븐 FC v104 — 테스트 기간 개편으로 구세대 세이브를 한 번만 정리합니다(1시즌 이상 진행한 구단만 유지, 시즌1 진행 중 세이브는 창단식부터 새로). 모달·버튼 글씨 가독성을 전면 점검했습니다(방송 인터뷰·가이드 카드 등 시트 28종 대비 4.5:1). 오프닝 4컷은 구단 창단 뒤에 이어집니다. 창단식에서는 광고를 보고 감독과 드래프트 선수를 다시 뽑을 수 있습니다 (감독·선수 각 3회, 이미 본 감독 후보는 빼고 새 세 분 · 리롤하면 카드는 처음 상태로 · 뒤집은 카드에 이름·포지션·OVR·나이 표시). 창단식은 구단명·유니폼 → C급 감독 3명 중 1명 취임 → ST·CF·CM·CB·GK 카드 다섯 장 드래프트. 새 구단은 컨디션 100·무료 회복 그대로 시작하고, U-18 2군 성장이 1군보다 20% 빠르며, 투톱 포메이션 7종이 ST+CF로 바뀌고 4-4-1-1 섀도우·4-2-3-1 CF 섀도우가 추가됐습니다. 축구 구단 경영 RPG, 100% 한국어.",
   "lang": "ko",
   "dir": "ltr",
-  "start_url": "./index.html?v=104&b=119",
+  "start_url": "./index.html?v=105&b=120",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
@@ -16,19 +16,19 @@
   ],
   "icons": [
     {
-      "src": "icons/icon-192.png?v=104&b=119",
+      "src": "icons/icon-192.png?v=105&b=120",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png?v=104&b=119",
+      "src": "icons/icon-512.png?v=105&b=120",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-maskable-512.png?v=104&b=119",
+      "src": "icons/icon-maskable-512.png?v=105&b=120",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
