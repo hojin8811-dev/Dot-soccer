@@ -189,7 +189,7 @@
 "클럽 뮤지엄": "museo del club",
 "테마 챌린지 4팀 모두 격파": "Derrota a los 4 equipos del Desafío Temático.",
 "테크니션": "técnico",
-"톡 눌러": "grifo",
+"톡 눌러": "toca",
 "통산 0경기": "Total 0 juegos",
 "통산 1경기": "1 juego en total",
 "통한 것: ⚡ 상성 적중! 상대 라인 뒤가 열렸습니다 — 한 번 더 찔러 보세요. / ⚡ 뒷공간 침투 적중! 현 심이 수비 라인 뒤에서 공을 받습니다": "Lo que funcionó: ⚡ ¡Golpe de compatibilidad! La parte trasera de la línea de oposición está abierta: hay que dar otra puñalada. / ⚡ ¡Infíltrate en el espacio trasero! El Sim actual recibe el balón detrás de la línea defensiva.",

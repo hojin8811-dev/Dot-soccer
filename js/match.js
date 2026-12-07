@@ -1042,6 +1042,8 @@
      · secMain  : 스페셜 비서의 메인 버프 — 지정 포지션 선수만 받는다(슈팅·수비·패스·압박)
      · syn      : 발동한 감독×전술×성향 시너지(결과서 표시용) — 계수는 v42cfg 에 이미 합산되어 온다 */
   var v107cfg = {};
+  /* v109 — 팀컬러·7각 상성 페이로드 { home:{key,value,count}, away:{...}, edge, edgeSide, edgeOvr } */
+  var v109cfg = {};
   function secMainOf(p) {
     var m = v107cfg.secMain;
     if (!m || !m.pos || !p || p.side !== 'home') { return null; }
@@ -1174,6 +1176,10 @@
   function gapOf(side) {
     var g = side === 'home' ? powerGap : -powerGap;
     if (V74.on && muT.ready) { g += muEdgeOf(side) - muEdgeOf(side === 'home' ? 'away' : 'home'); }
+    /* v109 — 7각 주력 성향 상성: 우위 쪽에 가상 OVR +K (약 +3~4% 조직력·결정력) */
+    if (v109cfg && v109cfg.edge && v109cfg.edgeSide) {
+      g += (side === v109cfg.edgeSide ? (v109cfg.edgeOvr || 2.4) : -(v109cfg.edgeOvr || 2.4));
+    }
     /* 하네스 전용 — 상성 보정을 임의 값으로 고정해 gap→승률 곡선을 잰다 */
     if (muT.override != null) { g += (side === 'home' ? muT.override : -muT.override); }
     return g;
@@ -4418,6 +4424,7 @@
     v42cfg = (cfg && cfg.v42) ? cfg.v42 : {};
     /* v107 — 폭죽 스킨 · 비서 메인 버프 · 발동 시너지 */
     v107cfg = (cfg && cfg.v107) ? cfg.v107 : {};
+    v109cfg = (cfg && cfg.v109) ? cfg.v109 : {};   /* v109 — 팀컬러 시너지 · 7각 상성 */
     if (v107cfg.fireSkin && V105.skins[v107cfg.fireSkin]) { V105.skin = v107cfg.fireSkin; }
     v42t = { captainPress: 0, captainErr: 0 };
     v61t = blankV61();
@@ -20350,6 +20357,14 @@
       mini: { t: Math.round(goalMini.t * 100) / 100, t0: goalMini.t0, on: goalMini.t0 > 0 },
       pop: { t: Math.round(goalPop.t * 100) / 100, word: goalPop.word, kind: goalPop.kind },
       vig: { t: Math.round(goalVig.t * 100) / 100, kind: goalVig.kind }, fires: goalFire.length };
+  };
+  /* v109 — 팀컬러 시너지·7각 상성이 경기 엔진에 실제로 들어갔는지 보는 QA 훅 */
+  M.v109 = function () {
+    return {
+      home: v109cfg.home || null, away: v109cfg.away || null,
+      edge: v109cfg.edge || 0, edgeSide: v109cfg.edgeSide || '', edgeOvr: v109cfg.edgeOvr || 0,
+      gap: { home: Math.round(gapOf('home') * 100) / 100, away: Math.round(gapOf('away') * 100) / 100 }
+    };
   };
   /* v107 — 비서 메인 버프·시너지·폭죽 스킨이 경기 엔진에 실제로 들어갔는지 보는 QA 훅 */
   M.v107 = function () {

@@ -1,10 +1,10 @@
 {
   "name": "꼬마일레븐 FC — 감독 성향·월드컵·유저 대전 광장 축구 구단 경영 RPG",
   "short_name": "꼬마일레븐 FC",
-  "description": "꼬마일레븐 FC v108 — 한국어·영어·일본어·번체중국어·베트남어·스페인어·포르투갈어 7개 언어와 16개국 시작 리그. 창단식에서 나라를 고르면 그 나라 1·2부 리그(39개 창작 구단)와 현지 선수 이름이 만들어집니다. 감독 스킬트리·선수 성향 시너지·월드컵·구단 경영. 축구 구단 경영 RPG.",
+  "description": "꼬마일레븐 FC v109 — 7종 성향 팀컬러·7각 상성 · 국가대표팀 개편 · 한국어·영어·일본어·번체중국어·베트남어·스페인어·포르투갈어 7개 언어와 16개국 시작 리그. 창단식에서 나라를 고르면 그 나라 1·2부 리그(39개 창작 구단)와 현지 선수 이름이 만들어집니다. 감독 스킬트리·선수 성향 시너지·월드컵·구단 경영. 축구 구단 경영 RPG.",
   "lang": "ko",
   "dir": "ltr",
-  "start_url": "./index.html?v=107&b=122",
+  "start_url": "./index.html?v=109&b=124",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
@@ -16,19 +16,19 @@
   ],
   "icons": [
     {
-      "src": "icons/icon-192.png?v=107&b=122",
+      "src": "icons/icon-192.png?v=109&b=124",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png?v=107&b=122",
+      "src": "icons/icon-512.png?v=109&b=124",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-maskable-512.png?v=107&b=122",
+      "src": "icons/icon-maskable-512.png?v=109&b=124",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

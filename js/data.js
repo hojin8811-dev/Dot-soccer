@@ -2704,7 +2704,8 @@
       s: s, t: t, p: pw,
       level: opts.level || 0,
       pic: pic,
-      lock: opts.lock || pick(LOCKER).key,
+      /* v109 — 7종 성향을 주머니(가방) 방식으로 뽑아 생성·이적·유소년이 ~14%씩 균등해진다 */
+      lock: opts.lock || (DS.pickLock ? DS.pickLock() : pick(LOCKER).key),
       role: opts.role || null,
       trait: tr.key,
       tenure: opts.tenure || irange(1, 6),

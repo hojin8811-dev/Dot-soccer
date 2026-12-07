@@ -918,8 +918,10 @@
         if (!Array.isArray(sq0.awardList)) { sq0.awardList = []; }
         if (typeof sq0.pot !== 'number') { DS.fitPot(sq0, Math.min(95, Math.max(60, DS.ratingOf(sq0) + 8))); }
         else if (DS.normalizePot(sq0)) { potFixed = (potFixed || 0) + 1; }
-        if (!sq0.lock || !DS.LOCK_FX[sq0.lock]) { sq0.lock = DS.LOCKER[i2 % 4].key; }
+        if (!sq0.lock || !DS.LOCK_FX[sq0.lock]) { sq0.lock = DS.LOCKER[i2 % (DS.LOCKER.length || 7)].key; }
       }
+      /* v109 — 국가대표 상태·성향 7종 재배분(옛 4종에 몰린 세이브만, 1회) */
+      if (DS.V109) { DS.V109.ensureState(d); DS.V109.normalizeLocks(d); }
       /* v39 — 잠재 하한(등급별 70/74/80/86)보다 낮던 옛 세이브 선수를 정리한다 */
       if (potFixed) {
         d.potFixed39 = potFixed;
@@ -929,7 +931,7 @@
       if (d.youth && d.youth.intake) {
         for (i2 = 0; i2 < d.youth.intake.length; i2++) {
           if (d.youth.intake[i2] && typeof d.youth.intake[i2].dev !== 'number') { d.youth.intake[i2].dev = 0; }
-          if (d.youth.intake[i2] && !d.youth.intake[i2].lock) { d.youth.intake[i2].lock = DS.LOCKER[i2 % 4].key; }
+          if (d.youth.intake[i2] && !d.youth.intake[i2].lock) { d.youth.intake[i2].lock = DS.LOCKER[i2 % (DS.LOCKER.length || 7)].key; }
         }
       }
       if (typeof d.smatchStreak !== 'number') { d.smatchStreak = 0; }
@@ -965,7 +967,7 @@
         else if (p.pos === 'MF') { p.pos = 'CM'; }
         else if (p.pos === 'FW') { p.pos = 'ST'; }
         if (!p.pic) { p.pic = 0; }
-        if (!p.lock) { p.lock = DS.LOCKER[i % 4].key; }
+        if (!p.lock) { p.lock = DS.LOCKER[i % (DS.LOCKER.length || 7)].key; }
         /* v13: 주발 — 기존 선수는 id/이름 시드로 결정적 배정 + 좌우 적성 재보정 */
         DS.ensureFoot(p);
         /* 이전 세이브의 좌우 적성 순서도 주발에 맞게 정돈 (반대쪽만 내림, 되돌려도 같은 값) */
@@ -1252,7 +1254,8 @@
       sum += apt * 10; n++;
     }
     var base = n ? sum / n : 40;
-    var syn = DS.lockSynergy(st), bonus = 0;
+    /* v109 — 감독 성향까지 넣어 팀컬러 시너지(일치 ×1.5)를 조직력에 반영 */
+    var syn = DS.lockSynergy(st, DS.V109 ? DS.V109.mgrLock(mgr()) : null), bonus = 0;
     for (i = 0; i < syn.length; i++) { bonus += syn[i].value; }
     var fx = mgrFx();
     return Math.round(clamp(base * 0.8 + 22 + bonus + (fx.org || 0) * 1.2 + (mgrSync() ? 2 : 0), 5, 99));
@@ -2508,6 +2511,7 @@
         '<div class="st-step"><i class="on"></i><i></i><i></i><em>2 / 3</em></div></div>' +
       '<h1 class="st-title">감독님을 모실 <b>수석급 감독</b>을 골라 주세요</h1>' +
       '<div class="st-say">“세 분 모두 동급이지만 전술 색이 달라요. 누구와 함께 출발하시겠어요?”</div>' +
+      '<div class="st-say tc-tut">“감독님과 같은 성향 선수를 3·5·7·9·11명 모으면 팀컬러 시너지(×1.5)가 붙어요! 성향끼리 물고 물리는 상성도 있으니 경기 전 상대 색깔도 봐두세요.”</div>' +
       '<div class="fdm-grid">' + cards + '</div>' +
       '<div class="st-foot"><span class="st-hint">취임하면 그 감독의 포메이션으로 첫 선발을 짜 드려요</span>' +
         '<div class="st-btns"><button class="st-btn" data-act="fdmgrad"' + (fdAdLeft('mgr') > 0 ? '' : ' disabled') + '>📺 광고 보고 감독 리롤 <b class="fd-adn">' + fdAdLeft('mgr') + '/' + FD_MGR_AD_MAX + '</b></button>' +
@@ -5280,6 +5284,7 @@
         esc(oppFormation(opp)) + (scH ? ' · ' + esc(scH.styleName) + ' · 압박 ' + scH.press + ' · 주 루트 ' + esc(scH.mainLaneKo) : ' · 전력 ' + effPowOf(opp)) +
         (isCup ? ' · 무승부는 승부차기' : '') + '</div>' +
         muHeroHTML(prepH) +
+        tcMatchHTML(prepH) +
         nextUpHTML() +
         '</div><div class="lb-cta"><div class="lb-cta-row"><button class="lb-kickbtn' + (isCup ? ' cup' : '') + '" data-act="kickoff">' +
         (isCup ? '🏆 ' : '⚽ ') +
@@ -5537,7 +5542,7 @@
       cards +
       smatchGroupHead('pvp', '챌린지 · 유저 대전', '비동기 대전', '최강 구단 보상 2배 · 구단 코드로 1:1') +
       challengeCardHTML() +
-      v107WcHTML() +
+      v109WcHTML() +
       pvpMainHTML() + pvpRivalsHTML() +
       v107PlazaHTML() +
       /* 마지막 행 — 내 전적 + 안내 (2열 짝) */
@@ -5645,16 +5650,18 @@
         (aptBadN && aptNear ? ' · ' : '') + (aptNear ? '인접 ' + aptNear + '명' : '') + '</span></div>' + aptRows +
         '<div class="tiny muted">주 포지션이 아니면 패스 오차·슈팅 정확도·볼 흘림이 커집니다. [자동 배치]로 맞추거나 클럽 &gt; 구단에서 포지션을 바꿀 수 있습니다.</div></div>'
       : '';
-    var st = starters(), syn = DS.lockSynergy(st), synHTML = '';
-    var counts = { fight: 0, crea: 0, dev: 0, calm: 0 };
-    for (i = 0; i < st.length; i++) { if (st[i].lock) { counts[st[i].lock]++; } }
+    /* v109 — 7종 성향: 주력 성향(팀컬러) 한 갈래만 보너스가 붙는다 */
+    var st = starters(), synHTML = '', tcNow = teamColorNow();
+    var dist7 = (tcNow && tcNow.dist) || {};
     for (i = 0; i < DS.LOCKER.length; i++) {
-      var L = DS.LOCKER[i], on = counts[L.key] >= 3;
-      synHTML += '<div class="row between" style="padding:2px 0">' +
-        '<span class="chip" style="background:' + L.color + '22;color:' + L.color + '">' + L.name + ' ' + counts[L.key] + '</span>' +
-        '<b style="font-size:10px;color:' + (on ? '#c8f169' : '#93b3a4') + '">' + (on ? '시너지 +' + (counts[L.key] >= 5 ? 6 : 3) : '3명↑') + '</b></div>';
+      var L = DS.LOCKER[i], cnt7 = dist7[L.key] || 0, onKey = !!(tcNow && tcNow.key === L.key);
+      synHTML += '<span class="lchip' + (onKey ? ' on' : '') + '" style="--lc:' + L.color + '">' + L.name + ' <b>' + cnt7 + '</b></span>';
     }
-    void syn;
+    synHTML += '<div class="tc-fx">' + (tcNow && tcNow.key
+      ? ('<b style="color:' + tcNow.color + '">' + tcNow.name + ' 팀컬러 ' + tcNow.count + '/11</b> · 조직력 +' + tcNow.value +
+         (tcNow.mgrMatch ? ' <em>감독 일치 ×1.5</em>' : '') +
+         (tcNow.next ? ' · 다음 +' + tcNow.next.value + '까지 ' + (tcNow.next.need - tcNow.count) + '명' : ' · 최고 단계'))
+      : '같은 성향 3명부터 팀컬러 시너지가 붙습니다') + '</div>';
 
     var kpiHTML =
       '<div class="kpis">' +
@@ -5674,6 +5681,7 @@
       '<span class="sq-org">' + S.formation + ' · 조직력 <em>' + chemistry() + '</em> · 전력 <em>' + teamPower() + '</em></span>' +
       '<span class="sq-wage" data-wage="' + wb + '" title="리그 라운드가 돌 때마다 1군 ' + wageSquad().length + '명의 주급이 빠져나갑니다">주급 <em>-' + fmt(wb) + '</em></span>' +
       '</div>' +
+      '<div class="sq-tcrow">' + tcBarHTML() + '</div>' +
       '<div class="pitch sq-pitch" id="pitch-squad">' +
       '<canvas id="pitch-bg"></canvas>' + toks + '</div>' +
       '<div class="sq-bench"><span class="sqb-lbl">벤치 ' + bench.length + '/' + BENCH_SIZE + '</span>' + benchHTML + '</div>' +
@@ -5699,8 +5707,9 @@
       '<button class="btn ghost sm" data-act="tutreplay" title="첫 공식전 코치마크를 다시 봅니다">조작 가이드</button>' +
       '</div>' +
       deckCardHTML() +
-      '<div class="sq-card sq-syn"><div class="card-head"><b>라커룸 성향</b><span class="meta">3명↑ 시너지</span></div>' + synHTML +
-      '<div class="syn-fx tiny muted">승부욕=슈팅·압박 · 창의=스루패스·전환 · 헌신=압박·태클·체력 · 냉정=패스 오차↓</div></div>' +
+      '<div class="sq-card sq-syn"><div class="card-head"><b>라커룸 성향 · 팀컬러</b><span class="meta">7종 · 3명↑</span></div>' + synHTML +
+      '<div class="syn-fx tiny muted">투지=슛·압박 · 창의=스루패스·전환 · 헌신=압박·태클 · 냉정=패스 오차↓ · 기교=돌파 · 화합=패스 정확 · 패기=슛 시도</div>' +
+      '<button class="btn ghost sm wide" style="margin-top:4px" data-act="tc7">7각 상성표 보기 ?</button></div>' +
       '<div class="sq-card sq-mood"><div class="card-head"><b>팀 체력</b><span class="meta">선발 평균 · 로테이션</span></div>' + moodHTML() + '</div>' +
       '</aside></div>';
 
@@ -6455,7 +6464,7 @@
       cards += '<div class="yth-wrap"><button class="yth' + (youthSel.id === p.id ? ' on' : '') + '" data-act="youthpick" data-id="' + p.id + '">' +
         '<span class="ph"><img src="' + DS.Art.headSrc(p) + '" alt=""></span>' +
         '<span class="nm">' + tierDot(p) + ' ' + esc(shortName(p.name)) + (inRv ? '<em class="yth-rv">2군</em>' : '') + '</span>' +
-        '<span class="mt">' + posBadge(p.pos) + '<span class="chip">' + p.age + '세</span></span>' +
+        '<span class="mt">' + posBadge(p.pos) + '<span class="chip">' + p.age + '세</span>' + lockChip(p) + '</span>' +
         '<span class="mt">' + footChip(p) + '<span class="ov">' + DS.ratingOf(p) + '</span></span>' +
         '<span class="pot">' + youthStars(p) + '</span>' +
         '<span class="yth-mat">' + DS.matureText(p) + '</span></button>' +
@@ -6744,7 +6753,7 @@
     if (!L) { toast('이미 마감된 매물입니다.'); return; }
     /* v44 — 거절 토스트만 띄우지 않고, 바로 방출할 선수를 고르는 화면을 열어 영입까지 잇는다 */
     if (squadFull()) { openSquadFullSheet({ kind: 'sign', id: id }); return; }
-    var mktFee = marketFee(L.fee);
+    var mktFee = marketFee(L.fee, L.fromId);
     if (S.money < mktFee) { toast('이적료가 부족합니다 (' + fmt(mktFee) + ')'); return; }
     var p = listingPlayer(L);
     S.money -= mktFee;
@@ -6800,7 +6809,7 @@
   }
   function negoFeeOf(s) {
     if (!s) { return 0; }
-    return s.kind === 'player' ? marketFee(s.fee) : Math.round(s.fee);
+    return s.kind === 'player' ? marketFee(s.fee, s.fromId) : Math.round(s.fee);
   }
 
   function negoStart(kind, id) {
@@ -7074,13 +7083,14 @@
         '<div class="mm">' +
         '<div class="nm">' + tierDot(p) + ' ' + esc(p.name) + '<span class="pv">' + ovr + '</span></div>' +
         '<div class="mt">' + posBadge(p.pos) +
-        '<span class="chip" style="background:' + rc + '22;color:' + rc + '">' + p.age + '세</span>' + footChip(p) + '</div>' +
+        '<span class="chip" style="background:' + rc + '22;color:' + rc + '">' + p.age + '세</span>' + footChip(p) + lockChip(p) + '</div>' +
         '<div class="mt"><span class="chip">' + (DS.roleOf(p.role) ? DS.roleOf(p.role).name : '롤 없음') + '</span>' +
         (p.pass && p.pass[0] ? '<span class="chip lime">' + DS.passiveOf(p.pass[0].k).name + '</span>' : '') +
         '<span class="from">' + esc(L.fromName) + '</span></div>' +
         (L.special ? '<div class="sp-badge">★ 명성 특급 · ' + Math.round((L.discount || 0) * 100) + '% 할인 <s>' + fmt(L.baseFee || L.fee) + '</s></div>' : '') +
         subStatLine(p) +
-        '<div class="fee"><b>' + fmt(marketFee(L.fee)) + '</b><span>주급 ' + fmt(L.wage) + (scoutDiscount() ? ' · 스카우터 -' + Math.round(scoutDiscount() * 100) + '%' : '') + '</span></div>' +
+        '<div class="fee"><b>' + fmt(marketFee(L.fee, L.fromId)) + '</b><span>주급 ' + fmt(L.wage) + (scoutDiscount() ? ' · 스카우터 -' + Math.round(scoutDiscount() * 100) + '%' : '') +
+        (DS.V109 && DS.V109.scoutK(S, L.fromId) ? ' · <b style="color:#7fd7c4">국대 인연 -20%</b>' : '') + '</span></div>' +
         '<div class="row mkt-btns">' +
         '<button class="btn primary sm" data-act="sign" data-id="' + L.id + '" ' + ((!open) ? 'disabled' : '') + '>영입</button>' +
         '<button class="btn ghost sm" data-act="nego" data-id="' + L.id + '" ' + ((!open || L.negotiated || (L.negoTries || 0) >= 3) ? 'disabled' : '') + '>' + (L.negotiated ? '협상 완료' : ((L.negoTries || 0) >= 3 ? '협상 소진' : '협상 ' + (3 - (L.negoTries || 0)) + '회')) + '</button>' +
@@ -7873,6 +7883,7 @@
       '<span class="chip" style="background:' + L.color + '26;color:' + L.color + '">성향 ' + L.name + '</span>' +
       (role ? '<span class="chip lime">' + role.name + '</span>' : '') +
       (p.allRounder ? '<span class="chip utility" title="올라운더 — 5개 포지션 적성 8~9 (페널티 0)">🔄 올라운더</span>' : '') +
+      (p.natTitle ? '<span class="chip nat9" title="국가대표 차출 — 대회 활약으로 몸값·OVR이 올랐습니다">🎖 ' + esc(p.natTitle) + (p.natCap > 1 ? ' ' + p.natCap : '') + '</span>' : '') +
       (function () { var ls = DS.legendSkillOf(p); return ls ? '<span class="chip legend">' + ls.icon + ' ' + ls.name + '</span>' : ''; })() +
       (p.lv5 ? '<span class="chip mile">Lv.5 특화</span>' : '') +
       (p.lv8 ? '<span class="chip mile">Lv.8 마스터</span>' : '') +
@@ -9284,7 +9295,10 @@
     return fee;
   }
   function buildMatchCfg(prep, kind, lineup) {
-    var benchList = benchPlayers().map(function (b) {
+    /* v109 — 국가대표팀 월드컵은 내 구단 11명이 아니라 '소집한 대표팀 11명'이 뛴다 */
+    var natW = (kind === 'worldcup' && DS.V109 && v107()) ? v107().wc.state : null;
+    var natOn = !!(natW && natW.selDone && natW.squad && natW.squad.length >= 11);
+    var benchList = natOn ? DS.V109.natBench(natW) : benchPlayers().map(function (b) {
       return { player: b, pos: b.pos, rating: DS.ratingOf(b) };
     });
     var oppTeam = prep.team;
@@ -9299,6 +9313,11 @@
     } else {
       awayPow = Math.round(awayPow * 10) / 10;
     }
+    /* v109 — 상대도 자기 팀컬러만큼 조직력이 붙는다(우리 teamPower 의 chemistry 와 같은 잣대 /12) */
+    if (DS.V109) {
+      var atc9 = awayColorOf(prep);
+      if (atc9 && atc9.value) { awayPow = Math.round((awayPow + atc9.value / 12) * 10) / 10; }
+    }
     /* v44 — 숙적전 여부는 경기 cfg 를 만드는 이 시점에 확정한다(상대 캐시 재사용 시에도 정확) */
     prep.isRival = rivalIs(oppTeam) && kind === 'league';
     /* v98 ⑥ — 커스텀 전술 지시(터치라인 4항목 · 슬라이더 3개)가 비어 있거나 옛 세이브여도
@@ -9307,9 +9326,9 @@
     if (!S.ctac || typeof S.ctac !== 'object') { S.ctac = { line: 50, press: 50, wide: 50 }; }
 
     return {
-      homeName: S.club.name,
+      homeName: natOn ? natTeamName() : S.club.name,
       awayName: oppTeam.name,
-      homeShort: S.club.name.split(' ')[0],
+      homeShort: natOn ? (DS.Country ? DS.Country.name(S.country) : 'NAT') : S.club.name.split(' ')[0],
       awayShort: oppTeam.short,
       homeKit: S.club.kit,
       awayKit: oppTeam.kit,
@@ -9317,7 +9336,7 @@
       awayEmblem: oppTeam.emblem,
       lineup: lineup,
       bench: benchList,
-      homeFormation: S.formation,
+      homeFormation: natOn ? (natW.formation || S.formation) : S.formation,
       awayPlayers: prep.squad,
       awayFormation: awayFormation,
       homeTacticStyle: mgr().tacticStyle,
@@ -9329,7 +9348,7 @@
       awayManagerName: oppMgr.name,
       awayManagerStyle: DS.tacticStyle(oppMgr.tacticStyle).name,
       tactics: S.tactics,
-      condition: S.condition,
+      condition: natOn ? 92 : S.condition,
       roles: S.roles,
       deck: S.deck.slice(),
       managerFx: DS.managerFx(mgr()),
@@ -9345,12 +9364,12 @@
       tips: guideTipsOn(),
       /* v38 — 커스텀 전술 지시 · 라커룸 성향 시너지 · 팀 분위기 */
       ctac: { line: ctacVal('line'), press: ctacVal('press'), wide: ctacVal('wide') },
-      lockerSyn: DS.lockSynergy(starters()),
+      lockerSyn: DS.lockSynergy(starters(), DS.V109 ? DS.V109.mgrLock(mgr()) : null),
       lockCounts: DS.lockCounts(starters()),
       morale: 66,   /* v106 — 팀 사기 삭제. 엔진 폼 곡선(formOf)의 기준선 66 을 그대로 넘겨 사기 효과가 0 이 되게 한다 */
       formMult: 1,
       /* v39c — 화면 표시 전력과 경기 powerGap의 기준 일치 */
-      homePower: teamPower(),
+      homePower: natOn ? DS.V109.natPower(natW.squad, natW.formation || S.formation, mgrLockNow()) : teamPower(),
       awayPower: awayPow,
       /* v42 — 각성·패시브(선수별) · 감독 스킬 · 포메이션 숙련도 · 챌린지 타워 룰 · 클럽하우스 보정 */
       v42: v42MatchPayload(kind, prep),
@@ -9372,6 +9391,18 @@
           secMain: sm ? { form: sm.form, pos: sm.pos.slice(), stat: sm.stat, lvl: sm.lvl } : null,
           syn: synNow(),
           aiBonus: DS.V107.aiBonus(S)
+        };
+      })(),
+      /* v109 — 팀컬러 시너지 · 7각 주력 성향 상성 */
+      v109: (function () {
+        if (!DS.V109) { return null; }
+        var mine9 = natOn ? DS.V109.teamColor(natW.squad.slice(0, 11), mgrLockNow()) : teamColorNow();
+        var theirs9 = awayColorOf(prep);
+        var edge9 = (mine9 && theirs9 && mine9.key && theirs9.key) ? DS.V109.beats(mine9.key, theirs9.key) : 0;
+        return {
+          home: mine9 ? { key: mine9.key, name: mine9.name, count: mine9.count, value: mine9.value, mgrMatch: mine9.mgrMatch } : null,
+          away: theirs9 ? { key: theirs9.key, name: theirs9.name, count: theirs9.count, value: theirs9.value, mgrMatch: theirs9.mgrMatch } : null,
+          edge: edge9, edgeSide: edge9 > 0 ? 'home' : (edge9 < 0 ? 'away' : ''), edgeOvr: DS.V109.EDGE_OVR
         };
       })(),
       onHalftime: function () {
@@ -9433,6 +9464,14 @@
     }
     var oppTeam = prep.team, oppId = prep.id, venueHome = prep.venueHome;
     var lineup = matchLineup();
+    /* v109 — 국가대표팀 월드컵: 소집 명단 11명으로 출전 */
+    if (kind === 'worldcup' && DS.V109) {
+      var natW0 = v107() ? v107().wc.state : null;
+      if (natW0 && natW0.selDone && natW0.squad && natW0.squad.length >= 11) {
+        var natL = DS.V109.natLineup(natW0);
+        if (natL.length >= 8) { lineup = natL; }
+      }
+    }
     /* v80 — 고별전: 은퇴할 베테랑을 반드시 선발에 세운다(같은 포지션 자리를 우선 교체) */
     if (opt.retireId) {
       var heroP = byId(opt.retireId), hasHero = false, hi, slotI = -1, si;
@@ -9444,7 +9483,7 @@
       }
     }
     if (lineup.length < 8) { toast('선발 선수가 부족합니다.'); return; }
-    if (S.condition < COND_GATE && kind !== 'farewell') {
+    if (S.condition < COND_GATE && kind !== 'farewell' && kind !== 'worldcup') {
       /* v25 — 조용히 막지 않고, 바로 회복하고 이어갈 수 있게 모달을 연다 */
       toast('선발 평균 체력 ' + S.condition + ' — 회복이 필요합니다. 휴식이나 드링크를 고르세요.');
       openConditionModal(kind, opt);
@@ -10031,6 +10070,14 @@
       tvFrom: DIV_TV[S.division] || 0,
       tvTo: DIV_TV[nextDiv] || 0
     };
+    /* v109 — **1부 리그 우승**을 달성하면 국가대표팀 감독 자격이 열리고,
+       그 시즌 말에 바로 첫 오퍼가 온다(그 뒤 4시즌마다). */
+    if (DS.V109 && S.division === 1 && myRank === 1) {
+      DS.V109.titleWon(S, S.season);
+      S.seasonReview.titleWon = true;
+      var natOf = DS.V109.offer(S, S.season);
+      if (natOf) { global.setTimeout(function () { toast('🌍 1부 우승 — 국가대표팀 감독 제안이 도착했습니다 (S매치)'); }, 1500); }
+    }
     /* v41 — FA컵 결산 · 결산 시상식 · 보드진 목표 결과 */
     cupFinishSeason();
     S.seasonReview.cup = {
@@ -10255,7 +10302,11 @@
         var lastAi = v7.ai.hist[v7.ai.hist.length - 1];
         if (aiBonus > 0) { S.log.push('S' + S.season + ' AI 동반 성장 — 리그 구단 표시 전력 +' + aiBonus + ' (우리 ' + lastAi.our + ')'); }
       }
-      if (DS.V107.wcDue(S.season) && v7.wc.offeredSeason < S.season) {
+      /* v109 — 오퍼 창구는 '1부 우승 → 그 시즌 말 + 4시즌마다'. V109.offer 가 회차를 관리한다. */
+      var natOffer = DS.V109 ? DS.V109.offer(S, S.season) : null;
+      if (natOffer) {
+        global.setTimeout(function () { toast('🌍 4시즌 주기 — 국가대표팀 감독 제안이 도착했습니다 (S매치)'); }, 1600);
+      } else if (!DS.V109 && DS.V107.wcDue(S.season) && v7.wc.offeredSeason < S.season) {
         v7.wc.offeredSeason = S.season;
         S.log.push('S' + S.season + ' 국가대표팀 임시 감독 제안 도착 — S매치에서 수락');
         global.setTimeout(function () { toast('🌍 4시즌 주기 — 국가대표팀 임시 감독 제안이 도착했습니다 (S매치)'); }, 1600);
@@ -12416,7 +12467,12 @@
   /* 효과 — 수석 스카우터 할인 · 아카데미 감독 유소년 보너스 */
   function scoutDiscount() { return Math.min(0.20, 0.05 * staffOf('scout').length); }
   function scoutCost(base) { return Math.max(50, Math.round(base * (1 - scoutDiscount()) / 10) * 10); }
-  function marketFee(base) { return Math.max(200, Math.round(base * (1 - scoutDiscount()) / 50) * 50); }
+  function marketFee(base, fromId) {
+    /* v109 — 국가대표에서 함께 뛴 라이벌 구단 에이스는 '우선 협상권'으로 20% 깎는다 */
+    var nat9 = (DS.V109 && fromId) ? DS.V109.scoutK(S, fromId) : 0;
+    var k = 1 - scoutDiscount() - nat9;
+    return Math.max(200, Math.round(base * Math.max(0.3, k) / 50) * 50);
+  }
   function academyPotBonus() { return 2 * Math.min(3, staffOf('academy').length); }
   function academyGrowthMult() { return 1 + 0.05 * Math.min(4, staffOf('academy').length); }
   function farewellDoneOf(id) { var v = ensureV80(); return !!(v.farewell && v.farewell.id === id && v.farewell.done); }
@@ -13692,6 +13748,23 @@
   function v107WcFinish(gf, ga, pkSo) {
     var v = v107();
     if (!DS.V107) { return null; }
+    /* v109 — 5경기(조별 3 + 4강 + 결승) · 국민 여론 · 대회 후 성장/스카우트 인연 */
+    if (DS.V109) {
+      var r9 = DS.V109.wcApply(S, gf, ga, pkSo);
+      if (!r9) { return null; }
+      if (r9.reward) {
+        S.money += r9.reward.money || 0;
+        S.fans += r9.reward.fans || 0;
+        if (r9.reward.rep) { repAdd(r9.reward.rep, '월드컵 ' + r9.stage + ' 승리'); }
+        if (r9.reward.mp) { addMp(r9.reward.mp, '월드컵 ' + r9.stage); }
+      }
+      if (r9.champion) { teamForm(5, '국가대표팀 월드컵 우승'); }
+      DS.V107.log(v, '월드컵 ' + r9.stage + (r9.win ? ' 승리 ' : ' 탈락 ') + gf + ':' + ga +
+        (r9.pk ? ' (PK ' + r9.pk[0] + '-' + r9.pk[1] + ')' : '') + (r9.reward ? ' — +' + r9.reward.money : ''));
+      toast(r9.toast || ('월드컵 ' + r9.stage));
+      save();
+      return r9;
+    }
     var drew = gf === ga, win = gf > ga, pk = null;
     if (drew) {
       pk = pkSo ? [pkSo.ours, pkSo.theirs] : pkShootout();
@@ -13965,6 +14038,16 @@
       return true;
     }
     if (act === 'v107wcaccept') {
+      /* v109 — 수락하면 먼저 1·2부 전 구단에서 18명을 소집한다 */
+      if (DS.V109) {
+        DS.V109.wcNew(S, S.season);
+        natEdit = null;
+        save();
+        renderSmatch();
+        v109NatSheet();
+        toast('🌍 대표팀 감독 취임 — 1·2부 전 구단에서 18명을 소집하세요!');
+        return true;
+      }
       DS.V107.wcNew(S, S.season);
       DS.V107.log(v, '국가대표팀 임시 감독 수락 — 월드컵 시작');
       save();
@@ -14069,6 +14152,9 @@
   }
 
   function v42Action(act, t) {
+    /* v109 — 7종 성향 팀컬러·상성표·국가대표 선발/변수 */
+    if (typeof v109Action === 'function' && v109Action(act, t)) { return true; }
+    if (act === 'tc7') { tc7Sheet(); return true; }
     if (typeof v107Action === 'function' && v107Action(act, t)) { return true; }
     var id, v = ensureV42(), p;
     if (act === 'clubsub') {
@@ -16341,6 +16427,307 @@
       '이적하면 새 구단에서 새 챕터가 시작됩니다(선수단·유산은 유지).</div>' + rows);
   }
 
+  /* ═══════════════ v109 — 7종 성향 팀컬러 · 7각 상성 · 국가대표팀 개편 ═══════════════ */
+  function v109s() { return DS.V109 ? DS.V109.ensureState(S) : null; }
+  function mgrLockNow() { return DS.V109 ? DS.V109.mgrLock(mgr()) : 'fight'; }
+  function teamColorNow() { return DS.V109 ? DS.V109.teamColor(starters(), mgrLockNow()) : null; }
+  function awayColorOf(prep) {
+    if (!DS.V109 || !prep || !prep.squad) { return null; }
+    return DS.V109.teamColor(prep.squad.slice(0, 11), prep.mgr ? DS.V109.mgrLock(prep.mgr) : null);
+  }
+  /* 국가대표팀 이름 — 나라 이름 + 대표팀(언어별) */
+  function natTeamName() {
+    var nm = DS.Country ? DS.Country.name(S.country) : '';
+    var sfx = (DS.I18N && DS.I18N.lang !== 'ko') ? DS.I18N.t('대표팀') : '대표팀';
+    return nm ? nm + ' ' + sfx : sfx;
+  }
+  /* 선수 카드 옆 성향 배지 — 이적시장·유소년·선발 모두 같은 모양 */
+  function lockChip(p) {
+    if (!DS.V109 || !p || !p.lock) { return ''; }
+    var L = DS.V109.lockOf(p.lock);
+    return '<span class="lockchip" style="--lc:' + L.color + '"><i>' + DS.V109.iconOf(p.lock) + '</i>' + esc(L.name) + '</span>';
+  }
+  /* 스쿼드 상단 팀컬러 바 — '투지 4/5 · 다음 단계(+6)까지 1명' + 감독 일치 ×1.5 */
+  function tcBarHTML() {
+    var tc = teamColorNow();
+    if (!DS.V109 || !tc) { return ''; }
+    if (!tc.key) {
+      return '<span class="tcbar off"><b>팀컬러</b><span>같은 성향 3명부터 시너지</span></span>';
+    }
+    return '<span class="tcbar" style="--tc:' + tc.color + '">' +
+      '<b>' + tc.icon + ' ' + esc(tc.name) + ' ' + tc.count + (tc.next ? '/' + tc.next.need : '') + '</b>' +
+      (tc.value ? '<em>+' + tc.value + '</em>' : '') +
+      (tc.mgrMatch ? '<i class="x15">감독 일치 ×1.5</i>' : '') +
+      (tc.next ? '<span class="tcnext">다음 단계(+' + tc.next.value + ')까지 ' + (tc.next.need - tc.count) + '명</span>' : '<span class="tcnext">최고 단계</span>') +
+      '<button class="tcq" data-act="tc7" aria-label="7각 상성표">?</button></span>';
+  }
+  /* 경기 전 상대 주력 성향 상성 배지 + ? */
+  function tcMatchHTML(prepH) {
+    if (!DS.V109 || !prepH) { return ''; }
+    var mine = teamColorNow(), theirs = awayColorOf(prepH);
+    if (!mine || !theirs || !mine.key || !theirs.key) { return ''; }
+    var mu = DS.V109.matchupText(mine.key, theirs.key);
+    var cls = mu.edge > 0 ? 'win' : (mu.edge < 0 ? 'lose' : 'even');
+    return '<div class="lb-tc ' + cls + '">' +
+      '<span class="lbt-b" style="--lc:' + mine.color + '">' + mine.icon + ' ' + esc(mine.name) + ' ' + mine.count + '</span>' +
+      '<b class="lbt-a">' + (mu.edge > 0 ? '▶' : (mu.edge < 0 ? '◀' : '·')) + '</b>' +
+      '<span class="lbt-b r" style="--lc:' + theirs.color + '">' + theirs.icon + ' ' + esc(theirs.name) + ' ' + theirs.count + '</span>' +
+      '<em>' + (mu.edge > 0 ? '상성 우위 +3~4%' : (mu.edge < 0 ? '⚠ 상대에게 상성 불리' : '상성 무관')) + '</em>' +
+      '<button class="tcq" data-act="tc7" aria-label="7각 상성표">?</button></div>';
+  }
+  /* 7각 상성표 — 한눈에 보는 시트 */
+  function tc7Sheet() {
+    if (!DS.V109) { return; }
+    var C = DS.V109.CYCLE, i, n = C.length, cx = 150, cy = 146, r = 104;
+    function pt(i2) {
+      var a = (-90 + i2 * 360 / n) * Math.PI / 180;
+      return { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r };
+    }
+    var lines = '', nodes = '', legend = '';
+    for (i = 0; i < n; i++) {
+      var p1 = pt(i), p2 = pt((i + 1) % n), a1 = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+      var x1 = p1.x + Math.cos(a1) * 22, y1 = p1.y + Math.sin(a1) * 22;
+      var x2 = p2.x - Math.cos(a1) * 26, y2 = p2.y - Math.sin(a1) * 26;
+      var L = DS.V109.lockOf(C[i]);
+      lines += '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '" stroke="' + L.color + '" stroke-width="1.6" opacity=".55" marker-end="url(#tc7a)"/>';
+      legend += '<span class="tc7-lg" style="--lc:' + L.color + '">' + DS.V109.iconOf(C[i]) + ' ' + esc(L.name) + ' ▶ ' + esc(DS.V109.nameOf(C[(i + 1) % n])) + '</span>';
+    }
+    for (i = 0; i < n; i++) {
+      var pp = pt(i), LL = DS.V109.lockOf(C[i]);
+      nodes += '<g class="tc7-n"><circle cx="' + pp.x.toFixed(1) + '" cy="' + pp.y.toFixed(1) + '" r="19" fill="' + LL.color + '26" stroke="' + LL.color + '" stroke-width="1.6"/>' +
+        '<text x="' + pp.x.toFixed(1) + '" y="' + (pp.y + 4).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="700" fill="' + LL.color + '">' + esc(LL.name) + '</text></g>';
+    }
+    setSheet('7각 성향 상성표',
+      '<div class="tc7-flex"><div class="tc7-wrap"><svg viewBox="0 0 300 292" class="tc7svg">' +
+      '<defs><marker id="tc7a" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#d8e2c8"/></marker></defs>' +
+      lines + nodes + '</svg></div>' +
+      '<div class="tc7-side"><div class="tc7-top">상대 주력 성향을 상성으로 이기면 경기에서 <b>조직력·결정력 +3~4%</b> 우위가 붙습니다. 11명 중 가장 많은 성향이 그 팀의 주력입니다.</div>' +
+      '<div class="tc7-legend">' + legend + '</div>' +
+      '<div class="tiny muted">바깥 화살표는 ‘이긴다’ 방향입니다. 3·5·7·9·11명 팀컬러 시너지(조직력 +2·4·6·8·10)는 감독 성향이 같으면 ×1.5(3·6·9·12·15)가 됩니다.</div></div></div>',
+      'tc7-sheet');
+  }
+
+  /* ── 국가대표팀 선발 시트 ─────────────────────────── */
+  var natEdit = null;
+  function natEditInit() {
+    var w = v107() && v107().wc.state;
+    var list = (w && w.squad && w.squad.length) ? w.squad.slice(0, 18) : DS.V109.autoNat(S, DS.V109.natPool(S), S.formation);
+    natEdit = { list: list, filter: 'all', sort: 'ovr' };
+    return natEdit;
+  }
+  function natPoolRows() {
+    var pool = DS.V109.natPool(S), sel = {}, i, p, out = [];
+    for (i = 0; i < natEdit.list.length; i++) { if (natEdit.list[i]) { sel[natEdit.list[i].id] = 1; } }
+    for (i = 0; i < pool.length; i++) {
+      p = pool[i];
+      if (sel[p.id]) { continue; }
+      if (natEdit.filter === 'd1' && p.homeDiv !== 1) { continue; }
+      if (natEdit.filter === 'd2' && p.homeDiv !== 2) { continue; }
+      if (natEdit.filter !== 'all' && natEdit.filter !== 'd1' && natEdit.filter !== 'd2' && p.lock !== natEdit.filter) { continue; }
+      out.push(p);
+    }
+    if (natEdit.sort === 'lock') {
+      out.sort(function (a, b) {
+        var ia = DS.V109.CYCLE.indexOf(a.lock), ib = DS.V109.CYCLE.indexOf(b.lock);
+        return (ia - ib) || (DS.ratingOf(b) - DS.ratingOf(a));
+      });
+    } else if (natEdit.sort === 'age') {
+      out.sort(function (a, b) { return (a.age || 99) - (b.age || 99); });
+    } else {
+      out.sort(function (a, b) { return DS.ratingOf(b) - DS.ratingOf(a); });
+    }
+    return out;
+  }
+  function v109NatSheet() {
+    if (!DS.V109) { return; }
+    var w = v107() && v107().wc.state;
+    if (!w) { toast('먼저 대표팀 감독 제안을 수락해 주세요.'); return; }
+    if (!natEdit) { natEditInit(); }
+    var i, p, chk = DS.V109.checkNat(natEdit.list);
+    var tc = DS.V109.teamColor(natEdit.list.slice(0, 11), mgrLockNow());
+    var divF = [{ k: 'all', n: '전체' }, { k: 'd1', n: '1부' }, { k: 'd2', n: '2부' }], divChips = '', lockChips = '', schips = '';
+    for (i = 0; i < divF.length; i++) {
+      divChips += '<button class="nfchip' + (natEdit.filter === divF[i].k ? ' on' : '') + '" data-act="v109natfilter" data-k="' + divF[i].k + '">' + divF[i].n + '</button>';
+    }
+    for (i = 0; i < DS.V109.CYCLE.length; i++) {
+      var lk = DS.V109.CYCLE[i], lc = DS.V109.lockOf(lk);
+      lockChips += '<button class="nfchip lk' + (natEdit.filter === lk ? ' on' : '') + '" style="--lc:' + lc.color + '" data-act="v109natfilter" data-k="' + lk + '">' + DS.V109.iconOf(lk) + ' ' + lc.name + '</button>';
+    }
+    var sorts = [{ k: 'ovr', n: 'OVR순' }, { k: 'lock', n: '성향순' }, { k: 'age', n: '나이순' }];
+    for (i = 0; i < sorts.length; i++) {
+      schips += '<button class="nfchip s' + (natEdit.sort === sorts[i].k ? ' on' : '') + '" data-act="v109natsort" data-k="' + sorts[i].k + '">' + sorts[i].n + '</button>';
+    }
+    var selRows = '', poolRows = '', pool = natPoolRows();
+    for (i = 0; i < natEdit.list.length; i++) {
+      p = natEdit.list[i];
+      if (!p) { continue; }
+      selRows += '<div class="natsel-row' + (i < 11 ? ' xi' : '') + '">' +
+        '<span class="nsi">' + (i + 1) + '</span><b>' + esc(shortName(p.name)) + '</b>' +
+        '<span class="nsp">' + esc(p.pos) + '</span>' + lockChip(p) +
+        '<span class="nst">' + esc(p.homeTeam === 'me' ? '내 구단' : '') + '</span>' +
+        '<em>' + DS.ratingOf(p) + '</em>' +
+        '<button class="nsx" data-act="v109natdel" data-id="' + p.id + '" aria-label="빼기">✕</button></div>';
+    }
+    if (!selRows) { selRows = '<div class="tiny muted">아직 아무도 없습니다 — [추천 명단]을 눌러 시작하세요.</div>'; }
+    for (i = 0; i < pool.length && i < 120; i++) {
+      p = pool[i];
+      poolRows += '<button class="natp-row" data-act="v109natadd" data-id="' + p.id + '">' +
+        '<b>' + esc(shortName(p.name)) + '</b><span class="nsp">' + esc(p.pos) + '</span>' + lockChip(p) +
+        '<span class="nst">' + esc(DS.V109.poolTeamName(S, p.homeTeam)) + '</span>' +
+        '<em>' + DS.ratingOf(p) + '</em><span class="nadd">＋</span></button>';
+    }
+    if (!poolRows) { poolRows = '<div class="tiny muted" style="padding:8px">이 필터에 더 넣을 선수가 없습니다.</div>'; }
+    var warnHTML = '';
+    for (i = 0; i < chk.warn.length; i++) { warnHTML += '<div class="natwarn ' + chk.warn[i].k + '">' + esc(chk.warn[i].text) + '</div>'; }
+    var body = '<div class="nat-top">' +
+      '<div class="nat-sum"><b>' + chk.n + '</b><span>/18명</span></div>' +
+      '<div class="nat-btns">' +
+      '<button class="btn primary sm" data-act="v109natfill">추천 명단</button>' +
+      '<button class="btn dark sm" data-act="v109natclear">비우기</button>' +
+      '<button class="btn gold sm" data-act="v109natok">18명 확정</button>' +
+      '</div></div>' + warnHTML +
+      '<div class="nat-tc" style="--lc:' + tc.color + '">' + (tc.key ? ('🌐 ' + tc.name + ' 팀컬러 ' + tc.count + ' · 조직력 +' + tc.value + (tc.mgrMatch ? ' · 감독 일치 ×1.5' : '')) : '같은 성향 3명부터 팀컬러 시너지') + '</div>' +
+      '<div class="nat-filter"><span>부</span>' + divChips + '<i class="nfsep"></i><span>성향</span>' + lockChips + '<i class="nfsep"></i>' + schips + '</div>' +
+      '<div class="nat-cols"><div class="nat-col"><div class="nc-h">소집 명단 (1~11 선발 · 12~18 벤치)</div>' + selRows + '</div>' +
+      '<div class="nat-col"><div class="nc-h">1·2부 전 구단 후보 ' + pool.length + '명</div>' +
+      '<div class="nat-pool">' + poolRows + '</div></div></div>';
+    setSheet('국가대표팀 선발 — 1·2부 전 구단', body, 'nat-sheet');
+  }
+  function v109NatConfirm() {
+    var w = v107() && v107().wc.state;
+    if (!w || !natEdit) { return; }
+    var chk = DS.V109.checkNat(natEdit.list);
+    if (!chk.ok) { toast(chk.warn.length ? chk.warn[0].text : '선발 11명이 필요합니다.'); return; }
+    w.squad = natEdit.list.slice(0, 18);
+    w.selDone = true;
+    w.formation = S.formation;
+    if (!w.opinion || typeof w.opinion.score !== 'number') {
+      w.opinion = DS.V109.opinionStart(w.squad, mgrLockNow(), S);
+    }
+    natEdit = null;
+    closeModal();
+    save();
+    renderSmatch();
+    var tc = DS.V109.teamColor(w.squad.slice(0, 11), mgrLockNow());
+    toast('🌍 대표팀 18명 확정 — ' + DS.V109.colorLine(tc));
+  }
+
+  /* ── 대회 직전 돌발 변수 (1회 · 2~3택) ─────────────── */
+  function v109WcEventSheet() {
+    var w = v107() && v107().wc.state;
+    if (!w || !DS.V109) { return; }
+    var ev = DS.V109.eventFor(w.season);
+    w._evKey = ev.k;
+    var i, opts = '';
+    for (i = 0; i < ev.opts.length; i++) {
+      var o = ev.opts[i];
+      opts += '<button class="wcev-opt" data-act="v109wcev" data-k="' + o.k + '"><b>' + esc(o.name) + '</b><span>' + esc(o.desc) + '</span></button>';
+    }
+    setSheet('대회 직전 돌발 변수 · ' + ev.name,
+      '<div class="tiny muted">' + esc(ev.desc) + '</div>' + opts +
+      '<div class="tiny muted">선택은 이번 대회 1회뿐입니다.</div>', 'wcev');
+  }
+  function v109WcEventPick(k) {
+    var w = v107() && v107().wc.state;
+    if (!w || !DS.V109) { return; }
+    var ev = DS.V109.eventFor(w.season), i, opt = null;
+    for (i = 0; i < ev.opts.length; i++) { if (ev.opts[i].k === k) { opt = ev.opts[i]; } }
+    if (!opt) { return; }
+    DS.V109.applyEvent(w, opt);
+    closeModal();
+    save();
+    renderSmatch();
+    toast('📰 [한하늘 특파원] ' + opt.name + ' — ' + opt.desc);
+  }
+
+  /* ── 국가대표팀 월드컵 카드 ───────────────────────── */
+  function v109WcHTML() {
+    if (!DS.V109 || !DS.V107) { return typeof v107WcHTML === 'function' ? v107WcHTML() : ''; }
+    var v = v107(), n = DS.V109.ensureState(S).nat, w = v && v.wc.state;
+    var unlocked = DS.V109.unlocked(S);
+    var head = '<div class="card wc-card span2"><div class="card-head"><span class="dot"></span><b>🌍 국가대표팀 · 월드컵</b>' +
+      '<span class="meta">' + (unlocked ? '1부 우승 해금' : '1부 우승 시 해금') + '</span></div>';
+    var last = '';
+    if (w && w.results && w.results.length) {
+      last = '<div class="tiny" style="color:rgba(238,242,255,.5);margin-top:3px">지난 대회(S' + w.season + ') — ' +
+        (w.champion ? '🏆 우승' : (w.results[w.results.length - 1].stage + ' 탈락')) + ' · 통산 우승 ' + (v.wc.trophies || 0) + '회</div>';
+    }
+    if (!unlocked) {
+      return head + '<div class="wc-lock"><b>🔒 1부 리그 우승을 달성하면 국가대표팀 감독 제안이 열립니다.</b>' +
+        '<span>' + (S.division === 1 ? ('지금 1부 ' + ourRank() + '위 — 우승까지 ' + Math.max(0, ourRank() - 1) + '계단') : '지금 2부 리그 — 먼저 1부 승격을 노리세요') + '</span></div>' + last + '</div>';
+    }
+    var active = !!(w && w.started && w.season === S.season && w.alive && w.round < DS.V109.WC.stages.length);
+    if (!active) {
+      if (DS.V109.wcDue(S, S.season)) {
+        return head + '<div class="tiny" style="color:rgba(238,242,255,.62);margin-bottom:7px">시즌 ' + S.season + ' — 대표팀 감독 제안이 도착했습니다. <b>1·2부 전 구단</b>에서 18명을 직접 소집해 <b>조별 3경기 → 4강 → 결승</b>을 지휘합니다.</div>' +
+          '<button class="btn gold wide" data-act="v107wcaccept">대표팀 감독 수락 · 선수단 구성</button>' + last + '</div>';
+      }
+      return head + '<div class="tiny" style="color:rgba(238,242,255,.62)">다음 월드컵은 <b>시즌 ' + (n.nextAt || 0) +
+        '</b> — 4시즌마다 대표팀 감독 제안이 옵니다.' + (n.titles ? ' · 1부 우승 ' + n.titles + '회' : '') + '</div>' + last + '</div>';
+    }
+    var nx = DS.V109.wcNext(S), op = w.opinion || { score: 50 }, ol = DS.V109.opinionLabel(op.score || 50);
+    var tc = (w.squad && w.squad.length) ? DS.V109.teamColor(w.squad.slice(0, 11), mgrLockNow()) : null;
+    var group = w.round < DS.V109.WC.groupGames;
+    var stageLine = group ? ('조별리그 ' + (w.round + 1) + '/3 · ' + w.wins + '승 — 2승 이상이면 4강') : (DS.V109.WC.stages[w.round] + ' · 지면 탈락');
+    return head +
+      '<div class="wc-row"><span class="wc-chip">' + DS.V109.WC.stages[w.round] + '</span>' +
+      '<b class="b" style="color:#eef2ff;font-size:12px">vs ' + esc(nx ? nx.team.short : '') + ' <span class="tiny">전력 ' + (nx ? nx.team.strength : '') + '</span></b>' +
+      (w.selDone ? '<button class="btn gold sm" data-act="v109wckick">월드컵 킥오프</button>' : '<button class="btn gold sm" data-act="v109natsheet">선수단 구성</button>') +
+      '</div>' +
+      '<div class="wc-op-row"><span>국민 여론</span><div class="wc-op-bar"><i style="width:' + clamp(op.score || 50, 0, 100) + '%;background:' + ol.color + '"></i></div>' +
+      '<b style="color:' + ol.color + '">' + ol.name + ' ' + (op.score || 50) + '</b></div>' +
+      (op.head ? '<div class="wc-op-head">📰 ' + esc(op.head) + '</div>' : '') +
+      '<div class="tiny" style="color:rgba(238,242,255,.55);margin-top:4px">' + stageLine +
+      (tc && tc.key ? ' · 팀컬러 ' + esc(tc.name) + ' ' + tc.count + ' (+' + tc.value + ')' : '') + '</div>' +
+      '<div class="row" style="gap:4px;margin-top:5px;flex-wrap:wrap">' +
+      (w.selDone ? '<button class="btn dark sm" data-act="v109natsheet">선발 명단 · 교체</button>' : '') +
+      (!w.event && w.round === 0 ? '<button class="btn sm" data-act="v109wcev0">대회 직전 변수</button>' : '') +
+      '<button class="btn ghost sm" data-act="tc7">7각 상성표 ?</button></div>' +
+      '<div class="tiny" style="color:rgba(238,242,255,.4);margin-top:4px">무승부는 승부차기 · 리그 라운드·S매치 이용권을 쓰지 않습니다</div></div>';
+  }
+  function v109WcKick() {
+    var w = v107() && v107().wc.state;
+    if (!w || !DS.V109) { return; }
+    if (!w.selDone || !w.squad || w.squad.length < 11) { v109NatSheet(); toast('먼저 선발 11명을 확정해 주세요.'); return; }
+    if (!w.event && w.round === 0) { v109WcEventSheet(); return; }
+    closeModal();
+    startMatch('worldcup');
+  }
+  function v109Action(act, t) {
+    if (!act || act.indexOf('v109') !== 0) { return false; }
+    var k = (t && t.getAttribute) ? t.getAttribute('data-k') : '';
+    var id = (t && t.getAttribute) ? t.getAttribute('data-id') : '';
+    if (act === 'v109tc7') { tc7Sheet(); return true; }
+    if (act === 'v109natsheet') { v109NatSheet(); return true; }
+    if (act === 'v109natfilter') { if (natEdit) { natEdit.filter = k; } v109NatSheet(); return true; }
+    if (act === 'v109natsort') { if (natEdit) { natEdit.sort = k; } v109NatSheet(); return true; }
+    if (act === 'v109natadd') {
+      if (!natEdit) { natEditInit(); }
+      if (natEdit.list.length >= 18) { toast('18명이 가득 찼습니다 — 한 명을 빼고 넣어 주세요.'); return true; }
+      var pool = DS.V109.natPool(S), i, hit = null;
+      for (i = 0; i < pool.length; i++) { if (pool[i].id === id) { hit = pool[i]; } }
+      if (hit) { natEdit.list.push(hit); v109NatSheet(); }
+      return true;
+    }
+    if (act === 'v109natdel') {
+      if (!natEdit) { return true; }
+      natEdit.list = natEdit.list.filter(function (p) { return p && p.id !== id; });
+      v109NatSheet();
+      return true;
+    }
+    if (act === 'v109natfill') {
+      natEdit.list = DS.V109.autoNat(S, DS.V109.natPool(S), S.formation);
+      v109NatSheet();
+      return true;
+    }
+    if (act === 'v109natclear') { natEdit.list = []; v109NatSheet(); return true; }
+    if (act === 'v109natok') { v109NatConfirm(); return true; }
+    if (act === 'v109wckick') { v109WcKick(); return true; }
+    if (act === 'v109wcev0') { v109WcEventSheet(); return true; }
+    if (act === 'v109wcev') { v109WcEventPick(k); return true; }
+    return false;
+  }
+
   DS.game = {
     state: function () { return S; },
     /* v89 — 구단 비서 QA 훅(검수 하네스 전용) */
@@ -16456,6 +16843,36 @@
         return { id: t2.id, name: t2.name, strength: t2.strength, eff: effPowOf(t2), squadAvg: Math.round(sum / Math.max(1, sq.length) * 10) / 10 };
       },
       /* ═════════ v107 QA — 스킬트리 게이트 · 시너지 · 비서 2줄 · 스킨 · 프레스티지/캠프 · 월드컵 · 광장 ═════════ */
+      /* v109 — 7종 성향 팀컬러·7각 상성·국가대표 개편 계측 */
+      v109: function () {
+        var s9 = DS.V109 ? DS.V109.ensureState(S) : null, w = v107() ? v107().wc.state : null;
+        var tc = teamColorNow();
+        return {
+          ver: 109, unlocked: DS.V109 ? DS.V109.unlocked(S) : false,
+          nat: s9 ? JSON.parse(JSON.stringify(s9.nat)) : null,
+          due: DS.V109 ? DS.V109.wcDue(S, S.season) : false,
+          nextAt: DS.V109 ? DS.V109.nextWindow(S) : 0,
+          teamColor: tc, mgrLock: mgrLockNow(), mgrDist: DS.V109 ? DS.V109.mgrDist() : null,
+          wc: w ? { round: w.round, wins: w.wins, alive: w.alive, selDone: !!w.selDone, squad: (w.squad || []).length,
+            opinion: w.opinion || null, event: w.event || null, results: (w.results || []).slice(),
+            next: DS.V109 ? DS.V109.wcNext(S) : null } : null,
+          steps: DS.V109 ? DS.V109.qa.steps() : null,
+          dist7: DS.V109 ? DS.V109.qa.dist7(S) : null
+        };
+      },
+      /* v109 — 검수 하네스: 대표팀 수락 → 추천 명단 → 확정 → 한 경기 정산 */
+      v109nat: {
+        accept: function () { return v107Action('v107wcaccept', null); },
+        open: function () { v109NatSheet(); return true; },
+        auto: function () { natEdit = null; natEditInit(); return natEdit.list.map(function (p) { return { name: p.name, pos: p.pos, lock: p.lock, ovr: DS.ratingOf(p) }; }); },
+        confirm: function () { if (!natEdit) { natEditInit(); } v109NatConfirm(); return v107() ? v107().wc.state : null; },
+        filter: function (k) { if (natEdit) { natEdit.filter = k; } v109NatSheet(); return true; },
+        poolSize: function () { return DS.V109.natPool(S).length; },
+        event: function (k) { if (k) { v109WcEventPick(k); } else { v109WcEventSheet(); } return true; },
+        finish: function (gf, ga, pk) { return v107WcFinish(gf, ga, pk || null); },
+        kick: function () { v109WcKick(); return true; },
+        title: function () { DS.V109.titleWon(S, S.season); var o = DS.V109.offer(S, S.season); return { titles: DS.V109.ensureState(S).nat.titles, offer: o }; }
+      },
       v107: function () {
         var v = v107(), ms = DS.V107.mpState(S);
         return {
@@ -16953,8 +17370,14 @@
       opt = opt || {};
       var prep = opt.prep || prepareOpp(kind || 'league', opt);
       if (!prep) { return null; }
-      var cfg = buildMatchCfg(prep, kind || 'league', matchLineup());
-      var lu = matchLineup(), mine = [], i;
+      /* v109 — 국가대표팀 월드컵은 소집 명단으로 cfg 를 만든다(실제 startMatch 와 같은 경로) */
+      var lu = matchLineup();
+      if ((kind || 'league') === 'worldcup' && DS.V109 && v107() && v107().wc.state && v107().wc.state.selDone) {
+        var nl9 = DS.V109.natLineup(v107().wc.state);
+        if (nl9.length >= 8) { lu = nl9; }
+      }
+      var cfg = buildMatchCfg(prep, kind || 'league', lu);
+      var mine = [], i;
       for (i = 0; i < lu.length; i++) { mine.push(lu[i].player); }
       return {
         cfg: cfg, teamPower: teamPower(), awayPower: cfg.awayPower,
@@ -16962,7 +17385,7 @@
         homeRawAvg: Math.round(squadRawAvg(mine) * 10) / 10,
         awayRawAvg: Math.round(squadRawAvg(prep.squad) * 10) / 10,
         awayPowerEff: Math.round(squadPower(prep.squad, prep.formation) * 10) / 10,
-        homePowerEff: Math.round(squadPower(mine, S.formation) * 10) / 10,
+        homePowerEff: Math.round(squadPower(mine, cfg.homeFormation) * 10) / 10,
         oppPowerDisp: effPowOf(prep.team)
       };
     },

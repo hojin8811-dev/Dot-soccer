@@ -7197,3 +7197,136 @@ body:not(.lang-ko) .tier {
   width: auto; min-width: 14px; padding: 0 2px; border-radius: 7px;
   font-size: 6.2px; letter-spacing: -.25px;
 }
+
+/* ═══════════════ v109 — 7종 성향 팀컬러 · 7각 상성 · 국가대표팀 개편 ═══════════════ */
+/* 스쿼드 상단 팀컬러 바 */
+.tcbar {
+  display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 2px 5px 2px 6px;
+  border-radius: 8px; border: 1px solid rgba(255,255,255,.10);
+  background: linear-gradient(180deg, rgba(18,42,36,.72), rgba(9,24,20,.66));
+  font-size: 9.5px; color: rgba(233,244,221,.72); white-space: nowrap; max-width: 46%;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.tcbar b { color: var(--tc, #cfe6b8); font-weight: 900; font-size: 10px; }
+.tcbar em { font-style: normal; font-weight: 900; color: #c8f169; font-size: 10px; }
+.tcbar .x15 { font-style: normal; font-size: 8.5px; font-weight: 900; color: #ffd97c; }
+.tcbar .tcnext { font-size: 8.5px; color: rgba(233,244,221,.55); }
+.tcbar.off b { color: #93b3a4; }
+.tcq {
+  flex: 0 0 auto; width: 15px; height: 15px; border-radius: 50%; border: 1px solid rgba(255,255,255,.3);
+  background: rgba(255,255,255,.08); color: #dfeccd; font-size: 9px; font-weight: 900; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center; padding: 0;
+}
+/* 라커룸 성향 카드 — 7칩 */
+.sq-syn .lchip {
+  display: inline-flex; align-items: center; gap: 2px; margin: 0 3px 3px 0; padding: 1px 5px;
+  border-radius: 8px; border: 1px solid color-mix(in srgb, var(--lc, #889) 42%, transparent);
+  background: color-mix(in srgb, var(--lc, #889) 14%, transparent);
+  color: var(--lc, #cfe6b8); font-size: 9px; font-weight: 800;
+}
+.sq-syn .lchip b { color: #eef7e0; font-size: 9.5px; }
+.sq-syn .lchip.on { box-shadow: 0 0 0 1px #c8f169 inset; color: #d9ffa6; }
+.sq-syn .tc-fx { font-size: 9px; color: rgba(233,244,221,.7); line-height: 1.35; margin-top: 3px; }
+.sq-syn .tc-fx em { font-style: normal; font-weight: 900; color: #ffd97c; }
+.sq-syn .tc-fx b { font-weight: 900; }
+/* 이적시장 · 유소년 성향 배지 */
+.lockchip {
+  display: inline-flex; align-items: center; gap: 2px; padding: 0 4px; border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--lc, #889) 46%, transparent);
+  background: color-mix(in srgb, var(--lc, #889) 16%, transparent);
+  color: var(--lc, #cfe6b8); font-size: 8.5px; font-weight: 800; line-height: 1.5; white-space: nowrap;
+}
+.lockchip i { font-style: normal; font-size: 8px; }
+/* 경기 전 상성 배지 */
+.lb-tc {
+  display: flex; align-items: center; gap: 5px; margin: 3px 0 0; padding: 2px 4px 2px 0;
+  font-size: 9px; color: rgba(233,244,221,.74); white-space: nowrap; overflow: hidden;
+}
+.lb-tc .lbt-b {
+  padding: 1px 5px; border-radius: 7px; font-weight: 900; color: var(--lc, #dfeccd);
+  border: 1px solid color-mix(in srgb, var(--lc, #889) 45%, transparent);
+  background: color-mix(in srgb, var(--lc, #889) 15%, transparent);
+}
+.lb-tc .lbt-a { color: #ffd97c; font-weight: 900; font-size: 10px; }
+.lb-tc em { font-style: normal; font-size: 8.6px; color: rgba(233,244,221,.6); overflow: hidden; text-overflow: ellipsis; }
+.lb-tc.win em { color: #c8f169; font-weight: 900; }
+.lb-tc.lose em { color: #ffab84; font-weight: 900; }
+/* 7각 상성표 시트 */
+.tc7-top { font-size: 9.5px; color: rgba(233,244,221,.74); line-height: 1.4; margin-bottom: 4px; }
+.tc7-flex { display: grid; grid-template-columns: 1.12fr 1fr; gap: 8px; align-items: center; }
+.tc7-wrap { display: flex; justify-content: center; }
+.tc7svg { width: 100%; max-width: 280px; height: auto; max-height: 250px; }
+.tc7-side { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tc7-legend { display: flex; flex-wrap: wrap; gap: 2px 5px; }
+
+.tc7-lg {
+  font-size: 8.6px; font-weight: 800; color: var(--lc, #cfe6b8);
+  padding: 1px 5px; border-radius: 7px; border: 1px solid color-mix(in srgb, var(--lc, #889) 40%, transparent);
+  background: color-mix(in srgb, var(--lc, #889) 12%, transparent); white-space: nowrap;
+}
+/* 국가대표 카드 — 잠금·여론·이벤트 */
+.wc-lock {
+  display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 9px;
+  border: 1px dashed rgba(255,217,124,.32); background: rgba(255,217,124,.06);
+  font-size: 10px; color: #f0e2bc;
+}
+.wc-lock span { font-size: 9px; color: rgba(238,242,255,.6); }
+.wc-op-row { display: flex; align-items: center; gap: 6px; margin-top: 5px; font-size: 9px; color: rgba(238,242,255,.6); }
+.wc-op-row .wc-op-bar { flex: 1 1 auto; height: 7px; border-radius: 5px; background: rgba(255,255,255,.10); overflow: hidden; }
+.wc-op-row .wc-op-bar i { display: block; height: 100%; border-radius: 5px; transition: width .35s; }
+.wc-op-row b { font-size: 9.5px; font-weight: 900; white-space: nowrap; }
+.wc-op-head { margin-top: 4px; font-size: 9.4px; font-weight: 800; color: #ffe3a8; line-height: 1.35; }
+.wcev-opt {
+  display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; margin-top: 5px;
+  padding: 7px 9px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14);
+  background: linear-gradient(180deg, rgba(26,54,45,.9), rgba(12,30,25,.9)); color: #eaf6dd;
+}
+.wcev-opt b { font-size: 11px; font-weight: 900; }
+.wcev-opt span { font-size: 9px; color: rgba(233,244,221,.66); }
+/* 국가대표 선발 시트 */
+.nat-sheet .sheet-body { display: flex; flex-direction: column; }
+.nat-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.nat-sum { display: flex; align-items: baseline; gap: 3px; font-size: 10px; color: rgba(233,244,221,.7); }
+.nat-sum b { font-size: 17px; font-weight: 900; color: #eaf6dd; }
+.nat-sum em { font-style: normal; font-size: 9px; font-weight: 900; margin-left: 4px; }
+.nat-btns { display: flex; gap: 4px; }
+.natwarn { margin-top: 4px; font-size: 9px; font-weight: 800; color: #ffc59a; }
+.natwarn.need { color: #ffd97c; }
+.nat-filter { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; margin-top: 5px; font-size: 9px; color: rgba(233,244,221,.5); }
+.nfchip {
+  padding: 1px 6px; border-radius: 8px; border: 1px solid rgba(255,255,255,.14);
+  background: rgba(255,255,255,.05); color: rgba(233,244,221,.78); font-size: 8.8px; font-weight: 800;
+}
+.nfchip.on { background: #c8f169; border-color: #c8f169; color: #16281f; }
+.nfchip.lk { color: var(--lc, #dfeccd); border-color: color-mix(in srgb, var(--lc, #889) 44%, transparent); }
+.nfchip.lk.on { background: var(--lc, #c8f169); color: #101b16; }
+.nfsep { display: inline-block; width: 1px; height: 12px; background: rgba(255,255,255,.16); margin: 0 2px; }
+.nat-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 8px; margin-top: 6px; min-height: 0; }
+.nat-col { min-width: 0; display: flex; flex-direction: column; }
+.nc-h { font-size: 9px; font-weight: 900; color: rgba(233,244,221,.55); margin-bottom: 3px; }
+.nat-pool { max-height: 46vh; overflow-y: auto; padding-right: 2px; }
+.natsel-row, .natp-row {
+  display: flex; align-items: center; gap: 3px; width: 100%; padding: 2px 4px; margin-bottom: 2px;
+  border-radius: 8px; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.035);
+  font-size: 9.5px; color: #e7f1da; text-align: left;
+}
+.natsel-row.xi { border-color: rgba(200,241,105,.35); background: rgba(200,241,105,.07); }
+.natsel-row .nsi { flex: 0 0 12px; width: 12px; font-size: 7.6px; font-weight: 900; color: rgba(233,244,221,.5); text-align: right; }
+.natsel-row > *, .natp-row > * { min-width: 0; }
+.natsel-row b, .natp-row b { flex: 0 1 auto; font-size: 9.4px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 66px; }
+.nsp { flex: 0 0 20px; font-size: 7.6px; font-weight: 900; color: rgba(233,244,221,.55); }
+.natsel-row .lockchip, .natp-row .lockchip { flex: 0 0 auto; flex-shrink: 0; min-width: 42px; font-size: 7.4px; padding: 0 3px; white-space: nowrap; overflow: hidden; line-height: 1.5; }
+.nst { flex: 1 1 18px; font-size: 7.6px; color: rgba(233,244,221,.45); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.natsel-row em, .natp-row em { flex: 0 0 18px; font-style: normal; font-weight: 900; font-size: 9.4px; color: #eaf6dd; text-align: right; }
+.nsx { flex: 0 0 14px; width: 14px; height: 14px; border-radius: 5px; border: 1px solid rgba(255,120,90,.35); background: rgba(255,120,90,.12); color: #ffb3a0; font-size: 7px; line-height: 1; padding: 0; }
+.nadd { flex: 0 0 11px; color: #c8f169; font-weight: 900; font-size: 10px; text-align: center; }
+.nat-tc { margin-top: 4px; font-size: 9.4px; font-weight: 800; color: #eaf6dd; }
+.nat-tc::first-letter { color: var(--lc, #cfe6b8); }
+.natp-row:active { background: rgba(200,241,105,.14); }
+/* 창단식 튜토리얼 한 줄 */
+.st-say.tc-tut { margin-top: 3px; font-size: 11px; color: #ffe3a8; }
+body:not(.lang-ko) .natsel-row b, body:not(.lang-ko) .natp-row b { max-width: 96px; font-size: 9.4px; }
+body:not(.lang-ko) .nfchip { font-size: 8.4px; }
+.chip.nat9 { background: rgba(255,217,124,.14); color: #ffd97c; border: 1px solid rgba(255,217,124,.45); font-weight: 900; }
+.sq-tcrow { display: flex; align-items: center; padding: 2px 4px 1px; min-width: 0; }
+.sq-tcrow .tcbar { max-width: 100%; margin-left: 0; }
