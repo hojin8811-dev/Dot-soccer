@@ -360,7 +360,7 @@ def m_live():
         b = p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
         pg = b.new_page(viewport={'width': 844, 'height': 390})
         boot(pg)
-        v = pg.evaluate("""() => ({ ver: (document.querySelector('script[src*=game.js]')||{}).src,
+        v = pg.evaluate("""() => ({ ver: (document.querySelector('script[src*="game.js"]')||{}).src,
                                     pic: DS.PIC_COUNT, gk: DS.GK_PORTRAITS.length, field: DS.FIELD_PORTRAITS.length })""")
         chk(v['pic'] == 700 and v['gk'] == 80 and v['field'] == 620, '라이브 런타임 700 · 80 · 620', [v['pic'], v['gk'], v['field']])
         chk('v=100&b=112' in (v['ver'] or ''), '라이브 game.js 캐시버스터 b=112', v['ver'])
