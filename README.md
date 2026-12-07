@@ -16,7 +16,8 @@
 | **③** | 상성 가상 OVR · 계측 | `js/match.js` (`v109cfg`·`gapOf`·`M.v109()`) |
 | **④** | 1부 우승 기록·오퍼 창구 | `js/game.js` (`ensureSeasonReview` → `DS.V109.titleWon`/`offer`, `newSeason` → `offer`) |
 | **⑤** | 번역 | `js/i18n/patx-*.js`(마감·성향·국대 동적 패턴) · `js/i18n/<lang>.js`(v109 수동 사전) · `scripts/i18n_mt.py`(자동 번역 1,999문장) |
-| **⑥** | 검수 | `scripts/v109_check.py` — **로컬 75/75 PASS** · 캡처 `browser/v109/` |
+| **⑥** | 검수 | `scripts/v109_check.py` — **로컬 75/75 · 라이브 75/75 PASS** · 캡처 `browser/v109/` |
+| **⑦** | 라이브 | `https://hojin8811-dev.github.io/Dot-soccer/?v=109&b=124` · 커밋 `9fbeb3b` · Pages **built** · **md5 8/8 일치**(index·js/v109·js/game·js/match·js/data·css/style·sw·manifest) |
 
 **v108은 글로벌 동시 출시용 다국어 + 국가 프리셋 패치**입니다(2026-12-07).
 ① **7개 언어** — 한국어·영어·일본어·번체중국어·베트남어·스페인어·포르투갈어. 첫 실행에서 기기 언어를 자동 감지하고,
