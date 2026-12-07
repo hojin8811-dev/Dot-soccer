@@ -17,8 +17,9 @@ CHROME = os.environ.get('CHROME', '/workspace/.cache/ms-playwright/chromium_head
 PORT = int(os.environ.get('PORT', str(8700 + (os.getpid() % 200))))
 B, BB = '104', '119'
 LOCAL = f'http://127.0.0.1:{PORT}/index.html?v={B}&b={BB}'
-BLANK = f'http://127.0.0.1:{PORT}/privacy.html'
 URL = os.environ.get('URL') or LOCAL
+_BASE = URL.split('?')[0].rsplit('/', 1)[0]
+BLANK = _BASE + '/privacy.html'      # 같은 오리진의 게임 없는 페이지 — 세이브만 심는 자리(로컬·라이브 공용)
 MODE = sys.argv[2] if len(sys.argv) > 2 else 'all'
 OUT = os.path.join(ROOT, sys.argv[1] if len(sys.argv) > 1 else 'preview/v104')
 os.makedirs(OUT, exist_ok=True)
