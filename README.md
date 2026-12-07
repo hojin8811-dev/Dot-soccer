@@ -10,7 +10,7 @@
 | **④** | **저장** — `secretary.mgrAd`·`draftAd`·`mgrSeen` — 새로고침해도 사용 횟수·후보 그대로 | `js/game.js` |
 | **⑤** | **드래프트 카드 나이** — 제보 "드랩에 나이가 안떠": 뒤집은 카드 앞면이 `ST 63 · 19세`(포지션·OVR·나이), 완료 요약 카드에도 나이. OVR 밴드를 1점 넘던 카드(은 71)도 함께 수정 | `js/game.js` · `css/style.css` |
 
-라이브 `https://hojin8811-dev.github.io/Dot-soccer/?v=102&b=116` — `scripts/v102b_check.py` 로컬 **66/66** (감독 리롤 · 선수 리롤 · 3회 상한 · 새로고침 유지 · 844×390/740×360 footer 한 줄 · `__DS_ERRS 0`) · 캡처 `preview/v102b/` 3장.
+라이브 `https://hojin8811-dev.github.io/Dot-soccer/?v=102&b=116` — `scripts/v102b_check.py` 로컬 **66/66** (감독 리롤 · 선수 리롤 · 3회 상한 · 새로고침 유지 · 844×390/740×360 footer 한 줄 · `__DS_ERRS 0`) · 캡처 `preview/v102b/`(라이브 실기 `v102b-live-draft-age-844x390.png` 포함).
 
 ---
 

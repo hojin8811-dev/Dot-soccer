@@ -5,7 +5,7 @@
   mgrad : 감독 택1 화면 [📺 광고 보고 3/3] · 5초 광고 → 새 C급 3명(이미 본 후보 제외 · 성향 3종) · 3회 상한 · 중단하면 그대로
   draft : 드래프트 화면·뒤집기 전 광고 버튼 없음 → 1장 뒤집으면 등장 → 광고 → 새 5장(뒤집힘 초기화) · 무료 1회 소진 뒤에도 · 3회 상한
   shots : preview/v102b/{844x390,740x360} 대표 3장(감독 리롤 · 선수 리롤 · 광고 카드)
-  live  : 배포 뒤 라이브 md5 · 라이브 창단식 광고 리롤 · __DS_ERRS 0
+  live  : 배포 뒤 라이브 md5 · 라이브 창단식 광고 리롤 · 카드 나이 · __DS_ERRS 0
 
 사용:
   python3 scripts/v102b_check.py ver mgrad draft shots
@@ -381,6 +381,12 @@ def m_live(pg):
     after = pg.evaluate("()=>DS.game.v102.draftCards().map(c=>c.name)")
     chk(len([c for c in after if c in before]) == 0, '라이브 — 드래프트 카드 5장 새로', after)
     chk(pg.evaluate("()=>document.querySelectorAll('#m-sec .fdd-card.on').length") == 0, '라이브 — 뒤집힘 초기화')
+    pg.evaluate("()=>{DS.game.v102.flip(0);}")
+    pg.wait_for_timeout(650)
+    age = pg.evaluate("""()=>{const c=document.querySelectorAll('#m-sec .fdd-card')[0];
+      const a=c.querySelector('.fdd-front .fdd-age'); const w=DS.game.v102.draftCards()[0].age;
+      return {txt:a?a.textContent.trim():null, want:w+'세', meta:(c.querySelector('.fdd-meta')||{}).textContent};}""")
+    chk(age['txt'] == age['want'], '라이브 — 카드 앞면에 나이 %s' % age['want'], age)
     chk(pg.evaluate("()=>window.__DS_ERRS ? __DS_ERRS.length : 0") == 0, '__DS_ERRS 0')
     chk(not ERRS, '라이브 콘솔 오류 0', ERRS[:3])
 
