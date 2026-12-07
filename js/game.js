@@ -9797,9 +9797,9 @@
         ' · ' + ['19:30', '20:00', '21:00'][S.round % 3],
       stadium: (venueHome === false ? (oppTeam.short + ' 경기장') : (S.club.name.split(' ')[0] + ' 파크')),
       attendance: 380 + Math.floor(S.fans / 12),
-      homeName: S.club.name,
+      homeName: homeSideName(kind),
       awayName: oppTeam.name,
-      homeShort: S.club.name.split(' ')[0],
+      homeShort: homeSideName(kind).split(' ')[0],
       awayShort: oppTeam.short,
       homeEmblem: S.club.emblem,
       awayEmblem: oppTeam.emblem,
@@ -9871,7 +9871,7 @@
     ];
     S.lastReport = report;
     S.lastResult = {
-      homeName: S.club.name, awayName: oppTeam.name, gf: gf, ga: ga,
+      homeName: homeSideName(kind), awayName: oppTeam.name, gf: gf, ga: ga,
       mvp: report.mvp.name, mvpRating: report.mvpRating, reward: reward
     };
     if (S.log.length > 20) { S.log.shift(); }
@@ -10535,12 +10535,13 @@
     else if (kind === 'hof') { compTag = '올스타전'; }
     else if (kind === 'cont') { compTag = '대륙 챔피언스'; }
     else if (kind === 'cwc') { compTag = '클럽 월드컵'; }
+    else if (kind === 'worldcup') { var wcH = DS.V109 ? DS.V109.wcNext(S) : null; compTag = '🌍 월드컵 ' + (wcH ? wcH.stage : ''); }
     var box = document.getElementById('screen-match');
     if (box) { box.classList.remove('idle'); }
     box.innerHTML =
       '<div class="m-top">' +
       '<div class="mt-team home"><canvas data-emblem="' + S.club.emblem + '" data-kit="' + S.club.kit.shirt + '|' + S.club.kit.trim + '" width="20" height="24"></canvas>' +
-      '<span class="mt-name">' + esc(S.club.name) + '</span></div>' +
+      '<span class="mt-name">' + esc(homeSideName(kind)) + '</span></div>' +
       '<div class="mt-mid"><div class="mt-score"><b id="m-gf">0</b><i>:</i><b id="m-ga">0</b></div>' +
       '<span class="mt-clock" id="m-clock">00\'</span>' +
       (compTag ? '<span class="mt-comp">' + esc(compTag) + '</span>' : '') + '</div>' +
@@ -16436,6 +16437,11 @@
     return DS.V109.teamColor(prep.squad.slice(0, 11), prep.mgr ? DS.V109.mgrLock(prep.mgr) : null);
   }
   /* 국가대표팀 이름 — 나라 이름 + 대표팀(언어별) */
+  /* 이 경기가 '국가대표팀' 경기인가 — HUD·결과서의 홈 이름을 바꾼다 */
+  function natSideOn(kind) {
+    return kind === 'worldcup' && !!DS.V109 && !!v107() && !!v107().wc.state && !!v107().wc.state.selDone;
+  }
+  function homeSideName(kind) { return natSideOn(kind) ? natTeamName() : S.club.name; }
   function natTeamName() {
     var nm = DS.Country ? DS.Country.name(S.country) : '';
     var sfx = (DS.I18N && DS.I18N.lang !== 'ko') ? DS.I18N.t('대표팀') : '대표팀';
