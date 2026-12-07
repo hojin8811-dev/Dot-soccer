@@ -1,15 +1,23 @@
-/*! 꼬마일레븐 FC v99 — 원형 토큰 중계 연출 · 모달 다크 통일(방향 마커 · 공중볼 고도 · 패스 줄기 · 리시브 링 · 킥 아크 · 광각 카메라) · 관리자 전용 테스트 상점(IAP 브리지 · 스페셜 비서 단품 · 세이브 슬롯 · 편의/광고제거 패스 · 구단주 팩) · PK 직접 차기 · 오프닝 4컷 · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v99-20261206';
+/*! 꼬마일레븐 FC v100 — 시안 A BGM(로비·경기·빅매치 3테마 · 클라이맥스 레이어 · 사이드체인 펌핑 · 폰 스피커 EQ) · 왼쪽 플로팅 2.5D 독 · 2.5D 탭 아이콘 5종 · 2.5D 구단 엠블럼 9종 · 유소년 성장 완화 · 대표팀 차출 순환 · 빅클럽 오퍼 현실화 · 축구 구단 경영 RPG 서비스워커 (오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v100-20261207';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=99&b=110', './js/data.js?v=99&b=110', './js/pvp.js?v=99&b=110', './js/match.js?v=99&b=110', './js/bgm.js?v=99&b=110', './js/game.js?v=99&b=110', './js/iap.js?v=99&b=110',
+        './css/style.css?v=100&b=111', './js/data.js?v=100&b=111', './js/pvp.js?v=100&b=111', './js/match.js?v=100&b=111', './js/bgm.js?v=100&b=111', './js/game.js?v=100&b=111', './js/iap.js?v=100&b=111',
+        './assets/ui/tab-home.webp?v=100&b=111', './assets/ui/tab-smatch.webp?v=100&b=111',
+        './assets/ui/tab-squad.webp?v=100&b=111', './assets/ui/tab-club.webp?v=100&b=111',
+        './assets/ui/tab-shop.webp?v=100&b=111',
+        './assets/emblems/em-flame.webp?v=100&b=111', './assets/emblems/em-star.webp?v=100&b=111',
+        './assets/emblems/em-bolt.webp?v=100&b=111', './assets/emblems/em-crown.webp?v=100&b=111',
+        './assets/emblems/em-ball.webp?v=100&b=111', './assets/emblems/em-wave.webp?v=100&b=111',
+        './assets/emblems/em-claw.webp?v=100&b=111', './assets/emblems/em-moon.webp?v=100&b=111',
+        './assets/emblems/em-laurel.webp?v=100&b=111',
         './assets/hero-banner.jpg', './assets/secretaries/sec_haneul.webp', './assets/secretaries/sec_haneul_full.webp',
-        './assets/lobby/title-splash.webp?v=99&b=110',
-        './assets/opening/op-1.webp?v=99&b=110', './assets/opening/op-2.webp?v=99&b=110',
-        './assets/opening/op-3.webp?v=99&b=110', './assets/opening/op-4.webp?v=99&b=110',
+        './assets/lobby/title-splash.webp?v=100&b=111',
+        './assets/opening/op-1.webp?v=100&b=111', './assets/opening/op-2.webp?v=100&b=111',
+        './assets/opening/op-3.webp?v=100&b=111', './assets/opening/op-4.webp?v=100&b=111',
         './assets/lobby/stadium-night.webp', './assets/lobby/locker-tactics.webp',
         './assets/lobby/youth-night.webp', './assets/lobby/trophy-room.webp',
         './assets/lobby/transfer-stage.webp',

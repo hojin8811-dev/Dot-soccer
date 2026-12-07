@@ -3033,7 +3033,7 @@
        동 26~27세 (×1.00) · 은 25~26세 (×1.18) · 금 24~25세 (×1.38) · 레전드 22~23세 (×1.75)
      '×배'는 같은 나이에서의 성장 속도 표기다(18세 기준 완숙까지 걸리는 기간이 그만큼 짧다).
      실제 곡선은 DS.devTick 이 '완숙 목표 나이'에 맞춰 그린다 — 잠재가 큰 레전드도 잠재가 작은
-     동보다 늦어지지 않는다. 나이 단계(급성장/성숙기/정체기/하락기)와 유소년 ×2.2(21세까지)는 그대로다.
+     동보다 늦어지지 않는다. 나이 단계(급성장/성숙기/정체기/하락기)와 유소년 ×1.38(21세까지)은 그대로다.
      하락기는 모든 등급 32세부터 — 레전드는 22~31세 전성기를 동보다 4년 더 누린다. */
   var MATURE = {
     dong:   { from: 26, to: 27, mult: 1.00, tag: '표준',   desc: '무난하게 늦게 완성되는 기본 성장' },
@@ -3124,9 +3124,12 @@
     return { key: 'decline', name: '하락기', pct: 100, mature: m, desc: '32세+ 피지컬 하락' };
   };
 
-  /* 유소년(아카데미·승격 후에도 유지) EXP 가중 */
-  DS.YOUTH_EXP_MULT = 2.2;  /* v39 — 유소년 EXP 배율(×2.2 · 감독 youthMult)은 '21세까지'만. 22세부터는 일반 선수와 같다.
-     (유저 확정: "유망주도 21세까지") */
+  /* 유소년(아카데미·승격 후에도 유지) EXP 가중
+     v100 ④ — ×2.2 → ×1.38. v99까지는 16세 유망주가 21세까지 2.2배 EXP를 받아
+       한 시즌(38R)에 Lv.9까지 치솟았다(레벨 폭주). 1.38이면 같은 시즌 Lv.3~4 수준으로
+       자라 '한 시즌에 한 단계씩' 자연스러운 성장이 된다(레벨 요구치 4700+2150L 은 그대로).
+     감독 youthMult(최대 +30%)는 그대로 곱해진다. */
+  DS.YOUTH_EXP_MULT = 1.38;
   DS.YOUTH_AGE_MAX = 21;
   DS.isYouthOrigin = function (p) { return !!(p && (p.originYouth || p.youth)); };
   DS.youthBonusOn = function (p) {
@@ -3272,7 +3275,7 @@
     p.stats = statSheet(p);
   };
 
-  /* 경기 EXP 계산 — 기본 EXP × 종류 배율 × 나이 배율 × 감독 EXP × (유소년 ×2.2 · 감독 유소년 배율) */
+  /* 경기 EXP 계산 — 기본 EXP × 종류 배율 × 나이 배율 × 감독 EXP × (유소년 ×1.38 · 감독 유소년 배율) */
   DS.matchExpGain = function (p, o) {
     o = o || {};
     var g = DS.growthOf(o.mgr), stage = DS.ageStage(p && p.age);
@@ -4221,6 +4224,55 @@
     g.closePath();
   }
 
+  /* ═════════════ v100 — 2.5D 구단 엠블럼 이미지 ═════════════
+     assets/emblems/em-<id>.webp (128×128 · 9종) 을 한 번만 불러 캐시한다.
+     · 이미지가 준비되면 둥근 타일로 잘라 그리고, 구단 색(kit.shirt / trim)으로 외곽 테두리·글로우를 살린다.
+     · 아직 로드 전이면 기존 벡터 방패를 그대로 그린 뒤, 로드가 끝나면 화면의 모든 data-emblem 캔버스를 다시 칠한다
+       (폴백 호환 — 오프라인·구형 브라우저에서도 엠블럼이 빈다거나 깨지지 않는다). */
+  var EMB_IDS = ['flame', 'star', 'bolt', 'crown', 'ball', 'wave', 'claw', 'moon', 'laurel'];
+  var EMB_IMG = {}, EMB_READY = false;
+  function embImage(id) {
+    if (EMB_IDS.indexOf(id) < 0) { return null; }
+    return EMB_IMG[id] || null;
+  }
+  function embRepaint() {
+    if (!global.document || !global.document.querySelectorAll) { return; }
+    var list = global.document.querySelectorAll('canvas[data-emblem]'), i, c, parts, kit;
+    for (i = 0; i < list.length; i++) {
+      c = list[i];
+      parts = String(c.getAttribute('data-kit') || '').split('|');
+      kit = { shirt: parts[0], trim: parts[1] };
+      try { Art.drawEmblem(c, c.getAttribute('data-emblem'), kit); } catch (eR) { /* 무시 */ }
+    }
+  }
+  function embLoad() {
+    var i, n = 0, done = function () { n++; if (n >= EMB_IDS.length && !EMB_READY) { EMB_READY = true; embRepaint(); } };
+    for (i = 0; i < EMB_IDS.length; i++) {
+      (function (id) {
+        var im = new global.Image();
+        im.onload = function () { EMB_IMG[id] = im; done(); };
+        im.onerror = done;
+        im.src = 'assets/emblems/em-' + id + '.webp';
+      })(EMB_IDS[i]);
+    }
+  }
+  if (global.document && global.document.readyState === 'loading') {
+    global.document.addEventListener('DOMContentLoaded', embLoad);
+  } else {
+    embLoad();
+  }
+  /* 둥근 사각형 경로 — 이미지 타일·테두리 공용 */
+  function roundRect(g, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+    g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+    g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y);
+    g.closePath();
+  }
+
   Art.drawEmblem = function (canvas, id, kit) {
     if (!canvas) { return; }
     var g = canvas.getContext('2d');
@@ -4228,6 +4280,35 @@
     g.clearRect(0, 0, W, H);
     var shirt = (kit && kit.shirt) || '#c8432f';
     var trim = (kit && kit.trim) || '#f2e6c4';
+    /* v100 — 2.5D 이미지 엠블럼(준비됨) 이면 이것만 그리고 끝낸다 */
+    var img = embImage(id);
+    if (img && img.width) {
+      var iw = img.width, ih = img.height;
+      /* 정사각 아트를 캔버스 비율에 맞춰 cover 로 채운다 */
+      var sc = Math.max(W / iw, H / ih), dw = iw * sc, dh = ih * sc;
+      var dx = (W - dw) / 2, dy = (H - dh) / 2;
+      g.save();
+      roundRect(g, 0.5, 0.5, W - 1, H - 1, Math.min(W, H) * 0.24);
+      g.clip();
+      g.drawImage(img, dx, dy, dw, dh);
+      g.restore();
+      /* 구단 색 테두리 + 글로우 — 선택한 유니폼 색이 엠블럼 테두리에 그대로 보인다 */
+      g.save();
+      g.lineJoin = 'round';
+      g.shadowColor = shirt; g.shadowBlur = Math.max(3, W * 0.16);
+      g.lineWidth = Math.max(1.4, W * 0.055);
+      g.strokeStyle = trim;
+      roundRect(g, 1, 1, W - 2, H - 2, Math.min(W, H) * 0.24);
+      g.stroke();
+      g.restore();
+      g.save();
+      g.lineWidth = Math.max(0.8, W * 0.022);
+      g.strokeStyle = shade(shirt, -30);
+      roundRect(g, 1, 1, W - 2, H - 2, Math.min(W, H) * 0.24);
+      g.stroke();
+      g.restore();
+      return;
+    }
     var pad = Math.round(W * 0.07);
     var w = W - pad * 2, h = H - pad * 2;
     shieldPath(g, pad, pad, w, h);
@@ -4318,6 +4399,9 @@
     }
     g.restore();
   };
+
+  Art.emblemReady = function () { return EMB_READY; };
+  Art.emblemRepaint = embRepaint;
 
   /* ── 유니폼 (티셔츠) 미리보기 ── */
   Art.drawKit = function (canvas, kit, p) {

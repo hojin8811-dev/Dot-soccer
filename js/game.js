@@ -3395,6 +3395,57 @@
     }
     return best;
   }
+  /* ═════════════════ v100 ⑤ — 대표팀 차출 순환 ═════════════════
+     문제: v78~v99 는 매 4라운드마다 `storyAce()`(팀 최고 OVR)를 그대로 불러,
+       같은 에이스가 매년·매번 차출돼 혼자 괴물이 됐다.
+     해결: ① 시즌당 1인 1회(차출 명단에 오른 선수는 그 시즌 다시 부르지 않는다)
+           ② 포지션 그룹 순환(FW → MF → DF → GK) ③ 같은 그룹 안에서는 그 시즌 폼·OVR 이 좋은 선수.
+     명단에 오른 시점을 기록하므로, 사양(거절)해도 그 시즌에 또 편지가 오지 않는다(스팸 0). */
+  function natCoarse(pos) {
+    if (pos === 'GK') { return 'gk'; }
+    if (pos === 'ST' || pos === 'CF' || pos === 'LWF' || pos === 'RWF') { return 'fw'; }
+    if (pos === 'AM' || pos === 'CM' || pos === 'DM' || pos === 'LM' || pos === 'RM') { return 'mf'; }
+    return 'df';
+  }
+  var NAT_ROT = ['fw', 'mf', 'df', 'gk'];
+  function natState() {
+    var v = ensureV78(), st = v.story;
+    if (!st.nat || st.nat.season !== S.season) { st.nat = { season: S.season, ids: [], rot: 0 }; }
+    if (!st.nat.ids) { st.nat.ids = []; }
+    return st.nat;
+  }
+  function natCalledUp(p) {
+    var n = natState();
+    return !!(p && n.ids.indexOf(p.id) >= 0);
+  }
+  function natMark(p) {
+    var n = natState();
+    if (p && n.ids.indexOf(p.id) < 0) { n.ids.push(p.id); n.rot = (n.rot + 1) % NAT_ROT.length; }
+  }
+  /* 이번 시즌 대표팀에 부를 선수 — 이미 부른 선수는 제외하고 포지션 그룹을 돌린다 */
+  function natAce() {
+    var n = natState(), i, g, p, best, bv, f;
+    function pick(grp) {
+      best = null; bv = -1e9;
+      for (i = 0; i < S.squad.length; i++) {
+        p = S.squad[i];
+        if (p.pos === 'GK' && grp !== 'gk') { continue; }
+        if (grp === 'gk' && p.pos !== 'GK') { continue; }
+        if (natCoarse(p.pos) !== grp || natCalledUp(p)) { continue; }
+        f = DS.ensureForm(p);
+        var v = Math.max(DS.ratingOf(p), p.ovrMax || 0) * 10 + (f && typeof f.v === 'number' ? f.v : 0);
+        if (v > bv) { bv = v; best = p; }
+      }
+      return best;
+    }
+    /* 이번 순번의 포지션 그룹 → 없으면 나머지 그룹을 순서대로 */
+    var start = n.rot % NAT_ROT.length;
+    for (i = 0; i < NAT_ROT.length; i++) {
+      g = NAT_ROT[(start + i) % NAT_ROT.length];
+      if (pick(g)) { return best; }
+    }
+    return null;
+  }
   /* 4라운드마다 한 번, 확률적으로 한 통의 편지가 온다 — 국대 소집 → 빅클럽 오퍼 순으로 번갈아 */
   function v78MaybeStory() {
     var v = ensureV78(), st = v.story;
@@ -3406,14 +3457,16 @@
     if (!chance(0.62)) { st.lastRound = S.round; return false; }
     st.lastRound = S.round;
     var ovr = Math.max(DS.ratingOf(ace), ace.ovrMax || 0);
-    if (st.count % 2 === 0) {
-      st.pending = { type: 'national', pid: ace.id, name: ace.name, at: Date.now() };
+    /* v100 ⑤ — 대표팀은 순환 선발(시즌 1인 1회). 빅클럽 오퍼는 팀 최고 선수를 그대로 노린다. */
+    var nat = natAce();
+    if (st.count % 2 === 0 || ovr < 68) {
+      if (!nat) { st.count += 1; return false; }
+      natMark(nat);
+      st.pending = { type: 'national', pid: nat.id, name: nat.name, at: Date.now() };
+      ace = nat;
     } else {
-      if (ovr < 68) { st.pending = { type: 'national', pid: ace.id, name: ace.name, at: Date.now() }; }
-      else {
-        var club = DS.storyClubByIdx(st.count * 3 + S.season);
-        st.pending = { type: 'offer', pid: ace.id, name: ace.name, club: club.id, fee: Math.round(DS.marketValue(ace) * 2.2 / 100) * 100, at: Date.now() };
-      }
+      var club = DS.storyClubByIdx(st.count * 3 + S.season);
+      st.pending = { type: 'offer', pid: ace.id, name: ace.name, club: club.id, fee: offerFeeOf(ace), at: Date.now() };
     }
     st.count += 1;
     S.log.push('구단 앞으로 편지 — ' + (st.pending.type === 'national' ? '국가대표 소집 통지서' : '해외 구단 오퍼') + ' (' + ace.name + ')');
@@ -3455,7 +3508,7 @@
       }
     } else if (type === 'national') {
       var pend = v.story.pending;
-      p = p || (pend ? byId(pend.pid) : null) || storyAce();
+      p = p || (pend ? byId(pend.pid) : null) || natAce() || storyAce();
       if (!p) { toast('선수를 찾지 못했습니다.'); return; }
       title = DS.NAT_TEAM.name + ' 소집 — 가상 국가대표';
       desc = '대표팀 감독의 서명이 찍힌 소집 통지서가 왔습니다. ' + esc(shortName(p.name)) +
@@ -3472,7 +3525,7 @@
       p = p || (pend2 ? byId(pend2.pid) : null) || storyAce();
       if (!p) { toast('선수를 찾지 못했습니다.'); return; }
       var club2 = DS.storyClubOf((pend2 && pend2.club) || extra.club || 'atlas');
-      var fee2 = (pend2 && pend2.fee) || Math.round(DS.marketValue(p) * 2.2 / 100) * 100;
+      var fee2 = (pend2 && pend2.fee) || offerFeeOf(p);
       title = club2.name + ' 이적 오퍼';
       desc = club2.name + '에서 계약서를 보내왔습니다. ' + esc(shortName(p.name)) + '의 이름이 이미 찍혀 있습니다. 이적료 ' + fmt(fee2) + ' — 구단 역사에 남을 큰 결정입니다. 수락하면 선수는 떠나고, 거절하면 잔류를 선언하며 팬의 신뢰를 얻습니다.';
       rows = infoRow('구단', esc(club2.name) + ' · ' + esc(club2.region)) + infoRow('이적료', fmt(fee2)) +
@@ -3524,7 +3577,7 @@
       }
     } else if (type === 'offer') {
       var club = DS.storyClubOf(clubId || (pend && pend.club) || 'atlas');
-      var fee = (pend && pend.fee) || Math.round(DS.marketValue(p) * 2.2 / 100) * 100;
+      var fee = (pend && pend.fee) || offerFeeOf(p);
       if (choice === 'yes') {
         if (S.squad.length <= 12) { toast('선수단이 12명 이하일 때는 이적을 수락할 수 없습니다.'); return; }
         hofAdd(p, 'S' + S.season + ' ' + club.short + ' 이적', 'bigmove');
@@ -7409,7 +7462,7 @@
       var e = list[i], pct = Math.max(2, Math.min(100, Math.round(e.expLeft / Math.max(1, e.need) * 100)));
       rows += '<div class="ex-row' + (e.levels ? ' up' : '') + '">' +
         '<span class="ex-nm">' + esc(e.name) + '<em>' + e.pos + '</em>' +
-        (e.youth ? '<span class="ex-tag yth">유소년 ×' + (e.youthMult || 2.2) + ' · 21세까지</span>' : '') +
+        (e.youth ? '<span class="ex-tag yth">유소년 ×' + (e.youthMult || DS.YOUTH_EXP_MULT) + ' · 21세까지</span>' : '') +
         (e.stage && e.stage !== 'mature' ? '<span class="ex-tag ' + e.stage + '">' + e.stageName + '</span>' : '') +
         '</span>' +
         '<span class="ex-bar"><i style="width:' + pct + '%"></i></span>' +
@@ -8313,6 +8366,35 @@
      · awayPower: v88부터 원정도 **같은 잣대(squadPower — 적성·정포지션·키포지션·롤)**로 계산한다.
        v87까지는 squadRawAvg(보정 없는 평균 OVR)라 같은 전력에서도 매 경기 +12~13 이득이 났다.
        PvP만 예외 — 상대 스냅샷의 power는 그 구단의 teamPower(케미·감독 포함)라 그대로 쓴다(양쪽 대칭). */
+  /* ═════════════════ v100 — 빅매치 BGM 판정 ═════════════════
+     FA컵 결승 · 대륙 챔피언스 결승 · 클럽 월드컵 결승 · 리그 최종전(승격·강등 결정) · 숙적 더비 · 올스타전
+     은 'bigmatch'(D단조 136BPM 오케스트라 앤섬), 나머지는 'match'(A단조 132BPM 스타디움 앤섬).
+     판정 근거(why)를 cfg 로 넘겨 검증·HANDOFF 에서 그대로 확인할 수 있게 한다. */
+  function bigMatchInfo(kind, prep) {
+    if (kind === 'cup' && prep && prep.cupRound === CUP_ROUNDS.length - 1) { return { big: true, why: 'FA컵 결승' }; }
+    if (kind === 'cont' && prep && prep.contRound === DS.CONT_ROUNDS.length - 1) { return { big: true, why: '대륙 챔피언스 결승' }; }
+    if (kind === 'cwc' && prep && prep.cwcRound === DS.CWC_ROUNDS.length - 1) { return { big: true, why: '클럽 월드컵 결승' }; }
+    if (kind === 'hof') { return { big: true, why: '명예의 전당 올스타전' }; }
+    if (kind === 'farewell') { return { big: true, why: '베테랑 고별전' }; }
+    if (kind === 'league' && prep && prep.isRival) { return { big: true, why: '숙적 더비' }; }
+    if (kind === 'league' && S.fixtures && S.round >= S.fixtures.length - 1) { return { big: true, why: '리그 최종전' }; }
+    return { big: false, why: '' };
+  }
+  /* ═════════════════ v100 ⑦ — 타구단 오퍼 이적료 현실화 ═════════════════
+     v78~v99 는 시장가 ×2.2 라 "빅클럽이 시장가의 2배를 준다"는 비현실적인 값이었다.
+     v100 은 ×1.05~1.15(약 +10%) — 선수·시즌에 고정된 난수라 새로고침해도 값이 바뀌지 않는다. */
+  function offerFeeOf(p) {
+    var base = DS.marketValue(p), s = String((p && p.id) || '') + ':' + S.season, seed = 0, i;
+    for (i = 0; i < s.length; i++) { seed = (seed * 31 + s.charCodeAt(i)) % 100003; }
+    var k = 1.05 + (seed % 10) / 100;            /* 1.05 · 1.06 … 1.14 */
+    var fee = Math.round(base * k / 100) * 100;   /* 백원 단위 */
+    /* 백원 반올림이 시장가 +15%를 넘기거나 +5% 밑으로 내려가지 않게 걷어 낸다 */
+    var cap = Math.floor(base * 1.15 / 100) * 100;
+    var floorFee = Math.ceil(base * 1.05 / 100) * 100;
+    fee = Math.min(fee, cap);
+    fee = Math.max(fee, Math.min(floorFee, cap));
+    return fee;
+  }
   function buildMatchCfg(prep, kind, lineup) {
     var benchList = benchPlayers().map(function (b) {
       return { player: b, pos: b.pos, rating: DS.ratingOf(b) };
@@ -8369,6 +8451,8 @@
       managerSync: mgrSync(),
       managerTraits: DS.managerTraitText(mgr()),
       kind: kind,
+      /* v100 — 빅매치 BGM(오케스트라 앤섬) 판정 + 근거 라벨 */
+      v100: bigMatchInfo(kind, prep),
       /* v47 — 경기 중 승부처 전술 팁(도감에서 끌 수 있다) */
       tips: guideTipsOn(),
       /* v38 — 커스텀 전술 지시 · 라커룸 성향 시너지 · 팀 분위기 */
@@ -8826,7 +8910,7 @@
       var rr = rs[i], p = byId(rr.id);
       if (!p) { continue; }
       var gl = goalsBy[rr.name] || 0, as = assistsBy[rr.name] || 0;
-      /* v23 — 나이 곡선 · 감독 growth · 유소년 ×2.2 를 한곳(DS.matchExpGain)에서 계산한다 */
+      /* v23 — 나이 곡선 · 감독 growth · 유소년 배율(DS.YOUTH_EXP_MULT)을 한곳(DS.matchExpGain)에서 계산한다 */
       var calc = DS.matchExpGain(p, {
         rating: rr.rating, goals: gl, assists: as, kindMult: mult, base: 70, mgr: mgr()
       });
@@ -14716,6 +14800,32 @@
     /* v39 — 유소년 승격/매각 흐름 검증용 */
     youthPromote: doYouthPromote,
     /* v78 — 폼 드라마 · 서사 편지 · 명예의 전당 올스타 11 (검증 하네스 전용) */
+    v100: {
+      /* v100 ⑤ — 대표팀 차출 순환 검증: natAce() · 명단 마킹/초기화 · storyAce 와의 차이 */
+      natAce: function () { var p = natAce(); return p ? { id: p.id, name: p.name, pos: p.pos, ovr: DS.ratingOf(p) } : null; },
+      natList: function () { return natState().ids.slice(); },
+      natMark: function (id) { var p = byId(id); if (p) { natMark(p); } return natState().ids.slice(); },
+      natReset: function () { natState().ids = []; return true; },
+      /* v100 ⑦ — 빅클럽 오퍼 이적료(시장가 배율 1.05~1.15) */
+      offerFee: function (id) {
+        var p = (typeof id === 'number') ? S.squad[id] : (id ? byId(id) : (S.squad[0] || null));
+        if (!p) { return null; }
+        var fee = offerFeeOf(p), mv = DS.marketValue(p);
+        return { fee: fee, mv: mv, k: mv ? Math.round(fee / mv * 1000) / 1000 : 0, n: S.squad.length };
+      },
+      /* v100 — 빅매치 BGM 판정(결승·최종전·더비·올스타전) */
+      big: function (kind, cupRound) {
+        var prep = { cupRound: cupRound, contRound: cupRound, cwcRound: cupRound };
+        var out = {}, i, ks = ['league', 'cup', 'cont', 'cwc', 'hof', 'farewell', 'challenge'];
+        for (i = 0; i < ks.length; i++) { out[ks[i]] = bigMatchInfo(ks[i], prep); }
+        /* 리그 최종전 — 마지막 라운드 기준으로만 판정되므로 잠깐 돌려 본다 */
+        var keep = S.round, total = (S.fixtures ? S.fixtures.length : 38);
+        S.round = total - 1;
+        out.leagueLast = bigMatchInfo('league', {});
+        S.round = keep;
+        return out;
+      }
+    },
     v78: {
       state: function () { return ensureV78(); },
       ensureAll: function () { return ensureFormsAll(); },
@@ -14747,7 +14857,7 @@
         var st = ensureV78().story;
         if (type === 'offer') {
           var club = DS.storyClubByIdx(st.count + S.season);
-          st.pending = { type: 'offer', pid: p.id, name: p.name, club: club.id, fee: Math.round(DS.marketValue(p) * 2.2 / 100) * 100, at: Date.now() };
+          st.pending = { type: 'offer', pid: p.id, name: p.name, club: club.id, fee: offerFeeOf(p), at: Date.now() };
         } else {
           st.pending = { type: 'national', pid: p.id, name: p.name, at: Date.now() };
         }

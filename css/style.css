@@ -707,7 +707,7 @@ main {
 .sub-btns { display: flex; gap: 6px; margin-top: 9px; }
 .sub-btns .btn { flex: 1 1 0; }
 
-/* ───────── 하단 내비 ───────── */
+/* ───────── 하단 내비 (v100 — 2.5D 이미지 아이콘) ───────── */
 .tabbar {
   position: relative; z-index: 6;
   flex: 0 0 auto;
@@ -725,6 +725,11 @@ main {
   font-size: 8.5px; font-weight: 800; letter-spacing: .1px;
   cursor: pointer;
   transition: color .15s ease, background .15s ease;
+}
+/* v100 — 2.5D 탭 아이콘(128×128 WebP). 둥근 타일로 잘라 어두운 독 위에 얹는다 */
+.tabbar button .tb-ico {
+  width: 22px; height: 22px; border-radius: 6px; object-fit: cover; display: block;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .45);
 }
 .tabbar button svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 .tabbar button.on { color: #1d3b07; background: linear-gradient(170deg, #d6fb8a, #a8da4e); box-shadow: 0 4px 12px rgba(166, 216, 76, .25); }
@@ -1172,26 +1177,43 @@ main::-webkit-scrollbar { width: 0; height: 0; }
 #app { max-width: 1280px; }
 
 /* ── 상단 바 ── */
-.topbar { height: 36px; padding: 0 10px 0 62px; gap: 6px; }
+.topbar { height: 36px; padding: 0 10px 0 12px; gap: 6px; }
 .tb-emblem { width: 20px; height: 23px; }
 .tb-name { font-size: 12px; max-width: 190px; }
 .tb-sub { font-size: 9px; }
 .tb-chip { height: 22px; font-size: 10.5px; padding: 0 8px; border-radius: 11px; }
 .tb-chip svg { width: 12px; height: 12px; }
 
-/* ── 왼쪽 탭 레일 ── */
+/* ── 왼쪽 플로팅 2.5D 독 (v100) ──
+   downloads/nav-mockups/option1_25d_icons.png 시안: 화면 왼쪽에 떠 있는 둥근 반투명 글래스 패널,
+   2.5D 이미지 아이콘 5종, 선택 탭은 골드 링 + 글로우. 상단 바(36px) 아래에서 시작한다. */
 .tabbar {
-  position: absolute; left: 0; top: 0; bottom: 0; width: 54px;
-  display: flex; flex-direction: column; gap: 3px; grid-template-columns: none;
-  padding: 6px 4px; border-top: none; border-right: 1px solid rgba(200, 241, 105, .14);
-  background: rgba(5, 23, 19, .97); z-index: 30;
+  position: absolute; left: 5px; top: 41px; bottom: 5px; width: 68px;
+  display: flex; flex-direction: column; gap: 2px; grid-template-columns: none;
+  padding: 6px 6px; border: 1px solid rgba(200, 241, 105, .20); border-radius: 18px;
+  background: linear-gradient(180deg, rgba(11, 48, 38, .92), rgba(5, 25, 20, .95));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .09);
+  backdrop-filter: blur(14px); border-top: 1px solid rgba(200, 241, 105, .20);
+  z-index: 30;
 }
-.tabbar button { width: 100%; height: 57px; border-radius: 11px; gap: 3px; font-size: 8px; }
-.tabbar button svg { width: 20px; height: 20px; }
-.tabbar button.on { box-shadow: none; }
+.tabbar button {
+  width: 100%; height: auto; flex: 1 1 0; min-height: 0; border-radius: 13px; gap: 2px;
+  padding: 3px 0 2px; font-size: 8.5px; color: rgba(233, 244, 221, .62);
+}
+.tabbar button .tb-ico {
+  width: 34px; height: 34px; border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .5);
+  transition: box-shadow .15s ease, transform .15s ease;
+}
+.tabbar button.on {
+  color: #fff7e2; background: rgba(255, 196, 64, .10);
+  box-shadow: 0 0 0 1.5px rgba(240, 193, 90, .95), 0 0 14px rgba(255, 196, 64, .34);
+}
+.tabbar button.on .tb-ico { transform: scale(1.04); box-shadow: 0 0 12px rgba(255, 196, 64, .55); }
+.tabbar button:active { transform: scale(.97); }
 
 /* ── 본문: 다단 대시보드 ── */
-main { margin-left: 54px; padding: 7px 8px 8px; }
+main { margin-left: 76px; padding: 7px 8px 8px; }
 .screen.on {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(246px, 1fr));
   gap: 7px; align-content: start; align-items: start;
@@ -6408,4 +6430,45 @@ body.in-match #toast { top: 46px; bottom: auto; }
   .nego-face { width: 46px; height: 46px; }
   .nego-note { font-size: 9px; line-height: 1.45; }
   .nego-btns .btn { height: 34px; font-size: 11.5px; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   v100 — 왼쪽 플로팅 2.5D 독 + 탭 아이콘 (nav-mockups option1 시안)
+   · v68 레일을 그대로 두고, 마지막에 떠서 화면 왼쪽에 붕 뜬 글래스 독으로 바꾼다
+   · 2.5D 이미지 아이콘 5종(assets/ui/tab-*.webp) · 선택 탭은 골드 링 + 글로우
+   · 메인 컨텐츠는 독 오른쪽 여백(84px)부터 — 겹침·잘림 0
+   ═══════════════════════════════════════════════════════════════════════ */
+.topbar { padding: 0 10px 0 14px; }
+.tabbar {
+  position: absolute; left: 5px; top: 47px; bottom: 5px; width: 68px;
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 7px 7px; border: 1px solid rgba(242, 201, 106, .30); border-radius: 20px;
+  background: linear-gradient(180deg, rgba(13, 52, 42, .88), rgba(4, 20, 15, .93));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .50), inset 0 1px 0 rgba(255, 255, 255, .10);
+  backdrop-filter: blur(14px); border-right: 1px solid rgba(242, 201, 106, .30);
+}
+.tabbar button {
+  width: 100%; height: auto; flex: 1 1 0; min-height: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  border-radius: 14px; font-size: 8.5px; font-weight: 800; letter-spacing: -.1px;
+  color: rgba(226, 240, 214, .62); position: relative;
+}
+.tabbar button .tb-ico {
+  width: 34px; height: 34px; border-radius: 11px; object-fit: cover; display: block;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .5);
+  transition: box-shadow .15s ease, transform .15s ease;
+}
+.tabbar button.on {
+  color: #fff3d6;
+  background: linear-gradient(170deg, rgba(242, 201, 106, .16), rgba(242, 201, 106, .04));
+  box-shadow: inset 0 0 0 1.5px rgba(242, 201, 106, .95), 0 0 16px rgba(242, 201, 106, .30);
+}
+.tabbar button.on::before { content: none; }
+.tabbar button.on .tb-ico { transform: scale(1.05); box-shadow: 0 0 14px rgba(242, 201, 106, .55); }
+.tabbar button:active { transform: scale(.96); }
+main { margin-left: 84px; }
+/* 낮은 가로 화면(740×360 등) — 아이콘·글자를 조여 독이 세로로 꽉 차지 않게 */
+@media (orientation: landscape) and (max-height: 420px) {
+  .tabbar button .tb-ico { width: 30px; height: 30px; }
+  .tabbar button { font-size: 8px; }
 }

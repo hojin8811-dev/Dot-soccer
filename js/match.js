@@ -3930,8 +3930,15 @@
     SND.init();
     SND.matchOn(true);
     SND.ambientOn();
-    /* v26 — 경기 테마 BGM (로비 테마에서 부드럽게 넘어온다) */
-    try { if (DS.Bgm) { DS.Bgm.play('match', 0.4); } } catch (e0) { /* 무시 */ }
+    /* v26 — 경기 테마 BGM (로비 테마에서 부드럽게 넘어온다)
+       v100 — 빅매치(결승·최종전·더비·올스타전)는 'bigmatch' 오케스트라 앤섬, 일반 경기는 'match' */
+    bgmHot = false;
+    try {
+      if (DS.Bgm) {
+        DS.Bgm.setIntensity('normal');
+        DS.Bgm.play((cfg && cfg.v100 && cfg.v100.big) ? 'bigmatch' : 'match', 0.4);
+      }
+    } catch (e0) { /* 무시 */ }
     players = makeHomePlayers(cfg.lineup).concat(makeAwayPlayers(cfg.awayPlayers, cfg.awayFormation));
     /* v53 — 자리 적성 티어 분포(계측·검증용) */
     v53t = blankV53();
@@ -4447,7 +4454,7 @@
     goalCardPend = 0; goalCardArgs = null;
     SND.ambientOff();
     SND.matchOn(false);
-    try { if (DS.Bgm) { DS.Bgm.setHalf(false); DS.Bgm.play('lobby', 0.35); } } catch (e) { /* 무시 */ }
+    try { if (DS.Bgm) { DS.Bgm.setIntensity('normal'); DS.Bgm.setHalf(false); DS.Bgm.play('lobby', 0.35); } } catch (e) { /* 무시 */ }
   };
   /* v17 — 음소거 토글 (localStorage 저장) */
   M.toggleMute = function () {
@@ -12854,6 +12861,20 @@
   }
 
   /* ─────────────────────────  메인 루프  ───────────────────────── */
+  /* ═════════════ v100 — BGM 클라이맥스 레이어 ═════════════
+     후반 80분 이후, 또는 74분 이후 1점 차 접전이면 'climax'
+     (16분 하이햇·클랩·브라스 옥타브 겹칩니다). 하프타임·종료 뒤에는 시계가 돌아가며 자동으로 꺼진다. */
+  var bgmHot = false;
+  function bgmClimaxTick() {
+    if (!DS.Bgm || !DS.Bgm.setIntensity) { return; }
+    var mn = minute(), diff = Math.abs((M.homeScore || 0) - (M.awayScore || 0));
+    var late = !!M.running && (mn >= 80 || (mn >= 74 && diff <= 1));
+    if (late !== bgmHot) {
+      bgmHot = late;
+      try { DS.Bgm.setIntensity(late ? 'climax' : 'normal'); } catch (eB) { /* 무시 */ }
+    }
+  }
+
   function loop(t) {
     if (!M.running) { return; }
     if (!lastT) { lastT = t; }
@@ -13050,6 +13071,9 @@
     if (M.phase === 'ended') { return; }
     simFrame++;
     v21t.steps++;
+    /* v100 — BGM 클라이맥스 레이어(후반 80분 이후 · 막판 1점차 접전) 자동 토글.
+       렌더 루프가 아니라 step 에서 봐서 QA 하네스의 qaStep·qaSim 에서도 같은 규칙이 먹는다. */
+    if ((simFrame & 15) === 0) { bgmClimaxTick(); }
     /* v30 — 세리머니 → 킥오프 암전 전환 타이머 (모든 단계에서 실제 시간으로 진행) */
     if (fadeFx.t > 0) { fadeFx.t -= dt; if (fadeFx.t < 0) { fadeFx.t = 0; } }
     /* v21 ③ — 이번 스텝 전 좌표를 남겨 렌더에서 보간한다 */
@@ -13970,7 +13994,7 @@
     global.setTimeout(function () { SND.ambientOff(); }, 2600);
     /* v26 — 경기 종료 → 로비 테마로 (휘슬·함성이 먼저 들리게 1.3초 뒤에) */
     SND.matchOn(false);
-    try { if (DS.Bgm) { DS.Bgm.play('lobby', 1.35); } } catch (eE) { /* 무시 */ }
+    try { if (DS.Bgm) { DS.Bgm.setIntensity('normal'); DS.Bgm.play('lobby', 1.35); } } catch (eE) { /* 무시 */ }
 
     var i;
     var best = null;
