@@ -1,0 +1,2 @@
+/*! 꼬마일레븐 FC v108 — es 이름·숫자가 끼는 문장 패턴(보충). */
+(function(global){var I=(global.DS||{}).I18N;if(!I)return;I.PATT["es"]=(I.PATT["es"]||[]).concat([["^“감독님! 구단 비서 (.+?) 입니다\\. 만나서 정말 반가워요!”$", "\"¡Entrenador! Este es el secretario del club {0}. ¡Es un placer conocerte!\""], ["^(.+?)$", "{0}"], ["^(.+?) 구단 비서 전신$", "{0} Telégrafo del Secretario del Club"], ["^(.+?) 선택됨$", "{0} seleccionado"]]);})(window);

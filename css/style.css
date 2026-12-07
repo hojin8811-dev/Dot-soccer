@@ -7093,3 +7093,107 @@ main { margin-left: 84px; }
 @media (max-width: 760px) {
   .sk-grid2 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   v108 — 글로벌 다국어(7개 언어) · 시작 국가 프리셋(16개국)
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── 창단식 0단계: 국가 카드 ── */
+#m-sec .fdc-wrap { display: flex; flex-direction: column; }
+#m-sec .fdc-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+  margin: 6px 0 2px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding-right: 2px;
+}
+#m-sec .fdc-grid::-webkit-scrollbar { width: 4px; }
+#m-sec .fdc-grid::-webkit-scrollbar-thumb { background: rgba(240,193,90,.35); border-radius: 4px; }
+#m-sec .fdc-card {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  padding: 6px 4px; border-radius: 9px; cursor: pointer;
+  background: linear-gradient(180deg, rgba(28,58,50,.92), rgba(14,34,29,.94));
+  border: 1px solid rgba(240,193,90,.22); color: #e8f1e6; font-family: inherit;
+  transition: transform .12s ease, border-color .12s ease, background .12s ease;
+  min-height: 58px;
+}
+#m-sec .fdc-card:active { transform: scale(.97); }
+#m-sec .fdc-card.on { border-color: #ffd97c; background: linear-gradient(180deg, rgba(72,104,44,.95), rgba(30,54,32,.96)); }
+#m-sec .fdc-f { font-size: 19px; line-height: 1.05; }
+#m-sec .fdc-n { font-size: 11px; font-weight: 900; letter-spacing: -.2px; text-align: center; line-height: 1.15; }
+#m-sec .fdc-k { font-size: 8.5px; font-weight: 800; color: #9fd08a; letter-spacing: .5px; }
+#m-sec .fdc-l { font-size: 8px; font-weight: 700; color: rgba(226,238,222,.62); }
+#m-sec .fdc-wrap .st-hint { font-size: 9.5px; }
+
+/* ── 언어 바꾸기 버튼(타이틀·상단바) ── */
+.tb-chip.tb-lang { display: inline-flex; align-items: center; gap: 3px; }
+.tb-chip.tb-lang em { font-style: normal; font-size: 9px; font-weight: 900; opacity: .9; }
+.ia-title-mount { position: absolute; right: 8px; top: 8px; z-index: 24; }
+.ia-btn {
+  display: inline-flex; align-items: center; gap: 3px; padding: 4px 7px; border-radius: 999px;
+  background: rgba(6,20,17,.62); border: 1px solid rgba(240,193,90,.42); color: #f4e6bd;
+  font-family: inherit; font-size: 10px; font-weight: 900; cursor: pointer; backdrop-filter: blur(2px);
+}
+.ia-btn em { font-style: normal; opacity: .85; }
+.ia-btn #ia-flag { font-size: 13px; line-height: 1; }
+
+/* ── 언어 선택 시트 ── */
+.ia-dim {
+  position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center;
+  background: rgba(2,10,8,.68); backdrop-filter: blur(2px); padding: 12px;
+}
+.ia-sheet {
+  width: min(560px, 96vw); max-height: 92vh; overflow: auto;
+  background: linear-gradient(180deg, #12312a, #0a201b); border: 1px solid rgba(240,193,90,.35);
+  border-radius: 14px; padding: 11px 12px 10px; box-shadow: 0 18px 50px rgba(0,0,0,.55);
+  color: #eaf2e8; font-family: inherit;
+}
+.ia-head { display: flex; align-items: baseline; gap: 7px; margin-bottom: 8px; }
+.ia-head b { font-size: 14px; font-weight: 900; letter-spacing: -.3px; }
+.ia-head span { font-size: 9px; color: rgba(226,238,222,.6); font-weight: 700; }
+.ia-x { margin-left: auto; background: none; border: 0; color: #f0d79b; font-size: 15px; cursor: pointer; padding: 2px 4px; }
+.ia-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; }
+.ia-lang {
+  display: flex; align-items: center; gap: 7px; padding: 8px 9px; border-radius: 10px; cursor: pointer;
+  background: rgba(20,48,41,.9); border: 1px solid rgba(240,193,90,.2); color: #eaf2e8;
+  font-family: inherit; text-align: left;
+}
+.ia-lang.on { border-color: #ffd97c; background: rgba(58,92,40,.92); }
+.ia-lang .ia-f { font-size: 17px; }
+.ia-lang b { font-size: 12px; font-weight: 900; }
+.ia-lang em { font-style: normal; font-size: 9px; color: #9fd08a; margin-left: auto; }
+.ia-lang i { font-style: normal; color: #ffd97c; font-size: 12px; }
+.ia-foot { margin-top: 8px; font-size: 9.5px; color: rgba(226,238,222,.62); line-height: 1.35; }
+
+/* ── 비한국어 화면의 글자 넘침 보정 ──
+   영어·스페인어·베트남어는 같은 뜻도 글자가 길다. 한 줄 칩·버튼은 살짝 줄이고,
+   제목·설명은 두 줄까지 접히게 한다. */
+body:not(.lang-ko) .tb-chip { letter-spacing: -.2px; }
+body:not(.lang-ko) .btn, body:not(.lang-ko) .st-btn, body:not(.lang-ko) .op-btn { letter-spacing: -.15px; }
+body.lang-en .tb-name, body.lang-es .tb-name, body.lang-pt .tb-name, body.lang-vi .tb-name,
+body.lang-en .tb-sub, body.lang-es .tb-sub, body.lang-pt .tb-sub, body.lang-vi .tb-sub { letter-spacing: -.3px; }
+body:not(.lang-ko) .fdw-field input { letter-spacing: 0; }
+body:not(.lang-ko) #m-sec .st-title { letter-spacing: -.2px; }
+body.lang-es #m-sec .fdc-n, body.lang-pt #m-sec .fdc-n, body.lang-vi #m-sec .fdc-n { font-size: 10px; }
+body.lang-en #m-sec .fdc-n, body.lang-es #m-sec .fdc-n { }
+body:not(.lang-ko) .tabbar button span { font-size: 9px; }
+body:not(.lang-ko) .chip, body:not(.lang-ko) .tag { white-space: normal; }
+body.lang-ja #m-sec .st-title { letter-spacing: 0; }
+body.lang-zh-TW #m-sec .st-title { letter-spacing: 0; }
+
+@media (max-width: 520px) {
+  #m-sec .fdc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ia-grid { grid-template-columns: 1fr; }
+}
+/* v108 — 타이틀 화면 다국어 캡션(그림 속 한글 로고 아래에 현재 언어로 한 줄) */
+.ia-title-mount { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.ia-title-cap {
+  font-size: 9.5px; font-weight: 800; color: rgba(244,230,189,.72); letter-spacing: -.1px;
+  text-shadow: 0 1px 2px rgba(0,0,0,.7); max-width: 46vw; text-align: right; line-height: 1.25;
+}
+/* v108 — 라틴 문자 이름은 길어서 작은 토큰에서 더 줄인다 */
+body:not(.lang-ko) .tok .nm { font-size: 6.6px; letter-spacing: -.1px; max-width: 50px; }
+body:not(.lang-ko) .deckcard .nm { font-size: 8px; letter-spacing: -.2px; }
+body:not(.lang-ko) .mgr-sub, body:not(.lang-ko) .mgr-grow { letter-spacing: -.2px; }
+body:not(.lang-ko) .tier {
+  width: auto; min-width: 14px; padding: 0 2px; border-radius: 7px;
+  font-size: 6.2px; letter-spacing: -.25px;
+}

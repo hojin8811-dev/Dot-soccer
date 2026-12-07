@@ -1,23 +1,31 @@
-/*! 꼬마일레븐 FC v107 — 감독별 특화 스킬트리(시즌 게이트) · 선수 성향 시너지 · 4시즌마다 국가대표팀 월드컵 · AI 동반 성장 · 구장 프레스티지/전지훈련 골드 싱크 · 스페셜 비서 10명 메인+서브 · 골 폭죽/엠블럼 스킨 상점 · 유저 대전 광장 · 축구 구단 경영 RPG 서비스워커(오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v107-20261207-1';
+/*! 꼬마일레븐 FC v108 — 7개 언어(한·영·일·번체·베트남·스페인·포르투갈) · 16개국 시작 리그 · 감독별 특화 스킬트리(시즌 게이트) · 선수 성향 시너지 · 4시즌마다 국가대표팀 월드컵 · AI 동반 성장 · 구장 프레스티지/전지훈련 골드 싱크 · 스페셜 비서 10명 메인+서브 · 골 폭죽/엠블럼 스킨 상점 · 유저 대전 광장 · 축구 구단 경영 RPG 서비스워커(오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v108-20261207-1';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=107&b=122', './js/data.js?v=107&b=122', './js/pvp.js?v=107&b=122', './js/v107.js?v=107&b=122', './js/match.js?v=107&b=122', './js/bgm.js?v=107&b=122', './js/game.js?v=107&b=122', './js/iap.js?v=107&b=122',
-        './assets/ui/tab-home.webp?v=107&b=122', './assets/ui/tab-smatch.webp?v=107&b=122',
-        './assets/ui/tab-squad.webp?v=107&b=122', './assets/ui/tab-club.webp?v=107&b=122',
-        './assets/ui/tab-shop.webp?v=107&b=122',
-        './assets/emblems/em-flame.webp?v=107&b=122', './assets/emblems/em-star.webp?v=107&b=122',
-        './assets/emblems/em-bolt.webp?v=107&b=122', './assets/emblems/em-crown.webp?v=107&b=122',
-        './assets/emblems/em-ball.webp?v=107&b=122', './assets/emblems/em-wave.webp?v=107&b=122',
-        './assets/emblems/em-claw.webp?v=107&b=122', './assets/emblems/em-moon.webp?v=107&b=122',
-        './assets/emblems/em-laurel.webp?v=107&b=122',
+        './css/style.css?v=108&b=123', './js/data.js?v=108&b=123', './js/i18n.js?v=108&b=123', './js/i18n-dict.js?v=108&b=123',
+        './js/i18n/mt-en.js?v=108&b=123', './js/i18n/mt-ja.js?v=108&b=123', './js/i18n/mt-zhtw.js?v=108&b=123',
+        './js/i18n/mt-vi.js?v=108&b=123', './js/i18n/mt-es.js?v=108&b=123', './js/i18n/mt-pt.js?v=108&b=123',
+        './js/i18n/mtx-en.js?v=108&b=123', './js/i18n/mtx-ja.js?v=108&b=123', './js/i18n/mtx-zhtw.js?v=108&b=123', './js/i18n/mtx-vi.js?v=108&b=123', './js/i18n/mtx-es.js?v=108&b=123', './js/i18n/mtx-pt.js?v=108&b=123',
+        './js/i18n/patx-en.js?v=108&b=123', './js/i18n/patx-ja.js?v=108&b=123', './js/i18n/patx-zhtw.js?v=108&b=123', './js/i18n/patx-vi.js?v=108&b=123', './js/i18n/patx-es.js?v=108&b=123', './js/i18n/patx-pt.js?v=108&b=123',
+        './js/i18n/names.js?v=108&b=123',
+        './js/i18n/en.js?v=108&b=123', './js/i18n/ja.js?v=108&b=123', './js/i18n/zhtw.js?v=108&b=123',
+        './js/i18n/vi.js?v=108&b=123', './js/i18n/es.js?v=108&b=123', './js/i18n/pt.js?v=108&b=123',
+        './js/pvp.js?v=108&b=123', './js/v108.js?v=108&b=123', './js/v107.js?v=108&b=123', './js/match.js?v=108&b=123', './js/bgm.js?v=108&b=123', './js/game.js?v=108&b=123', './js/iap.js?v=108&b=123',
+        './assets/ui/tab-home.webp?v=108&b=123', './assets/ui/tab-smatch.webp?v=108&b=123',
+        './assets/ui/tab-squad.webp?v=108&b=123', './assets/ui/tab-club.webp?v=108&b=123',
+        './assets/ui/tab-shop.webp?v=108&b=123',
+        './assets/emblems/em-flame.webp?v=108&b=123', './assets/emblems/em-star.webp?v=108&b=123',
+        './assets/emblems/em-bolt.webp?v=108&b=123', './assets/emblems/em-crown.webp?v=108&b=123',
+        './assets/emblems/em-ball.webp?v=108&b=123', './assets/emblems/em-wave.webp?v=108&b=123',
+        './assets/emblems/em-claw.webp?v=108&b=123', './assets/emblems/em-moon.webp?v=108&b=123',
+        './assets/emblems/em-laurel.webp?v=108&b=123',
         './assets/hero-banner.jpg', './assets/secretaries/sec_haneul.webp', './assets/secretaries/sec_haneul_full.webp',
-        './assets/lobby/title-splash.webp?v=107&b=122',
-        './assets/opening/op-1.webp?v=107&b=122', './assets/opening/op-2.webp?v=107&b=122',
-        './assets/opening/op-3.webp?v=107&b=122', './assets/opening/op-4.webp?v=107&b=122',
+        './assets/lobby/title-splash.webp?v=108&b=123',
+        './assets/opening/op-1.webp?v=108&b=123', './assets/opening/op-2.webp?v=108&b=123',
+        './assets/opening/op-3.webp?v=108&b=123', './assets/opening/op-4.webp?v=108&b=123',
         './assets/lobby/stadium-night.webp', './assets/lobby/locker-tactics.webp',
         './assets/lobby/youth-night.webp', './assets/lobby/trophy-room.webp',
         './assets/lobby/transfer-stage.webp',

@@ -447,6 +447,8 @@
       /* v102 — 창단식 2·3단계: C급 감독 택1 · 창단 드래프트를 마쳤는지 */
       mgrPick: false,
       draft: false,
+      /* v108 — 창단식 0단계: 시작 국가를 골랐는지 */
+      country: false,
       brief: -1,
       hide: -1
     };
@@ -471,6 +473,8 @@
     if (typeof x.brief !== 'number') { x.brief = -1; }
     if (typeof x.hide !== 'number') { x.hide = -1; }
     /* v102b — 창단식 광고 리롤 사용 횟수(감독·선수)와 이미 보여 준 감독 후보 */
+    /* v108 — 시작 국가 단계. 이미 구단이 있는 세이브는 지나온 것으로 본다 */
+    if (typeof x.country !== 'boolean') { x.country = !!clubFounded(); }
     if (typeof x.mgrAd !== 'number' || isNaN(x.mgrAd)) { x.mgrAd = 0; }
     if (typeof x.draftAd !== 'number' || isNaN(x.draftAd)) { x.draftAd = 0; }
     if (!Array.isArray(x.mgrSeen)) { x.mgrSeen = []; }
@@ -480,11 +484,17 @@
   function secUnlocked(id) { return secState().unlocked.indexOf(id) >= 0; }
 
   function defaultState() {
+    /* v108 — 시작 국가(창단식 0단계). 이 나라의 리그 39팀과 선수 이름 풀로 갈아 끼운다.
+       한국(KR)이면 data.js 의 기존 리그·이름 그대로다(기존 세이브·구단 유지). */
+    var _ctry = 'KR';
+    try { _ctry = DS.Country ? DS.Country.use(DS.Country.pending || 'KR') : 'KR'; } catch (eCtry) { _ctry = 'KR'; }
     DS.resetNames();
     var squad = DS.makeInitialSquad();
     var st = {
       v: 6,
-      club: { name: '꼬마일레븐 FC', emblem: 'bolt', kit: { shirt: '#c8432f', shorts: '#16241f', trim: '#f0e6cc' } },
+      /* v108 — 시작 국가 코드. 세이브에 남고, 없으면 KR 로 읽는다 */
+      country: _ctry,
+      club: { name: fdDefaultName(), emblem: 'bolt', kit: { shirt: '#c8432f', shorts: '#16241f', trim: '#f0e6cc' } },
       money: 7200,
       fans: 1280,
       /* v106 — 팀 사기 필드는 지운다. 옛 세이브 호환용으로 66 만 둔다(읽지 않는다) */
@@ -692,6 +702,9 @@
       /* v90 [B-03] — 구세이브 검사(d.v !== 3..7)는 상위 버전 세이브를 통째로 버렸다.
          이제 v3 이상 숫자면 읽고, 알 수 없는 필드는 각 보정 함수가 채운다(미래 버전 세이브 소실 방지). */
       if (!d || typeof d.v !== 'number' || d.v < 3 || !d.squad || !d.lineup || !d.club) { return null; }
+      /* v108 — 세이브의 시작 국가로 리그·이름 풀을 먼저 맞춘다(아래 표·대진표 검사가 이 팀 목록을 읽는다).
+         country 필드가 없는 v107 이하 세이브는 KR 로 읽혀 기존 한국 리그가 그대로 유지된다. */
+      if (DS.Country) { DS.Country.use(DS.Country.ensure(d), { silent: true }); }
       /* v104 — 구세대 세이브 정리(한 번만). 삭제되면 키를 지우고 새 게임 경로로 보낸다 */
       var wv = wipeCheck(d);
       if (wv === 'wiped') {
@@ -1662,7 +1675,7 @@
       '<div class="tb-club" data-act="admintap" role="button" title="구단 로고·이름을 5번 연속 터치하면 관리자 모드">' +
       '<canvas class="tb-emblem" data-emblem="' + S.club.emblem + '" data-kit="' + S.club.kit.shirt + '|' + S.club.kit.trim + '" width="30" height="34"></canvas>' +
       '<div class="tb-txt"><div class="tb-name">' + esc(S.club.name) + '</div>' +
-      '<div class="tb-sub">시즌 ' + S.season + ' · ' + divName(S.division) + ' · ' + roundLabel() + ' · ' + ourRank() + '위 · ' + S.formation + '</div></div>' +
+      '<div class="tb-sub">' + (DS.Country ? DS.Country.flag(S.country) + ' ' : '') + '시즌 ' + S.season + ' · ' + divName(S.division) + ' · ' + roundLabel() + ' · ' + ourRank() + '위 · ' + S.formation + '</div></div>' +
       '</div>' +
       '<div class="tb-chips">' +
       (adminOn() ? '<span class="tb-chip admin" data-act="admintap" title="관리자 모드 켜짐 · 5번 연속 터치로 끕니다">🔧 관리자</span>' : '') +
@@ -1682,9 +1695,12 @@
       '<i class="tb-gb' + (secNoticeCount() ? '' : ' hide') + '">' + secNoticeCount() + '</i></button>' +
       /* v26 — 로비에서도 BGM·소리를 바로 끄고 켜는 토글 */
       '<button class="tb-chip tb-snd" data-act="snd" aria-label="소리 끄기" title="소리 끄기"></button>' +
+      /* v108 — 언어 바꾸기(7개국). 어느 화면에서든 상단바에서 연다 */
+      '<button class="tb-chip tb-lang" data-iabtn="1" aria-label="' + DS.I18N.t('언어 바꾸기') + '" title="' + DS.I18N.t('언어 바꾸기') + '">🌐<em>' + DS.I18N.lang + '</em></button>' +
       '</div>';
     paintSndChip(h);
     paintEmblems(h);
+    if (DS.I18N && DS.I18N.bindButton) { DS.I18N.bindButton(h); }
   }
 
   /* ═════════════════  홈 (공식전) ═════════════════ */
@@ -2104,6 +2120,7 @@
       /* v102 — 새 구단은 브리핑보다 먼저 창단식 3단계를 차례로 거친다
          (구단명·유니폼 → C급 감독 택1 → 창단 드래프트 → 첫 브리핑). 무대를 못 열면 브리핑으로 넘어간다 */
       var st = fdFlowStep();
+      if (st === 'country' && fdCountryOpen()) { return; }
       if (st === 'club' && secFoundOpen()) { return; }
       if (st === 'mgr' && fdMgrOpen()) { return; }
       if (st === 'draft' && fdDraftOpen()) { return; }
@@ -2123,13 +2140,25 @@
      재료는 기존 '클럽 → 구단 꾸미기'와 같은 DS.KIT_COLORS · DS.EMBLEMS · DS.Art.drawEmblem. */
   var FD_SUGGEST = ['꼬마일레븐 FC', '번개 유나이티드', '에메랄드 FC', '하늘바람 FC'];
   var FD_DEFAULT = { name: '꼬마일레븐 FC', shirt: '#c8432f', shorts: '#16241f', emblem: 'bolt' };
+  /* v108 — 시작 국가에 따라 기본 구단명·추천 이름이 달라진다(한국은 기존 그대로) */
+  function fdDefaultName() {
+    return (DS.Country && DS.Country.code && DS.Country.code !== 'KR') ? 'Little Eleven FC' : '꼬마일레븐 FC';
+  }
+  /* 구단명 최대 글자 — 한국어 12자, 라틴 문자는 24자(영어 이름이 12자에서 잘리지 않게) */
+  function fdNameMax() {
+    return (DS.Country && DS.Country.code && DS.Country.code !== 'KR') ? 24 : 12;
+  }
+  function fdSuggest() {
+    if (DS.Country && DS.Country.suggest) { return DS.Country.suggest(DS.Country.code); }
+    return FD_SUGGEST;
+  }
   var foundDraft = null;
 
   /* 창단식 대상인가 — 경기를 치렀거나 이미 자기 구단을 꾸민 세이브는 '창단 완료'로 본다 */
   function clubFounded() {
     if (S.totals && S.totals.matches > 0) { return true; }
     if (!S.club) { return false; }
-    if (S.club.name && S.club.name !== FD_DEFAULT.name) { return true; }
+    if (S.club.name && S.club.name !== fdDefaultName() && S.club.name !== '꼬마일레븐 FC') { return true; }
     if (S.club.emblem && S.club.emblem !== FD_DEFAULT.emblem) { return true; }
     if (S.club.kit && S.club.kit.shirt && S.club.kit.shirt !== FD_DEFAULT.shirt) { return true; }
     return false;
@@ -2139,7 +2168,7 @@
     if (!foundDraft) {
       var c = S.club || {}, k = c.kit || {};
       foundDraft = {
-        name: c.name || FD_DEFAULT.name,
+        name: c.name || fdDefaultName(),
         shirt: k.shirt || FD_DEFAULT.shirt,
         shorts: k.shorts || FD_DEFAULT.shorts,
         emblem: c.emblem || FD_DEFAULT.emblem
@@ -2148,11 +2177,58 @@
     return foundDraft;
   }
 
+  /* ═════════════ v108 — 창단식 0단계: 시작 국가 ═════════════
+     16개국 중 하나를 고르면 그 나라 1·2부 리그(39팀)와 현지 이름 풀이 만들어진다.
+     경기를 치르기 전 단계라 상태를 새로 만들어도 잃는 진행이 없다(입력 전). */
+  function fdCountryHTML() {
+    var L = (DS.Country && DS.Country.LIST) || [], i, c, cards = '';
+    var lang = (DS.I18N && DS.I18N.lang) || 'ko';
+    for (i = 0; i < L.length; i++) {
+      c = L[i];
+      var nm = (c.name && (c.name[lang] || c.name.en)) || c.code;
+      cards += '<button class="fdc-card' + (DS.Country && DS.Country.code === c.code ? ' on' : '') + '" data-act="fdcountry" data-c="' + c.code + '">' +
+        '<span class="fdc-f">' + c.flag + '</span>' +
+        '<b class="fdc-n">' + esc(nm) + '</b>' +
+        '<em class="fdc-k">' + c.code + '</em>' +
+        '<span class="fdc-l">' + DS.I18N.t('1·2부 리그 39팀') + '</span></button>';
+    }
+    return '<div class="fdw-wrap fdc-wrap">' +
+      '<div class="st-head"><div class="st-who"><span class="st-face" style="' + secFaceBg(secCur()) + '"></span>' +
+        '<b class="st-nm">' + esc(secCur().name) + '</b><span class="st-role">' + esc(secCur().role) + '</span></div>' +
+        '<div class="st-step"><i class="on"></i><em>' + DS.I18N.t('창단식') + '</em></div></div>' +
+      '<h1 class="st-title">' + DS.I18N.t('어느 나라 리그에서 시작할까요?') + '</h1>' +
+      '<div class="st-say">“' + DS.I18N.t('국기를 고르면 그 나라의 1·2부 리그와 선수 이름이 새로 만들어집니다. 나중에 새 게임에서 다시 고를 수 있어요.') + '”</div>' +
+      '<div class="fdc-grid">' + cards + '</div>' +
+      '<div class="st-foot"><span class="st-hint">' + DS.I18N.t('구단·선수 이름은 모두 창작이라 실존 팀·선수와 관계없습니다') + '</span>' +
+        '<div class="st-btns"><button class="st-btn" data-act="fdcountry" data-c="KR">' + DS.I18N.t('한국으로 시작') + '</button></div></div></div>';
+  }
+  function fdCountryOpen() {
+    if (!document.getElementById('m-sec')) { return false; }
+    secStagePaint('f', fdCountryHTML(), false);
+    return true;
+  }
+  /* 나라 선택 → 그 나라 리그로 새 게임 상태를 만든다(경기 전이라 안전) */
+  function fdCountryPick(code) {
+    code = String(code || 'KR').toUpperCase();
+    if (DS.Country) { DS.Country.setPending(code); }
+    defaultState();
+    S.country = code;
+    EXTRA = {};
+    var x = secState();
+    x.country = true;
+    foundDraft = null;
+    save();
+    renderHeader();
+    secFoundOpen();
+    return code;
+  }
+
   function secFoundHTML() {
     var d = fdDraft(), i, chips = '', swA = '', swB = '', embs = '', e;
-    for (i = 0; i < FD_SUGGEST.length; i++) {
-      chips += '<button class="fdw-chip' + (d.name === FD_SUGGEST[i] ? ' on' : '') + '" data-act="fdchip" data-n="' +
-        esc(FD_SUGGEST[i]) + '">' + esc(FD_SUGGEST[i]) + '</button>';
+    var fds = fdSuggest();
+    for (i = 0; i < fds.length; i++) {
+      chips += '<button class="fdw-chip' + (d.name === fds[i] ? ' on' : '') + '" data-act="fdchip" data-n="' +
+        esc(fds[i]) + '">' + esc(fds[i]) + '</button>';
     }
     /* v94 — 구단주 응원 팩 보유 시 전용 색 2종·엠블럼(월계관)까지 함께 보인다 */
     var fdKit = DS.kitColorsFor(iapOwns('owner_pack'));
@@ -2177,8 +2253,8 @@
       '<div class="st-say">“감독님, 먼저 우리 구단 이름과 유니폼부터 정하고 시작할까요?”</div>' +
       '<div class="fdw-body"><div class="fdw-left">' +
         '<div class="fdw-field"><label for="fdw-name">구단명</label>' +
-          '<span class="fdw-count" id="fdw-count">' + (d.name || '').length + ' / 12</span>' +
-          '<input id="fdw-name" maxlength="12" value="' + esc(d.name) + '" placeholder="예) 꼬마일레븐 FC" autocomplete="off" spellcheck="false"></div>' +
+          '<span class="fdw-count" id="fdw-count">' + (d.name || '').length + ' / ' + fdNameMax() + '</span>' +
+          '<input id="fdw-name" maxlength="' + fdNameMax() + '" value="' + esc(d.name) + '" placeholder="예) 꼬마일레븐 FC" autocomplete="off" spellcheck="false"></div>' +
         '<div class="fdw-chips">' + chips + '</div>' +
         '<div class="fdw-row"><span class="fdw-lab">유니폼</span><div class="fdw-sws" id="fdw-shirt">' + swA + '</div></div>' +
         '<div class="fdw-row"><span class="fdw-lab">반바지</span><div class="fdw-sws" id="fdw-shorts">' + swB + '</div></div>' +
@@ -2205,7 +2281,7 @@
       DS.Art.drawEmblem(cv, d.emblem, { shirt: d.shirt, trim: DS.Art.shade(d.shirt, 80) });
     }
     if (nm) { nm.textContent = d.name || '이름 없음'; }
-    if (cnt) { cnt.textContent = (d.name || '').length + ' / 12'; }
+    if (cnt) { cnt.textContent = (d.name || '').length + ' / ' + fdNameMax(); }
     if (sh) { sh.style.background = d.shirt; }
     if (so) { so.style.background = d.shorts; }
     els = document.querySelectorAll('#m-sec .fdw-chips .fdw-chip');
@@ -2231,7 +2307,7 @@
     inp.__fd = true;
     inp.addEventListener('input', function () {
       var d = fdDraft();
-      d.name = (inp.value || '').slice(0, 12);
+      d.name = (inp.value || '').slice(0, fdNameMax());
       fdPaint();
     });
     inp.addEventListener('keydown', function (e) {
@@ -2252,13 +2328,13 @@
 
   function fdDone() {
     var d = fdDraft(), inp = document.getElementById('fdw-name');
-    var name = ((inp && inp.value) || d.name || '').trim().slice(0, 12);
+    var name = ((inp && inp.value) || d.name || '').trim().slice(0, fdNameMax());
     if (name.length < 2) {
       toast('구단명은 2자 이상이어야 합니다.');
       if (inp) { try { inp.focus(); } catch (e) { /* 무시 */ } }
       return null;
     }
-    if (!S.club) { S.club = { name: FD_DEFAULT.name, emblem: FD_DEFAULT.emblem,
+    if (!S.club) { S.club = { name: fdDefaultName(), emblem: FD_DEFAULT.emblem,
       kit: { shirt: FD_DEFAULT.shirt, shorts: FD_DEFAULT.shorts, trim: '#f0e6cc' } }; }
     if (!S.club.kit) { S.club.kit = { shirt: FD_DEFAULT.shirt, shorts: FD_DEFAULT.shorts, trim: '#f0e6cc' }; }
     S.club.name = name;
@@ -2328,7 +2404,7 @@
 
   function fdFlowStep() {
     var x = secState();
-    if (!x.found) { return 'club'; }
+    if (!x.found) { return x.country ? 'club' : 'country'; }
     if (!x.mgrPick) { return 'mgr'; }
     if (!x.draft) { return 'draft'; }
     return 'tut';
@@ -14472,9 +14548,10 @@
     }
     if (act === 'secclose') { secBriefClose(); return; }
     /* ═════════ v91 — 창단식 위자드 ═════════ */
+    if (act === 'fdcountry') { fdCountryPick(t.getAttribute('data-c')); return; }
     if (act === 'fdchip') {
       var fdD = fdDraft();
-      fdD.name = (t.getAttribute('data-n') || '').slice(0, 12);
+      fdD.name = (t.getAttribute('data-n') || '').slice(0, fdNameMax());
       var fdI = document.getElementById('fdw-name');
       if (fdI) { fdI.value = fdD.name; }
       fdPaint();
@@ -16533,6 +16610,35 @@
         S.squad.push(p); save(); return p.id;
       },
       resetDaily: function () { return DS.IAP && DS.IAP.rewardState ? DS.IAP.rewardState() : null; }
+    },
+    /* ═════════ v108 QA — 다국어·국가 프리셋 ═════════ */
+    v108: {
+      countries: function () {
+        return (DS.Country ? DS.Country.LIST : []).map(function (c) {
+          return { code: c.code, flag: c.flag, name: c.name, lang: c.lang };
+        });
+      },
+      country: function () { return DS.Country ? DS.Country.code : 'KR'; },
+      teams: function (code) {
+        var arr = (DS.Country && code) ? DS.Country.teams(code) : DS.TEAMS;
+        return arr.slice(0, 6).map(function (t) { return { id: t.id, name: t.name, short: t.short, div: t.division, strength: t.strength }; });
+      },
+      open: function () { return fdCountryOpen(); },
+      pick: function (code) { return fdCountryPick(code); },
+      suggest: function (code) { return DS.Country ? DS.Country.suggest(code) : []; },
+      lang: function (k) {
+        if (k && DS.I18N) { DS.I18N.setLang(k); renderHeader(); renderAll(); }
+        return DS.I18N ? DS.I18N.lang : 'ko';
+      },
+      koNodes: function () { return (DS.I18N && DS.I18N.scanHangul) ? DS.I18N.scanHangul() : []; },
+      squadNames: function () { return S.squad.slice(0, 6).map(function (p) { return p.name; }); },
+      away: function () {
+        var t = null, i;
+        for (i = 0; i < DS.TEAMS.length; i++) { if (DS.TEAMS[i].division === S.division) { t = DS.TEAMS[i]; break; } }
+        if (!t) { return null; }
+        var sq = buildAwaySquad(t, '4-4-2');
+        return { team: t.name, names: sq.slice(0, 5).map(function (p) { return p.name; }) };
+      }
     },
     setTab: setTab,
     closeModal: function () { closeModal(); },

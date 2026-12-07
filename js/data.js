@@ -2142,7 +2142,14 @@
 
   function randName() {
     var n = '', guard = 0;
-    do { n = pick(SURNAME) + pick(GIVEN); guard++; } while (USED[n] && guard < 80);
+    /* v108 — 시작 국가(DS.Country.use)가 바꿔 둔 이름 풀을 매번 읽는다(한국은 기존과 동일) */
+    var SR = (DS.NAMES && DS.NAMES.surname && DS.NAMES.surname.length) ? DS.NAMES.surname : SURNAME;
+    var GV = (DS.NAMES && DS.NAMES.given && DS.NAMES.given.length) ? DS.NAMES.given : GIVEN;
+    var kr = (SR === SURNAME);
+    do {
+      n = kr ? (pick(SR) + pick(GV)) : (pick(GV) + ' ' + pick(SR));
+      guard++;
+    } while (USED[n] && guard < 80);
     USED[n] = true;
     return n;
   }
@@ -2796,11 +2803,13 @@
       /* v39 — 잠재 하한 보장 (초기 동 등급이 OVR 62~68에서 금방 막히지 않게)
          v40 — 보강한 3명은 은 등급 구간(75~84) 안에서 75~79 로 잡아 성장 여지를 남긴다. */
       DS.fitPot(p, eunSt ? 79 : Math.min(78, ratingOf(p) + 10));
+      /* v108 — 시작 국가가 한국이 아니면 초기 1군의 고정 이름도 그 나라 이름 풀에서 뽑는다 */
+      var _kr = !(DS.Country && DS.Country.code && DS.Country.code !== 'KR');
       if (i === 9) {
-        p.name = '차도훈'; p.trait = 'clutch'; p.nickname = '마지막 한 방';
+        p.name = _kr ? '차도훈' : randName(); p.trait = 'clutch'; p.nickname = _kr ? '마지막 한 방' : '';
       }
       if (i === 0) {
-        p.name = '한지호'; p.nickname = '우리 골문의 마지막 벽';
+        p.name = _kr ? '한지호' : randName(); p.nickname = _kr ? '우리 골문의 마지막 벽' : '';
       }
       p.apt = makeAptitude(p.pos, p.foot);
       /* v53 — 동 등급 신인은 자기 자리 적성만 한 단계 낮다(7~8). 나머지는 정규 분포.
