@@ -6472,3 +6472,107 @@ main { margin-left: 84px; }
   .tabbar button .tb-ico { width: 30px; height: 30px; }
   .tabbar button { font-size: 8px; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   v101 — 두꺼운 앤틱 골드 UI 프레임 (호진님 지시서 · 단단이 후속)
+   · 모서리 반경은 v100 그대로. 테두리만 금색으로 두껍게 두른다(직각 금지).
+   · 주요 프레임 2~2.5px #b88e36 : 왼쪽 플로팅 독 · 로비 히어로 · 오른쪽 메뉴 카드 4장
+     · 상단바 칩(금화·팬·가이드·비서) · 하단 구단 정보 바 · 모달 시트
+   · 강조(활성 탭 · ⚽ 킥오프)는 밝은 골드 #f4c64b~#f5cf6b + 은은한 골드 글로우
+   · 카드 속 작은 스탯 배지·서브 버튼·작은 칩은 1.5px / 반투명 골드로 얇게
+     (작은 칩은 inset 링 — 크기가 변하지 않아 빽빽한 줄에서도 밀리지 않는다)
+   ═══════════════════════════════════════════════════════════════════════ */
+:root {
+  --gf: #b88e36;                        /* 앤틱 골드 — 주요 프레임 */
+  --gf-soft: rgba(184, 142, 54, .65);   /* 얇은 보조 프레임 */
+  --gf-hi: #f4c64b;                     /* 밝은 골드 — 활성·킥오프 */
+  --gf-hi2: #f5cf6b;
+}
+
+/* ── 왼쪽 플로팅 독 ── */
+#tabbar, .tabbar {
+  border: 2.5px solid var(--gf);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .09),
+              inset 0 0 0 1px rgba(255, 226, 160, .08);
+}
+.tabbar button.on, #tabbar button.on {
+  border: 2px solid var(--gf-hi);
+  background: linear-gradient(170deg, rgba(244, 198, 75, .22), rgba(184, 142, 54, .06));
+  box-shadow: 0 0 0 1px rgba(245, 207, 107, .30), 0 0 16px rgba(244, 198, 75, .40),
+              inset 0 0 10px rgba(244, 198, 75, .14);
+}
+.tabbar button.on .tb-ico { box-shadow: 0 0 14px rgba(244, 198, 75, .55); }
+
+/* ── 로비 히어로(다음 경기) ──
+   히어로도 속 내용(전술 우위 문장·서브 버튼)이 1px 단위로 빠듯해
+   같은 이유로 안쪽 의사 요소로 두른다 — 안쪽 크기는 v100 그대로. */
+.lb-hero, .lb-hero.cup, .lb-hero.season {
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .07);
+}
+.lb-hero::before {
+  content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none;
+  border: 2.5px solid var(--gf); border-radius: calc(16px - 1px);
+}
+
+/* ── 오른쪽 메뉴 카드 4장 ──
+   타일은 740×360 에서 제목·부제가 이미 말줄임 한계라, 테두리를 border 가 아니라
+   안쪽 의사 요소로 두른다 — 칸 크기가 v100 그대로라 글자가 2px 더 잘리지 않는다. */
+.lb-tile {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.lb-tile::before {
+  content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  border: 2.5px solid var(--gf); border-radius: calc(14px - 1px);
+}
+.lb-tile:active::before, .lb-tile:focus-visible::before { border-color: var(--gf-hi2); }
+
+/* ── 상단바 칩 (금화 · 팬 · 가이드 · 비서 · 소리) ── */
+.tb-chip {
+  border: 2px solid var(--gf);
+  background: rgba(255, 255, 255, .05);
+}
+.tb-chip.gold { border-color: #d9a441; background: rgba(184, 142, 54, .14); }
+.tb-chip.tb-guide, .tb-chip.tb-sec { border-color: var(--gf); }
+.tb-chip:active { border-color: var(--gf-hi); }
+
+/* ── 하단 '구단 정보' 바 ── */
+.lm-toggle {
+  border: 2px solid var(--gf);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.lobby-more.open .lm-toggle { border-color: #d9a441; }
+
+/* ── 모달 시트 ── */
+.sheet, #modal .sheet {
+  border: 2.5px solid var(--gf);
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, .4), 0 0 0 1px rgba(255, 226, 160, .10);
+}
+.sheet-head, #modal .sheet-head { border-bottom-color: rgba(184, 142, 54, .38); }
+
+/* ── 강조 포인트: ⚽ 킥오프 ── */
+.lb-kickbtn, .lb-kickbtn.cup {
+  border: 2.5px solid var(--gf-hi2);
+  box-shadow: 0 6px 16px rgba(217, 164, 65, .32), 0 0 18px rgba(244, 198, 75, .38),
+              inset 0 1px 0 rgba(255, 255, 255, .65);
+}
+.lb-kickbtn:active { border-color: #ffe39b; box-shadow: 0 3px 10px rgba(217, 164, 65, .28), 0 0 12px rgba(244, 198, 75, .30); }
+
+/* ── 약한 프레임: 카드 속 작은 배지·서브 버튼·작은 칩 ──
+   (inset 링 — 레이아웃 크기가 변하지 않아 740×360 에서도 줄이 밀리지 않는다) */
+.lb-badges span { box-shadow: inset 0 0 0 1.5px var(--gf-soft); }
+.lb-badges .b-gold { box-shadow: inset 0 0 0 1.5px rgba(244, 198, 75, .72); }
+.lb-badges .b-lime { box-shadow: inset 0 0 0 1.5px rgba(200, 241, 105, .45); }
+.lb-badges .b-coral { box-shadow: inset 0 0 0 1.5px rgba(239, 106, 82, .60); }
+.lb-mini button { box-shadow: inset 0 0 0 1.5px rgba(184, 142, 54, .55); }
+.lb-mini button.ev { box-shadow: inset 0 0 0 1.5px rgba(244, 198, 75, .70); }
+.lb-kick { border-color: var(--gf-soft); }
+.lb-team { border-color: rgba(184, 142, 54, .45); }
+.lb-cond { border-color: rgba(184, 142, 54, .50); border-width: 1.5px; }
+.lb-cond.warn { border-color: rgba(242, 201, 106, .62); }
+.lb-cond.gate { border-color: rgba(239, 106, 82, .72); }
+.lb-cond.full { border-color: rgba(184, 142, 54, .38); }
+.chip { box-shadow: inset 0 0 0 1.5px var(--gf-soft); }
+/* 색을 가진 의미 칩(등급·상태)은 제 색을 지킨다 — 금테를 덧대면 뜻이 흐려진다 */
+.chip.lime, .chip.sky, .chip.coral, .chip.violet, .chip.gold, .chip.dark,
+.chip.legend, .chip.utility, .chip.mile, .chip.red { box-shadow: none; }
+.lobby-more .card { border-color: rgba(184, 142, 54, .40); }
