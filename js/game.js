@@ -2204,6 +2204,8 @@
     save();
     secStagePaint('a', secTutPanelHTML(0));
     toast('기본 구단으로 시작합니다 · [클럽 → 구단 꾸미기]에서 언제든 바꿀 수 있어요');
+    /* v102c — 창단식을 건너뛰어도 구단은 출발했다. 오프닝 4컷은 이 자리에서 */
+    opAfterFounding(900);
     return true;
   }
 
@@ -2601,6 +2603,8 @@
     save();
     renderHeader();
     secStagePaint('f', fdDraftDoneHTML(), false);
+    /* v102c — 구단 창단 완료(구단명·유니폼 → 감독 → 드래프트) 직후에 오프닝 4컷 */
+    opAfterFounding(900);
   }
   function fdDraftDoneHTML() {
     var i, cards = '', p, R;
@@ -15499,6 +15503,19 @@
         return f.slots.map(function (s) { return { pos: s.pos, x: s.x, y: s.y, k: !!s.k }; });
       }
     },
+    v102c: {
+      /* 라커룸 이벤트 시트 계측 — 제보된 '방송 인터뷰' 등 아무 이벤트나 바로 열어 본다 */
+      event: function (k) { var ev = ensureEvents(); ev.pending = k || 'media'; ev.lastRound = S.round; openLockerEvent(); return ev.pending; },
+      events: function () {
+        var out = [], i;
+        for (i = 0; i < EVENT_POOL.length; i++) { out.push({ k: EVENT_POOL[i].k, name: EVENT_POOL[i].name }); }
+        return out;
+      },
+      /* 오프닝 자동 표시 상태 — 창단 전에는 타이틀에서 뜨지 않는다 */
+      opening: function () {
+        return { seen: opSeen(), open: OP.open, i: OP.i, founded: opFounded(), allowed: opAutoAllowed() };
+      }
+    },
     v78: {
       state: function () { return ensureV78(); },
       ensureAll: function () { return ensureFormsAll(); },
@@ -16092,10 +16109,13 @@
 
   /* ═══════════════════════════════════════════════════════════════════════════
      v92 — 오프닝 4컷 (코믹 · 진짜 전술로 승부 · 목표는 우승)
-       첫 실행에서 타이틀의 '게임 시작'을 누르면 로비로 바로 가지 않고 4장을 이어서 본다.
+       v102c — 호진님 지시 "오프닝일러는 구단 창단후 뜨는걸로": 새 게임은
+       타이틀 → 창단식 3단계(구단명·유니폼 → 감독 택1 → 드래프트)를 먼저 끝내고,
+       창단이 완료된 그 자리(fdDraftDone · fdSkip)에서 4장이 이어진다.
+       이미 구단이 있는 세이브(창단 완료)는 예전처럼 타이틀 뒤 로비에서 한 번.
        · 그림 4장(assets/opening/op-1~4.webp · 16:9)을 화면에 꽉 채우고(cover)
          아래 그라데이션 위에 CHAPTER 띠 + 제목 + 두 줄 카피 + 4점 + [건너뛰기][이전][다음].
-         마지막 장 버튼은 [시작하기] — 누르면 로비.
+         마지막 장 버튼은 [시작하기] — 누르면 보던 화면(창단 완료 카드 또는 로비).
        · 좌우 스와이프 · ←/→ · Esc. 한 번 보면 localStorage(dot-soccer-opening-v1)로 기억하고,
          다시 보기는 [? 가이드] 시트의 [▶ 오프닝 다시 보기].
        · 실명 · 실제 협회 이름은 쓰지 않는다(스토어 정책) — 전부 가상의 '협회 · 전임 감독 · 낙하산'.
@@ -16206,14 +16226,36 @@
     if (skipped) { toast('오프닝은 [? 가이드]에서 다시 볼 수 있습니다'); }
     return true;
   }
-  /* 타이틀을 눌러 들어왔을 때, 처음 한 번만 오프닝을 띄운다(자동화·검수는 ?noopening=1) */
-  function opMaybeAuto() {
+  /* 자동화·검수는 ?noopening=1 (또는 window.__DS_NO_OPENING) — 한 번 본 세이브는 다시 띄우지 않는다 */
+  function opAutoAllowed() {
     var skip = false;
     try {
       skip = /(?:^|[?&])noopening=1(?:&|$)/.test((global.location && global.location.search) || '') ||
              global.__DS_NO_OPENING === true;
     } catch (e) { /* 무시 */ }
-    if (skip || opSeen()) { return false; }
+    return !skip && !opSeen();
+  }
+  /* v102c — 오프닝은 '구단 창단 뒤'에 온다.
+     호진님 지시: "오프닝일러는 구단 창단후 뜨는걸로".
+     새 게임은 타이틀 → 창단식 3단계(구단명·유니폼 → 감독 택1 → 드래프트)를 먼저 마치고,
+     창단이 끝난 그 자리(fdDraftDone · fdSkip)에서 4컷이 이어진다. 이미 구단이 있는 세이브는
+     예전처럼 타이틀을 누르면 로비에서 한 번 뜬다(아직 오프닝을 안 본 세이브에 한해). */
+  function opFounded() {
+    try { return !!(secState().found || (S.totals && S.totals.matches > 0)); } catch (e) { return true; }
+  }
+  /* 창단 완료 화면이 한 박자 보인 뒤 4컷을 얹는다(완료 카드가 곧바로 가려지지 않게) */
+  function opAfterFounding(delay) {
+    if (!opAutoAllowed()) { return false; }
+    global.setTimeout(function () {
+      if (OP.open || !opAutoAllowed()) { return; }
+      opOpen(true);
+    }, typeof delay === 'number' ? delay : 900);
+    return true;
+  }
+  /* 타이틀을 눌러 들어왔을 때, 창단을 마친 구단에서만 처음 한 번 띄운다(자동화·검수는 ?noopening=1) */
+  function opMaybeAuto() {
+    if (!opAutoAllowed()) { return false; }
+    if (!opFounded()) { return false; }
     return opOpen(true);
   }
   function opInit() {

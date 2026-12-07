@@ -6723,3 +6723,59 @@ main { margin-left: 84px; }
   #m-sec .st-btn.ad { padding: 0 8px; font-size: 10px; }
   #m-sec .st-hint { font-size: 8.5px; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   v102c — 모달·시트 글자 묻힘 긴급 패치 (호진님 제보: 📺 방송 인터뷰 "안보임")
+     v96b에서 #modal .sheet 의 변수(--ink 등)를 밝은 크림으로 뒤집었지만,
+     양피지 시절 '흰 배경'으로 하드코딩된 부품은 흰 카드 위에 크림 글씨가 올라가
+     1.1~1.4:1 로 묻혔다(.ev-opt · .gd-steps). v101 보고의 "가이드 단계 제목이
+     안 보인다"도 같은 원인이다.
+     → 흰 배경 부품을 다크 에메랄드(#17453a~#10332b) + 크림(#fdf8e3) 글씨 +
+       얇은 골드 테두리로 다시 칠하고, 글자를 한 단계 키워 작은 화면에서도 읽히게 한다.
+       본체 화면(밝은 크림 테마)의 규칙은 건드리지 않는다 — #modal .sheet 스코프만.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ① 랜덤 이벤트 선택지 — 방송 인터뷰·규율 위반·합숙·관중석 보수 등 8종 공통 */
+#modal .sheet .ev-opt {
+  background: linear-gradient(160deg, #17453a, #10332b);
+  border: 1px solid rgba(240, 193, 90, .42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+#modal .sheet .ev-opt b { color: #fdf8e3; font-size: 12px; letter-spacing: -.2px; }
+#modal .sheet .ev-opt em { color: #f2c766; font-size: 9.5px; }
+#modal .sheet .ev-opt:active { background: #20594a; border-color: rgba(240, 193, 90, .82); }
+#modal .sheet .ev-desc { color: #e9f2ed; }
+#modal .sheet .event-card {
+  background: linear-gradient(160deg, #17453a, #10332b);
+  border-color: rgba(240, 193, 90, .30);
+}
+
+/* ② 초보자 가이드(? 가이드 4단계) 단계 카드 — 흰 판 위 크림 글씨였던 곳 */
+#modal .sheet.gd-sheet .gd-steps {
+  background: rgba(255, 255, 255, .045);
+  border: 1px solid rgba(240, 193, 90, .26);
+}
+#modal .sheet.gd-sheet .gd-tx b { color: #fdf8e3; }
+#modal .sheet.gd-sheet .gd-tx em { color: #b6cfbf; }
+#modal .sheet.gd-sheet .gd-lead { color: #dceccf; }
+#modal .sheet.gd-sheet .gd-lead b { color: #f2c766; }
+#modal .sheet.gd-sheet .gd-foot2 span { color: #a9c4b4; }
+#modal .sheet .gd-step.done .gd-tx b { color: #a9c4b4; }
+
+/* ③ ②의 자동 대비 측정(4.5:1 미만)에서 남은 잔여 부품 — 모달 안에서만 */
+#modal .sheet .vet-badge {
+  background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .14); color: #ffd98a;
+}
+#modal .sheet .vet-badge.on {
+  background: rgba(240, 193, 90, .20); border-color: rgba(240, 193, 90, .50); color: #ffe6a8; box-shadow: none;
+}
+/* 잠긴/비활성 버튼 — opacity .42 로 검게 가라앉아 '🔒 선행'이 안 읽히던 곳 */
+#modal .sheet .btn[disabled], #modal .sheet .btn.locked {
+  opacity: .82; color: #cfe0cb; border-color: rgba(200, 241, 105, .18);
+}
+/* 보조 글자(작은 설명·라벨) — 모달 안에서 한 단계 밝게 (4.2:1 → 5:1 이상) */
+#modal .sheet { --ink3: #a9c4b4; }
+/* ④ 잔여 ① — 밴드 라벨(최근 5경기 평점 등)이 opacity .8 + #93b3a4 로 4.29:1 */
+#modal .sheet .band span { color: #b6cfbf; }
+/* ④ 잔여 ② — 나이 배지의 파란 '완숙' 글자가 밝아진 카드 위에서 3.4:1 */
+#modal .sheet .age-badge.mat { filter: brightness(1.95) saturate(1.05); }
