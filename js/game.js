@@ -14,6 +14,8 @@
      세이브·로드는 '활성 슬롯' 키로만 오간다 — 슬롯을 갈아타도 각 슬롯의 진행이 서로 덮이지 않는다. */
   var ACTIVE_SLOT = 1;
   var SLOT_PTR_KEY = 'dot-soccer-active-slot';
+  /* v104 — 세이브 형식 번호. 이 필드가 없는 세이브만 '구세대'로 보고 한 번 검사한다 */
+  var SAVE_FORMAT = 2;
   var MAX_SQUAD = 18;             /* v33 — 1군 정원 = 선발 11 + 벤치 7. (v32까지 22로 벤치에 앉을 수 없는 4명이 초과 승격됐다) */
   var SQUAD_FULL_MSG = '1군(선발+벤치 18명)이 가득 찼습니다. 선수를 방출/매각한 뒤 승격하세요.';
   var BENCH_SIZE = 7;
@@ -594,6 +596,8 @@
   function save() {
     if (SAVE_LOCK) { return false; }
     try {
+      /* v104 — 새 세이브는 saveFormat 을 가지고 태어난다 — 다음에 켤 때 정리 대상으로 다시 잡히지 않게 */
+      if (S && typeof S.saveFormat !== 'number') { S.saveFormat = SAVE_FORMAT; }
       global.localStorage.setItem(slotKeyOf(ACTIVE_SLOT), JSON.stringify(S));
       SAVE_FAILED = 0;
       SAVE_ERR_MSG = '';
@@ -658,6 +662,25 @@
     }
   }
 
+  /* ═════════════════ v104 — 테스트 기간 세이브 정리 (이번 한 번만 도는 게이트) ═════════════════
+     호진님 지시(2026-12-07): "지금 깃헙 들어가서 1시즌 이상은 내비두고 나머지 세이브파일 날려".
+     로그인·서버가 없는 정적 웹게임이라 세이브는 유저 폰의 localStorage 에만 있다
+     ('dot-soccer-v3-save' · 'dot-soccer-v3-slot-N'). 그래서 '지우기'는 게임이 켜질 때
+     세이브를 읽어 판정하고, 기준 미달이면 그 자리에서 지우고 새 게임(창단식)으로 시작하는 코드로 한다.
+       · saveFormat 이 없는 세이브 = 이번 개편 전(구세대) → 이번에 한 번만 검사한다
+       · 1시즌 이상 진행한 세이브만 살린다: season>1 · seasonOver · round>=38 중 하나
+       · 살린 세이브에는 saveFormat = 2 를 찍어 다시는 검사되지 않는다(다음 패치부터는 아무도 안 지움)
+       · 시즌1 진행 중(38라운드 미만 · 시즌 종료 전)은 삭제하고 새 게임 경로(null)로 보낸다 */
+  function wipeKeep(d) {
+    if (!d) { return false; }
+    return (Number(d.season) > 1) || !!d.seasonOver || (Number(d.round) >= 38);
+  }
+  function wipeCheck(d) {
+    if (!d || typeof d.saveFormat === 'number') { return 'kept-format'; }
+    if (wipeKeep(d)) { d.saveFormat = SAVE_FORMAT; return 'kept'; }
+    return 'wiped';
+  }
+
   function load() {
     try {
       var raw = localStorage.getItem(slotKeyOf(ACTIVE_SLOT));
@@ -666,6 +689,13 @@
       /* v90 [B-03] — 구세이브 검사(d.v !== 3..7)는 상위 버전 세이브를 통째로 버렸다.
          이제 v3 이상 숫자면 읽고, 알 수 없는 필드는 각 보정 함수가 채운다(미래 버전 세이브 소실 방지). */
       if (!d || typeof d.v !== 'number' || d.v < 3 || !d.squad || !d.lineup || !d.club) { return null; }
+      /* v104 — 구세대 세이브 정리(한 번만). 삭제되면 키를 지우고 새 게임 경로로 보낸다 */
+      var wv = wipeCheck(d);
+      if (wv === 'wiped') {
+        try { localStorage.removeItem(slotKeyOf(ACTIVE_SLOT)); } catch (eWipe) { /* 사생활 보호 모드 등 — 무시 */ }
+        global.__DS_WIPED = 1;
+        return null;
+      }
       /* v90 [B-10] — 금화가 NaN/음수로 굳은 세이브는 기본값으로 되살린다 */
       if (typeof d.money !== 'number' || !isFinite(d.money)) { d.money = 7200; }
       d.money = Math.max(0, Math.round(d.money));
@@ -2004,6 +2034,24 @@
       toast('비서 브리핑 완료 · 언제든 [👩 비서]에서 다시 볼 수 있습니다');
     });
   }
+  /* v104 — 세이브 정리로 새로 시작한 구단에 한 번만 보이는 안내(확인 버튼 1개).
+     390×844(세로 회전 안내 뒤)·844×390 어느 쪽에서도 잘리지 않게 짧은 카드 한 장으로 둔다. */
+  function wipNoticeOpen() {
+    var ov = document.getElementById('modal');
+    if (!ov || !global.__DS_WIPED) { return false; }
+    if (String(ov.className).indexOf('on') >= 0) { return false; }
+    ov.className = 'on';
+    ov.innerHTML = '<div class="sheet wip-sheet"><div class="wip-wrap">' +
+      '<span class="wip-tag">테스트 기간 개편</span>' +
+      '<h3 class="wip-h">세이브 정리 안내</h3>' +
+      '<p class="wip-msg">테스트 기간 개편으로 처음부터 시작합니다 — 새로워진 창단식으로 구단을 다시 만들어 보세요!</p>' +
+      '<p class="wip-sub">1시즌 이상 진행한 구단의 세이브는 그대로 이어집니다.</p>' +
+      '<button class="btn primary wide" data-act="wipok">확인</button>' +
+      '</div></div>';
+    ov.scrollTop = 0;
+    return true;
+  }
+
   /* 첫 시작에만  번 — 이미 경기를 치른 세이브는 부르지 않는다 */
   function secTutMaybeStart() {
     var x = secState();
@@ -2011,6 +2059,9 @@
     if (S.totals && S.totals.matches > 0) { x.tut.done = true; save(); return false; }
     global.setTimeout(function () {
       if (!S || !S.totals || S.totals.matches > 0) { return; }
+      /* v104 — 구세대 세이브를 지우고 새로 시작한 구단: 창단식 앞에 1회만 안내한다.
+         확인을 누르면 창단식 3단계(구단명 → 감독 → 드래프트)가 그대로 이어진다. */
+      if (global.__DS_WIPED && wipNoticeOpen()) { return; }
       if (document.getElementById('modal') && document.getElementById('modal').className === 'on') { return; }
       var app = document.getElementById('app');
       if (app && app.classList.contains('in-match')) { return; }
@@ -13419,6 +13470,13 @@
       }
       return;
     }
+    if (act === 'wipok') {
+      /* v104 — 세이브 정리 안내 확인 → 안내를 닫고 창단식 3단계로 이어간다(안내는 이 한 번뿐) */
+      closeModal();
+      global.__DS_WIPED = 0;
+      global.setTimeout(function () { secTutMaybeStart(); }, 120);
+      return;
+    }
     if (act === 'maptab' || act === 'mapside') {
       /* v19 ④ — 상세 결과서 미니피치 탭 · 홈/원정 토글 */
       var mcard = t;
@@ -15536,6 +15594,17 @@
       slots: function (key) {
         var f = DS.FORMATIONS[key || S.formation] || DS.FORMATIONS['4-4-2'];
         return f.slots.map(function (s) { return { pos: s.pos, x: s.x, y: s.y, k: !!s.k }; });
+      }
+    },
+    v104: {
+      /* 세이브 정리(1회성 게이트) 계측 — 검수 하네스 전용 */
+      verdict: function (o) { return wipeKeep(o) ? 'kept' : 'wiped'; },
+      check: function (o) { return wipeCheck(o); },
+      format: function () { return S && S.saveFormat; },
+      wiped: function () { return global.__DS_WIPED ? 1 : 0; },
+      noticeOpen: function () {
+        var m = document.getElementById('modal');
+        return !!(m && String(m.className).indexOf('on') >= 0 && m.querySelector('[data-act="wipok"]'));
       }
     },
     v102c: {

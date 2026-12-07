@@ -6779,3 +6779,23 @@ main { margin-left: 84px; }
 #modal .sheet .band span { color: #b6cfbf; }
 /* ④ 잔여 ② — 나이 배지의 파란 '완숙' 글자가 밝아진 카드 위에서 3.4:1 */
 #modal .sheet .age-badge.mat { filter: brightness(1.95) saturate(1.05); }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   v104 — 테스트 기간 세이브 정리 안내(1회) · 확인 버튼 1개
+   왼쪽 위 라임 태그 + 짧은 문장 두 줄 + 확인 버튼. 다크 에메랄드 시트 톤 유지.
+   390 폭(세로)에서도 문장이 잘리지 않게 폭·행간만 잡고 고정 높이는 쓰지 않는다.
+   ═══════════════════════════════════════════════════════════════════════ */
+#modal .wip-sheet { border-radius: 18px 18px 0 0; }
+#modal .wip-wrap {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 7px;
+  padding: 15px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+}
+#modal .wip-tag {
+  font-size: 10px; font-weight: 900; letter-spacing: .3px;
+  color: #1d3b07; background: linear-gradient(180deg, #d6fb8a, #a8da4e);
+  border-radius: 999px; padding: 4px 10px;
+}
+#modal .wip-h { margin: 1px 0 0; font-size: 15px; font-weight: 900; letter-spacing: -.4px; color: #f3fbdf; }
+#modal .wip-msg { margin: 0; font-size: 12.5px; line-height: 1.6; font-weight: 700; color: #eaf6dd; word-break: keep-all; }
+#modal .wip-sub { margin: 0; font-size: 11px; line-height: 1.5; color: #a9c4b4; word-break: keep-all; }
+#modal .wip-wrap .btn.wide { margin-top: 5px; }
