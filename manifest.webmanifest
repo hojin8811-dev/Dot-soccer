@@ -1,10 +1,10 @@
 {
   "name": "꼬마일레븐 FC — 원형 토큰 중계 연출 · 현대 전술 축구 구단 경영 RPG",
   "short_name": "꼬마일레븐 FC",
-  "description": "꼬마일레븐 FC v101 — 화면의 주요 틀(왼쪽 플로팅 독 · 로비 다음 경기 히어로 · 오른쪽 메뉴 카드 4장 · 상단 칩 · 하단 구단 정보 바 · 모든 모달 시트)에 두꺼운 앤틱 골드 테두리를 두르고, 활성 탭과 킥오프는 밝은 골드와 글로우로 강조한 UI 프레임 패치입니다. 카드 속 작은 배지·서브 버튼은 1.5px 반투명 골드로 얇게 정리. 선수 초상화 700종 연결(v100b)과 시안 A BGM 3테마·2.5D 독·엠블럼 9종은 그대로. 축구 구단 경영 RPG, 100% 한국어.",
+  "description": "꼬마일레븐 FC v102 — 새 구단 창단식을 3단계로 넓혔습니다: 구단명·유니폼에 이어 C급 감독 3명 중 1명 취임, 이어 ST·CF·CM·CB·GK 카드 다섯 장을 직접 뒤집는 창단 드래프트. 비서 한하늘의 첫 안내는 취임 축하와 함께 친근한 말투로 다듬고 항목을 누르면 그 화면으로 바로 이동. 새 구단은 컨디션 100·무료 회복 그대로 시작하고, U-18 2군 성장이 1군보다 20% 빨라지며, 투톱 포메이션 7종이 ST+CF로 바뀌고 4-4-1-1 섀도우·4-2-3-1 CF 섀도우가 추가됐습니다. 축구 구단 경영 RPG, 100% 한국어.",
   "lang": "ko",
   "dir": "ltr",
-  "start_url": "./index.html?v=101&b=113",
+  "start_url": "./index.html?v=102&b=114",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
@@ -16,19 +16,19 @@
   ],
   "icons": [
     {
-      "src": "icons/icon-192.png?v=101&b=113",
+      "src": "icons/icon-192.png?v=102&b=114",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png?v=101&b=113",
+      "src": "icons/icon-512.png?v=102&b=114",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-maskable-512.png?v=101&b=113",
+      "src": "icons/icon-maskable-512.png?v=102&b=114",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

@@ -6576,3 +6576,120 @@ main { margin-left: 84px; }
 .chip.lime, .chip.sky, .chip.coral, .chip.violet, .chip.gold, .chip.dark,
 .chip.legend, .chip.utility, .chip.mile, .chip.red { box-shadow: none; }
 .lobby-more .card { border-color: rgba(184, 142, 54, .40); }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   v102 — 창단식 2단계(C급 감독 택1) · 3단계(창단 드래프트) · 비서 안내 이동 행
+   · 무대·패널(.sec--f)과 비서 전신 컷은 v91 그대로 두고 안쪽 내용만 바꾼다.
+   · 844×390 / 740×360 두 뷰포트에서 세로 스크롤 없이 한 화면에 담는 것이 기준.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 비서 안내의 이동 행 — 행 자체가 버튼이다(탭하면 그 화면으로) ── */
+#m-sec .st-row.st-jump {
+  width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  transition: background .15s, border-color .15s, transform .15s;
+}
+#m-sec .st-row.st-jump:hover { background: rgba(240,193,90,.12); border-color: rgba(240,193,90,.5); }
+#m-sec .st-row.st-jump:active { transform: scale(.995); }
+#m-sec .st-row.st-jump::after {
+  content: '›'; margin-left: 2px; font-size: 13px; font-weight: 900; color: #f0c15a; flex: none;
+}
+#m-sec .st-row.st-jump .tag { margin-left: auto; }
+#m-sec .st-row.st-jump::after { margin-left: 0; }
+
+/* ── 2단계: 감독 카드 3장 ── */
+#m-sec .fdm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 2px; }
+#m-sec .fdm-card {
+  display: flex; flex-direction: column; padding: 0; overflow: hidden; border-radius: 13px;
+  background: linear-gradient(180deg, rgba(255,255,255,.065), rgba(255,255,255,.015));
+  border: 1px solid rgba(240,193,90,.28); text-align: left; font: inherit; color: #edf3ee;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+  transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+#m-sec .fdm-card:hover { border-color: #ffd97c; box-shadow: 0 0 0 2px rgba(240,193,90,.20), inset 0 1px 0 rgba(255,255,255,.08); transform: translateY(-1px); }
+#m-sec .fdm-art { display: block; height: 86px; overflow: hidden; background: radial-gradient(90% 70% at 50% 18%, rgba(240,193,90,.20), rgba(0,0,0,0) 72%), #0b2a24; }
+#m-sec .fdm-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 10%; display: block; }
+#m-sec .fdm-body { display: flex; flex-direction: column; gap: 2px; padding: 6px 9px 8px; }
+#m-sec .fdm-top { display: flex; align-items: center; gap: 5px; }
+#m-sec .fdm-top b { font-size: 12px; font-weight: 900; color: #fff8e6; letter-spacing: -.2px; }
+#m-sec .fdm-top em { font-style: normal; font-size: 9px; color: #93a89b; }
+#m-sec .fdm-rar { margin-left: auto; font-style: normal; font-size: 8px; font-weight: 900; border-radius: 5px; padding: 1px 5px; }
+#m-sec .fdm-style { font-size: 10px; font-weight: 800; color: #ffe6a8; }
+#m-sec .fdm-form { font-size: 9px; font-weight: 700; color: #a9b9ae; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#m-sec .fdm-line { font-size: 9px; line-height: 1.35; color: #9fb3a7; height: 24px; overflow: hidden; }
+#m-sec .fdm-tags { display: flex; gap: 4px; flex-wrap: wrap; height: 12px; overflow: hidden; }
+#m-sec .fdm-tag { font-size: 8.5px; font-weight: 800; white-space: nowrap; }
+#m-sec .fdm-go {
+  margin-top: 4px; display: block; text-align: center; font-size: 10px; font-weight: 900;
+  color: #241703; background: linear-gradient(180deg,#ffd97c,#e9b545); border-radius: 7px; padding: 4px 0;
+  box-shadow: 0 3px 9px rgba(240,193,90,.22);
+}
+
+/* ── 3단계: 드래프트 카드 5장 — 탭하면 뒤집힌다 ── */
+#m-sec .fdd-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; margin-top: 2px; }
+#m-sec .fdd-card {
+  position: relative; height: 196px; padding: 0; border: none; background: none;
+  perspective: 700px; font: inherit; color: #edf3ee;
+}
+#m-sec .fdd-in { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.2,.7,.25,1); }
+#m-sec .fdd-card.on .fdd-in { transform: rotateY(180deg); }
+#m-sec .fdd-face {
+  position: absolute; inset: 0; border-radius: 12px; overflow: hidden;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  border: 1px solid rgba(240,193,90,.32); box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+}
+#m-sec .fdd-back {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  background: radial-gradient(90% 70% at 50% 22%, rgba(240,193,90,.22), rgba(0,0,0,0) 72%),
+              linear-gradient(180deg,#133a2f,#0a241f);
+}
+#m-sec .fdd-q { font-size: 30px; font-weight: 900; color: #f0c15a; line-height: 1; text-shadow: 0 0 14px rgba(240,193,90,.55); }
+#m-sec .fdd-back em { font-style: normal; font-size: 11px; font-weight: 900; color: #ffe6a8; letter-spacing: .8px; }
+#m-sec .fdd-back i { font-style: normal; font-size: 8.5px; font-weight: 700; color: #8fa79a; }
+#m-sec .fdd-front {
+  transform: rotateY(180deg); display: flex; flex-direction: column; align-items: center;
+  background: linear-gradient(180deg,#153f34,#0b2822); padding-bottom: 3px;
+}
+#m-sec .fdd-art { display: block; width: 100%; height: 118px; background: #0a241f 50% 4% / cover no-repeat; }
+#m-sec .fdd-rar { font-size: 8.5px; font-weight: 900; margin-top: 2px; }
+#m-sec .fdd-nm { max-width: 100%; font-size: 11px; font-weight: 900; color: #fff8e6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#m-sec .fdd-meta { display: flex; align-items: center; gap: 4px; margin-top: 1px; }
+#m-sec .fdd-pos { font-style: normal; font-size: 9px; font-weight: 800; color: #c3d3c7; background: rgba(255,255,255,.10); border-radius: 4px; padding: 1px 4px; }
+#m-sec .fdd-ov { font-size: 12px; font-weight: 900; color: #c8f169; }
+#m-sec .fdd-pot { font-size: 8px; font-weight: 700; color: #8fa79a; }
+#m-sec .fdd-card.geum .fdd-face { border-color: rgba(255,215,120,.85); box-shadow: 0 0 12px rgba(240,193,90,.30), inset 0 1px 0 rgba(255,255,255,.12); }
+#m-sec .fdd-card.eun .fdd-face { border-color: rgba(190,205,220,.6); }
+#m-sec .fdd-card.on .fdd-back { border-color: rgba(255,255,255,.10); }
+
+/* ── 완료 요약 — 다섯 명을 작게 나열 ── */
+#m-sec .fdd-done-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 2px; }
+#m-sec .fdd-mini {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 4px 6px;
+  border-radius: 11px; background: rgba(255,255,255,.05); border: 1px solid rgba(240,193,90,.28);
+}
+#m-sec .fdd-mini.geum { border-color: rgba(255,215,120,.8); box-shadow: 0 0 10px rgba(240,193,90,.22); }
+#m-sec .fdd-mini .fdd-art { width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(240,193,90,.45); background-position: 50% 12%; }
+#m-sec .fdd-mini b { font-size: 10.5px; font-weight: 900; color: #fff8e6; }
+#m-sec .fdd-mini > span:last-child { display: flex; align-items: center; gap: 3px; font-size: 8.5px; color: #a9b9ae; }
+#m-sec .fdd-mini i, #m-sec .fdd-mini em { font-style: normal; font-weight: 800; }
+#m-sec .fdd-mini u { text-decoration: none; color: #c8f169; font-weight: 900; }
+#m-sec .st-btn:disabled { opacity: .42; color: #7f948a; border-color: rgba(255,255,255,.10); background: rgba(255,255,255,.02); box-shadow: none; }
+#m-sec .st-btn.go:disabled { color: #6b6250; background: linear-gradient(180deg,#c9b98a,#b0a074); box-shadow: none; }
+
+/* 740×360 — 카드 높이를 줄여 세로 스크롤이 생기지 않게 */
+@media (max-width: 800px), (max-height: 375px) {
+  #m-sec .fdm-art { height: 74px; }
+  #m-sec .fdm-line { height: 22px; font-size: 8.5px; }
+  #m-sec .fdm-body { padding: 5px 8px 7px; }
+  #m-sec .fdm-go { font-size: 9.5px; padding: 3px 0; }
+  #m-sec .fdd-card { height: 178px; }
+  #m-sec .fdd-art { height: 104px; }
+  #m-sec .st-row.st-jump { padding: 4px 8px; }
+}
+
+/* v102 — 첫 브리핑은 6단계로 줄였고, 5개 이동 행이 한 화면에 들어오도록 행 높이를 줄인다 */
+#m-sec .st-rows { gap: 4px; margin-top: 6px; }
+#m-sec .st-row.st-jump { padding: 4px 8px; }
+#m-sec .st-row.st-jump b { font-size: 10.5px; }
+#m-sec .st-row.st-jump em { font-size: 9.5px; }
+#m-sec .st-txt { line-height: 1.42; }
+#m-sec .st-rows { gap: 3px; }

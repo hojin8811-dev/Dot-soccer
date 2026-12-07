@@ -296,8 +296,8 @@
         { pos: 'CM',  role: 'CM',  x: 26, y: 50 },
         { pos: 'CM',  role: 'CM',  x: 74, y: 50 },
         { pos: 'AM',  role: 'AM',  x: 50, y: 36, k: true },
-        { pos: 'ST',  role: 'ST',  x: 38, y: 18 },
-        { pos: 'ST',  role: 'ST',  x: 62, y: 18, k: true }
+        { pos: 'ST',  role: 'ST',  x: 40, y: 16 },
+        { pos: 'CF',  role: 'CF',  x: 60, y: 26, k: true }
       ]
     },
     '3-5-2': {
@@ -313,8 +313,8 @@
         { pos: 'CM',  role: 'CM',  x: 50, y: 52 },
         { pos: 'DM',  role: 'DM',  x: 62, y: 60 },
         { pos: 'RWB', role: 'RWB', x: 92, y: 58 },
-        { pos: 'ST',  role: 'ST',  x: 38, y: 20, k: true },
-        { pos: 'ST',  role: 'ST',  x: 62, y: 20 }
+        { pos: 'ST',  role: 'ST',  x: 40, y: 17, k: true },
+        { pos: 'CF',  role: 'CF',  x: 60, y: 26 }
       ]
     },
     '5-3-2': {
@@ -330,8 +330,8 @@
         { pos: 'CM',  role: 'CM',  x: 26, y: 50 },
         { pos: 'DM',  role: 'DM',  x: 50, y: 58, k: true },
         { pos: 'CM',  role: 'CM',  x: 74, y: 50 },
-        { pos: 'ST',  role: 'ST',  x: 38, y: 24, k: true },
-        { pos: 'ST',  role: 'ST',  x: 62, y: 24 }
+        { pos: 'ST',  role: 'ST',  x: 40, y: 20, k: true },
+        { pos: 'CF',  role: 'CF',  x: 60, y: 28 }
       ]
     },
     '4-2-2-2': {
@@ -347,8 +347,8 @@
         { pos: 'DM',  role: 'DM',  x: 64, y: 60, k: true },
         { pos: 'AM',  role: 'AM',  x: 30, y: 38 },
         { pos: 'AM',  role: 'AM',  x: 70, y: 38, k: true },
-        { pos: 'ST',  role: 'ST',  x: 38, y: 18 },
-        { pos: 'ST',  role: 'ST',  x: 62, y: 18, k: true }
+        { pos: 'ST',  role: 'ST',  x: 40, y: 16 },
+        { pos: 'CF',  role: 'CF',  x: 60, y: 26, k: true }
       ]
     }
   };
@@ -392,8 +392,8 @@
       { pos: 'DM',  role: 'DM',  x: 66, y: 62 },
       { pos: 'RWB', role: 'RWB', x: 92, y: 58 },
       { pos: 'AM',  role: 'AM',  x: 50, y: 36, k: true },
-      { pos: 'ST',  role: 'ST',  x: 38, y: 18 },
-      { pos: 'ST',  role: 'ST',  x: 62, y: 18 }
+      { pos: 'ST',  role: 'ST',  x: 40, y: 16 },
+      { pos: 'CF',  role: 'CF',  x: 60, y: 26 }
     ]
   };
   FORMATIONS['4-1-3-2'] = {
@@ -410,8 +410,8 @@
       { pos: 'LWF', role: 'LWF', x: 18, y: 46 },
       { pos: 'AM',  role: 'AM',  x: 50, y: 40, k: true },
       { pos: 'RWF', role: 'RWF', x: 82, y: 46 },
-      { pos: 'ST',  role: 'ST',  x: 38, y: 18 },
-      { pos: 'ST',  role: 'ST',  x: 62, y: 18, k: true }
+      { pos: 'ST',  role: 'ST',  x: 40, y: 16 },
+      { pos: 'CF',  role: 'CF',  x: 60, y: 26, k: true }
     ]
   };
   FORMATIONS['5-2-2-1'] = {
@@ -463,8 +463,8 @@
       { pos: 'CM',  role: 'CM',  x: 36, y: 58 },
       { pos: 'CM',  role: 'CM',  x: 64, y: 58, k: true },
       { pos: 'LWF', role: 'LWF', x: 12, y: 28 },
-      { pos: 'ST',  role: 'ST',  x: 38, y: 16, k: true },
-      { pos: 'ST',  role: 'ST',  x: 62, y: 16 },
+      { pos: 'ST',  role: 'ST',  x: 40, y: 15, k: true },
+      { pos: 'CF',  role: 'CF',  x: 60, y: 25 },
       { pos: 'RWF', role: 'RWF', x: 88, y: 28 }
     ]
   };
@@ -521,43 +521,47 @@
   /* 변형 정의 — fam: 가족 키 / kind: 'D'(수비형) 'W'(공격형) / spec: 11명 포지션 */
   var V60_VARIANTS = {
     '4-4-2D':   { fam: '4-4-2', kind: 'D', name: '4-4-2 더블DM', tag: '더블 볼란치', desc: '두 명의 6번이 수비 앞을 잠그고 투톱으로 한 번에',
-      spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'CM', 'CM', 'ST', 'ST'] },
+      spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'CM', 'CM', 'ST', 'CF'] },
     '4-4-2W':   { fam: '4-4-2', kind: 'W', name: '4-4-2 윙백·AM', tag: '윙백·공미', desc: '윙백이 터치라인을 타고 공미 두 명이 박스로 침투',
-      spec: ['GK', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'DM', 'AM', 'AM', 'ST', 'ST'] },
+      spec: ['GK', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'DM', 'AM', 'AM', 'ST', 'CF'] },
+    '4-4-2S':   { fam: '4-4-2', kind: 'W', name: '4-4-1-1 섀도우', tag: '4-4-1-1 섀도우', desc: '원톱 아래 CF가 내려와 연결하고 윙어가 안쪽으로 파고든다',
+      spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'LWF', 'CM', 'CM', 'RWF', 'CF', 'ST'] },
     '4-3-3D':   { fam: '4-3-3', kind: 'D', name: '4-3-3 정통 1DM', tag: '원볼란치·윙어', desc: '한 명의 6번과 두 명의 8번, 윙어가 폭을 지킨다',
       spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'CM', 'CM', 'LWF', 'ST', 'RWF'] },
     '4-3-3W':   { fam: '4-3-3', kind: 'W', name: '4-3-3 2AM·윙백', tag: '공미 2명·윙백', desc: '풀백 대신 윙백, 중원에 공미 두 명을 세운 초공격',
       spec: ['GK', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'AM', 'AM', 'LWF', 'CF', 'RWF'] },
+    '4-2-3-1C': { fam: '4-2-3-1', kind: 'W', name: '4-2-3-1 섀도우', tag: 'CF 섀도우', desc: '원톱(ST) 아래 CF가 내려와 연결하고 양 윙이 박스로 파고든다',
+      spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'LWF', 'CF', 'RWF', 'ST'] },
     '4-2-3-1D': { fam: '4-2-3-1', kind: 'D', name: '4-2-3-1 더블DM', tag: '볼란치 안정', desc: '두 명의 6번과 중원 두 명 — 실점 없이 경기를 누른다',
       spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'CM', 'CM', 'AM', 'ST'] },
     '4-2-3-1W': { fam: '4-2-3-1', kind: 'W', name: '4-2-3-1 윙백·양윙', tag: '윙백·양윙 공격', desc: '좌우 윙백(LWB·RWB)이 전진하고 윙어(LWF·RWF)·AM이 함께 박스로 침투',
       spec: ['GK', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'DM', 'AM', 'LWF', 'RWF', 'ST'] },
     '3-5-2D':   { fam: '3-5-2', kind: 'D', name: '3-5-2 더블DM', tag: '더블DM·CF', desc: '스리백 앞에 6번 둘 · 처진 공격수와 원톱',
       spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'DM', 'AM', 'ST', 'CF'] },
-    '3-5-2W':   { fam: '3-5-2', kind: 'W', name: '3-5-2 윙백·2ST', tag: '윙백·투톱', desc: '윙백이 측면을 모두 쓰고 공미가 투톱을 받친다',
-      spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'CM', 'CM', 'AM', 'ST', 'ST'] },
+    '3-5-2W':   { fam: '3-5-2', kind: 'W', name: '3-5-2 윙백·ST+CF', tag: '윙백·투톱', desc: '윙백이 측면을 모두 쓰고 공미가 ST+CF 투톱을 받친다',
+      spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'CM', 'CM', 'AM', 'ST', 'CF'] },
     '5-3-2D':   { fam: '5-3-2', kind: 'D', name: '5-3-2 수비형 풀백', tag: '풀백·더블DM', desc: '윙백 대신 풀백 — 다섯 수비를 최대한 낮게',
-      spec: ['GK', 'LB', 'CB', 'CB', 'CB', 'RB', 'DM', 'DM', 'CM', 'ST', 'ST'] },
-    '5-3-2W':   { fam: '5-3-2', kind: 'W', name: '5-3-2 윙백·공미', tag: '윙백·공미', desc: '측면 윙백이 올라가 역습의 폭을 만든다',
-      spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'CM', 'AM', 'ST', 'ST'] },
+      spec: ['GK', 'LB', 'CB', 'CB', 'CB', 'RB', 'DM', 'DM', 'CM', 'ST', 'CF'] },
+    '5-3-2W':   { fam: '5-3-2', kind: 'W', name: '5-3-2 윙백·공미', tag: '윙백·공미', desc: '측면 윙백이 올라가 역습의 폭을 만들고 CF가 원톱을 받친다',
+      spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'CM', 'AM', 'ST', 'CF'] },
     '4-1-4-1D': { fam: '4-1-4-1', kind: 'D', name: '4-1-4-1 더블 피벗', tag: '더블 피벗', desc: '홀딩 한 명을 둘로 늘려 중원을 잠근다',
       spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'CM', 'CM', 'AM', 'ST'] },
     '4-1-4-1W': { fam: '4-1-4-1', kind: 'W', name: '4-1-4-1 윙백·2AM', tag: '윙백·2AM', desc: '윙백과 공미 둘로 4-1-4-1을 공격적으로',
       spec: ['GK', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'CM', 'CM', 'AM', 'AM', 'ST'] },
     '4-2-2-2D': { fam: '4-2-2-2', kind: 'D', name: '4-2-2-2 더블DM', tag: '더블DM·2CM', desc: '하프스페이스 대신 중원 두 명으로 균형',
-      spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'CM', 'CM', 'ST', 'ST'] },
+      spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'CM', 'CM', 'ST', 'CF'] },
     '4-2-2-2W': { fam: '4-2-2-2', kind: 'W', name: '4-2-2-2 윙백·2AM', tag: '윙백·하프스페이스', desc: '윙백이 폭을 만들고 하프스페이스 두 명이 침투',
       spec: ['GK', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'DM', 'AM', 'AM', 'ST', 'CF'] },
     '3-4-2-1D': { fam: '3-4-2-1', kind: 'D', name: '3-4-2-1 더블DM', tag: '스리백·더블DM', desc: '스리백 앞에 6번 둘 — 실점 억제형',
       spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'DM', 'AM', 'AM', 'ST'] },
-    '3-4-2-1W': { fam: '3-4-2-1', kind: 'W', name: '3-4-2-1 투톱 공격', tag: '스리백·투톱', desc: '중원 두 명(CM)이 올라가고 윙백이 폭을 열어 투톱이 박스를 나눠 갖는다',
-      spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'CM', 'CM', 'AM', 'ST', 'ST'] },
+    '3-4-2-1W': { fam: '3-4-2-1', kind: 'W', name: '3-4-2-1 투톱 공격', tag: '스리백·투톱', desc: '중원 두 명(CM)이 올라가고 윙백이 폭을 열어 ST+CF 투톱이 박스를 나눠 갖는다',
+      spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'CM', 'CM', 'AM', 'ST', 'CF'] },
     '4-2-4D':   { fam: '4-2-4', kind: 'D', name: '4-2-4 더블DM', tag: '더블DM·포포', desc: '공격수 넷은 두고 뒤를 6번 둘로 받친다',
-      spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'LWF', 'RWF', 'ST', 'ST'] },
+      spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'LWF', 'RWF', 'ST', 'CF'] },
     '4-2-4W':   { fam: '4-2-4', kind: 'W', name: '4-2-4 윙백·CF', tag: '윙백·포포', desc: '윙백과 윙어로 측면을 두 줄로 겹쳐 올린다',
       spec: ['GK', 'CB', 'CB', 'LWB', 'RWB', 'CM', 'CM', 'LWF', 'RWF', 'ST', 'CF'] },
     '4-1-3-2D': { fam: '4-1-3-2', kind: 'D', name: '4-1-3-2 더블DM', tag: '다이아·더블DM', desc: '전방 다이아 아래에 6번 두 명을 깐다',
-      spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'CM', 'AM', 'ST', 'ST'] },
+      spec: ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'DM', 'CM', 'AM', 'ST', 'CF'] },
     '4-1-3-2W': { fam: '4-1-3-2', kind: 'W', name: '4-1-3-2 윙백·2윙', tag: '다이아·윙백', desc: '윙백이 올라가고 윙어(LWF·RWF) 둘이 벌려 주며 AM이 다이아 꼭짓점을 맡는다',
       spec: ['GK', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'LWF', 'AM', 'RWF', 'ST', 'CF'] },
     '3-2-4-1D': { fam: '3-2-4-1', kind: 'D', name: '3-2-4-1 더블DM', tag: '박스 미드필더·안정', desc: '박스 미드필더 대신 6번 둘로 중앙을 잠근다',
@@ -566,8 +570,8 @@
       spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'DM', 'AM', 'ST', 'CF'] },
     '3-4-1-2D': { fam: '3-4-1-2', kind: 'D', name: '3-4-1-2 더블DM', tag: '볼란테·안정', desc: '두 명의 6번과 처진 공격수로 실점을 줄인다',
       spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'DM', 'DM', 'AM', 'ST', 'CF'] },
-    '3-4-1-2W': { fam: '3-4-1-2', kind: 'W', name: '3-4-1-2 2CM·투톱', tag: '볼란테·투톱', desc: '중원 두 명을 8번으로 올려 투톱을 받친다',
-      spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'CM', 'CM', 'AM', 'ST', 'ST'] },
+    '3-4-1-2W': { fam: '3-4-1-2', kind: 'W', name: '3-4-1-2 2CM·투톱', tag: '볼란테·투톱', desc: '중원 두 명을 8번으로 올려 ST+CF 투톱을 받친다',
+      spec: ['GK', 'CB', 'CB', 'CB', 'LWB', 'RWB', 'CM', 'CM', 'AM', 'ST', 'CF'] },
     '5-2-2-1D': { fam: '5-2-2-1', kind: 'D', name: '5-2-2-1 풀백·더블DM', tag: '5백 수비형', desc: '풀백 다섯에 6번 둘 — 골문 앞을 두껍게',
       spec: ['GK', 'LB', 'CB', 'CB', 'CB', 'RB', 'DM', 'DM', 'AM', 'AM', 'ST'] },
     '5-2-2-1W': { fam: '5-2-2-1', kind: 'W', name: '5-2-2-1 윙백·2AM', tag: '5백 공격형', desc: '윙백이 올라가 10번 둘을 받친다',
@@ -3385,9 +3389,10 @@
   var RESERVE_EXP_BASE = 70;
   DS.RESERVE_EXP_BASE = RESERVE_EXP_BASE;
   /* 2군은 1군 리그와 같은 공식이되 경기 수준이 낮다
-     v39b — 0.25 → 0.50. 레벨 요구치가 커진 만큼 아카데미에서 보내는 2~5시즌도 의미 있는 시간이 되게 올렸다
-        (아카데미 유망주 = 1군 주전의 약 55% 성장 속도. 20세 졸업 전까지 시즌 +4씩). */
-  DS.RESERVE_KIND_MULT = 0.50;
+     v102 — 0.50 → 1.20. 호진님 제보: "유소년 성장치. 1군에 올리는것보다 2군에서 크는게 더 빠르지?"
+        → 2군(U-18)에서 뛰는 유망주가 1군 주전보다 경험치를 20% 더 받는다(1군 1.0 대비 1.2배).
+        유소년 배율(DS.YOUTH_EXP_MULT ×1.38, 21세까지)까지 붙으면 10대 유망주는 2군에서 가장 빨리 큰다. */
+  DS.RESERVE_KIND_MULT = 1.20;
   function reserveGoals(atk, def) {
     var e = clamp(1.35 * Math.pow(atk / Math.max(35, def), 1.9), 0.25, 4.2), g = 0, i;
     for (i = 0; i < 7; i++) { if (Math.random() < e / 7) { g++; } }

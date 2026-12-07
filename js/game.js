@@ -440,6 +440,9 @@
       tut: { done: false, step: 0, runs: 0 },
       /* v91 — 창단식(구단명·유니폼·엠블럼)을 마쳤는지. 새 게임만 false */
       found: false,
+      /* v102 — 창단식 2·3단계: C급 감독 택1 · 창단 드래프트를 마쳤는지 */
+      mgrPick: false,
+      draft: false,
       brief: -1,
       hide: -1
     };
@@ -457,6 +460,10 @@
     /* v91 — 창단식 완료 여부. 옛 세이브는 '이미 내 구단이 있는' 것으로 본다 */
     if (x.found !== true && clubFounded()) { x.found = true; }
     if (typeof x.found !== 'boolean') { x.found = false; }
+    /* v102 — 감독 택1 · 드래프트 완료 여부. 경기를 치른 세이브나 이미 감독을 바꾼 세이브는 끝난 것으로 본다 */
+    var played = !!(S.totals && S.totals.matches > 0);
+    if (typeof x.mgrPick !== 'boolean') { x.mgrPick = played || (S.manager && S.manager !== 'm01') || ((S.managers || []).length > 1); }
+    if (typeof x.draft !== 'boolean') { x.draft = played; }
     if (typeof x.brief !== 'number') { x.brief = -1; }
     if (typeof x.hide !== 'number') { x.hide = -1; }
     return x;
@@ -473,7 +480,8 @@
       money: 7200,
       fans: 1280,
       morale: 66,
-      condition: 88,
+      /* v102 — 새 구단은 경기를 치르기 전이므로 컨디션 100으로 시작한다(무료 회복도 쓰지 않은 상태) */
+      condition: 100,
       season: 1,
       round: 0,
       seasonOver: false,
@@ -871,7 +879,7 @@
       }
       if (typeof d.smatchStreak !== 'number') { d.smatchStreak = 0; }
       if (typeof d.restRound !== 'number') { d.restRound = -1; }
-      if (typeof d.condition !== 'number') { d.condition = 88; }
+      if (typeof d.condition !== 'number') { d.condition = 100; }
       if (typeof d.morale !== 'number') { d.morale = 66; }
       if (!d.sponsor) { d.sponsor = 'kimbap'; }
       if (!d.scoutCandidates) { d.scoutCandidates = []; }
@@ -1796,43 +1804,38 @@
   function secTutDef() {
     if (SEC_TUT_CACHE) { return SEC_TUT_CACHE; }
     SEC_TUT_CACHE = [
-    { k: 'hello', t: '감독님, 처음 뵙겠습니다',
-      say: '감독님, 구단 비서 {name}입니다.',
-      b: '오늘부터 <b>감독님</b>의 구단 일을 제가 정리해 드리겠습니다. 첫 경기 전에 꼭 알아야 할 <b>여덟 가지만</b> 짧게 짚고 가겠습니다. 급하시면 <b>[건너뛰기]</b>를 눌러도 되고, 나중에 <b>비서실</b>에서 언제든 다시 볼 수 있습니다.' },
+    { k: 'hello', t: '감독님, 취임을 진심으로 축하드려요!',
+      say: '감독님! 구단 비서 {name}입니다. 만나서 정말 반가워요!',
+      b: '궁금한 항목을 <b>톡 눌러</b> 보시면 바로 그 화면으로 이동해요!' },
     { k: 'squad', t: '① 선수는 제자리에 — 적성 8 이상',
-      say: '감독님, 같은 선수도 어디에 세우느냐에 따라 달라집니다.',
-      b: '<b>[마이팀]</b>에서 포메이션과 선발 11인을 봅니다. <b>주 포지션 적성 8~9</b>면 능력이 그대로 나오고, 옆자리(적성 7)부터는 패스·슽이 흔들리며 딴 자리는 크게 떨어집니다. 헷갈리면 <b>[자동 배치]</b> 한 번이면 끝입니다. 포지션을 바꾸려면 선수 상세창의 <b>🔄 포지션 변경</b>(등급별 2,500~9,000원), 경기 중에는 <b>교체 5명</b>까지 쓸 수 있습니다.' },
-    { k: 'kickoff', t: '② 첫 경기는 [킥오프], 경기 중엔 배속과 지시',
-      say: '감독님, 공식전 카드의 금색 버튼 — 그게 킥오프입니다.',
-      b: '<b>[공식전]</b>의 다음 경기 카드에서 <b>킥오프</b>를 누르면 90분이 시작됩니다. 화면 위 <b>×1 · ×2 · ×3</b>으로 빨리 감고, <b>[지시]</b>에서 공격·균형·수비와 라인·압박을 바꿉니다. 리드하면 <b>[수비]</b>, 비기거나 뒤지면 <b>[총공세]</b> — 지시 하나로 흐름이 바뀝니다.' },
-    { k: 'scout', t: '③ 상대를 보고 포메이션을 고르십시오',
-      say: '감독님, 전력 5 차이는 상성으로 뒤집힙니다.',
-      b: '킥오프 전 <b>상대 스카우팅</b>에서 상대 포메이션·압박·주 공격 루트를 확인하십시오. <b>포메이션 상성</b>이 맞으면 전력 <b>5 정도 차이</b>는 메울 수 있고, 궁합이 나쁘면 강팀도 흔들립니다. [마이팀]에서 포메이션을 바꿔 주고 <b>[자동 배치]</b>로 자리만 맞추면 됩니다.' },
-    { k: 'cond', t: '④ 컨디션은 돈보다 시간',
-      say: '감독님, 컨디션이 ' + COND_GATE + ' 아래면 킥오프가 막힙니다.',
+      say: '감독님, 좋은 선수도 자리를 잘못 잡으면 반값이에요.',
+      go: { t: '스쿼드 · 전술', d: '포메이션 · 선발 11인 · 자동 배치', tab: 'squad', tag: '지금 여기' },
+      b: '<b>[마이팀]</b>에서 포메이션과 선발 11명을 볼 수 있어요. 주 포지션 <b>적성 8~9</b>면 능력이 그대로 나오고, 옆자리(적성 7)부터는 패스·슛이 살짝 흔들려요. 헷갈리면 <b>[자동 배치]</b> 한 번이면 끝! 포지션 변경은 선수 상세창의 <b>🔄 포지션 변경</b>, 경기 중에는 <b>교체 5명</b>까지 쓸 수 있어요.' },
+    { k: 'cond', t: '② 컨디션은 돈보다 시간, 첫 경기는 [킥오프]',
+      say: '감독님, 컨디션이 ' + COND_GATE + ' 아래면 킥오프가 잠겨요.',
+      go: { t: '컨디션 · 회복', d: '무료 회복 · 드링크 · 메디컬룸', tab: 'club', sub: 'team', tag: '회복' },
       /* 수치(REST_GAIN · DRINK_PRICE)는 아래쪽에서 정의되므로 카드를 그릴 때 읽는다 */
       b: function () {
-        return '경기마다 컨디션이 빠집니다(승리 -5~8 · 무승부 -9~12 · 패배 -13~16). <b>공식전 첫 화면의 💚 컨디션 회복</b>을 누르면 이번 라운드 무료 회복(+' + restGainNow() +
-          ')이 되고, 이미 썼다면 <b>드링크 ' + fmt(DRINK_PRICE) + '</b>(+20)이 열립니다. <b>' + COND_WARN + ' 아래는 경고, ' + COND_GATE +
-          ' 아래는 킥오프 잠금</b>이니 라운드마다 한 번씩 챙기십시오.';
+        return '경기마다 컨디션이 빠져요(승 -5~8 · 무 -9~12 · 패 -13~16). 공식전 첫 화면의 <b>💚 컨디션 회복</b>을 누르면 이번 라운드 <b>무료 회복(+' + REST_GAIN +
+          ')</b>, 이미 썼다면 <b>드링크 ' + fmt(DRINK_PRICE) + '</b>(+20)가 열려요. <b>[킥오프]</b>를 누르면 90분이 시작되고, 화면 위 <b>×1 · ×2 · ×3</b>으로 빨리 감을 수 있어요.';
       } },
-    { k: 'youth', t: '⑤ 유소년 아카데미 — 미래의 주전',
-      say: '감독님, 서너 시즌 뒤를 만드는 곳입니다.',
-      b: '클럽 &gt; <b>유소년</b>에서 유망주를 뽑아 키웁니다. 21세까지 성장이 빠르고 U-18 리그에 자동 출전하며, 크면 <b>1군 승격·계약</b>으로 바로 쓸 수 있습니다. 승격할지 잔류시킬지는 시즌 말에 감독님이 정합니다.' },
-    { k: 'market', t: '⑥ 이적시장은 ' + MKT_WINDOWS[0].short + ' ' + MKT_WINDOWS[0].from + '~' + MKT_WINDOWS[0].to + 'R · ' + MKT_WINDOWS[1].short + ' ' + MKT_WINDOWS[1].from + '~' + MKT_WINDOWS[1].to + 'R',
-      say: '감독님, 창이 닫히면 영입도 협상도 잠깁니다.',
-      /* 개장 구간은 MKT_WINDOWS 한 곳에서 읽는다(밸런스 조정 때 문구가 어긋나지 않게) */
+    { k: 'market', t: '③ 이적시장은 창이 열릴 때만, 유소년은 미래의 주전',
+      say: '감독님, 급하게 사지 않아도 돼요. 때가 있어요.',
+      go: { t: '이적시장', d: '영입 창 · 매물 · 협상', tab: 'shop', tag: '이동' },
+      go2: { t: '유소년 아카데미', d: 'U-18 · 2군 리그 · 승격', tab: 'club', sub: 'youth', tag: 'U-18' },
       b: function () {
         var a = MKT_WINDOWS[0], c = MKT_WINDOWS[1];
         return '이적시장은 <b>' + a.short + ' ' + a.from + '~' + a.to + '라운드</b>와 <b>' + c.short + ' ' + c.from + '~' + c.to +
-          '라운드</b>에만 열립니다. 그 밖은 마감이라 영입·방출·협상이 잠깁니다. 창이 열릴 때 필요한 자리를 채우고 <b>주급</b>까지 확인하십시오.';
+          '라운드</b>에만 열려요. 그 밖에는 마감이라 영입·협상이 잠깁니다. 대신 <b>클럽 &gt; 유소년</b>에서 유망주를 키워 보세요 — <b>U-18 2군 리그</b>에서 1군보다 20% 더 빠르게 자라고, 크면 <b>1군 승격</b>으로 바로 쓸 수 있어요.';
       } },
-    { k: 'smatch', t: '⑦ 리그 밖에도 성장 루트가 있습니다',
-      say: '감독님, 리그만 뛰면 성장이 느립니다.',
-      b: '<b>[S매치]</b>에서 <b>친선 경기 · 챌린지 매치(보상 2배) · 유저 대전</b>을 돌려 보상과 경험을 챙기십시오. 시즌 중 <b>FA컵</b>은 단판 승부(무승부는 승부차기)라 보상이 큽니다. 리그 일정과는 별개니 부담 없이 도전하십시오.' },
-    { k: 'ready', t: '⑧ 이제 첫 경기입니다',
-      say: '감독님, 준비되셨습니다.',
-      b: '막히면 상단 <b>[? 가이드]</b>의 초보 감독 도감(전술·체력·육성)과 <b>비서실</b>의 <b>첫 브리핑 다시 보기</b>를 열어 보십시오. 이제 <b>[공식전]</b>에서 <b>킥오프</b>를 눌러 첫 경기를 시작하시지요, 감독님.' }
+    { k: 'smatch', t: '④ 리그 밖에도 성장 루트가 있어요',
+      say: '감독님, 리그만 뛰면 성장이 조금 아쉬워요.',
+      go: { t: 'S매치 · FA컵', d: '친선 · 챌린지 · 유저 대전', tab: 'smatch', tag: '이동' },
+      b: '<b>[S매치]</b>에서 <b>친선 경기 · 챌린지 매치(보상 2배) · 유저 대전</b>을 돌려 보상과 경험을 챙기세요. 시즌 중 <b>FA컵</b>은 단판 승부(무승부는 승부차기)라 보상이 큽니다. 리그 일정과 별개라 부담 없이 도전하셔도 돼요.' },
+    { k: 'ready', t: '⑤ 이제 첫 경기만 남았어요',
+      say: '감독님, 준비는 끝났어요. 저는 벤치에서 응원할게요!',
+      go: { t: '공식전 · 킥오프', d: '첫 리그 경기 시작', tab: 'home', tag: '첫 경기' },
+      b: '막히면 상단 <b>[? 가이드]</b>의 초보 감독 도감과 <b>비서실</b>의 <b>첫 브리핑 다시 보기</b>를 열어 보세요. 이제 <b>[공식전]</b>의 <b>킥오프</b>를 눌러 첫 경기를 시작해요, 감독님!' }
   ];
     return SEC_TUT_CACHE;
   }
@@ -1938,23 +1941,26 @@
     if (document.body) { document.body.classList.remove('sec-open'); }
     if (ov) { ov.classList.remove('out'); ov.classList.remove('on'); ov.innerHTML = ''; }
   }
+  /* v102 — 항목을 톡 누르면 비서가 내려가며 그 화면으로 이동한다(secjump → lobbygo) */
+  function secTutJumpHTML(no, t, d, tab, sub, tag, hot) {
+    return '<button class="st-row st-jump' + (hot ? ' hot' : '') + '" data-act="secjump" data-a="lobbygo"' +
+      (tab ? ' data-tab="' + tab + '"' : '') + (sub ? ' data-sub="' + sub + '"' : '') + '>' +
+      '<span class="no">' + no + '</span><b>' + esc(t) + '</b><em>' + esc(d) + '</em>' +
+      '<i class="tag">' + esc(tag || '이동') + '</i></button>';
+  }
   function secTutRowsHTML() {
     var opp = nextOppStrength(), nx = currentOpponent(), w = mktWindow(), left = secMarketLeft();
     var yN = (S.youth && S.youth.intake) ? S.youth.intake.length : 0;
     return '<div class="st-rows">' +
-      '<div class="st-row hot"><span class="no">1</span><b>스쿼드 · 전술</b><em>' + esc(S.formation) +
-      ' · 전력 ' + teamPower() + ' vs ' + opp + ' · 조직력 ' + chemistry() + '</em><i class="tag">지금 여기</i></div>' +
-      '<div class="st-row' + (S.condition < COND_WARN ? ' hot' : '') + '"><span class="no">2</span><b>컨디션 · 회복</b><em>' + S.condition +
-      ' · ' + (restAvailable() ? '무료 회복 +' + restGainNow() + ' 가능' : '무료 회복 사용함 · 드링크 ' + fmt(DRINK_PRICE)) +
-      ' · ' + COND_GATE + ' 아래면 킥오프 잠금</em></div>' +
-      '<div class="st-row"><span class="no">3</span><b>유소년 · 이적시장</b><em>유망주 ' + yN + '명 · ' +
-      (w ? w.short + ' 개장 · 마감까지 ' + left + 'R' : '이적시장 마감') + '</em></div>' +
-      '<div class="st-row"><span class="no">4</span><b>S매치 · FA컵</b><em>챌린지 ' + (S.challengeLeft || 0) + '회 남음 · ' +
-      (nx ? '다음 ' + esc(nextLabel()) + ' (' + (nx.home ? '홈' : '원정') + ')' : '일정 준비 중') + '</em></div>' +
+      secTutJumpHTML(1, '스쿼드 · 전술', esc(S.formation) + ' · 전력 ' + teamPower() + ' vs ' + opp + ' · 조직력 ' + chemistry(), 'squad', null, '지금 여기', true) +
+      secTutJumpHTML(2, '컨디션 · 회복', S.condition + ' · ' + (restAvailable() ? '무료 회복 +' + restGainNow() + ' 가능' : '무료 회복 사용함 · 드링크 ' + fmt(DRINK_PRICE)), 'club', 'team', '회복', S.condition < COND_WARN) +
+      secTutJumpHTML(3, '유소년 · 이적시장', '유망주 ' + yN + '명 · ' + (w ? w.short + ' 개장 · 마감까지 ' + left + 'R' : '이적시장 마감'), 'shop', null, '이동', false) +
+      secTutJumpHTML(4, 'S매치 · FA컵', '챌린지 ' + (S.challengeLeft || 0) + '회 · ' + (nx ? '다음 ' + nextLabel() + ' (' + (nx.home ? '홈' : '원정') + ')' : '일정 준비 중'), 'smatch', null, '이동', false) +
+      secTutJumpHTML(5, '킥오프', '첫 리그 경기를 시작합니다', 'home', null, '첫 경기', false) +
       '</div>';
   }
   function secTutPanelHTML(step) {
-    var n = secTutDef().length, s = secTutDef()[step], sec = secCur(), i, dots = '', b;
+    var n = secTutDef().length, s = secTutDef()[step], sec = secCur(), i, dots = '', b, go = s.go, go2 = s.go2;
     for (i = 0; i < n; i++) { dots += '<i class="' + (i === step ? 'on' : '') + '"></i>'; }
     b = (typeof s.b === 'function') ? s.b() : s.b;
     return '<div class="st-head">' +
@@ -1964,7 +1970,10 @@
       '<h1 class="st-title">' + s.t + '</h1>' +
       '<div class="st-say">“' + esc(s.say.replace('{name}', sec.name)) + '”</div>' +
       '<div class="st-txt">' + b + '</div>' +
-      (step === 0 ? secTutRowsHTML() : '') +
+      (step === 0 ? secTutRowsHTML() :
+        ((go || go2) ? '<div class="st-rows">' +
+          (go ? secTutJumpHTML('›', go.t, go.d, go.tab, go.sub, go.tag, true) : '') +
+          (go2 ? secTutJumpHTML('›', go2.t, go2.d, go2.tab, go2.sub, go2.tag, false) : '') + '</div>' : '')) +
       '<div class="st-foot"><span class="st-hint">건너뛰어도 비서실에서 다시 볼 수 있어요</span>' +
         '<div class="st-btns"><button class="st-btn" data-act="sectskip">건너뛰기</button>' +
         (step > 0 ? '<button class="st-btn" data-act="sectprev">이전</button>' : '') +
@@ -1990,16 +1999,19 @@
   /* 첫 시작에만  번 — 이미 경기를 치른 세이브는 부르지 않는다 */
   function secTutMaybeStart() {
     var x = secState();
-    if (x.tut.done) { return false; }
+    if (x.tut.done && fdFlowStep() === 'tut') { return false; }
     if (S.totals && S.totals.matches > 0) { x.tut.done = true; save(); return false; }
     global.setTimeout(function () {
       if (!S || !S.totals || S.totals.matches > 0) { return; }
       if (document.getElementById('modal') && document.getElementById('modal').className === 'on') { return; }
       var app = document.getElementById('app');
       if (app && app.classList.contains('in-match')) { return; }
-      /* v91 — 새 구단은 브리핑보다 먼저 창단식(이름·유니폼·엠블럼)을 한 번 거친다
-         (무대를 못 열면 그대로 첫 브리핑으로 넘어간다) */
-      if (!secState().found && secFoundOpen()) { return; }
+      /* v102 — 새 구단은 브리핑보다 먼저 창단식 3단계를 차례로 거친다
+         (구단명·유니폼 → C급 감독 택1 → 창단 드래프트 → 첫 브리핑). 무대를 못 열면 브리핑으로 넘어간다 */
+      var st = fdFlowStep();
+      if (st === 'club' && secFoundOpen()) { return; }
+      if (st === 'mgr' && fdMgrOpen()) { return; }
+      if (st === 'draft' && fdDraftOpen()) { return; }
       secTutOpen(x.tut.step || 0);
     }, 620);
     return true;
@@ -2168,24 +2180,321 @@
     foundDraft = null;
     save();
     renderHeader();
-    toast('🎉 창단 완료 — ' + name + ' · 유니폼·엠블럼 저장');
-    /* 같은 무대에서 비서가 이어서 첫 브리핑 1단계를 연다(퇴장·재등장 없음) */
+    /* v102 — 같은 무대에서 이어서 C급 감독 택1(2단계)로 넘어간다 */
     global.setTimeout(function () {
       var ov = document.getElementById('m-sec');
       if (!ov || !ov.classList.contains('on')) { return; }
-      secStagePaint('a', secTutPanelHTML(0));
+      if (!secState().mgrPick) { fdMgrOpen(); } else { fdDraftOpen(); }
     }, 240);
     return { name: name, emblem: d.emblem, shirt: d.shirt, shorts: d.shorts };
   }
 
   /* [나중에] — 기본 구단으로 시작하고 창단식은 다시 띄우지 않는다(꾸미기는 클럽에서) */
   function fdSkip() {
-    secState().found = true;
+    var x = secState();
+    x.found = true;
+    x.mgrPick = true;
+    x.draft = true;
     foundDraft = null;
     save();
     secStagePaint('a', secTutPanelHTML(0));
     toast('기본 구단으로 시작합니다 · [클럽 → 구단 꾸미기]에서 언제든 바꿀 수 있어요');
     return true;
+  }
+
+  /* ═════════════ v102 — 창단식 2단계: C급 감독 택1 · 3단계: 창단 드래프트 ═════════════
+     호진님 지시: "창단식때 c급 감독들중 택1" · "핵심 선수 3~5명을 카드로 직접 뒤집어 뽑는 창단식 드래프트".
+       · 구단명·유니폼(1단계)을 마치면 → C급(동) 감독 3명 중 1명 취임(2단계) → 선수 5명 드래프트(3단계) → 첫 브리핑.
+       · 감독 후보는 전술 성향·고유 포메이션이 서로 다른 3명(세이브에 고정 — 다시 열어도 같은 후보).
+       · 취임하면 그 감독의 포메이션으로 선발을 새로 짠다(첫 경기 전이라 사용자가 짠 선발이 없다).
+       · 드래프트는 ST·CF·CM·CB·GK 5장. 카드를 뒤집어 공개하고, 마음에 안 들면 무료 재추첨 1회.
+       · 뽑힌 선수는 같은 포지션 그룹의 가장 약한 선수(벤치 우선)를 대신해 18명을 지킨다. */
+  var fdMgrCand = null;
+  var fdDraftCards = null;
+  var fdDraftFlips = [];
+  var fdDraftReroll = 1;
+  var fdDraftAdded = [];
+  var fdDraftHasCF = false;
+
+  function fdFlowStep() {
+    var x = secState();
+    if (!x.found) { return 'club'; }
+    if (!x.mgrPick) { return 'mgr'; }
+    if (!x.draft) { return 'draft'; }
+    return 'tut';
+  }
+
+  /* ── 감독 후보 3명 — 동급 중 전술 성향이 서로 다른 3명 ── */
+  function fdMgrPool() {
+    var x = secState(), i, id, m, seen = {}, pool = [], out = [];
+    if (fdMgrCand && fdMgrCand.length === 3) { return fdMgrCand; }
+    if (Array.isArray(x.mgrCand) && x.mgrCand.length === 3) { fdMgrCand = x.mgrCand.slice(); return fdMgrCand; }
+    for (i = 0; i < DS.MANAGERS.length; i++) {
+      if (DS.MANAGERS[i].rarity === 'dong') { pool.push(DS.MANAGERS[i].id); }
+    }
+    pool = U.shuffle(pool);
+    for (i = 0; i < pool.length && out.length < 3; i++) {
+      m = DS.managerOf(pool[i]);
+      if (seen[m.tacticStyle]) { continue; }
+      seen[m.tacticStyle] = 1; out.push(m.id);
+    }
+    for (i = 0; i < pool.length && out.length < 3; i++) {
+      if (out.indexOf(pool[i]) < 0) { out.push(pool[i]); }
+    }
+    x.mgrCand = out.slice();
+    fdMgrCand = x.mgrCand;
+    return fdMgrCand;
+  }
+
+  var FD_TS_ICON = { gegenpress: '🔥', tikitaka: '🔁', counter: '🛡', wingplay: '🚀', hybrid3241: '🧩', direct: '🎯', balanced: '⚖' };
+
+  function fdMgrCardHTML(m) {
+    var R = DS.RARITY[m.rarity] || DS.RARITY.dong;
+    var ts = DS.tacticStyle(m.tacticStyle), i, tags = '';
+    for (i = 0; i < (m.traits || []).length && i < 2; i++) {
+      var tr = DS.managerTrait(m.traits[i].k);
+      tags += '<span class="fdm-tag" style="color:' + tr.color + '">' + tr.icon + ' ' + tr.name + ' +' + m.traits[i].v + '</span>';
+    }
+    return '<button class="fdm-card" data-act="fdmpick" data-id="' + m.id + '">' +
+      '<span class="fdm-art"><img src="' + DS.Art.assetPrefix + 'assets/managers/' + m.id + '.png" alt="" draggable="false"></span>' +
+      '<span class="fdm-body">' +
+        '<span class="fdm-top"><b>' + esc(m.name) + '</b><em>' + m.age + '세</em>' +
+          '<i class="fdm-rar" style="color:' + R.color + ';background:' + R.color + '22">' + R.name + '급</i></span>' +
+        '<span class="fdm-style">' + (FD_TS_ICON[m.tacticStyle] || '⚽') + ' ' + esc(ts.name) + '</span>' +
+        '<span class="fdm-form">' + esc(m.formation) + ' · ' + esc(DS.formationLineup(m.formation)) + '</span>' +
+        '<span class="fdm-line">“' + esc(m.tacticLine) + '”</span>' +
+        '<span class="fdm-tags">' + tags + '</span>' +
+        '<span class="fdm-go">이 감독님과 시작</span>' +
+      '</span></button>';
+  }
+  function fdMgrHTML() {
+    var ids = fdMgrPool(), i, cards = '';
+    for (i = 0; i < ids.length; i++) { cards += fdMgrCardHTML(DS.managerOf(ids[i])); }
+    return '<div class="fdw-wrap"><div class="st-head"><div class="st-who"><span class="st-face" style="' + secFaceBg(secCur()) + '"></span>' +
+        '<b class="st-nm">' + esc(secCur().name) + '</b><span class="st-role">' + esc(secCur().role) + '</span></div>' +
+        '<div class="st-step"><i class="on"></i><i></i><i></i><em>2 / 3</em></div></div>' +
+      '<h1 class="st-title">감독님을 모실 <b>수석급 감독</b>을 골라 주세요</h1>' +
+      '<div class="st-say">“세 분 모두 동급이지만 전술 색이 달라요. 누구와 함께 출발하시겠어요?”</div>' +
+      '<div class="fdm-grid">' + cards + '</div>' +
+      '<div class="st-foot"><span class="st-hint">취임하면 그 감독의 포메이션으로 첫 선발을 짜 드려요</span>' +
+        '<div class="st-btns"><button class="st-btn" data-act="fdmgrlater">기본 감독으로</button></div></div></div>';
+  }
+  function fdMgrOpen() {
+    if (!document.getElementById('m-sec')) { return false; }
+    secStagePaint('f', fdMgrHTML(), false);
+    return true;
+  }
+  function fdMgrPick(id) {
+    var m = DS.managerOf(id);
+    if (!m) { return; }
+    S.manager = m.id;
+    S.managers = [m.id];
+    S.mgrCand = [];
+    if (DS.FORMATIONS[m.formation]) {
+      S.formation = m.formation;
+      S.lineup = autoLineup(S.squad, S.formation);
+      S.bench = autoBench(S.squad, S.lineup);
+      autoRoles();
+    }
+    var x = secState();
+    x.mgrPick = true;
+    x.mgrCand = [];
+    fdMgrCand = null;
+    save();
+    fdDraftReset();
+    fdDraftOpen();
+  }
+  function fdMgrLater() {
+    var m = DS.managerOf('m01');
+    S.manager = m.id;
+    S.managers = [m.id];
+    S.mgrCand = [];
+    secState().mgrPick = true;
+    save();
+    fdDraftReset();
+    fdDraftOpen();
+  }
+
+  /* ── 창단 드래프트 — 카드 5장(ST·CF·CM·CB·GK)을 뒤집어 공개 ── */
+  function fdDraftReset() {
+    fdDraftCards = null;
+    fdDraftFlips = [];
+    fdDraftReroll = 1;
+    fdDraftAdded = [];
+  }
+  function fdDraftPlayer(pos, minEun) {
+    var r = Math.random(), rarity = r < 0.06 ? 'geum' : (r < 0.50 ? 'eun' : 'dong');
+    if (minEun && rarity === 'dong') { rarity = 'eun'; }
+    var roleMap = { GK: 'sweeper', CB: 'bpd', LB: 'wingback', RB: 'wingback', DM: 'regista', CM: 'b2b', AM: 'false9', LWF: 'inverted', RWF: 'inverted', CF: 'false9', ST: 'poacher' };
+    var p = DS.makePlayer({ pos: pos, rarity: rarity, age: 18 + Math.floor(Math.random() * 4), tenure: 1, role: roleMap[pos] || null });
+    /* 창단 드래프트는 '키울 재미'가 있어야 한다 — 등급별 OVR 밴드를 지킨다(금 69~76 · 은 63~70 · 동 58~64) */
+    var band = rarity === 'geum' ? [69, 76] : (rarity === 'eun' ? [63, 70] : [58, 64]);
+    var guard = 0, keys = ['s', 't', 'p'], k;
+    while (DS.rawRating(p) > band[1] && guard++ < 60) {
+      k = keys[Math.floor(Math.random() * 3)];
+      if (p.s > 3 && p.t > 3 && p.p > 3) { p[k] = Math.max(3, p[k] - 1); } else { break; }
+    }
+    while (DS.rawRating(p) < band[0] && guard++ < 120) {
+      k = keys[Math.floor(Math.random() * 3)];
+      if (p[k] < 10) { p[k] = p[k] + 1; } else if (p.s >= 10 && p.t >= 10 && p.p >= 10) { break; }
+    }
+    p.stats = DS.statSheet(p);
+    var rng = DS.potRangeOf(p);
+    DS.fitPot(p, Math.round(rng[0] + (rng[1] - rng[0]) * 0.7));
+    return p;
+  }
+  function fdDraftPositions() {
+    /* 항상 ST·CF·CM·CB·GK 다섯 장 — 새 구단이 CF 포메이션도 바로 써 볼 수 있게 CF를 꼭 넣는다 */
+    return ['ST', 'CF', 'CM', 'CB', 'GK'];
+  }
+  function fdDraftRoll() {
+    var i, list = [], anyEun = false, pos = fdDraftPositions(), used, free;
+    for (i = 0; i < pos.length; i++) {
+      list.push({ pos: pos[i], p: fdDraftPlayer(pos[i], false) });
+      if (list[i].p.rarity !== 'dong') { anyEun = true; }
+    }
+    /* 최소 1명은 은급 이상 — 창단 선물이 전부 동급이면 쓸쓸하다 */
+    if (!anyEun) { list[list.length - 1].p = fdDraftPlayer('GK', true); }
+    /* 카드에 보이는 얼굴이 입단 뒤에 바뀌지 않도록 여기서 전역 고유 얼굴을 잡아 둔다 */
+    used = faceUsedPics({});
+    for (i = 0; i < list.length; i++) {
+      var p = list[i].p;
+      if (!p.pic || used[p.pic] || !DS.picAllowed(p.pos, p.pic)) {
+        free = DS.freeFacePicks(p.pos, used, 1);
+        if (free.length) { p.pic = free[0]; }
+      }
+      used[p.pic] = 1;
+    }
+    fdDraftCards = list;
+    fdDraftFlips = [false, false, false, false, false];
+  }
+  function fdDraftFlipCount() {
+    var i, n = 0;
+    for (i = 0; i < fdDraftFlips.length; i++) { if (fdDraftFlips[i]) { n++; } }
+    return n;
+  }
+  function fdDraftCardHTML(c, i) {
+    var p = c.p, R = DS.RARITY[p.rarity], ovr = DS.ratingOf(p);
+    return '<button class="fdd-card' + (p.rarity === 'geum' ? ' geum' : (p.rarity === 'eun' ? ' eun' : '')) + (fdDraftFlips[i] ? ' on' : '') + '" data-act="fddflip" data-i="' + i + '">' +
+      '<span class="fdd-in">' +
+        '<span class="fdd-face fdd-back"><b class="fdd-q">?</b><em>' + c.pos + '</em><i>탭해서 공개</i></span>' +
+        '<span class="fdd-face fdd-front">' +
+          '<span class="fdd-art" style="background-image:url(\'' + DS.Art.portraitSrc(p) + '\')"></span>' +
+          '<span class="fdd-rar" style="color:' + R.color + '">' + R.name + '</span>' +
+          '<b class="fdd-nm">' + esc(p.name) + '</b>' +
+          '<span class="fdd-meta"><i class="fdd-pos">' + p.pos + '</i><b class="fdd-ov">' + ovr + '</b></span>' +
+          '<span class="fdd-pot">잠재 ' + DS.potOf(p) + '</span>' +
+        '</span></span></button>';
+  }
+  function fdDraftHTML() {
+    if (!fdDraftCards) { fdDraftRoll(); }
+    var i, cards = '', n = fdDraftFlipCount(), m = mgr(), hasCF = false;
+    for (i = 0; i < (DS.FORMATIONS[S.formation] || { slots: [] }).slots.length; i++) {
+      if (DS.FORMATIONS[S.formation].slots[i].pos === 'CF') { hasCF = true; }
+    }
+    fdDraftHasCF = hasCF;
+    for (i = 0; i < fdDraftCards.length; i++) { cards += fdDraftCardHTML(fdDraftCards[i], i); }
+    return '<div class="fdw-wrap"><div class="st-head"><div class="st-who"><span class="st-face" style="' + secFaceBg(secCur()) + '"></span>' +
+        '<b class="st-nm">' + esc(secCur().name) + '</b><span class="st-role">' + esc(secCur().role) + '</span></div>' +
+        '<div class="st-step"><i class="on"></i><i class="on"></i><i></i><em>3 / 3</em></div></div>' +
+      '<h1 class="st-title">창단 <b>드래프트</b> — 카드 다섯 장을 뒤집어 주세요</h1>' +
+      '<div class="st-say">“' + esc(m.name) + ' 감독님과 함께할 핵심 선수 다섯 명을 모았습니다. 직접 뒤집어 뽑아 주세요!”</div>' +
+      '<div class="fdd-grid">' + cards + '</div>' +
+      '<div class="st-foot"><span class="st-hint">' + (n < 5 ? (5 - n) + '장 남았어요 · 뽑힌 선수는 입단 즉시 1군 명단에 이름을 올려요' : (hasCF ? 'CF는 ' + S.formation + '의 ST 아래 섀도우 자리에 설 수 있어요' : '다섯 명 모두 공개! [드래프트 완료]를 눌러 주세요')) + '</span>' +
+        '<div class="st-btns">' +
+        '<button class="st-btn" data-act="fddreroll"' + ((fdDraftReroll > 0 && n === 0) ? '' : ' disabled') + '>🔄 무료 재추첨 ' + fdDraftReroll + '/1</button>' +
+        '<button class="st-btn go" id="fdd-done" data-act="fddraftdone"' + (n >= 5 ? '' : ' disabled') + '>드래프트 완료</button></div></div></div>';
+  }
+  function fdDraftOpen() {
+    if (!document.getElementById('m-sec')) { return false; }
+    secStagePaint('f', fdDraftHTML(), false);
+    return true;
+  }
+  function fdDraftFlip(i, el) {
+    var n;
+    i = parseInt(i, 10);
+    if (!fdDraftCards || i < 0 || i >= fdDraftCards.length || fdDraftFlips[i]) { return; }
+    fdDraftFlips[i] = true;
+    if (el) { el.classList.add('on'); }
+    n = fdDraftFlipCount();
+    var btn = document.getElementById('fdd-done');
+    if (btn) { if (n >= 5) { btn.removeAttribute('disabled'); } else { btn.setAttribute('disabled', 'disabled'); } }
+    var hint = document.querySelector('#m-sec .st-hint');
+    if (hint) { hint.textContent = n < 5 ? (5 - n) + '장 남았어요 · 뽑힌 선수는 입단 즉시 1군 명단에 이름을 올려요' : (fdDraftHasCF ? 'CF는 ' + S.formation + '의 ST 아래 섀도우 자리에 설 수 있어요' : '다섯 명 모두 공개! [드래프트 완료]를 눌러 주세요'); }
+  }
+  function fdDraftRerollNow() {
+    if (fdDraftReroll <= 0 || fdDraftFlipCount() > 0) { toast('카드를 뒤집기 전에만 다시 뽑을 수 있어요.'); return; }
+    fdDraftReroll--;
+    fdDraftRoll();
+    secStagePaint('f', fdDraftHTML(), false);
+    toast('🔄 카드 다섯 장을 다시 뽑았습니다 (무료 1회)');
+  }
+  /* 뽑힌 선수 한 명 입단 — 같은 그룹에서 가장 약한 선수(벤치 우선)를 대신한다 */
+  function fdSignPlayer(p) {
+    var grp = DS.posGroup(p.pos), i, q, cand = null, cs = 0, score, slot = -1, gone = false, k;
+    for (i = 0; i < S.squad.length; i++) {
+      q = S.squad[i];
+      if (DS.posGroup(q.pos) !== grp) { continue; }
+      score = (S.lineup.indexOf(q.id) >= 0 ? 1000 : 0) + DS.ratingOf(q);
+      if (!cand || score < cs) { cand = q; cs = score; }
+    }
+    if (!cand) {
+      for (i = 0; i < S.squad.length; i++) {
+        q = S.squad[i]; score = (S.lineup.indexOf(q.id) >= 0 ? 1000 : 0) + DS.ratingOf(q);
+        if (!cand || score < cs) { cand = q; cs = score; }
+      }
+    }
+    if (cand) {
+      slot = S.lineup.indexOf(cand.id);
+      gone = true;
+    }
+    if (!S.dex) { S.dex = { players: {}, emblems: {}, kits: {} }; }
+    if (!S.dex.players) { S.dex.players = {}; }
+    S.dex.players[p.name] = 1;
+    ensureUniquePic(p);
+    S.squad.push(p);
+    if (gone) {
+      S.squad.splice(S.squad.indexOf(cand), 1);
+      S.bench = S.bench.filter(function (id) { return id !== cand.id; });
+      if (S.roles) { for (k in S.roles) { if (S.roles[k] === cand.id) { S.roles[k] = p.id; } } }
+      if (slot >= 0) { S.lineup[slot] = p.id; }
+      p.replaced = cand.name;
+    }
+    return p;
+  }
+  function fdDraftDone() {
+    if (!fdDraftCards || fdDraftFlipCount() < fdDraftCards.length) { toast('카드 다섯 장을 모두 뒤집어 주세요.'); return; }
+    var i, p;
+    fdDraftAdded = [];
+    for (i = 0; i < fdDraftCards.length; i++) {
+      p = fdDraftCards[i].p;
+      fdSignPlayer(p);
+      fdDraftAdded.push(p);
+    }
+    /* 새 감독 포메이션에 맞춰 선발을 한 번 더 짠다 — 뽑힌 CF가 제자리에 서게 */
+    S.lineup = autoLineup(S.squad, S.formation);
+    S.bench = autoBench(S.squad, S.lineup);
+    autoRoles();
+    secState().draft = true;
+    save();
+    renderHeader();
+    secStagePaint('f', fdDraftDoneHTML(), false);
+  }
+  function fdDraftDoneHTML() {
+    var i, cards = '', p, R;
+    for (i = 0; i < fdDraftAdded.length; i++) {
+      p = fdDraftAdded[i]; R = DS.RARITY[p.rarity];
+      cards += '<span class="fdd-mini ' + p.rarity + '"><span class="fdd-art" style="background-image:url(\'' + DS.Art.portraitSrc(p) + '\')"></span>' +
+        '<b>' + esc(p.name) + '</b><span><i>' + p.pos + '</i><em style="color:' + R.color + '">' + R.name + '</em><u>OVR ' + DS.ratingOf(p) + '</u></span></span>';
+    }
+    return '<div class="fdw-wrap"><div class="st-head"><div class="st-who"><span class="st-face" style="' + secFaceBg(secCur()) + '"></span>' +
+        '<b class="st-nm">' + esc(secCur().name) + '</b><span class="st-role">' + esc(secCur().role) + '</span></div>' +
+        '<div class="st-step"><i class="on"></i><i class="on"></i><i class="on"></i><em>완료</em></div></div>' +
+      '<h1 class="st-title">환영합니다, <b>' + esc(S.club.name) + '</b>!</h1>' +
+      '<div class="st-say">“감독님, 다섯 명 모두 계약서에 도장을 찍었습니다. 이제 진짜 시작이에요!”</div>' +
+      '<div class="fdd-done-grid">' + cards + '</div>' +
+      '<div class="st-foot"><span class="st-hint">구단명·유니폼·감독·선수까지 — 우리 구단이 완성됐습니다</span>' +
+        '<div class="st-btns"><button class="st-btn go" data-act="fdbrief">비서 브리핑 듣기 ›</button></div></div></div>';
   }
 
   /* ── 보고할 일 모으기 ─────────────────────────────────────────
@@ -13075,11 +13384,26 @@
     if (act === 'fdemb') { fdDraft().emblem = t.getAttribute('data-e'); fdPaint(); return; }
     if (act === 'fddone') { fdDone(); return; }
     if (act === 'fdskip') { fdSkip(); return; }
+    /* v102 — 창단식 2·3단계 */
+    if (act === 'fdmpick') { fdMgrPick(t.getAttribute('data-id')); return; }
+    if (act === 'fdmgrlater') { fdMgrLater(); return; }
+    if (act === 'fddflip') { fdDraftFlip(t.getAttribute('data-i'), t); return; }
+    if (act === 'fddreroll') { fdDraftRerollNow(); return; }
+    if (act === 'fddraftdone') { fdDraftDone(); return; }
+    if (act === 'fdbrief') { fdDraftCards = null; secState().tut.step = 0; secTutOpen(0); return; }
     /* 보고 행 → 비서가 내려간 뒤 그 자리로 (시트가 오버레이에 가리지 않게) */
     if (act === 'secjump') {
       var jAct = t.getAttribute('data-a');
       if (!jAct) { return; }
       secBriefMark();
+      /* v102 — 첫 브리핑에서 항목을 눌러 이동했으면 그 브리핑은 본 것으로 본다(다시 열리지 않게) */
+      try {
+        if (document.querySelector('#m-sec .sec--a .sec-tut')) {
+          var xt = secState();
+          xt.tut.done = true; xt.tut.step = 0; xt.tut.runs = (xt.tut.runs || 0) + 1;
+          save();
+        }
+      } catch (eJump) { /* 무시 */ }
       secAnimatedClose(function () {
         onAction(jAct, t);
       });
@@ -13892,6 +14216,18 @@
   }
 
   /* ═════════════════  부트 ═════════════════ */
+  function ensureStart102(d) {
+    d = d || S;
+    if (!d || !d.totals || d.totals.matches > 0) { return false; }
+    if (d.startFix === 102) { return false; }
+    d.startFix = 102;
+    d.condition = 100;
+    d.restRound = -1;
+    if (!d.log) { d.log = []; }
+    d.log.push('v102 새 구단 시작 — 컨디션 100 · 무료 회복 초기화');
+    return true;
+  }
+
   function boot() {
     /* v94 — 활성 세이브 슬롯 복원(없거나 잠긴 슬롯이면 1번) */
     try {
@@ -13901,6 +14237,8 @@
     } catch (eSlot) { ACTIVE_SLOT = 1; }
     var saved = load();
     if (saved) { S = saved; } else { defaultState(); save(); }
+    /* v102 — 첫 경기 전 새 구단은 컨디션 100 · 무료 회복 미사용으로 다시 맞춘다(92·사용함 버그) */
+    try { if (ensureStart102(S)) { save(); } } catch (eStart) { /* 무시 */ }
     /* v100b — 부팅 때 리그 얼굴 장부를 깔고, 옛 세이브에 남은 중복 얼굴만 정리한다 */
     try { normalizeFaces(); } catch (eFace) { if (!global.__DS_FACE_ERR) { global.__DS_FACE_ERR = String((eFace && eFace.stack) || eFace); } }
     ensureLong();
@@ -14993,6 +15331,43 @@
         out.leagueLast = bigMatchInfo('league', {});
         S.round = keep;
         return out;
+      }
+    },
+    v102: {
+      /* 창단식 3단계 상태 — 클럽명·감독 택1·드래프트 진행 */
+      state: function () {
+        var x = secState();
+        return { step: fdFlowStep(), found: !!x.found, mgrPick: !!x.mgrPick, draft: !!x.draft,
+          mgr: S.manager, mgrName: mgr().name, formation: S.formation,
+          condition: S.condition, restRound: S.restRound, round: S.round, rest: restAvailable(),
+          squad: S.squad.length, bench: S.bench.length, lineup: S.lineup.length, tut: x.tut.done };
+      },
+      mgrPool: function () { return fdMgrPool().slice(); },
+      pickMgr: function (id) { fdMgrPick(id || fdMgrPool()[0]); return { mgr: S.manager, formation: S.formation, lineup: S.lineup.slice() }; },
+      draftCards: function () {
+        if (!fdDraftCards) { fdDraftRoll(); }
+        return fdDraftCards.map(function (c) { return { pos: c.pos, name: c.p.name, rarity: c.p.rarity, ovr: DS.ratingOf(c.p), pot: DS.potOf(c.p), id: c.p.id }; });
+      },
+      flip: function (i) { fdDraftFlip(i, document.querySelector('#m-sec .fdd-card[data-i="' + i + '"]')); return fdDraftFlipCount(); },
+      reroll: function () { fdDraftRerollNow(); return fdDraftCards ? 1 : 0; },
+      finishDraft: function () { var before = S.squad.length; fdDraftDone(); return { added: fdDraftAdded.length, before: before, after: S.squad.length, lineup: S.lineup.slice() }; },
+      /* 포메이션 CF 슬롯 계측 — CF 슬롯이 있는 포메이션 목록 */
+      cfForms: function () {
+        var out = [], k, f, i, n, cf, st;
+        for (k in DS.FORMATIONS) {
+          if (!DS.FORMATIONS.hasOwnProperty(k)) { continue; }
+          f = DS.FORMATIONS[k]; cf = 0; st = 0;
+          for (i = 0; i < (f.slots || []).length; i++) {
+            if (f.slots[i].pos === 'CF') { cf++; }
+            if (f.slots[i].pos === 'ST') { st++; }
+          }
+          if (cf) { out.push({ key: k, fam: DS.familyOf(k), cf: cf, st: st, lineup: DS.formationLineup(k) }); }
+        }
+        return out;
+      },
+      slots: function (key) {
+        var f = DS.FORMATIONS[key || S.formation] || DS.FORMATIONS['4-4-2'];
+        return f.slots.map(function (s) { return { pos: s.pos, x: s.x, y: s.y, k: !!s.k }; });
       }
     },
     v78: {
