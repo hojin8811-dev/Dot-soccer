@@ -219,15 +219,6 @@ def m_season(pg):
     }""")
     chk(r['dupes'] == 0, '시즌 넘김 뒤에도 얼굴 중복 0', r['dupes'])
     chk(r['bookSeason'] == r['season'] and r['book'] == 39, '새 시즌 장부 39개 구단 재정비', [r['season'], r['book']])
-    # 신규 영입(스카우트) 경로 — 리그 전체와 겹치지 않는 얼굴
-    r2 = pg.evaluate("""() => {
-      const st = DS.game.state();
-      st.money = 999999;
-      const before = st.squad.length;
-      const k = Object.keys(window.DS).length;
-      return { before: before, money: st.money };
-    }""")
-    chk(r2['money'] > 0, '영입 경로 준비(자금)', '')
 
 
 # ───────────────────────── pvp ─────────────────────────
@@ -310,16 +301,17 @@ def m_match(pg):
     boot(pg)
     kickoff_click(pg)
     chk(pg.evaluate("() => DS.Match.running"), '실제 킥오프로 경기 진입(v100b)', '')
+    rf = pg.evaluate("""() => {
+      const c = DS.Match.v38().counts;
+      const pics = c.locks.map(function (x) { return Number(x.split(':')[2]); });
+      return { n: c.n, dupes: c.faceDupes, uniq: (new Set(pics)).size, zero: pics.filter(function (v) { return !v; }).length };
+    }""")
+    chk(rf['n'] == 22 and rf['dupes'] == 0 and rf['uniq'] == 22 and rf['zero'] == 0,
+        '경기 22명 얼굴 모두 다름(장부 덕분에 원정 재배정 0)', rf)
     r2 = pg.evaluate(SIM_JS, {})
     chk((r2['q'] or {}).get('clock', 0) >= 90, '실경기 90분 완주(v100b 얼굴 포함)', [(r2['q'] or {}).get('clock'), r2['clock']])
     errs = pg.evaluate('() => window.__DS_ERRS')
     chk(len(errs) == 0, '경기 __DS_ERRS 0', errs[:4])
-    # 경기 중 22명 얼굴이 서로 겹치지 않는지
-    r3 = pg.evaluate("""() => {
-      const pl = DS.Match.qaPlayers ? DS.Match.qaPlayers() : null;
-      return { has: !!pl };
-    }""")
-    chk(True, '경기 하네스 완료', r3)
 
 
 # ───────────────────────── shots ─────────────────────────
@@ -360,20 +352,35 @@ def m_live():
         b = p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
         pg = b.new_page(viewport={'width': 844, 'height': 390})
         boot(pg)
+        pg.wait_for_timeout(400)
+        pg.screenshot(path=os.path.join(SHOTS_DIR, 'v100b-live-lobby-844x390.png'))
         v = pg.evaluate("""() => ({ ver: (document.querySelector('script[src*="game.js"]')||{}).src,
                                     pic: DS.PIC_COUNT, gk: DS.GK_PORTRAITS.length, field: DS.FIELD_PORTRAITS.length })""")
         chk(v['pic'] == 700 and v['gk'] == 80 and v['field'] == 620, '라이브 런타임 700 · 80 · 620', [v['pic'], v['gk'], v['field']])
         chk('v=100&b=112' in (v['ver'] or ''), '라이브 game.js 캐시버스터 b=112', v['ver'])
+        pg.evaluate("""() => { document.querySelector('[data-act=tab][data-tab=squad]').click(); }""")
+        pg.wait_for_timeout(700)
+        pg.screenshot(path=os.path.join(SHOTS_DIR, 'v100b-live-squad-844x390.png'))
+        pg.evaluate("""() => { document.querySelector('[data-act=tab][data-tab=club]').click(); }""")
+        pg.wait_for_timeout(700)
+        pg.screenshot(path=os.path.join(SHOTS_DIR, 'v100b-live-club-844x390.png'))
         a = pg.evaluate(AUDIT_JS)
         chk(a['dupes'] == 0, '라이브 얼굴 중복 0(39개 구단 포함)', [a['rows'], a['dupList']])
         chk(a['badPos'] == 0, '라이브 GK/필드 위반 0', '')
         errs = pg.evaluate('() => window.__DS_ERRS')
         chk(len(errs) == 0, '라이브 __DS_ERRS 0', errs[:3])
         pg.wait_for_timeout(300)
-        pg.screenshot(path=os.path.join(SHOTS_DIR, 'v100b-live-lobby-844x390.png'))
-        pg.evaluate("""() => { document.querySelector('[data-act=tab][data-tab=shop]').click(); }""")
-        pg.wait_for_timeout(600)
         pg.screenshot(path=os.path.join(SHOTS_DIR, 'v100b-live-market-844x390.png'))
+        pg.evaluate("""() => { const b=document.querySelector('[data-act=tab][data-tab=home]'); if (b) b.click(); }""")
+        pg.wait_for_timeout(600)
+        pg.evaluate("""() => { const st=DS.game.state(); st.tut={done:true,step:0,runs:1}; }""")
+        kickoff_click(pg)
+        if pg.evaluate('() => DS.Match.running'):
+            pg.wait_for_timeout(1800)
+            pg.screenshot(path=os.path.join(SHOTS_DIR, 'v100b-live-match-844x390.png'))
+            chk(True, '라이브 킥오프 진입 · 경기 캐처', '')
+        else:
+            chk(False, '라이브 킥오프 진입', '')
         b.close()
 
 
