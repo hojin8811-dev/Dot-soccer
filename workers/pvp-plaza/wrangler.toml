@@ -1,0 +1,15 @@
+#:schema node_modules/wrangler/config-schema.json
+name = "dot-soccer-plaza"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+
+# 장기 실행이 없는 HTTP API — Workers 무료 플랜에서 돌린다
+[[d1_databases]]
+binding = "DB"
+database_name = "dot-soccer-plaza"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "."
+
+[observability]
+enabled = true

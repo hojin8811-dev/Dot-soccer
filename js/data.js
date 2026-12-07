@@ -4424,6 +4424,16 @@
     g.closePath();
   }
 
+  /* v107 — 엠블럼 스킨 스타일(테두리·광채). classic 은 스킨 없음(기존 그대로). */
+  var EMB_SKIN_STYLE = {
+    gold:    { ring: '#f4c64b', ring2: '#8a5c12', glowK: 0.26, thick: 1.20 },
+    neon:    { ring: '#66f7ff', ring2: '#0a3d44', glowK: 0.30, thick: 1.10 },
+    emerald: { ring: '#4fd6a0', ring2: '#12452f', glowK: 0.22, thick: 1.15 },
+    holo:    { ring: '#b9a8ff', ring2: '#3c2f6a', glowK: 0.28, thick: 1.25 }
+  };
+  DS.EMB_SKIN_STYLE = EMB_SKIN_STYLE;
+  Art.emblemSkin = 'classic';
+
   Art.drawEmblem = function (canvas, id, kit) {
     if (!canvas) { return; }
     var g = canvas.getContext('2d');
@@ -4431,6 +4441,11 @@
     g.clearRect(0, 0, W, H);
     var shirt = (kit && kit.shirt) || '#c8432f';
     var trim = (kit && kit.trim) || '#f2e6c4';
+    /* v107 — 엠블럼 스킨(상점 구매·장착). classic 이면 예전 그대로이고,
+       gold·neon·emerald·holo 만 테두리 색·광채를 바꾼다(모양은 동일). */
+    var sks = EMB_SKIN_STYLE[Art.emblemSkin] || null;
+    var ringCol = sks ? sks.ring : trim;
+    var ringCol2 = sks ? sks.ring2 : shade(shirt, -30);
     /* v100 — 2.5D 이미지 엠블럼(준비됨) 이면 이것만 그리고 끝낸다 */
     var img = embImage(id);
     if (img && img.width) {
@@ -4443,18 +4458,18 @@
       g.clip();
       g.drawImage(img, dx, dy, dw, dh);
       g.restore();
-      /* 구단 색 테두리 + 글로우 — 선택한 유니폼 색이 엠블럼 테두리에 그대로 보인다 */
+      /* 구단 색 테두리 + 글로우 — 선택한 유니폼 색이 엠블럼 테두리에 그대로 보인다 (v107: 스킨이 있으면 스킨 색) */
       g.save();
       g.lineJoin = 'round';
-      g.shadowColor = shirt; g.shadowBlur = Math.max(3, W * 0.16);
-      g.lineWidth = Math.max(1.4, W * 0.055);
-      g.strokeStyle = trim;
+      g.shadowColor = ringCol; g.shadowBlur = Math.max(3, W * (sks ? sks.glowK : 0.16));
+      g.lineWidth = Math.max(1.4, W * 0.055 * (sks ? sks.thick : 1));
+      g.strokeStyle = ringCol;
       roundRect(g, 1, 1, W - 2, H - 2, Math.min(W, H) * 0.24);
       g.stroke();
       g.restore();
       g.save();
       g.lineWidth = Math.max(0.8, W * 0.022);
-      g.strokeStyle = shade(shirt, -30);
+      g.strokeStyle = ringCol2;
       roundRect(g, 1, 1, W - 2, H - 2, Math.min(W, H) * 0.24);
       g.stroke();
       g.restore();
@@ -4469,11 +4484,11 @@
     grd.addColorStop(1, shade(shirt, -44));
     g.fillStyle = grd;
     g.fill();
-    g.lineWidth = Math.max(1.6, W * 0.045);
-    g.strokeStyle = trim;
+    g.lineWidth = Math.max(1.6, W * 0.045 * (sks ? sks.thick : 1));
+    g.strokeStyle = ringCol;
     g.stroke();
     g.lineWidth = Math.max(1, W * 0.02);
-    g.strokeStyle = shade(shirt, -60);
+    g.strokeStyle = ringCol2;
     g.stroke();
 
     g.save();

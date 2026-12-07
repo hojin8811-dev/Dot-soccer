@@ -10,19 +10,19 @@
 </script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>꼬마일레븐 FC v106 — 선수 개인 체력바(로테이션·벤치 회복) · 기본 스폰서 제거 · 전술 연구소 개인 전수 · 특훈 코스 · 33세+ 노쇠 · 비서 경기 중 제보</title>
-<meta name="description" content="꼬마일레븐 FC v106 — 팀 사기를 없애고 선수마다 개인 체력바를 넣었습니다. 경기에 뛴 선수만 체력이 줄고 벤치에서 쉰 선수는 자동 회복해 로테이션이 실제로 통합니다. 팬 수에 따라 공짜 금화를 주던 기본 스폰서는 제거했고, 전술 연구소는 가격을 25~35% 낮추되 패시브를 선수 1명에게 전수하는 소모성으로 바꿨습니다. 특훈은 목적이 보이는 5개 코스로, 33세 이상은 성장 대신 서서히 노쇠합니다. 경기 중에는 비서가 상대 측면 피로를 제보하고 [전술 적용] 한 번으로 지시를 바꿉니다. 축구 구단 경영 RPG, 100% 한국어.">
+<title>꼬마일레븐 FC v107 — 감독별 특화 스킬트리·선수 성향 시너지 · 4시즌마다 국가대표팀 월드컵 · AI 동반 성장 · 구장 프레스티지 · 비서 10명 2줄 정체성 · 폭죽/엠블럼 스킨 · 유저 대전 광장</title>
+<meta name="description" content="꼬마일레븐 FC v107 — 감독 스킬트리가 시즌 누적 포인트로 열리고 감독 성향마다 전용 계열이 갈립니다. 선수 성향(투지·테크니션·조율자·저돌적…)과 감독·전술이 맞으면 시너지가 붙습니다. 4시즌마다 국가대표팀 임시 감독(월드컵) 제안이 오고, 우리 구단이 강해지면 리그 AI도 함께 강해집니다. 후반 금화 소비처로 구장 프레스티지와 특급 전지훈련을 넣었고, 스페셜 비서 10명은 각자 [메인] 포메이션 버프 + [서브] 구단 보너스 2줄로 정리했습니다. 골 폭죽·엠블럼 스킨 상점과 무료 유저 대전 광장(Cloudflare Workers)도 추가. 축구 구단 경영 RPG, 100% 한국어.">
 <meta name="theme-color" content="#0b332c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="꼬마일레븐 FC">
 <meta name="application-name" content="꼬마일레븐 FC">
-<link rel="manifest" href="manifest.webmanifest?v=106&b=121">
-<link rel="icon" href="icons/icon-192.png?v=106&b=121">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=106&b=121">
-<link rel="stylesheet" href="css/style.css?v=106&b=121">
-<link rel="preload" as="image" href="assets/lobby/title-splash.webp?v=106&b=121" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=107&b=122">
+<link rel="icon" href="icons/icon-192.png?v=107&b=122">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=107&b=122">
+<link rel="stylesheet" href="css/style.css?v=107&b=122">
+<link rel="preload" as="image" href="assets/lobby/title-splash.webp?v=107&b=122" fetchpriority="high">
 </head>
 <body>
 <div id="app">
@@ -37,19 +37,19 @@
   </main>
   <nav class="tabbar" id="tabbar">
     <button data-act="tab" data-tab="home" class="on">
-      <img class="tb-ico" src="assets/ui/tab-home.webp?v=106&b=121" alt="" width="40" height="40" draggable="false">
+      <img class="tb-ico" src="assets/ui/tab-home.webp?v=107&b=122" alt="" width="40" height="40" draggable="false">
       <span>공식전</span></button>
     <button data-act="tab" data-tab="smatch">
-      <img class="tb-ico" src="assets/ui/tab-smatch.webp?v=106&b=121" alt="" width="40" height="40" draggable="false">
+      <img class="tb-ico" src="assets/ui/tab-smatch.webp?v=107&b=122" alt="" width="40" height="40" draggable="false">
       <span>S매치</span></button>
     <button data-act="tab" data-tab="squad">
-      <img class="tb-ico" src="assets/ui/tab-squad.webp?v=106&b=121" alt="" width="40" height="40" draggable="false">
+      <img class="tb-ico" src="assets/ui/tab-squad.webp?v=107&b=122" alt="" width="40" height="40" draggable="false">
       <span>마이팀</span></button>
     <button data-act="tab" data-tab="club">
-      <img class="tb-ico" src="assets/ui/tab-club.webp?v=106&b=121" alt="" width="40" height="40" draggable="false">
+      <img class="tb-ico" src="assets/ui/tab-club.webp?v=107&b=122" alt="" width="40" height="40" draggable="false">
       <span>클럽</span></button>
     <button data-act="tab" data-tab="shop">
-      <img class="tb-ico" src="assets/ui/tab-shop.webp?v=106&b=121" alt="" width="40" height="40" draggable="false">
+      <img class="tb-ico" src="assets/ui/tab-shop.webp?v=107&b=122" alt="" width="40" height="40" draggable="false">
       <span>이적시장</span></button>
   </nav>
   <div id="m-overlay"></div>
@@ -78,7 +78,7 @@
 <!-- v76 — 코믹 타이틀(접속) 화면. 그림 속 금색 '게임 시작' 리본 자리에 투명 버튼만 정확히 겹친다(별도 버튼을 덧대지 않음) -->
 <!-- v77 — 오른쪽 위 어두운 하늘(조명 왼쪽)에 검은망고 공식 추천 배지. 흰 박스를 걷어낸 반투명 배지 -->
 <div id="title-splash" class="title-splash">
-  <img class="ts-art" src="assets/lobby/title-splash.webp?v=106&b=121" alt="꼬마일레븐 FC — 이제 당신이 감독입니다" draggable="false">
+  <img class="ts-art" src="assets/lobby/title-splash.webp?v=107&b=122" alt="꼬마일레븐 FC — 이제 당신이 감독입니다" draggable="false">
   <button type="button" id="title-start" class="ts-start" aria-label="게임 시작"></button>
   <a id="title-badge" class="ts-badge" href="https://www.mangomarket.ai.kr/service/kkoma-eleven-fc?ref=kkoma-eleven-fc&amp;ref_user=I02drrrBBrVokWhbx51zhRRoUei2" target="_blank" rel="noopener" aria-label="검은망고에서 만나보세요 — 꼬마일레븐 FC (새 창)">
     <img src="https://www.mangomarket.ai.kr/assets/badge.svg?v=46" alt="검은망고에서 만나보세요" width="200" height="52" draggable="false">
@@ -89,7 +89,7 @@
      이 게임은 가로 전용이라 그림은 16:9 로 그려 화면을 꽉 채운다(cover). -->
 <div id="opening" class="opening" aria-label="꼬마일레븐 FC · 오프닝" aria-hidden="true">
   <div class="op-stage">
-    <img class="op-art" id="op-art" src="assets/opening/op-1.webp?v=106&b=121" alt="" draggable="false">
+    <img class="op-art" id="op-art" src="assets/opening/op-1.webp?v=107&b=122" alt="" draggable="false">
     <div class="op-head"><b>꼬마일레븐 · 오프닝</b><span class="op-step" id="op-step">1 / 4</span></div>
     <div class="op-cap">
       <span class="op-kick" id="op-kick">CHAPTER 01 · 취임</span>
@@ -105,17 +105,18 @@
   </div>
 </div>
 <script>window.__DS_ERRS=[];window.addEventListener('error',function(e){window.__DS_ERRS.push(String((e&&e.message)||(e&&e.error)||'error'));});</script>
-<script src="js/data.js?v=106&b=121"></script>
-<script src="js/pvp.js?v=106&b=121"></script>
-<script src="js/match.js?v=106&b=121"></script>
-<script src="js/bgm.js?v=106&b=121"></script>
-<script src="js/game.js?v=106&b=121"></script>
-<script src="js/iap.js?v=106&b=121"></script>
+<script src="js/data.js?v=107&b=122"></script>
+<script src="js/pvp.js?v=107&b=122"></script>
+<script src="js/v107.js?v=107&b=122"></script>
+<script src="js/match.js?v=107&b=122"></script>
+<script src="js/bgm.js?v=107&b=122"></script>
+<script src="js/game.js?v=107&b=122"></script>
+<script src="js/iap.js?v=107&b=122"></script>
 <script>
 (function () {
   if (!('serviceWorker' in navigator)) { return; }
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=106&b=121').then(function (reg) {
+    navigator.serviceWorker.register('sw.js?v=107&b=122').then(function (reg) {
       if (reg && reg.update) { reg.update(); }
     }).catch(function () { /* 오프라인 캐시는 선택 */ });
   });

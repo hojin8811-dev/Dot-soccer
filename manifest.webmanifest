@@ -1,10 +1,10 @@
 {
-  "name": "꼬마일레븐 FC — 원형 토큰 중계 연출 · 현대 전술 축구 구단 경영 RPG",
+  "name": "꼬마일레븐 FC — 감독 성향·월드컵·유저 대전 광장 축구 구단 경영 RPG",
   "short_name": "꼬마일레븐 FC",
-  "description": "꼬마일레븐 FC v106 — 팀 사기를 없애고 선수마다 개인 체력바를 넣었습니다. 경기에 뛴 선수만 체력이 줄고 벤치에서 쉰 선수는 자동 회복해 로테이션이 실제로 통합니다. 팬 수에 따라 공짜 금화를 주던 기본 스폰서는 제거했고, 전술 연구소는 가격을 25~35% 낮추되 패시브를 선수 1명에게 전수하는 소모성으로 바꿨습니다. 특훈은 목적이 보이는 5개 코스로, 33세 이상은 성장 대신 서서히 노쇠합니다. 경기 중에는 비서가 상대 측면 피로를 제보하고 [전술 적용] 한 번으로 지시를 바꿉니다. 축구 구단 경영 RPG, 100% 한국어.",
+  "description": "꼬마일레븐 FC v107 — 감독 성향별 특화 스킬트리와 선수 성향 시너지, 4시즌마다 찾아오는 국가대표팀 임시 감독(월드컵), 우리 구단에 맞춰 강해지는 AI, 구장 프레스티지와 특급 전지훈련, 스페셜 비서 10명의 메인+서브 정체성, 골 폭죽·엠블럼 스킨, 무료 유저 대전 광장. 축구 구단 경영 RPG, 100% 한국어.",
   "lang": "ko",
   "dir": "ltr",
-  "start_url": "./index.html?v=106&b=121",
+  "start_url": "./index.html?v=107&b=122",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
@@ -16,19 +16,19 @@
   ],
   "icons": [
     {
-      "src": "icons/icon-192.png?v=106&b=121",
+      "src": "icons/icon-192.png?v=107&b=122",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png?v=106&b=121",
+      "src": "icons/icon-512.png?v=107&b=122",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-maskable-512.png?v=106&b=121",
+      "src": "icons/icon-maskable-512.png?v=107&b=122",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

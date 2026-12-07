@@ -983,8 +983,13 @@
      유저가 마이팀에서 고른 0~100 값을 세이브에 두고, 경기 엔진이 계수로만 받아 쓴다.
      50 = 표준. v35 양 사이드 AI의 기본 흐름은 그대로 두고 가산 계수만 준다. */
   var ctac = { line: 50, press: 50, wide: 50 };
-  var lockCount = { home: { fight: 0, crea: 0, dev: 0, calm: 0 }, away: { fight: 0, crea: 0, dev: 0, calm: 0 } };
-  function blankLockCount() { return { fight: 0, crea: 0, dev: 0, calm: 0 }; }
+  var lockCount = { home: blankLockCount(), away: blankLockCount() };
+  /* v107 — 성향 7종(기존 4 + 테크니션·조율자·저돌적)을 세도록 DS.LOCKER 에서 키를 만든다. */
+  function blankLockCount() {
+    var out = {}, i, list = DS.LOCKER || [{ key: 'fight' }, { key: 'crea' }, { key: 'dev' }, { key: 'calm' }];
+    for (i = 0; i < list.length; i++) { out[list[i].key] = 0; }
+    return out;
+  }
   function ctacN(k) { var v = ctac ? ctac[k] : 50; return typeof v === 'number' ? clamp(v, 0, 100) : 50; }
   /* 수비 라인: ±7 (월드 y 단위) · 압박: ±9 (press 지표) · 측면: -1 ~ +1 (가중치) */
   function ctacLine() { return (ctacN('line') - 50) / 50 * 10; }
@@ -1031,6 +1036,21 @@
      선수별 패시브는 cfg.lineup 안의 player.pass([{k,lv},…] 최대 2칸)를 그대로 읽는다.
      계산은 M.start 에서 한 번만 하고(변경 시 재계산), 판정 지점에서는 숫자만 더한다. */
   var v42cfg = {};
+  /* ═════════ v107 — 감독 트리·비서 메인 버프·폭죽 스킨 페이로드 ═════════
+     cfg.v107 = { fireSkin, secMain:{form,pos[],stat,lvl}, syn:[{k,name}], aiBonus }
+     · fireSkin : 이번 경기의 골 폭죽 스킨 키(V105.skin 을 덮어쓴다)
+     · secMain  : 스페셜 비서의 메인 버프 — 지정 포지션 선수만 받는다(슈팅·수비·패스·압박)
+     · syn      : 발동한 감독×전술×성향 시너지(결과서 표시용) — 계수는 v42cfg 에 이미 합산되어 온다 */
+  var v107cfg = {};
+  function secMainOf(p) {
+    var m = v107cfg.secMain;
+    if (!m || !m.pos || !p || p.side !== 'home') { return null; }
+    return m.pos.indexOf(p.pos) >= 0 ? m : null;
+  }
+  function secLv(p, stat) {
+    var m = secMainOf(p);
+    return (m && m.stat === stat) ? (m.lvl || 0) : 0;
+  }
   var v42t = { captainPress: 0, captainErr: 0 };
   /* ── v61 — 패시브 24종 확장 계측 (QA/검증용). 모든 값은 0에서 시작한다. ── */
   function blankV61() {
@@ -1600,6 +1620,19 @@
         cols: ['#eaf6ff', '#9fe8ff', '#5fc8ff', '#ffe98a', '#ffffff'],
         edge: 'rgba(150,220,255,0.95)', glow: 'rgba(90,190,255,',
         popA: '#f2fbff', popB: '#48b8ff'
+      },
+      /* v107 — 상점에서 파는 신규 폭죽 스킨 2종(오로라·은하). 구조는 위 3종과 완전히 같다. */
+      aurora: {
+        key: 'aurora', name: '오로라', shape: 'spark',
+        cols: ['#c8ffe6', '#7dffc4', '#a48bff', '#ffd6f2', '#ffffff', '#6fe3ff'],
+        edge: 'rgba(160,255,220,0.95)', glow: 'rgba(120,230,200,',
+        popA: '#f2fff8', popB: '#7dffc4'
+      },
+      galaxy: {
+        key: 'galaxy', name: '은하', shape: 'dot',
+        cols: ['#ffffff', '#cfd8ff', '#9aa8ff', '#e8c4ff', '#ffe9a8', '#7f9bff'],
+        edge: 'rgba(190,200,255,0.95)', glow: 'rgba(140,150,255,',
+        popA: '#f4f6ff', popB: '#9aa8ff'
       }
     }
   };
@@ -3508,6 +3541,8 @@
       if (talkOn('home', 'press') && talkWindow()) { press += 9; }
       /* v42 — 감독 스킬 [압박 트리거] · 주장의 품격 */
       press += (v42cfg.mgrPress || 0) + v42t.captainPress;
+      /* v107 — 스페셜 비서 메인 [압박·활동량] : 지정 포메이션의 해당 포지션만 */
+      if (v107cfg.secMain && v107cfg.secMain.stat === 'press') { press += (v107cfg.secMain.lvl || 0) * 2; }
     } else if (side === 'away') {
       /* v42 — 챌린지 타워 [상대 압박 극대화] */
       if (v42cfg.rule && v42cfg.rule.awayPress) { press += v42cfg.rule.awayPress; }
@@ -4381,6 +4416,9 @@
     v60RoleBoot();
     /* v42 — 감독 스킬·숙련도·타워 룰 · 우리 팀 주장(팀 전체 패시브) 집계 */
     v42cfg = (cfg && cfg.v42) ? cfg.v42 : {};
+    /* v107 — 폭죽 스킨 · 비서 메인 버프 · 발동 시너지 */
+    v107cfg = (cfg && cfg.v107) ? cfg.v107 : {};
+    if (v107cfg.fireSkin && V105.skins[v107cfg.fireSkin]) { V105.skin = v107cfg.fireSkin; }
     v42t = { captainPress: 0, captainErr: 0 };
     v61t = blankV61();
     v62t = blankV62();                           /* v62 — 완급·헤더 경합·웹툰 컷인 계측 초기화 */
@@ -8760,6 +8798,8 @@
     if (p.side === 'home') {
       err *= (1 - v42t.captainErr);
       if (v42cfg.formLv > 1) { err *= (1 - 0.012 * (v42cfg.formLv - 1)); }
+      /* v107 — 스페셜 비서 메인 [패스] : 지정 포지션의 패스 오차 */
+      err *= (1 - Math.min(0.10, secLv(p, 'pass') * 0.018));
     }
     if (v42cfg.rule && v42cfg.rule.passErr) { err *= v42cfg.rule.passErr; }
     /* v40 — 하프타임 팀 토크: 침착 유지는 실수를 줄이고, 격려는 집중력을 조금 올린다 */
@@ -10122,6 +10162,8 @@
     if (pb.subFin > 0 && p.subbedIn != null && minute() >= 60) { acc += pb.subFin; }
     if (p.side === 'home') { acc += (v42cfg.mgrAcc || 0); }
     else { acc -= (v42cfg.oppAccCut || 0); }
+    /* v107 — 스페셜 비서 메인 [슈팅] : 지정 포지션 선수의 슛 정확도 */
+    acc += secLv(p, 'shoot') * 0.006;
     /* v25c (B1) — 박스 안 결정력: 가까운 슛은 골문으로 향할 확률을 조금 더 준다 */
     if (distOld < 11.5) { acc += 0.05; }
     /* v39 — 득점 상향: 경기당 0.96골 · 0:0 48.6%을 1.9~2.5골 · 0:0 15% 이하로 끌어올린다.
@@ -10158,6 +10200,8 @@
     if (minute() >= 70) { xg += pb.lateXg; }
     if (longshot) { xg += pb.longXg; }
     if (distOld < 18) { xg += pb.boxXg + (p.side === 'home' ? (v42cfg.mgrBoxXg || 0) : 0); }
+    /* v107 — 스페셜 비서 메인 [슈팅] : 지정 포지션 선수의 xG */
+    xg += secLv(p, 'shoot') * 0.008;
     /* v61 — 공중전 지배자(헤더 xG) · 트랜지션(역습 창 결정력) · 슈퍼 서브(후반 투입) */
     if (pb.headXg > 0 && fin && (fin.kind === 'header' || fin.kind === 'dive')) { xg += pb.headXg; }
     if (pb.transXg > 0 && play.counterSide === p.side && (play.counterT || 0) > 0) { xg *= 1 + pb.transXg; }
@@ -11858,6 +11902,8 @@
     defSkill += lockVal(defender, 'tackle') * 30 + synOf(defender.side, 'dev') * 40;
     /* v42 — 철벽 수비 패시브 · 감독 [수비 조직] */
     defSkill += pbOf(defender).def + (defender.side === 'home' ? (v42cfg.mgrDef || 0) : 0);
+    /* v107 — 스페셜 비서 메인 [수비·선방] : 지정 포지션 선수의 태클/선방 */
+    defSkill += secLv(defender, 'def') * 1.2;
     /* v61 — 대인 마크(수비 능력) · 최후방 조율(아군 수비진 안정) */
     (function () {
       var dpb = pbOf(defender);
@@ -20304,6 +20350,23 @@
       mini: { t: Math.round(goalMini.t * 100) / 100, t0: goalMini.t0, on: goalMini.t0 > 0 },
       pop: { t: Math.round(goalPop.t * 100) / 100, word: goalPop.word, kind: goalPop.kind },
       vig: { t: Math.round(goalVig.t * 100) / 100, kind: goalVig.kind }, fires: goalFire.length };
+  };
+  /* v107 — 비서 메인 버프·시너지·폭죽 스킨이 경기 엔진에 실제로 들어갔는지 보는 QA 훅 */
+  M.v107 = function () {
+    return {
+      skin: V105.skin, skins: Object.keys(V105.skins),
+      sec: v107cfg.secMain ? { form: v107cfg.secMain.form, pos: v107cfg.secMain.pos.slice(), stat: v107cfg.secMain.stat, lvl: v107cfg.secMain.lvl } : null,
+      syn: (v107cfg.syn || []).map(function (x) { return x.k || ''; }),
+      aiBonus: v107cfg.aiBonus || 0,
+      homeShootBuff: (function () {
+        var out = [], i, q;
+        for (i = 0; i < players.length; i++) {
+          q = players[i];
+          if (q.side === 'home' && secLv(q, 'shoot') > 0) { out.push({ name: q.player.name, pos: q.pos, lv: secLv(q, 'shoot') }); }
+        }
+        return out;
+      })()
+    };
   };
   /* v105 — 하네스 전용: 실제 goal() 을 골라서 발동(특화 골 팝업·비네트·미니 컷인 캡처용)
      주의: M.qaGoal 은 v62 웹툰 카드 테스터가 이미 쓴다 → 이름을 qaV105Goal 로 둔다. */
