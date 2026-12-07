@@ -1,5 +1,13 @@
 # 인수인계 — 《꼬마일레븐 FC》 (`Dot-soccer`)
 
+> 기준 **v106 (`?v=106&b=121`) — 선수 개인 체력바(로테이션·벤치 자동 회복) · 기본 스폰서 제거 · 전술 연구소 개인 전수 · 특훈 코스 5종 · 33세+ 노쇠 · U-18 상금 축소 · 2부 AI +2 · 비서 경기 중 제보** · 2026-12-07
+> v106은 호진님 지시 **"팀 사기 대신 선수 개인 체력바 · 기본 스폰서 제거 · 전술 연구소 가격 인하 + 개인 적용 · 특훈 직관화(코스) · 33세+ 노쇠 · U-18 상금 축소 + 2부 AI 상향 · 비서 경기 중 돌발 제보"** 를 한 번에 담은 시스템·경제 대개편이다.
+> ① **기본 스폰서 제거** — `DS.SPONSORS` = [] (옛 6종은 `DS.SPONSORS_LEGACY` 이름표만). `finishMatch` 의 공짜 `spBonus` 삭제, 클럽의 '기본 스폰서' 카드·승격 결산 '스폰서 배율' 줄 삭제, 옛 세이브 `S.sponsor` 는 부팅 때 null. 수입은 중계권·매치데이·시즌 계약(`v42.deal`)뿐, 전부 `cash()` ×0.65.
+> ② **전술 연구소** — 22종 재료 25~35% 인하(중거리 🧩4·📘2→3·1 … 각성 프로토콜 10·6→7·4). 패시브 19종은 **전수 대상 시트**(1군+유소년)에서 **선수 1명에게 장착(소모)** — 빈 슬롯 우선, 둘 다 차면 슬롯 1 교체, 교체분은 `p.passOwned` 에 남아 재장착 가능. 전술 효과 3종은 팀 단위 유지. 옛 세이브의 `v42.research['pass_*']` 팀 공용 해금은 보존(`learnedPass`).
+> ③ **특훈 코스** — 6버튼×2조합 콤보 UI 폐기. `DS.TRAIN_COURSES` 5종(스트라이커 킬러·플레이메이커·철벽 수비·수문장 집중(GK 전용)·세트피스 장인)이 오르는 능력치·특성을 버튼에 그대로 표시. 적합 포지션이면 추가 성장 확률 +25%. 비용식·적용 배율(0.45)은 그대로.
+> ④ **개인 체력** — `S.morale` 삭제, 선수마다 `p.cond`(0~100). `S.condition` = **선발 11명 평균**(게이트 30 유지). 경기에 뛴 선수만 승 −5~8/무 −9~12/패 −13~16 − 메디컬룸, **벤치·미출전은 +16**. 킥오프 체력은 `45 + cond×0.55`(+[라커룸 스피커] `startCond`). 마이팀 토큰·벤치 카드·1군 명부·선수 상세·컨디션 모달에 초록/노랑/빨강 체력바. 사기 이벤트는 전원 폼 ±N, 회복 아이템은 전원 체력, 드링크(1,200 유지)는 전원 +20·지친 선수 +5, 무료 휴식은 전원 +4.
+> ⑤ **노쇠·경제** — 33세+는 `devTick` 대신 `agingTick`(경기마다 40/50/60% 확률로 0.05~0.075 감소, `f*` 소수 잔량에 반영돼 OVR 이 매 경기 내려간다). U-18 우승 4,400→2,000 · 상위권 2,200→1,000 · 득점왕 1,200→600. 2부 AI 표시·경기 +2(`div2K`).
+> ⑥ **비서 제보** — 후반 55~75분 경기당 1회 `#m-secrep` 배너 + `[전술 적용]`(실제 `M.setTouch` 변경·세이브 반영), 12초 자동 소멸, 배속 무방해. `M.secReportNow()`·`M.v106()` QA 훅.
 > 기준 **v105 (`?v=105&b=120`) — 골 도파민 4종(골드 플래시·진동·3단 사운드·특화 팝업·배속 미니 초상화 컷인·폭죽 스킨) · 총 득점 2.0 → 2.4~2.7골/경기 · 루즈볼 양 팀 추격 수정 · 사탕 리포트 버그 4종** · 2026-12-07
 > v105는 호진님 지시 **"골 도파민 4종 업그레이드 + 총 득점 2.4~2.7골/경기 상향 + 사탕 리포트 버그·UX 4종"** 과, 작업 중 들어온 실플레이 제보 **"볼이 애들이 없는곳으로 가면 적만가고 우리팀은 안감"** 을 함께 넣은 패치다.
 > ① **골 도파민** — (a) 세리머니+동료 합류(득점자 슬라이딩·먼지/잔디 자국·`🙌 만세!` → 동료 3명이 2.6유닛까지 붙어 껴안고 `❤️`/`🙌` 말풍선) (b) 임팩트 3단(골드 플래시 0.10초 → 암전 → 팀 컬러 비네트 · 골망 진폭 ×1.30 + 스파크 9개 · `navigator.vibrate([40,30,90])` 지원 환경에서만) (c) 사운드 3단(슈팅 킥 → `SND.netThump` 낮은 텅+그물 노이즈 → `SND.cheer` + `SND.fanfare` 금관 4~5음) (d) 특화 팝업 `👑 역전골!!`(리드를 되찾은 골)·`🔥 극장골!!`(85분+)·`🎩 HAT-TRICK!!`(해트트릭 우선) — 황금 불꽃 비네트 링 + 문구 폭 자동 축소 (e) **배속 미니 초상화 컷인**(×1/×2/×3 모두 왼쪽 아래에서 0.8초, 시뮬 정지 없음) (f) `V105.skins`(gold·ember·lightning) 테마 구조로 폭죽 스킨 분리 — `qaGoalSkin('lightning')` 한 줄로 `shape='bolt'` 까지 바뀐다.
@@ -152,6 +160,21 @@
 
 
 ---
+
+## 2-82. v106 — 선수 개인 체력 · 기본 스폰서 제거 · 전술 연구소 개인 전수 · 특훈 코스 · 33세+ 노쇠 · 비서 제보 (`?v=106&b=121`, 2026-12-07)
+
+| 구분 | 내용 |
+| --- | --- |
+| 기본 스폰서 | `js/data.js` `SPONSORS = []` · `js/game.js` 부팅 보정(`S.sponsor = null`) · `finishMatch` spBonus 삭제 · 클럽 기본 스폰서 카드/승격 결산 스폰서 배율 줄 삭제 · `act='sponsor'` 안내만 |
+| 전술 연구소 | `RESEARCH` 재료 −25~35% · `DS.researchIsPersonal(kind === 'passive')` · `researchTargetSheet(k)` → `doResearchPass(id, k)` (키 `pass_x` → 패시브 `x`) · `passOwnedOf/passKnownBy/passOwnedCount` · `passModalBody` 는 `passKnownBy` 로 판정 |
+| 특훈 코스 | `DS.TRAIN_COURSES` 5종 · `trainSel.course` · `renderClub` 의 `.tcourse` · `doTrain` 코스 gain + 특성 · `keeper` 는 GK 전용 |
+| 개인 체력 | `condOf/setCond/teamCond/syncTeamCond/condClass/condPipHTML/tiredPlayers/tiredCount` · `renderAll` 시작에서 `syncTeamCond` · `finishMatch` 개인 정산(`condOut.played/rested/benchRecover/tired`) · `makeHomePlayers` `45+cond×0.55` · `conditionModalHTML` 지친 선수 명부 · `moodHTML` → 팀 체력 카드 |
+| 사기 전환 | `teamForm` (라커룸 이벤트 ±N · 우승/숙적전/승격식) · `applyEventFx` `fx.morale → teamForm` · `fx.cond → teamCond` · 상점 파티 → 전원 체력 +12 · `js/data.js` 라커룸 스피커 `{ startCond: 4 }` |
+| 노쇠 | `DS.AGING_START 33` · `DS.declineSoft`(f* 소수 잔량) · `DS.agingTick` · `awardMatchExp` 33세+ 분기 · `matureState` 33세+ '노쇠기' · 선수 상세 노쇠 안내 |
+| 경제 | `ACADEMY_REWARDS` 2,000/1,000 · `ACADEMY_TOP_BONUS` 600 · `div2K()` +2 (`effPowOf` · `buildAwaySquad` · `xgAgainst`) |
+| 비서 제보 | `js/match.js` `v106sec` · `v106SecTick` · `M.applySecReport` · `M.dismissSecReport` · `M.secReportNow` · `M.v106` · `js/game.js` `#m-secrep` · `data-act=secrep/secrepclose` · CSS `.m-secrep` |
+| 검수 | `scripts/v106_check.py` 로컬·라이브 · `qa.v106()/setCond/teamCond/trainCourse/researchPick/researchSheet/grantItems/aging/div2` |
+| 캡처 | `preview/v106/` — 로비 · 마이팀(체력바) · 클럽 구단(팀 체력/지친 선수) · 특훈 코스 · 전술 연구소 · 전수 대상 시트 · 경기 중 비서 제보 |
 
 ## 2-81. v105 — 골 도파민 4종 · 총 득점 2.4~2.7골 상향 · 루즈볼 양 팀 추격 · 사탕 리포트 버그 4종 (`?v=105&b=120`, 2026-12-07)
 

@@ -3639,9 +3639,18 @@
 
   function makeHomePlayers(lineup) {
     var out = [], i;
+    /* v106 — 개인 체력: 선수의 세이브 체력(p.cond)을 경기 시작 체력으로 이어받는다.
+       100 을 그대로 쓰면 로테이션·휴식이 경기 안에서 아무 의미가 없고, cond 를 그대로 쓰면
+       체력 30 선수가 20분 만에 쓰러진다. 그래서 45 + cond×0.55 (30→61.5 · 70→83.5 · 100→100)로
+       완만하게 옮기고, [라커룸 스피커] 감독 스킬(v42.startCond)은 그 위에 더한다. */
+    var sc = (v42cfg && typeof v42cfg.startCond === 'number') ? v42cfg.startCond : 0;
     for (i = 0; i < lineup.length; i++) {
       var s = lineup[i];
-      out.push(mkPlayer('home', s.player, cfg.homeKit, s.role, s.pos, s.x, s.y));
+      var q = mkPlayer('home', s.player, cfg.homeKit, s.role, s.pos, s.x, s.y);
+      var c0 = (s.player && typeof s.player.cond === 'number' && isFinite(s.player.cond)) ? s.player.cond : 100;
+      q.stam = clamp(Math.round(45 + c0 * 0.55) + sc, 40, 100);
+      q.cond0 = c0;
+      out.push(q);
     }
     return out;
   }
@@ -4172,11 +4181,11 @@
   }
 
   /* ─────────────────────────  시작 · 종료  ───────────────────────── */
-  /* v38b — 폼 계수 곡선(양 팀 공용). 기준선은 컨디션 80 · 사기 66 → 정확히 1.0 (v88 하한 0.78).
-     · 컨디션 70~100: 완만(80 대비 ±1.6% 이내) — 보통 컨디션에서 페널티가 과하지 않게
-     · 컨디션 70 미만: 1점당 -0.4%p (60 → 0.96 · 50 → 0.92 · 40 → 0.88)
+  /* v38b — 폼 계수 곡선(양 팀 공용). 기준선은 체력 80 · 사기 66 → 정확히 1.0 (v88 하한 0.78).
+     · 체력 70~100: 완만(80 대비 ±1.6% 이내) — 보통 체력에서 페널티가 과하지 않게
+     · 체력 70 미만: 1점당 -0.4%p (60 → 0.96 · 50 → 0.92 · 40 → 0.88)
      · 사기: 66 기준 ±0.12%p (40 → -3.1% · 90 → +2.9%)
-     홈은 내 컨디션·사기, 원정은 기본값(80·66 = 1.0)이라 '무조작이면 우리만 손해'가 없다. */
+     홈은 내 체력·사기, 원정은 기본값(80·66 = 1.0)이라 '무조작이면 우리만 손해'가 없다. */
   function formOf(cond, morale) {
     var c = (typeof cond === 'number' && isFinite(cond)) ? clamp(cond, 0, 100) : 80;
     var m = (typeof morale === 'number' && isFinite(morale)) ? clamp(morale, 0, 100) : 66;
@@ -4184,7 +4193,7 @@
     if (c >= 70) { f += (Math.min(c, 100) - 80) * 0.0008; }
     else { f -= (70 - c) * 0.004; }
     f += (m - 66) * 0.0012;
-    /* v88 — 하한 0.84 → 0.78. 컨디션 27 이하(폼 0.82 미만)에서 관리 실패가 실제 승점으로 이어지게. */
+    /* v88 — 하한 0.84 → 0.78. 체력 27 이하(폼 0.82 미만)에서 관리 실패가 실제 승점으로 이어지게. */
     return clamp(f, 0.78, 1.08);
   }
 
@@ -4388,9 +4397,9 @@
     })();
     buildHomeMetrics(cfg.homeFormation);
     /* v38b — 폼 계수는 **양 팀 대칭**이다. 예전엔 홈에만 0.94~1.12가 붙어
-       컨디션 100이면 정확도 +5%, 컨디션이 바닥이면 -10%까지 벌어졌지만 AI는 항상 1.0이라
+       체력 100이면 정확도 +5%, 체력이 바닥이면 -10%까지 벌어졌지만 AI는 항상 1.0이라
        '무조작으로 두면 우리 팀만 손해'라는 비대칭이 있었다.
-       지금은 같은 곡선을 홈(내 컨디션·사기)과 원정(AI 기본값 = 컨디션 80·사기 66)에 똑같이
+       지금은 같은 곡선을 홈(내 체력·사기)과 원정(AI 기본값 = 체력 80·사기 66)에 똑같이
        적용한다. 기준선(80·66)이 정확히 1.0이고, 60~80 구간은 완만하며, 아주 낮을 때만 크게 깎인다. */
     formFactor = formOf(cfg.condition, cfg.morale);
     formFactorAway = formOf(cfg.awayCondition, cfg.awayMorale);
@@ -4447,6 +4456,8 @@
     missionT = { cornerFirst: 0, switch: 0 };
     /* v47 — 초보 전술 팁 상태 초기화 */
     v47Reset();
+    /* v106 — 비서 경기 중 제보 상태 초기화 */
+    v106SecReset();
     if (v44cfg.mission !== false) {
       var mp = MISSION_POOL[Math.floor(Math.random() * MISSION_POOL.length)];
       mission = { key: mp.key, label: mp.label, hint: mp.hint, target: mp.target, done: false, doneMin: 0, reward: mp.reward };
@@ -4947,6 +4958,119 @@
   M.v47 = function () {
     return { count: v47.count, half: v47.half ? v47.half.tag : '', late: v47.late ? v47.late.tag : '',
       panel: v47.panel, tips: !(cfg && cfg.tips === false), bar: tipTimer > 0 };
+  };
+
+  /* ═════════════ v106 — 비서(한하늘) 경기 중 돌발 제보 ═════════════
+     후반 55~75분 사이 경기당 최대 1회, 상단 배너로 짧은 제보 + [전술 적용] 원터치.
+     · 무시하거나 12초가 지나면 자동으로 사라지고 배속·시뮬은 멈추지 않는다.
+     · 상대 측면(좌/우)이 지쳤으면 그 쪽 돌파를, 아니면 점수 상황에 맞는 지시를 권한다.
+     · [전술 적용]은 실제 터치라인 지시(M.setTouch)를 바꾼다 — 화면 지시 줄·세이브도 같이 갱신된다. */
+  var v106sec = { fired: 0, min: -1, sug: null, applied: 0, at: 0, timer: 0 };
+  function v106SecReset() { v106sec = { fired: 0, min: -1, sug: null, applied: 0, at: 0, timer: 0 }; hideSecReport(); }
+  function hideSecReport() {
+    var el = document.getElementById('m-secrep');
+    if (el) { el.className = 'm-secrep'; el.innerHTML = ''; }
+    v106sec.timer = 0;
+  }
+  function v106SecPick() {
+    var i, q, worst = null, worstStam = 101, side = 'left';
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q.side !== 'away' || q.off || isGK(q)) { continue; }
+      if (q.stam < worstStam) { worstStam = q.stam; worst = q; }
+    }
+    if (worst && worstStam <= 62) {
+      side = worst.x < WORLD_W / 2 ? 'left' : 'right';
+      var sideKo = side === 'left' ? '왼쪽' : '오른쪽';
+      var isFull = !!(worst.pos && /B$/.test(worst.pos));
+      var who = isFull ? (sideKo + ' 풀백이') : (sideKo + ' 측면이');
+      return {
+        focus: side, mentality: (M.homeScore - M.awayScore < 0) ? 'attacking' : null,
+        tag: '측면 돌파',
+        body: '감독님, 상대 ' + who + ' 지쳤어요! ' + sideKo + ' 측면 돌파로 바꿀까요?',
+        why: '상대 ' + (worst.name || '') + ' 체력 ' + Math.round(worstStam) + '%'
+      };
+    }
+    /* 지친 상대 수비가 없으면 점수 상황에 맞는 한 수를 권한다 */
+    var diff = M.homeScore - M.awayScore;
+    if (diff < 0) {
+      return { focus: 'balance', mentality: 'attacking', tag: '총공세',
+        body: '감독님, 아직 시간이 있어요! 지금 [공격적]으로 올리고 한 번 몰아붙일까요?', why: diff + '골 뒤지는 중' };
+    }
+    if (diff > 0) {
+      return { focus: 'balance', mentality: 'defensive', tag: '리드 지키기',
+        body: '감독님, 리드 중입니다. [수비적]으로 내려 잠글까요?', why: diff + '골 리드' };
+    }
+    return { focus: 'balance', mentality: 'attacking', tag: '한 방',
+      body: '감독님, 동점입니다. 지금 한 번 밀어붙여 역전을 노릴까요?', why: '동점' };
+  }
+  function showSecReport(sug) {
+    var el = document.getElementById('m-secrep');
+    if (!el || !sug) { return false; }
+    var nm = (cfg && cfg.secretary && cfg.secretary.name) ? cfg.secretary.name : '비서';
+    el.className = 'm-secrep on';
+    el.innerHTML = '<div class="msr-face"></div><div class="msr-tx"><b>🔔 ' + esc0(nm) + ' 제보 · ' + esc0(sug.tag) + '</b>' +
+      '<span>' + esc0(sug.body) + '</span></div>' +
+      '<button class="msr-go" data-act="secrep">전술 적용</button>' +
+      '<button class="msr-x" data-act="secrepclose" aria-label="제보 닫기">✕</button>';
+    if (cfg && cfg.secretary && cfg.secretary.art) {
+      var f = el.querySelector('.msr-face');
+      if (f) { f.style.backgroundImage = 'url("' + cfg.secretary.art + '")'; }
+    }
+    v106sec.timer = 12;
+    say('🔔 비서 제보 — ' + sug.body, 'tactic');
+    return true;
+  }
+  function esc0(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function v106SecTick(dt) {
+    if (v106sec.timer > 0) {
+      v106sec.timer -= dt;
+      if (v106sec.timer <= 0) { hideSecReport(); }
+    }
+    if (!M.running || M.paused || v106sec.fired) { return; }
+    if (!halftimeDone) { return; }
+    var mn = minute();
+    if (mn < 55 || mn > 75) { return; }
+    /* 한 경기 1회 — 55분을 넘기면 8분 안에 한 번은 띄운다 */
+    if (Math.random() > 0.02) { return; }
+    var sug = v106SecPick();
+    if (!sug) { return; }
+    v106sec.fired = 1;
+    v106sec.min = mn;
+    v106sec.sug = sug;
+    showSecReport(sug);
+  }
+  M.applySecReport = function () {
+    var s = v106sec.sug;
+    if (!s) { return false; }
+    M.setTouch('focus', s.focus);
+    if (s.mentality) { M.setTouch('mentality', s.mentality); }
+    v106sec.applied = 1;
+    hideSecReport();
+    var i, q;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q.side === 'home' && !q.off && !isGK(q)) { bubbleUnique(q, '📣 ' + s.tag, '#c8f169', 1.4); fxRing(q, '#c8f169', 0.7); break; }
+    }
+    say('📣 비서 제보를 받아들였습니다 — ' + s.tag + ' 지시 적용.', 'tactic');
+    return true;
+  };
+  M.dismissSecReport = function () { hideSecReport(); return true; };
+  /* v106 QA — 비서 제보를 지금 강제로 띄운다(검수 하네스 전용) */
+  M.secReportNow = function () {
+    var sug = v106SecPick();
+    if (!sug) { return null; }
+    v106sec.fired = 1; v106sec.min = minute(); v106sec.sug = sug;
+    showSecReport(sug);
+    return { tag: sug.tag, body: sug.body, focus: sug.focus, mentality: sug.mentality, at: minute() };
+  };
+  M.v106 = function () {
+    return { fired: v106sec.fired, min: v106sec.min, applied: v106sec.applied,
+      sug: v106sec.sug ? { tag: v106sec.sug.tag, focus: v106sec.sug.focus, mentality: v106sec.sug.mentality } : null,
+      bar: v106sec.timer > 0, startCond: (cfg && cfg.v42 && cfg.v42.startCond) || 0,
+      cond: players.filter(function (q) { return q.side === 'home'; }).map(function (q) { return { id: q.player && q.player.id, cond0: q.cond0, stam0: Math.round(q.stam) }; }) };
   };
 
   /* ── v39 — 교체 인/아웃 연출 ──
@@ -13560,6 +13684,8 @@
     crowdTick(dt);
     /* v47 — 힌트 바 14초 카운트다운 */
     if (tipTimer > 0) { tipTimer -= dt; if (tipTimer <= 0) { hideTipBar(); } }
+    /* v106 — 비서(한하늘) 돌발 제보: 후반 55~75분 경기당 1회 · 12초 뒤 자동 소멸 */
+    if (halftimeDone) { v106SecTick(dt); }
 
     simTime += dt;
     M.clock = Math.min(90, simTime / PER_MIN);

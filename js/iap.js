@@ -331,8 +331,8 @@
   var REWARD_DEFS = {
     gold: { key: 'gold', name: '금화 지원금', ico: '💰', amount: 1500, perDay: 3,
       line: '광고를 끝까지 보면 금화 1,500을 받습니다' },
-    cond: { key: 'cond', name: '팀 컨디션 회복', ico: '💚', amount: 20, perDay: 3,
-      line: '광고를 끝까지 보면 팀 컨디션 +20' }
+    cond: { key: 'cond', name: '팀 체력 회복', ico: '💚', amount: 20, perDay: 3,
+      line: '광고를 끝까지 보면 팀 체력 +20' }
   };
   var RW = { open: false, kind: null, left: 0, timer: null, cb: null, day: '' };
   function todayKey() {
@@ -442,7 +442,7 @@
       if (DS.game && DS.game.applyAdReward) { out.applied = DS.game.applyAdReward(d.key, d.amount); }
     } catch (e) { global.__DS_RW_ERR = String((e && e.message) || e); }
     rewardClose();
-    rwToast(d.ico + ' ' + d.name + ' · ' + (d.key === 'gold' ? num(d.amount) + ' 금화' : '컨디션 +' + d.amount) +
+    rwToast(d.ico + ' ' + d.name + ' · ' + (d.key === 'gold' ? num(d.amount) + ' 금화' : '체력 +' + d.amount) +
       ' 지급 — 오늘 ' + out.used + '/' + d.perDay);
     return out;
   }

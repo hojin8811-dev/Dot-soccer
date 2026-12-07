@@ -1,23 +1,23 @@
-/*! 꼬마일레븐 FC v105 — 골 도파민 4종(골드 플래시·진동·3단 사운드·특화 팝업 + 배속 미니 초상화 컷인 · 스킨 테마) · 총 득점 2.4~2.7골/경기 상향 · 루즈볼 양 팀 추격 버그 수정 · 후반 골 시간·정원초과 방출 시트·성인 방출·홈 퀵버튼 말줄임 수정 · 축구 구단 경영 RPG 서비스워커(오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v105-20261207-1';
+/*! 꼬마일레븐 FC v106 — 선수 개인 체력바(로테이션·벤치 자동 회복) · 기본 스폰서 제거 · 전술 연구소 가격 인하 + 선수 1명 전수(소모) · 특훈 특화 코스 5종 · 33세+ 노쇠 · U-18 상금 축소 · 2부 AI 소폭 상향 · 비서 경기 중 돌발 제보 · 축구 구단 경영 RPG 서비스워커(오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v106-20261207-1';
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
       return c.addAll([
         './', './index.html', './manifest.webmanifest',
-        './css/style.css?v=105&b=120', './js/data.js?v=105&b=120', './js/pvp.js?v=105&b=120', './js/match.js?v=105&b=120', './js/bgm.js?v=105&b=120', './js/game.js?v=105&b=120', './js/iap.js?v=105&b=120',
-        './assets/ui/tab-home.webp?v=105&b=120', './assets/ui/tab-smatch.webp?v=105&b=120',
-        './assets/ui/tab-squad.webp?v=105&b=120', './assets/ui/tab-club.webp?v=105&b=120',
-        './assets/ui/tab-shop.webp?v=105&b=120',
-        './assets/emblems/em-flame.webp?v=105&b=120', './assets/emblems/em-star.webp?v=105&b=120',
-        './assets/emblems/em-bolt.webp?v=105&b=120', './assets/emblems/em-crown.webp?v=105&b=120',
-        './assets/emblems/em-ball.webp?v=105&b=120', './assets/emblems/em-wave.webp?v=105&b=120',
-        './assets/emblems/em-claw.webp?v=105&b=120', './assets/emblems/em-moon.webp?v=105&b=120',
-        './assets/emblems/em-laurel.webp?v=105&b=120',
+        './css/style.css?v=106&b=121', './js/data.js?v=106&b=121', './js/pvp.js?v=106&b=121', './js/match.js?v=106&b=121', './js/bgm.js?v=106&b=121', './js/game.js?v=106&b=121', './js/iap.js?v=106&b=121',
+        './assets/ui/tab-home.webp?v=106&b=121', './assets/ui/tab-smatch.webp?v=106&b=121',
+        './assets/ui/tab-squad.webp?v=106&b=121', './assets/ui/tab-club.webp?v=106&b=121',
+        './assets/ui/tab-shop.webp?v=106&b=121',
+        './assets/emblems/em-flame.webp?v=106&b=121', './assets/emblems/em-star.webp?v=106&b=121',
+        './assets/emblems/em-bolt.webp?v=106&b=121', './assets/emblems/em-crown.webp?v=106&b=121',
+        './assets/emblems/em-ball.webp?v=106&b=121', './assets/emblems/em-wave.webp?v=106&b=121',
+        './assets/emblems/em-claw.webp?v=106&b=121', './assets/emblems/em-moon.webp?v=106&b=121',
+        './assets/emblems/em-laurel.webp?v=106&b=121',
         './assets/hero-banner.jpg', './assets/secretaries/sec_haneul.webp', './assets/secretaries/sec_haneul_full.webp',
-        './assets/lobby/title-splash.webp?v=105&b=120',
-        './assets/opening/op-1.webp?v=105&b=120', './assets/opening/op-2.webp?v=105&b=120',
-        './assets/opening/op-3.webp?v=105&b=120', './assets/opening/op-4.webp?v=105&b=120',
+        './assets/lobby/title-splash.webp?v=106&b=121',
+        './assets/opening/op-1.webp?v=106&b=121', './assets/opening/op-2.webp?v=106&b=121',
+        './assets/opening/op-3.webp?v=106&b=121', './assets/opening/op-4.webp?v=106&b=121',
         './assets/lobby/stadium-night.webp', './assets/lobby/locker-tactics.webp',
         './assets/lobby/youth-night.webp', './assets/lobby/trophy-room.webp',
         './assets/lobby/transfer-stage.webp',

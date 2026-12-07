@@ -2052,7 +2052,7 @@
     { key: 'cool',     name: '냉철',   val: 6, mod: {},        desc: '경고를 거의 받지 않는다.' },
     { key: 'odd',      name: '괴짜',   val: 7, mod: { t: 1 },  desc: '예측할 수 없는 플레이.' },
     { key: 'diligent', name: '성실',   val: 5, mod: {},        desc: '훈련 효과가 크다.' },
-    { key: 'streaky',  name: '기복',   val: 4, mod: {},        desc: '컨디션에 따라 기복이 있다.' },
+    { key: 'streaky',  name: '기복',   val: 4, mod: {},        desc: '체력에 따라 기복이 있다.' },
     { key: 'brute',    name: '폭군',   val: 6, mod: { p: 1 },  desc: '힘은 세지만 경고가 잦다.' }
   ];
   DS.TRAITS = TRAITS;
@@ -3156,6 +3156,41 @@
     return up;
   };
 
+  /* ── v106 — 33세+ 노쇠(경기마다 조금씩) ──
+     "33세 이상 노장은 주전으로 뛰어도 성장 대신 서서히 노쇠가 체감되게" —
+     경기 1회마다 확률로 스피드/파워/테크닉 중 한 칸을 소폭(0.032) 깎는다.
+     시즌당 기대 −1.1~1.9 OVR 이라 한 시즌에 확 꺾이지 않으면서도 '키우는 맛'이 사라진 것이 보인다.
+     시즌 전환의 DS.veteranSeasonAging(30세+)과 겹쳐도 합이 과하지 않게 확률을 낮게 잡았다. */
+  DS.AGING_START = 33;
+  DS.declineSoft = function (p, key, amt) {
+    if (!p || !key || !(amt > 0)) { return 0; }
+    var v0 = p[key] || 1;
+    if (v0 <= 2) { return 0; }
+    /* 성장 소수 잔량(f*)을 그대로 쓴다 — effStat 이 (정수 + f)를 읽으므로
+       OVR 이 매 경기 조금씩 내려가 '서서히 노쇠'가 눈에 보인다.
+       f 가 -1 이하로 내려가면 정수 능력치를 하나 깎고 f 를 +1 로 올린다. */
+    var fk = 'f' + key;
+    var f0 = (typeof p[fk] === 'number' && isFinite(p[fk])) ? p[fk] : 0;
+    p[fk] = Math.round((f0 - amt) * 1000) / 1000;
+    while (p[fk] <= -1 && p[key] > 2) { p[key] = p[key] - 1; p[fk] = Math.round((p[fk] + 1) * 1000) / 1000; }
+    if (p[key] <= 2) { p[fk] = Math.max(p[fk], -0.999); }
+    p.stats = statSheet(p);
+    return v0 - p[key];
+  };
+  DS.agingTick = function (p) {
+    if (!p || (p.age || 0) < DS.AGING_START) { return null; }
+    var age = p.age || 0;
+    var rate = age >= 37 ? 0.60 : (age >= 35 ? 0.50 : 0.40);
+    if (Math.random() > rate) { p.ageTick = (p.ageTick || 0) + 1; return null; }
+    /* 피지컬(스피드·파워) 위주로 빠지게 한다 — 한 경기 소폭이지만 눈에 띄게 */
+    var k = Math.random() < 0.72 ? (Math.random() < 0.5 ? 's' : 'p') : 't';
+    var amt = age >= 37 ? 0.075 : (age >= 35 ? 0.060 : 0.050);
+    var lost = DS.declineSoft(p, k, amt);
+    p.ageTick = (p.ageTick || 0) + 1;
+    if (lost !== 0) { p.declineN = (p.declineN || 0) + 1; }
+    return { k: k, lost: lost };
+  };
+
   /* 완숙 목표 대비 지금 위치 — 화면 표시용(16세 시작 → 완숙 상한을 100%) */
   DS.matureState = function (p) {
     var m = DS.matureOf(p), age = (p && typeof p.age === 'number') ? p.age : 0;
@@ -3166,8 +3201,8 @@
         desc: m.from - age + '년 뒤 완숙' };
     }
     if (age <= m.to) { return { key: 'peak', name: '완숙 구간', pct: pct, mature: m, desc: '지금이 완성 구간' }; }
-    if (age <= 31) { return { key: 'prime', name: '전성기 유지', pct: 100, mature: m, desc: '완숙 후 전성기' }; }
-    return { key: 'decline', name: '하락기', pct: 100, mature: m, desc: '32세+ 피지컬 하락' };
+    if (age <= 32) { return { key: 'prime', name: '전성기 유지', pct: 100, mature: m, desc: '완숙 후 전성기' }; }
+    return { key: 'decline', name: '노쇠기', pct: 100, mature: m, desc: '33세+ — 성장 대신 서서히 노쇠' };
   };
 
   /* 유소년(아카데미·승격 후에도 유지) EXP 가중
@@ -3867,7 +3902,7 @@
     },
     {
       key: 'medical', name: '메디컬룸', icon: 'medical',
-      desc: '경기 후 컨디션 회복 +{v} (경기 소모 -5~16 · 승/무/패 차등)', target: '컨디션 회복',
+      desc: '경기 후 체력 회복 +{v} (경기 소모 -5~16 · 승/무/패 차등)', target: '체력 회복',
       base: 1200, grow: 1.5,
       effect: function (lv) { return lv * 2; },
       unit: ''
@@ -3888,7 +3923,7 @@
     },
     {
       key: 'cafe', name: '카페테리아', icon: 'cafe',
-      desc: '팀 사기 +{v}', target: '사기',
+      desc: '팀 폼 +{v}', target: '팀 폼',
       base: 1100, grow: 1.48,
       effect: function (lv) { return lv * 3; },
       unit: ''
@@ -3922,18 +3957,73 @@
     return Math.round(raw / 10) * 10;
   };
 
-  /* ─────────────────────────  스폰서  ───────────────────────── */
-  var SPONSORS = [
-    { id: 'kimbap',  name: '한입 김밥',      fans: 0,    bonus: 90,  desc: '동네 김밥집, 든든한 후원' },
-    { id: 'stationery', name: '도트 문구점', fans: 1500, bonus: 180, desc: '공책과 연필을 지원합니다' },
-    { id: 'electronics', name: '태양 전자',  fans: 2600, bonus: 320, desc: '구단 전자제품 협찬' },
-    { id: 'laundry', name: '하늘 빨래방',    fans: 4200, bonus: 480, desc: '유니폼 세탁 담당' },
-    { id: 'hotel',   name: '그랜드 호텔',    fans: 6500, bonus: 720, desc: '원정 숙소를 제공합니다' },
-    { id: 'energy',  name: '불꽃 에너지',    fans: 9000, bonus: 1100, desc: '경기장 조명 협찬' }
-  ];
+  /* ─────────────────────────  스폰서  ─────────────────────────
+     v106 — 기본 스폰서(한입 김밥 ~ 불꽃 에너지)를 없앴다.
+       팬 수만 늘면 매 경기 공짜 금화가 따라오던 구조라 후반 인플레이션의 주원인이었다.
+       경기 수입은 이제 중계권 · 홈구장 매치데이 · 명성/시설 배율 · 시즌 스폰서 계약(승리 수당형 /
+       관중 수익형 / 유망주 지원형)으로만 만들어지고, 모든 수입은 cash() ×0.65 를 거친다.
+       옛 세이브에 남아 있는 S.sponsor('kimbap' 등)는 읽지 않고 부팅 때 null 로 정리한다(오류 0). */
+  var SPONSORS = [];
   DS.SPONSORS = SPONSORS;
+  DS.SPONSORS_LEGACY = ['kimbap', 'stationery', 'electronics', 'laundry', 'hotel', 'energy'];   /* 옛 세이브 호환용 이름표 */
+  DS.sponsorOf = function (id) {
+    var i;
+    for (i = 0; i < SPONSORS.length; i++) { if (SPONSORS[i].id === id) { return SPONSORS[i]; } }
+    return null;
+  };
 
-  /* ─────────────────────────  특훈 메뉴 & 콤보  ───────────────────────── */
+  /* ─────────────────────────  v106 시스템 상수  ─────────────────────────
+     · staminaMax 100 · benchRecover 16 (벤치에서 쉰 선수는 경기 뒤 +16)
+     · gate 30 (킥오프 게이트 — starters 평균 체력) · drink 1,200원 (+20, 지친 선수 +5 더)
+     · div2Boost 2 (2부 AI 전력 소폭 상향 — 초반 독주 완화)
+     · bench: 33세+ 노쇠 시작 나이(DS.AGING_START) */
+  DS.V106 = {
+    staminaMax: 100,
+    benchRecover: 16,
+    gate: 30,
+    drinkPrice: 1200,
+    drinkGain: 20,
+    drinkTiredBonus: 5,
+    tiredAt: 45,
+    div2Boost: 2,
+    agingStart: 33
+  };
+
+  /* ─────────────────────────  v106 — 특훈 특화 코스  ─────────────────────────
+     "6개 버튼 중 2개를 조합"하던 모호한 콤보 UI 를 목적이 한눈에 보이는 코스로 바꿨다.
+     각 코스는 무엇이 오르는지(능력치·특성)를 이름과 desc 에 그대로 적고, 코스마다 잘 맞는
+     포지션(fit)을 표시한다. 수문장 코스만 GK 전용이다.
+     실제 적용 배율은 예전과 같은 DS.TRAIN_GAIN_K(0.45) — 한 번에 OVR 이 튀지 않게. */
+  var TRAIN_COURSES = [
+    { key: 'striker', name: '스트라이커 킬러 코스', icon: '⚡', color: '#c8432f',
+      gain: { t: 2, s: 1 }, skill: '결정력', skillDesc: '골문 앞에서 흔들리지 않는다',
+      fit: ['ST', 'CF', 'LWF', 'RWF', 'AM'],
+      desc: '테크닉 +2 · 스피드 +1 · 특성 [결정력]' },
+    { key: 'maker', name: '플레이메이커 코스', icon: '🎯', color: '#3d8f5c',
+      gain: { t: 2, cap: 1 }, skill: '경기 읽기', skillDesc: '상대의 빈 공간을 먼저 본다',
+      fit: ['CM', 'AM', 'DM', 'LWF', 'RWF'],
+      desc: '테크닉 +2 · 통솔 +1 · 특성 [경기 읽기]' },
+    { key: 'wall', name: '철벽 수비 코스', icon: '🧱', color: '#2a6b97',
+      gain: { p: 2, t: 1, cap: 1 }, skill: '강철 수비', skillDesc: '몸을 던져 슛을 막아낸다',
+      fit: ['CB', 'LB', 'RB', 'LWB', 'RWB', 'DM'],
+      desc: '파워 +2 · 테크닉 +1 · 통솔 +1 · 특성 [강철 수비]' },
+    { key: 'keeper', name: '수문장 집중 코스', icon: '🧤', color: '#a87513',
+      gain: { t: 1, p: 1, cap: 1 }, skill: '선방 본능', skillDesc: '각도가 맞으면 반드시 쳐낸다',
+      fit: ['GK'], gkOnly: true,
+      desc: 'GK 전용 · 테크닉 +1 · 파워 +1 · 통솔 +1 · 특성 [선방 본능]' },
+    { key: 'setpiece', name: '세트피스 장인 코스', icon: '🎯', color: '#7a4fbf',
+      gain: { t: 1, fk: 2, ck: 1 }, skill: '감아차기', skillDesc: '벽을 넘겨 골망을 흔든다',
+      fit: ['AM', 'CM', 'LWF', 'RWF', 'ST'],
+      desc: '테크닉 +1 · FK +2 · CK +1 · 특성 [감아차기]' }
+  ];
+  DS.TRAIN_COURSES = TRAIN_COURSES;
+  DS.trainCourseOf = function (key) {
+    var i;
+    for (i = 0; i < TRAIN_COURSES.length; i++) { if (TRAIN_COURSES[i].key === key) { return TRAIN_COURSES[i]; } }
+    return null;
+  };
+
+  /* ─────────────────────────  특훈 메뉴 & 콤보 (v105 이전 UI · 호환용)  ───────────────────────── */
   var TRAIN_MENUS = [
     { key: 'shoot',  name: '슈팅 연습', icon: '🎯', gain: { t: 1 },        desc: '테크닉 +' },
     { key: 'pass',   name: '패스 훈련', icon: '🔁', gain: { t: 1 },        desc: '테크닉 +' },
@@ -5961,7 +6051,7 @@
       { k: 'y4', name: '조기 데뷔', cost: 16, desc: '유소년 배율 적용 나이 +2세', fx: { youthAge: 2 }, req: 'y3' }
     ] },
     { key: 'momentum', name: '모멘텀', icon: '⚡', color: '#a87513', nodes: [
-      { k: 'p1', name: '라커룸 스피커', cost: 4, desc: '경기 시작 팀 사기 +4', fx: { morale: 4 } },
+      { k: 'p1', name: '라커룸 스피커', cost: 4, desc: '경기 시작 전원 체력 +4', fx: { startCond: 4 } },
       { k: 'p2', name: '카드 연구', cost: 7, desc: '전술 카드 코스트 −2', fx: { cardCost: 2 }, req: 'p1' },
       { k: 'p3', name: '회복 프로토콜', cost: 11, desc: '라운드 휴식 회복 +6', fx: { recover: 6 }, req: 'p2' },
       { k: 'p4', name: '빅매치 준비', cost: 16, desc: '경기 시작 모멘텀 +12', fx: { momStart: 12 }, req: 'p3' }
@@ -6013,32 +6103,42 @@
 
   /* ─────────── 클럽하우스 콘텐츠 ① 전술 연구소 ─────────── */
   var RESEARCH = [
-    { k: 'pass_longshot', kind: 'passive', name: '중거리 장인 해금', icon: '🎯', cost: { shard: 4, book: 2 }, desc: '선수 패시브 [중거리 장인]을 장착할 수 있게 됩니다' },
-    { k: 'pass_freekick', kind: 'passive', name: '프리킥 스페셜리스트 해금', icon: '🌀', cost: { shard: 5, book: 3 }, desc: '선수 패시브 [프리킥 스페셜리스트] 장착 해금' },
-    { k: 'pass_maestro', kind: 'passive', name: '패스 마에스트로 해금', icon: '🧠', cost: { shard: 5, book: 3 }, desc: '선수 패시브 [패스 마에스트로] 장착 해금' },
-    { k: 'pass_poacher', kind: 'passive', name: '골문 앞 여우 해금', icon: '🦊', cost: { shard: 6, book: 4 }, desc: '선수 패시브 [골문 앞 여우] 장착 해금' },
-    { k: 'pass_captain', kind: 'passive', name: '주장의 품격 해금', icon: '👑', cost: { shard: 7, book: 5 }, desc: '선수 패시브 [주장의 품격] 장착 해금' },
+    { k: 'pass_longshot', kind: 'passive', name: '중거리 장인 해금', icon: '🎯', cost: { shard: 3, book: 1 }, desc: '선수 패시브 [중거리 장인]을 장착할 수 있게 됩니다' },
+    { k: 'pass_freekick', kind: 'passive', name: '프리킥 스페셜리스트 해금', icon: '🌀', cost: { shard: 4, book: 2 }, desc: '선수 패시브 [프리킥 스페셜리스트] 장착 해금' },
+    { k: 'pass_maestro', kind: 'passive', name: '패스 마에스트로 해금', icon: '🧠', cost: { shard: 4, book: 2 }, desc: '선수 패시브 [패스 마에스트로] 장착 해금' },
+    { k: 'pass_poacher', kind: 'passive', name: '골문 앞 여우 해금', icon: '🦊', cost: { shard: 4, book: 3 }, desc: '선수 패시브 [골문 앞 여우] 장착 해금' },
+    { k: 'pass_captain', kind: 'passive', name: '주장의 품격 해금', icon: '👑', cost: { shard: 5, book: 3 }, desc: '선수 패시브 [주장의 품격] 장착 해금' },
     /* v61 — 신규 14종 해금 (24종 중 5종은 스타터, 나머지는 연구소).
        v61 — 24종으로 늘어나도 막히지 않게 신규 항목은 낮은 등급(🧩3~6 · 📘2~4)으로 책정 */
-    { k: 'pass_winger', kind: 'passive', name: '측면 돌파 해금', icon: '💨', cost: { shard: 3, book: 2 }, desc: '선수 패시브 [측면 돌파] 장착 해금' },
-    { k: 'pass_intercept', kind: 'passive', name: '인터셉트 달인 해금', icon: '🛡', cost: { shard: 4, book: 2 }, desc: '선수 패시브 [인터셉트 달인] 장착 해금' },
-    { k: 'pass_transition', kind: 'passive', name: '트랜지션 해금', icon: '⚡', cost: { shard: 4, book: 3 }, desc: '선수 패시브 [트랜지션] 장착 해금' },
-    { k: 'pass_versatile', kind: 'passive', name: '멀티 롤 해금', icon: '🧩', cost: { shard: 4, book: 3 }, desc: '선수 패시브 [멀티 롤] 장착 해금' },
-    { k: 'pass_aerial', kind: 'passive', name: '공중전 지배자 해금', icon: '🦅', cost: { shard: 5, book: 3 }, desc: '선수 패시브 [공중전 지배자] 장착 해금' },
-    { k: 'pass_gegenpress', kind: 'passive', name: '게겐프레싱 해금', icon: '🔥', cost: { shard: 5, book: 3 }, desc: '선수 패시브 [게겐프레싱] 장착 해금' },
-    { k: 'pass_killpass', kind: 'passive', name: '킬패스 장인 해금', icon: '🗡', cost: { shard: 5, book: 3 }, desc: '선수 패시브 [킬패스 장인] 장착 해금' },
-    { k: 'pass_marking', kind: 'passive', name: '대인 마크 해금', icon: '📌', cost: { shard: 5, book: 3 }, desc: '선수 패시브 [대인 마크] 장착 해금' },
-    { k: 'pass_phantom', kind: 'passive', name: '팬텀 드리블 해금', icon: '👻', cost: { shard: 5, book: 3 }, desc: '선수 패시브 [팬텀 드리블] 장착 해금' },
-    { k: 'pass_supersub', kind: 'passive', name: '슈퍼 서브 해금', icon: '🔋', cost: { shard: 5, book: 3 }, desc: '선수 패시브 [슈퍼 서브] 장착 해금' },
-    { k: 'pass_gk_pk', kind: 'passive', name: 'PK 수호신 해금', icon: '🥅', cost: { shard: 5, book: 3 }, desc: '골키퍼 전용 패시브 [PK 수호신] 장착 해금' },
-    { k: 'pass_gk_aerial', kind: 'passive', name: '공중 장악 해금', icon: '☁️', cost: { shard: 5, book: 3 }, desc: '골키퍼 전용 패시브 [공중 장악] 장착 해금' },
-    { k: 'pass_gk_counter', kind: 'passive', name: '역습 시발점 해금', icon: '🚀', cost: { shard: 5, book: 3 }, desc: '골키퍼 전용 패시브 [역습 시발점] 장착 해금' },
-    { k: 'pass_gk_commander', kind: 'passive', name: '최후방 조율 해금', icon: '📣', cost: { shard: 5, book: 3 }, desc: '골키퍼 전용 패시브 [최후방 조율] 장착 해금' },
-    { k: 'cardboost', kind: 'tactic', name: '전술 카드 정밀화', icon: '🃏', cost: { shard: 8, book: 4 }, desc: '전술 카드 효과 +12% (경기 엔진 반영)' },
-    { k: 'formxp', kind: 'tactic', name: '숙련도 훈련법', icon: '🧭', cost: { shard: 6, book: 6 }, desc: '포메이션 숙련도 획득 +50%' },
-    { k: 'awaken', kind: 'tactic', name: '각성 프로토콜', icon: '💠', cost: { shard: 10, book: 6 }, desc: '한계 돌파 비용 −1 각성 코어 (최소 1)' }
+    { k: 'pass_winger', kind: 'passive', name: '측면 돌파 해금', icon: '💨', cost: { shard: 2, book: 1 }, desc: '선수 패시브 [측면 돌파] 장착 해금' },
+    { k: 'pass_intercept', kind: 'passive', name: '인터셉트 달인 해금', icon: '🛡', cost: { shard: 3, book: 1 }, desc: '선수 패시브 [인터셉트 달인] 장착 해금' },
+    { k: 'pass_transition', kind: 'passive', name: '트랜지션 해금', icon: '⚡', cost: { shard: 3, book: 2 }, desc: '선수 패시브 [트랜지션] 장착 해금' },
+    { k: 'pass_versatile', kind: 'passive', name: '멀티 롤 해금', icon: '🧩', cost: { shard: 3, book: 2 }, desc: '선수 패시브 [멀티 롤] 장착 해금' },
+    { k: 'pass_aerial', kind: 'passive', name: '공중전 지배자 해금', icon: '🦅', cost: { shard: 4, book: 2 }, desc: '선수 패시브 [공중전 지배자] 장착 해금' },
+    { k: 'pass_gegenpress', kind: 'passive', name: '게겐프레싱 해금', icon: '🔥', cost: { shard: 4, book: 2 }, desc: '선수 패시브 [게겐프레싱] 장착 해금' },
+    { k: 'pass_killpass', kind: 'passive', name: '킬패스 장인 해금', icon: '🗡', cost: { shard: 4, book: 2 }, desc: '선수 패시브 [킬패스 장인] 장착 해금' },
+    { k: 'pass_marking', kind: 'passive', name: '대인 마크 해금', icon: '📌', cost: { shard: 4, book: 2 }, desc: '선수 패시브 [대인 마크] 장착 해금' },
+    { k: 'pass_phantom', kind: 'passive', name: '팬텀 드리블 해금', icon: '👻', cost: { shard: 4, book: 2 }, desc: '선수 패시브 [팬텀 드리블] 장착 해금' },
+    { k: 'pass_supersub', kind: 'passive', name: '슈퍼 서브 해금', icon: '🔋', cost: { shard: 4, book: 2 }, desc: '선수 패시브 [슈퍼 서브] 장착 해금' },
+    { k: 'pass_gk_pk', kind: 'passive', name: 'PK 수호신 해금', icon: '🥅', cost: { shard: 4, book: 2 }, desc: '골키퍼 전용 패시브 [PK 수호신] 장착 해금' },
+    { k: 'pass_gk_aerial', kind: 'passive', name: '공중 장악 해금', icon: '☁️', cost: { shard: 4, book: 2 }, desc: '골키퍼 전용 패시브 [공중 장악] 장착 해금' },
+    { k: 'pass_gk_counter', kind: 'passive', name: '역습 시발점 해금', icon: '🚀', cost: { shard: 4, book: 2 }, desc: '골키퍼 전용 패시브 [역습 시발점] 장착 해금' },
+    { k: 'pass_gk_commander', kind: 'passive', name: '최후방 조율 해금', icon: '📣', cost: { shard: 4, book: 2 }, desc: '골키퍼 전용 패시브 [최후방 조율] 장착 해금' },
+    /* v106 — 가격을 25~35% 낮췄다(진입 장벽↓). 대신 해금은 팀 공용이 아니라
+       한 선수에게 전수하는 소모성(개인 적용)으로 바뀌었다 — 유망주·세대교체마다 새로 달아 준다. */
+    { k: 'cardboost', kind: 'tactic', name: '전술 카드 정밀화', icon: '🃏', cost: { shard: 6, book: 3 }, desc: '전술 카드 효과 +12% (경기 엔진 반영)' },
+    { k: 'formxp', kind: 'tactic', name: '숙련도 훈련법', icon: '🧭', cost: { shard: 4, book: 4 }, desc: '포메이션 숙련도 획득 +50%' },
+    { k: 'awaken', kind: 'tactic', name: '각성 프로토콜', icon: '💠', cost: { shard: 7, book: 4 }, desc: '한계 돌파 비용 −1 각성 코어 (최소 1)' }
   ];
   DS.RESEARCH = RESEARCH;
+  /* v106 — 연구소 항목이 '팀 공용'인지 '선수 1명 전수(소모)'인지 */
+  DS.researchIsPersonal = function (k) {
+    var i;
+    for (i = 0; i < RESEARCH.length; i++) {
+      if (RESEARCH[i].k === k) { return RESEARCH[i].kind === 'passive'; }
+    }
+    return false;
+  };
   DS.researchOf = function (k) {
     var i;
     for (i = 0; i < RESEARCH.length; i++) { if (RESEARCH[i].k === k) { return RESEARCH[i]; } }
