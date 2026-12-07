@@ -2737,14 +2737,29 @@
     ctx.lineWidth = 2; ctx.strokeStyle = ours ? 'rgba(255,214,120,0.9)' : 'rgba(190,120,100,0.8)'; ctx.stroke();
     /* 문구 */
     var tx = cx0 + r / 2 + 7;
+    var availW = x + w - 8 - tx;
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    var fsz = Math.round(h * 0.28);
+    ctx.font = '900 ' + fsz + 'px "Arial Black", "Malgun Gothic", system-ui, sans-serif';
+    /* v105 — 긴 문구(🎩 HAT-TRICK!!)가 카드 밖으로 나가지 않게 폭에 맞춤 */
+    var need = ctx.measureText(goalMini.word).width;
+    if (need > availW && need > 1) {
+      fsz = Math.max(9, Math.floor(fsz * availW / need));
+      ctx.font = '900 ' + fsz + 'px "Arial Black", "Malgun Gothic", system-ui, sans-serif';
+    }
     ctx.fillStyle = ours ? K.a : '#ffd8cf';
-    ctx.font = '900 ' + Math.round(h * 0.28) + 'px "Arial Black", "Malgun Gothic", system-ui, sans-serif';
     ctx.fillText(goalMini.word, tx, y + h * 0.34);
     ctx.fillStyle = ours ? '#eaf6dd' : '#ffc9bf';
-    ctx.font = '800 ' + Math.round(h * 0.25) + 'px system-ui, sans-serif';
+    var nsz = Math.round(h * 0.25);
+    ctx.font = '800 ' + nsz + 'px system-ui, sans-serif';
     var nm = goalMini.who ? short(goalMini.who.name) : '';
-    ctx.fillText(nm + '  ' + (M.homeScore + ':' + M.awayScore), tx, y + h * 0.66);
+    var nmTxt = nm + '  ' + (M.homeScore + ':' + M.awayScore);
+    var need2 = ctx.measureText(nmTxt).width;
+    if (need2 > availW && need2 > 1) {
+      nsz = Math.max(8, Math.floor(nsz * availW / need2));
+      ctx.font = '800 ' + nsz + 'px system-ui, sans-serif';
+    }
+    ctx.fillText(nmTxt, tx, y + h * 0.66);
     ctx.restore();
   }
 
