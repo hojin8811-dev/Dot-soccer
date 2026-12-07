@@ -2395,10 +2395,13 @@
     var p = DS.makePlayer({ pos: pos, rarity: rarity, age: 18 + Math.floor(Math.random() * 4), tenure: 1, role: roleMap[pos] || null });
     /* 창단 드래프트는 '키울 재미'가 있어야 한다 — 등급별 OVR 밴드를 지킨다(금 69~76 · 은 63~70 · 동 58~64) */
     var band = rarity === 'geum' ? [69, 76] : (rarity === 'eun' ? [63, 70] : [58, 64]);
-    var guard = 0, keys = ['s', 't', 'p'], k;
-    while (DS.rawRating(p) > band[1] && guard++ < 60) {
-      k = keys[Math.floor(Math.random() * 3)];
-      if (p.s > 3 && p.t > 3 && p.p > 3) { p[k] = Math.max(3, p[k] - 1); } else { break; }
+    var guard = 0, keys = ['s', 't', 'p'], k, j, big;
+    while (DS.rawRating(p) > band[1] && guard++ < 120) {
+      /* v102b — 가장 큰 스탯부터 1씩 깎는다. 예전엔 셋 중 하나가 3이면 멈춰 밴드 위(은 71 등)가 나왔다 */
+      big = keys[0];
+      for (j = 1; j < keys.length; j++) { if (p[keys[j]] > p[big]) { big = keys[j]; } }
+      if (p[big] <= 3) { break; }
+      p[big] = p[big] - 1;
     }
     while (DS.rawRating(p) < band[0] && guard++ < 120) {
       k = keys[Math.floor(Math.random() * 3)];
@@ -2463,7 +2466,8 @@
           '<span class="fdd-art" style="background-image:url(\'' + DS.Art.portraitSrc(p) + '\')"></span>' +
           '<span class="fdd-rar" style="color:' + R.color + '">' + R.name + '</span>' +
           '<b class="fdd-nm">' + esc(p.name) + '</b>' +
-          '<span class="fdd-meta"><i class="fdd-pos">' + p.pos + '</i><b class="fdd-ov">' + ovr + '</b></span>' +
+          '<span class="fdd-meta"><i class="fdd-pos">' + p.pos + '</i><b class="fdd-ov">' + ovr + '</b>' +
+            '<em class="fdd-age">' + (p.age || 0) + '세</em></span>' +
           '<span class="fdd-pot">잠재 ' + DS.potOf(p) + '</span>' +
         '</span></span></button>';
   }
@@ -2603,7 +2607,7 @@
     for (i = 0; i < fdDraftAdded.length; i++) {
       p = fdDraftAdded[i]; R = DS.RARITY[p.rarity];
       cards += '<span class="fdd-mini ' + p.rarity + '"><span class="fdd-art" style="background-image:url(\'' + DS.Art.portraitSrc(p) + '\')"></span>' +
-        '<b>' + esc(p.name) + '</b><span><i>' + p.pos + '</i><em style="color:' + R.color + '">' + R.name + '</em><u>OVR ' + DS.ratingOf(p) + '</u></span></span>';
+        '<b>' + esc(p.name) + '</b><span><i>' + p.pos + '</i><em style="color:' + R.color + '">' + R.name + '</em><u>OVR ' + DS.ratingOf(p) + '</u><em class="fdd-age">' + (p.age || 0) + '세</em></span></span>';
     }
     return '<div class="fdw-wrap"><div class="st-head"><div class="st-who"><span class="st-face" style="' + secFaceBg(secCur()) + '"></span>' +
         '<b class="st-nm">' + esc(secCur().name) + '</b><span class="st-role">' + esc(secCur().role) + '</span></div>' +
@@ -15468,9 +15472,10 @@
       draftAdReroll: function () { return fdDraftAdReroll(); },
       mgrPool: function () { return fdMgrPool().slice(); },
       pickMgr: function (id) { fdMgrPick(id || fdMgrPool()[0]); return { mgr: S.manager, formation: S.formation, lineup: S.lineup.slice() }; },
+      roll: function () { fdDraftRoll(); return fdDraftCards.map(function (c) { return { pos: c.pos, name: c.p.name, age: c.p.age, rarity: c.p.rarity, ovr: DS.ratingOf(c.p) }; }); },
       draftCards: function () {
         if (!fdDraftCards) { fdDraftRoll(); }
-        return fdDraftCards.map(function (c) { return { pos: c.pos, name: c.p.name, rarity: c.p.rarity, ovr: DS.ratingOf(c.p), pot: DS.potOf(c.p), id: c.p.id }; });
+        return fdDraftCards.map(function (c) { return { pos: c.pos, name: c.p.name, age: c.p.age, rarity: c.p.rarity, ovr: DS.ratingOf(c.p), pot: DS.potOf(c.p), id: c.p.id }; });
       },
       flip: function (i) { fdDraftFlip(i, document.querySelector('#m-sec .fdd-card[data-i="' + i + '"]')); return fdDraftFlipCount(); },
       reroll: function () { fdDraftRerollNow(); return fdDraftCards ? 1 : 0; },

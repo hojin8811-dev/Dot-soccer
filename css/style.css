@@ -6655,6 +6655,9 @@ main { margin-left: 84px; }
 #m-sec .fdd-meta { display: flex; align-items: center; gap: 4px; margin-top: 1px; }
 #m-sec .fdd-pos { font-style: normal; font-size: 9px; font-weight: 800; color: #c3d3c7; background: rgba(255,255,255,.10); border-radius: 4px; padding: 1px 4px; }
 #m-sec .fdd-ov { font-size: 12px; font-weight: 900; color: #c8f169; }
+/* v102b — 카드 앞면에 나이를 또렷하게(ST 63 · 19세) */
+#m-sec .fdd-age { font-style: normal; font-size: 9.5px; font-weight: 800; color: #d8e6da; letter-spacing: -.1px; }
+#m-sec .fdd-mini .fdd-age { font-size: 8px; color: #a9b9ae; }
 #m-sec .fdd-pot { font-size: 8px; font-weight: 700; color: #8fa79a; }
 #m-sec .fdd-card.geum .fdd-face { border-color: rgba(255,215,120,.85); box-shadow: 0 0 12px rgba(240,193,90,.30), inset 0 1px 0 rgba(255,255,255,.12); }
 #m-sec .fdd-card.eun .fdd-face { border-color: rgba(190,205,220,.6); }

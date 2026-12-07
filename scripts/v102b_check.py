@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 PORT = int(os.environ.get('PORT', '9068'))
 LIVE = 'live' in sys.argv[1:]
-Q = '?v=102&b=115'
+Q = '?v=102&b=116'
 BASE = 'https://hojin8811-dev.github.io/Dot-soccer/' if LIVE else 'http://127.0.0.1:%d/' % PORT
 if LIVE:
     MODES = ['live']
@@ -130,14 +130,14 @@ def watch_ad(pg, wait=5600):
 # ───────────────────────────── ver ─────────────────────────────
 def m_ver(pg):
     idx = rd('index.html')
-    chk(idx.count('v=102&b=115') >= 19, 'index.html ?v=102&b=115 (19곳)', idx.count('v=102&b=115'))
-    chk('v=102&b=114' not in idx, 'index.html 옛 버전 문자열 0')
+    chk(idx.count('v=102&b=116') >= 19, 'index.html ?v=102&b=116 (19곳)', idx.count('v=102&b=116'))
+    chk('v=102&b=114' not in idx and 'v=102&b=115' not in idx, 'index.html 옛 버전 문자열 0')
     chk('v102b' in idx.split('\n')[12], 'index.html 타이틀 v102b')
     sw = rd('sw.js')
-    chk("'dot-soccer-v102b-20261207'" in sw, 'sw.js CACHE = dot-soccer-v102b-20261207')
-    chk('v=102&b=115' in sw and 'v=102&b=114' not in sw, 'sw.js 프리캐시 쿼리 v102b')
+    chk("'dot-soccer-v102b-20261207-2'" in sw, 'sw.js CACHE = dot-soccer-v102b-20261207-2')
+    chk('v=102&b=116' in sw and 'v=102&b=115' not in sw, 'sw.js 프리캐시 쿼리 v102b')
     mf = json.loads(rd('manifest.webmanifest'))
-    chk('v=102&b=115' in mf['start_url'] and 'v102b' in mf['description'], 'manifest start_url·설명 v102b', mf['start_url'])
+    chk('v=102&b=116' in mf['start_url'] and 'v102b' in mf['description'], 'manifest start_url·설명 v102b', mf['start_url'])
     chk(pg.evaluate("()=>!!(DS.IAP && typeof DS.IAP.adWatch==='function')"), 'DS.IAP.adWatch 시청 확인 광고 훅')
     st = pg.evaluate("()=>DS.game.v102.state()")
     chk('mgrAdLeft' in st and 'draftAdLeft' in st, 'v102 state 에 광고 리롤 카운터', st.get('mgrAdLeft'))
@@ -228,6 +228,16 @@ def m_draft(pg):
     pg.evaluate("()=>DS.game.v102.flip(0)")
     pg.wait_for_timeout(600)
     chk(pg.evaluate("()=>document.querySelectorAll('#m-sec .fdd-card.on').length") == 1, '첫 카드 뒤집힘 애니메이션 유지')
+    # v102b — 뒤집은 카드 앞면에 나이(19세)가 보여야 한다
+    ages = pg.evaluate("()=>DS.game.v102.draftCards().map(c=>c.age)")
+    front = pg.evaluate("""()=>{const f=document.querySelectorAll('#m-sec .fdd-card')[0];
+      const a=f.querySelector('.fdd-front .fdd-age'); const m=f.querySelector('.fdd-meta');
+      const r=a?a.getBoundingClientRect():null;
+      return {txt:a?a.textContent.trim():null, meta:m?m.textContent.trim():null,
+        inCard:!!(r&&f.getBoundingClientRect().right>=r.right&&r.width>6), w:r?Math.round(r.width):0};}""")
+    chk(front['txt'] and front['txt'].endswith('세') and front['txt'] == '%d세' % ages[0],
+        '카드 앞면에 나이 표시(%d세)' % ages[0], front)
+    chk(front['inCard'] and 'ST' in (front['meta'] or ''), '나이가 포지션·OVR 옆에 카드 안에 들어감', front['meta'])
     b = pg.evaluate("""()=>{const x=document.querySelector('#m-sec [data-act=fddad]');
       return x?{t:x.textContent.trim(), dis:x.disabled}:null;}""")
     chk(b and not b['dis'] and '3/3' in b['t'], '1장 뒤집으면 [📺 광고 보고 선수 리롤 3/3] 등장', b)
@@ -288,6 +298,8 @@ def m_draft(pg):
     chk(r['added'] == 5 and s['n'] == 18 and s['line'] == 11 and s['bench'] == 7, '광고 리롤 뒤 드래프트 완료 — 18명·선발 11·벤치 7', [r, s['n'], s['line'], s['bench']])
     chk(len(set(s['pics'])) == 18, '초상화 18명 고유 유지', len(set(s['pics'])))
     chk(s['step'] == 'tut' and s['mini'] == 5, '완료 요약 5명 · 첫 브리핑으로', [s['step'], s['mini']])
+    mini = pg.evaluate("()=>[...document.querySelectorAll('#m-sec .fdd-mini .fdd-age')].map(x=>x.textContent.trim())")
+    chk(len(mini) == 5 and all(x.endswith('세') for x in mini), '완료 요약 카드에도 나이 5명', mini)
 
 
 # ───────────────────────────── shots ─────────────────────────────

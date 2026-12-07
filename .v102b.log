@@ -1,0 +1,446 @@
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 51066)
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 51084)
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 51074)
+Traceback (most recent call last):
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 51120)
+Traceback (most recent call last):
+Exception occurred during processing of request from ('127.0.0.1', 51100)
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 51108)
+Traceback (most recent call last):
+Traceback (most recent call last):
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/http/server.py", line 735, in send_head
+    f = open(path, 'rb')
+        ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/http/server.py", line 735, in send_head
+    f = open(path, 'rb')
+        ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/http/server.py", line 735, in send_head
+    f = open(path, 'rb')
+        ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/work-dotsoccer/assets/cutin/cutin-header.webp'
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/work-dotsoccer/assets/opening/op-4.webp'
+  File "/usr/local/lib/python3.12/http/server.py", line 735, in send_head
+    f = open(path, 'rb')
+        ^^^^^^^^^^^^^^^^
+
+During handling of the above exception, another exception occurred:
+
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+Traceback (most recent call last):
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/http/server.py", line 735, in send_head
+    f = open(path, 'rb')
+        ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/work-dotsoccer/assets/cutin/cutin-gk-save.webp'
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/work-dotsoccer/assets/cutin/cutin-celebration.webp'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/work-dotsoccer/assets/story/story-release.webp'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/local/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+
+During handling of the above exception, another exception occurred:
+
+  File "/usr/local/lib/python3.12/http/server.py", line 735, in send_head
+    f = open(path, 'rb')
+        ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/work-dotsoccer/assets/story/story-callup.webp'
+  File "/usr/local/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/local/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.12/http/server.py", line 676, in __init__
+    super().__init__(*args, **kwargs)
+
+During handling of the above exception, another exception occurred:
+
+  File "/usr/local/lib/python3.12/http/server.py", line 676, in __init__
+    super().__init__(*args, **kwargs)
+  File "/usr/local/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/http/server.py", line 676, in __init__
+    super().__init__(*args, **kwargs)
+  File "/usr/local/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/usr/local/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/usr/local/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/local/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/usr/local/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.12/http/server.py", line 680, in do_GET
+    f = self.send_head()
+        ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/http/server.py", line 676, in __init__
+    super().__init__(*args, **kwargs)
+  File "/usr/local/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/usr/local/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.12/http/server.py", line 676, in __init__
+    super().__init__(*args, **kwargs)
+  File "/usr/local/lib/python3.12/http/server.py", line 737, in send_head
+    self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+  File "/usr/local/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/usr/local/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/local/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.12/http/server.py", line 495, in send_error
+    self.wfile.write(body)
+  File "/usr/local/lib/python3.12/http/server.py", line 676, in __init__
+    super().__init__(*args, **kwargs)
+  File "/usr/local/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.12/http/server.py", line 680, in do_GET
+    f = self.send_head()
+        ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/http/server.py", line 680, in do_GET
+    f = self.send_head()
+        ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/http/server.py", line 680, in do_GET
+    f = self.send_head()
+        ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+  File "/usr/local/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/usr/local/lib/python3.12/http/server.py", line 680, in do_GET
+    f = self.send_head()
+        ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/http/server.py", line 737, in send_head
+    self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+  File "/usr/local/lib/python3.12/http/server.py", line 737, in send_head
+    self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+  File "/usr/local/lib/python3.12/http/server.py", line 737, in send_head
+    self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+BrokenPipeError: [Errno 32] Broken pipe
+  File "/usr/local/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.12/http/server.py", line 737, in send_head
+    self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+  File "/usr/local/lib/python3.12/http/server.py", line 495, in send_error
+    self.wfile.write(body)
+  File "/usr/local/lib/python3.12/http/server.py", line 495, in send_error
+    self.wfile.write(body)
+  File "/usr/local/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+  File "/usr/local/lib/python3.12/http/server.py", line 495, in send_error
+    self.wfile.write(body)
+  File "/usr/local/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+  File "/usr/local/lib/python3.12/http/server.py", line 495, in send_error
+    self.wfile.write(body)
+  File "/usr/local/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+  File "/usr/local/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+BrokenPipeError: [Errno 32] Broken pipe
+  File "/usr/local/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+----------------------------------------
+  File "/usr/local/lib/python3.12/http/server.py", line 680, in do_GET
+    f = self.send_head()
+        ^^^^^^^^^^^^^^^^
+----------------------------------------
+  File "/usr/local/lib/python3.12/http/server.py", line 737, in send_head
+    self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+  File "/usr/local/lib/python3.12/http/server.py", line 495, in send_error
+    self.wfile.write(body)
+  File "/usr/local/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+── ver ──
+PASS index.html ?v=102&b=116 (19곳)  [19]
+PASS index.html 옛 버전 문자열 0
+PASS index.html 타이틀 v102b
+PASS sw.js CACHE = dot-soccer-v102b-20261207-2
+PASS sw.js 프리캐시 쿼리 v102b
+PASS manifest start_url·설명 v102b  [./index.html?v=102&b=116]
+PASS DS.IAP.adWatch 시청 확인 광고 훅
+PASS v102 state 에 광고 리롤 카운터  [3]
+PASS #m-iap-rw 광고 카드 DOM
+── mgrad ──
+PASS 창단식 2단계(감독 택1)
+PASS 감독 화면 st-foot 한 줄 · 패널 안  [{'ok': True, 'pr': 620, 'br': 603, 'fb': 368, 'pb': 380, 'btns': [{'t': '📺 광고 보고 감독 리롤 3/3', 'w': 155, 'h': 27}, {'t': '기본 감독으로', 'w': 91, 'h': 27}], 'wrap': {'sh': 338, 'ch': 337}}]
+PASS 감독 리롤 버튼 3/3 · 활성  [{'t': '📺 광고 보고 감독 리롤 3/3', 'dis': False}]
+PASS 처음 후보 3명 · 성향 3종  [['counter', 'tikitaka', 'gegenpress']]
+PASS 광고 카드 열림 — 감독 리롤 문구  [{'on': True, 'title': '📺 C급 감독 후보 다시 뽑기', 'dis': True, 'lab': '광고 완료 · 적용 (5)'}]
+PASS 5초 전에는 적용 버튼 잠금(남은 초 표시)  [광고 완료 · 적용 (5)]
+PASS 중단하면 광고 카드 닫힘
+PASS 중단 시 후보·횟수 그대로  [['m34', 'm04', 'm35']]
+PASS 5초 뒤 [광고 완료 · 적용] 열림  [{'on': True, 'dis': False, 'lab': '광고 완료 · 적용'}]
+PASS 적용하면 광고 카드 닫힘
+PASS 새 후보 3명 — 이미 본 후보 제외  [['m08', 'm03', 'm06']]
+PASS 새 후보도 전원 C급(동)  [['dong', 'dong', 'dong']]
+PASS 새 후보 성향 3종  [['wingplay', 'gegenpress', 'direct']]
+PASS 광고 리롤 1/3 사용  [[1, 2]]
+PASS 새 카드 3장이 화면에 그려짐
+PASS 버튼 카운터 2/3 갱신
+PASS 감독 화면 st-foot 한 줄 유지(광고 버튼 포함)  [[{'t': '📺 광고 보고 감독 리롤 2/3', 'w': 155, 'h': 27}, {'t': '기본 감독으로', 'w': 91, 'h': 27}]]
+PASS 3회 모두 사용  [[3, 0]]
+PASS 버튼 0/3 · 잠금  [{'t': '📺 광고 보고 감독 리롤 0/3', 'dis': True}]
+PASS 이미 본 감독 후보 12명(4묶음)  [12]
+PASS 잠긴 뒤에는 광고가 열리지 않는다
+PASS 새로고침해도 광고 리롤 횟수·후보 유지  [['m07', 'm37', 'm33']]
+PASS 리롤 뒤에도 감독 취임 → 드래프트
+── draft ──
+PASS 창단식 3단계(드래프트)  [draft]
+PASS 뒤집기 전에는 광고 리롤 버튼 없음
+PASS 무료 재추첨 1/1 버튼은 그대로
+PASS 드래프트 st-foot 한 줄(광고 버튼 없음)  [{'ok': True, 'pr': 620, 'br': 603, 'fb': 349, 'pb': 362, 'btns': [{'t': '🔄 무료 재추첨 1/1', 'w': 114, 'h': 27}, {'t': '드래프트 완료', 'w': 89, 'h': 27}], 'wrap': {'sh': 319, 'ch': 319}}]
+PASS 첫 카드 뒤집힘 애니메이션 유지
+PASS 카드 앞면에 나이 표시(21세)  [{'txt': '21세', 'meta': 'ST6021세', 'inCard': True, 'w': 18}]
+PASS 나이가 포지션·OVR 옆에 카드 안에 들어감  [ST6021세]
+PASS 1장 뒤집으면 [📺 광고 보고 선수 리롤 3/3] 등장  [{'t': '📺 광고 보고 선수 리롤 3/3', 'dis': False}]
+PASS 버튼 2+1개도 st-foot 한 줄 · 패널 안  [[{'t': '🔄 무료 재추첨 1/1', 'w': 114, 'h': 27}, {'t': '📺 광고 보고 선수 리롤 3/3', 'w': 157, 'h': 27}, {'t': '드래프트 완료', 'w': 89, 'h': 27}]]
+PASS 광고 카드 문구 — 드래프트 리롤  [📺 창단 드래프트 카드 다시 뽑기]
+PASS 중단 시 카드·횟수 그대로
+PASS 광고 리롤 1/3 사용  [[1, 2]]
+PASS 새 카드도 ST·CF·CM·CB·GK  [['ST', 'CF', 'CM', 'CB', 'GK']]
+PASS 카드 5장 전부 새로 뽑힘  [['송태민', '김범석', '조한결', '오재민', '조석현']]
+PASS 뒤집힘 초기화(다시 5장 모두 뒷면)
+PASS OVR 밴드 유지  [[('dong', 60), ('eun', 64), ('eun', 69), ('eun', 68), ('dong', 62)]]
+PASS 최소 1명 은급 이상 유지
+PASS 무료 재추첨 소진  [0]
+PASS 무료 소진 뒤 광고 버튼 2/3  [{'t': '📺 광고 보고 선수 리롤 2/3', 'dis': False}]
+PASS 3회 상한 · 0/3 잠금  [{'t': '📺 광고 보고 선수 리롤 0/3', 'dis': True}]
+PASS 무료 재추첨 버튼은 소진 뒤 사라짐
+PASS 광고 리롤 뒤 드래프트 완료 — 18명·선발 11·벤치 7  [[{'added': 5, 'before': 18, 'after': 18, 'lineup': ['p403851_58', 'p403851_57', 'p355487_2', 'p355488_4', 'p355487_3', 'p355489_6', 'p355491_15', 'p355489_8', 'p355490_9', 'p355491_11', 'p355490_10']}, 18, 11, 7]]
+PASS 초상화 18명 고유 유지  [18]
+PASS 완료 요약 5명 · 첫 브리핑으로  [['tut', 5]]
+PASS 완료 요약 카드에도 나이 5명  [['19세', '19세', '18세', '20세', '21세']]
+── shots ──
+PASS 844x390 감독 광고 리롤 버튼 — 한 줄·패널 안  [[{'t': '📺 광고 보고 감독 리롤 3/3', 'w': 155, 'h': 27}, {'t': '기본 감독으로', 'w': 91, 'h': 27}]]
+PASS 844x390 광고 리롤 뒤 감독 화면  [[{'t': '📺 광고 보고 감독 리롤 2/3', 'w': 155, 'h': 27}, {'t': '기본 감독으로', 'w': 91, 'h': 27}]]
+PASS 844x390 드래프트 광고 리롤 버튼 — 한 줄·패널 안  [[{'t': '🔄 무료 재추첨 1/1', 'w': 114, 'h': 27}, {'t': '📺 광고 보고 선수 리롤 3/3', 'w': 157, 'h': 27}, {'t': '드래프트 완료', 'w': 89, 'h': 27}]]
+PASS 844x390 문서 넘침 0  [{'sw': 844, 'cw': 844, 'sh': 390, 'ch': 390}]
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 37882)
+Traceback (most recent call last):
+----------------------------------------
+----------------------------------------
+  File "/usr/local/lib/python3.12/http/server.py", line 735, in send_head
+    f = open(path, 'rb')
+        ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/work-dotsoccer/assets/ui/tab-club.webp'
+
+During handling of the above exception, another exception occurred:
+
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 37894)
+Traceback (most recent call last):
+Exception occurred during processing of request from ('127.0.0.1', 37910)
+Traceback (most recent call last):
+----------------------------------------
+  File "/usr/local/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+Exception occurred during processing of request from ('127.0.0.1', 37932)
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/http/server.py", line 735, in send_head
+    f = open(path, 'rb')
+        ^^^^^^^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/http/server.py", line 735, in send_head
+    f = open(path, 'rb')
+        ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/work-dotsoccer/assets/emblems/em-bolt.webp'
+  File "/usr/local/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/work-dotsoccer/assets/emblems/em-flame.webp'
+  File "/usr/local/lib/python3.12/http/server.py", line 735, in send_head
+    f = open(path, 'rb')
+        ^^^^^^^^^^^^^^^^
+Exception occurred during processing of request from ('127.0.0.1', 37934)
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+Traceback (most recent call last):
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/work-dotsoccer/assets/ui/tab-shop.webp'
+
+During handling of the above exception, another exception occurred:
+
+
+During handling of the above exception, another exception occurred:
+
+  File "/usr/local/lib/python3.12/http/server.py", line 676, in __init__
+    super().__init__(*args, **kwargs)
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/http/server.py", line 735, in send_head
+    f = open(path, 'rb')
+        ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.12/http/server.py", line 676, in __init__
+    super().__init__(*args, **kwargs)
+  File "/usr/local/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/usr/local/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/local/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/local/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/work-dotsoccer/assets/emblems/em-crown.webp'
+  File "/usr/local/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.12/http/server.py", line 676, in __init__
+    super().__init__(*args, **kwargs)
+  File "/usr/local/lib/python3.12/http/server.py", line 676, in __init__
+    super().__init__(*args, **kwargs)
+
+During handling of the above exception, another exception occurred:
+
+  File "/usr/local/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/usr/local/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/usr/local/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.12/http/server.py", line 680, in do_GET
+    f = self.send_head()
+        ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/http/server.py", line 737, in send_head
+    self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+  File "/usr/local/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/local/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.12/http/server.py", line 680, in do_GET
+    f = self.send_head()
+        ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.12/http/server.py", line 680, in do_GET
+    f = self.send_head()
+        ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/http/server.py", line 680, in do_GET
+    f = self.send_head()
+        ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/http/server.py", line 676, in __init__
+    super().__init__(*args, **kwargs)
+  File "/usr/local/lib/python3.12/http/server.py", line 737, in send_head
+    self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+  File "/usr/local/lib/python3.12/http/server.py", line 737, in send_head
+    self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+  File "/usr/local/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/usr/local/lib/python3.12/http/server.py", line 737, in send_head
+    self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+  File "/usr/local/lib/python3.12/http/server.py", line 495, in send_error
+    self.wfile.write(body)
+  File "/usr/local/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.12/http/server.py", line 495, in send_error
+    self.wfile.write(body)
+  File "/usr/local/lib/python3.12/http/server.py", line 495, in send_error
+    self.wfile.write(body)
+  File "/usr/local/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+  File "/usr/local/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/usr/local/lib/python3.12/http/server.py", line 495, in send_error
+    self.wfile.write(body)
+  File "/usr/local/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+  File "/usr/local/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+  File "/usr/local/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+BrokenPipeError: [Errno 32] Broken pipe
+  File "/usr/local/lib/python3.12/http/server.py", line 680, in do_GET
+    f = self.send_head()
+        ^^^^^^^^^^^^^^^^
+BrokenPipeError: [Errno 32] Broken pipe
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+----------------------------------------
+----------------------------------------
+  File "/usr/local/lib/python3.12/http/server.py", line 737, in send_head
+    self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+  File "/usr/local/lib/python3.12/http/server.py", line 495, in send_error
+    self.wfile.write(body)
+  File "/usr/local/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+PASS 740x360 감독 광고 리롤 버튼 — 한 줄·패널 안  [[{'t': '📺 광고 보고 감독 리롤 3/3', 'w': 148, 'h': 27}, {'t': '기본 감독으로', 'w': 85, 'h': 27}]]
+PASS 740x360 광고 리롤 뒤 감독 화면  [[{'t': '📺 광고 보고 감독 리롤 2/3', 'w': 148, 'h': 27}, {'t': '기본 감독으로', 'w': 85, 'h': 27}]]
+PASS 740x360 드래프트 광고 리롤 버튼 — 한 줄·패널 안  [[{'t': '🔄 무료 재추첨 1/1', 'w': 106, 'h': 27}, {'t': '📺 광고 보고 선수 리롤 3/3', 'w': 136, 'h': 27}, {'t': '드래프트 완료', 'w': 83, 'h': 27}]]
+PASS 740x360 문서 넘침 0  [{'sw': 740, 'cw': 740, 'sh': 360, 'ch': 360}]
+PASS 콘솔 오류 0  [[]]
+
+=== 66/66 PASS ===
