@@ -373,6 +373,7 @@ def m_live(pg):
     pg.evaluate("()=>{const b=document.querySelector('#m-sec [data-act=\"fddone\"]'); if(b)b.click();}")
     pg.wait_for_timeout(500)
     chk(pg.evaluate("()=>document.querySelectorAll('#m-sec .fdm-card').length") == 3, '라이브 감독 카드 3장')
+    pg.screenshot(path=os.path.join(SHOTS, 'live-manager-844x390.png'))
     pg.evaluate("()=>DS.game.v102.pickMgr(DS.game.v102.mgrPool()[0])")
     pg.wait_for_timeout(400)
     chk(pg.evaluate("()=>document.querySelectorAll('#m-sec .fdd-card').length") == 5, '라이브 드래프트 5장')
@@ -388,6 +389,7 @@ def m_live(pg):
     pg.wait_for_timeout(900)
     chk(pg.evaluate("()=>DS.game.currentTab()") == 'squad', '라이브 이동 행 → 스쿼드')
     chk(pg.evaluate("()=>{const c=DS.game.v102.cfForms().map(x=>x.key);return c.indexOf('4-4-2')>=0&&c.indexOf('4-4-2S')>=0;}"), '라이브 CF 포메이션')
+    pg.screenshot(path=os.path.join(SHOTS, 'live-squad-844x390.png'))
     chk(not ERRS, '라이브 콘솔 오류 0', ERRS[:3])
 
 
