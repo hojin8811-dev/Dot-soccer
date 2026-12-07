@@ -3,6 +3,7 @@
    실제 게임 칩(.lockchip, css/style.css) 렌더링을 그대로 써서 밝은 배경·어두운 배경 두 줄로 뽑는다.
 
   python3 scripts/v110_strip.py            # 로컬(844×390 · 390×844 · 1400×760)
+  LIVE=1 python3 scripts/v110_strip.py     # 라이브 https://hojin8811-dev.github.io/Dot-soccer
 """
 import os, threading, functools, http.server, socketserver
 
@@ -15,7 +16,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 CHROME = os.environ.get('CHROME', '/workspace/work/bin/chrome.sh')
 PORT = int(os.environ.get('PORT', '8997'))
-BASE = 'http://127.0.0.1:%d' % PORT
+LIVE = os.environ.get('LIVE') == '1'
+BASE = 'https://hojin8811-dev.github.io/Dot-soccer' if LIVE else 'http://127.0.0.1:%d' % PORT
 SHOT_DIR = os.path.join(ROOT, 'browser', 'v110')
 os.makedirs(SHOT_DIR, exist_ok=True)
 
@@ -28,9 +30,10 @@ class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 
 
-socketserver.TCPServer.allow_reuse_address = True
-srv = socketserver.TCPServer(("127.0.0.1", PORT), functools.partial(Q, directory=ROOT))
-threading.Thread(target=srv.serve_forever, daemon=True).start()
+if not LIVE:
+    socketserver.TCPServer.allow_reuse_address = True
+    srv = socketserver.TCPServer(("127.0.0.1", PORT), functools.partial(Q, directory=ROOT))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
 
 BUILD = r"""
 async (args) => {
@@ -110,14 +113,15 @@ async (args) => {
 }
 """
 
-JOBS = [(844, 390, 'grid', '00-strip-844x390', 2),
-        (390, 844, 'stack', '00-strip-390x844', 2),
-        (1400, 760, 'grid', '00-strip-1400x760', 1)]
+JOBS = [(844, 390, 'grid', '00-strip-844x390', 2, False),
+        (390, 844, 'stack', '00-strip-390x844', 2, False),
+        (1400, 760, 'grid', '00-strip-1400x760', 1, False),
+        (844, 390, 'grid', '00-strip-844x390-tight', 2, True)]
 
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=CHROME)
     errs = []
-    for (w, h, layout, name, dsf) in JOBS:
+    for (w, h, layout, name, dsf, tight) in JOBS:
         ctx = b.new_context(viewport={'width': w, 'height': h}, locale='ko-KR', device_scale_factor=dsf)
         pg = ctx.new_page()
         pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
@@ -130,8 +134,15 @@ with sync_playwright() as pw:
         pg.wait_for_timeout(400)
         cols = pg.evaluate(BUILD, {'order': RAINBOW, 'layout': layout, 'big': True})
         pg.wait_for_timeout(500)
-        path = os.path.join(SHOT_DIR, name + '.png')
-        pg.screenshot(path=path)
+        path = os.path.join(SHOT_DIR, (('LIVE-' if LIVE else '') + name) + '.png')
+        if tight:
+            pg.evaluate("""()=>{var e=document.getElementById('v110strip');
+              e.style.position='absolute'; e.style.inset='auto'; e.style.left='0'; e.style.right='0';
+              e.style.top='0'; e.style.paddingBottom='14px';}""")
+            pg.wait_for_timeout(250)
+            pg.query_selector('#v110strip').screenshot(path=path)
+        else:
+            pg.screenshot(path=path)
         print('[shot]', path, cols)
         ctx.close()
     b.close()
