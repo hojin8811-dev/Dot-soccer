@@ -11,7 +11,7 @@
 
 검증 — `qa-v102c/contrast.py`: 창단식 3단계를 실제로 통과한 뒤 **시트 28종 · 글자 726개**의 대비를 픽셀로 측정 → **4.5:1 미만 0**(수정 전 42개). `qa-v102c/flow_open.py`: 새 세이브 · 기존 세이브 · 본 세이브 3케이스 PASS · `__DS_ERRS 0`. 캡처 `preview/v102c/`.
 
-라이브 `https://hojin8811-dev.github.io/Dot-soccer/?v=102&b=117`
+라이브 `https://hojin8811-dev.github.io/Dot-soccer/?v=102&b=117` — 커밋 `52d96d8` · Pages **built** · **라이브 md5 5/5 일치** · 라이브 실기: 창단 전 오프닝 없음 → 창단 완료 뒤 오프닝 1/4 → [건너뛰기] → '환영합니다' 카드 · 라이브 가이드·방송 인터뷰 4.5:1 미만 0 · `__DS_ERRS 0`
 
 ---
 
