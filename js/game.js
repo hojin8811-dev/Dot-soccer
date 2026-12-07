@@ -12041,7 +12041,7 @@
         '<span class="pr-txt"><b>' + ps.name +
         (r.fit ? ' <i class="pr-fit">적합</i>' : '') +
         (r.gkOnly ? ' <i class="pr-fit gk">GK 전용</i>' : '') + '</b><span>' + ps.desc + '</span></span>' +
-        '<span class="pr-state">' + (r.gkBlocked ? 'GK 선수만' : (r.dup ? '다른 슬롯' : (r.learned ? '장착' : '🔒 연구소'))) + '</span></button>';
+        '<span class="pr-state">' + (r.gkBlocked ? 'GK 선수만' : (r.dup ? '다른 슬롯' : (r.learned ? '장착' : '🔒 미전수'))) + '</span></button>';
     }
     if (!shown) { list = '<div class="tiny muted" style="padding:8px 2px">이 필터에 맞는 패시브가 없습니다.</div>'; }
     var chips = '', grps = DS.PASS_GROUPS, g;
@@ -12765,9 +12765,10 @@
           if (DS.RESEARCH[j].kind !== r.kind) { continue; }
           nAll += 1;
           if (S.v42.research[DS.RESEARCH[j].k]) { nDone += 1; }
+          else if (DS.RESEARCH[j].kind === 'passive' && passOwnedCount(DS.RESEARCH[j].k) > 0) { nDone += 1; }
         }
         rows += '<div class="rs-head">' + (r.kind === 'passive' ? '🎖 선수 전수 패시브' : '🃏 전술 효과') +
-          '<span>' + nDone + '/' + nAll + '</span></div>';
+          '<span>' + nDone + '/' + nAll + (r.kind === 'passive' ? ' (한 명이라도 보유)' : '') + '</span></div>';
       }
       done = !!(S.v42.research[r.k]);
       can = !done && S.v42.items.shard >= r.cost.shard && S.v42.items.book >= r.cost.book;
