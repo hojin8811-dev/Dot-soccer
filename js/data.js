@@ -1160,10 +1160,10 @@
 
   /* ─────────────────────────  라커룸 성향  ───────────────────────── */
   var LOCKER = [
-    { key: 'fight', name: '승부욕', color: '#e2553f', desc: '지는 순간을 견디지 못한다. 추격·결승 골 확률 상승.' },
-    { key: 'crea',  name: '창의',   color: '#8a5cd6', desc: '예측 불가한 발상. 패스·찬스 창출 상승.' },
-    { key: 'dev',   name: '헌신',   color: '#2f8f62', desc: '몸을 아끼지 않는다. 압박·태클·체력 유지 상승.' },
-    { key: 'calm',  name: '냉정',   color: '#3f7fb8', desc: '흔들리지 않는다. 실점 후 집중력·수비 안정 상승.' }
+    { key: 'fight', name: '승부욕', color: '#F4364C', desc: '지는 순간을 견디지 못한다. 추격·결승 골 확률 상승.' },
+    { key: 'crea',  name: '창의',   color: '#FF9A1F', desc: '예측 불가한 발상. 패스·찬스 창출 상승.' },
+    { key: 'dev',   name: '헌신',   color: '#2FD07A', desc: '몸을 아끼지 않는다. 압박·태클·체력 유지 상승.' },
+    { key: 'calm',  name: '냉정',   color: '#3FB6FF', desc: '흔들리지 않는다. 실점 후 집중력·수비 안정 상승.' }
   ];
   DS.LOCKER = LOCKER;
   DS.lockOf = function (key) {

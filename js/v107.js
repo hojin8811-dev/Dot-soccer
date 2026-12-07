@@ -183,9 +183,9 @@
      ═══════════════════════════════════════════════════════════════ */
   /* 기존 키(fight/crea/dev/calm)는 옛 세이브 호환을 위해 그대로 두고 이름만 다듬는다. */
   var LOCK_ADD = [
-    { key: 'tech', name: '테크니션', color: '#7a4fd0', desc: '발밑이 좋다. 돌파·스루패스·감아차기 상승.' },
-    { key: 'tune', name: '조율자', color: '#2f8f8f', desc: '동료를 살린다. 패스 오차 감소·압박 가담.' },
-    { key: 'bold', name: '저돌적', color: '#c8642f', desc: '물러서지 않는다. 슛 시도·압박 +, 체력 소모 ↑.' }
+    { key: 'tech', name: '테크니션', color: '#5A5AF0', desc: '발밑이 좋다. 돌파·스루패스·감아차기 상승.' },
+    { key: 'tune', name: '조율자', color: '#C05CFF', desc: '동료를 살린다. 패스 오차 감소·압박 가담.' },
+    { key: 'bold', name: '저돌적', color: '#FFD60A', desc: '물러서지 않는다. 슛 시도·압박 +, 체력 소모 ↑.' }
   ];
   var LOCK_FX_ADD = {
     tech: { shoot: 0.04, through: 0.10, dribble: 0.14, cross: 0.04, err: 0.05, train: 1.10,
