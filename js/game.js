@@ -2347,14 +2347,29 @@
     /* 항상 ST·CF·CM·CB·GK 다섯 장 — 새 구단이 CF 포메이션도 바로 써 볼 수 있게 CF를 꼭 넣는다 */
     return ['ST', 'CF', 'CM', 'CB', 'GK'];
   }
+  function fdNameTaken(name) {
+    var i, list = [S.squad, (S.youth && S.youth.intake) || [], (S.youth && S.youth.gradAsk) || []];
+    for (var j = 0; j < list.length; j++) {
+      for (i = 0; i < list[j].length; i++) { if (list[j][i] && list[j][i].name === name) { return true; } }
+    }
+    if (fdDraftCards) { for (i = 0; i < fdDraftCards.length; i++) { if (fdDraftCards[i].p && fdDraftCards[i].p.name === name) { return true; } } }
+    return false;
+  }
   function fdDraftRoll() {
-    var i, list = [], anyEun = false, pos = fdDraftPositions(), used, free;
+    var i, list = [], anyEun = false, pos = fdDraftPositions(), used, free, guard;
     for (i = 0; i < pos.length; i++) {
       list.push({ pos: pos[i], p: fdDraftPlayer(pos[i], false) });
       if (list[i].p.rarity !== 'dong') { anyEun = true; }
     }
     /* 최소 1명은 은급 이상 — 창단 선물이 전부 동급이면 쓸쓸하다 */
     if (!anyEun) { list[list.length - 1].p = fdDraftPlayer('GK', true); }
+    /* 새로고침 뒤에는 이름 생성기의 USED 가 비어 있어 기존 선수와 이름이 겹칠 수 있다 — 피해 간다(같은 카드끼리도) */
+    for (i = 0; i < list.length; i++) {
+      guard = 0;
+      while ((fdNameTaken(list[i].p.name) || list.some(function (c, j) { return j < i && c.p.name === list[i].p.name; })) && guard++ < 20) {
+        list[i].p.name = DS.randName();
+      }
+    }
     /* 카드에 보이는 얼굴이 입단 뒤에 바뀌지 않도록 여기서 전역 고유 얼굴을 잡아 둔다 */
     used = faceUsedPics({});
     for (i = 0; i < list.length; i++) {

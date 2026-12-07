@@ -28,7 +28,10 @@ PORT = int(os.environ.get('PORT', '9067'))
 LIVE = 'live' in sys.argv[1:]
 Q = '?v=102&b=114'
 BASE = 'https://hojin8811-dev.github.io/Dot-soccer/' if LIVE else 'http://127.0.0.1:%d/' % PORT
-MODES = [a for a in sys.argv[1:] if a != 'live'] or ['ver', 'flow', 'cond', 'brief', 'cf', 'reserve']
+if 'live' in sys.argv[1:]:
+    MODES = ['live']
+else:
+    MODES = sys.argv[1:] or ['ver', 'flow', 'cond', 'brief', 'cf', 'reserve']
 SHOTS = os.path.join(REPO, 'preview/v102')
 os.makedirs(SHOTS, exist_ok=True)
 RES = []
@@ -111,7 +114,6 @@ def m_ver(pg):
 def m_flow(pg):
     st = pg.evaluate("()=>DS.game.v102.state()")
     chk(st['step'] == 'club' and sec_on(pg), '새 구단 → 창단식 1단계(구단명)', st)
-    pg.screenshot(path=os.path.join(SHOTS, 'kit-%dx%d.png' % (pg.viewport_size['width'], pg.viewport_size['height'])))
     pg.evaluate("()=>{const b=document.querySelector('#m-sec [data-act=\"fddone\"]'); if(b)b.click();}")
     pg.wait_for_timeout(500)
     st = pg.evaluate("()=>DS.game.v102.state()")
@@ -123,7 +125,6 @@ def m_flow(pg):
     chk(len(set(p['f'] for p in pool)) == 3, '고유 포메이션 3종이 서로 다름', [p['f'] for p in pool])
     chk(all(p['fOk'] for p in pool), '후보 포메이션 전부 실재')
     chk(pg.evaluate("()=>document.querySelectorAll('#m-sec .fdm-card').length") == 3, '감독 카드 3장 렌더')
-    pg.screenshot(path=os.path.join(SHOTS, '220-mgr.png'))
     pg.evaluate("()=>DS.game.v102.pickMgr(DS.game.v102.mgrPool()[0])")
     pg.wait_for_timeout(450)
     st = pg.evaluate("()=>DS.game.v102.state()")
@@ -137,12 +138,10 @@ def m_flow(pg):
     chk(pg.evaluate("()=>document.querySelectorAll('#m-sec .fdd-card').length") == 5, '드래프트 카드 5장 렌더')
     pg.evaluate("()=>{DS.game.v102.flip(0);DS.game.v102.flip(1);}")
     pg.wait_for_timeout(500)
-    pg.screenshot(path=os.path.join(SHOTS, '230-draft-flip2.png'))
     chk(pg.evaluate("()=>document.querySelectorAll('#m-sec .fdd-card.on').length") == 2, '카드 2장 뒤집힘(애니메이션 상태)')
     chk(pg.evaluate("()=>document.querySelector('#m-sec [data-act=fddraftdone]').hasAttribute('disabled')"), '5장 전에는 완료 잠금')
     pg.evaluate("()=>{for(let i=2;i<5;i++)DS.game.v102.flip(i);}")
     pg.wait_for_timeout(600)
-    pg.screenshot(path=os.path.join(SHOTS, '235-draft-all.png'))
     chk(pg.evaluate("()=>!document.querySelector('#m-sec [data-act=fddraftdone]').hasAttribute('disabled')"), '5장 공개 뒤 완료 열림')
     names_before = pg.evaluate("()=>DS.game.state().squad.map(p=>p.name)")
     r = pg.evaluate("()=>DS.game.v102.finishDraft()")
@@ -156,13 +155,11 @@ def m_flow(pg):
     chk(len(set(st2['pics'])) == 18, '초상화 18명 전원 고유', len(set(st2['pics'])))
     chk(st2['step'] == 'tut' and st2['mini'] == 5, '완료 요약 5명 + 첫 브리핑으로', st2)
     chk(st2['cond'] == 100 and st2['rest'] == -1, '창단 직후 컨디션 100 · 무료 회복 미사용', [st2['cond'], st2['rest']])
-    pg.screenshot(path=os.path.join(SHOTS, '240-done.png'))
     names_after = pg.evaluate("()=>DS.game.state().squad.map(p=>p.name)")
     chk(len([n for n in names_after if n not in names_before]) == 5, '새 이름 5명이 명단에', [n for n in names_after if n not in names_before])
     pg.evaluate("()=>{const b=document.querySelector('#m-sec [data-act=\"fdbrief\"]'); if(b)b.click();}")
     pg.wait_for_timeout(600)
     chk(sec_on(pg) and pg.evaluate("()=>!!document.querySelector('#m-sec .sec--a .sec-tut')"), '첫 브리핑 무대가 열린다')
-    pg.screenshot(path=os.path.join(SHOTS, '250-brief1.png'))
 
 
 # ───────────────────────────── cond ─────────────────────────────
@@ -208,13 +205,11 @@ def m_brief(pg):
     rows = pg.evaluate("()=>document.querySelectorAll('#m-sec .st-rows .st-row.st-jump').length")
     chk(rows == 5, '1단계 이동 행 5개(스쿼드·컨디션·유소년/이적·S매치·킥오프)', rows)
     chk(pg.evaluate("()=>!!document.querySelector('#m-sec .st-row.st-jump .tag')"), '이동 행에 [지금 여기]/[이동] 태그')
-    pg.screenshot(path=os.path.join(SHOTS, '300-brief-1.png'))
     # 단계 이동: 다음 → 2단계(스쿼드), 이동 행 클릭 → 스쿼드 탭
     pg.evaluate("()=>{const b=document.querySelector('#m-sec [data-act=\"sectnext\"]'); if(b)b.click();}")
     pg.wait_for_timeout(350)
     chk(pg.evaluate("()=>document.querySelectorAll('#m-sec .st-step i.on').length") == 1 and pg.evaluate("()=>document.querySelector('#m-sec .st-step em').textContent").startswith('2'), '2단계로 이동')
     chk(pg.evaluate("()=>!!document.querySelector('#m-sec .st-row.st-jump')"), '2단계에도 이동 행')
-    pg.screenshot(path=os.path.join(SHOTS, '310-brief-2.png'))
     pg.evaluate("()=>{document.querySelector('#m-sec .st-row.st-jump').click();}")
     pg.wait_for_timeout(900)
     chk(pg.evaluate("()=>DS.game.currentTab()") == 'squad', '이동 행 → 스쿼드 화면', pg.evaluate("()=>DS.game.currentTab()"))
@@ -229,7 +224,6 @@ def m_brief(pg):
         pg.evaluate("()=>{const b=document.querySelector('#m-sec [data-act=\"sectnext\"]'); if(b)b.click();}")
         pg.wait_for_timeout(250)
     chk(pg.evaluate("()=>document.querySelector('#m-sec [data-act=\"sectnext\"]').textContent.trim()") == '시작', '마지막 단계 버튼 = [시작]')
-    pg.screenshot(path=os.path.join(SHOTS, '360-brief-last.png'))
     pg.evaluate("()=>{const b=document.querySelector('#m-sec [data-act=\"sectnext\"]'); if(b)b.click();}")
     pg.wait_for_timeout(700)
     chk(not sec_on(pg), '브리핑 완료 → 창 닫힘')
@@ -390,7 +384,6 @@ def m_live(pg):
     pg.evaluate("()=>{const b=document.querySelector('#m-sec [data-act=\"fdbrief\"]'); if(b)b.click();}")
     pg.wait_for_timeout(600)
     chk(pg.evaluate("()=>document.querySelectorAll('#m-sec .st-row.st-jump').length") == 5, '라이브 브리핑 이동 행 5개')
-    pg.screenshot(path=os.path.join(SHOTS, 'live-brief-844x390.png'))
     pg.evaluate("()=>{document.querySelector('#m-sec .st-row.st-jump').click();}")
     pg.wait_for_timeout(900)
     chk(pg.evaluate("()=>DS.game.currentTab()") == 'squad', '라이브 이동 행 → 스쿼드')
