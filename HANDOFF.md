@@ -2,7 +2,7 @@
 
 > 기준 **v110 (`?v=110&b=125`) — 성향 7색 분리(빨주노초파남보)** · 2026-12-08
 > ① **색만 바뀌었다** — 기능·수치·세이브 키 변화 없음. 성향 색 정의는 두 곳뿐: `js/data.js` `LOCKER`(fight `#F4364C` · crea `#FF9A1F` · dev `#2FD07A` · calm `#3FB6FF`) + `js/v107.js` `LOCK_ADD`(bold `#FFD60A` · tech `#5A5AF0` · tune `#C05CFF`). 화면은 전부 `DS.V109.lockOf(k).color`(`--lc`)로 읽으므로 하드코딩된 성향색은 없다(대형·전술·능력치·유니폼 색은 성향색이 아니므로 그대로).
-> ② **라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=110&b=125` · 커밋 `__V110_COMMIT__` · Pages built · 라이브 md5 일치 · 라이브 `scripts/v109_check.py live` PASS · 성향 7색 비교 스트립 `browser/v110/00-strip-*`
+> ② **라이브** — `https://hojin8811-dev.github.io/Dot-soccer/?v=110&b=125` · 커밋 `4ebddb0` · Pages built · 라이브 md5 **9/9 일치**(index·css/style·js/data·js/v107·js/v109·js/game·js/match·sw·manifest) · 라이브 `scripts/v110_check.py live` **75/75 PASS** · 성향 7색 비교 스트립 `browser/v110/00-strip-844x390.png`(및 `-tight`·`390x844`·`LIVE-00-strip-*`) · 7각 상성표 `v110-02-tc7-chart-844x390.png` · 팀컬러 바 `v110-01-squad-tcbar-844x390.png` · 상성 배지 `v110-05-prematch-matchup-844x390.png` · 이적시장 칩 `v110-15-market-4cards-844x390.png`
 > 기준 **v109 (`?v=109&b=124`) — 7종 성향 통일(투지·창의·헌신·냉정·기교·화합·패기) · 팀컬러 시너지(2·4·6·8·10 / 감독 ×1.5) · 7각 순환 상성 · 국가대표팀 개편(1부 우승 해금 · 1·2부 전 구단 선발 · 국민 여론 · 5경기) · v108 번역 보정** · 2026-12-07
 > v109는 호진님 확정 사항(성향·상성 통일 + 국대 개편 + 튜토리얼/UX + 번역 2건)을 묶은 **마지막 콘텐츠 패치**다. 새 콘텐츠는 여기서 멈추고, 이후엔 잔버그·12/18 인앱결제만 다룬다.
 > ① **로드 순서가 하나 늘었다** — `… → js/v107.js → **js/v109.js** → js/match.js → js/game.js`. v109.js 가 `DS.LOCKER` 이름(투지·창의·헌신·냉정·기교·화합·패기)을 통일하고 `DS.lockSynergy`·`DS.pickLock`·감독 성향을 덮어쓰므로 **v107 뒤, match 앞**을 지킬 것. 세이브 키(fight/crea/dev/calm/tech/tune/bold)는 절대 바꾸지 않는다.
