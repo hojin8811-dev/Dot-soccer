@@ -163,7 +163,7 @@ try:
             def eng(side):
                 a = r['after'][side] or {}
                 # 공을 쫓는 중(chase) · 이미 잡았다(dribble/보유자) · 실제로 공 쪽으로 이동 — 모두 '달려갔다'
-                return a.get('kind') in ('chase', 'dribble') or (car and a.get('name') == car) or (r['moved'][side] or 0) > 0.5
+                return a.get('kind') in ('chase', 'dribble', 'receive') or (car and a.get('name') == car) or (r['moved'][side] or 0) > 0.5
             if eng('home') and eng('away'):
                 both += 1
             if (r['moved']['home'] or 0) > 0.5 and (r['moved']['away'] or 0) > 0.5:
