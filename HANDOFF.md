@@ -3973,8 +3973,8 @@ v42 확인값 (2026-11-29, 로컬 Playwright Chromium 844×390 · `?v=42&b=44`):
 | `js/iap.js` | **v94 테스트 상점·인앱결제** — `IAP_PUBLIC`(=false) · 상품표(`secList`/`PASSES`/`ONCE`/`slotProducts`) · 권한 저장(`dot-soccer-iap-v1`) · `Bridge`(AndroidBilling·TWA DigitalGoods·테스트) · 상점 UI(`#m-iap` 3탭·결제 확인 시트) · 전면 광고 훅(`adDue`/`adShow` 5초) · `DS.IAP{owns,grant,open,adState,presetSlots,quickOK,state}` | ~640 |
 | `scripts/v94_check.py` | **v94 검증 하네스** — `[출력폴더] [ver\|gate\|shop\|buy\|slots\|ad\|quick\|regress\|ui\|live]`. 노출 제어 · 상점 3탭 · 테스트 결제/유지/복원 · 세이브 슬롯 전환 · 광고 3경기 · 빠른 진행/프리셋 · 90분 완주 | — |
 | `preview/v94/` | v94 스크린샷 — lobby-normal / lobby-admin / shop-secretary·pass·club / shop-confirm / shop-owned / shop-740x360 / shop-915x412 / ad-5s / ad-kickoff / quick-button·result·presets / secretary-room / owner-badge / regress-result | — |
-| `assets/portraits/pNNN.png` | 선수 초상화 **700장**(카드·상세창) | 110MB |
-| `assets/portraits/head/pNNN.png` | 피치 원형 토큰용 두상 **700장** | 34MB |
+| `assets/portraits/pNNN.png` | 선수 초상화 **700장**(카드·상세창) | v100b에서 p501~p700 200장 추가 |
+| `assets/portraits/head/pNNN.png` | 피치 원형 토큰용 두상 **700장** | v100b에서 200장 추가 |
 | `css/style.css` | HUD·모달·회전 안내 + v41 `.cup-*`/`.bk-*`/`.aw-*`/`.hof-*`/`.bg-row`/`.trophy-card` + **v42 `.club-sub`/`.club-sum` · `.rep-*` · `.fac-mst` · `.aw-box`/`.aw-bar` · `.pslot`/`.passrow` · `.sk-grid`/`.sk-branch` · `.form-lv` · `.tw-row`/`.tw-*` · `.rs-row` · `.deal-card`/`.dc-*` · `.mday-row` · `.coach-row`/`.ret-row`/`.retire-hero` · `.aud-row`/`.aud-id`** + **v47 `.tb-guide` · `.gb-sheet`/`.gb-tabs`/`.gb-tab`/`.gb-row`/`.gb-no`/`.gb-tx`/`.gb-note`/`.gb-opt` · `.co-hint`(+`.compact`) · `.m-tip47` · `.adv-tip`** | ~3,130 |
 | `sw.js` | 서비스워커 — 캐시 **`dot-soccer-v60-20261201`**, 네트워크 우선(프리캐시 URL도 `?v=60&b=62`) | 44 |
 | `scripts/v60_check.py` | **v60 검증 하네스** — `[출력폴더] [all\|axes\|ui\|formation\|engine\|season\|cwc\|legacy\|contract\|record\|layout\|balance\|live]`. 감독 능력치 동등화(특기 6점·육성 배율) · 3축 4/4/8종 · 포메이션 42종·변형 28종·11명 구성 · 엔진(라인·압박·블록·패스·롤/카드 시너지) · 12시즌 시뮬(연대기·생태계·룰 시즌 5/10·계약) · 클럽 월드컵 3라운드 · 영구 결번 · 계약 오퍼/이적 · 기록실 · 3해상도 · 12경기 밸런스 |
