@@ -3321,16 +3321,27 @@
     p.stats = statSheet(p);
   };
 
-  /* 경기 EXP 계산 — 기본 EXP × 종류 배율 × 나이 배율 × 감독 EXP × (유소년 ×1.38 · 감독 유소년 배율) */
+  /* 경기 EXP 계산 — 기본 EXP × 종류 배율 × 나이 배율 × 감독 EXP × (유소년 ×1.38 · 감독 유소년 배율)
+     v103 — 호진님 지시 "1군 선수 육성 속도 1.5배 & 포지션별 성장 균형":
+       · 기본 70 → 105 (1.5배) · 평점 보너스 55 → 60
+       · 골 80 → 35 · 도움 45 → 25 — ST/공격수만 두 배씩 폭풍 성장하던 편중을 끊는다
+       · 무실점(클린시트)이면 수비수(DF)·골키퍼(GK)에게 +40 (awardMatchExp/reserveMatch 가 알려 준다) */
+  DS.EXP_BASE = 105;
+  DS.EXP_RATING_K = 60;
+  DS.EXP_GOAL = 35;
+  DS.EXP_ASSIST = 25;
+  DS.EXP_CLEANSHEET = 40;
   DS.matchExpGain = function (p, o) {
     o = o || {};
     var g = DS.growthOf(o.mgr), stage = DS.ageStage(p && p.age);
     /* v39 — 21세까지만 유소년 배율. 22세부터 youthMult = 1 (경기 EXP는 일반 선수와 동일) */
     var youth = DS.youthBonusOn(p);
-    var base = typeof o.base === 'number' ? o.base : 70;
+    var base = typeof o.base === 'number' ? o.base : DS.EXP_BASE;
     var rating = typeof o.rating === 'number' ? o.rating : 6;
     var goals = o.goals || 0, assists = o.assists || 0;
-    var raw = base + Math.max(0, rating - 5.5) * 55 + goals * 80 + assists * 45;
+    var grp = (POS[p.pos] && POS[p.pos].group) || 'MF';
+    var cs = (o.cleanSheet && (grp === 'DF' || grp === 'GK')) ? DS.EXP_CLEANSHEET : 0;
+    var raw = base + Math.max(0, rating - 5.5) * DS.EXP_RATING_K + goals * DS.EXP_GOAL + assists * DS.EXP_ASSIST + cs;
     var youthMult = youth ? (DS.YOUTH_EXP_MULT * (g.youthMult || 1)) : 1;
     /* v53 — 등급별 완숙 속도: 동 ×1.00 · 은 ×1.18 · 금 ×1.38 · 레전드 ×1.75 (경기 EXP 배율) */
     var rareMult = DS.matureOf(p).mult || 1;
@@ -3340,7 +3351,7 @@
       base: Math.round(raw),
       mult: Math.round(mult * 100) / 100,
       stage: stage.key, stageName: stage.name, stageMult: stage.expMult,
-      youth: youth, youthMult: Math.round(youthMult * 100) / 100, rareMult: rareMult,
+      youth: youth, youthMult: Math.round(youthMult * 100) / 100, rareMult: rareMult, cleanSheet: cs,
       mgrExp: g.expMult || 1, mgrYouth: youth ? (g.youthMult || 1) : 1,
       headroom: DS.headroom(p)
     };
@@ -3386,7 +3397,8 @@
 
   /* ── v23 — 2군 경기 시뮬레이션 (리그 라운드마다 1회) ──
      아카데미 유망주들이 상대 구단 2군과 한 경기를 치르고 평점·골·도움·EXP를 받는다. */
-  var RESERVE_EXP_BASE = 70;
+  /* v103 — 1군 기본 EXP 가 105 로 오르며 2군도 같은 기본값을 쓴다(2군 ×1.20 관계 유지). */
+  var RESERVE_EXP_BASE = 105;
   DS.RESERVE_EXP_BASE = RESERVE_EXP_BASE;
   /* 2군은 1군 리그와 같은 공식이되 경기 수준이 낮다
      v102 — 0.50 → 1.20. 호진님 제보: "유소년 성장치. 1군에 올리는것보다 2군에서 크는게 더 빠르지?"
@@ -3442,11 +3454,13 @@
         gl * 0.35 + as * 0.22 + (gf > ga ? 0.25 : (gf < ga ? -0.2 : 0)), 4.2, 9.8);
       rating = Math.round(rating * 10) / 10;
       var calc = DS.matchExpGain(p, {
-        rating: rating, goals: gl, assists: as, base: RESERVE_EXP_BASE, kindMult: DS.RESERVE_KIND_MULT, mgr: mgr
+        rating: rating, goals: gl, assists: as, base: RESERVE_EXP_BASE, kindMult: DS.RESERVE_KIND_MULT, mgr: mgr,
+        cleanSheet: ga === 0
       });
-      /* 수비수·골키퍼는 골·도움이 적어 EXP가 뒤지는 만큼 2군에서 따로 더 준다 */
+      /* v103 — 골 가중치가 80→35 로 줄고 클린시트 보너스가 들어와, 수비수·골키퍼를 1.45~1.5배로
+         뻥튀기하던 보정은 1.06~1.10 으로 낮춘다(1군과 같은 포지션 균형). */
       var grp = (POS[p.pos] && POS[p.pos].group) || 'MF';
-      var posK = p.pos === 'GK' ? 1.5 : (grp === 'DF' ? 1.45 : (grp === 'MF' ? 1.15 : 1));
+      var posK = p.pos === 'GK' ? 1.10 : (grp === 'DF' ? 1.08 : (grp === 'MF' ? 1.02 : 1));
       var expGain = Math.max(1, Math.round(calc.exp * posK));
       var ups = DS.addExp(p, expGain, mgr, 'reserve');
       /* v53 — 2군 경기에도 완숙 곡선 성장이 붙는다(아카데미 2~3시즌도 의미 있는 시간) */

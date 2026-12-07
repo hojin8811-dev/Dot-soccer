@@ -18,7 +18,10 @@
   var SQUAD_FULL_MSG = '1군(선발+벤치 18명)이 가득 찼습니다. 선수를 방출/매각한 뒤 승격하세요.';
   var BENCH_SIZE = 7;
   var DIV_SIZE = 20;              /* 1부 · 2부 각 20팀 */
-  var DIV_TV = { 1: 260, 2: 120 }; /* 리그별 경기당 중계권 수입 (v27 — 2부 90→120: 38라운드 누적 +1,140) */
+  var DIV_TV = { 1: 320, 2: 180 }; /* 리그별 경기당 중계권 수입
+     v27 — 2부 90→120. v103 — 호진님 지시 "원정 경기 TV 중계권료 보강": 2부 120→180(+60/경기),
+     1부 260→320(+60/경기 · 2부와의 비율 1.78 유지). 2부는 홈 관중 수입 없이 주급이 매 라운드
+     나가 35R께 407골드까지 몰리던 구간을 완화하되, cash() ×0.65 를 거쳐 실제로는 +39/경기다. */
   /* ═════════ v98 ⑨ — 경제 긴축 ═════════
      호진님: "돈 버는건 좀더 쪼였으면해 너무 잘벌려" (시즌 2 시작에 5만+)
      경기 수입·시즌/컵 상금 등 주요 현금 유입을 35% 줄인다(×0.65). 주급·컨디션 회복·영입
@@ -5585,8 +5588,13 @@
        · 드링크 600 → 1,200 (수입 대비 1.5%라 매 라운드 눌러도 부담이 없었다)
        · 무료 휴식 +7 → +4 (한 번 눌러 게이트를 넘겨 주지 않게)
        · 게이트 25 → 40 (컨디션을 방치하면 실제로 경기가 막히게)
-       · 폼 계수 하한 0.84 → 0.78 (match.js formOf) — 저컨디션 페널티가 더 아프게 */
-  var COND_GATE = 40;
+       · 폼 계수 하한 0.84 → 0.78 (match.js formOf) — 저컨디션 페널티가 더 아프게
+
+     v103 — 호진님 지시 "컨디션 게이트 완화(비싼 드링크를 안 사고 무료 휴식·광고로 버티는 선택지)":
+       게이트 40 → 30. 드링크 가격(1,200)과 효과(+20)는 **그대로** 둔다.
+       게이트가 30이면 컨디션 26~29 에서도 무료 휴식(+4)만으로 문턱을 넘을 수 있어,
+       드링크를 사지 않고 로테이션·광고 회복으로 한두 라운드 더 버티는 선택이 생긴다. */
+  var COND_GATE = 30;
   var REST_GAIN = 4;
   var DRINK_PRICE = 1200;       /* 컨디션 드링크 1회 가격(컨디션 +20) */
   var COND_WARN = 55;
@@ -8356,6 +8364,7 @@
         '<div class="rline"><span>선수단 주급</span><b class="w-out" style="margin-left:auto">-' + fmt(r.wage.bill) + '</b></div>' +
         '<div class="rline w-net"><span>순수익</span><b class="' + (r.wage.net >= 0 ? 'pos' : 'neg') + '" style="margin-left:auto">' +
         (r.wage.net >= 0 ? '+' : '-') + fmt(Math.abs(r.wage.net)) + '</b></div>' +
+        (typeof r.wage.balance === 'number' ? '<div class="rline w-bal"><span>정산 후 잔액</span><b style="margin-left:auto">' + fmt(r.wage.balance) + '</b></div>' : '') +
         (r.wage.short > 0 ? '<div class="tiny w-short" style="color:#b8452f">자금 부족 — 주급 ' + fmt(r.wage.short) + '원 일부 미지급(잔액 0)</div>' : '') +
         '</div>' : '') +
       '<div class="band">스코어<span>' + esc(r.competition) + ' · ' + r.roundLabel + '</span></div>' +
@@ -9243,10 +9252,13 @@
     var fanGain = win ? U.irange(40, 90) : (draw ? U.irange(10, 30) : -U.irange(10, 30));
     if (win) { fanGain = Math.round(fanGain * (1 + facValue('fanclub') / 100)); }
     S.fans = Math.max(120, S.fans + fanGain);
-    /* v80 — 베테랑 플레잉 코치: 라커룸 사기 안정(패배 시 하락 완화) */
+    /* v80 — 베테랑 플레잉 코치: 라커룸 사기 안정(패배 시 하락 완화)
+       v103 — 호진님 지시 "사기 100 고정 방지": 승 +6 → +5 · 무 0 → -1 · 패 -5 → -7.
+       vpc 보정은 패배에만 걸고 하한을 -4로 둔다(무승부 -1 은 완화하지 않는다).
+       이전에는 코치가 있으면 패배도 -2 라 30R 이후 100 에 붙어 떨어지지 않았다. */
     var vpcNow = playingCoach();
-    var morDelta = win ? 6 : (draw ? 0 : -5);
-    if (morDelta < 0 && vpcNow.n > 0) { morDelta = Math.max(-2, morDelta + Math.round(vpcNow.formGuard / 2) + 1); }
+    var morDelta = win ? 5 : (draw ? -1 : -7);
+    if (morDelta <= -5 && vpcNow.n > 0) { morDelta = Math.min(-4, morDelta + Math.round(vpcNow.formGuard / 2) + 1); }
     S.morale = clamp(S.morale + morDelta, 0, 100);
     /* v38 — 최근 5경기 흐름(연승·연패)을 남긴다. 라커룸 분위기·결정력 보정에 쓰인다. */
     if (kind !== 'pvp') {
@@ -9274,7 +9286,7 @@
       var bill = moneySafe(wageBill());
       var pay = Math.min(bill, Math.max(0, moneySafe(S.money)));
       S.money = Math.max(0, moneySafe(S.money) - bill);
-      wageOut = { bill: bill, paid: pay, short: bill - pay, net: reward - bill, count: wageSquad().length };
+      wageOut = { bill: bill, paid: pay, short: bill - pay, net: reward - bill, count: wageSquad().length, balance: moneySafe(S.money) };
       if (wageOut.short > 0) { toast('자금 부족 · 주급 일부 미지급 (-' + fmt(wageOut.short) + '원)'); }
     }
     /* v24 — 유저 대전(PvP)은 시즌 기록(전적·득실)에 넣지 않고 별도 PvP 전적에만 남긴다 */
@@ -9478,7 +9490,9 @@
       var gl = goalsBy[rr.name] || 0, as = assistsBy[rr.name] || 0;
       /* v23 — 나이 곡선 · 감독 growth · 유소년 배율(DS.YOUTH_EXP_MULT)을 한곳(DS.matchExpGain)에서 계산한다 */
       var calc = DS.matchExpGain(p, {
-        rating: rr.rating, goals: gl, assists: as, kindMult: mult, base: 70, mgr: mgr()
+        rating: rr.rating, goals: gl, assists: as, kindMult: mult, base: DS.EXP_BASE, mgr: mgr(),
+        /* v103 — 무실점이면 DF·GK 에게 클린시트 보너스(+40) */
+        cleanSheet: (res && res.awayScore === 0)
       });
       /* v80 — 베테랑 플레잉 코치: 같은 포지션군이면 최대 +25%, 함께 뛰기만 해도 +15% */
       var vmul = DS.veteranExpMult(p, vpc);
@@ -9513,7 +9527,7 @@
         rating: rr.rating,
         youth: calc.youth, youthMult: calc.youthMult,
         stage: calc.stage, stageName: calc.stageName, stageMult: calc.stageMult,
-        mult: calc.mult, vetMult: calc.vetMult || 1,
+        mult: calc.mult, vetMult: calc.vetMult || 1, cs: calc.cleanSheet || 0,
         reward: (ups && p.lastReward && p.lastReward.length) ? p.lastReward.join(' · ') : ''
       });
     }
@@ -9634,6 +9648,9 @@
       champion1: rowName(r1[0]),
       champion2: rowName(r2[0]),
       prize: seasonPrize(S.division, myRank),
+      /* v103 — BUG-1: 결산 모달의 '최종 자금'과 마지막 경기 순수익이 서로 다른 시점 값이라
+         헷갈리던 문제. 시즌이 끝난 그 순간의 잔액을 박아 두고 결산 화면에서 따로 보여 준다. */
+      moneyEnd: moneySafe(S.money),
       tvFrom: DIV_TV[S.division] || 0,
       tvTo: DIV_TV[nextDiv] || 0,
       sponsorFrom: DIV_SPONSOR[S.division] || 1,
@@ -9884,6 +9901,24 @@
     }
     var cupBody = rv.cup ? (rv.cup.mine ? '우승 🏆' : (CUP_TIERS[Math.min(5, rv.cup.reached)] + ' 진출')) : '—';
     var cupChamp = rv.cup && rv.cup.champion ? '우승 ' + rv.cup.champion : '';
+    /* v103 — 재정 결산: 시즌 종료 잔액 · 마지막 라운드 순수익 · 다음 시즌 지급 예정을
+       한 자리에 같은 이름으로 묶어, '이전 경기 순수익'과 '지금 잔액'이 섞여 보이지 않게 한다. */
+    var lastRep = S.lastReport;
+    var lastNet = (lastRep && lastRep.wage && typeof lastRep.wage.net === 'number') ? lastRep.wage.net : null;
+    var moneyEnd = (typeof rv.moneyEnd === 'number' && isFinite(rv.moneyEnd)) ? rv.moneyEnd : moneySafe(S.money);
+    var moneyNow = moneySafe(S.money);
+    var nextIn = rv.prize || 0, fi;
+    for (fi = 0; fi < bArr.length; fi++) {
+      if (bArr[fi].done && bArr[fi].reward) { nextIn += bArr[fi].reward.money || 0; }
+    }
+    if (rv.academy && rv.academy.reward) { nextIn += rv.academy.reward.money || 0; }
+    var finHTML = '<div class="rv-sec"><div class="rv-h">재정 결산 <span>결산 화면 · 같은 시점 기준</span></div><div class="rv-rows">' +
+      '<div class="rv-row"><span>시즌 종료 잔액</span><b>' + fmt(moneyEnd) + '</b><em>마지막 라운드 주급 차감 뒤</em></div>' +
+      '<div class="rv-row"><span>마지막 라운드 순수익</span><b class="' + (lastNet != null && lastNet < 0 ? 'coral' : 'lime') + '">' +
+        (lastNet == null ? '—' : ((lastNet >= 0 ? '+' : '-') + fmt(Math.abs(lastNet)))) + '</b><em>경기 수입 − 주급</em></div>' +
+      (moneyNow !== moneyEnd ? '<div class="rv-row"><span>현재 잔액</span><b>' + fmt(moneyNow) + '</b><em>이벤트·후원 반영</em></div>' : '') +
+      '<div class="rv-row"><span>새 시즌 지급 예정</span><b class="lime">+' + fmt(nextIn) + '</b><em>리그 상금 · 보드진 · U-18</em></div>' +
+      '</div></div>';
     var body =
       '<div class="rv-hero"><span class="rv-out ' + outCls + '">' + rv.outcome + '</span>' +
       '<div><b>' + divName(rv.division) + ' 최종 ' + rv.rank + '위 · 승점 ' + rv.pts + '</b>' +
@@ -9903,7 +9938,7 @@
       '<div class="rv-row"><span>중계권</span><b>' + fmt(rv.tvFrom) + ' → ' + fmt(rv.tvTo) + '</b><em>경기당</em></div>' +
       '<div class="rv-row"><span>스폰서 배율</span><b>×' + rv.sponsorFrom + ' → ×' + rv.sponsorTo + '</b><em>1부 상향</em></div>' +
       '<div class="rv-row"><span>리그</span><b>' + divName(rv.division) + ' → ' + divName(rv.nextDivision) + '</b><em>20팀 · 38라운드</em></div>' +
-      '</div></div>' +
+      '</div></div>' + finHTML +
       '<button class="btn primary wide" style="margin-top:8px" data-act="newseason">새 시즌 시작</button>';
     setSheet('시즌 ' + rv.season + ' 결산 · ' + divName(rv.division), body, 'rv-sheet');
   }
