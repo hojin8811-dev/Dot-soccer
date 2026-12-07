@@ -3,6 +3,7 @@
   var I = (global.DS || {}).I18N;
   if (!I) { return; }
   I.merge('es', {
+    '여름': 'Verano', '겨울': 'Invierno', '봄': 'Primavera', '가을': 'Otoño', '현재': 'Ahora', '최근': 'Reciente', '이동': 'Abrir',
     '공식전': 'Liga', 'S매치': 'S-Match', '마이팀': 'Mi equipo', '클럽': 'Club', '이적시장': 'Mercado',
     '금화': 'Oro', '팬': 'Afición', '가이드': 'Guía', '비서': 'Secretario',
     '소리 끄기': 'Silenciar', '소리 켜기': 'Activar sonido', '관리자': 'Administrador', '상점': 'Tienda', '구단주': 'Propietario',

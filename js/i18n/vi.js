@@ -3,6 +3,7 @@
   var I = (global.DS || {}).I18N;
   if (!I) { return; }
   I.merge('vi', {
+    '여름': 'Mùa hè', '겨울': 'Mùa đông', '봄': 'Mùa xuân', '가을': 'Mùa thu', '현재': 'Hiện tại', '최근': 'Gần đây', '이동': 'Mở',
     '공식전': 'Giải đấu', 'S매치': 'S-Match', '마이팀': 'Đội của tôi', '클럽': 'CLB', '이적시장': 'Chuyển nhượng',
     '금화': 'Vàng', '팬': 'CĐV', '가이드': 'Hướng dẫn', '비서': 'Thư ký',
     '소리 끄기': 'Tắt tiếng', '소리 켜기': 'Bật tiếng', '관리자': 'Quản trị', '상점': 'Cửa hàng', '구단주': 'Chủ CLB',

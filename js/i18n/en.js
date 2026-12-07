@@ -4,6 +4,7 @@
   var I = (global.DS || {}).I18N;
   if (!I) { return; }
   I.merge('en', {
+    '여름': 'Summer', '겨울': 'Winter', '봄': 'Spring', '가을': 'Autumn', '현재': 'Now', '최근': 'Recent', '이동': 'Open',
     /* ── tabs / top bar ── */
     '공식전': 'League', 'S매치': 'S-Match', '마이팀': 'My Team', '클럽': 'Club', '이적시장': 'Transfer',
     '금화': 'Gold', '팬': 'Fans', '가이드': 'Guide', '비서': 'Secretary',
