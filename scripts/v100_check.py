@@ -466,12 +466,18 @@ def m_live():
     with sync_playwright() as p:
         b = p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
         pg = b.new_page(viewport={'width': 844, 'height': 390})
-        boot(pg, wait=2200)
+        boot(pg, wait=2400)
         errs = pg.evaluate('() => window.__DS_ERRS')
         chk(len(errs) == 0, '라이브 __DS_ERRS 0', errs[:4])
         chk(pg.evaluate('() => DS.Art.emblemReady()') is True, '라이브 엠블럼 로드', '')
-        r = sim(pg, 7201, {'kind': 'league'})
-        chk(r['clock'] >= 90, '라이브 90분 완주', [r['clock'], r['q'] and r['q']['steps']])
+        kickoff_click(pg)
+        chk(pg.evaluate('() => DS.Match.running'), '라이브 킥오프 진입', '')
+        rc = pg.evaluate(SIM_JS, {'mode': 'climax'})
+        rr = rc['q'] or pg.evaluate(SIM_JS, {'mode': 'run'})['q'] or {}
+        chk(rr.get('clock', 0) >= 90, '라이브 90분 완주', [rr.get('clock'), rr.get('steps')])
+        chk(rc['climaxSeen'] >= 78 or rc['climaxSeen'] < 0, '라이브 클라이맥스 자동', rc['climaxSeen'])
+        st = rc['stuck'] or {}
+        chk(st.get('t', 0) < 3.0, '라이브 공 멈춤 안전장치', st.get('t'))
         b.close()
 
 

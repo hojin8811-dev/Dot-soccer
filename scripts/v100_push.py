@@ -27,15 +27,8 @@ MSG = os.environ.get('MSG') or (
     "검증 scripts/v100_check.py 60/60(BGM 실출력 RMS 3테마 · 독 겹침 0 · 엠블럼 9종 · 유소년 38경기 Lv.2 · 차출 12회 중복 0 · 오퍼 배율 · 빅매치 판정 7 · 실경기 90분 · 클라이맥스 자동 78분 · __DS_ERRS 0) · 6경기 평균 1.83골 · 캡처 preview/v100/ · ?v=100&b=111 · SW dot-soccer-v100-20261207")
 
 FILES = [
-    'index.html', 'manifest.webmanifest', 'sw.js', 'css/style.css',
-    'js/data.js', 'js/pvp.js', 'js/match.js', 'js/bgm.js', 'js/game.js', 'js/iap.js',
-    'assets/ui/tab-home.webp', 'assets/ui/tab-smatch.webp', 'assets/ui/tab-squad.webp',
-    'assets/ui/tab-club.webp', 'assets/ui/tab-shop.webp',
-    'assets/emblems/em-flame.webp', 'assets/emblems/em-star.webp', 'assets/emblems/em-bolt.webp',
-    'assets/emblems/em-crown.webp', 'assets/emblems/em-ball.webp', 'assets/emblems/em-wave.webp',
-    'assets/emblems/em-claw.webp', 'assets/emblems/em-moon.webp', 'assets/emblems/em-laurel.webp',
+    'scripts/v100_check.py', 'scripts/v100_push.py',
     'HANDOFF.md', 'README.md',
-    'scripts/v100_check.py', 'scripts/v100_push.py', 'scripts/v100_dev.py',
 ]
 d = 'preview/v100'
 SHOT_DIR = os.path.join(ROOT, d)
