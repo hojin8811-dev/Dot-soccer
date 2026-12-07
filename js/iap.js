@@ -374,8 +374,14 @@
     if (!root) { return; }
     var b = root.querySelector('.rw-claim'), t = root.querySelector('.rw-count'), bar = root.querySelector('.rw-bar');
     var ready = RW.left <= 0;
+    /* v102b — '__free' 는 시청 확인용 광고(창단식 리롤) — 버튼 문구만 [광고 완료 · 적용] */
+    var lab = RW.kind === '__free' ? '광고 완료 · 적용' : '보상 받기';
     if (t) { t.textContent = ready ? '완료' : RW.left + '초'; }
-    if (b) { b.disabled = !ready; b.textContent = ready ? '보상 받기' : '보상 받기 (' + RW.left + ')'; }
+    if (b) {
+      b.disabled = !ready;
+      b.textContent = ready ? lab : (lab + ' (' + RW.left + ')');
+      b.setAttribute('data-iap', RW.kind === '__free' ? 'ad-apply' : 'rw-claim');
+    }
     if (bar) { bar.style.width = Math.max(0, Math.min(100, (1 - RW.left / 5) * 100)) + '%'; }
     global.__DS_RW_STATE = RW.open ? ('on:' + RW.left) : 'off';
   }
@@ -411,6 +417,19 @@
   }
   /* 지급 — 브리지에서도 부를 수 있게 window.__DS_REWARD_CB 로 노출 */
   function rewardGrant(kind, ok) {
+    /* v102b — '__free' 는 보상을 주지 않는 시청 확인 광고 — 화면에 있던 콜백만 부른다 */
+    if (kind === '__free') {
+      var fcb = RW.cb; RW.cb = null;
+      if (!ok) {
+        rwToast('광고를 끝까지 봐야 적용됩니다.');
+        rewardClose();
+        if (fcb) { fcb({ ok: false, error: 'cancel' }); }
+        return { ok: false, error: 'cancel' };
+      }
+      rewardClose();
+      if (fcb) { fcb({ ok: true }); }
+      return { ok: true };
+    }
     var d = rewardDef(kind);
     if (!ok) { rwToast('광고가 중단되어 보상을 받지 못했습니다.'); rewardClose(); return { ok: false }; }
     var left = rewardLeft(kind);
@@ -445,6 +464,45 @@
     } catch (e) { /* 브리지 실패 → 테스트 모달 */ }
     global.__DS_REWARD_CB = function (ok) { var r = rewardGrant(d.key, ok !== false); if (RW.cb) { RW.cb(r); } };
     rewardOpen(d.key);
+    return { ok: true, bridge: 'test' };
+  }
+
+  /* ── v102b — 시청 확인형 광고(하루 한도 없음) ─────────────────────────────
+     창단식 감독 리롤 · 선수 리롤이 쓴다. 금화/컨디션 보상 카운터(RW defs)를 건드리지 않고
+     같은 5초 테스트 광고 카드를 띄운 뒤 cb({ok:true/false}) 만 돌려준다(중단이면 ok:false).
+     리롤 횟수 제한은 화면(game.js)이 갖는다 — 광고 자체는 하루 제한이 없다. */
+  function adWatch(title, sub, ico, cb) {
+    if (RW.open) { return { ok: false, error: 'busy' }; }
+    /* Android 래퍼가 있으면 실제 보상형 광고에 'reroll' 종류로 넘긴다 */
+    try {
+      if (global.AndroidAds && typeof global.AndroidAds.showRewarded === 'function') {
+        RW.kind = '__free'; RW.cb = cb || null;
+        global.__DS_REWARD_CB = function (ok) {
+          var f = RW.cb; RW.cb = null; RW.open = false; RW.kind = null;
+          global.__DS_RW_STATE = 'off';
+          if (f) { f({ ok: ok !== false }); }
+        };
+        global.AndroidAds.showRewarded('reroll');
+        return { ok: true, bridge: 'android' };
+      }
+    } catch (e) { /* 브리지 실패 → 테스트 모달 */ }
+    RW.kind = '__free'; RW.open = true; RW.left = 5; RW.cb = cb || null;
+    rewardBuild();
+    var root = rwEl('m-iap-rw');
+    if (root) {
+      var tg = root.querySelector('.iad-tag'); if (tg) { tg.textContent = 'AD · 광고 시청'; }
+      var tt = root.querySelector('.rw-title'); if (tt) { tt.textContent = (ico || '📺') + ' ' + title; }
+      var ss = root.querySelector('.rw-sub');
+      if (ss) { ss.textContent = sub || '5초가 지나면 [광고 완료]가 열립니다. 그 전에 닫으면 적용되지 않습니다.'; }
+      root.classList.add('on'); root.removeAttribute('aria-hidden');
+    }
+    rewardPaint();
+    rewardStop();
+    RW.timer = global.setInterval(function () {
+      RW.left -= 1;
+      rewardPaint();
+      if (RW.left <= 0) { rewardStop(); }
+    }, 1000);
     return { ok: true, bridge: 'test' };
   }
 
@@ -716,9 +774,9 @@
       return;
     }
     if (a === 'ad-skip') { return adClose(true); }
-    /* v98 — 보상형 광고: 닫기(미지급) / 5초 뒤 보상 받기 */
+    /* v98 — 보상형 광고: 닫기(미지급) / 5초 뒤 보상 받기 · v102b 시청 확인 광고(ad-apply) */
     if (a === 'rw-close') { return rewardGrant(RW.kind, false); }
-    if (a === 'rw-claim') {
+    if (a === 'rw-claim' || a === 'ad-apply') {
       if (RW.left > 0) { return; }
       var rwOut = rewardGrant(RW.kind, true);
       if (RW.cb) { RW.cb(rwOut); RW.cb = null; }
@@ -794,6 +852,8 @@
         leftGold: rewardLeft('gold'), leftCond: rewardLeft('cond'), open: RW.open, left: RW.left };
     },
     rewardClose: rewardClose,
+    /* v102b — 시청 확인 광고(창단식 감독·선수 리롤) — 보상 카운터 없음 */
+    adWatch: adWatch,
     adState: function () { return { open: AD.open, left: AD.left, n: store().ad.n, shown: store().ad.shown, adEvery: AD_EVERY, owned: owns('pass_noads') }; },
     /* 편의 기능 — game.js 가 판정한다(kind 화이트리스트) */
     quickOK: function (kind) {

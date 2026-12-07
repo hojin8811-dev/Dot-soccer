@@ -466,6 +466,10 @@
     if (typeof x.draft !== 'boolean') { x.draft = played; }
     if (typeof x.brief !== 'number') { x.brief = -1; }
     if (typeof x.hide !== 'number') { x.hide = -1; }
+    /* v102b — 창단식 광고 리롤 사용 횟수(감독·선수)와 이미 보여 준 감독 후보 */
+    if (typeof x.mgrAd !== 'number' || isNaN(x.mgrAd)) { x.mgrAd = 0; }
+    if (typeof x.draftAd !== 'number' || isNaN(x.draftAd)) { x.draftAd = 0; }
+    if (!Array.isArray(x.mgrSeen)) { x.mgrSeen = []; }
     return x;
   }
   function secCur() { return DS.secretaryOf(secState().id); }
@@ -2216,6 +2220,19 @@
   var fdDraftReroll = 1;
   var fdDraftAdded = [];
   var fdDraftHasCF = false;
+  /* v102b — 광고 리롤 상한. 두 화면 모두 3회(광고는 하루 제한 없이 5초 시청 확인만) */
+  var FD_MGR_AD_MAX = 3;
+  var FD_DRAFT_AD_MAX = 3;
+  function fdAdLeft(kind) {
+    var x = secState();
+    if (kind === 'mgr') { return Math.max(0, FD_MGR_AD_MAX - (x.mgrAd | 0)); }
+    return Math.max(0, FD_DRAFT_AD_MAX - (x.draftAd | 0));
+  }
+  function fdMgrSeenAdd(ids) {
+    var x = secState(), i;
+    if (!Array.isArray(x.mgrSeen)) { x.mgrSeen = []; }
+    for (i = 0; i < ids.length; i++) { if (x.mgrSeen.indexOf(ids[i]) < 0) { x.mgrSeen.push(ids[i]); } }
+  }
 
   function fdFlowStep() {
     var x = secState();
@@ -2229,7 +2246,7 @@
   function fdMgrPool() {
     var x = secState(), i, id, m, seen = {}, pool = [], out = [];
     if (fdMgrCand && fdMgrCand.length === 3) { return fdMgrCand; }
-    if (Array.isArray(x.mgrCand) && x.mgrCand.length === 3) { fdMgrCand = x.mgrCand.slice(); return fdMgrCand; }
+    if (Array.isArray(x.mgrCand) && x.mgrCand.length === 3) { fdMgrCand = x.mgrCand.slice(); fdMgrSeenAdd(fdMgrCand); return fdMgrCand; }
     for (i = 0; i < DS.MANAGERS.length; i++) {
       if (DS.MANAGERS[i].rarity === 'dong') { pool.push(DS.MANAGERS[i].id); }
     }
@@ -2244,7 +2261,54 @@
     }
     x.mgrCand = out.slice();
     fdMgrCand = x.mgrCand;
+    fdMgrSeenAdd(out);
     return fdMgrCand;
+  }
+
+  /* ── v102b — 광고를 본 뒤 다른 C급 감독 3명으로 교체(이미 본 후보는 피한다) ── */
+  function fdMgrReroll() {
+    var x = secState(), seen = x.mgrSeen || [], cur = (x.mgrCand || []).slice();
+    var i, pool = [], out = [], m, styles = {}, all;
+    for (i = 0; i < DS.MANAGERS.length; i++) {
+      if (DS.MANAGERS[i].rarity === 'dong' && seen.indexOf(DS.MANAGERS[i].id) < 0) { pool.push(DS.MANAGERS[i].id); }
+    }
+    pool = U.shuffle(pool);
+    for (i = 0; i < pool.length && out.length < 3; i++) {
+      m = DS.managerOf(pool[i]);
+      if (styles[m.tacticStyle]) { continue; }
+      styles[m.tacticStyle] = 1; out.push(m.id);
+    }
+    for (i = 0; i < pool.length && out.length < 3; i++) { if (out.indexOf(pool[i]) < 0) { out.push(pool[i]); } }
+    if (out.length < 3) {
+      /* 동급 후보가 바닥났다 — 지금 화면에 없는 동급 감독으로 채워 3명은 늘 유지한다 */
+      all = [];
+      for (i = 0; i < DS.MANAGERS.length; i++) { if (DS.MANAGERS[i].rarity === 'dong') { all.push(DS.MANAGERS[i].id); } }
+      all = U.shuffle(all);
+      for (i = 0; i < all.length && out.length < 3; i++) {
+        if (out.indexOf(all[i]) < 0 && cur.indexOf(all[i]) < 0) { out.push(all[i]); }
+      }
+      for (i = 0; i < all.length && out.length < 3; i++) { if (out.indexOf(all[i]) < 0) { out.push(all[i]); } }
+    }
+    x.mgrCand = out.slice();
+    fdMgrCand = x.mgrCand;
+    fdMgrSeenAdd(out);
+    save();
+    return out;
+  }
+  function fdMgrAdReroll() {
+    var left = fdAdLeft('mgr');
+    if (left <= 0) { toast('광고 리롤은 ' + FD_MGR_AD_MAX + '회까지예요 — 이 후보들 중에서 골라 주세요.'); return false; }
+    if (!DS.IAP || !DS.IAP.adWatch) { toast('광고를 불러올 수 없습니다.'); return false; }
+    var r = DS.IAP.adWatch('C급 감독 후보 다시 뽑기', '새 후보 세 분을 모아 드립니다 — 방금 본 분들은 빼고요', '📺', function (res) {
+      if (!res || !res.ok) { return; }
+      var x = secState();
+      x.mgrAd = (x.mgrAd | 0) + 1;
+      fdMgrReroll();
+      if (document.getElementById('m-sec')) { secStagePaint('f', fdMgrHTML(), false); }
+      toast('📺 새 감독 후보 세 분을 모셨습니다 · 광고 리롤 ' + x.mgrAd + '/' + FD_MGR_AD_MAX);
+    });
+    if (r && r.error === 'busy') { toast('광고 화면이 이미 열려 있어요.'); return false; }
+    return !!(r && r.ok);
   }
 
   var FD_TS_ICON = { gegenpress: '🔥', tikitaka: '🔁', counter: '🛡', wingplay: '🚀', hybrid3241: '🧩', direct: '🎯', balanced: '⚖' };
@@ -2278,7 +2342,8 @@
       '<div class="st-say">“세 분 모두 동급이지만 전술 색이 달라요. 누구와 함께 출발하시겠어요?”</div>' +
       '<div class="fdm-grid">' + cards + '</div>' +
       '<div class="st-foot"><span class="st-hint">취임하면 그 감독의 포메이션으로 첫 선발을 짜 드려요</span>' +
-        '<div class="st-btns"><button class="st-btn" data-act="fdmgrlater">기본 감독으로</button></div></div></div>';
+        '<div class="st-btns"><button class="st-btn" data-act="fdmgrad"' + (fdAdLeft('mgr') > 0 ? '' : ' disabled') + '>📺 광고 보고 감독 리롤 <b class="fd-adn">' + fdAdLeft('mgr') + '/' + FD_MGR_AD_MAX + '</b></button>' +
+        '<button class="st-btn" data-act="fdmgrlater">기본 감독으로</button></div></div></div>';
   }
   function fdMgrOpen() {
     if (!document.getElementById('m-sec')) { return false; }
@@ -2404,7 +2469,9 @@
   }
   function fdDraftHTML() {
     if (!fdDraftCards) { fdDraftRoll(); }
-    var i, cards = '', n = fdDraftFlipCount(), m = mgr(), hasCF = false;
+    var i, cards = '', n = fdDraftFlipCount(), m = mgr(), hasCF = false, adLeft = fdAdLeft('draft');
+    /* 광고 리롤은 무료 재추첨을 쓸 수 없을 때(이미 썼거나 카드를 뒤집었을 때) 열린다 */
+    var adShow = (fdDraftReroll <= 0 || n > 0);
     for (i = 0; i < (DS.FORMATIONS[S.formation] || { slots: [] }).slots.length; i++) {
       if (DS.FORMATIONS[S.formation].slots[i].pos === 'CF') { hasCF = true; }
     }
@@ -2418,7 +2485,8 @@
       '<div class="fdd-grid">' + cards + '</div>' +
       '<div class="st-foot"><span class="st-hint">' + (n < 5 ? (5 - n) + '장 남았어요 · 뽑힌 선수는 입단 즉시 1군 명단에 이름을 올려요' : (hasCF ? 'CF는 ' + S.formation + '의 ST 아래 섀도우 자리에 설 수 있어요' : '다섯 명 모두 공개! [드래프트 완료]를 눌러 주세요')) + '</span>' +
         '<div class="st-btns">' +
-        '<button class="st-btn" data-act="fddreroll"' + ((fdDraftReroll > 0 && n === 0) ? '' : ' disabled') + '>🔄 무료 재추첨 ' + fdDraftReroll + '/1</button>' +
+        (fdDraftReroll > 0 && n === 0 ? '<button class="st-btn" data-act="fddreroll">🔄 무료 재추첨 ' + fdDraftReroll + '/1</button>' : '') +
+        (adShow ? '<button class="st-btn ad" data-act="fddad"' + (adLeft > 0 ? '' : ' disabled') + '>📺 광고 보고 선수 리롤 <b class="fd-adn">' + adLeft + '/' + FD_DRAFT_AD_MAX + '</b></button>' : '') +
         '<button class="st-btn go" id="fdd-done" data-act="fddraftdone"' + (n >= 5 ? '' : ' disabled') + '>드래프트 완료</button></div></div></div>';
   }
   function fdDraftOpen() {
@@ -2437,6 +2505,40 @@
     if (btn) { if (n >= 5) { btn.removeAttribute('disabled'); } else { btn.setAttribute('disabled', 'disabled'); } }
     var hint = document.querySelector('#m-sec .st-hint');
     if (hint) { hint.textContent = n < 5 ? (5 - n) + '장 남았어요 · 뽑힌 선수는 입단 즉시 1군 명단에 이름을 올려요' : (fdDraftHasCF ? 'CF는 ' + S.formation + '의 ST 아래 섀도우 자리에 설 수 있어요' : '다섯 명 모두 공개! [드래프트 완료]를 눌러 주세요'); }
+    /* v102b — 첫 장을 뒤집으면 무료 재추첨 대신 광고 리롤이 자리를 잡는다(뒤집은 채로 막히지 않게)
+       — 화면을 다시 그리지 않고 버튼만 끼워 넣어 뒤집기 애니메이션을 끊지 않는다 */
+    if (n === 1 && fdDraftReroll > 0) {
+      var foot = document.querySelector('#m-sec .st-btns');
+      var frb = foot ? foot.querySelector('[data-act="fddreroll"]') : null;
+      if (frb) { frb.setAttribute('disabled', 'disabled'); }
+      if (foot && !foot.querySelector('[data-act="fddad"]') && document.createElement) {
+        var adb = document.createElement('button');
+        adb.className = 'st-btn ad';
+        adb.setAttribute('data-act', 'fddad');
+        adb.innerHTML = '📺 광고 보고 선수 리롤 <b class="fd-adn">' + fdAdLeft('draft') + '/' + FD_DRAFT_AD_MAX + '</b>';
+        var done = foot.querySelector('#fdd-done');
+        if (done) { foot.insertBefore(adb, done); } else { foot.appendChild(adb); }
+        /* 뒤집은 뒤에는 무료 재추첨이 쓸 수 없다 — 옆에 남아 있으면 잠근다 */
+      }
+    }
+  }
+  /* ── v102b — 광고를 보면 카드 다섯 장을 새로 뽑는다(뒤집힌 상태는 처음으로) ── */
+  function fdDraftAdReroll() {
+    var left = fdAdLeft('draft');
+    if (left <= 0) { toast('광고 리롤은 ' + FD_DRAFT_AD_MAX + '회까지예요.'); return false; }
+    if (!fdDraftCards) { fdDraftRoll(); }
+    if (!DS.IAP || !DS.IAP.adWatch) { toast('광고를 불러올 수 없습니다.'); return false; }
+    var r = DS.IAP.adWatch('창단 드래프트 카드 다시 뽑기', '새 카드 다섯 장으로 바꿔 드립니다 · 뒤집힌 카드는 처음 상태로 돌아갑니다', '📺', function (res) {
+      if (!res || !res.ok) { return; }
+      var x = secState();
+      x.draftAd = (x.draftAd | 0) + 1;
+      fdDraftRoll();
+      save();
+      if (document.getElementById('m-sec')) { secStagePaint('f', fdDraftHTML(), false); }
+      toast('📺 카드 다섯 장을 새로 뽑았습니다 · 광고 리롤 ' + x.draftAd + '/' + FD_DRAFT_AD_MAX);
+    });
+    if (r && r.error === 'busy') { toast('광고 화면이 이미 열려 있어요.'); return false; }
+    return !!(r && r.ok);
   }
   function fdDraftRerollNow() {
     if (fdDraftReroll <= 0 || fdDraftFlipCount() > 0) { toast('카드를 뒤집기 전에만 다시 뽑을 수 있어요.'); return; }
@@ -13403,8 +13505,10 @@
     /* v102 — 창단식 2·3단계 */
     if (act === 'fdmpick') { fdMgrPick(t.getAttribute('data-id')); return; }
     if (act === 'fdmgrlater') { fdMgrLater(); return; }
+    if (act === 'fdmgrad') { fdMgrAdReroll(); return; }
     if (act === 'fddflip') { fdDraftFlip(t.getAttribute('data-i'), t); return; }
     if (act === 'fddreroll') { fdDraftRerollNow(); return; }
+    if (act === 'fddad') { fdDraftAdReroll(); return; }
     if (act === 'fddraftdone') { fdDraftDone(); return; }
     if (act === 'fdbrief') { fdDraftCards = null; secState().tut.step = 0; secTutOpen(0); return; }
     /* 보고 행 → 비서가 내려간 뒤 그 자리로 (시트가 오버레이에 가리지 않게) */
@@ -15356,8 +15460,12 @@
         return { step: fdFlowStep(), found: !!x.found, mgrPick: !!x.mgrPick, draft: !!x.draft,
           mgr: S.manager, mgrName: mgr().name, formation: S.formation,
           condition: S.condition, restRound: S.restRound, round: S.round, rest: restAvailable(),
-          squad: S.squad.length, bench: S.bench.length, lineup: S.lineup.length, tut: x.tut.done };
+          squad: S.squad.length, bench: S.bench.length, lineup: S.lineup.length, tut: x.tut.done,
+          mgrAd: x.mgrAd | 0, draftAd: x.draftAd | 0, mgrAdLeft: fdAdLeft('mgr'), draftAdLeft: fdAdLeft('draft'),
+          mgrSeen: (x.mgrSeen || []).length, reroll: fdDraftReroll, flips: fdDraftFlipCount() };
       },
+      mgrAdReroll: function () { return fdMgrAdReroll(); },
+      draftAdReroll: function () { return fdDraftAdReroll(); },
       mgrPool: function () { return fdMgrPool().slice(); },
       pickMgr: function (id) { fdMgrPick(id || fdMgrPool()[0]); return { mgr: S.manager, formation: S.formation, lineup: S.lineup.slice() }; },
       draftCards: function () {

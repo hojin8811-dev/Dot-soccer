@@ -6693,3 +6693,30 @@ main { margin-left: 84px; }
 #m-sec .st-row.st-jump em { font-size: 9.5px; }
 #m-sec .st-txt { line-height: 1.42; }
 #m-sec .st-rows { gap: 3px; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   v102b — 창단식 광고 리롤 버튼(감독 택1 · 선수 드래프트)
+   · st-foot 의 기존 버튼 높이(27px)를 그대로 두고 금색 테두리로만 구분한다.
+   · 남은 횟수(fd-adn)는 작은 배지로 — 버튼 높이가 커지지 않게.
+   ══════════════════════════════════════════════════════════════════════════ */
+#m-sec .st-btn.ad {
+  color: #ffe6a8; border-color: rgba(240,193,90,.62); background: rgba(240,193,90,.12);
+  display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+}
+#m-sec .st-btn.ad:hover { border-color: #ffd97c; background: rgba(240,193,90,.20); }
+#m-sec .st-btn.ad:disabled { color: #8b7f65; border-color: rgba(240,193,90,.22); background: rgba(255,255,255,.02); }
+#m-sec .st-btn .fd-adn {
+  font-size: 9px; font-weight: 900; color: #241703; background: #f0c15a;
+  border-radius: 5px; padding: 1px 4px; line-height: 1.2;
+}
+#m-sec .st-btn.ad:disabled .fd-adn { color: #e6dcc4; background: rgba(255,255,255,.14); }
+/* 창단식 머리말(힌트)이 길어도 버튼 글자는 절대 줄바꿈되지 않게 — 힌트만 두 줄로 접힌다 */
+#m-sec .sec--f .st-foot .st-btn { white-space: nowrap; flex: 0 0 auto; }
+#m-sec .sec--f .st-foot .st-hint { flex: 1 1 auto; min-width: 0; line-height: 1.25; }
+/* 740×360 — 버튼 글자를 한 단계 줄여 st-foot 한 줄을 지킨다 */
+@media (max-width: 800px), (max-height: 375px) {
+  #m-sec .st-btns { gap: 5px; }
+  #m-sec .st-btn { padding: 0 10px; font-size: 10.5px; }
+  #m-sec .st-btn.ad { padding: 0 8px; font-size: 10px; }
+  #m-sec .st-hint { font-size: 8.5px; }
+}
