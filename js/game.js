@@ -1951,9 +1951,10 @@
   function secTutRowsHTML() {
     var opp = nextOppStrength(), nx = currentOpponent(), w = mktWindow(), left = secMarketLeft();
     var yN = (S.youth && S.youth.intake) ? S.youth.intake.length : 0;
+    var full = S.condition >= 100;
     return '<div class="st-rows">' +
       secTutJumpHTML(1, '스쿼드 · 전술', esc(S.formation) + ' · 전력 ' + teamPower() + ' vs ' + opp + ' · 조직력 ' + chemistry(), 'squad', null, '지금 여기', true) +
-      secTutJumpHTML(2, '컨디션 · 회복', S.condition + ' · ' + (restAvailable() ? '무료 회복 +' + restGainNow() + ' 가능' : '무료 회복 사용함 · 드링크 ' + fmt(DRINK_PRICE)), 'club', 'team', '회복', S.condition < COND_WARN) +
+      secTutJumpHTML(2, '컨디션 · 회복', full ? '100 · 최상' : (S.condition + ' · ' + (restAvailable() ? '무료 회복 +' + restGainNow() + ' 가능' : '무료 회복 사용함 · 드링크 ' + fmt(DRINK_PRICE))), 'club', 'team', full ? '정상' : '회복', S.condition < COND_WARN) +
       secTutJumpHTML(3, '유소년 · 이적시장', '유망주 ' + yN + '명 · ' + (w ? w.short + ' 개장 · 마감까지 ' + left + 'R' : '이적시장 마감'), 'shop', null, '이동', false) +
       secTutJumpHTML(4, 'S매치 · FA컵', '챌린지 ' + (S.challengeLeft || 0) + '회 · ' + (nx ? '다음 ' + nextLabel() + ' (' + (nx.home ? '홈' : '원정') + ')' : '일정 준비 중'), 'smatch', null, '이동', false) +
       secTutJumpHTML(5, '킥오프', '첫 리그 경기를 시작합니다', 'home', null, '첫 경기', false) +
