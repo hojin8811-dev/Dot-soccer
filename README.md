@@ -14,7 +14,7 @@
 | **⑤b** | **U-18 상금 축소 + 2부 AI 상향** — 아카데미 리그 우승 4,400 → **2,000** · 상위권 2,200 → 1,000 · 득점왕 보너스 1,200 → 600. 2부 구단은 표시 전력·경기 스쿼드 모두 **+2**(`div2K`), 표시 = 실제 유지 | `js/game.js` (`ACADEMY_REWARDS` · `effPowOf` · `buildAwaySquad` · `xgAgainst`) |
 | **⑥** | **비서(한하늘) 경기 중 돌발 제보** — 후반 55~75분 사이 경기당 1회, 상단 배너로 *"감독님, 상대 왼쪽 풀백이 지쳤어요! 왼쪽 측면 돌파로 바꿀까요?"* + **[전술 적용]** 원터치. 적용하면 터치라인 지시(`focus`/`mentality`)가 실제로 바뀌고 세이브에도 남는다. 무시하거나 12초 뒤 자동 소멸, 배속·시뮬은 멈추지 않는다 | `js/match.js` (`v106SecTick` · `M.applySecReport` · `M.v106`) · `js/game.js` (`#m-secrep` · `data-act="secrep"`) · `css/style.css` |
 
-**라이브** `https://hojin8811-dev.github.io/Dot-soccer/?v=106&b=121` — 커밋 `b30c1d9` · Pages **built** · **라이브 md5 8/8 일치**(index·css/style·js/game·js/match·js/data·js/iap·sw·manifest) · 라이브 `scripts/v106_check.py live` **63/63 PASS** · 캡처 `preview/v106/`(로컬 8장 · 라이브 3장)
+**라이브** `https://hojin8811-dev.github.io/Dot-soccer/?v=106&b=121` — 커밋 `b30c1d9`(+`6463160` 연구소 표기 미세 수정) · Pages **built** · **라이브 md5 8/8 일치**(index·css/style·js/game·js/match·js/data·js/iap·sw·manifest) · 라이브 `scripts/v106_check.py live` **63/63 PASS** · 캡처 `preview/v106/`(로컬 8장 · 라이브 3장)
 
 **검증** — `scripts/v106_check.py` 로컬 **63/63 PASS**(844×390 · 740×360): 버전/캐시 · V106 상수 · 기본 스폰서 0 · U-18 2,000 · 2부 +2(표시=스쿼드) · 개인 체력 저장/평균=선발 평균 · 토큰 11+벤치 7+명부 18 체력바 3색 · '사기' 글자 0 · 특훈 코스 5종/특성/필드 선수의 수문장 코스 차단 · 연구소 가격·개인 전수(재료 차감·보유 기록·팀 공용 아님) · 33세+ 노쇠 OVR 하락/32세 이하 무영향 · 킥오프 체력 연동 · 비서 제보 55~75분 1회·[전술 적용]이 지시 변경·배너 소멸 · 경기 후 선발 전원 감소/벤치 전원 +16/감소폭=소모값 · 콘솔 오류 0.
 
