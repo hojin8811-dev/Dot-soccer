@@ -949,17 +949,142 @@
   }
 
   /* ═════════════════  조회 ═════════════════ */
-  /* 영입·후보가 기존 선수와 같은 얼굴을 쓰지 않도록 */
+  /* ═════════════════ v100b — 리그 전체 얼굴 장부(faceBook) ═════════════════
+     v100까지는 DS.assignUniquePics 가 넘긴 목록(우리 18명 등) 안에서만 중복을 봤기 때문에,
+     우리 1·2군과 유소년·이적시장·상대 구단 선수끼리 같은 얼굴이 뜨는 일이 있었다.
+     v100b는 **우리 구단 + 리그 39개 구단의 얼굴을 한 장부에 예약**해 두고,
+     모든 생성 경로가 이미 쓰인 pic 을 피해서 배정한다(700종 = 필드 620 · GK 80 — 여유 충분).
+     · S.faceBook = { v:1, season:N, teams:{ [clubId]: { gk:pic, field:[10 pics] } } }
+     · 시즌이 바뀌면 장부를 다시 훑어, 겹치지 않는 기존 배정은 그대로 두고(구단 연속성)
+       새로 들어온 구단만 예약한다. */
+  function marketPlayersOf(t) {
+    var out = [], i, L;
+    t = t || (S && S.transfer);
+    if (!t || !t.listings) { return out; }
+    for (i = 0; i < t.listings.length; i++) {
+      L = t.listings[i];
+      if (L && L.player) { out.push(L.player); }
+    }
+    return out;
+  }
+  function faceBookRoot() {
+    if (!S) { return { v: 1, season: 0, teams: {} }; }
+    if (!S.faceBook || typeof S.faceBook !== 'object') { S.faceBook = { v: 1, season: 0, teams: {} }; }
+    if (!S.faceBook.teams || typeof S.faceBook.teams !== 'object') { S.faceBook.teams = {}; }
+    S.faceBook.v = 1;
+    return S.faceBook;
+  }
+  function faceBookAdd(book, used) {
+    if (!book) { return; }
+    if (typeof book.gk === 'number') { used[book.gk] = 1; }
+    var i, f = book.field || [];
+    for (i = 0; i < f.length; i++) { if (typeof f[i] === 'number') { used[f[i]] = 1; } }
+  }
+  /* 상태 전체(우리 1·2군 · 유소년 · 이적시장 · 스카우트 · 리그 구단 장부)의 사용 중 pic 집합 */
+  function faceUsedPics(opts) {
+    opts = opts || {};
+    var used = {}, j, id, root;
+    function eat(arr) {
+      if (!arr) { return; }
+      for (j = 0; j < arr.length; j++) {
+        var q = arr[j];
+        if (!q || typeof q.pic !== 'number' || !q.pic) { continue; }
+        if (opts.skipList && opts.skipList.indexOf(q) >= 0) { continue; }
+        used[q.pic] = 1;
+      }
+    }
+    if (S) {
+      eat(S.squad);
+      if (S.youth) { eat(S.youth.intake); eat(S.youth.gradAsk); }
+      eat(S.scoutCandidates);
+      eat(marketPlayersOf());
+      if (!opts.skipBook) {
+        root = faceBookRoot();
+        for (id in root.teams) {
+          if (!root.teams.hasOwnProperty(id)) { continue; }
+          if (opts.exceptTeam && id === opts.exceptTeam) { continue; }
+          faceBookAdd(root.teams[id], used);
+        }
+      }
+    }
+    return used;
+  }
+  /* 리그 39개 구단의 시즌 얼굴 장부 — 없거나 시즌이 바뀌었으면 새로 예약한다 */
+  function faceBookHousekeeping() {
+    var root = faceBookRoot();
+    var clubs = DS.TEAMS || [], season = (S && S.season) || 1, i, k, need = (root.season !== season);
+    if (!need) {
+      for (i = 0; i < clubs.length; i++) { if (!root.teams[clubs[i].id]) { need = true; break; } }
+    }
+    if (!need) { return root; }
+    var old = root.teams, teams = {};
+    var used = faceUsedPics({ skipBook: true });   /* 우리 팀·유소년·이적시장·스카우트 얼굴은 건드리지 않는다 */
+    for (i = 0; i < clubs.length; i++) {
+      var c = clubs[i], keep = old[c.id], ok = false;
+      if (keep && typeof keep.gk === 'number' && keep.field && keep.field.length >= 10) {
+        ok = !used[keep.gk];
+        for (k = 0; k < keep.field.length && ok; k++) { if (used[keep.field[k]]) { ok = false; } }
+      }
+      if (ok) { teams[c.id] = keep; faceBookAdd(keep, used); continue; }
+      var gk = DS.freeFacePicks('GK', used, 1), fld = DS.freeFacePicks('CM', used, 10);
+      if (gk.length === 1 && fld.length === 10) { teams[c.id] = { gk: gk[0], field: fld }; }
+    }
+    root.season = season;
+    root.teams = teams;
+    return root;
+  }
+  /* 상대 스쿼드 얼굴 — 리그 구단은 시즌 장부의 번호를 그대로 쓰고(같은 구단 = 같은 얼굴),
+     리그 밖 게스트(FA컵 첫 상대·대륙·CWC·타워·PvP)는 이번 스쿼드 안에서도 겹치지 않게 새로 뽑는다. */
+  function applyAwayFaces(list, team) {
+    if (!list || !list.length) { return list; }
+    faceBookHousekeeping();
+    var root = faceBookRoot(), id = (team && team.id) || '', book = id ? root.teams[id] : null;
+    var i, p, fi = 0;
+    if (book && typeof book.gk === 'number' && book.field && book.field.length >= 10) {
+      for (i = 0; i < list.length; i++) {
+        p = list[i];
+        if (!p) { continue; }
+        if (p.pos === 'GK') { p.pic = book.gk; }
+        else { p.pic = book.field[fi % book.field.length]; fi++; }
+      }
+      return list;
+    }
+    DS.assignGlobalUniquePics(list, faceUsedPics());
+    return list;
+  }
+  /* 이적시장 매물 — 시드로 뽑은 선수를 그대로 두고 얼굴만 전역 고유로 다시 배정한다 */
+  function freshMarketListings(count, seed, opts) {
+    var list = DS.makeMarketListings(count, seed, opts), players = [], i;
+    for (i = 0; i < list.length; i++) { if (list[i] && list[i].player) { players.push(list[i].player); } }
+    DS.assignGlobalUniquePics(players, faceUsedPics({ skipList: players }));
+    return list;
+  }
+  /* 세이브 로드·부팅 시 한 번 — 장부를 깔고 기존 중복만 정리한다(겹치지 않는 얼굴은 그대로) */
+  function normalizeFaces() {
+    if (!S) { return; }
+    faceBookHousekeeping();
+    var root = faceBookRoot(), used = {}, id, i, k;
+    for (id in root.teams) { if (root.teams.hasOwnProperty(id)) { faceBookAdd(root.teams[id], used); } }
+    DS.assignGlobalUniquePics(S.squad, used);
+    var lists = [];
+    if (S.youth) { lists.push(S.youth.intake, S.youth.gradAsk); }
+    lists.push(marketPlayersOf(), S.scoutCandidates);
+    for (i = 0; i < lists.length; i++) {
+      if (!Array.isArray(lists[i])) { continue; }
+      var players = [];
+      for (k = 0; k < lists[i].length; k++) { if (lists[i][k] && typeof lists[i][k].pic === 'number') { players.push(lists[i][k]); } }
+      DS.assignGlobalUniquePics(players, used);
+    }
+  }
+
+  /* 영입·후보가 리그 전체에서 같은 얼굴을 쓰지 않도록 */
   function ensureUniquePic(p) {
     if (!p) { return; }
-    var used = {}, dup = !p.pic || !DS.picAllowed(p.pos, p.pic), i, q;
-    for (i = 0; i < S.squad.length; i++) {
-      q = S.squad[i];
-      if (q.id === p.id) { continue; }
-      if (q.pic === p.pic) { dup = true; }
-      used[q.pic] = 1;
+    var used = faceUsedPics({ skipList: [p] });
+    if (!p.pic || !DS.picAllowed(p.pos, p.pic) || used[p.pic]) {
+      var free = DS.freeFacePicks(p.pos, used, 1);
+      p.pic = free.length ? free[0] : DS.nextFreePic(S.squad, p.pos);
     }
-    if (dup) { p.pic = DS.nextFreePic(S.squad, p.pos); }
   }
 
   function byId(id) {
@@ -5126,6 +5251,10 @@
           y.intake.push(newcomer);
           freshY.push(newcomer);
         }
+        /* v100b — 새 유망주 얼굴도 리그 전체와 겹치지 않게 */
+        if (freshY.length) {
+          DS.assignGlobalUniquePics(freshY, faceUsedPics({ skipList: freshY }));
+        }
         autoReserveProspects(freshY, '아카데미 입단');
       }
     }
@@ -5723,11 +5852,12 @@
       if (i === 0 && guaranteed) { p.guaranteed = true; }
       /* v80 — 수석 스카우터: 유망주 발견 보너스(후보 잠재 +1씩) */
       DS.fitPot(p, Math.min(95, DS.ratingOf(p) + 10 + staffOf('scout').length));
-      p.pic = DS.nextFreePic(taken, p.pos);
       taken.push(p);
       S.scoutCandidates.push(p);
       EXTRA[p.id] = p;
     }
+    /* v100b — 4명의 얼굴을 리그 전체(우리 선수·유소년·이적시장·상대 구단)와 겹치지 않게 배정 */
+    DS.assignGlobalUniquePics(S.scoutCandidates, faceUsedPics({ skipList: S.scoutCandidates }));
   }
 
   /* ═════════════════  이적시장 (v21) ═════════════════
@@ -5812,7 +5942,7 @@
     var key = mktWindowKey();
     if (key && t.window !== key) {
       var win = mktWindow() || MKT_WINDOWS[0];
-      t.listings = DS.makeMarketListings(MKT_SIZE, (S.season || 1) * 1000 + win.from * 13 + 7, { round: win.from });
+      t.listings = freshMarketListings(MKT_SIZE, (S.season || 1) * 1000 + win.from * 13 + 7, { round: win.from });
       t.window = key;
       t.season = S.season;
       t.round = S.round;
@@ -6654,7 +6784,7 @@
 
   /* ═════════ v38 — 선수 상세창 (클럽 · 마이팀 · 이적시장 · 유소년 공용) ═════════
      클럽·마이팀·이적시장·유소년 어디서든 선수를 누르면 이 모달이 뜬다.
-     500장 고화질 초상화 + 세부 능력치 3종(스피드/공격/수비) + 세트 특기 +
+     700장 고화질 초상화 + 세부 능력치 3종(스피드/공격/수비) + 세트 특기 +
      OVR↔잠재력 게이지(atPotCap 배지) + 성장 이력, 이적시장에서는 동포지션 비교 카드까지. */
   function bestAtPosition(pos) {
     var i, best = null, bv = -1, v, q, pool = starters();
@@ -8179,7 +8309,8 @@
         q2.stats = DS.statSheet(q2);
       })();
     }
-    DS.assignUniquePics(best);
+    /* v100b — 리그 구단은 시즌 장부의 고유 얼굴을 쓴다(다른 구단·우리 선수와 겹침 0) */
+    applyAwayFaces(best, team);
     return best;
   }
 
@@ -12746,9 +12877,10 @@
     if (squadFull()) { toast('선수단이 가득 찼습니다. IN/OUT으로 교환하세요.'); return; }
     S.money -= 600;
     var p = DS.makePlayer({ rarity: DS.pickRarity('normal') });
-    p.pic = DS.nextFreePic(S.squad, p.pos);
+    p.pic = 0;
     S.squad.push(p);
     EXTRA[p.id] = p;
+    ensureUniquePic(p);
     S.dex.players[p.name] = 1;
     S.bench = autoBench(S.squad, S.lineup);
     save();
@@ -13207,7 +13339,7 @@
       if (!mktOpen()) { toast('이적시장이 마감됐습니다 · ' + mktNextLabel()); return; }
       if (S.money < scoutCost(MKT_REROLL)) { toast('자금이 부족합니다.'); return; }
       S.money -= scoutCost(MKT_REROLL);
-      S.transfer.listings = DS.makeMarketListings(MKT_SIZE, (S.season || 1) * 1000 + (S.round || 0) + Math.floor(Math.random() * 9000), { round: S.round });
+      S.transfer.listings = freshMarketListings(MKT_SIZE, (S.season || 1) * 1000 + (S.round || 0) + Math.floor(Math.random() * 9000), { round: S.round });
       S.transfer.season = S.season; S.transfer.round = S.round;
       S.transfer.window = mktWindowKey();
       save(); renderShop(); toast('매물을 새로 불러왔습니다.'); return;
@@ -13769,6 +13901,8 @@
     } catch (eSlot) { ACTIVE_SLOT = 1; }
     var saved = load();
     if (saved) { S = saved; } else { defaultState(); save(); }
+    /* v100b — 부팅 때 리그 얼굴 장부를 깔고, 옛 세이브에 남은 중복 얼굴만 정리한다 */
+    try { normalizeFaces(); } catch (eFace) { if (!global.__DS_FACE_ERR) { global.__DS_FACE_ERR = String((eFace && eFace.stack) || eFace); } }
     ensureLong();
     lgLegacyScan(true);
     ensureV44();
@@ -14730,6 +14864,41 @@
         var m = DS.teamMood(S.morale, S.form);
         return { morale: S.morale, score: m.score, mult: m.mult, label: m.label,
           form: (S.form || []).slice(), moraleRaw: clamp(Math.round(typeof S.morale === 'number' ? S.morale : 66), 0, 100) };
+      },
+      /* v100b — 리그 전체 얼굴 중복 감시. build=true 면 39개 구단 스쿼드를 실제로 만들어 대조한다. */
+      facePic: function () {
+        return { picCount: DS.PIC_COUNT, gk: DS.GK_PORTRAITS.length, field: DS.FIELD_PORTRAITS.length,
+          season: faceBookRoot().season, bookClubs: Object.keys(faceBookRoot().teams).length };
+      },
+      faceBook: function () { return JSON.parse(JSON.stringify(faceBookRoot())); },
+      faceDupes: function (build) {
+        var rows = [], seen = {}, dups = [], badPos = [], i, j, p, sq;
+        function add(group, arr) {
+          if (!arr) { return; }
+          for (i = 0; i < arr.length; i++) {
+            p = arr[i];
+            if (!p || typeof p.pic !== 'number' || !p.pic) { continue; }
+            rows.push({ g: group, id: p.id, name: p.name, pos: p.pos, pic: p.pic });
+          }
+        }
+        add('squad', S.squad);
+        if (S.youth) { add('youth', S.youth.intake); }
+        add('market', marketPlayersOf());
+        add('scout', S.scoutCandidates);
+        if (build) {
+          var clubs = DS.TEAMS || [];
+          for (j = 0; j < clubs.length; j++) {
+            sq = buildAwaySquad(clubs[j], '4-4-2');
+            add('club:' + clubs[j].id, sq);
+          }
+        }
+        for (i = 0; i < rows.length; i++) {
+          if (seen[rows[i].pic]) { dups.push([seen[rows[i].pic], rows[i]]); }
+          else { seen[rows[i].pic] = rows[i]; }
+          if (!DS.picAllowed(rows[i].pos, rows[i].pic)) { badPos.push(rows[i]); }
+        }
+        return { rows: rows.length, dupes: dups.length, dupList: dups.slice(0, 12), badPos: badPos.length,
+          badPosList: badPos.slice(0, 12), groups: rows.reduce(function (a, r) { a[r.g] = (a[r.g] || 0) + 1; return a; }, {}) };
       },
       /* v99 ⑤ — 유소년 인테이크 등급 분포(n회). forceBonus를 주면 그 보너스를 강제로 얹는다 */
       youthIntake: function (n, forceBonus) {

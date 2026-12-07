@@ -11,7 +11,8 @@
   var P = {};
   DS.Pvp = P;
 
-  var VERSION = 1;                 /* 코드 포맷 버전 (비트 3개) */
+  var VERSION = 2;                 /* 코드 포맷 버전 (비트 3개) — v2: pic 10비트(초상화 700종) */
+  var VERSION_LEGACY = 1;          /* v1 코드(9비트 pic · 511번까지)도 계속 읽는다 */
   var PREFIX = 'DSP1';             /* 사람이 알아보는 접두어 */
   var SEP = '-';
   /* v25c (M4) — 공유 링크·캐시 쿼리에 쓰는 버전은 하드코딩하지 않고,
@@ -58,7 +59,7 @@
     /* v27 — 엔트리 규격은 선발 11 + 벤치 7 = 18명 하나로 고정한다 */
     squadSize: 18, benchSize: 7, starterSize: 11,
     clubMax: 14, nameMax: 12,
-    picMax: 511,
+    picMax: 1023,
     minCodeLen: 60               /* 11명짜리 실제 코드도 150자 이상 — 잘린 입력은 먼저 걸러진다 */
   };
   P.LIMITS = LIMITS;
@@ -374,7 +375,7 @@
       w.w(clampInt(p.t, 0, 15), BITS.stat);
       w.w(clampInt(p.p, 0, 15), BITS.stat);
       w.w(clampInt(p.level || 0, 0, 63), BITS.level);
-      w.w(clampInt(p.pic || 0, 0, LIMITS.picMax), BITS.pic);
+      w.w(clampInt(p.pic || 0, 0, LIMITS.picMax), 10);   /* v2 — pic 10비트 */
       k = roleK().indexOf(p.role);
       w.w(k < 0 ? 0 : k + 1, BITS.role);
       k = footK().indexOf(p.foot);
@@ -421,7 +422,8 @@
     if (checksum(body) !== sum) { throw mkErr('CHECKSUM'); }
     var r = new BR(body), clamped = 0, i, p, v, rec, k;
     var ver = r.r(BITS.ver);
-    if (ver !== VERSION) { throw mkErr('UNSUPPORTED'); }
+    if (ver !== VERSION && ver !== VERSION_LEGACY) { throw mkErr('UNSUPPORTED'); }
+    var picBits = (ver >= 2) ? 10 : BITS.pic;
     var snap = {
       v: ver,
       club: readName(r, BITS.clubLen, LIMITS.clubMax),
@@ -447,7 +449,7 @@
       });
       rec.level = r.r(BITS.level);
       if (rec.level > LIMITS.levelMax) { clamped++; rec.level = LIMITS.levelMax; }
-      rec.pic = r.r(BITS.pic);
+      rec.pic = r.r(picBits);
       k = r.r(BITS.role);
       rec.role = k > 0 ? (roleK()[k - 1] || '') : '';
       k = r.r(BITS.foot);

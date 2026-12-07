@@ -2404,9 +2404,10 @@
     { hair: 'spiky',    color: '#e3c169', skin: '#f7d7b2' },
     { hair: 'ponytail', color: '#d5d8dc', skin: '#f6d4ae' }
   ];
-  /* v21 — p331~p500 신규 170종. gk = 6·15·20 · 294~330 · 331~350 = 60종 / field = 440종
+  /* v100b — p501~p700 신규 200종. p681~p700 = GK 20종(골키퍼 장갑·패딩 유니폼) · p501~p680 = 필드 180종.
+     v21 합계와 더해 count 700 · gk = 6·15·20 · 294~330 · 331~350 · 681~700 = 80종 / field = 620종
      (assets/portraits/pools.json 과 같다) */
-  var PIC_MAX = 500;
+  var PIC_MAX = 700;
   DS.PIC_COUNT = PIC_MAX;
   DS.PIC_LEGACY = 330;
   /* p37~p330: 일러스트 시트에서 슬라이스된 나머지 선수 — 번호 기반으로 헤어·피부를 고정 배정 */
@@ -2429,13 +2430,14 @@
   })();
   DS.PIC_META = PIC_META;
   /* 골키퍼 장갑을 낀 일러스트는 GK 전용 — 필드 선수와 절대 섞이지 않는다.
-     assets/portraits/pools.json (count 330 · gk 40종) 과 100% 일치해야 한다. */
+     assets/portraits/pools.json (count 700 · gk 80종) 과 100% 일치해야 한다. */
   var GK_PORTRAITS = [6, 15, 20];
   var FIELD_PORTRAITS = [];
   (function () {
     var n;
     for (n = 294; n <= DS.PIC_LEGACY; n++) { GK_PORTRAITS.push(n); }
     for (n = 331; n <= 350; n++) { GK_PORTRAITS.push(n); }
+    for (n = 681; n <= 700; n++) { GK_PORTRAITS.push(n); }   /* v100b — p681~p700 GK 20종 */
     for (n = 1; n <= DS.PIC_COUNT; n++) {
       if (GK_PORTRAITS.indexOf(n) < 0) { FIELD_PORTRAITS.push(n); }
     }
@@ -2476,6 +2478,46 @@
     }
     void fi;
     return list;
+  };
+  /* v100b — 리그 전체(우리 1·2군 + 유소년 + 이적시장 + 상대 구단) 얼굴 중복 방지.
+     used 는 { pic: 1 } 형태의 '이미 쓰는 얼굴' 집합이다. 호출자(game.js)가 상태 전체에서 모아 넘긴다.
+     기존 assignUniquePics 는 넘긴 목록 안에서만 봤기 때문에, 우리 선수와 상대 구단 선수,
+     이적시장 매물끼리 같은 얼굴이 뜨는 일이 있었다. 이 함수는 목록 안 + used 양쪽을 모두 피한다.
+     opts.force = true 면 기존 pic 도 새로 뽑는다(중복 정리용). */
+  DS.assignGlobalUniquePics = function (list, used, opts) {
+    if (!list) { return list; }
+    used = used || {};
+    var i, p, n, pool, free, pic, force = !!(opts && opts.force);
+    for (i = 0; i < list.length; i++) {
+      p = list[i];
+      if (!p) { continue; }
+      pic = p.pic;
+      if (!force && typeof pic === 'number' && DS.picAllowed(p.pos, pic) && !used[pic]) { used[pic] = 1; }
+      else { p.pic = 0; }
+    }
+    for (i = 0; i < list.length; i++) {
+      p = list[i];
+      if (!p || p.pic) { continue; }
+      pool = DS.picPoolFor(p.pos);
+      free = [];
+      for (n = 0; n < pool.length; n++) { if (!used[pool[n]]) { free.push(pool[n]); } }
+      if (!free.length) { free = pool.slice(); }   /* 700종 풀에서 고갈은 없지만, 방어적으로 남긴다 */
+      p.pic = free[Math.floor(Math.random() * free.length)];
+      used[p.pic] = 1;
+    }
+    return list;
+  };
+  /* used 에 없는 pic 을 pos 풀에서 count 개 골라 돌려주고, 고른 pic 을 used 에 등록한다.
+     (상대 구단 얼굴 장부를 만들 때 선수 객체 없이 번호만 예약하는 용도) */
+  DS.freeFacePicks = function (pos, used, count) {
+    used = used || {};
+    var pool = DS.picPoolFor(pos), free = [], out = [], n;
+    for (n = 0; n < pool.length; n++) { if (!used[pool[n]]) { free.push(pool[n]); } }
+    free = shuffle(free);
+    for (n = 0; n < free.length && out.length < (count || 0); n++) {
+      out.push(free[n]); used[free[n]] = 1;
+    }
+    return out;
   };
   DS.nextFreePic = function (list, pos) {
     var pool = DS.picPoolFor(pos), used = {}, free = [], i, n;
