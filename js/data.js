@@ -1199,12 +1199,9 @@
   /* 훈련 성장 배율 — 성향 + 성실/기복 개성(TRAITS)까지 반영 */
   DS.trainMultOf = function (p) {
     var m = DS.lockFxOf(p && p.lock).train || 1;
-    var tr = p && p.trait ? traitOf(p.trait) : null;
-    if (tr) {
-      if (tr.key === 'diligent') { m *= 1.10; }
-      else if (tr.key === 'streaky') { m *= 0.94; }
-      else if (tr.key === 'spirit') { m *= 1.04; }
-    }
+    /* v125 — 개성의 훈련 계수는 TRAITS.fx.train 한 곳에서 온다(성실 +10% · 기복 −6% · 투혼 +4%) */
+    var fx = DS.traitFxOf(p);
+    if (fx && typeof fx.train === 'number') { m *= 1 + fx.train; }
     return Math.round(m * 100) / 100;
   };
   /* ── v38 — 라커룸 분위기: 사기 + 최근 연승/연패 흐름 ──
@@ -2172,18 +2169,35 @@
     brow: BROW, eye: EYE, nose: NOSE, mouth: MOUTH, beard: BEARD, collar: COLLAR
   };
 
-  /* ─────────────────────────  개성  ───────────────────────── */
+  /* ─────────────────────────  개성  ─────────────────────────
+     v125 — 개성 8종(승부사·질풍·예술가·투혼·지휘관·냉철·괴짜·성실)에 **실제 경기 효과**를 붙였다.
+       fx     : 경기 엔진(js/match.js)·훈련(js/game.js)이 그대로 읽는 계수. 밸런스를 뒤집지 않는 ±3~10%.
+                lateAcc/lateXg 80분 이후 슛 정확도·xG · spd 이동 속도 · passErr 패스 오차(음수=감소)
+                tackle 태클·경합 · teamPress 팀 압박 · cardCut 경고/퇴장 확률(양수=감소)
+                dribble 돌파 · shotAcc 슛 정확도 · train 훈련 성장
+       fxText : 선수 상세보기 '특기' 행에 이름 옆으로 붙는 +효과 한 줄(화면 표기 = 실제 값).
+     기복·폭군은 지금처럼 손해 쪽 개성으로 남긴다(성장 −6% · 경고 +30%). */
   var TRAITS = [
-    { key: 'clutch',   name: '승부사', val: 8, mod: {},        desc: '후반 막판에 눈빛이 달라진다.' },
-    { key: 'gale',     name: '질풍',   val: 9, mod: { s: 1 },  desc: '발이 유난히 빠르다.' },
-    { key: 'artist',   name: '예술가', val: 8, mod: { t: 1 },  desc: '볼 터치가 섬세하다.' },
-    { key: 'spirit',   name: '투혼',   val: 7, mod: { p: 1 },  desc: '몸을 아끼지 않는다.' },
-    { key: 'leader',   name: '지휘관', val: 9, mod: { cap: 2 }, desc: '동료를 이끄는 목소리.' },
-    { key: 'cool',     name: '냉철',   val: 6, mod: {},        desc: '경고를 거의 받지 않는다.' },
-    { key: 'odd',      name: '괴짜',   val: 7, mod: { t: 1 },  desc: '예측할 수 없는 플레이.' },
-    { key: 'diligent', name: '성실',   val: 5, mod: {},        desc: '훈련 효과가 크다.' },
-    { key: 'streaky',  name: '기복',   val: 4, mod: {},        desc: '체력에 따라 기복이 있다.' },
-    { key: 'brute',    name: '폭군',   val: 6, mod: { p: 1 },  desc: '힘은 세지만 경고가 잦다.' }
+    { key: 'clutch',   name: '승부사', val: 8, mod: {},        desc: '후반 막판에 눈빛이 달라진다.',
+      fx: { lateAcc: 0.05, lateXg: 0.05 }, fxText: '80분 이후 슛 정확도·xG +5%' },
+    { key: 'gale',     name: '질풍',   val: 9, mod: { s: 1 },  desc: '발이 유난히 빠르다.',
+      fx: { spd: 0.03 }, fxText: '이동 속도 +3%' },
+    { key: 'artist',   name: '예술가', val: 8, mod: { t: 1 },  desc: '볼 터치가 섬세하다.',
+      fx: { passErr: -0.06 }, fxText: '패스 오차 −6% · 볼 터치 안정' },
+    { key: 'spirit',   name: '투혼',   val: 7, mod: { p: 1 },  desc: '몸을 아끼지 않는다.',
+      fx: { tackle: 0.04, train: 0.04 }, fxText: '태클·경합 +4% · 훈련 +4%' },
+    { key: 'leader',   name: '지휘관', val: 9, mod: { cap: 2 }, desc: '동료를 이끄는 목소리.',
+      fx: { teamPress: 0.02 }, fxText: '팀 압박 +2% · 캡틴 +2' },
+    { key: 'cool',     name: '냉철',   val: 6, mod: {},        desc: '경고를 거의 받지 않는다.',
+      fx: { cardCut: 0.25 }, fxText: '경고·퇴장 확률 −25%' },
+    { key: 'odd',      name: '괴짜',   val: 7, mod: { t: 1 },  desc: '예측할 수 없는 플레이.',
+      fx: { dribble: 0.04, shotAcc: 0.04 }, fxText: '드리블 돌파·변칙 슛 +4%' },
+    { key: 'diligent', name: '성실',   val: 5, mod: {},        desc: '훈련 효과가 크다.',
+      fx: { train: 0.10 }, fxText: '훈련 성장 +10%' },
+    { key: 'streaky',  name: '기복',   val: 4, mod: {},        desc: '체력에 따라 기복이 있다.',
+      fx: { train: -0.06 }, fxText: '훈련 성장 −6% · 체력 기복' },
+    { key: 'brute',    name: '폭군',   val: 6, mod: { p: 1 },  desc: '힘은 세지만 경고가 잦다.',
+      fx: { cardCut: -0.30 }, fxText: '힘 +1 · 경고·퇴장 +30%' }
   ];
   DS.TRAITS = TRAITS;
   function traitOf(key) {
@@ -2192,6 +2206,16 @@
     return TRAITS[0];
   }
   DS.traitOf = traitOf;
+  /* v125 — 개성 효과 조회: 경기 엔진이 선수마다 한 번씩 읽는다(없으면 {}) */
+  DS.traitFxOf = function (p) {
+    var tr = (p && p.trait) ? traitOf(p.trait) : null;
+    return (tr && tr.fx) ? tr.fx : {};
+  };
+  /* v125 — 상세보기 '특기' 행에 붙는 +효과 한 줄 */
+  DS.traitFxText = function (key) {
+    var tr = traitOf(key);
+    return (tr && tr.fxText) ? tr.fxText : '';
+  };
 
   /* ─────────────────────────  리그 팀  ───────────────────────── */
   /* ── v22 — 1부 / 2부 리그 (각 20팀 · 총 40팀 체제) ──
@@ -2746,9 +2770,9 @@
      실제 능력치 합산값은 rawRating()으로 따로 본다(성장 캡 판정용). */
   function potOf(p) {
     var v = p && typeof p.pot === 'number' ? p.pot : 99;
-    /* v42 — 한계 돌파(각성): 각성 1단계마다 잠재 상한이 +1 열린다(최대 +5).
-       잠재 90 레전드도 각성 5단계면 95까지 자랄 수 있다 — 끝없는 육성의 축. */
-    if (p && typeof p.awaken === 'number' && p.awaken > 0) { v += clamp(p.awaken, 0, 5); }
+    /* v125 — 한계 돌파(각성) 보상 강화: 각성 1단계마다 잠재 상한 +2 (최대 5단계 = +10, 상한 99).
+       v124까지는 +1(최대 +5)이라 "각성해도 크게 달라지지 않는다"는 지적을 받았다. */
+    if (p && typeof p.awaken === 'number' && p.awaken > 0) { v += clamp(p.awaken, 0, 5) * 2; }
     return clamp(v, 20, 99);
   }
   /* v39 — 등급별 잠재 구간. 유저 제보: "잠재력 상한이 이상함, 은인데 70을 못넘김".
@@ -3016,6 +3040,29 @@
     p.dev = Math.round(((p.dev || 0) + amt) * 100) / 100;
     p.stats = statSheet(p);
     return applied;
+  };
+  /* v125 — 각성(한계 돌파)이 **즉시 OVR +1** 을 같이 준다.
+     잠재 상한만 열리면 그 자리에서는 달라지는 게 없어 보이므로, 주 가중치 기본기(s·t·p)에
+     소수 성장(0.04씩)을 넣어 rawRating 이 정확히 +1 오를 때까지 올린다(잠재 상한 안에서만).
+     능력치가 이미 10(최대)이거나 raw 가 99면 더 올릴 자리가 없으므로 0을 돌려준다. */
+  DS.awakenOvrUp = function (p) {
+    if (!p) { return 0; }
+    var before = rawRating(p), pot = potOf(p), w = POS[p.pos].w, guard = 0;
+    var order = ['s', 't', 'p'].sort(function (a, b) { return (w[b] || 0) - (w[a] || 0); });
+    while (rawRating(p) <= before && guard < 400) {
+      guard += 1;
+      var moved = false, i;
+      for (i = 0; i < order.length; i++) {
+        if (rawRating(p) >= pot) { break; }
+        if (effStat(p, order[i]) >= 9.99) { continue; }
+        DS.growSoft(p, order[i], 0.04);
+        moved = true;
+        if (rawRating(p) > before) { break; }
+      }
+      if (!moved) { break; }
+    }
+    p.stats = statSheet(p);
+    return rawRating(p) - before;
   };
   /* v33 — 이미 상한을 넘은 세이브(ovr > pot)를 표시·성장 기준에서 정리한다. */
   DS.atPotCap = function (p) { return !!p && rawRating(p) >= potOf(p); };

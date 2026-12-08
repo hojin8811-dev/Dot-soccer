@@ -997,6 +997,19 @@
   function ctacWing() { return (ctacN('wide') - 50) / 50 * 1.15; }
   function lockKeyOf(p) { return (p && p.player && p.player.lock) || ''; }
   function lockVal(p, k) { var f = DS.LOCK_FX && DS.LOCK_FX[lockKeyOf(p)]; return f && typeof f[k] === 'number' ? f[k] : 0; }
+  /* ═════════ v125 — 개성(특기) 실효 ═════════
+     v124까지 개성은 선수 생성 시 기본기 ±1과 훈련 배율에만 쓰여 경기 중에는 보이지 않았다.
+     이제 DS.traitFxOf(player) 의 계수만 읽어 판정식 구조를 바꾸지 않고 계수로만 더한다.
+       · clutch 80분 이후 슛 정확도·xG ×1.05   · gale 이동 속도 ×1.03
+       · artist 패스 오차 ×0.94              · spirit 태클 ×1.04
+       · leader 팀 압박 ×1.02 (필드에 있으면)  · cool 경고/퇴장 ×0.75
+       · odd 드리블 +4%p · 슛 ×1.04          · (훈련 계수는 DS.trainMultOf 담당) */
+  function tfx(p, k) {
+    var f = (p && DS.traitFxOf) ? DS.traitFxOf(p.player) : null;
+    return (f && typeof f[k] === 'number') ? f[k] : 0;
+  }
+  function traitKeyOf(p) { return (p && p.player && p.player.trait) || ''; }
+  var leaderOn = { home: 0, away: 0 };      /* 필드에 '지휘관' 개성 선수가 있는가(recountLocks 가 갱신) */
   /* 같은 성향 3명↑ 3%, 5명↑ 6% — 가산 확률 */
   function synOf(side, key) {
     var c = (lockCount[side] || {})[key] || 0;
@@ -1005,10 +1018,12 @@
   function recountLocks() {
     var i, q, k;
     lockCount = { home: blankLockCount(), away: blankLockCount() };
+    leaderOn = { home: 0, away: 0 };
     for (i = 0; i < players.length; i++) {
       q = players[i];
       k = lockKeyOf(q);
       if (k && lockCount[q.side] && typeof lockCount[q.side][k] === 'number') { lockCount[q.side][k] += 1; }
+      if (!q.off && traitKeyOf(q) === 'leader') { leaderOn[q.side] = 1; }
     }
     recountN++;
   }
@@ -1044,15 +1059,7 @@
   var v107cfg = {};
   /* v109 — 팀컬러·7각 상성 페이로드 { home:{key,value,count}, away:{...}, edge, edgeSide, edgeOvr } */
   var v109cfg = {};
-  function secMainOf(p) {
-    var m = v107cfg.secMain;
-    if (!m || !m.pos || !p || p.side !== 'home') { return null; }
-    return m.pos.indexOf(p.pos) >= 0 ? m : null;
-  }
-  function secLv(p, stat) {
-    var m = secMainOf(p);
-    return (m && m.stat === stat) ? (m.lvl || 0) : 0;
-  }
+  /* v125 — 스페셜 비서는 포메이션 조건 없이 상시 버프 2줄만 쓴다(게임 페이로드의 secMain 폐지). */
   var v42t = { captainPress: 0, captainErr: 0 };
   /* ── v61 — 패시브 24종 확장 계측 (QA/검증용). 모든 값은 0에서 시작한다. ── */
   function blankV61() {
@@ -1072,6 +1079,11 @@
     };
   }
   var v61t = blankV61();
+  /* ── v125 — 개성(특기)이 이번 경기에서 실제로 적용된 횟수(QA/검증용) ── */
+  function blankV125() {
+    return { artist: 0, oddDrib: 0, oddShot: 0, clutch: 0, gale: 0, spirit: 0, cool: 0, leader: 0 };
+  }
+  var v125t = blankV125();
   /* ═════════════ v62 — 결정적 순간 완급 조절 · 헤더 경합 타격감 · 스포츠 웹툰 컷인 ═════════════
      ① 완급: 박스 안 결정적 슛·1:1 칩·PK에서 0.45~0.55초 슬로우. ×2/×3 배속에서도 배속 영향을
         6분의 1로 눌러(v62EffK) '멈칫'이 실제로 느껴진다. 쿨다운 6초로 남발하지 않는다.
@@ -3566,12 +3578,12 @@
       (function () { var e = talkEng(); if (e && e.press && talkWin(e)) { press += e.press; } })();
       /* v42 — 감독 스킬 [압박 트리거] · 주장의 품격 */
       press += (v42cfg.mgrPress || 0) + v42t.captainPress;
-      /* v107 — 스페셜 비서 메인 [압박·활동량] : 지정 포메이션의 해당 포지션만 */
-      if (v107cfg.secMain && v107cfg.secMain.stat === 'press') { press += (v107cfg.secMain.lvl || 0) * 2; }
     } else if (side === 'away') {
       /* v42 — 챌린지 타워 [상대 압박 극대화] */
       if (v42cfg.rule && v42cfg.rule.awayPress) { press += v42cfg.rule.awayPress; }
     }
+    /* v125 — 개성 [지휘관]: 필드에 지휘관 개성 선수가 있으면 팀 압박 +2% */
+    if (leaderOn[side]) { press *= 1.02; }
     /* v18 ② — 존 디펜스: 공 소유자에게 붙는 인원은 최대 2명(압박 1 + 커버 1).
        v20 — 홈이 '총공세 + 전방 압박'을 직접 지시했을 때만 3명까지 허용한다. */
     var n = press >= 62 ? 2 : 1;
@@ -4448,6 +4460,7 @@
     if (v107cfg.fireSkin && V105.skins[v107cfg.fireSkin]) { V105.skin = v107cfg.fireSkin; }
     v42t = { captainPress: 0, captainErr: 0 };
     v61t = blankV61();
+    v125t = blankV125();
     v62t = blankV62();                           /* v62 — 완급·헤더 경합·웹툰 컷인 계측 초기화 */
     (function () {
       var i2, b2;
@@ -5202,6 +5215,21 @@
     say(U.josa(info.out, '이/가') + ' 나가고 ' + U.josa(info.inn, '이/가') + ' 들어옵니다. (' + info.min + "' 교체)", 'tactic');
   }
 
+  /* v125 — 개성(특기)이 이번 경기에서 실제로 적용된 횟수 · 필드 위 특기 목록 */
+  M.v125 = function () {
+    var out = [], i, q, seen = {};
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (!q.player || !q.player.trait) { continue; }
+      var k = q.side + ':' + q.player.trait;
+      if (seen[k]) { continue; }
+      seen[k] = 1;
+      out.push({ id: q.player.id, name: q.player.name, side: q.side, trait: q.player.trait,
+        fx: DS.traitFxOf(q.player), text: DS.traitFxText(q.player.trait) });
+    }
+    return { applied: JSON.parse(JSON.stringify(v125t)), onPitch: out,
+      leader: { home: !!leaderOn.home, away: !!leaderOn.away } };
+  };
   M.v124sub = function () {
     var out = [], i, q;
     for (i = 0; i < players.length; i++) {
@@ -7601,6 +7629,8 @@
   function movePlayer(p, dt) {
     var spd = (9.2 + (p.player.stats.spd / 99) * 8.2) * PACE;
     if (isGK(p)) { spd = (10.4 + p.player.stats.spd / 40) * PACE; }
+    /* v125 — 개성 [질풍]: 이동·가속 속도 +3% */
+    if (tfx(p, 'spd')) { spd *= 1 + tfx(p, 'spd'); v125t.gale += 1; }
     /* v49 ② — 스위퍼 키퍼가 달려 나올 때는 한 박자 빠르다 */
     if (isGK(p) && p.sweepT > 0) { spd *= 1.45; }
     if (ball.carrier === p) { spd *= 0.93; }
@@ -8877,11 +8907,11 @@
     if (p.side === 'home') {
       err *= (1 - v42t.captainErr);
       if (v42cfg.formLv > 1) { err *= (1 - 0.012 * (v42cfg.formLv - 1)); }
-      /* v107 — 스페셜 비서 메인 [패스] : 지정 포지션의 패스 오차 */
-      err *= (1 - Math.min(0.10, secLv(p, 'pass') * 0.018));
       /* v124 — 레전드 감독 전용 오라(패스의 그물 · 하프스페이스 창의) */
       if (v42cfg.passErrCut) { err *= (1 - clamp(v42cfg.passErrCut, 0, 0.3)); }
     }
+    /* v125 — 개성 [예술가]: 패스 오차 −6% (볼 터치 안정) */
+    if (tfx(p, 'passErr')) { err *= 1 + tfx(p, 'passErr'); v125t.artist += 1; }
     if (v42cfg.rule && v42cfg.rule.passErr) { err *= v42cfg.rule.passErr; }
     /* v40 — 하프타임 팀 토크: 침착 유지는 실수를 줄이고, 격려는 집중력을 조금 올린다 */
     if (p.side === 'home' && talk) {
@@ -9175,6 +9205,8 @@
       bonus += (DS.subK(p.player, 'phy', 0.20) - 1) * 0.18;
       v98t.sub.drb += 1; v98t.sub.phy += 1;
     }
+    /* v125 — 개성 [괴짜]: 예측할 수 없는 돌파 +4%p */
+    if (tfx(p, 'dribble')) { bonus += tfx(p, 'dribble'); v125t.oddDrib += 1; }
     /* v61 — 팬텀 드리블(평지) · 측면 돌파(터치라인·측면 포지션)
        — 수비를 제치는 돌파 확률에 직접 들어간다 */
     var dpb2 = pbOf(p);
@@ -10244,8 +10276,9 @@
     if (pb.subFin > 0 && p.subbedIn != null && minute() >= 60) { acc += pb.subFin; }
     if (p.side === 'home') { acc += (v42cfg.mgrAcc || 0); }
     else { acc -= (v42cfg.oppAccCut || 0); }
-    /* v107 — 스페셜 비서 메인 [슈팅] : 지정 포지션 선수의 슛 정확도 */
-    acc += secLv(p, 'shoot') * 0.006;
+    /* v125 — 개성: 괴짜(변칙 슛) 는 정확도 ×1.04, 승부사는 80분 이후 ×1.05 */
+    if (tfx(p, 'shotAcc')) { acc *= 1 + tfx(p, 'shotAcc'); v125t.oddShot += 1; }
+    if (minute() >= 80 && tfx(p, 'lateAcc')) { acc *= 1 + tfx(p, 'lateAcc'); v125t.clutch += 1; }
     /* v25c (B1) — 박스 안 결정력: 가까운 슛은 골문으로 향할 확률을 조금 더 준다 */
     if (distOld < 11.5) { acc += 0.05; }
     /* v39 — 득점 상향: 경기당 0.96골 · 0:0 48.6%을 1.9~2.5골 · 0:0 15% 이하로 끌어올린다.
@@ -10284,8 +10317,8 @@
     if (minute() >= 70) { xg += pb.lateXg; }
     if (longshot) { xg += pb.longXg; }
     if (distOld < 18) { xg += pb.boxXg + (p.side === 'home' ? (v42cfg.mgrBoxXg || 0) : 0); }
-    /* v107 — 스페셜 비서 메인 [슈팅] : 지정 포지션 선수의 xG */
-    xg += secLv(p, 'shoot') * 0.008;
+    /* v125 — 개성 [승부사]: 80분 이후 xG ×1.05 (괴짜의 변칙 슛은 acc 쪽에 반영) */
+    if (minute() >= 80 && tfx(p, 'lateXg')) { xg *= 1 + tfx(p, 'lateXg'); }
     /* v61 — 공중전 지배자(헤더 xG) · 트랜지션(역습 창 결정력) · 슈퍼 서브(후반 투입) */
     if (pb.headXg > 0 && fin && (fin.kind === 'header' || fin.kind === 'dive')) { xg += pb.headXg; }
     if (pb.transXg > 0 && play.counterSide === p.side && (play.counterT || 0) > 0) { xg *= 1 + pb.transXg; }
@@ -11989,8 +12022,8 @@
     defSkill += lockVal(defender, 'tackle') * 30 + synOf(defender.side, 'dev') * 40;
     /* v42 — 철벽 수비 패시브 · 감독 [수비 조직] */
     defSkill += pbOf(defender).def + (defender.side === 'home' ? (v42cfg.mgrDef || 0) : 0);
-    /* v107 — 스페셜 비서 메인 [수비·선방] : 지정 포지션 선수의 태클/선방 */
-    defSkill += secLv(defender, 'def') * 1.2;
+    /* v125 — 개성 [투혼]: 경합·태클 성공률 ×1.04 */
+    if (tfx(defender, 'tackle')) { defSkill *= 1 + tfx(defender, 'tackle'); v125t.spirit += 1; }
     /* v61 — 대인 마크(수비 능력) · 최후방 조율(아군 수비진 안정) */
     (function () {
       var dpb = pbOf(defender);
@@ -12222,6 +12255,11 @@
       ? (inBox ? V98.cardRbox : (prog > 0.68 ? V98.cardR3 : V98.cardR))
       : (inBox ? 0.10 : (prog > 0.70 ? 0.07 : 0.03));
     var yP = (V98.on && V98.foulOn) ? V98.cardY : 0.34;
+    /* v125 — 개성 [냉철]: 경고·퇴장 확률 −25% (폭군은 +30%) */
+    if (tfx(defender, 'cardCut')) {
+      var ck2 = Math.max(0, 1 - tfx(defender, 'cardCut'));
+      redP *= ck2; yP *= ck2; v125t.cool += 1;
+    }
     if (chance(redP)) { redCard(defender, rs.name); v98t.cards[defender.side] += 1; }
     else if (chance(yP)) { caution(defender, rs.name); v98t.cards[defender.side] += 1; }
     v50ScriptedMove('foul');                /* v50 — 휘슬 뒤 공을 반칙 지점(선수 발밑)에 놓는 프레임 */
@@ -20521,17 +20559,10 @@
   M.v107 = function () {
     return {
       skin: V105.skin, skins: Object.keys(V105.skins),
-      sec: v107cfg.secMain ? { form: v107cfg.secMain.form, pos: v107cfg.secMain.pos.slice(), stat: v107cfg.secMain.stat, lvl: v107cfg.secMain.lvl } : null,
+      sec: null,
       syn: (v107cfg.syn || []).map(function (x) { return x.k || ''; }),
       aiBonus: v107cfg.aiBonus || 0,
-      homeShootBuff: (function () {
-        var out = [], i, q;
-        for (i = 0; i < players.length; i++) {
-          q = players[i];
-          if (q.side === 'home' && secLv(q, 'shoot') > 0) { out.push({ name: q.player.name, pos: q.pos, lv: secLv(q, 'shoot') }); }
-        }
-        return out;
-      })()
+      homeShootBuff: []
     };
   };
   /* v105 — 하네스 전용: 실제 goal() 을 골라서 발동(특화 골 팝업·비네트·미니 컷인 캡처용)

@@ -1,0 +1,64 @@
+/*! 꼬마일레븐 FC v125 — 개성(특기) 실효 + 각성 보상 강화 + 벤치 EXP 50% + 스페셜 비서 상시 버프 2줄
+   ─────────────────────────────────────────────────────────────────────────────
+   v124까지의 레이아웃·색은 그대로 두고, 이번 버전이 새로 그리는 부품만 스타일한다.
+     .tfx          선수 상세보기 '특기' 행 — 이름 옆 +효과(초록 알약)
+     .aw-up        각성(한계 돌파) 안내 — 잠재 +2 · 즉시 OVR +1 · 패시브 상한 +1
+     .ex-tag.bench 결과서 경험치 줄 — '벤치 50%' 태그
+     .sec-lines    비서실 2줄(공통·개성) — 둘 다 '상시'
+     .ib-buffs     상점 스페셜 비서 카드 2줄 버프(잘림 없이)
+     .ic-buffs     결제 확인 창의 2줄 버프
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* ── 선수 상세: 특기 +효과 ── */
+#modal .sheet .set-row .tfx,
+.set-row .tfx {
+  font-style: normal; font-size: 9px; font-weight: 800; letter-spacing: -.2px;
+  padding: 1px 5px; border-radius: 6px; margin-left: 2px; white-space: nowrap;
+  background: rgba(200, 241, 105, .18); color: #b7ea6e; border: 1px solid rgba(200, 241, 105, .32);
+}
+#modal .sheet .set-row .tfx { background: rgba(200, 241, 105, .16); color: #d8f7a2; }
+
+/* ── 각성 안내 한 줄 ── */
+.aw-up {
+  margin-top: 4px; font-size: 8.5px; font-weight: 700; line-height: 1.35; color: #cbe3d5;
+  text-align: center; word-break: keep-all;
+}
+.aw-up b { color: #ffd98a; font-weight: 900; }
+.aw-up i { font-style: normal; color: #9fc0b0; margin-left: 3px; }
+#modal .sheet .aw-up { color: #cbe4d7; }
+
+/* ── 결과서: 벤치 50% 태그 ── */
+.ex-nm .ex-tag.bench { background: rgba(120, 190, 255, .30); color: #0d2a45; }
+#modal .sheet .ex-tag.bench { background: #8fc8ff; color: #0a2036; }
+
+/* ── 비서실 2줄 — 공통·개성 모두 '상시' ── */
+.sec-lines .sl-main b { color: #1d3b07; background: linear-gradient(180deg, #d6fb8a, #a8da4e); }
+.sec-lines .sl-main span, .sec-lines .sl-sub span { min-width: 0; }
+.sec-lines em.on { flex: 0 0 auto; }
+
+/* ── 상점 스페셜 비서 카드: 2줄 버프(말줄임 없이) ── */
+.ib-card.ksec .ib-buffs {
+  width: 100%; display: grid; gap: 2px; margin-top: 1px;
+}
+.ib-card.ksec .ib-bf {
+  display: block; width: 100%; font-size: 8px; line-height: 1.2; font-weight: 900; letter-spacing: -.2px;
+  white-space: normal; word-break: keep-all; text-align: center;
+  padding: 2px 3px; border-radius: 5px;
+}
+.ib-card.ksec .ib-bf.cm { background: rgba(240, 193, 90, .18); color: #ffdf9e; border: 1px solid rgba(240, 193, 90, .34); }
+.ib-card.ksec .ib-bf.ow { background: rgba(200, 241, 105, .14); color: #dcf8a6; border: 1px solid rgba(200, 241, 105, .30); }
+.ib-card.have .ib-bf { opacity: .92; }
+
+/* ── 결제 확인 창: 2줄 버프 ── */
+.ic-buffs { display: grid; gap: 2px; margin: 3px 0 1px; }
+.ic-buffs span {
+  display: block; font-size: 9px; font-weight: 900; line-height: 1.2; color: #eaffc8;
+  background: rgba(200, 241, 105, .12); border: 1px solid rgba(200, 241, 105, .26);
+  border-radius: 6px; padding: 2px 6px; word-break: keep-all;
+}
+
+/* ── 아주 낮은 가로 화면: 카드 2줄이 두 줄에서 잘리지 않게 여백만 접는다 ── */
+@media (max-height: 380px) {
+  .ib-card.ksec .ib-bf { font-size: 7.5px; padding: 1px 3px; }
+  .ib-card.ksec .ib-face { max-height: 40px; }
+}

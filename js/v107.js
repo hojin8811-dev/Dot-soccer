@@ -1,5 +1,5 @@
 /*! 꼬마일레븐 FC v107 — 감독별 특화 스킬트리 · 선수 성향 시너지 · 국가대표팀 월드컵 · AI 동반 성장 ·
-    구장 프레스티지/전지훈련 골드 싱크 · 스페셜 비서 10명 2줄 정체성 · 골 폭죽/엠블럼 스킨 · 유저 대전 광장.
+    구장 프레스티지/전지훈련 골드 싱크 · 스페셜 비서 11명 상시 버프 2줄 · 골 폭죽/엠블럼 스킨 · 유저 대전 광장.
 
     이 파일은 '데이터 + 순수 계산 + 서버 클라이언트'만 담는다. 화면(HTML)과 게임 상태 저장은 game.js 가 맡고,
     경기 중 적용은 match.js 가 cfg.v107 을 읽어 처리한다. 로드 순서: data.js → pvp.js → v107.js → match.js → game.js.
@@ -287,48 +287,54 @@
   };
 
   /* ═══════════════════════════════════════════════════════════════
-     ③ 스페셜 비서 11명 — 메인(포메이션 지정 포지션 버프) + 서브(구단 운영 보너스)
-     DS.SECRETARIES 의 premium 11명(v122 — 한하늘 포함). 정확히 2줄로만 설명한다.
+     ③ 스페셜 비서 11명 — v125 개편 (호진님: "그림만 바뀌면 누가 사ㅋㅋ")
+        · 1번 줄 **공통**: 경기 수익 +5% — 스페셜 비서면 누구든 늘 켜진다.
+        · 2번 줄 **개성**: 비서 역할에 맞는 상시 효과 1줄(11명 각각 다르게).
+        · v107~v124의 포메이션 조건('4-4-2 일 때 …')은 **폐지** — 포메이션이 안 맞아도 항상 작동한다.
+        · game.js(수입·스폰서·팬·EXP·유소년·훈련·이적 할인·회복·상금·후보)와
+          match.js(상대 결정력)가 secSub(id, key) 한 곳으로 읽는다.
      ═══════════════════════════════════════════════════════════════ */
-  /* stat: shoot(슛 정확도·xG) · def(수비·선방) · pass(패스·스루) · press(압박·체력) */
+  var SEC_COMMON = { k: 'income', v: 0.05, label: '경기 수익 +5%' };
   var SEC = {
-    /* v122 — 한하늘은 스페셜로 승격(기본은 강준호). 비서실 매니저다운 '정리·운영' 보정. */
-    sec_haneul: { main: { form: '4-4-2', pos: ['CM', 'LB', 'RB'], stat: 'pass', lvl: 3, label: '4-4-2 · 측면 패스 +3Lv' },
-      sub: { k: 'income', v: 0.02, label: '경기 수입 +2%' } },
-    sec_yerin: { main: { form: '4-4-2', pos: ['CB', 'LB', 'RB', 'GK'], stat: 'def', lvl: 4, label: '4-4-2 · 수비진+GK 수비 +4Lv' },
-      sub: { k: 'income', v: 0.03, label: '경기 수입 +3%' } },
-    sec_yunseul: { main: { form: '4-3-3', pos: ['ST', 'CF', 'LW', 'RW'], stat: 'shoot', lvl: 4, label: '4-3-3 · 윙어+ST 슈팅 +4Lv' },
-      sub: { k: 'fans', v: 0.15, label: '경기 팬 획득 +15%' } },
-    sec_sera: { main: { form: '3-5-2', pos: ['CM', 'DM', 'AM'], stat: 'pass', lvl: 4, label: '3-5-2 · 중원 패스/탈취 +4Lv' },
-      sub: { k: 'oppxg', v: 0.03, label: '상대 결정력 −3%' } },
-    sec_ideon: { main: { form: '4-2-3-1', pos: ['AM', 'CM', 'ST'], stat: 'press', lvl: 3, label: '4-2-3-1 · 2선 압박/활동량 +3Lv' },
-      sub: { k: 'exp', v: 0.10, label: '경기 EXP +10%' } },
-    sec_jua: { main: { form: '5-3-2', pos: ['CB', 'GK'], stat: 'def', lvl: 4, label: '5-3-2 · CB+GK 수비/선방 +4Lv' },
-      sub: { k: 'sponsor', v: 0.05, label: '스폰서 수입 +5%' } },
-    sec_hayun: { main: { form: '4-1-4-1', pos: ['DM', 'CM'], stat: 'pass', lvl: 3, label: '4-1-4-1 · 홀딩 패스 +3Lv' },
-      sub: { k: 'scout', v: 1, label: '스카우트 후보 +1명' } },
-    sec_somi: { main: { form: '3-4-2-1', pos: ['AM', 'ST', 'CF'], stat: 'shoot', lvl: 4, label: '3-4-2-1 · 2선+원톱 슈팅 +4Lv' },
-      sub: { k: 'card', v: 3, label: '전술 카드 코스트 −3' } },
-    sec_harin: { main: { form: '4-4-1-1', pos: ['CF', 'AM'], stat: 'shoot', lvl: 3, label: '4-4-1-1 · 섀도우 슈팅 +3Lv' },
-      sub: { k: 'youth', v: 0.06, label: '유소년 성장 +6%' } },
-    sec_segyeong: { main: { form: '3-4-1-2', pos: ['ST', 'CF'], stat: 'shoot', lvl: 3, label: '3-4-1-2 · 투톱 슈팅 +3Lv' },
-      sub: { k: 'recover', v: 2, label: '경기 후 체력 회복 +2' } },
-    sec_chaerin: { main: { form: '4-2-2-2', pos: ['ST', 'CF', 'AM'], stat: 'shoot', lvl: 4, label: '4-2-2-2 · 하프스페이스 슈팅 +4Lv' },
-      sub: { k: 'prize', v: 0.04, label: '시즌 상금 +4%' } }
+    /* 비서실 매니저 — 보고 정리 그 자체 */
+    sec_haneul: { own: { k: 'exp', v: 0.06, label: '경기 EXP +6%' } },
+    /* 수석 비서 — 구단 계약·보고 */
+    sec_yerin: { own: { k: 'sponsor', v: 0.04, label: '스폰서 수입 +4%' } },
+    /* 응원단장 — 관중석 */
+    sec_yunseul: { own: { k: 'fans', v: 0.10, label: '팬 획득 +10%' } },
+    /* 데이터 분석관 — 상대 분석 */
+    sec_sera: { own: { k: 'oppxg', v: 0.02, label: '상대 결정력 −2%' } },
+    /* 트레이닝 코치 — 몸만들기 */
+    sec_ideon: { own: { k: 'train', v: 0.05, label: '훈련 성장 +5%' } },
+    /* 미디어 담당 — 상금·인터뷰 */
+    sec_jua: { own: { k: 'prize', v: 0.03, label: '시즌 상금 +3%' } },
+    /* 스카우트 — 후보 발굴 */
+    sec_hayun: { own: { k: 'scout', v: 1, label: '스카우트 후보 +1명' } },
+    /* 전술 보조 — 전술 카드 */
+    sec_somi: { own: { k: 'card', v: 2, label: '전술 카드 코스트 −2' } },
+    /* 의전 비서 — 협상 자리 */
+    sec_harin: { own: { k: 'nego', v: 0.04, label: '이적 영입 할인 4%' } },
+    /* 메디컬 트레이너 — 회복 */
+    sec_segyeong: { own: { k: 'recover', v: 1, label: '경기 후 체력 회복 +1' } },
+    /* 명예·시상 담당 — 기록과 유소년 */
+    sec_chaerin: { own: { k: 'youth', v: 0.05, label: '유소년 성장 +5%' } }
   };
+  V.SEC_COMMON = SEC_COMMON;
   V.SEC = SEC;
-  V.sec = function (id) { return SEC[id] || null; };
+  V.sec = function (id) { return SEC[id] ? { common: SEC_COMMON, own: SEC[id].own } : null; };
+  /* 비서 한 명의 2줄(공통 → 개성). 비서실·상점·결제 확인이 같은 배열을 읽는다. */
+  V.secLines = function (id) { var d = SEC[id]; return d ? [SEC_COMMON, d.own] : []; };
   /* 포메이션 가족 비교 — 4-3-3W 같은 변형도 4-3-3 으로 친다 */
   V.formFam = function (f) { return String(f || '').replace(/[DWC]$/, ''); };
-  V.secActive = function (id, formation) {
-    var d = SEC[id];
-    if (!d) { return null; }
-    return V.formFam(d.main.form) === V.formFam(formation) ? d.main : null;
-  };
+  /* v125 — 포메이션 조건 폐지: 하위 호환용으로 남긴다(항상 null). */
+  V.secActive = function () { return null; };
+  /* 지금 모신 비서의 키별 실제 계수(공통 + 개성 합산) */
   V.secSub = function (id, key) {
-    var d = SEC[id];
-    if (!d || !d.sub || d.sub.k !== key) { return 0; }
-    return d.sub.v || 0;
+    var d = SEC[id], v = 0;
+    if (!d) { return 0; }
+    if (SEC_COMMON.k === key) { v += SEC_COMMON.v; }
+    if (d.own.k === key) { v += d.own.v; }
+    return v;
   };
 
   /* ═══════════════════════════════════════════════════════════════

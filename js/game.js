@@ -466,7 +466,7 @@
        tut      : 첫 시작 브리핑(감독님께 설명) 진행 { done, step, runs }
        brief    : 마지막으로 띄운 경기 보고의 라운드(같은 경기로 두 번 띄우지 않는다)
        hide     : 홈 한 줄 배너 닫기(라운드 단위) */
-  /* v122 — 기본(tier basic) 비서 id 목록 — 강준호·한하늘. 모두 무료 해금, 새 게임 기본은 강준호 */
+  /* v122 — 기본(tier basic) 비서 id 목록 — 지금은 강준호 한 명(무료). v122에서 한하늘은 스페셜로 승격했다. */
   function secBasicIds() {
     var out = [], i, arr = DS.SECRETARIES || [];
     for (i = 0; i < arr.length; i++) { if (arr[i] && arr[i].tier === 'basic') { out.push(arr[i].id); } }
@@ -493,7 +493,7 @@
     if (!S.secretary || typeof S.secretary !== 'object') { S.secretary = defaultSecretary(); }
     var x = S.secretary, i, bi = secBasicIds();
     if (!Array.isArray(x.unlocked)) { x.unlocked = secBasicIds(); }
-    /* v122 — 기본 비서는 모두 무료 해금(강준호·한하늘). 기본이 바뀌어도 예전 기본 비서 선택은 유지된다 */
+    /* 기본 비서(강준호)는 항상 무료 해금. 기본이 바뀌어도 예전 기본 비서 선택은 유지된다 */
     for (i = 0; i < bi.length; i++) {
       if (x.unlocked.indexOf(bi[i]) < 0) { x.unlocked.unshift(bi[i]); }
     }
@@ -949,7 +949,7 @@
       /* v89 — 구단 비서 상태 보정. 옛 세이브(이미 경기를 치른 구단)는 첫 브리핑을 접어 둔다. */
       if (!d.secretary || typeof d.secretary !== 'object') { d.secretary = defaultSecretary(); }
       if (!Array.isArray(d.secretary.unlocked)) { d.secretary.unlocked = secBasicIds(); }
-      /* v122 — 기본 비서는 모두 무료 해금. 예전 기본 비서(한하늘) 선택은 그대로 둔다 */
+      /* 기본 비서(강준호)는 무료 해금. 예전에 한하늘을 모시던 세이브의 선택은 그대로 둔다 */
       var _bi = secBasicIds(), _bj;
       for (_bj = 0; _bj < _bi.length; _bj++) {
         if (d.secretary.unlocked.indexOf(_bi[_bj]) < 0) { d.secretary.unlocked.unshift(_bi[_bj]); }
@@ -2113,7 +2113,7 @@
        ② 경기를 마치고 공식전 홈으로 돌아오면 직전 결과 + 지금 챙길 것을 보고한다
           (체력 경고 · 이적시장 개장/마감 · 은퇴 대상 · 다음 상대)
        ③ 특별 이벤트(라커룸 · 편지 · 유소년 졸업 · 보드 목표)가 생기면 '보고드릴 일이 있습니다'로 알린다
-       ④ 스페셜 비서 10명은 잠금 상태로 두고, 나중에 과금 상품으로 열 수 있게 구조만 잡아 둔다
+       ④ 스페셜 비서(지금 11명)는 잠금 상태로 두고, 과금 상품으로 열 수 있게 구조만 잡아 둔다
      화면: #m-sec 오버레이(카드 최대 94vh · 내부 스크롤) + 홈 한 줄 배너 + 상단 [👩 비서] 칩.
      ══════════════════════════════════════════════════════════════════════════════ */
   var SEC_TUT_CACHE = null;
@@ -3365,23 +3365,23 @@
     if (S.condition < COND_WARN) { return '감독님, 지금 체력 <b>' + S.condition + '</b>입니다. 회복부터 챙기시죠.'; }
     return esc(sec.line);
   }
-  /* v107 — 스페셜 비서의 '정체성 2줄' : ⓪ 메인(포메이션 지정 포지션 버프) ① 서브(구단 운영 보너스)
-     비서 시트·로스터·경기 결과서가 같은 문구를 읽어 화면과 실제 효과가 어긋나지 않게 한다. */
+  /* v125 — 스페셜 비서의 '정체성 2줄'
+     ① 공통 경기 수익 +5% ② 각자 개성 효과 1줄 — 포메이션 조건 없이 **항상** 켜져 있다.
+     비서 시트·로스터·상점 카드·경기 결과서가 같은 배열(V107.secLines)을 읽어 화면과 실제 효과가 어긋나지 않는다. */
   function secLinesOf(id) {
-    var d = DS.V107 ? DS.V107.sec(id) : null;
-    if (!d) { return null; }
-    return {
-      main: { text: d.main.label, on: DS.V107.formFam(d.main.form) === DS.V107.formFam(S.formation) },
-      sub: { text: d.sub.label }
-    };
+    var list = DS.V107 ? DS.V107.secLines(id) : null;
+    if (!list || !list.length) { return null; }
+    var out = [], i;
+    for (i = 0; i < list.length; i++) { out.push({ text: list[i].label, k: list[i].k, v: list[i].v }); }
+    return { common: out[0], own: out[1] || null, always: true };
   }
   function secLinesHTML(id, compact) {
     var ln = secLinesOf(id);
     if (!ln) { return ''; }
     return '<div class="sec-lines' + (compact ? ' cp' : '') + '">' +
-      '<div class="sl-main"><b>메인</b><span>' + esc(ln.main.text) + '</span>' +
-      (ln.main.on ? '<em class="on">적용 중</em>' : '<em>포메이션 ' + esc((DS.V107.sec(id) || {}).main.form) + ' 일 때</em>') + '</div>' +
-      '<div class="sl-sub"><b>서브</b><span>' + esc(ln.sub.text) + '</span></div></div>';
+      '<div class="sl-main"><b>공통</b><span>' + esc(ln.common.text) + '</span><em class="on">상시</em></div>' +
+      (ln.own ? '<div class="sl-sub"><b>개성</b><span>' + esc(ln.own.text) + '</span><em class="on">상시</em></div>' : '') +
+      '</div>';
   }
   function secRosterHTML() {
     var x = secState(), i, s, on, un, h = '';
@@ -3421,7 +3421,7 @@
       '</div></div>' +
       '<div class="sec-h4"><b>비서 교체</b><span>기본 ' + secBasicIds().length + '명 무료 · 스페셜 ' + (DS.SECRETARIES.length - secBasicIds().length) + '명' + (iapShopOn() ? '은 상점에서 해금' : '은 준비 중') + '</span></div>' +
       '<div class="sec-roster">' + secRosterHTML() + '</div>' +
-      '<div class="tiny muted" style="margin-top:6px">스페셜 비서는 저마다 <b>[메인] 지정 포메이션의 핵심 포지션 버프</b> 하나와 <b>[서브] 구단 운영 보너스</b> 하나를 가집니다. 기본 비서(강준호)는 무료이고, 한하늘은 스페셜로 상점에서 엽니다.' +
+      '<div class="tiny muted" style="margin-top:6px">스페셜 비서는 <b>누구나 경기 수익 +5%</b>가 늘 켜지고, 저마다 <b>개성 효과 1줄</b>이 더 붙습니다. 포메이션과 상관없이 항상 적용됩니다. 기본 비서(강준호)는 무료이고, 한하늘은 스페셜로 상점에서 엽니다.' +
       (iapShopOn() ? ' 스페셜 비서는 상점에서 한 명씩(1,900원) 해금합니다.' : '') + '</div>',
       'sec-sheet');
   }
@@ -6932,7 +6932,7 @@
     var yMult = (1 + skillFx().youthExp) * ((S.v42.deal && S.v42.deal.key === 'youth') ? 1.15 : 1) * coachTrainMult(p);
     /* v107 — 비서 서브(유소년 성장) */
     if (DS.V107) { yMult *= (1 + secSubV('youth')); }
-    p.exp = (p.exp || 0) + Math.round(120 * DS.trainMultOf(p) * yMult);
+    p.exp = (p.exp || 0) + Math.round(120 * DS.trainMultOf(p) * yMult * trainSecMult());
     if (p.exp >= DS.expToNext(p.level || 0) && !DS.atPotCap(p)) {
       p.exp -= DS.expToNext(p.level || 0);
       p.level = (p.level || 0) + 1;
@@ -8510,7 +8510,9 @@
     }
     if (!chips) { chips = '<span class="tiny muted">특훈 코스로 익히는 특기가 아직 없습니다.</span>'; }
     return '<div class="set-g">' +
-      '<div class="set-row"><span>특기</span><b>' + tr.name + '</b><em>' + tr.desc + '</em></div>' +
+      '<div class="set-row"><span>특기</span><b>' + tr.name +
+        (DS.traitFxText(p.trait) ? ' <i class="tfx">(' + esc(DS.traitFxText(p.trait)) + ')</i>' : '') +
+        '</b><em>' + tr.desc + '</em></div>' +
       '<div class="set-row"><span>성향</span><b style="color:' + L.color + '">' + L.name + '</b><em>' + fx.label + ' · ' + fx.trainLabel + '</em></div>' +
       '<div class="set-bars">' +
       statRowV('PK', st.pk, '#b662c9') + statRowV('FK', st.fk, '#4aa8e0') +
@@ -9257,6 +9259,7 @@
       var e = list[i], pct = Math.max(2, Math.min(100, Math.round(e.expLeft / Math.max(1, e.need) * 100)));
       rows += '<div class="ex-row' + (e.levels ? ' up' : '') + '">' +
         '<span class="ex-nm">' + esc(e.name) + '<em>' + e.pos + '</em>' +
+        (e.bench ? '<span class="ex-tag bench">벤치 50%</span>' : '') +
         (e.youth ? '<span class="ex-tag yth">유소년 ×' + (e.youthMult || DS.YOUTH_EXP_MULT) + ' · 21세까지</span>' : '') +
         (e.stage && e.stage !== 'mature' ? '<span class="ex-tag ' + e.stage + '">' + e.stageName + '</span>' : '') +
         '</span>' +
@@ -9267,7 +9270,7 @@
         (e.reward ? '<div class="ex-rew">🎁 ' + esc(e.reward) + '</div>' : '');
     }
     return '<div class="band">경험치 · 레벨업</div><div class="card tight" style="margin:0 0 8px">' + rows +
-      '<div class="tiny muted" style="margin-top:4px">출전·평점·득점·도움으로 EXP가 쌓이고, 가득 차면 자동으로 레벨업합니다.</div></div>';
+      '<div class="tiny muted" style="margin-top:4px">출전·평점·득점·도움으로 EXP가 쌓이고, 가득 차면 자동으로 레벨업합니다. <b>출전하지 않은 벤치 선수는 평점 6.0 기준 50%</b>를 받습니다.</div></div>';
   }
 
   /* ═════════════════  v29 — 수석코치 경기 총평 ═════════════════
@@ -10310,10 +10313,9 @@
       /* v107 — 폭죽 스킨 · 비서 메인 버프 · 감독×전술×성향 시너지 · AI 스케일 */
       v107: (function () {
         var vv = v107();
-        var sm = secMainNow();
         return {
           fireSkin: (vv && vv.fire && vv.fire.on) || 'gold',
-          secMain: sm ? { form: sm.form, pos: sm.pos.slice(), stat: sm.stat, lvl: sm.lvl } : null,
+          /* v125 — 비서 메인(포메이션 조건) 폐지: 상시 버프 2줄만 남았다 */
           syn: synNow(),
           aiBonus: DS.V107.aiBonus(S)
         };
@@ -10895,6 +10897,39 @@
         reward: (ups && p.lastReward && p.lastReward.length) ? p.lastReward.join(' · ') : ''
       });
     }
+    /* v125 — 미출전 벤치 선수도 경기 경험치 50%
+       (호진님: "벤치에 앉아만 있어도 조금은 크게") · S.bench 에 있었는데 res.ratings 에 없는 선수만.
+       체력은 소모하지 않고, 출전 기록(apps)·평점 기록에는 넣지 않는다(경기 뛴 것으로 치지 않음). */
+    var played = {}, bi2;
+    for (i = 0; i < rs.length; i++) { if (rs[i] && rs[i].id) { played[rs[i].id] = 1; } }
+    var benchList = (S.bench || []).slice();
+    for (bi2 = 0; bi2 < benchList.length; bi2++) {
+      var bid = benchList[bi2];
+      if (played[bid]) { continue; }
+      var bp = byId(bid);
+      if (!bp) { continue; }
+      /* 평점 6.0(무난한 경기) 기준 기본 EXP 를 그대로 계산해 50%만 준다 */
+      var bcalc = DS.matchExpGain(bp, {
+        rating: 6.0, goals: 0, assists: 0, kindMult: mult, base: DS.EXP_BASE, mgr: mgr(),
+        cleanSheet: (res && res.awayScore === 0)
+      });
+      var bexp = Math.max(1, Math.round(bcalc.exp * 0.5));
+      var bups = DS.addExp(bp, bexp, mgr(), 'first');
+      if (bups && bp.lastReward && bp.lastReward.length) {
+        lvRewards.push(bp.name + ' Lv.' + (bp.level || 0) + ' — ' + bp.lastReward.join(' · '));
+      }
+      bp.stats = DS.statSheet ? DS.statSheet(bp) : bp.stats;
+      out.push({
+        id: bp.id, name: bp.name, pos: bp.pos,
+        exp: bexp, levels: bups, level: bp.level || 0,
+        expLeft: Math.round(bp.exp), need: DS.expToNext(bp.level || 0),
+        rating: 6.0, bench: true, benchPct: 50,
+        youth: bcalc.youth, youthMult: bcalc.youthMult,
+        stage: bcalc.stage, stageName: bcalc.stageName, stageMult: bcalc.stageMult,
+        mult: bcalc.mult, vetMult: 1, cs: bcalc.cleanSheet || 0,
+        reward: (bups && bp.lastReward && bp.lastReward.length) ? bp.lastReward.join(' · ') : ''
+      });
+    }
     out.sort(function (a, b) { return (b.levels - a.levels) || (b.exp - a.exp); });
     if (lvRewards.length) {
       toast('🎁 레벨업 보상 — ' + lvRewards.slice(0, 2).join(' / ') +
@@ -11187,6 +11222,13 @@
     S.season++;
     S.seasonOver = false;
     S.round = 0;
+    /* v125 — 구단주 응원 팩: **매 시즌 개막 지원금 +1,500** (호진님 확정).
+       최초 지원금 3,000(구매 시)과 별개로, 시즌이 바뀔 때마다 소소하게 보탠다. */
+    if (iapOwns('owner_pack')) {
+      S.money += 1500;
+      S.log.push('S' + S.season + ' 구단주 지원금 +' + fmt(1500));
+      toast('👑 구단주 지원금 +' + fmt(1500) + ' — 이번 시즌도 함께합니다');
+    }
     S.seasonReview = null;
     S.divView = S.division;
     S.table = makeTable(S.division, true, seedsOur);
@@ -13046,11 +13088,8 @@
     var id = (S.secretary && S.secretary.id) || '';
     return DS.V107.secSub(id, k);
   }
-  /* 지금 모시는 비서의 메인 버프가 '현재 포메이션'에서 살아 있는지 */
-  function secMainNow() {
-    var id = (S.secretary && S.secretary.id) || '';
-    return DS.V107.secActive(id, S.formation);
-  }
+  /* v125 — 비서 개성 [훈련 성장 +5%] 배율(없으면 1) */
+  function trainSecMult() { return 1 + secSubV('train'); }
   function synNow() {
     if (!DS.V107) { return []; }
     return DS.V107.syn(mgr().tacticStyle, S.tactics, starters());
@@ -13306,7 +13345,9 @@
     return {
       a: a, ok: ok, why: why.join(' · '), atCap: atCap, award: award,
       core: core, money: money, needApps: needApps,
-      nextPot: Math.min(99, cap + 1)
+      /* v125 — 각성 1단계 = 잠재 +2 · 즉시 OVR +1 · 패시브 상한 +1 */
+      potGain: 2, ovrGain: 1,
+      nextPot: Math.min(99, cap + 2)
     };
   }
   function doAwaken(id) {
@@ -13316,12 +13357,17 @@
     if (!info.ok) { toast('한계 돌파 불가 — ' + info.why); return; }
     S.money -= info.money;
     S.v42.items.core -= info.core;
+    var ovrBefore = DS.ratingOf(p);
     p.awaken = (p.awaken || 0) + 1;
+    /* v125 — 잠재 상한 +2 와 함께 **즉시 OVR +1**(기본기 소수 성장, 잠재 상한 안에서만) */
+    var ovrUp = DS.awakenOvrUp(p) || 0;
     p.dev = Math.round(((p.dev || 0) + 0.01) * 100) / 100;
-    S.log.push('S' + S.season + ' ' + p.name + ' 한계 돌파 +' + p.awaken + ' (잠재 ' + DS.potOf(p) + ')');
+    S.log.push('S' + S.season + ' ' + p.name + ' 한계 돌파 +' + p.awaken + ' (잠재 ' + (p.pot || '') + '→' + DS.potOf(p) +
+      (ovrUp ? ' · OVR ' + ovrBefore + '→' + DS.ratingOf(p) : '') + ')');
     save();
     playerModal(p);
-    toast('한계 돌파 +' + p.awaken + ' · ' + p.name + ' 잠재 상한 ' + DS.potOf(p) + ' · 패시브 강화 상한 Lv.' + DS.PASS_LV_CAP(p.awaken));
+    toast('한계 돌파 +' + p.awaken + ' · ' + p.name + ' 잠재 상한 ' + DS.potOf(p) +
+      (ovrUp ? ' · OVR +' + ovrUp : '') + ' · 패시브 강화 상한 Lv.' + DS.PASS_LV_CAP(p.awaken));
   }
 
   /* v61 — 패시브 24종: 포지션 적합을 먼저 보여 주고, 전체/GK/공격/미드/수비 필터로 좁힌다 */
@@ -13413,6 +13459,8 @@
       '<span class="chip">잠재 상한 ' + DS.potOf(p) + (p.awaken ? ' <i>기본 ' + p.pot + '</i>' : '') + '</span>' +
       '<span class="chip' + (info.ok ? ' lime' : '') + '">패시브 상한 Lv.' + DS.PASS_LV_CAP(p.awaken) + '</span></div>' +
       '<div class="aw-bar"><i style="width:' + ((p.awaken || 0) / 5 * 100) + '%"></i></div>' +
+      '<div class="aw-up">▲ 1단계마다 <b>잠재 +2</b> · <b>즉시 OVR +1</b> · <b>패시브 상한 +1</b>' +
+      (info.a < 5 ? ' <i>다음 잠재 ' + info.nextPot + '</i>' : ' <i>최대 5단계</i>') + '</div>' +
       '<button class="btn ' + (info.ok ? 'primary' : 'ghost') + ' wide" style="margin-top:5px" data-act="awaken" data-id="' + p.id + '"' +
       (info.ok ? '' : ' disabled aria-disabled="true"') + '>' +
       (info.ok ? ('한계 돌파 +1 · 💠' + info.core + ' · ' + fmt(info.money)) : ('조건 — ' + info.why)) + '</button>' +
@@ -13503,7 +13551,8 @@
   function marketFee(base, fromId) {
     /* v109 — 국가대표에서 함께 뛴 라이벌 구단 에이스는 '우선 협상권'으로 20% 깎는다 */
     var nat9 = (DS.V109 && fromId) ? DS.V109.scoutK(S, fromId) : 0;
-    var k = 1 - scoutDiscount() - nat9;
+    /* v125 — 비서 개성 [이적 영입 할인 4%] 도 같은 할인 칸에 더한다 */
+    var k = 1 - scoutDiscount() - nat9 - secSubV('nego');
     return Math.max(200, Math.round(base * Math.max(0.3, k) / 50) * 50);
   }
   function academyPotBonus() { return 2 * Math.min(3, staffOf('academy').length); }
@@ -15169,7 +15218,7 @@
   /* 전 선수 EXP 지급 + 레벨업(전지훈련·캠프용) */
   function v107GiveExp(p, n) {
     if (!p) { return 0; }
-    var gain = Math.round(n * (DS.trainMultOf ? DS.trainMultOf(p) : 1)), g = 0, before = p.level || 0;
+    var gain = Math.round(n * (DS.trainMultOf ? DS.trainMultOf(p) : 1) * trainSecMult()), g = 0, before = p.level || 0;
     p.exp = (p.exp || 0) + gain;
     while (p.exp >= DS.expToNext(p.level || 0) && !(DS.atPotCap && DS.atPotCap(p)) && g++ < 4) {
       p.exp -= DS.expToNext(p.level || 0);
@@ -15738,7 +15787,7 @@
        레벨은 EXP 누적(addExp)으로만 오른다. */
     /* v42 — 전담 코치(레전드 코치)의 포지션 훈련 배율을 훈련 EXP에 반영 */
     /* v60 — 영구 결번·동상 버프: 훈련 EXP +N% */
-    var trainExp = cap0 ? 0 : Math.round(DS.trainExpGain(p) * coachTrainMult(p) * lgBuffMult('train'));
+    var trainExp = cap0 ? 0 : Math.round(DS.trainExpGain(p) * coachTrainMult(p) * lgBuffMult('train') * trainSecMult());
     var trainUps = trainExp ? DS.addExp(p, trainExp, mgr(), 'first') : 0;
     var gain = { s: 0, t: 0, p: 0, cap: 0, fk: 0, ck: 0 }, k;
     for (k in course.gain) { if (course.gain.hasOwnProperty(k)) { gain[k] += course.gain[k]; } }
@@ -15754,7 +15803,7 @@
     if (bonus > 0 && chance(bonus / 100)) { gain[pick(['s', 't', 'p'])] += 1; }
     /* v38 — 라커룸 성향·개성에 따른 훈련 효율 (헌신 ×1.25 · 승부욕 ×1.12 · 냉정 ×1.08 · 창의 ×1.06,
        성실 개성 ×1.10 / 기복 ×0.94). 배율의 소수부만 추가 성장 확률로 바꾼다. */
-    var tm = DS.trainMultOf(p), tmHit = false;
+    var tm = Math.round(DS.trainMultOf(p) * trainSecMult() * 100) / 100, tmHit = false;
     if (tm > 1 && chance(tm - 1)) {
       var wtr = DS.POS[p.pos].w;
       var bestK = wtr.s >= wtr.t && wtr.s >= wtr.p ? 's' : (wtr.t >= wtr.p ? 't' : 'p');
@@ -18526,12 +18575,10 @@
           synFx: DS.V107.synFx(synNow()),
           sec: (function () {
             var id = (S.secretary && S.secretary.id) || '', ln = secLinesOf(id);
-            return { id: id, main: DS.V107.sec(id) ? DS.V107.sec(id).main : null,
-              sub: DS.V107.sec(id) ? DS.V107.sec(id).sub : null,
-              active: !!secMainNow(), lines: ln,
+            return { id: id, lines: ln,
               table: Object.keys(DS.V107.SEC).map(function (k) {
                 var d = DS.V107.SEC[k];
-                return { id: k, form: d.main.form, pos: d.main.pos, stat: d.main.stat, lvl: d.main.lvl, sub: d.sub.k, subV: d.sub.v };
+                return { id: k, common: DS.V107.SEC_COMMON.label, own: d.own.label, ownK: d.own.k, ownV: d.own.v };
               }) };
           })(),
           plaza: (function () {
@@ -18711,6 +18758,137 @@
         if (!t) { return null; }
         var sq = buildAwaySquad(t, '4-4-2');
         return { team: t.name, names: sq.slice(0, 5).map(function (p) { return p.name; }) };
+      }
+    },
+    /* ═════════ v125 QA — 개성 실효 · 각성(+2/+1) · 벤치 EXP 50% · 비서 상시 버프 2줄 · 구단주 시즌 지원금 ═════════ */
+    v125: {
+      /* 개성 10종 데이터(8종 + 기복·폭군) */
+      traits: function () {
+        return (DS.TRAITS || []).map(function (t) {
+          return { key: t.key, name: t.name, fx: t.fx || {}, text: t.fxText || '', mod: t.mod || {} };
+        });
+      },
+      /* 선수 한 명의 특기 + 상세보기 문구 + 훈련 배율 */
+      traitOf: function (id) {
+        var p = byId(id) || (S.squad && S.squad[0]);
+        if (!p) { return null; }
+        return { id: p.id, name: p.name, trait: p.trait, traitName: DS.traitOf(p.trait).name,
+          text: DS.traitFxText(p.trait), fx: DS.traitFxOf(p), trainMult: DS.trainMultOf(p) };
+      },
+      /* 특기 지정(검수용) */
+      setTrait: function (id, k) { var p = byId(id); if (!p) { return false; } p.trait = k; p.stats = DS.statSheet(p); save(); return true; },
+      /* 각성 — 실제 doAwaken 경로를 돌리고 전/후 잠재·OVR 을 남긴다 */
+      awaken: function (id) {
+        var p = byId(id) || youthById(id) || (S.squad && S.squad[0]);
+        if (!p) { return null; }
+        var before = { pot: p.pot, potNow: DS.potOf(p), ovr: DS.ratingOf(p), raw: DS.rawRating(p), awaken: p.awaken || 0 };
+        var info = awakenInfo(p);
+        return { before: before, info: { ok: info.ok, why: info.why, nextPot: info.nextPot, potGain: info.potGain, ovrGain: info.ovrGain, core: info.core, money: info.money } };
+      },
+      /* 잠재 상한을 채워 각성을 가능하게 만든다(검수용) */
+      fill: function (id) { var p = byId(id) || (S.squad && S.squad[0]); if (!p) { return null; } p.pot = Math.max(20, DS.rawRating(p)); p.awaken = p.awaken || 0; save(); return { pot: DS.potOf(p), raw: DS.rawRating(p) }; },
+      /* 각성 실행(조건 무시하고 자원을 채운 뒤 실제 doAwaken) */
+      doAwaken: function (id) {
+        var p = byId(id) || youthById(id) || (S.squad && S.squad[0]);
+        if (!p) { return null; }
+        /* 지금 OVR 이 곧 잠재 상한이 되게(각성 +2 몫을 빼서) 맞춘다 — 검수용 */
+        p.pot = Math.max(20, DS.rawRating(p) - (p.awaken || 0) * 2);
+        var b = { potBase: p.pot, potNow: DS.potOf(p), ovr: DS.ratingOf(p), raw: DS.rawRating(p), awaken: p.awaken || 0 };
+        S.money = Math.max(S.money, 300000);
+        if (!S.v42) { ensureV42(); }
+        S.v42.items.core = Math.max(S.v42.items.core || 0, 20);
+        var info = awakenInfo(p);
+        p.apps = Math.max(p.apps || 0, info.needApps);
+        info = awakenInfo(p);
+        var m0 = S.money;
+        doAwaken(p.id);
+        return { ok: info.ok, why: info.why, moneySpent: m0 - S.money, coreLeft: S.v42.items.core,
+          before: b, after: { potNow: DS.potOf(p), ovr: DS.ratingOf(p), raw: DS.rawRating(p), awaken: p.awaken || 0 } };
+      },
+      /* 미출전 벤치 선수 EXP 50% — 실제 awardMatchExp 경로 */
+      benchExp: function (res) {
+        var ids = (S.bench || []).slice(0, 3);
+        var rs = res || [];
+        var out = awardMatchExp({ ratings: rs, goals: [], awayScore: 1 }, 'league');
+        return { benchIds: ids, rows: out.map(function (x) {
+          return { id: x.id, name: x.name, exp: x.exp, bench: !!x.bench, pct: x.benchPct || 0, rating: x.rating, levels: x.levels, level: x.level };
+        }) };
+      },
+      /* 비서 2줄 + 실제 계수 */
+      sec: function (id) {
+        var sid = id || (S.secretary && S.secretary.id) || '';
+        var lines = (DS.V107 && DS.V107.secLines) ? DS.V107.secLines(sid) : [];
+        var keys = ['income', 'sponsor', 'fans', 'exp', 'youth', 'train', 'scout', 'card', 'recover', 'prize', 'oppxg', 'nego'];
+        var vals = {};
+        for (var i = 0; i < keys.length; i++) { vals[keys[i]] = DS.V107.secSub(sid, keys[i]); }
+        return { id: sid, lines: lines.map(function (x) { return { k: x.k, v: x.v, label: x.label }; }), sub: vals,
+          active: DS.V107.secActive(sid, S.formation) };
+      },
+      /* 지금 모신 비서의 경기 페이로드(상대 결정력·카드 코스트) · 시즌 수입 배율 */
+      payload: function () {
+        var p = v42MatchPayload('league', null);
+        return { oppXgCut: p.oppXgCut || 0, cardCost: p.cardCost || 0, hasSecMain: !!p.secMain };
+      },
+      /* 상점 상품(비서) 2줄 버프 */
+      iapSec: function () {
+        if (!DS.IAP) { return []; }
+        return DS.IAP.productsOf('sec').map(function (x) { return { id: x.id, name: x.name, buffs: x.buffs || [], sub: x.sub }; });
+      },
+      /* 새 시즌 — 구단주 응원 팩 지원금 */
+      nextSeason: function () {
+        var m0 = S.money;
+        var ok = newSeason();
+        return { ok: ok, moneyBefore: m0, moneyAfter: S.money, delta: S.money - m0, season: S.season,
+          owner: iapOwns('owner_pack'), log: (S.log || []).slice(-4) };
+      },
+      /* 시즌 종료 상태로 만들기(검수용) */
+      endSeason: function () {
+        S.seasonOver = true; S.seasonReview = null;
+        if (typeof ensureSeasonReview === 'function') { ensureSeasonReview(); }
+        save(); return { seasonOver: S.seasonOver };
+      },
+      /* 선수 상세 모달 — 특기 행(+효과) 문구 */
+      playerText: function (id) {
+        var p = byId(id) || (S.squad && S.squad[0]);
+        if (!p) { return null; }
+        playerModal(p);
+        var el = document.getElementById('modal');
+        var rows = el ? el.querySelectorAll('.set-row') : [];
+        var row = null, i;
+        for (i = 0; i < rows.length; i++) { if ((rows[i].querySelector('span') || {}).textContent === '특기') { row = rows[i]; } }
+        return { id: p.id, trait: p.trait, row: row ? row.innerText.replace(/\s+/g, ' ') : '',
+          tfx: (el && el.querySelector('.tfx')) ? el.querySelector('.tfx').innerText.replace(/\s+/g, ' ') : '' };
+      },
+      /* 각성 모달 — 안내 문구 */
+      awakenBody: function (id) {
+        var p = byId(id) || (S.squad && S.squad[0]);
+        if (!p) { return null; }
+        playerModal(p);
+        var el = document.getElementById('modal');
+        var up = el ? el.querySelector('.aw-up') : null;
+        var head = el ? el.querySelector('.aw-head') : null;
+        var btn = el ? el.querySelector('[data-act="awaken"]') : null;
+        return { head: head ? head.innerText.replace(/\s+/g, ' ') : '', up: up ? up.innerText.replace(/\s+/g, ' ') : '',
+          btn: btn ? btn.innerText.replace(/\s+/g, ' ') : '', disabled: btn ? !!btn.disabled : null };
+      },
+      /* 경기 수익 — 비서 [경기 수익 +5%]가 실제로 붙는지(같은 조건에서 비서만 바꿔 비교) */
+      income: function (id) {
+        var keep = (S.secretary && S.secretary.id) || '';
+        if (id) { S.secretary.id = id; }
+        var out = v42Income('league', null, true);
+        S.secretary.id = keep;
+        return { id: id || keep, mday: out.mday, sponsor: out.sponsor, money: out.money };
+      },
+      /* 엔진 계측 — 경기 중 개성 적용 횟수 */
+      matchTele: function () { return (DS.Match && DS.Match.v125) ? DS.Match.v125() : null; },
+      /* 특기 지정 후 실제 경기 엔진 한 판(빠른 진행) */
+      runMatch: function (traits) {
+        if (traits) {
+          var i, keys = Object.keys(traits);
+          for (i = 0; i < keys.length; i++) { var pp = byId(keys[i]); if (pp) { pp.trait = traits[keys[i]]; pp.stats = DS.statSheet(pp); } }
+        }
+        startMatch('challenge', { quickSim: true });
+        return { kind: 'challenge' };
       }
     },
     /* ═════════ v124 QA — 감독 승급 · 전용 오라 · 대회 위계 · [자동] 유지 · 방출 창구 · 선수 기록 ═════════ */

@@ -5,6 +5,7 @@
      상점 진입 버튼과 상점 모달이 열린다. 출시할 때는 아래 IAP_PUBLIC = true 한 줄이면 전체 공개.
    · 상품은 **확정 상품만** — 확률형 뽑기/가챠 없음.
        ① 스페셜 비서 11명 단품 1,900원 (DS.SECRETARIES 의 잠금 슬롯과 1:1 · v122 한하늘 포함)
+          v125 — 카드·결제 확인에 2줄 버프(공통 경기 수익 +5% · 개성 1줄)를 함께 보여 준다.
        ② 세이브 슬롯 확장 2~5번 1,900원 / 슬롯 (1번 무료)
        ③ 감독 편의 패스 3,900원 (하위·친선 경기 원터치 시뮬 + 전술 프리셋 슬롯 3칸)
        ④ 구단주 응원 팩 1,900원 (1회 · 구단주 뱃지 + 전용 엠블럼·유니폼 색 + 지원금 3,000)
@@ -27,7 +28,8 @@
   var TAB_NAME = { sec: '스페셜 비서', pass: '편의 · 패스', club: '구단 · 슬롯' };
 
   /* ═════════════════════════ 1. 상품표 (가격·구성은 여기 한 표에서만 바뀐다) ═════════════════════════ */
-  /* 스페셜 비서 11명은 DS.SECRETARIES(premium)에서 이름·역할·일러스트를 그대로 당겨 쓴다(1:1 연동). */
+  /* 스페셜 비서 11명은 DS.SECRETARIES(premium)에서 이름·역할·일러스트를 그대로 당겨 쓴다(1:1 연동).
+     v125 — 버프 2줄은 DS.V107.secLines(id) 에서 온다(비서실과 같은 출처). */
   function secList() {
     var out = [], i, s;
     var arr = (DS.SECRETARIES || []);
@@ -55,10 +57,11 @@
   ];
   var ONCE = [
     { id: 'owner_pack', kind: 'once', tab: 'club', price: 1900, name: '구단주 응원 팩',
-      sub: '구단주 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 3,000 (1회)',
+      sub: '구단주 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 3,000 · 매 시즌 시작 지원금 1,500',
       feats: ['헤더에 👑 구단주 전용 뱃지',
               '구단 꾸미기·창단식에 구단주 전용 엠블럼(월계관)과 유니폼 색 2종',
-              '시작 지원금 금화 3,000 (시즌 수입의 1/9 수준 — 밸런스 영향 없음)'],
+              '시작 지원금 금화 3,000 (시즌 수입의 1/9 수준 — 밸런스 영향 없음)',
+              '매 시즌 개막마다 구단주 지원금 금화 1,500 (영구 · 시즌 로그에 남습니다)'],
       ico: '👑' }
   ];
 
@@ -75,8 +78,13 @@
   function allProducts() {
     var out = [], i, list = secList();
     for (i = 0; i < list.length; i++) {
+      /* v125 — 상점 카드·결제 확인이 같은 2줄 버프(공통 + 개성)를 읽는다.
+         (호진님: "비서들은 과금할때 능력치 뭐 올라간다 설명해주고") */
+      var lines = (DS.V107 && DS.V107.secLines) ? DS.V107.secLines(list[i].id) : [];
       out.push({ id: list[i].id, kind: 'secretary', tab: 'sec', price: 1900,
         name: list[i].name + ' · ' + list[i].role, sub: list[i].tag,
+        buffs: lines.map(function (x) { return x.label; }),
+        buffKeys: lines.map(function (x) { return x.k; }),
         art: list[i].art, ico: '👩' });
     }
     out = out.concat(PASSES, ONCE, slotProducts());
@@ -605,14 +613,18 @@
 
   function secTabHTML() {
     var list = productsOf('sec'), i, p, h = '';
-    h += '<div class="iap-note"><b>스페셜 비서 10명</b> — 비서실 잠금 슬롯과 그대로 연결됩니다. 사면 그 자리에서 해금되고, 보고·브리핑 대사와 일러스트가 바뀝니다. 인당 ' + won(1900) + ' · 기본 비서(한하늘)는 무료.</div>';
+    h += '<div class="iap-note"><b>스페셜 비서 11명</b> — 비서실 잠금 슬롯과 그대로 연결됩니다. 사면 그 자리에서 해금되고, 보고·브리핑 대사와 일러스트가 바뀝니다. <b>누구나 경기 수익 +5%</b>가 늘 켜지고 저마다 개성 효과가 하나씩 더 붙습니다(포메이션 조건 없음). 인당 ' + won(1900) + ' · 기본 비서(강준호)는 무료.</div>';
     h += '<div class="iap-grid ksec">';
     for (i = 0; i < list.length; i++) {
       p = list[i];
       h += '<div class="ib-card ksec' + (owns(p.id) ? ' have' : '') + '" data-pid="' + p.id + '">' +
         '<div class="ib-face" style="background-image:url(\'' + p.art + '?v=94&b=97\')"></div>' +
         '<div class="ib-tt"><b>' + esc(p.name.split(' · ')[0]) + '</b><span>' + esc(p.name.split(' · ')[1] || '스페셜 비서') + '</span></div>' +
-        '<div class="ib-tag">' + esc(p.sub || '') + '</div>' +
+        '<div class="ib-buffs">' +
+        (p.buffs || []).map(function (t, k) {
+          return '<span class="ib-bf ' + (k === 0 ? 'cm' : 'ow') + '">' + esc(t) + '</span>';
+        }).join('') +
+        '</div>' +
         stateBtn(p) + '</div>';
     }
     h += '</div>';
@@ -682,6 +694,8 @@
       '<div class="ic-box"><div class="ic-top"><b>' + esc(p.name) + '</b><span>' + won(p.price) + '</span></div>' +
       '<div class="ic-mid"><div class="ic-art">' + (p.art ? '<i style="background-image:url(\'' + p.art + '?v=94&b=97\')"></i>' : '<b>' + p.ico + '</b>') + '</div>' +
       '<div class="ic-tx"><span>' + esc(p.sub || '') + '</span>' +
+      ((p.buffs && p.buffs.length) ? '<div class="ic-buffs">' +
+        p.buffs.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>' : '') +
       (test ? '<em class="ic-test">테스트 결제 · 실제로 청구되지 않습니다</em>' :
         '<em class="ic-test real">' + Bridge.label() + ' · 실제 결제가 진행됩니다</em>') + '</div></div>' +
       '<div class="ic-foot"><button type="button" class="ic-no" data-iap="ccancel">취소</button>' +

@@ -440,13 +440,13 @@
   /* ───────────────────────── 제목·메타 ───────────────────────── */
   /* v116 — 긴급 수정(가독성·겹침·이름 표시). 문구는 7개 언어로 손번역. */
   var TITLES = {
-    ko: '꼬마일레븐 FC v124 — 감독 승급 사다리(1부·클럽 월드컵·국가대표 월드컵) · 레전드 전용 오라 7종 · 경기 중 [자동] 유지 · 선수 시즌/통산 기록 · 7개 언어 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v124 — Manager Promotion Ladder (League · Club World Cup · National World Cup) · 7 Legend Auras · [Auto] Stays On · Season & Career Records · 7 Languages · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v124 — 監督昇格のはしご（1部リーグ・クラブW杯・代表W杯） · レジェンド専用オーラ7種 · 試合中の[自動]維持 · 選手のシーズン/通算記録 · 7言語 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v124 — 教練晉升階梯（1部聯賽・俱樂部世界盃・國家隊世界盃） · 7種傳奇專屬光環 · 比賽中[自動]保持 · 球員賽季/生涯紀錄 · 7種語言 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v124 — Thang thăng cấp HLV (VĐQG · Club World Cup · World Cup quốc gia) · 7 hào quang huyền thoại · [Tự động] giữ nguyên · Kỷ lục mùa & sự nghiệp · 7 ngôn ngữ · RPG quản lý CLB',
-    es: 'Little Eleven FC v124 — Escalera de ascenso del entrenador (Liga · Mundial de Clubes · Mundial de Selecciones) · 7 auras legendarias · [Auto] se mantiene · Récords de temporada y carrera · 7 idiomas · RPG de gestión de club',
-    pt: 'Little Eleven FC v124 — Escada de promoção do técnico (Liga · Mundial de Clubes · Copa do Mundo) · 7 auras lendárias · [Auto] permanece · Recordes de temporada e carreira · 7 idiomas · RPG de gestão de clube'
+    ko: '꼬마일레븐 FC v125 — 개성(특기) 8종 실제 효과 · 한계 돌파 잠재 +2/즉시 OVR +1 · 벤치 경험치 50% · 스페셜 비서 상시 버프 2줄 · 7개 언어 · 축구 구단 경영 RPG',
+    en: 'Little Eleven FC v125 — 8 Traits Now Really Work (Clutch · Gale · Artist · Spirit · Leader · Cool · Odd · Diligent) · Awaken +2 Potential & Instant +1 OVR · Bench EXP 50% · Special Secretaries Always-On Buffs · 7 Languages · Football Club Manager RPG',
+    ja: 'リトルイレブンFC v125 — 個性(特技)8種が実際に機能 · 限界突破で潜在+2/即時OVR+1 · ベンチ経験値50% · スペシャル秘書は常時バフ2行 · 7言語 · サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC v125 — 8種個性(特技)實際生效 · 突破極限潛力+2/立即OVR+1 · 替補經驗值50% · 特別秘書常駐兩行加成 · 7種語言 · 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC v125 — 8 tính cách (đặc kỹ) hoạt động thật · Đột phá giới hạn +2 tiềm năng & OVR +1 ngay · Dự bị nhận 50% EXP · Thư ký đặc biệt buff thường trực 2 dòng · 7 ngôn ngữ · RPG quản lý CLB',
+    es: 'Little Eleven FC v125 — 8 rasgos (especialidades) que funcionan de verdad · Superación de límite +2 de potencial y +1 de OVR inmediato · Suplentes 50% de EXP · Secretarias especiales con bonos permanentes · 7 idiomas · RPG de gestión de club',
+    pt: 'Little Eleven FC v125 — 8 traços (especiais) que funcionam de verdade · Superação de limite +2 de potencial e +1 de OVR imediato · Reservas recebem 50% de EXP · Secretárias especiais com bônus permanentes · 7 idiomas · RPG de gestão de clube'
   };
 
 
