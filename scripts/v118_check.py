@@ -23,7 +23,7 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIVE = (len(sys.argv) > 1 and sys.argv[1] == 'live')
 PORT = int(os.environ.get('DS_PORT', '9081'))
-SHOTS = os.path.join(REPO, 'browser', 'v117')
+SHOTS = os.path.join(REPO, 'browser', 'v118')
 os.makedirs(SHOTS, exist_ok=True)
 Q = '?v=118&b=133&notitle=1&noopening=1'
 BASE = 'https://hojin8811-dev.github.io/Dot-soccer/' if LIVE else 'http://127.0.0.1:%d/' % PORT
@@ -369,24 +369,33 @@ def check_so(pg):
     pg.evaluate("() => DS.Match.pkFast(0.10)")
     got = None
     tries = [(0.0, 0.06, 0.30), (0.10, 0.05, 0.28), (-0.12, 0.08, 0.30), (0.20, 0.12, 0.35),
-             (0.0, 0.20, 0.30), (-0.20, 0.15, 0.30), (0.35, 0.06, 0.30), (-0.35, 0.06, 0.30)]
+             (0.0, 0.20, 0.30), (-0.20, 0.15, 0.30), (0.35, 0.06, 0.30), (-0.35, 0.06, 0.30),
+             (0.0, 0.35, 0.30), (0.25, 0.30, 0.30), (-0.25, 0.30, 0.30), (0.05, 0.12, 0.35),
+             (0.0, 0.02, 0.25), (0.0, 0.45, 0.30), (0.4, 0.2, 0.3), (-0.4, 0.2, 0.3)]
     for gx, gy, pw in tries:
-        if pg.evaluate("() => DS.Match.pkState().phase") != 'aim':
-            pg.evaluate("() => DS.Match.pkFast(12)"); pg.wait_for_timeout(900)
-            pg.evaluate("() => DS.Match.pkFast(0.10)")
+        # 우리 차례(aim)가 될 때까지 기다린다 — 후보를 낭비하지 않는다
+        ok_aim = False
+        for _ in range(200):
+            ph = pg.evaluate("() => DS.Match.pkState()")
+            if not ph['on']:
+                open_so(pg)
+                continue
+            if ph['phase'] == 'aim':
+                ok_aim = True
+                break
+            pg.wait_for_timeout(90)
+        if not ok_aim:
+            open_so(pg)
             continue
         pl = pg.evaluate("([a,b,c]) => { DS.Match.pkAim(a,b,c); return DS.Match.pkState().plan; }", [gx, gy, pw])
         if pl and pl['saved']:
             got = pl
             break
         pg.evaluate("() => DS.Match.pkFast(12)")
-        for _ in range(80):
-            if pg.evaluate("() => DS.Match.pkState().phase") == 'aim':
-                break
-            pg.wait_for_timeout(80)
+        pg.wait_for_timeout(200)
         pg.evaluate("() => DS.Match.pkFast(0.10)")
     if got:
-        for _ in range(160):
+        for _ in range(220):
             s3 = pg.evaluate("() => DS.Match.pkState()")
             if s3['phase'] != 'shot':
                 break
