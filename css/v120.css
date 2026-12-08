@@ -1,0 +1,318 @@
+/*! 꼬마일레븐 FC v120 — 에메랄드 데이 톤 업그레이드 (호진님 시안: 에메랄드 녹색 빛 · 카드 밝기)
+   ─────────────────────────────────────────────────────────────────────────────
+   호진님: "우리겜이 너무 어두침침한거 같아" → 보내주신 사진(에메랄드 녹색 빛 + 카드 밝기)과
+   시안 1(산뜻한 에메랄드 톤) 기준. **정체성(다크 에메랄드 + 앤틱 골드)은 그대로 두고**,
+   먹색(#061a16·#031810·rgba(3,14,11…)) 바탕을 한두 톤 밝은 **미드~브라이트 에메랄드**로 올리고
+   건물·홈 카드 일러스트를 화사하게 살린다. 기능·구조·레이아웃은 한 줄도 바꾸지 않는다(색·밝기만).
+
+   톤 기준(호진님 사진 실측)  배경 #0b402e~#114c38 · 상단바·독 (17,76,56) · 카드 (24,86,64)
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* ───────── ① 바탕 — 먹색 → 산뜻한 에메랄드 ───────── */
+:root {
+  --bg: #0a3d2d;
+  --bg2: #145c45;
+  --panel: #12503c;
+  --panel2: #19624a;
+  /* 밝아진 카드 위 보조 글자(기존 #93b3a4·#9ab8aa 계열을 한 톤 올린 값) */
+  --ink2: #c2ddcd;
+  --ink3: #aecfbd;
+}
+html, body { background: #0a3d2d; }
+#app {
+  background:
+    radial-gradient(96% 54% at 50% -6%, #2b8a68 0%, #186b51 40%, #0f4f3b 74%, #0a402f 100%);
+}
+/* 바탕 결(사선)은 밝아진 바탕에서 과해 보이지 않게 조금만 */
+#app::before { opacity: .5; }
+
+/* ───────── ② 상단 바 ───────── */
+.topbar {
+  background: linear-gradient(180deg, rgba(30, 105, 79, .93), rgba(17, 72, 55, .95));
+  border-bottom: 1px solid rgba(240, 193, 90, .30);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .20);
+}
+.tb-sub { color: rgba(234, 247, 222, .74); }
+.tb-chip {
+  background: rgba(255, 255, 255, .13);
+  border: 1px solid rgba(240, 193, 90, .40);
+  color: #f2fbe8;
+}
+.tb-chip svg { stroke: #cdf58a; }
+
+/* ───────── ③ 왼쪽 2.5D 독 ───────── */
+.tabbar {
+  background: linear-gradient(180deg, rgba(43, 141, 106, .90), rgba(17, 74, 55, .94));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .16);
+}
+.tabbar button { color: rgba(236, 248, 226, .78); }
+.tabbar button.on { color: #fff6de; }
+
+/* ───────── ④ 로비(공식전) — 히어로·타일 그림을 화사하게 ───────── */
+.lb-hero { background: #0c4433; border-color: rgba(242, 201, 106, .46); }
+.lb-hero-art { filter: brightness(1.20) saturate(1.12); }
+/* 히어로 위 먹색 그늘을 옅게 — 인물·스타디움 그림이 살아나게 */
+.lb-hero::after {
+  background: linear-gradient(100deg, rgba(8, 48, 34, .90) 0%, rgba(9, 52, 37, .74) 36%, rgba(10, 58, 42, .18) 66%, rgba(8, 46, 33, .48) 100%);
+}
+.lb-team { background: rgba(9, 46, 33, .60); border-color: rgba(255, 255, 255, .14); }
+.lb-badges span { background: rgba(10, 48, 35, .58); border-color: rgba(255, 255, 255, .16); }
+.lb-tile { background: #0f4c39; border-color: rgba(242, 201, 106, .40); }
+.lb-art { filter: brightness(1.20) saturate(1.12); }
+.lb-shade {
+  background: linear-gradient(180deg, rgba(8, 44, 32, .34) 0%, rgba(8, 44, 32, .04) 44%, rgba(7, 40, 29, .80) 100%);
+}
+.lb-venue, .lb-team span, .lb-vs span { color: rgba(232, 246, 218, .78); }
+.lb-scout { color: rgba(236, 248, 224, .92); }
+.lb-mini button { background: rgba(255, 255, 255, .10); border-color: rgba(242, 201, 106, .32); color: #eef9e4; }
+.lb-cond { border-color: rgba(200, 241, 105, .58); background: linear-gradient(180deg, #1a6a51 0%, #0f4c39 100%); }
+.lb-cond.full { background: linear-gradient(180deg, #1f7257 0%, #125540 100%); }
+.lb-cond.warn { background: linear-gradient(180deg, #6b4a15 0%, #3d2a0b 100%); }
+.lb-cond.gate { background: linear-gradient(180deg, #6d2b20 0%, #401710 100%); }
+.lb-empty { color: rgba(232, 246, 218, .84); }
+.lb-fin { background: rgba(10, 48, 35, .55); border-color: rgba(255, 255, 255, .14); }
+/* '구단 정보' 접이식 바 — 예전 먹색 유리 */
+.lm-toggle {
+  background: linear-gradient(160deg, rgba(43, 128, 98, .93), rgba(20, 78, 59, .93));
+  border: 1px solid rgba(224, 190, 116, .32);
+  color: #f2fcee;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .20);
+}
+.lm-toggle b { color: #f2fcee; }
+.lm-toggle > span { color: #c2ddcd; }
+
+/* ───────── ⑤ 화면 카드 — 어두운 유리 → 밝은 에메랄드 유리 ───────── */
+#screen-squad .sq-right,
+#screen-club,
+#screen-shop,
+#screen-smatch,
+.lobby-more {
+  --card: #1a6a50;
+  --card2: #155a43;
+  --card3: #1f7457;
+  --ink: #f1fbed;
+  --ink2: #c2ddcd;
+  --ink3: #aecfbd;
+  --line: rgba(224, 190, 116, .30);
+  color: #f1fbed;
+}
+#screen-squad .sq-right .sq-card,
+#screen-club > .card,
+#screen-club .grid2 > .card,
+#screen-shop > .card,
+#screen-shop .grid2 > .card,
+#screen-smatch > .card,
+#screen-smatch .grid2 > .card,
+.lobby-more > .card,
+.lobby-more .card.lm-item {
+  background: linear-gradient(160deg, rgba(43, 128, 98, .96), rgba(20, 78, 59, .97));
+  border: 1px solid rgba(224, 190, 116, .32);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .24);
+}
+/* 카드 안에 또 들어가는 카드(스카우팅 리포트 등) */
+#screen-club .card, #screen-shop .card, #screen-smatch .card, .lobby-more .card {
+  background: linear-gradient(160deg, rgba(43, 128, 98, .96), rgba(20, 78, 59, .97));
+  border: 1px solid rgba(224, 190, 116, .30);
+}
+.lobby-more .scout-card, #screen-club .scout-card, #screen-smatch .scout-card {
+  background: linear-gradient(160deg, rgba(45, 132, 101, .96), rgba(21, 80, 61, .97));
+  border: 1px solid rgba(224, 190, 116, .30);
+}
+/* 카드 안 칩·버튼도 한 톤 밝게 (밝아진 바탕에서 '검은 구멍'처럼 보이던 것) */
+#screen-club .chip, #screen-shop .chip, #screen-smatch .chip, .lobby-more .chip,
+#screen-squad .sq-right .chip {
+  background: rgba(255, 255, 255, .12);
+  border: 1px solid rgba(255, 255, 255, .16);
+  color: #e6f5dc;
+}
+#screen-club .btn, #screen-shop .btn, #screen-smatch .btn, .lobby-more .btn,
+#screen-squad .sq-right .btn {
+  background: linear-gradient(180deg, #2a7a5d, #1a5d46);
+  border-color: rgba(200, 241, 105, .30);
+  color: #eafbdc;
+}
+#screen-club .btn.dark, #screen-shop .btn.dark, #screen-smatch .btn.dark,
+.lobby-more .btn.dark, #screen-squad .sq-right .btn.dark {
+  background: linear-gradient(180deg, #2c7d60, #1b5c46);
+  border-color: rgba(200, 241, 105, .30);
+  color: #eafbdc;
+}
+#screen-club .yth, #screen-smatch .bdg, #screen-shop .msub span, #screen-club .msub span,
+#screen-smatch .msub span { background: rgba(255, 255, 255, .10); border-color: rgba(255, 255, 255, .16); }
+#screen-club input, #screen-club textarea, #screen-club .pd-edit input {
+  background: rgba(12, 58, 43, .88); color: #eef9e8; border: 1px solid rgba(224, 190, 116, .34);
+}
+#modal .sheet .btn.dark { background: linear-gradient(180deg, #2c7d60, #1b5c46); }
+
+/* 카드 머리·보조 글자 */
+.lobby-more .card-head b, #screen-club .card-head b, #screen-shop .card-head b,
+#screen-smatch .card-head b, #screen-squad .sq-right .card-head b { color: #f4fcee; }
+.lobby-more .card-head .meta, #screen-club .card-head .meta, #screen-shop .card-head .meta,
+#screen-smatch .card-head .meta, #screen-squad .sq-right .card-head .meta { color: #c2ddcd; }
+
+/* ───────── ⑥ 마이팀 — 전술판·벤치 ───────── */
+.sq-pitch, .pitch-wrap { background: #14654b; }
+.pitch-wrap { border-color: rgba(200, 241, 105, .20); }
+.sq-bench { background: rgba(24, 92, 69, .78); border-color: rgba(255, 255, 255, .14); }
+.sq-bench .pcard { background: rgba(255, 255, 255, .10); border-color: rgba(255, 255, 255, .16); }
+.sqb-lbl { color: rgba(238, 249, 228, .70); }
+.sq-mode .modehint { color: rgba(238, 249, 228, .74); }
+.sq-org { color: rgba(238, 249, 228, .84); }
+
+/* ───────── ⑦ 클럽 · 이적시장 · S매치 — 건물 캠퍼스 ───────── */
+.cp-b {
+  border-color: rgba(206, 164, 74, .92);
+  /* 건물 그림의 바탕을 밝힌 값(#04201a)에 맞춰 크롭 경계가 드러나지 않게 한다 */
+  background-color: #04201a;
+  background-image: none;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, .30), inset 0 1px 0 rgba(255, 226, 160, .20);
+}
+/* 카드 아래쪽 에메랄드 빛 — 그림 위에 얹어 건물 발치가 빛나게 */
+.cp-b::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(124% 94% at 50% 118%, rgba(58, 182, 138, .40) 0%, rgba(6, 40, 30, 0) 62%);
+}
+.cp-art { z-index: 0; }
+.cp-scrim { z-index: 2; }
+.cp-b::after { border-color: rgba(206, 164, 74, .34); }
+.cp-art {
+  filter: brightness(1.24) saturate(1.12) contrast(1.02);
+  /* 그림이 카드 안에서 '붙인 사진'처럼 직사각형 경계를 드러내지 않게 사방을 부드럽게
+     카드 바탕으로 녹인다(가운데 건물은 그대로). */
+  -webkit-mask-image: radial-gradient(118% 106% at 50% 60%, #000 60%, rgba(0, 0, 0, .82) 78%, transparent 100%);
+  mask-image: radial-gradient(118% 106% at 50% 60%, #000 60%, rgba(0, 0, 0, .82) 78%, transparent 100%);
+}
+/* 글씨가 얹히는 아래쪽만 살짝 — 예전보다 훨씬 옅게 */
+.cp-scrim {
+  background: linear-gradient(to top, rgba(8, 48, 34, .92) 6%, rgba(8, 48, 34, .52) 42%, rgba(8, 48, 34, 0) 100%);
+}
+.cp-head .cp-hl em { color: #bcd9c9; }
+.cp-chip { color: #d8ecdd; background: rgba(255, 255, 255, .12); border-color: rgba(206, 164, 74, .60); }
+.cp-office {
+  background: rgba(28, 104, 78, .84);
+  border-color: rgba(206, 164, 74, .62);
+  color: #e8f6df;
+}
+.cp-office em { color: #bcd9c9; }
+.cp-badge { background: rgba(12, 58, 43, .90); }
+.cp-tx .cp-nm em { color: #c6e0d0; }
+
+/* ───────── ⑧ 모달(경기 결과·하프타임·비서실·건물 창·상점) ───────── */
+#modal { background: rgba(8, 40, 30, .58); }
+#modal .sheet {
+  --card: #15553f; --card2: #124b39; --card3: #1a6049;
+  --ink: #f2fcf0; --ink2: #cbe3d5; --ink3: #b0d2c1;
+  --line: rgba(200, 241, 105, .22); --line2: rgba(255, 255, 255, .16);
+  background: linear-gradient(166deg, #1a6249 0%, #14523f 62%, #114a38 100%);
+  border: 1px solid rgba(224, 190, 116, .34);
+  box-shadow: 0 -12px 44px rgba(0, 0, 0, .46), inset 0 1px 0 rgba(255, 255, 255, .10);
+}
+#modal .sheet-head { border-bottom: 1px solid rgba(200, 241, 105, .22); }
+#modal .sheet-head .x {
+  background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .20); color: #eefae6;
+}
+#modal .sheet .card { border-color: rgba(200, 241, 105, .22); }
+#modal .sheet .card.dark { border-color: rgba(200, 241, 105, .26); }
+#modal .sheet .btn { background: rgba(255, 255, 255, .13); border-color: rgba(200, 241, 105, .28); color: #edfbdf; }
+#modal .sheet .btn.dark { background: linear-gradient(180deg, #2c7d60, #1b5c46); }
+#modal .sheet .btn.ghost { border-color: rgba(200, 241, 105, .30); color: #d7ebd9; }
+#modal .sheet .chip { background: rgba(255, 255, 255, .14); color: #dbefdc; }
+#modal .sheet .band { color: #c2ddcd; }
+#modal .sheet .band span { color: #b0d2c1; }
+#modal .sheet .muted { color: #c6e0d2; }
+#modal .sheet .sec b { color: #d6ebd9; }
+#modal .sheet .pd-hero { background: linear-gradient(150deg, #1d6a51, #14523f); }
+.hb-lead { background: rgba(240, 193, 90, .12); border-color: rgba(206, 164, 74, .52); }
+.hb-lead .hb-t em { color: #c6e0d0; }
+.hb-lead img.cp-mini { background: #0c3b2b; }
+
+/* ───────── ⑨ 경기 화면 — 중계 HUD도 같은 톤(피치 그림은 그대로) ───────── */
+.m-top { background: linear-gradient(180deg, rgba(26, 92, 69, .99), rgba(14, 62, 47, .99)); border-bottom: 1px solid rgba(200, 241, 105, .22); }
+.m-side { background: linear-gradient(180deg, rgba(20, 78, 59, .97), rgba(12, 56, 43, .99)); border-left: 1px solid rgba(200, 241, 105, .20); }
+.tbtn { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .20); color: #e8f6dc; }
+
+/* ───────── ⑩ 그림 — 초상화·일러스트는 살짝만, 건물·홈 카드는 확실히 ───────── */
+.lb-hero-fig { filter: brightness(1.10) saturate(1.05); }
+/* 야간 건물·스타디움 그림이 '밤'이 아니라 '조명 켜진 저녁'처럼 보이게 */
+.sec-room .sr-face, .fac-art, .tac-art { filter: brightness(1.12) saturate(1.06); }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   ⑪ 저대비 보강 — 바탕이 밝아진 만큼, 그 위 작은 회색·금색·초록 글자를 한 단계 더 올린다
+   (v116 대비 수정·v117 라임 보정은 그대로 두고 위에 덮기만 한다 · 기능·구조 무변경)
+   ══════════════════════════════════════════════════════════════════════════ */
+/* 독 탭 이름 */
+.tabbar button { color: #eaf6df; }
+.tabbar button.on { color: #fffaea; }
+/* 상단 바 부제 */
+.tb-sub { color: #d6e8d3; }
+/* 주간 디비전 바 */
+.wk-badge .wk-b-k, .wk-badge .wk-b-go { color: #eef8e8; }
+/* 카드 머리·설명·부가 문구 */
+.lobby-more .card-head .meta, #screen-club .card-head .meta, #screen-shop .card-head .meta,
+#screen-smatch .card-head .meta, #screen-squad .sq-right .card-head .meta,
+.cp-head .cp-hl em, .cp-tx .cp-nm em, .cp-office em, .hb-lead .hb-t em {
+  color: #d3e8db;
+}
+.sq-mode .modehint { color: #d8ecdf; }
+.sq-org { color: #e6f6e6; }
+/* 색 칩·배지 글자를 한 단계 밝게(배경색 구분은 유지) */
+#screen-club .chip.gold, #screen-shop .chip.gold, #screen-smatch .chip.gold, .lobby-more .chip.gold,
+#modal .sheet .chip.gold { color: #ffe9b8; }
+#screen-club .chip.sky, #screen-shop .chip.sky, #screen-smatch .chip.sky, .lobby-more .chip.sky,
+#modal .sheet .chip.sky { color: #dcf1ff; }
+#screen-club .chip.coral, #screen-shop .chip.coral, #screen-smatch .chip.coral, .lobby-more .chip.coral,
+#modal .sheet .chip.coral { color: #ffcabd; }
+#screen-club .chip.lime, #screen-shop .chip.lime, #screen-smatch .chip.lime, .lobby-more .chip.lime,
+#modal .sheet .chip.lime { color: #e8ffbe; }
+.cp-chip { color: #e6f3ea; }
+.cp-chip.gold { color: #ffe9b8; }
+.cp-chip.lime { color: #e8ffbe; }
+/* 별·금색 소품 */
+#modal .sheet.hb-sheet .stars i, .stars i { color: #f4cf82; opacity: 1; }
+/* 3축 칩·역할 칩·급여 칩 */
+#screen-squad .sq-right .axchip.strip { filter: brightness(1.9) saturate(.95); }
+#screen-shop .sl-row .sl-role.st, #screen-shop .sl-row .sl-role.bn,
+#modal .sheet .sl-role.st, #modal .sheet .sl-role.bn {
+  background: rgba(200, 241, 105, .24); border-color: rgba(200, 241, 105, .45); color: #e6ffb8;
+}
+#modal .sheet .sl-role.bn, #screen-shop .sl-row .sl-role.bn {
+  background: rgba(240, 193, 90, .24); border-color: rgba(240, 193, 90, .48); color: #ffe4ae;
+}
+.sq-wage { color: #ffe4bc; }
+.sq-wage em { color: #ffdca8; }
+/* 로비 상태 배지(투지·냉정 등) — 색은 유지하고 어두운 판 위에서 밝게 */
+.lb-tc .lbt-b, .lbt-b {
+  color: #f7fdf9;
+  border-color: rgba(255, 255, 255, .30);
+  background: #0a2f22;
+}
+/* 활성 탭 아이콘 광채가 탭 이름 위로 번지지 않게 */
+.tabbar button.on .tb-ico { box-shadow: 0 0 10px rgba(244, 198, 75, .28); }
+/* 카드 머리 보조 문구 */
+.card-head .meta, #screen-squad .sq-right .card-head .meta,
+#screen-club .card-head .meta, #screen-shop .card-head .meta, #screen-smatch .card-head .meta,
+.lobby-more .card-head .meta { color: #e4f5ea; }
+#screen-squad .lbt-b, .sq-tcrow .lbt-b { background: #082a1e; }
+/* 인라인 색(성향·팀컬러) 작은 글자는 어두운 색이 그대로 오므로 밝기만 올린다 */
+#screen-squad .sq-pane-body b[style], #screen-squad .sq-pane-body em[style],
+#screen-squad .sq-pane-body span[style], #screen-squad .sq-pane-body i[style],
+#modal .sheet.hb-sheet .hb-body b[style], #modal .sheet.hb-sheet .hb-body em[style] { filter: brightness(1.75) saturate(.95); }
+/* 상단 바 가이드 칩의 '?' */
+.tb-chip.tb-guide b { color: #e8ffbc; }
+.tb-chip b { color: #ffeab4; }
+/* 활성 독 탭 — 금테가 밝아도 이름이 묻히지 않게 */
+.tabbar button.on {
+  color: #ffffff;
+  background: linear-gradient(170deg, rgba(14, 62, 45, .86), rgba(10, 46, 34, .74));
+}
+.lb-mini button.ev.ad { color: #f4ffd8; background: rgba(10, 44, 29, .55); }
+#screen-squad .fc-mgr2, #screen-squad .sq-right .fc-mgr2, #screen-squad .sq-form .card-head .fc-mgr2 { color: #f2ffd6; }
+#screen-squad .sq-wage em { color: #ffe2b4; }
+#screen-squad .sq-apt .apt-line.bad { color: #ffd6ca; background: rgba(150, 40, 26, .34); }
+#screen-squad .sq-apt .apt-line { color: #ffe0a8; background: rgba(150, 96, 20, .30); }
+/* 상성표 열기 '?' · 독 탭 이름 */
+.tcq { background: rgba(8, 44, 32, .62); border-color: rgba(255, 255, 255, .38); color: #f2fbe9; }
+.tabbar button { color: #f2fbe9; text-shadow: 0 1px 2px rgba(0, 0, 0, .40); }
+.tabbar button.on { text-shadow: 0 1px 3px rgba(0, 0, 0, .55); }
+/* 방출·계약 창구의 금액 */
+#screen-shop .sl-row .val, #modal .sheet .sl-row .val { color: #ffc87a; }

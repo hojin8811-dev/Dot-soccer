@@ -25,7 +25,7 @@
 .cp-head .cp-hl { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
 .cp-head .cp-hl b { font-size: 13px; font-weight: 900; letter-spacing: -.4px; color: #f3f8ea; }
 .cp-head .cp-hl em {
-  font-style: normal; font-size: 9.5px; font-weight: 700; color: #93b3a4;
+  font-style: normal; font-size: 9.5px; font-weight: 700; color: #c4e0d1;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .cp-head .cp-hr { margin-left: auto; display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
@@ -95,7 +95,7 @@
   max-width: 62%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
 .cp-badge.gold { color: #f6dca0; border-color: rgba(240, 193, 90, .72); }
-.cp-badge.mute { color: #a7c0b2; border-color: rgba(167, 192, 178, .4); }
+.cp-badge.mute { color: #cfe4d6; border-color: rgba(167, 192, 178, .4); }
 
 .cp-tx {
   position: absolute; left: 8px; right: 8px; bottom: 6px; z-index: 2;
@@ -109,7 +109,7 @@
 }
 .cp-tx .cp-nm em {
   display: block; font-style: normal; font-size: 8.5px; font-weight: 700; line-height: 1.22;
-  color: #a8c6b6; margin-top: 1px;
+  color: #c4dfd1; margin-top: 1px;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -166,7 +166,7 @@
 }
 .hb-lead .hb-t { min-width: 0; }
 .hb-lead .hb-t b { display: block; font-size: 11px; font-weight: 900; color: #f3f8ea; letter-spacing: -.3px; }
-.hb-lead .hb-t em { font-style: normal; font-size: 9px; font-weight: 700; color: #a8c6b6; }
+.hb-lead .hb-t em { font-style: normal; font-size: 9px; font-weight: 700; color: #c4dfd1; }
 
 /* ══════════════════════════════════════════════════════════════════════════
    v114b — 마이팀(squad) 두 군데 다듬기
@@ -183,7 +183,7 @@
 #screen-squad .sq-pane-b {
   flex: 1 1 0; min-width: 0; height: 23px; padding: 0 2px;
   border-radius: 8px; font-size: 8.5px; font-weight: 900; letter-spacing: -.3px;
-  color: rgba(233, 244, 221, .62); background: rgba(255, 255, 255, .06);
+  color: rgba(233, 244, 221, .88); background: rgba(255, 255, 255, .06);
   border: 1px solid rgba(184, 142, 54, .40);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }

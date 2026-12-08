@@ -16203,19 +16203,48 @@
       return;
     }
 
+    /* v120 — '게임 초기화'가 안 먹던 문제 수정.
+       예전에는 window.confirm() 으로 물어봤는데, 안드로이드 WebView·인앱 브라우저·일부 PWA 에서는
+       confirm() 이 조용히 false 를 돌려줘(또는 다이얼로그가 안 떠서) 버튼을 눌러도 아무 일이 없었다.
+       이제 네이티브 다이얼로그 없이 **앱 안 확인 창**(모달 시트)을 거쳐 두 번 눌러야 초기화한다.
+       초기화 뒤에는 열려 있던 건물 창을 닫고 탭을 홈으로 돌린 뒤 창단식(비서 창단 안내)을 다시 연다. */
     if (act === 'reset') {
-      if (global.confirm('정말 처음부터 다시 시작할까요? 저장 데이터가 사라집니다.')) {
-        /* v94 — 지금 플레이 중인 슬롯만 비운다(다른 슬롯의 구단은 그대로) */
-        localStorage.removeItem(slotKeyOf(ACTIVE_SLOT));
-        ACTIVE_SLOT = 1;
-        try { localStorage.setItem(SLOT_PTR_KEY, '1'); } catch (eR) { /* 무시 */ }
-        defaultState();
-        save();
-        setTab('home');
-        toast('새 게임을 시작합니다.');
-        /* v89 — 새 구단이면 기본 비서가 첫 브리핑을 연다 */
-        secTutMaybeStart();
-      }
+      var rm = document.getElementById('modal');
+      if (!rm) { return; }
+      rm.className = 'on';
+      rm.removeAttribute('data-report');
+      rm.innerHTML = '<div class="sheet narrow"><div class="sheet-head"><b>게임 초기화</b>' +
+        '<button class="x" data-act="closemodal">닫기 ✕</button></div>' +
+        '<div class="sheet-body">' +
+        '<div class="card"><b style="font-size:12px">정말 처음부터 다시 시작할까요?</b>' +
+        '<div class="tiny" style="margin-top:4px;line-height:1.5">지금 슬롯의 저장 데이터(구단·선수·시즌·금화)가 모두 사라지고 새 구단으로 시작합니다. 되돌릴 수 없습니다.</div></div>' +
+        '<div class="row between" style="gap:8px;margin-top:10px">' +
+        '<button class="btn" data-act="resetback" style="flex:1 1 0">취소</button>' +
+        '<button class="btn red" data-act="resetgo" style="flex:1 1 0">초기화</button></div>' +
+        '</div></div>';
+      return;
+    }
+    if (act === 'resetback') {
+      /* 취소하면 보던 곳(구단 사무국)으로 돌아간다 */
+      closeModal();
+      if (DS.Hub && DS.Hub.open) { DS.Hub.open('club', 'office'); }
+      return;
+    }
+    if (act === 'resetgo') {
+      /* v94 — 지금 플레이 중인 슬롯만 비운다(다른 슬롯의 구단은 그대로) */
+      localStorage.removeItem(slotKeyOf(ACTIVE_SLOT));
+      ACTIVE_SLOT = 1;
+      try { localStorage.setItem(SLOT_PTR_KEY, '1'); } catch (eR) { /* 무시 */ }
+      defaultState();
+      save();
+      /* v120 — 창단식이 열릴 수 있게 먼저 모달을 닫는다(예전엔 사무국 창이 'on' 인 채라
+         secTutMaybeStart 가 그대로 return 해 버려 새 게임이 시작되지 않은 것처럼 보였다) */
+      closeModal();
+      setTab('home');
+      if (typeof renderAll === 'function') { renderAll(); }
+      toast('새 게임을 시작합니다.');
+      /* v89 — 새 구단이면 기본 비서가 첫 브리핑(창단식)을 연다 */
+      secTutMaybeStart();
       return;
     }
   }
