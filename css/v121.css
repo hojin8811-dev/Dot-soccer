@@ -1,0 +1,141 @@
+/*! 꼬마일레븐 FC v121 — 마이팀 MF 겹침 · 선택상자(select) 가독성 · 비서 전신 브리핑(비주얼 노벨) · 작은 다듬기
+    ① 폼 컨트롤(select·input·textarea)을 앱 전체에서 다크 에메랄드 + 흰 글씨 + 골드 테두리로 통일
+       (훈련장 select 가 브라우저 기본 흰 배경에 연한 글씨로 거의 안 보이던 문제)
+    ② 경기 후 비서 보고를 '비주얼 노벨' 대사창으로 — 전신은 크게, 대사창은 하단 에메랄드+골드
+    ③ 토스트를 콤팩트하게(위쪽 라벨을 덜 가리게)
+    ④ 전술판 토큰은 game.js 가 겹침을 풀어 놓는다(여기서는 크기·이름표만 손본다) */
+
+/* ═════════ ① 폼 컨트롤 다크 통일 ═════════
+   브라우저 기본 select 는 흰 배경 + 검은 글씨, 게임 인라인 스타일(background:#fff)과 만나면
+   연한 초록 글씨가 흰 배경에 묻힌다. 어디서든 같은 톤으로 그린다. */
+select,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+textarea {
+  background-color: #0e3a2b !important;
+  color: #f2faf6 !important;
+  border: 1px solid rgba(218, 184, 108, .48) !important;
+  border-radius: 8px;
+  -webkit-text-fill-color: #f2faf6;
+  caret-color: #f2faf6;
+}
+select::placeholder,
+input::placeholder,
+textarea::placeholder { color: #a9c6b5 !important; -webkit-text-fill-color: #a9c6b5; opacity: 1; }
+select option, select optgroup,
+datalist option {
+  background-color: #0e3a2b;
+  color: #f2faf6;
+}
+/* 커스텀 화살표(골드) — appearance:none 으로 OS 기본 콤보를 지운다 */
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23f0c15a' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 7px center !important;
+  background-size: 9px 6px !important;
+  padding-right: 22px !important;
+  font-weight: 800;
+}
+select:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 2px solid rgba(240, 193, 90, .55);
+  outline-offset: 1px;
+}
+select:disabled, input:disabled, textarea:disabled { opacity: .55; }
+/* number 입력의 증감 화살표가 다크 배경에서 사라지지 않게 */
+input[type="number"] { color-scheme: dark; }
+/* 게임 인라인 스타일(background:#fff)로 남은 자리 — 한 번 더 덮는다 */
+#train-player, select.pick, .pick {
+  background-color: #0e3a2b !important;
+  color: #f2faf6 !important;
+}
+/* 훈련장 '대상 선수' 선택상자 — 전에는 인라인 style 로 크기를 잡았다 */
+.tr-sel { max-width: 190px; height: 28px; font-size: 10.5px; font-weight: 700; padding: 0 22px 0 7px !important; }
+
+/* ═════════ ② 비서 전신 브리핑 — 비주얼 노벨 대사창 ═════════
+   전에는 '전신 + 큰 카드'였는데, 스페셜 비서(전신 컷이 없는 10명)는 512² 초상화가
+   금테 액자에 들어간 '창'처럼 보였다(호진님: "비서가 창으로 띄우는것보단 전신이 나와서 브리핑").
+   → 초상화도 액자를 없애고 아래로 스르르 사라지게(mask) 세워 인물로 읽히게 하고,
+     대사창은 화면 아래 에메랄드 + 앤틱 골드 테두리의 한 장으로 내린다. */
+#m-sec .sec--b .sec-cast {
+  right: 12px; bottom: -10px; height: calc(100% + 10px);
+  filter: drop-shadow(0 14px 22px rgba(0, 0, 0, .55));
+  /* 위·아래로 스르르 — 액자 대신 '무대에 선 사람'처럼 (좌우는 .sec-vig 가 스크림에 스며들게 한다) */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 74%, rgba(0, 0, 0, .55) 89%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 74%, rgba(0, 0, 0, .55) 89%, transparent 100%);
+}
+#m-sec .sec--b .sec-cast.is-portrait {
+  width: 254px; height: 346px; right: 4px; bottom: 0;
+  object-fit: cover; object-position: 50% 6%;
+  border: none; border-radius: 0; background: none;
+  box-shadow: none;
+
+}
+#m-sec .sec--b .sec-floor { right: 22px; bottom: 2px; width: 190px; height: 26px; }
+#m-sec .sec--b .sec-halo { right: 44px; bottom: 30px; width: 210px; height: 300px; }
+
+/* 대사창 — 하단 한 장(에메랄드 + 골드) */
+#m-sec .sec--b .sec-panel {
+  left: 14px; right: 196px; top: auto; bottom: 10px; width: auto;
+  max-height: calc(100% - 18px);
+  padding: 11px 15px 10px; border-radius: 16px;
+  background: linear-gradient(180deg, rgba(15, 62, 47, .96), rgba(8, 36, 28, .985));
+  border: 1px solid rgba(240, 193, 90, .46);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, .56), inset 0 1px 0 rgba(255, 255, 255, .07);
+  backdrop-filter: blur(6px);
+}
+#m-sec .sec-stage[data-cast="portrait"] .sec-panel { right: 272px; }
+/* 이름표 */
+#m-sec .sec--b .sc-top { gap: 9px; padding-bottom: 7px; border-bottom: 1px solid rgba(240, 193, 90, .22); }
+#m-sec .sec--b .sc-face {
+  width: 34px; height: 34px; border-radius: 50%;
+  border: 2px solid rgba(240, 193, 90, .8); background-color: #0b332c;
+  box-shadow: 0 0 0 2px rgba(11, 51, 44, .9), 0 3px 8px rgba(0, 0, 0, .45);
+}
+#m-sec .sec--b .sc-who b { font-size: 14px; color: #ffe9b8; letter-spacing: -.2px; }
+#m-sec .sec--b .sc-who b em { color: #e7c877; font-size: 10px; font-weight: 800; }
+#m-sec .sec--b .sc-who span { color: #bfe3cf; font-size: 9px; }
+#m-sec .sec--b .sc-pill { color: #ffe3a6; border-color: rgba(240, 193, 90, .5); background: rgba(240, 193, 90, .16); }
+#m-sec .sec--b .sc-x { color: #d7e8dd; background: rgba(255, 255, 255, .1); }
+/* 브리핑 대사 — 종이색 카드 대신 대사창 안의 에메랄드 상자 */
+#m-sec .sec--b .sc-say {
+  margin-top: 8px; padding: 8px 12px;
+  background: linear-gradient(180deg, rgba(22, 86, 64, .92), rgba(13, 58, 44, .96));
+  color: #eafaf0; border: 1px solid rgba(240, 193, 90, .26);
+  border-left: 3px solid #f0c15a; border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+#m-sec .sec--b .sc-say b { color: #ffffff; font-size: 13.5px; }
+#m-sec .sec--b .sc-say b u { color: #ffd97c; font-size: 15px; }
+#m-sec .sec--b .sc-say .dn { color: #ffb3a2; }
+#m-sec .sec--b .sc-say .sm { color: #c6e6d6; }
+#m-sec .sec--b .sc-foot .note { color: #a9c6b5; }
+#m-sec .sec--b .sc-btn { color: #d9ece2; border-color: rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .06); }
+#m-sec .sec--b .sc-btn.pri { color: #241703; border: none; background: linear-gradient(180deg, #ffd97c, #e9b545); }
+
+/* ═════════ ③ 토스트 — 콤팩트(위쪽 라벨·모드 줄을 덜 가리게) ═════════
+   호진님: 포메이션·감독을 바꾸면 상단에 뜨는 토스트가 위쪽 라벨을 가린다.
+   → 한 줄 높이로 줄이고(9.5px · 패딩 4/10), 폭도 56% 로 좁혀 모드 줄의 오른쪽 정보를 덜 덮는다.
+     글자가 길면 두 줄까지 접히되 최대 높이는 30px 로 묶는다. */
+.toast {
+  max-width: 56%;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 9.5px;
+  line-height: 1.3;
+  max-height: 30px;
+  overflow: hidden;
+  top: calc(40px + env(safe-area-inset-top, 0px));
+  box-shadow: 0 5px 14px rgba(0, 0, 0, .36);
+}
+#toast { top: calc(40px + env(safe-area-inset-top, 0px)); }
+body.in-match #toast { top: 40px; }
+
+/* ═════════ ④ 남은 저대비 — 라커룸 성향 칩의 숫자(성향 색이 어두워 3.8:1) ═════════
+   칩 자체 색(--lc)은 그대로 두고 숫자만 밝게 (v120 대비 점검에서 남아 있던 자리) */
+.sq-syn .lchip b, #screen-squad .lchip b { color: #f4fff8 !important; text-shadow: 0 1px 1px rgba(0, 0, 0, .45); }
+
+/* 팀컬러 이름 — 성향 색(예: 투지 코랄 #f4364c)을 글자에 그대로 쓰면 3.85:1 이라 어둡다.
+   색 정체성은 칩 테두리·점으로 남기고 이름은 밝게 (v121 대비 점검에서 남은 자리) */
+.tcbar b { color: #f4fff8; }
+.tcbar { border-color: color-mix(in srgb, var(--tc, #cfe6b8) 55%, rgba(255, 255, 255, .18)); }

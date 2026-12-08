@@ -2047,6 +2047,8 @@
       '<div class="sec-halo"></div><div class="sec-floor"></div>' +
       '<img class="sec-cast' + (secHasFull(sec) ? '' : ' is-portrait') + '" src="' + secFullArt(sec) + '"' +
       ' alt="' + esc(sec.name) + ' ' + esc(sec.role) + ' 전신" draggable="false">' +
+      /* v121 — 인물 가장자리를 무대(어두운 스크림)에 스며들게 하는 비네트. 액자처럼 보이던 네모 테두리를 지운다 */
+      '<div class="sec-vig" aria-hidden="true"></div>' +
       '<div class="sec-link" aria-hidden="true"><i></i></div></div>';
   }
   /* v91 — 무드별 패널 클래스: a=첫 브리핑 · f=창단식(넓은 카드) · b=경기 후/이벤트 보고 */
@@ -2061,7 +2063,9 @@
     return '구단 비서 경기 보고';
   }
   function secStageHTML(mood, panelHTML, closeable) {
-    return '<div class="sec-stage sec--' + mood + '">' +
+    /* v121 — 전신 컷이 있는 비서('full')와 초상화로 서는 비서('portrait')를 무대에 표시해
+       대사창이 인물을 가리지 않게 폭을 비켜 잡는다 */
+    return '<div class="sec-stage sec--' + mood + '" data-cast="' + (secHasFull(secCur()) ? 'full' : 'portrait') + '">' +
       '<div class="sec-scrim"' + (closeable ? ' data-act="secclose"' : '') + '></div>' +
       '<div class="sec-glow"></div>' +
       secCastHTML(secCur()) +
@@ -3329,13 +3333,13 @@
     ov.innerHTML = '<div class="tut" data-tut="' + step + '">' +
       '<div class="tut-hole" style="left:' + hl.x.toFixed(1) + 'px;top:' + hl.y.toFixed(1) + 'px;width:' + hl.w.toFixed(1) + 'px;height:' + hl.h.toFixed(1) + 'px"></div>' +
       '<div class="tut-card" style="left:' + bx.toFixed(1) + 'px;top:' + by.toFixed(1) + 'px;width:' + CW + 'px">' +
-      '<div class="tut-kicker"><span>첫 공식전 가이드</span><b>' + (step + 1) + ' / ' + n + '</b></div>' +
-      '<div class="tut-title">' + s.title + '</div>' +
-      '<div class="tut-body">' + s.body + '</div>' +
+      '<div class="tut-kicker"><span>' + esc(T('첫 공식전 가이드')) + '</span><b>' + (step + 1) + ' / ' + n + '</b></div>' +
+      '<div class="tut-title">' + esc(T(s.title)) + '</div>' +
+      '<div class="tut-body">' + T(s.body) + '</div>' +
       '<div class="tut-foot"><span class="tut-dots">' + dots + '</span>' +
-      '<button class="btn ghost sm" data-act="tutskip">건너뛰기</button>' +
-      (step > 0 ? '<button class="btn ghost sm" data-act="tutprev">이전</button>' : '') +
-      '<button class="btn primary sm" data-act="tutnext">' + (step === n - 1 ? '시작' : '다음') + '</button>' +
+      '<button class="btn ghost sm" data-act="tutskip">' + esc(T('건너뛰기')) + '</button>' +
+      (step > 0 ? '<button class="btn ghost sm" data-act="tutprev">' + esc(T('이전')) + '</button>' : '') +
+      '<button class="btn primary sm" data-act="tutnext">' + esc(T(step === n - 1 ? '시작' : '다음')) + '</button>' +
       '</div></div></div>';
     ov.classList.add('on');
   }
@@ -6009,6 +6013,10 @@
 
     drawPitchBG();
     placePitchPlayers();
+    /* v121 — 글꼴·번역(i18n)이 한 박자 늦게 바뀌면 이름 폭이 달라져 다시 겹칠 수 있다.
+       제자리(data-u·v)는 그대로 두고 한 박자·200ms 뒤에 한 번씩 더 앉힌다(멱등). */
+    global.requestAnimationFrame(function () { placePitchPlayers(); });
+    global.setTimeout(function () { placePitchPlayers(); }, 200);
     paintEmblems(box);
     /* v114b — 긴 번역(영어 등)에서 칸 내용이 넘칠 때만 아래쪽을 부드럽게 페이드해
        '반쯤 잘린 카드'처럼 보이지 않게 한다 (한국어는 스크롤 0이라 페이드 없음) */
@@ -6053,9 +6061,141 @@
     return { x: l + u * (r - l), y: y, s: P.s0 + (P.s1 - P.s0) * v };
   }
 
+  /* ═════════ v121 — 전술판 토큰 겹침 해소 (호진님 제보) ═════════
+     제보: 마이팀 5-3-2W 에서 MF 3~4명이 한 줄에 몰려 **옆 선수 얼굴과 MF 배지가 가려진다**.
+     원인: 토큰은 화면 px 크기(얼굴 32px + 이름 + 배지 ≈ 47×43)가 고정인데,
+     투영 좌표(sqPt)는 피치가 낮은 가로 화면(457×193)에서 안쪽·중앙 선수를
+     20~30px 안쪽에 몰아 놓는다 — 두 선수가 반 칸씩만 벌어져도 얼굴이 겹친다.
+     해결: 좌표(포메이션 모양)는 그대로 두고 **화면에 놓인 뒤** 겹친 쌍만 서로 밀어낸다.
+       ① 겹친 두 토큰을 '겹침이 작은 축'으로 반씩 민다(완화 90회)
+       ② 매 반복마다 제자리(anchor)로 2% 당겨 모양이 흐트러지지 않게 한다
+       ③ 피치 밖으로 나가지 않게 클램프
+       ④ 그래도 남으면 토큰 배율만 0.94 → 0.88 로 줄여 한 번 더(얼굴·배지는 그대로 읽힌다)
+     결과는 left/top px + scale 로 굳는다(리사이즈마다 다시 계산). */
+  var SQ_TOK_W = 47, SQ_TOK_H = 43;      /* scale 1 기준 토큰의 '보이는 상자' 기본값(측정 실패 시) */
+  function sqTokenBoxes(list, w, h, q) {
+    var i, j, it, a, b, dx, dy, ox, oy, gap = 2.5, moved = 0;
+    var pos = [], n = list.length, hw, hh;
+    for (i = 0; i < n; i++) {
+      /* ax·ay = 제자리(anchor) · sw·sh = 이 토큰의 실제 보이는 상자 크기
+         ox·oy = 그 상자의 중심이 토큰 중심에서 벗어난 정도(배지가 오른쪽 위로 튀어나온다) */
+      pos.push({ x: list[i].x, y: list[i].y, ax: list[i].x, ay: list[i].y,
+        s: list[i].s * q, sw: list[i].w * q, sh: list[i].h * q,
+        ox: list[i].ox * q, oy: list[i].oy * q });
+    }
+    /* 토큰 중심을 잔디(원근 사다리꼴) 안으로 되돌린다.
+       그냥 상자 안으로만 클램프하면 비켜 선 토큰이 잔디 밖 어두운 테두리로 나가 붕 뜬다.
+       sqPt 의 역변환(v 는 y 의 2차식, u 는 그 높이의 좌우 폭 비율)으로 (u,v) 를 구해 0~1 로 자른다. */
+    function clampTo(p) {
+      var P = DS.Art.PROJ, A = (P.nearY - P.farY) * 0.48, B = (P.nearY - P.farY) * 0.52, C, disc, v, l, r, u;
+      p.x = clamp(p.x, 2, Math.max(2, w - 2));
+      p.y = clamp(p.y, 2, Math.max(2, h - 2));
+      C = P.farY - p.y / h;
+      disc = B * B - 4 * A * C;
+      v = disc >= 0 ? ((-B + Math.sqrt(disc)) / (2 * A)) : 0;
+      v = clamp(v, 0, 1);
+      l = w * (P.farL + (P.nearL - P.farL) * v);
+      r = w * (P.farR + (P.nearR - P.farR) * v);
+      u = r > l ? clamp((p.x - l) / (r - l), 0, 1) : 0.5;
+      p.x = l + u * (r - l);
+      p.y = h * (P.farY + (P.nearY - P.farY) * (0.52 * v + 0.48 * v * v));
+    }
+    for (it = 0; it < 160; it++) {
+      moved = 0;
+      for (i = 0; i < n; i++) {
+        for (j = i + 1; j < n; j++) {
+          a = pos[i]; b = pos[j];
+          hw = (a.sw + b.sw) / 2 + gap;
+          hh = (a.sh + b.sh) / 2 + gap;
+          dx = (b.x + b.ox) - (a.x + a.ox); dy = (b.y + b.oy) - (a.y + a.oy);
+          ox = hw - Math.abs(dx); oy = hh - Math.abs(dy);
+          if (ox <= 0 || oy <= 0) { continue; }
+          if (ox < oy) {
+            if (dx === 0) { dx = (i % 2 ? 1 : -1) * 0.5; }     /* 정확히 겹쳤을 때만 임의 방향 */
+            var sx = (dx >= 0 ? 1 : -1) * ox * 0.26;
+            a.x -= sx; b.x += sx;
+          } else {
+            if (dy === 0) { dy = (i % 2 ? 1 : -1) * 0.5; }
+            var sy = (dy >= 0 ? 1 : -1) * oy * 0.26;
+            a.y -= sy; b.y += sy;
+          }
+          moved++;
+        }
+      }
+      for (i = 0; i < n; i++) {
+        a = pos[i];
+        a.x += (a.ax - a.x) * 0.012;
+        a.y += (a.ay - a.y) * 0.012;
+        clampTo(a);
+      }
+      if (!moved) { break; }
+    }
+    /* ② 남은 겹침은 '전체 겹침 면적 줄이기'로 마무리 — 한 명씩 제자리 근처를 훑으며
+       전체 겹침 면적이 가장 작아지는 자리로 옮긴다. 면적은 단조 감소하므로 반드시 끝난다.
+       (완화만으로는 피치 가장자리·중앙에 몰린 3~4명이 몇 px 씩 붙어 남는다) */
+    var ang, rad, k, ox2, oy2, area, bestArea, bx2, by2, round, movedR;
+    function pairArea(a, b) {
+      var px = (a.sw + b.sw) / 2 + gap - Math.abs((b.x + b.ox) - (a.x + a.ox));
+      var py = (a.sh + b.sh) / 2 + gap - Math.abs((b.y + b.oy) - (a.y + a.oy));
+      return (px > 0 && py > 0) ? px * py : 0;
+    }
+    function totalArea() {
+      var t = 0, m, o;
+      for (m = 0; m < n; m++) { for (o = m + 1; o < n; o++) { t += pairArea(pos[m], pos[o]); } }
+      return t;
+    }
+    for (round = 0; round < 8; round++) {
+      movedR = 0;
+      for (i = 0; i < n; i++) {
+        bestArea = totalArea();
+        if (!bestArea) { break; }
+        bx2 = pos[i].x; by2 = pos[i].y;
+        for (rad = 2.5; rad <= 30; rad += 2.5) {
+          for (ang = 0; ang < 16; ang++) {
+            pos[i].x = pos[i].ax + Math.cos(ang * Math.PI / 8) * rad;
+            pos[i].y = pos[i].ay + Math.sin(ang * Math.PI / 8) * rad;
+            clampTo(pos[i]);
+            area = totalArea();
+            if (area < bestArea - 0.5) { bestArea = area; bx2 = pos[i].x; by2 = pos[i].y; }
+          }
+        }
+        pos[i].x = bx2; pos[i].y = by2;
+        if (bx2 !== pos[i].ax) { movedR++; }
+      }
+      if (!movedR) { break; }
+    }
+    /* 남은 겹침 수 */
+    var left = 0;
+    for (i = 0; i < n; i++) {
+      for (j = i + 1; j < n; j++) {
+        a = pos[i]; b = pos[j];
+        if (Math.abs((b.x + b.ox) - (a.x + a.ox)) < (a.sw + b.sw) / 2 + gap - 1 &&
+            Math.abs((b.y + b.oy) - (a.y + a.oy)) < (a.sh + b.sh) / 2 + gap - 1) { left++; }
+      }
+    }
+    return { pos: pos, left: left };
+  }
+  /* 토큰의 '보이는 상자' — 얼굴 원 · 이름표 · 포지션 배지를 모두 감싼 합집합.
+     중심은 토큰 중심에서의 오프셋(cx·cy)으로 돌려준다(배지가 오른쪽 위로 튀어나온다). */
+  function sqVisibleBox(el, pr) {
+    var kids = el.querySelectorAll('.ring, .nm, .rl'), i, r, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, tr;
+    for (i = 0; i < kids.length; i++) {
+      r = kids[i].getBoundingClientRect();
+      if (!r.width || !r.height) { continue; }
+      x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top);
+      x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom);
+    }
+    if (x0 > x1) { return null; }
+    tr = el.getBoundingClientRect();
+    return { w: x1 - x0, h: y1 - y0,
+      cx: (x0 + x1) / 2 - (tr.left + tr.width / 2), cy: (y0 + y1) / 2 - (tr.top + tr.height / 2) };
+  }
   function placePitchPlayers() {
     var dots = document.querySelectorAll('#pitch-squad .tok');
-    var i, u, v, pt, du, dv;
+    var pitch = document.getElementById('pitch-squad');
+    var i, u, v, pt, du, dv, list = [], res, qs = [1, 0.95, 0.9, 0.86, 0.82], qi, rr, pr;
+    if (!pitch) { return; }
+    pr = pitch.getBoundingClientRect();
     for (i = 0; i < dots.length; i++) {
       du = dots[i].getAttribute('data-u');
       dv = dots[i].getAttribute('data-v');
@@ -6075,6 +6215,32 @@
       dots[i].style.left = pt.x.toFixed(1) + 'px';
       dots[i].style.top = pt.y.toFixed(1) + 'px';
       dots[i].style.transform = 'translate(-50%,-50%) scale(' + (0.82 + (pt.s - 0.85) * 0.85).toFixed(2) + ')';
+      list.push({ el: dots[i], x: pt.x, y: pt.y, s: 0.82 + (pt.s - 0.85) * 0.85,
+        w: SQ_TOK_W, h: SQ_TOK_H, ox: 0, oy: 0 });
+    }
+    if (!list.length) { return; }
+    /* ① 제자리에 놓고 ② 실제 보이는 상자(얼굴+이름+배지)를 재서 ③ 겹친 것만 민다 */
+    if (pr.width >= 40) {
+      for (i = 0; i < list.length; i++) {
+        rr = sqVisibleBox(list[i].el, pr);
+        if (rr) {
+          /* 토큰에는 transform scale 이 걸려 있으므로 배율을 되돌려 scale 1 기준으로 잰다 */
+          list[i].w = Math.max(SQ_TOK_W * 0.7, rr.w / list[i].s);
+          list[i].h = Math.max(SQ_TOK_H * 0.7, rr.h / list[i].s);
+          list[i].ox = rr.cx / list[i].s;
+          list[i].oy = rr.cy / list[i].s;
+        }
+      }
+    }
+    res = null;
+    for (qi = 0; qi < qs.length; qi++) {
+      res = sqTokenBoxes(list, pitchBox.w || 360, pitchBox.h || 240, qs[qi]);
+      if (!res.left) { break; }
+    }
+    for (i = 0; i < list.length; i++) {
+      list[i].el.style.left = res.pos[i].x.toFixed(1) + 'px';
+      list[i].el.style.top = res.pos[i].y.toFixed(1) + 'px';
+      list[i].el.style.transform = 'translate(-50%,-50%) scale(' + res.pos[i].s.toFixed(2) + ')';
     }
   }
 
@@ -14345,7 +14511,7 @@
         '<div class="card span2">' +
         '<div class="card-head"><b>특훈 코스</b><span class="meta">목적별 특화 훈련</span></div>' +
         '<div class="row between" style="margin-bottom:6px"><span class="tiny muted">대상 선수 ' + (tp ? tierDot(tp) : '') + '</span>' +
-        '<select id="train-player" class="pick" style="max-width:190px;height:28px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:10.5px;font-weight:700;padding:0 6px">' + playerOptions(tp ? tp.id : '') + '</select></div>' +
+        '<select id="train-player" class="pick tr-sel" aria-label="특훈 대상 선수">' + playerOptions(tp ? tp.id : '') + '</select></div>' +
         '<div class="tcwrap">' + menuHTML + '</div>' +
         (course ? '<div class="tc-prev"><span class="chip lime">' + course.icon + ' ' + course.name + '</span><span class="tiny muted">특성 [' + course.skill + '] — ' + course.skillDesc + '</span></div>' : '') +
         '<button class="btn primary wide" style="margin-top:7px" data-act="trainrun" ' + (!course || !tp || S.money < trainCost ? 'disabled' : '') + '>특훈 실행 · ' + fmt(trainCost) + '</button>' +
@@ -14453,7 +14619,7 @@
       out += '<div class="card span2">' +
         '<div class="card-head"><b>특훈 코스</b><span class="meta">목적별 특화 훈련</span></div>' +
         '<div class="row between" style="margin-bottom:6px"><span class="tiny muted">대상 선수 ' + (tp ? tierDot(tp) : '') + '</span>' +
-        '<select id="train-player" class="pick" style="max-width:190px;height:28px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:10.5px;font-weight:700;padding:0 6px">' + playerOptions(tp ? tp.id : '') + '</select></div>' +
+        '<select id="train-player" class="pick tr-sel" aria-label="특훈 대상 선수">' + playerOptions(tp ? tp.id : '') + '</select></div>' +
         '<div class="tcwrap">' + menuHTML + '</div>' +
         (course ? '<div class="tc-prev"><span class="chip lime">' + course.icon + ' ' + course.name + '</span><span class="tiny muted">특성 [' + course.skill + '] — ' + course.skillDesc + '</span></div>' : '') +
         '<button class="btn primary wide" style="margin-top:7px" data-act="trainrun" ' + (!course || !tp || S.money < trainCost ? 'disabled' : '') + '>특훈 실행 · ' + fmt(trainCost) + '</button>' +
@@ -16213,14 +16379,15 @@
       if (!rm) { return; }
       rm.className = 'on';
       rm.removeAttribute('data-report');
-      rm.innerHTML = '<div class="sheet narrow"><div class="sheet-head"><b>게임 초기화</b>' +
-        '<button class="x" data-act="closemodal">닫기 ✕</button></div>' +
+      /* v121 — en 등 다른 언어에서 로마자 폴백으로 나오던 문구를 사전으로 옮긴다 */
+      rm.innerHTML = '<div class="sheet narrow"><div class="sheet-head"><b>' + esc(T('게임 초기화')) + '</b>' +
+        '<button class="x" data-act="closemodal">' + esc(T('닫기')) + ' ✕</button></div>' +
         '<div class="sheet-body">' +
-        '<div class="card"><b style="font-size:12px">정말 처음부터 다시 시작할까요?</b>' +
-        '<div class="tiny" style="margin-top:4px;line-height:1.5">지금 슬롯의 저장 데이터(구단·선수·시즌·금화)가 모두 사라지고 새 구단으로 시작합니다. 되돌릴 수 없습니다.</div></div>' +
+        '<div class="card"><b style="font-size:12px">' + esc(T('정말 처음부터 다시 시작할까요?')) + '</b>' +
+        '<div class="tiny" style="margin-top:4px;line-height:1.5">' + esc(T('지금 슬롯의 저장 데이터(구단·선수·시즌·금화)가 모두 사라지고 새 구단으로 시작합니다. 되돌릴 수 없습니다.')) + '</div></div>' +
         '<div class="row between" style="gap:8px;margin-top:10px">' +
-        '<button class="btn" data-act="resetback" style="flex:1 1 0">취소</button>' +
-        '<button class="btn red" data-act="resetgo" style="flex:1 1 0">초기화</button></div>' +
+        '<button class="btn" data-act="resetback" style="flex:1 1 0">' + esc(T('취소')) + '</button>' +
+        '<button class="btn red" data-act="resetgo" style="flex:1 1 0">' + esc(T('초기화')) + '</button></div>' +
         '</div></div>';
       return;
     }

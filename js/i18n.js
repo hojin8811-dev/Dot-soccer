@@ -440,14 +440,15 @@
   /* ───────────────────────── 제목·메타 ───────────────────────── */
   /* v116 — 긴급 수정(가독성·겹침·이름 표시). 문구는 7개 언어로 손번역. */
   var TITLES = {
-    ko: '꼬마일레븐 FC v120 — 에메랄드 데이 톤 업그레이드 · 산뜻한 에메랄드 빛 · 카드·건물 밝기 · 7개 언어 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v120 — Emerald Day Tone Upgrade · Brighter Emerald Glow · Brighter Cards & Buildings · 7 Languages · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v120 — エメラルドデイ・トーンアップ · 明るいエメラルドの光 · カード・建物の明るさ · 7言語 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v120 — 翡翠日光影升級 · 明亮的翡翠綠光 · 卡片與建築提亮 · 7種語言 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v120 — Nâng cấp tông màu Ngọc Lục Bảo · Ánh ngọc tươi sáng · Thẻ & toà nhà sáng hơn · 7 ngôn ngữ · RPG quản lý CLB',
-    es: 'Little Eleven FC v120 — Mejora de tono Esmeralda · Brillo esmeralda más vivo · Cartas y edificios más claros · 7 idiomas · RPG de gestión',
-    pt: 'Little Eleven FC v120 — Upgrade de tom Esmeralda · Brilho esmeralda mais vivo · Cartas e prédios mais claros · 7 idiomas · RPG de gestão'
+    ko: '꼬마일레븐 FC v121 — 전술판 MF 겹침 해소 · 선택상자(select) 가독성 · 비서 전신 브리핑 · 7개 언어 · 축구 구단 경영 RPG',
+    en: 'Little Eleven FC v121 — Pitch Overlap Fixed · Readable Dropdowns · Secretary Full-body Briefing · 7 Languages · Football Club Manager RPG',
+    ja: 'リトルイレブンFC v121 — 戦術版の選手重なり解消 · 選択ボックスの視認性 · 秘書の全身ブリーフィング · 7言語 · サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC v121 — 戰術板球員重疊修正 · 下拉選單可讀性 · 秘書全身匯報 · 7種語言 · 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC v121 — Sửa chồng lấp trên sân · Hộp chọn dễ đọc · Thư ký báo cáo toàn thân · 7 ngôn ngữ · RPG quản lý CLB',
+    es: 'Little Eleven FC v121 — Sin solapes en el campo · Selectores legibles · Informe de la secretaria · 7 idiomas · RPG de gestión',
+    pt: 'Little Eleven FC v121 — Sem sobreposição no campo · Seletores legíveis · Relatório da secretária · 7 idiomas · RPG de gestão'
   };
+
 
   function syncChrome() {
     try {
