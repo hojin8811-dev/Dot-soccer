@@ -2199,8 +2199,8 @@
       '<div class="st-head"><div class="st-who"><span class="st-face" style="' + secFaceBg(secCur()) + '"></span>' +
         '<b class="st-nm">' + esc(secCur().name) + '</b><span class="st-role">' + esc(secCur().role) + '</span></div>' +
         '<div class="st-step"><i class="on"></i><em>' + DS.I18N.t('창단식') + '</em></div></div>' +
-      '<h1 class="st-title">' + DS.I18N.t('어느 나라 리그에서 시작할까요?') + '</h1>' +
-      '<div class="st-say">“' + DS.I18N.t('국기를 고르면 그 나라의 1·2부 리그와 선수 이름이 새로 만들어집니다. 나중에 새 게임에서 다시 고를 수 있어요.') + '”</div>' +
+      '<h1 class="st-title">' + DS.I18N.t('감독님, 어느 나라에서 첫 휘슬을 불까요?') + '</h1>' +
+      '<div class="st-say">“' + DS.I18N.t('국기 하나만 골라 주세요. 그 나라 1·2부 리그와 선수 이름이 알아서 만들어집니다. 나중에 새 게임에서 다시 고를 수 있는데, 여기서 바꾸시는 분은 아직 못 봤습니다.') + '”</div>' +
       '<div class="fdc-grid">' + cards + '</div>' +
       '<div class="st-foot"><span class="st-hint">' + DS.I18N.t('구단·선수 이름은 모두 창작이라 실존 팀·선수와 관계없습니다') + '</span>' +
         '<div class="st-btns"><button class="st-btn" data-act="fdcountry" data-c="KR">' + DS.I18N.t('한국으로 시작') + '</button></div></div></div>';
@@ -2253,7 +2253,7 @@
         '<b class="st-nm">' + esc(secCur().name) + '</b><span class="st-role">' + esc(secCur().role) + '</span></div>' +
         '<div class="st-step"><i class="on"></i><em>창단식</em></div></div>' +
       '<h1 class="st-title">감독님, 우리 <b>구단</b>을 창단합니다</h1>' +
-      '<div class="st-say">“감독님, 먼저 우리 구단 이름과 유니폼부터 정하고 시작할까요?”</div>' +
+      '<div class="st-say">“감독님, 지갑은 얇아도 이름은 길게 짓는 게 좋습니다. 우리 구단 이름과 유니폼부터 정하고 시작하실까요?”</div>' +
       '<div class="fdw-body"><div class="fdw-left">' +
         '<div class="fdw-field"><label for="fdw-name">구단명</label>' +
           '<span class="fdw-count" id="fdw-count">' + (d.name || '').length + ' / ' + fdNameMax() + '</span>' +
@@ -2270,7 +2270,7 @@
           '<i id="fdw-shorts-pv" style="background:' + d.shorts + '"></i><em>홈 유니폼</em></div>' +
         '<span class="fdw-set">구단명 · 유니폼 · 엠블럼이 그대로 저장됩니다</span>' +
       '</div></div></div>' +
-      '<div class="st-foot"><span class="st-hint">이름은 [클럽 → 구단 꾸미기]에서 언제든 바꿀 수 있어요</span>' +
+      '<div class="st-foot"><span class="st-hint">이름은 [클럽 → 구단 꾸미기]에서 언제든 바꿀 수 있어요. 유니폼 색은 세탁해도 안 바뀝니다</span>' +
         '<div class="st-btns"><button class="st-btn" data-act="fdskip">나중에</button>' +
         '<button class="st-btn go" data-act="fddone">창단 완료</button></div></div></div>';
   }
@@ -2510,10 +2510,10 @@
         '<b class="st-nm">' + esc(secCur().name) + '</b><span class="st-role">' + esc(secCur().role) + '</span></div>' +
         '<div class="st-step"><i class="on"></i><i></i><i></i><em>2 / 3</em></div></div>' +
       '<h1 class="st-title">감독님을 모실 <b>수석급 감독</b>을 골라 주세요</h1>' +
-      '<div class="st-say">“세 분 모두 동급이지만 전술 색이 달라요. 누구와 함께 출발하시겠어요?”</div>' +
-      '<div class="st-say tc-tut">“감독님과 같은 성향 선수를 3·5·7·9·11명 모으면 팀컬러 시너지(×1.5)가 붙어요! 성향끼리 물고 물리는 상성도 있으니 경기 전 상대 색깔도 봐두세요.”</div>' +
+      '<div class="st-say">“세 분 모두 동급이라 몸값은 같습니다. 전술 색만 다르니, 마음에 드는 색으로 고르세요.”</div>' +
+      '<div class="st-say tc-tut">“감독님과 같은 성향 선수를 3·5·7·9·11명 모으면 팀컬러 시너지(×1.5)가 붙습니다! 성향끼리 물고 물리는 상성도 있으니, 상대 색깔은 경기 전에 확인하세요 — 이기고 나서 확인하면 늦습니다.”</div>' +
       '<div class="fdm-grid">' + cards + '</div>' +
-      '<div class="st-foot"><span class="st-hint">취임하면 그 감독의 포메이션으로 첫 선발을 짜 드려요</span>' +
+      '<div class="st-foot"><span class="st-hint">취임하시면 그 감독의 포메이션으로 첫 선발을 짜 드립니다. 감독 교체는 다음 이적시장에서요</span>' +
         '<div class="st-btns"><button class="st-btn" data-act="fdmgrad"' + (fdAdLeft('mgr') > 0 ? '' : ' disabled') + '>📺 광고 보고 감독 리롤 <b class="fd-adn">' + fdAdLeft('mgr') + '/' + FD_MGR_AD_MAX + '</b></button>' +
         '<button class="st-btn" data-act="fdmgrlater">기본 감독으로</button></div></div></div>';
   }
@@ -2656,8 +2656,8 @@
     return '<div class="fdw-wrap"><div class="st-head"><div class="st-who"><span class="st-face" style="' + secFaceBg(secCur()) + '"></span>' +
         '<b class="st-nm">' + esc(secCur().name) + '</b><span class="st-role">' + esc(secCur().role) + '</span></div>' +
         '<div class="st-step"><i class="on"></i><i class="on"></i><i></i><em>3 / 3</em></div></div>' +
-      '<h1 class="st-title">창단 <b>드래프트</b> — 카드 다섯 장을 뒤집어 주세요</h1>' +
-      '<div class="st-say">“' + esc(m.name) + ' 감독님과 함께할 핵심 선수 다섯 명을 모았습니다. 직접 뒤집어 뽑아 주세요!”</div>' +
+      '<h1 class="st-title">창단 드래프트 — 카드 다섯 장을 뒤집으세요</h1>' +
+      '<div class="st-say">“' + DS.I18N.t('{n} 감독님과 함께할 다섯 명을 모셨습니다. 뽑기는 운이지만, 키우는 건 실력입니다. 직접 뒤집어 주세요!', { n: esc(m.name) }) + '”</div>' +
       '<div class="fdd-grid">' + cards + '</div>' +
       '<div class="st-foot"><span class="st-hint">' + (n < 5 ? (5 - n) + '장 남았어요 · 뽑힌 선수는 입단 즉시 1군 명단에 이름을 올려요' : (hasCF ? 'CF는 ' + S.formation + '의 ST 아래 섀도우 자리에 설 수 있어요' : '다섯 명 모두 공개! [드래프트 완료]를 눌러 주세요')) + '</span>' +
         '<div class="st-btns">' +
@@ -2788,9 +2788,9 @@
         '<b class="st-nm">' + esc(secCur().name) + '</b><span class="st-role">' + esc(secCur().role) + '</span></div>' +
         '<div class="st-step"><i class="on"></i><i class="on"></i><i class="on"></i><em>완료</em></div></div>' +
       '<h1 class="st-title">환영합니다, <b>' + esc(S.club.name) + '</b>!</h1>' +
-      '<div class="st-say">“감독님, 다섯 명 모두 계약서에 도장을 찍었습니다. 이제 진짜 시작이에요!”</div>' +
+      '<div class="st-say">“감독님, 다섯 명 모두 도장을 찍었습니다. 이제 남은 건 훈련과 커피값입니다. 진짜 시작이에요!”</div>' +
       '<div class="fdd-done-grid">' + cards + '</div>' +
-      '<div class="st-foot"><span class="st-hint">구단명·유니폼·감독·선수까지 — 우리 구단이 완성됐습니다</span>' +
+      '<div class="st-foot"><span class="st-hint">구단명·유니폼·감독·선수까지 — 서류상으로는 완벽한 구단입니다. 이제 경기만 남았습니다</span>' +
         '<div class="st-btns"><button class="st-btn go" data-act="fdbrief">비서 브리핑 듣기 ›</button></div></div></div>';
   }
 
@@ -2927,7 +2927,7 @@
   function secGoalLine(lr) {
     var g = lr && lr.goals ? lr.goals : [], i, last = null;
     for (i = 0; i < g.length; i++) { if (g[i] && g[i].side === 'home') { last = g[i]; } }
-    if (!last) { return '무득점 — 다음 경기에서 만회하겠습니다'; }
+    if (!last) { return '무득점 — 오늘은 골대가 제일 바빴습니다. 다음 경기에서 만회하겠습니다'; }
     return halfLabelOf(last) + halfMinOf(last) + '분 ' + last.name + ' 골' + (last.assist ? ' · 도움 ' + last.assist : '');
   }
   function secCardHead(sec, pill, sub) {
@@ -4770,43 +4770,44 @@
       '<div class="tiny muted" style="margin-top:3px">시즌 말 달성하면 새 시즌 시작 때 자금·팬이 지급됩니다.</div></div>';
   }
 
-  /* ── ③ 라커룸 돌발 이벤트 ─────────────────────────────── */
+  /* ── ③ 라커룸 돌발 이벤트 ───────────────────────────────
+     v112 — 상황 설명·선택지 이름만 코믹 톤으로(효과 수치 note 는 그대로). */
   var EVENT_POOL = [
-    { k: 'fanmeet', ic: '📣', name: '팬 사인회 요청', desc: '구단 사무국이 주말 팬 사인회를 제안합니다. 선수들이 나서면 팬은 늘지만 체력이 소모됩니다.',
-      opts: [{ name: '선수 3명 파견', fx: { fans: 220, cond: -6 }, note: '팬 +220 · 체력 -6' },
-        { name: '훈련에 집중', fx: { morale: 2, exp: 260 }, note: '전원 폼 +2 · 훈련 EXP' }] },
-    { k: 'clash', ic: '🔥', name: '라커룸 언쟁', desc: '주전과 신인 사이에 말다툼이 붙었습니다. 감독이 직접 나설까요?',
-      opts: [{ name: '감독이 중재', fx: { morale: 5, cond: -3 }, note: '전원 폼 +5 · 체력 -3' },
-        { name: '그냥 두기', fx: { morale: -5, exp: 180 }, note: '전원 폼 -5 · 훈련 EXP' }] },
-    { k: 'sponsor', ic: '🤝', name: '지역 업체 제안', desc: '동네 식당이 구단 후원을 제안했습니다. 경기장 광고판을 내주면 후원금이 들어옵니다.',
-      opts: [{ name: '후원 수락', fx: { money: 2400, fans: 40 }, note: '+2,400 · 팬 +40' },
-        { name: '정중히 거절', fx: { morale: 3 }, note: '전원 폼 +3 (팬 감성)' }] },
-    { k: 'clinic', ic: '🧒', name: '유소년 클리닉', desc: '지역 초등학교가 구단 방문 클리닉을 요청했습니다.',
-      opts: [{ name: '클리닉 진행', fx: { fans: 150, exp: 300 }, note: '팬 +150 · 훈련 EXP' },
-        { name: '훈련 우선', fx: { cond: 4, morale: -2 }, note: '체력 +4 · 전원 폼 -2' }] },
-    { k: 'recovery', ic: '🛌', name: '회복 세션 특별 허가', desc: '의무팀이 하루 회복 세션을 추가로 잡을 수 있다고 합니다.',
-      opts: [{ name: '회복 세션 승인', fx: { cond: 10 }, note: '체력 +10' },
-        { name: '전술 훈련으로 전환', fx: { exp: 320, cond: -4 }, note: '전원 훈련 EXP · 체력 -4' }] },
-    { k: 'media', ic: '📺', name: '방송 인터뷰', desc: '지역 방송이 구단 다큐멘터리를 제안했습니다. 촬영은 훈련 시간을 잡아먹습니다.',
-      opts: [{ name: '촬영 수락', fx: { fans: 280, morale: -3 }, note: '팬 +280 · 전원 폼 -3' },
-        { name: '거절하고 훈련', fx: { morale: 4, exp: 160 }, note: '전원 폼 +4 · 훈련 EXP' }] },
-    { k: 'fine', ic: '💸', name: '규율 위반 벌금', desc: '선수 한 명이 통금을 어겼습니다. 벌금과 훈련 벌칙 중 하나를 골라야 합니다.',
-      opts: [{ name: '벌금 부과', fx: { money: 1200, morale: -4 }, note: '+1,200 · 전원 폼 -4' },
-        { name: '팀 훈련 벌칙', fx: { morale: 2, cond: -8, exp: 220 }, note: '전원 폼 +2 · 체력 -8 · 훈련 EXP' }] },
-    { k: 'camp', ic: '⛺', name: '1박 합숙 훈련', desc: '주말 1박 합숙 훈련으로 조직력을 끌어올릴 수 있습니다.',
-      opts: [{ name: '합숙 강행', fx: { exp: 420, cond: -10, morale: 3 }, note: '훈련 EXP · 체력 -10 · 전원 폼 +3' },
-        { name: '휴식 우선', fx: { cond: 8, morale: 1 }, note: '체력 +8 · 전원 폼 +1' }] },
-    { k: 'refund', ic: '🏟️', name: '관중석 보수 공사', desc: '시의회가 관중석 보수 비용 일부를 지원하겠다고 합니다. 대신 구단도 부담해야 합니다.',
-      opts: [{ name: '공사 착수', fx: { money: -1500, fans: 320 }, note: '-1,500 · 팬 +320' },
-        { name: '다음 시즌에', fx: { money: 600 }, note: '+600 (자재 재판매)' }] },
+    { k: 'fanmeet', ic: '📣', name: '팬 사인회 요청', desc: '주말 팬 사인회 요청이 들어왔습니다. 펜을 들면 팬이 늘고, 다리는 무거워집니다. 둘 다는 안 됩니다.',
+      opts: [{ name: '선수 3명 파견(웃는 얼굴 필수)', fx: { fans: 220, cond: -6 }, note: '팬 +220 · 체력 -6' },
+        { name: '훈련에 집중(사인은 다음에)', fx: { morale: 2, exp: 260 }, note: '전원 폼 +2 · 훈련 EXP' }] },
+    { k: 'clash', ic: '🔥', name: '라커룸 언쟁', desc: '주전과 신인 사이에 말다툼이 붙었습니다. 중재는 감독 몫이지만, 이겨도 상금은 없습니다.',
+      opts: [{ name: '감독이 직접 중재(회의실 30분)', fx: { morale: 5, cond: -3 }, note: '전원 폼 +5 · 체력 -3' },
+        { name: '알아서 풀게 두기(시간이 약)', fx: { morale: -5, exp: 180 }, note: '전원 폼 -5 · 훈련 EXP' }] },
+    { k: 'sponsor', ic: '🤝', name: '지역 업체 제안', desc: '동네 식당이 후원을 제안했습니다. 광고판을 내주면 후원금이 들어옵니다. 광고판에는 “치킨 반값”이라고 적혀 있습니다.',
+      opts: [{ name: '후원 수락(광고판은 치킨)', fx: { money: 2400, fans: 40 }, note: '+2,400 · 팬 +40' },
+        { name: '정중히 거절(팬 감성 지킴)', fx: { morale: 3 }, note: '전원 폼 +3 (팬 감성)' }] },
+    { k: 'clinic', ic: '🧒', name: '유소년 클리닉', desc: '지역 초등학교가 방문 클리닉을 요청했습니다. 아이들 서른 명의 첫 터치를 책임지는 날입니다.',
+      opts: [{ name: '클리닉 진행(첫 터치 책임)', fx: { fans: 150, exp: 300 }, note: '팬 +150 · 훈련 EXP' },
+        { name: '훈련 우선(아이들은 다음에)', fx: { cond: 4, morale: -2 }, note: '체력 +4 · 전원 폼 -2' }] },
+    { k: 'recovery', ic: '🛌', name: '회복 세션 특별 허가', desc: '의무팀이 하루 회복 세션을 추가로 잡을 수 있다고 합니다. 대신 그 하루에 전술 훈련은 사라집니다.',
+      opts: [{ name: '회복 세션 승인(다리부터)', fx: { cond: 10 }, note: '체력 +10' },
+        { name: '전술 훈련으로 전환(머리부터)', fx: { exp: 320, cond: -4 }, note: '전원 훈련 EXP · 체력 -4' }] },
+    { k: 'media', ic: '📺', name: '방송 인터뷰', desc: '지역 방송이 다큐멘터리를 찍겠다고 합니다. 카메라가 훈련 시간을 먹고, 선수들은 그 사이 웃는 연습을 합니다.',
+      opts: [{ name: '촬영 수락(카메라 앞 미소)', fx: { fans: 280, morale: -3 }, note: '팬 +280 · 전원 폼 -3' },
+        { name: '거절하고 훈련(카메라 없음)', fx: { morale: 4, exp: 160 }, note: '전원 폼 +4 · 훈련 EXP' }] },
+    { k: 'fine', ic: '💸', name: '규율 위반 벌금', desc: '선수 한 명이 통금을 어겼습니다. 벌금을 받으면 라커룸이 조용해지고, 팀 벌칙을 주면 다 같이 힘들어집니다.',
+      opts: [{ name: '벌금 부과(조용한 라커룸)', fx: { money: 1200, morale: -4 }, note: '+1,200 · 전원 폼 -4' },
+        { name: '팀 훈련 벌칙(다 같이 고생)', fx: { morale: 2, cond: -8, exp: 220 }, note: '전원 폼 +2 · 체력 -8 · 훈련 EXP' }] },
+    { k: 'camp', ic: '⛺', name: '1박 합숙 훈련', desc: '주말 1박 합숙으로 조직력을 끌어올립니다. 불편한 침대, 부족한 잠, 그리고 확실히 늘어나는 조직력.',
+      opts: [{ name: '합숙 강행(침대는 불편)', fx: { exp: 420, cond: -10, morale: 3 }, note: '훈련 EXP · 체력 -10 · 전원 폼 +3' },
+        { name: '휴식 우선(조직력은 다음에)', fx: { cond: 8, morale: 1 }, note: '체력 +8 · 전원 폼 +1' }] },
+    { k: 'refund', ic: '🏟️', name: '관중석 보수 공사', desc: '시의회가 관중석 보수 비용을 일부 대겠다고 합니다. 나머지는 구단 부담입니다 — 정치와 축구가 늘 그렇습니다.',
+      opts: [{ name: '공사 착수(팬이 앉을 자리)', fx: { money: -1500, fans: 320 }, note: '-1,500 · 팬 +320' },
+        { name: '다음 시즌으로(자재 재판매)', fx: { money: 600 }, note: '+600 (자재 재판매)' }] },
     /* v78 ① — 슬럼프 극복 드라마: 감독 격려·특훈으로 선수를 되살린다 */
-    { k: 'slump', ic: '💬', name: '슬럼프 선수와의 대화', desc: '최근 폼이 떨어진 선수가 훈련장에 혼자 남아 있습니다. 감독이 어떻게 다가갈까요?',
-      opts: [{ name: '감독이 직접 격려', fx: { form: 16, morale: 2 }, note: '가장 폼이 낮은 선수 +16 · 전원 폼 +2' },
-        { name: '특훈으로 감각 찾기', fx: { form: 9, cond: -4, exp: 180 }, note: '폼 +9 · 체력 -4 · 훈련 EXP' },
-        { name: '스스로 이겨내게 둔다', fx: { form: -4, morale: -1 }, note: '폼 -4 · 전원 폼 -1' }] },
-    { k: 'revival', ic: '⚡', name: '부활한 선수의 한마디', desc: '슬럼프를 이겨낸 선수가 라커룸에서 동료들 앞에 섰습니다. 이 순간을 어떻게 남길까요?',
-      opts: [{ name: '인터뷰로 팬에게 알린다', fx: { fans: 260, form: 6 }, note: '팬 +260 · 폼 +6' },
-        { name: '훈련장으로 돌아간다', fx: { exp: 240, form: 3 }, note: '본격 훈련 EXP · 폼 +3' }] }
+    { k: 'slump', ic: '💬', name: '슬럼프 선수와의 대화', desc: '폼이 떨어진 선수가 훈련장에 혼자 남아 공을 굴리고 있습니다. 다가가는 방식에 따라 다음 주가 달라집니다.',
+      opts: [{ name: '감독이 직접 격려(어깨 한 번)', fx: { form: 16, morale: 2 }, note: '가장 폼이 낮은 선수 +16 · 전원 폼 +2' },
+        { name: '특훈으로 감각 찾기(땀으로)', fx: { form: 9, cond: -4, exp: 180 }, note: '폼 +9 · 체력 -4 · 훈련 EXP' },
+        { name: '스스로 이겨내게 둔다(기다림)', fx: { form: -4, morale: -1 }, note: '폼 -4 · 전원 폼 -1' }] },
+    { k: 'revival', ic: '⚡', name: '부활한 선수의 한마디', desc: '슬럼프를 이겨낸 선수가 라커룸 앞에 섰습니다. 3분짜리 말이지만, 오래 남을 3분입니다.',
+      opts: [{ name: '인터뷰로 팬에게 알린다(카메라 앞에서)', fx: { fans: 260, form: 6 }, note: '팬 +260 · 폼 +6' },
+        { name: '말없이 훈련장으로 돌아간다(말보다 땀)', fx: { exp: 240, form: 3 }, note: '본격 훈련 EXP · 폼 +3' }] }
   ];
   function eventDef(k) {
     for (var i = 0; i < EVENT_POOL.length; i++) { if (EVENT_POOL[i].k === k) { return EVENT_POOL[i]; } }
@@ -8624,10 +8625,13 @@
       (lanePct ? '<span class="cr1-ch">' + laneTxt + '</span>' : '') +
       (tired ? '<span class="cr1-ch">체력↓ ' + tired + '명</span>' : '') +
       (v40 && v40.talk ? '<span class="cr1-ch on">토크 ' + esc(v40.talkLabel || '') + '</span>' : '');
+    /* v112 — 같은 수치 진단에 코믹 한 줄을 붙인다(문장만 추가, 점수·지표 그대로) */
+    var drip = (DS.V112 && DS.V112.dribble) ? DS.V112.dribble(gf, ga, goals) : '';
     return '<div class="card tight cr1">' +
       '<div class="cr1-top"><span class="cr1-ic">🎙</span><b>수석코치 한 줄</b><em>' +
       (won ? '승리' : (drew ? '무승부' : '패배')) + '</em></div>' +
       '<p class="cr1-tx">' + esc(head) + ' — ' + esc(fix) + '.</p>' +
+      (drip ? '<p class="cr1-drip">' + esc(drip) + '</p>' : '') +
       '<div class="cr1-chips">' + chips + '</div></div>';
   }
 
@@ -16806,6 +16810,20 @@
       retireNextRole: retireNextRole,
       staff: function () { return JSON.parse(JSON.stringify(ensureV80().staff)); },
       service: function () { return { condition: S.condition, money: S.money, squad: S.squad.length, round: S.round, season: S.season }; },
+      /* v112 — 코믹 톤 문구 QA(하네스 전용 · 읽기만 한다) */
+      v112: {
+        events: function () {
+          return EVENT_POOL.map(function (e) {
+            return { k: e.k, name: e.name, desc: e.desc,
+              opts: e.opts.map(function (o) { return { name: o.name, note: o.note }; }) };
+          });
+        },
+        cuts: function () { return OP_CUTS.map(function (c) { return { t: c.t, p: c.p }; }); },
+        managers: function () { return DS.MANAGERS.map(function (m) { return { id: m.id, line: m.tacticLine, story: m.story }; }); },
+        lines: function () { return DS.V112 ? DS.V112.lines() : []; },
+        scenario: function (gf, ga, goals) { return DS.V112 ? DS.V112.scenario(gf, ga, goals || []) : ''; },
+        eventOpen: function (k) { var ev = ensureEvents(); ev.pending = k; save(); return openLockerEvent(); }
+      },
       /* v99 ④ — 사기 표시 검증용: 화면에 찍힌 값과 내부 계산값을 그대로 대조한다 */
       /* v106 — 사기 → 개인 체력: 화면 값과 내부 값을 그대로 대조한다 */
       mood: function () {
@@ -17814,19 +17832,21 @@
        자동화: ?noopening=1 · window.__DS_OPENING_SHOW() · __DS_OPENING_HIDE() · __DS_OPENING_STATE
      ═══════════════════════════════════════════════════════════════════════════ */
   var OP_KEY = 'dot-soccer-opening-v1';
+  /* v112 — 코믹 톤. 그림 네 장(회견장·비 오는 훈련장·전술판 앞·트로피)에 붙는 내레이션을
+     상황 코미디로 바꿨다. 기능·분기·길이(4컷)는 v111 그대로다. */
   var OP_CUTS = [
     { src: 'assets/opening/op-1.webp', kick: 'CHAPTER 01 · 취임',
-      t: '자신만만한 취임 기자회견',
-      p: '“전술은 제가 알아서 합니다.” 마이크 앞에서 어깨를 으쓱. 회견은 유쾌했고, 전술판은 아직 창고에 있다.' },
+      t: '마이크는 서른 개, 준비는 0개',
+      p: '“질문은 한 개만 받겠습니다.” 마이크가 서른 개인데 질문은 한 개. 회견은 유쾌하게 끝났고, 커피는 신입 선수 유니폼에 쏟아졌다.' },
     { src: 'assets/opening/op-2.webp', kick: 'CHAPTER 02 · 파국',
-      t: '무전술, 회견만 승리',
-      p: '전술판은 거꾸로 걸렸고 선수들은 고개만 긁적인다. “과정은 좋았습니다.” 오늘도 기자회견이 이겼다.' },
+      t: '전술판은 거꾸로, 선수는 그대로',
+      p: '비 오는 훈련장, 전술판은 거꾸로 걸렸고 클립보드는 물웅덩이에 빠졌다. 선수 셋은 고개만 긁적인다. “아이디어는 있었습니다. 방향이 없었을 뿐.”' },
     { src: 'assets/opening/op-3.webp', kick: 'CHAPTER 03 · 전환',
-      t: '이제, 당신이 감독입니다',
-      p: '낙하산 인맥은 끝. 이제 진짜 전술로 승부한다. 초록 유니폼 11명이 당신의 첫 지시를 기다린다.' },
+      t: '이제, 켜진 전술판을 든 사람이 감독이다',
+      p: '낙하산 인맥은 끝. 이제 켜진 전술판 하나와 초록 유니폼 열한 명이 전부다. 첫 지시만 남았다 — 이번엔 거꾸로 들지 말고.' },
     { src: 'assets/opening/op-4.webp', kick: 'CHAPTER 04 · 우승',
-      t: '목표는 오직 우승',
-      p: '조명이 꺼지고 관중이 일어선다. 금빛 트로피 앞에서 모든 험담은 웃음이 된다. 목표는 하나 — 우승.' }
+      t: '금빛 트로피, 그리고 험담은 웃음으로',
+      p: '조명이 꺼지고 관중이 일어선다. 열한 명이 금빛 트로피를 함께 들어 올린다. 지난 시즌의 모든 험담이 이 순간 “미리 말했지”로 바뀐다. 목표는 하나 — 우승.' }
   ];
   var OP = { i: 0, open: false, auto: false };
   var opHooked = false, opPreloaded = false;

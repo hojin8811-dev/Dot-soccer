@@ -5032,7 +5032,7 @@
       return {
         focus: side, mentality: (M.homeScore - M.awayScore < 0) ? 'attacking' : null,
         tag: '측면 돌파',
-        body: '감독님, 상대 ' + who + ' 지쳤어요! ' + sideKo + ' 측면 돌파로 바꿀까요?',
+        body: '감독님, 상대 ' + who + ' 이제 걸어다닙니다! ' + sideKo + ' 측면 돌파로 바꿀까요?',
         why: '상대 ' + (worst.name || '') + ' 체력 ' + Math.round(worstStam) + '%'
       };
     }
@@ -5040,14 +5040,14 @@
     var diff = M.homeScore - M.awayScore;
     if (diff < 0) {
       return { focus: 'balance', mentality: 'attacking', tag: '총공세',
-        body: '감독님, 아직 시간이 있어요! 지금 [공격적]으로 올리고 한 번 몰아붙일까요?', why: diff + '골 뒤지는 중' };
+        body: '감독님, 시간은 아직 있습니다! [공격적]으로 올려 한 번 몰아붙일까요? 관중석도 그걸 원합니다.', why: diff + '골 뒤지는 중' };
     }
     if (diff > 0) {
       return { focus: 'balance', mentality: 'defensive', tag: '리드 지키기',
-        body: '감독님, 리드 중입니다. [수비적]으로 내려 잠글까요?', why: diff + '골 리드' };
+        body: '감독님, 지금 이기고 있습니다. [수비적]으로 내려서 자물쇠를 채울까요?', why: diff + '골 리드' };
     }
     return { focus: 'balance', mentality: 'attacking', tag: '한 방',
-      body: '감독님, 동점입니다. 지금 한 번 밀어붙여 역전을 노릴까요?', why: '동점' };
+      body: '감독님, 동점입니다. 한 번만 더 밀면 이 경기는 우리 겁니다. [공격적]으로 갈까요?', why: '동점' };
   }
   function showSecReport(sug) {
     var el = document.getElementById('m-secrep');
@@ -14480,6 +14480,13 @@
     M.clock = 90;
     updateScoreboard();
     say('경기 종료! 스코어 ' + M.homeScore + ' : ' + M.awayScore, 'big');
+    /* v112 — 종료 휘슬에 붙는 해설위원의 코믹 한 줄(문장만 · 수치·판정은 그대로) */
+    try {
+      if (DS.V112 && DS.V112.dribble) {
+        var drb = DS.V112.dribble(M.homeScore, M.awayScore, goals);
+        if (drb) { say(drb, 'normal', 'exp'); }
+      }
+    } catch (eDrb) { /* 무시 — 중계 문장 하나 때문에 경기 종료가 막히면 안 된다 */ }
     SND.whistle('long');
     SND.cheer(M.homeScore >= M.awayScore ? 0.9 : 0.45, 2.4);
     global.setTimeout(function () { SND.ambientOff(); }, 2600);
