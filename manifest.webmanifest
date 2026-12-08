@@ -1,10 +1,10 @@
 {
   "name": "꼬마일레븐 FC — 감독별 고유 포메이션·감독 성향·월드컵 축구 구단 경영 RPG",
   "short_name": "꼬마일레븐 FC",
-  "description": "꼬마일레븐 FC v117 — 감독마다 고유 포메이션 3개(주력·보편·특화)만 사용. 마이팀에서 3개 카드 선택, 감독 교체 시 새 3개. v116 가독성·이름 복구, v115 장기 밸런스, v114 건물 캠퍼스 허브, 7개 언어·16개국 리그. 축구 구단 경영 RPG.",
+  "description": "꼬마일레븐 FC v118 — 페널티킥 무대 그래픽 리뉴얼: 야간 스타디움·관중석·광고판, 원근 잔디와 페널티 박스, 3D 골대와 출렁이는 그물, 키퍼 다이빙·공 잔상·골 폭죽, 파워 조준 아크. v117 감독별 고유 포메이션 3개, v116 가독성 수정, v115 10+시즌 밸런스, v114 건물 캠퍼스 허브, 7개 언어·16개국 리그. 축구 구단 경영 RPG.",
   "lang": "ko",
   "dir": "ltr",
-  "start_url": "./index.html?v=117&b=132",
+  "start_url": "./index.html?v=118&b=133",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
@@ -16,19 +16,19 @@
   ],
   "icons": [
     {
-      "src": "icons/icon-192.png?v=117&b=132",
+      "src": "icons/icon-192.png?v=118&b=133",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png?v=117&b=132",
+      "src": "icons/icon-512.png?v=118&b=133",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-maskable-512.png?v=117&b=132",
+      "src": "icons/icon-maskable-512.png?v=118&b=133",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

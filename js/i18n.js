@@ -440,13 +440,13 @@
   /* ───────────────────────── 제목·메타 ───────────────────────── */
   /* v116 — 긴급 수정(가독성·겹침·이름 표시). 문구는 7개 언어로 손번역. */
   var TITLES = {
-    ko: '꼬마일레븐 FC v117 — 감독별 고유 포메이션 3개 · 감독을 바꾸면 대형도 바뀐다 · 7개 언어 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v117 — Three signature formations per manager · Change the manager, change the shape · 7 Languages · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v117 — 監督ごとの固有フォーメーション3つ · 監督を変えれば形も変わる · 7言語 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v117 — 每位教練專屬3種陣式 · 換教練就換陣式 · 7種語言 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v117 — Ba đội hình riêng của mỗi HLV · Đổi HLV là đổi sơ đồ · 7 ngôn ngữ · RPG quản lý CLB',
-    es: 'Little Eleven FC v117 — Tres formaciones propias por entrenador · Cambia de entrenador y de sistema · 7 idiomas · RPG de gestión',
-    pt: 'Little Eleven FC v117 — Três formações próprias por treinador · Trocar de treinador troca o esquema · 7 idiomas · RPG de gestão'
+    ko: '꼬마일레븐 FC v118 — 페널티킥 무대 그래픽 리뉴얼 · 야간 스타디움·3D 골대 그물 · 7개 언어 · 축구 구단 경영 RPG',
+    en: 'Little Eleven FC v118 — Penalty Kick Stage Graphics Renewal · Night Stadium & 3D Net · 7 Languages · Football Club Manager RPG',
+    ja: 'リトルイレブンFC v118 — PKステージのグラフィック刷新 · ナイトスタジアムと3Dネット · 7言語 · サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC v118 — PK舞台圖形翻新 · 夜間球場與3D球網 · 7種語言 · 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC v118 — Làm mới đồ hoạ sân phạt đền · Sân vận động ban đêm & lưới 3D · 7 ngôn ngữ · RPG quản lý CLB',
+    es: 'Little Eleven FC v118 — Renovación gráfica del escenario de penalti · Estadio nocturno y red 3D · 7 idiomas · RPG de gestión',
+    pt: 'Little Eleven FC v118 — Renovação gráfica do cenário de pênalti · Estádio noturno e rede 3D · 7 idiomas · RPG de gestão'
   };
 
   function syncChrome() {
