@@ -75,7 +75,16 @@
     clearTimeout(TOAST_T);
     TOAST_T = setTimeout(function () { box.classList.remove('on'); }, 1900);
   }
-  function shortName(n) { return !n ? '' : (n.length > 3 ? n.slice(1) : n); }
+  /* v116 — 좁은 자리용 이름. 한국 이름(3글자)은 그대로, 4글자(남궁민수 등)는 첫 글자를 덜어 3글자로.
+     '이름 성' 처럼 공백이 든 라틴권 이름은 자르지 않는다(예전 rule 은 'Haruto' → 'aruto' 로 잘랐다).
+     v108 이름 버그로 저장된 '태양 윤' 도 이 함수 덕에 '양 윤' 으로 잘려 보였으니, 저장 이름은 v116 에서
+     '윤태양' 으로 되돌린다(load() 의 fixKrNames). */
+  function shortName(n) {
+    if (!n) { return ''; }
+    n = String(n);
+    if (n.indexOf(' ') > 0) { return n; }
+    return n.length > 3 ? n.slice(1) : n;
+  }
   function groupClass(code) { return DS.posGroup(code).toLowerCase(); }
   function posBadge(code, extra) {
     return '<span class="pb ' + groupClass(code) + '">' + (extra || code) + '</span>';
@@ -696,6 +705,39 @@
     return 'wiped';
   }
 
+  /* ═════════════════ v116 — 선수 이름 복구 (한국 세이브 · 1회) ═════════════════
+     호진님 제보: "선수 이름이 갑자기 2글자(외자+성)로 이상하게 바뀐다" — 명부에 '양 안'·'빈 윤'·'현 차'.
+     원인은 data.js randName 의 한국 판정(SR === SURNAME)이 v108 국가 복귀 때 복사본을 받아 깨진 것.
+     이미 저장된 '이름 성'(예: '태양 윤')을 '성+이름'('윤태양')으로 되돌린다 — 명부·벤치·유소년·
+     2군·이적 매물·스탯·기록·명전·폼 드라마처럼 이름이 복사돼 들어간 곳까지 한 번에 훑는다.
+     대화·설명 문장은 '두글자 공백 한글자' 전체가 일치할 때만 바꾸므로 문장은 건드리지 않고,
+     유저가 직접 지은 구단명(d.club)·로그(d.log)는 아예 제외한다. */
+  var NAME_FIX_HITS = 0;
+  function fixKrNames(d) {
+    if (!d || typeof d !== 'object') { return 0; }
+    if (String(d.country || 'KR').toUpperCase() !== 'KR') { return 0; }
+    if (Number(d.nameFix) >= 116) { return 0; }
+    var hits = 0, REP = /^([가-힣]{2}) ([가-힣])$/;
+    function rep(s) {
+      var m = REP.exec(String(s));
+      if (!m) { return s; }
+      hits++;
+      return m[2] + m[1];
+    }
+    (function walk(o, depth) {
+      if (!o || typeof o !== 'object' || depth > 14) { return; }
+      for (var k in o) {
+        if (!Object.prototype.hasOwnProperty.call(o, k)) { continue; }
+        var v = o[k];
+        if (typeof v === 'string') { o[k] = rep(v); }
+        else if (v && typeof v === 'object' && !(depth === 0 && (k === 'club' || k === 'log'))) { walk(v, depth + 1); }
+      }
+    })(d, 0);
+    d.nameFix = 116;
+    NAME_FIX_HITS = hits;
+    return hits;
+  }
+
   function load() {
     try {
       var raw = localStorage.getItem(slotKeyOf(ACTIVE_SLOT));
@@ -707,6 +749,10 @@
       /* v108 — 세이브의 시작 국가로 리그·이름 풀을 먼저 맞춘다(아래 표·대진표 검사가 이 팀 목록을 읽는다).
          country 필드가 없는 v107 이하 세이브는 KR 로 읽혀 기존 한국 리그가 그대로 유지된다. */
       if (DS.Country) { DS.Country.use(DS.Country.ensure(d), { silent: true }); }
+      /* v116 — 이름 복구(한국 세이브 한정, 1회). v108 이후 새로 만들어진 선수가
+         '태양 윤' 처럼 '이름 성' 으로 저장돼(아래 randName 주석 참고) 명부·기록·전당·스탯까지
+         '양 윤' 으로 잘려 보이던 것을 '윤태양' 으로 돌린다. country 가 KR 이 아니면 건드리지 않는다. */
+      fixKrNames(d);
       /* v104 — 구세대 세이브 정리(한 번만). 삭제되면 키를 지우고 새 게임 경로로 보낸다 */
       var wv = wipeCheck(d);
       if (wv === 'wiped') {
@@ -16202,6 +16248,8 @@
     } catch (eSlot) { ACTIVE_SLOT = 1; }
     var saved = load();
     if (saved) { S = saved; } else { defaultState(); save(); }
+    /* v116 — 이름 복구(v108 '이름 성' 버그)가 실제로 고친 이름이 있으면 바로 저장한다. */
+    try { if (NAME_FIX_HITS > 0) { NAME_FIX_HITS = 0; save(); } } catch (eNF) { /* 무시 */ }
     /* v102 — 첫 경기 전 새 구단은 체력 100 · 무료 회복 미사용으로 다시 맞춘다(92·사용함 버그) */
     try { if (ensureStart102(S)) { save(); } } catch (eStart) { /* 무시 */ }
     /* v100b — 부팅 때 리그 얼굴 장부를 깔고, 옛 세이브에 남은 중복 얼굴만 정리한다 */

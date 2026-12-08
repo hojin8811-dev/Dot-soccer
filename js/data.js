@@ -2145,7 +2145,12 @@
     /* v108 — 시작 국가(DS.Country.use)가 바꿔 둔 이름 풀을 매번 읽는다(한국은 기존과 동일) */
     var SR = (DS.NAMES && DS.NAMES.surname && DS.NAMES.surname.length) ? DS.NAMES.surname : SURNAME;
     var GV = (DS.NAMES && DS.NAMES.given && DS.NAMES.given.length) ? DS.NAMES.given : GIVEN;
-    var kr = (SR === SURNAME);
+    /* v116 — 한국 판정은 '배열 참조가 같다'(SR === SURNAME) 였는데, v108 의 국가 복귀
+       (DS.Country.use('KR'))가 DS.NAMES 를 **복사본**으로 갈아 끼우는 바람에 한국인데도
+       참조가 달라져 '이름 + 공백 + 성'('태양 윤')으로 만들어졌다. 그 4글자는 shortName 이
+       첫 글자를 잘라 '양 윤'처럼 보였다(호진님 스크린샷의 '석 임·빈 윤·현 차').
+       → 참조가 아니라 '내용'으로 한국 풀인지 본다(성 40자 풀이 그대로면 한국). */
+    var kr = (SR === SURNAME) || (SR.length === SURNAME.length && SR[0] === SURNAME[0] && SR[SR.length - 1] === SURNAME[SURNAME.length - 1]);
     do {
       n = kr ? (pick(SR) + pick(GV)) : (pick(GV) + ' ' + pick(SR));
       guard++;

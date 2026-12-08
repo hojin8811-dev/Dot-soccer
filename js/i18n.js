@@ -438,14 +438,15 @@
   };
 
   /* ───────────────────────── 제목·메타 ───────────────────────── */
+  /* v116 — 긴급 수정(가독성·겹침·이름 표시). 문구는 7개 언어로 손번역. */
   var TITLES = {
-    ko: '꼬마일레븐 FC v115 — 10시즌+ 장기 밸런스 · 건물 캠퍼스 허브 · 7개 언어 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v115 — Long-run Balance (10+ Seasons) · Building Campus Hub · 7 Languages · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v115 — 10シーズン以上の長期バランス · 建物キャンパスハブ · 7言語 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v115 — 10賽季以上長期平衡 · 建築校園樞紐 · 7種語言 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v115 — Cân bằng dài hạn 10+ mùa · Khu campus toà nhà · 7 ngôn ngữ · RPG quản lý CLB',
-    es: 'Little Eleven FC v115 — Balance a largo plazo (10+ temporadas) · Campus de edificios · 7 idiomas · RPG de gestión',
-    pt: 'Little Eleven FC v115 — Balanço de longo prazo (10+ temporadas) · Campus de edifícios · 7 idiomas · RPG de gestão'
+    ko: '꼬마일레븐 FC v116 — 가독성·겹침·이름 표시 긴급 수정 · 건물 캠퍼스 허브 · 7개 언어 · 축구 구단 경영 RPG',
+    en: 'Little Eleven FC v116 — Readability, Overlap & Name Display Fix · Building Campus Hub · 7 Languages · Football Club Manager RPG',
+    ja: 'リトルイレブンFC v116 — 可読性・重なり・名前表示の緊急修正 · 建物キャンパスハブ · 7言語 · サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC v116 — 可讀性・重疊・名字顯示緊急修正 · 建筑校園樞紐 · 7種語言 · 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC v116 — Sửa gấp: độ dễ đọc, chồng chữ và hiển thị tên · Khu campus toà nhà · 7 ngôn ngữ · RPG quản lý CLB',
+    es: 'Little Eleven FC v116 — Corrección urgente: legibilidad, solapamientos y nombres · Campus de edificios · 7 idiomas · RPG de gestión',
+    pt: 'Little Eleven FC v116 — Correção urgente: legibilidade, sobreposição e nomes · Campus de edifícios · 7 idiomas · RPG de gestão'
   };
 
   function syncChrome() {
