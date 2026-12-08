@@ -8,7 +8,13 @@
 > ④ **유소년 배지 겹침** — `.age-badge` 에 오른쪽 여백이 없어 배지와 뒤 설명이 붙어 겹쳐 보이던 것(`(준조숙)2군`) → `#modal .sheet .age-badge { margin: 1px 4px 1px 0 }`, 카드 맨 아래 `.yth-mat` 는 `.yth` 아래 여백 8px 로 테두리에 잘리지 않게.
 > ⑤ **마이팀 주급 잘림** — `.sq-mode` 줄에서 `주급` 칩이 밀려 잘리던 것 → `.modehint`/`.sq-org` 를 `flex-shrink`(9:1)로 먼저 줄이고 `.sq-wage` 는 고정. 실측 칩 오른쪽 끝 = 좌측 칸 오른쪽 끝, 스크롤 0, 네 칸 유지.
 > ⑥ **검수 `scripts/v116_check.py` — 로컬 47/47 PASS**(이름 이전·건물 창 12종 대비/겹침·마이팀 주급·로비 3종 뷰포트 겹침/잘림/클릭·콘솔 오류 0·4xx 0). 캡처 `/workspace/work/v116-test/v116shots/`(저장소 커밋 안 함).
-> ⑦ **바뀐 파일** — `css/style.css`(v116 블록 238줄 + 로비 높이 폴백 4곳) · `js/data.js`(randName 판정) · `js/game.js`(shortName·fixKrNames·load 훅) · `index.html`·`sw.js`(버전 `?v=116&b=131` · `CACHE='dot-soccer-v116-20261208-1'` · title/description) · `js/i18n.js`(TITLES 7개 언어) · `manifest.webmanifest`. 경기 엔진(`match.js`)·세이브 키·인앱결제는 손대지 않았다(새 세이브 필드는 `nameFix` 1개).
+> ⑦ **라이브 반영 — 2026-12-08** · 커밋 `cb9f82f` · Pages **built**
+>   · `https://hojin8811-dev.github.io/Dot-soccer/?v=116&b=131`
+>   · **라이브 md5 7/7 일치** — index · sw · js/game · js/data · js/i18n · css/style · manifest
+>   · **라이브 `scripts/v116_check.py live` 47/47 PASS** — 이름 이전(시즌15 세이브 378→0) · 건물 창 12종 저대비 0/겹침 0 · 마이팀 주급 칩 = 좌측 칸 끝(잘림 0) · 로비 3종 뷰포트 겹침 0/잘림 0/클릭 OK · 콘솔 오류 0 · 4xx 0
+>   · **라이브 뷰포트 매트릭스 8종**(844×390 · 740×340 · 740×360 · 780×360 · 812×375 · 900×420 · 960×450 · 1024×500) — 겹침 0 · 히어로 내용 카드 밖 0 · 가로 넘침 0 · 타일 2열 유지
+>   · 캡처(로컬 보관, 저장소 커밋 안 함): `/workspace/work/v116-test/v116shots/v116-LIVE-{lobby-844x390,lobby-740x340,lobby-900x420,medical,youth,training,hof,office,tactics,stadium,arena,hall,nego,scout,out,squad}-844x390.png`
+> ⑧ **바뀐 파일** — `css/style.css`(v116 블록 238줄 + 로비 높이 폴백 4곳) · `js/data.js`(randName 판정) · `js/game.js`(shortName·fixKrNames·load 훅) · `index.html`·`sw.js`(버전 `?v=116&b=131` · `CACHE='dot-soccer-v116-20261208-1'` · title/description) · `js/i18n.js`(TITLES 7개 언어) · `manifest.webmanifest`. 경기 엔진(`match.js`)·세이브 키·인앱결제는 손대지 않았다(새 세이브 필드는 `nameFix` 1개).
 
 > **[v115]** 기준 **v115 (`?v=115&b=130`)** — **10시즌+ 장기 밸런스 패치를 v114 건물 허브 위에 병합** (2026-12-08)
 > 주급 곡선(지수 3.1→2.2 · OVR 70 배율 1.5→1.10 · 80+ 1.22) · 수입·승격 보호(중계권 1부 500/2부 240 · 매치데이 1,400 · 승리 580 · 순위 상금 18,000/8,000 · `INCOME_K` 0.75 · 승격 보조금 50,000 + 첫 시즌 중계권 ×1.5) · AI 동반 성장 상한 12→6·+0.6/시즌·상한 88 · **36세 은퇴 제안 / 38세 자동 은퇴(코치 전직 무료)** · 유소년 승격 2명/시즌 · 프레스티지 668,000→**420,000** · MP→금화 전환 · 전술 연구소 일괄 전수 · 로비 주급 경고 배지

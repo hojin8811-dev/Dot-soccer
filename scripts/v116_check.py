@@ -10,17 +10,22 @@ import os, sys, json
 
 os.environ.setdefault('PLAYWRIGHT_BROWSERS_PATH', '/workspace/.cache/pw-browsers')
 os.environ.setdefault('LD_LIBRARY_PATH', '/workspace/.cache/syslibs/usr/lib/x86_64-linux-gnu')
-sys.path.insert(0, '/workspace/work/v116-test')
-from serve import start
 from playwright.sync_api import sync_playwright
 
 LIVE = (len(sys.argv) > 1 and sys.argv[1] == 'live')
-BASE = 'https://hojin8811-dev.github.io/Dot-soccer' if LIVE else 'http://127.0.0.1:9077'
+BASE = 'https://hojin8811-dev.github.io/Dot-soccer' if LIVE else 'http://127.0.0.1:%d' % int(os.environ.get('DS_PORT', '9077'))
 CHROME = '/workspace/.cache/pw-browsers/chromium-1255/chrome-linux64/chrome'
 SHOTS = '/workspace/work/v116-test/v116shots'
 os.makedirs(SHOTS, exist_ok=True)
 if not LIVE:
-    start()
+    # 로컬 모드 — work/v116-test/ds(저장소 사본 + 자산 심볼릭 링크)를 그대로 서빙한다
+    import functools, http.server, socketserver, threading
+    ROOT = os.environ.get('DS_ROOT', '/workspace/work/v116-test/ds')
+    PORT = int(os.environ.get('DS_PORT', '9077'))
+    socketserver.TCPServer.allow_reuse_address = True
+    _srv = socketserver.TCPServer(("127.0.0.1", PORT), functools.partial(
+        http.server.SimpleHTTPRequestHandler, directory=ROOT))
+    threading.Thread(target=_srv.serve_forever, daemon=True).start()
 TAG = 'LIVE-' if LIVE else ''
 SAVE = open('/workspace/work/sim/baseline/B.json').read()
 R = []
@@ -31,7 +36,96 @@ def ck(name, ok, detail=''):
     print(('PASS ' if ok else 'FAIL ') + name + ((' — ' + str(detail)) if detail != '' else ''))
 
 
-CONTRAST_JS = open('/workspace/work/v116-test/contrast.js').read()
+CONTRAST_JS = r"""function parseRGB(s) {
+  var m = /rgba?\(([^)]+)\)/.exec(s || '');
+  if (!m) { return null; }
+  var p = m[1].split(',').map(function (x) { return parseFloat(x); });
+  return { r: p[0], g: p[1], b: p[2], a: (p.length > 3 ? p[3] : 1) };
+}
+function lum(c) {
+  var f = function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+}
+function effBg(el) {
+  var e = el, stack = [];
+  while (e && e.nodeType === 1) {
+    var st = getComputedStyle(e);
+    var c = parseRGB(st.backgroundColor);
+    if ((!c || c.a < 0.001) && /gradient/.test(st.backgroundImage || '')) {
+      var m = /rgba?\([^)]+\)/.exec(st.backgroundImage);
+      if (m) { c = parseRGB(m[0]); }
+    }
+    if (c && c.a > 0.001) { stack.push(c); if (c.a >= 0.999) { break; } }
+    e = e.parentElement;
+  }
+  var out = { r: 8, g: 35, b: 30, a: 1 };
+  for (var i = stack.length - 1; i >= 0; i--) {
+    var t = stack[i];
+    out = { r: out.r + (t.r - out.r) * t.a, g: out.g + (t.g - out.g) * t.a, b: out.b + (t.b - out.b) * t.a, a: 1 };
+  }
+  return out;
+}
+function ratio(el) {
+  var fg = parseRGB(getComputedStyle(el).color);
+  var bg = effBg(el);
+  if (!fg) { return null; }
+  /* filter: brightness() 체인은 글자색을 밝힌다 — 스캔이 실제 화면과 같아지도록 곱해 준다 */
+  var k = 1, e2 = el;
+  while (e2 && e2.nodeType === 1) {
+    var f = getComputedStyle(e2).filter || '';
+    var mb = /brightness\(([\d.]+)\)/.exec(f);
+    if (mb) { k *= parseFloat(mb[1]); }
+    e2 = e2.parentElement;
+  }
+  if (k !== 1) {
+    fg = { r: Math.min(255, fg.r * k), g: Math.min(255, fg.g * k), b: Math.min(255, fg.b * k), a: fg.a };
+  }
+  /* opacity 체인은 글자를 배경 쪽으로 섞는다 */
+  var op = 1, e3 = el;
+  while (e3 && e3.nodeType === 1) {
+    var o = parseFloat(getComputedStyle(e3).opacity);
+    if (!isNaN(o)) { op *= o; }
+    e3 = e3.parentElement;
+  }
+  if (op < 0.999) {
+    fg = { r: fg.r * op + bg.r * (1 - op), g: fg.g * op + bg.g * (1 - op), b: fg.b * op + bg.b * (1 - op), a: 1 };
+  }
+  var a = lum(fg), b = lum(bg);
+  var l1 = Math.max(a, b), l2 = Math.min(a, b);
+  return { ratio: Math.round(((l1 + 0.05) / (l2 + 0.05)) * 100) / 100,
+           fg: 'rgb(' + Math.round(fg.r) + ',' + Math.round(fg.g) + ',' + Math.round(fg.b) + ')',
+           bg: 'rgb(' + Math.round(bg.r) + ',' + Math.round(bg.g) + ',' + Math.round(bg.b) + ')' };
+}
+/* 화면에 실제로 보이는 글줄(자식 텍스트 노드를 가진 요소)만 잰다 */
+function scanContrast(rootSel, min) {
+  var root = document.querySelector(rootSel);
+  if (!root) { return []; }
+  var out = [];
+  var all = root.querySelectorAll('*');
+  for (var i = 0; i < all.length; i++) {
+    var e = all[i];
+    var own = '';
+    for (var n = e.firstChild; n; n = n.nextSibling) { if (n.nodeType === 3) { own += n.nodeValue; } }
+    own = own.replace(/\s+/g, ' ').trim();
+    if (!own) { continue; }
+    /* 이모지·기호만 있는 칸은 글자색 대비가 의미 없다(이모지는 자체 색으로 그려진다) */
+    if (!/[0-9A-Za-z가-힣]/.test(own)) { continue; }
+    var st = getComputedStyle(e);
+    if (st.visibility === 'hidden' || st.display === 'none' || parseFloat(st.opacity) < 0.06) { continue; }
+    var r = e.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) { continue; }
+    var m = ratio(e);
+    if (!m) { continue; }
+    if (m.ratio >= min) { continue; }
+    var cls = (e.className && e.className.baseVal !== undefined) ? e.className.baseVal : (e.className || '');
+    out.push({ ratio: m.ratio, tag: e.tagName.toLowerCase(), cls: String(cls).slice(0, 48),
+               text: own.slice(0, 34), fg: m.fg, bg: m.bg,
+               box: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] });
+  }
+  out.sort(function (a, b) { return a.ratio - b.ratio; });
+  return out;
+}
+"""
 SCAN = "(sel)=>{ " + CONTRAST_JS + " return scanContrast(sel, 4.5); }"
 
 # 겹침 — 양쪽 모두 '가장 가까운 클리핑 조상' 안에 완전히 들어 있는 글자만 본다(잘린 글자는 제외)
