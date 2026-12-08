@@ -440,13 +440,13 @@
   /* ───────────────────────── 제목·메타 ───────────────────────── */
   /* v116 — 긴급 수정(가독성·겹침·이름 표시). 문구는 7개 언어로 손번역. */
   var TITLES = {
-    ko: '꼬마일레븐 FC v122 — 비서 12명 전신 3포즈 · 결과서·이벤트 브리핑 · 새 기본 비서 강준호 · 7개 언어 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v122 — 12 Secretaries, 3 Full-body Poses · Result & Event Briefings · New Secretary Junho · 7 Languages · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v122 — 秘書12人の全身3ポーズ · 結果・イベント報告 · 新秘書ジュノ · 7言語 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v122 — 12位秘書3種全身姿勢 · 賽果與事件匯報 · 新秘書俊浩 · 7種語言 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v122 — 12 thư ký, 3 tư thế toàn thân · Báo cáo kết quả & sự kiện · Thư ký mới Junho · 7 ngôn ngữ · RPG quản lý CLB',
-    es: 'Little Eleven FC v122 — 12 secretarios, 3 poses de cuerpo entero · Informes de resultados y eventos · Nuevo secretario Junho · 7 idiomas · RPG de gestión',
-    pt: 'Little Eleven FC v122 — 12 secretários, 3 poses de corpo inteiro · Relatórios de resultados e eventos · Novo secretário Junho · 7 idiomas · RPG de gestão'
+    ko: '꼬마일레븐 FC v123 — 비서 첫 브리핑을 끝까지 쭉 설명 · 중간 이동 링크 없이 다음 › 로만 · 7개 언어 · 축구 구단 경영 RPG',
+    en: 'Little Eleven FC v123 — First Briefing Explained Step by Step, No Mid-way Jump Links · 7 Languages · Football Club Manager RPG',
+    ja: 'リトルイレブンFC v123 — 初回ブリーフィングを最後まで順に説明 · 途中の移動リンクなし · 7言語 · サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC v123 — 首次簡報從頭到尾順序說明 · 中途無跳轉連結 · 7種語言 · 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC v123 — Bản tin đầu tiên giải thích tuần tự đến hết, không có liên kết nhảy giữa chừng · 7 ngôn ngữ · RPG quản lý CLB',
+    es: 'Little Eleven FC v123 — Primera charla explicada paso a paso, sin enlaces de salto · 7 idiomas · RPG de gestión de club',
+    pt: 'Little Eleven FC v123 — Primeira conversa explicada passo a passo, sem links de salto · 7 idiomas · RPG de gestão de clube'
   };
 
 

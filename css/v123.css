@@ -1,0 +1,141 @@
+/* ══════════════════════════════════════════════════════════════════
+   v123 — 마이팀 상단 두 줄 정리
+     · 호진님 제보: "주급을 한칸내려 전력이 안보여"
+       → 상단 첫 줄에 [기본|마스터] · 모드 힌트 · 포메이션·조직력·전력 · [주급] 이
+         한 줄에 몰려 있어, 좁은 화면에서 '전력 XX' 가 … 로 잘렸다.
+     · 주급 칩을 둘째 줄(팀컬러 바 오른쪽 끝)로 내린다.
+       첫 줄은 포메이션 · 조직력 · 전력만 쓰고, 폭이 모자라면 모드 힌트가 먼저 줄어든다.
+       (포메이션·조직력·전력은 flex: 0 0 auto — 절대 잘리지 않는다)
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ── ① 첫 줄: 전력·조직력은 고정, 모드 힌트만 양보 ─────────────── */
+#screen-squad .sq-mode { min-width: 0; flex-wrap: nowrap; }
+#screen-squad .sq-mode .modehint {
+  flex: 0 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#screen-squad .sq-org {
+  flex: 0 0 auto; margin-left: auto;
+  overflow: visible; text-overflow: clip;
+}
+
+/* ── ② 둘째 줄: 팀컬러 바 + 주급 칩 ──────────────────────────── */
+#screen-squad .sq-tcrow {
+  display: flex; align-items: center; gap: 6px;
+  padding: 2px 4px 1px; min-width: 0;
+}
+#screen-squad .sq-tcrow .tcbar {
+  flex: 0 1 auto; min-width: 0; max-width: none; margin-left: 0;
+}
+#screen-squad .sq-tcrow .sq-wage {
+  flex: 0 0 auto; margin-left: auto;
+}
+/* 아주 낮은 가로 화면(≤350px 높이)에서는 둘째 줄 간격을 조금 조인다 */
+@media (orientation: landscape) and (max-height: 350px) {
+  #screen-squad .sq-tcrow { gap: 4px; padding: 1px 3px 0; }
+  #screen-squad .sq-tcrow .sq-wage { padding: 0 6px; font-size: 8.5px; }
+}
+
+/* ── ③ 하프타임 팀 토크 — 고르지 않은 상자도 눌러서 연다 ──────────────
+   호진님 제보: "하프타임 팀 토크가 안열려"
+   [자동 개입] 중에는 팀 토크 시트가 자동으로 뜨지 않아, 교체창·추천서 안의
+   회색 상자(.tt-box.quiet)가 유일한 입구인데 그게 죽은 div 였다 → 버튼으로 바꾸고 톤을 맞춘다. */
+.tt-box.tt-open {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  margin: 6px 0 3px; padding: 6px 7px; text-align: left;
+  font: inherit; color: inherit; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  border-radius: 10px;
+}
+.tt-box.tt-open .tt-head { flex: 1 1 auto; min-width: 0; margin-bottom: 0; }
+.tt-box.tt-open .tt-head span { margin-left: auto; }
+.tt-box.tt-open .wk-go { flex: 0 0 auto; font-style: normal; font-size: 15px; color: #d7e9c6; line-height: 1; }
+.tt-box.tt-open:hover { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .22); }
+.tt-box.tt-open:active { transform: scale(.995); }
+
+/* 하프타임 교체창(#m-overlay, z 55) 위에서 연 팀 토크 시트가 가려지지 않게 */
+body.tt-above #modal { z-index: 60; }
+
+/* ── ④ 마이팀 전술·지시 — 공격 성향 한 줄 (v123) ──────────────────
+   호진님: "커스텀에도 공격적 수비적 부분도 넣고"
+   수비 라인·압박과 같은 카드 안에서 성향(수비적·균형·공격적·총공세)을 고른다.
+   높이는 기존 3축 슬라이더 줄과 맞춰 카드가 세로로 길어지지 않게 한다. */
+#screen-squad .ctac-men { margin-bottom: 6px; }
+#screen-squad .ctac-men-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-top: 2px; }
+#screen-squad .ctac-men-seg button {
+  height: 22px; min-height: 22px; padding: 0 2px; border-radius: 6px; cursor: pointer;
+  border: 1px solid rgba(200, 241, 105, .20); background: rgba(8, 40, 31, .55);
+  color: #cbe3d5; font-family: inherit; font-size: 8.5px; font-weight: 800; letter-spacing: -.2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#screen-squad .ctac-men-seg button.on {
+  background: linear-gradient(180deg, #ffe1a2, #d9a441); border-color: rgba(242, 201, 106, .8); color: #241802; font-weight: 900;
+}
+#screen-squad .ctac-men-seg button:active { transform: scale(.98); }
+@media (orientation: landscape) and (max-height: 350px) {
+  #screen-squad .ctac-men-seg button { height: 20px; min-height: 20px; font-size: 8px; }
+}
+
+/* ── ⑤ 홈 상단 한 줄 — 비서 배너 + 주간 디비전 배지 (v123) ──────────
+   두 줄로 쌓이면 83px 를 먹어 '다음 경기' 히어로가 접혔다(제보).
+   한 줄 30px 로 묶고, 좁은 화면에서는 배지의 라벨을 덜어 폭을 아낀다. */
+#screen-home .lb-toprow { display: flex; align-items: stretch; gap: 6px; min-width: 0; }
+#screen-home .lb-toprow > .sec-banner { flex: 1 1 auto; min-width: 0; margin: 0 0 5px; }
+#screen-home .lb-toprow > .wk-badge {
+  flex: 0 1 auto; min-width: 0; width: auto; min-height: 30px; height: 30px;
+  margin: 0 0 5px; padding: 0 8px; border-radius: 11px;
+}
+#screen-home .lb-toprow > .wk-badge:only-child { flex: 1 1 100%; }
+#screen-home .lb-toprow > .wk-badge .wk-b-ic { font-size: 12px; }
+#screen-home .lb-toprow > .wk-badge .wk-b-k { display: none; }
+/* 라벨을 덜어 낸 자리에 '승점' 한 글자만 붙여 '브론즈 0' 이 숫자만 떠 보이지 않게 */
+#screen-home .lb-toprow > .wk-badge b.wk-b-n:nth-of-type(2)::before {
+  content: '승점 '; font-size: 8.5px; font-weight: 800; color: rgba(233,244,221,.82);
+}
+#screen-home .lb-toprow > .wk-badge .wk-b-tier { font-size: 10px; padding: 1px 6px; }
+#screen-home .lb-toprow > .wk-badge .wk-b-n { font-size: 10.5px; }
+#screen-home .lb-toprow > .wk-badge .wk-b-go { font-size: 12px; }
+@media (max-width: 760px) {
+  #screen-home .lb-toprow > .wk-badge .wk-b-tier { font-size: 9.5px; padding: 0 5px; }
+  #screen-home .lb-toprow > .wk-badge { gap: 4px; padding: 0 6px; }
+}
+/* 히어로는 팀 줄이 잘리지 않게 최소 높이를 지킨다(킥오프 버튼과 겹침 0) */
+#screen-home .lb-hero { min-height: 150px; }
+#screen-home .lb-teams { min-height: 44px; }
+@media (orientation: landscape) and (max-height: 430px) {
+  #screen-home .lb-hero { min-height: 140px; }
+  #screen-home .lb-teams { min-height: 42px; }
+  #screen-home .lb-scout { margin-bottom: 3px; }
+}
+
+/* ── ⑥ 비활성(못 누르는) 버튼도 또렷하게 — 감독실 14,000 (v123) ──────
+   호진님: "아직도 잘 안보이는 글씨가 있어ㅜㅜ"
+   .btn[disabled] 는 opacity .42 만 걸려 있어, 밝은 라임 primary 배경이 반투명하게 남고
+   글자는 배경에 묻혔다(감독실 14,000). 비활성은 '어둡게 + 또렷한 글씨'로 바꾼다. */
+.btn.primary[disabled], .btn.primary:disabled, .btn.primary.locked,
+#modal .sheet .btn.primary[disabled], #modal .sheet .btn.primary:disabled, #modal .sheet .btn.primary.locked,
+#screen-club .btn.primary[disabled], #screen-shop .btn.primary[disabled], #screen-smatch .btn.primary[disabled],
+.lobby-more .btn.primary[disabled], #screen-squad .sq-right .btn.primary[disabled],
+#modal .sheet.hb-sheet .btn.primary[disabled], #modal .sheet.hb-sheet .btn.primary.locked {
+  opacity: 1;
+  background: #1b3b2e;
+  background-image: none;
+  border: 1px solid rgba(199, 226, 211, .30);
+  color: #c7e2d3;
+  box-shadow: none;
+  text-shadow: none;
+  cursor: default;
+}
+/* 그 밖의 비활성 버튼도 '흐린 흰 글씨' 대신 어두운 바탕 + 읽히는 회녹색 글씨로 통일 */
+#modal .sheet .btn[disabled]:not(.primary),
+#modal .sheet .btn:disabled:not(.primary),
+.btn.ghost[disabled], .btn.dark[disabled] {
+  opacity: 1;
+  background: rgba(255, 255, 255, .05);
+  background-image: none;
+  border: 1px solid rgba(255, 255, 255, .13);
+  color: #a9c6b6;
+  box-shadow: none;
+  cursor: default;
+}
+.btn[disabled], .btn:disabled { pointer-events: none; }

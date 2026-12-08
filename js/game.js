@@ -2003,23 +2003,24 @@
      화면: #m-sec 오버레이(카드 최대 94vh · 내부 스크롤) + 홈 한 줄 배너 + 상단 [👩 비서] 칩.
      ══════════════════════════════════════════════════════════════════════════════ */
   var SEC_TUT_CACHE = null;
-  /* v94b — 첫 브리핑을 8단계로 확장(호진님: "초반에 튜토리얼도 더 자세히 많은걸 가르쳐 줄 수 있게")
-     ① 적성·배치  ② 킥오프·배속·지시  ③ 포메이션 상성  ④ 체력 회복
-     ⑤ 유소년 아카데미  ⑥ 이적시장·계약  ⑦ S매치·FA컵  ⑧ 첫 경기로
+  /* v94b — 첫 브리핑을 단계별로 확장(호진님: "초반에 튜토리얼도 더 자세히 많은걸 가르쳐 줄 수 있게")
+     v102 — 8단계 매뉴얼 톤 → 6단계 취임 축하 톤(① 스쿼드·전술 ② 체력·킥오프 ③ 이적시장·유소년 ④ S매치·FA컵 ⑤ 첫 경기로).
+     v123 — 호진님: "여기 누르라고 한뒤 들어가면 그걸로 끝임ㅋㅋ · 그냥 쭈욱 설명만 하게해"
+            → 중간 이동 링크(secjump)를 걷어내고, 다음 › 로만 1/N → N/N → 시작(secTutFinish)까지
+              설명만 이어지게 한다. 브리핑 안을 눌러도 화면이 튕겨 나가지 않는다.
      이미 브리핑을 마친 세이브(x.tut.done)에는 다시 뜨지 않고, 상단 [? 가이드] · 비서실에서 다시 본다. */
   function secTutDef() {
     if (SEC_TUT_CACHE) { return SEC_TUT_CACHE; }
     SEC_TUT_CACHE = [
     { k: 'hello', t: '감독님, 취임을 진심으로 축하드려요!',
       say: '감독님! 구단 비서 {name}입니다. 만나서 정말 반가워요!',
-      b: '궁금한 항목을 <b>톡 눌러</b> 보시면 바로 그 화면으로 이동해요!' },
+      b: '감독님, 취임 첫 브리핑이에요! 꼭 챙기셔야 할 것 <b>다섯 가지만</b> 제가 차례대로 짚어 드릴게요. ' +
+        '아래 <b>다음 ›</b>을 누르면 한 단계씩 넘어가요 — 끝까지 쭉 들어보세요!' },
     { k: 'squad', t: '① 선수는 제자리에 — 적성 8 이상',
       say: '감독님, 좋은 선수도 자리를 잘못 잡으면 반값이에요.',
-      go: { t: '스쿼드 · 전술', d: '포메이션 · 선발 11인 · 자동 배치', tab: 'squad', tag: '지금 여기' },
       b: '<b>[마이팀]</b>에서 포메이션과 선발 11명을 볼 수 있어요. 주 포지션 <b>적성 8~9</b>면 능력이 그대로 나오고, 옆자리(적성 7)부터는 패스·슛이 살짝 흔들려요. 헷갈리면 <b>[자동 배치]</b> 한 번이면 끝! 포지션 변경은 선수 상세창의 <b>🔄 포지션 변경</b>, 경기 중에는 <b>교체 5명</b>까지 쓸 수 있어요.' },
     { k: 'cond', t: '② 체력은 돈보다 시간, 첫 경기는 [킥오프]',
       say: '감독님, 체력이 ' + COND_GATE + ' 아래면 킥오프가 잠겨요.',
-      go: { t: '체력 · 회복', d: '무료 회복 · 드링크 · 메디컬룸', tab: 'club', sub: 'team', tag: '회복' },
       /* 수치(REST_GAIN · DRINK_PRICE)는 아래쪽에서 정의되므로 카드를 그릴 때 읽는다 */
       b: function () {
         return '경기마다 체력이 빠져요(' + condCostText() + '). 공식전 첫 화면의 <b>💚 체력 회복</b>을 누르면 이번 라운드 <b>무료 회복(+' + REST_GAIN +
@@ -2027,8 +2028,6 @@
       } },
     { k: 'market', t: '③ 이적시장은 창이 열릴 때만, 유소년은 미래의 주전',
       say: '감독님, 급하게 사지 않아도 돼요. 때가 있어요.',
-      go: { t: '이적시장', d: '영입 창 · 매물 · 협상', tab: 'shop', tag: '이동' },
-      go2: { t: '유소년 아카데미', d: 'U-18 · 2군 리그 · 승격', tab: 'club', sub: 'youth', tag: 'U-18' },
       b: function () {
         var a = MKT_WINDOWS[0], c = MKT_WINDOWS[1];
         return '이적시장은 <b>' + a.short + ' ' + a.from + '~' + a.to + '라운드</b>와 <b>' + c.short + ' ' + c.from + '~' + c.to +
@@ -2036,12 +2035,11 @@
       } },
     { k: 'smatch', t: '④ 리그 밖에도 성장 루트가 있어요',
       say: '감독님, 리그만 뛰면 성장이 조금 아쉬워요.',
-      go: { t: 'S매치 · FA컵', d: '친선 · 챌린지 · 유저 대전', tab: 'smatch', tag: '이동' },
       b: '<b>[S매치]</b>에서 <b>친선 경기 · 챌린지 매치(보상 2배) · 유저 대전</b>을 돌려 보상과 경험을 챙기세요. 시즌 중 <b>FA컵</b>은 단판 승부(무승부는 승부차기)라 보상이 큽니다. 리그 일정과 별개라 부담 없이 도전하셔도 돼요.' },
     { k: 'ready', t: '⑤ 이제 첫 경기만 남았어요',
       say: '감독님, 준비는 끝났어요. 저는 벤치에서 응원할게요!',
-      go: { t: '공식전 · 킥오프', d: '첫 리그 경기 시작', tab: 'home', tag: '첫 경기' },
-      b: '막히면 상단 <b>[? 가이드]</b>의 초보 감독 도감과 <b>비서실</b>의 <b>첫 브리핑 다시 보기</b>를 열어 보세요. 이제 <b>[공식전]</b>의 <b>킥오프</b>를 눌러 첫 경기를 시작해요, 감독님!' }
+      b: '막히면 상단 <b>[? 가이드]</b>의 초보 감독 도감과 <b>비서실</b>의 <b>첫 브리핑 다시 보기</b>를 열어 보세요. ' +
+        '이제 <b>[공식전]</b>에서 <b>킥오프</b>를 누르면 첫 경기가 시작돼요 — 저는 벤치에서 응원하고 있을게요, 감독님!' }
   ];
     return SEC_TUT_CACHE;
   }
@@ -2210,27 +2208,10 @@
     if (document.body) { document.body.classList.remove('sec-open'); }
     if (ov) { ov.classList.remove('out'); ov.classList.remove('on'); ov.innerHTML = ''; }
   }
-  /* v102 — 항목을 톡 누르면 비서가 내려가며 그 화면으로 이동한다(secjump → lobbygo) */
-  function secTutJumpHTML(no, t, d, tab, sub, tag, hot) {
-    return '<button class="st-row st-jump' + (hot ? ' hot' : '') + '" data-act="secjump" data-a="lobbygo"' +
-      (tab ? ' data-tab="' + tab + '"' : '') + (sub ? ' data-sub="' + sub + '"' : '') + '>' +
-      '<span class="no">' + no + '</span><b>' + esc(t) + '</b><em>' + esc(d) + '</em>' +
-      '<i class="tag">' + esc(tag || '이동') + '</i></button>';
-  }
-  function secTutRowsHTML() {
-    var opp = nextOppStrength(), nx = currentOpponent(), w = mktWindow(), left = secMarketLeft();
-    var yN = (S.youth && S.youth.intake) ? S.youth.intake.length : 0;
-    var full = S.condition >= 100;
-    return '<div class="st-rows">' +
-      secTutJumpHTML(1, '스쿼드 · 전술', esc(S.formation) + ' · 전력 ' + teamPower() + ' vs ' + opp + ' · 조직력 ' + chemistry(), 'squad', null, '지금 여기', true) +
-      secTutJumpHTML(2, '체력 · 회복', full ? '100 · 최상' : (S.condition + ' · ' + (restAvailable() ? '무료 회복 +' + restGainNow() + ' 가능' : '무료 회복 사용함 · 드링크 ' + fmt(DRINK_PRICE))), 'club', 'team', full ? '정상' : '회복', S.condition < COND_WARN) +
-      secTutJumpHTML(3, '유소년 · 이적시장', '유망주 ' + yN + '명 · ' + (w ? w.short + ' 개장 · 마감까지 ' + left + 'R' : '이적시장 마감'), 'shop', null, '이동', false) +
-      secTutJumpHTML(4, 'S매치 · FA컵', '챌린지 ' + (S.challengeLeft || 0) + '회 · ' + (nx ? '다음 ' + nextLabel() + ' (' + (nx.home ? '홈' : '원정') + ')' : '일정 준비 중'), 'smatch', null, '이동', false) +
-      secTutJumpHTML(5, '킥오프', '첫 리그 경기를 시작합니다', 'home', null, '첫 경기', false) +
-      '</div>';
-  }
+  /* v123 — 첫 브리핑 안의 이동 링크(secjump 행·go/go2 버튼)는 걷어냈다.
+     비서실 보고서의 행(.sc-row)은 그대로 secjump 액션을 쓴다. */
   function secTutPanelHTML(step) {
-    var n = secTutDef().length, s = secTutDef()[step], sec = secCur(), i, dots = '', b, go = s.go, go2 = s.go2;
+    var n = secTutDef().length, s = secTutDef()[step], sec = secCur(), i, dots = '', b;
     for (i = 0; i < n; i++) { dots += '<i class="' + (i === step ? 'on' : '') + '"></i>'; }
     b = (typeof s.b === 'function') ? s.b() : s.b;
     return '<div class="st-head">' +
@@ -2240,10 +2221,6 @@
       '<h1 class="st-title">' + s.t + '</h1>' +
       '<div class="st-say">“' + esc(s.say.replace('{name}', sec.name)) + '”</div>' +
       '<div class="st-txt">' + b + '</div>' +
-      (step === 0 ? secTutRowsHTML() :
-        ((go || go2) ? '<div class="st-rows">' +
-          (go ? secTutJumpHTML('›', go.t, go.d, go.tab, go.sub, go.tag, true) : '') +
-          (go2 ? secTutJumpHTML('›', go2.t, go2.d, go2.tab, go2.sub, go2.tag, false) : '') + '</div>' : '')) +
       '<div class="st-foot"><span class="st-hint">건너뛰어도 비서실에서 다시 볼 수 있어요</span>' +
         '<div class="st-btns"><button class="st-btn" data-act="sectskip">건너뛰기</button>' +
         (step > 0 ? '<button class="st-btn" data-act="sectprev">이전</button>' : '') +
@@ -5684,9 +5661,13 @@
         '<button class="btn ghost sm wide" style="margin-top:6px" data-act="report">상세 결과서</button></div>';
     }
 
+    /* v123 — 호진님: "맞아 상단 그게 뜨면 다음경기 부분이 접히잖아".
+       비서 배너(30px)와 주간 디비전 배지(40px)가 세로로 두 줄로 쌓이면 83px 를 먹어
+       '다음 경기' 히어로가 짜부라지고, 팀 이름 줄이 킥오프 버튼 뒤로 말려 들어갔다.
+       → 둘 다 한 줄(.lb-toprow)에 나란히 앉혀 세로 35px 로 묶는다(히어로가 제 높이를 지킨다). */
     box.innerHTML =
-      secBar +
-      '<div class="lobby">' + wkBadgeHTML() + heroHTML + '<div class="lb-tiles">' + tileHTML + '</div></div>' +
+      '<div class="lb-toprow">' + secBar + wkBadgeHTML() + '</div>' +
+      '<div class="lobby">' + heroHTML + '<div class="lb-tiles">' + tileHTML + '</div></div>' +
       /* v94c — 로비는 첫 화면 한 장. 나머지 정보는 접이식 '구단 정보'로 내린다(칩을 누르면 자동으로 펼쳐진다). */
       '<div class="lobby-more' + (lobbyMoreOpen ? ' open' : '') + '">' +
       '<button type="button" class="lm-toggle" data-act="lobbyhome" aria-expanded="' + (lobbyMoreOpen ? 'true' : 'false') + '">' +
@@ -6076,9 +6057,13 @@
       '<button data-act="uimode" data-v="master" class="' + (master ? 'on' : '') + '">마스터</button></div>' +
       '<span class="modehint">' + (master ? '세부 포지션 · 롤 · xG' : '직관 포지션 · 핵심 전력') + '</span>' +
       '<span class="sq-org">' + S.formation + ' · 조직력 <em>' + chemistry() + '</em> · 전력 <em>' + teamPower() + '</em></span>' +
+      '</div>' +
+      /* v123 — 주급 칩은 첫 줄에서 내려 둘째 줄(팀컬러 바 오른쪽)에 앉힌다.
+         호진님 제보: "주급을 한칸내려 전력이 안보여" — 첫 줄은 포메이션·조직력·전력만 쓰고,
+         주급이 자리를 다투지 않게 해 '전력 XX' 가 … 로 잘리지 않는다. */
+      '<div class="sq-tcrow">' + tcBarHTML() +
       '<span class="sq-wage" data-wage="' + wb + '" title="리그 라운드가 돌 때마다 1군 ' + wageSquad().length + '명의 주급이 빠져나갑니다">주급 <em>-' + fmt(wb) + '</em></span>' +
       '</div>' +
-      '<div class="sq-tcrow">' + tcBarHTML() + '</div>' +
       '<div class="pitch sq-pitch" id="pitch-squad">' +
       '<canvas id="pitch-bg"></canvas>' + toks + '</div>' +
       '<div class="sq-bench"><span class="sqb-lbl">벤치 ' + bench.length + '/' + BENCH_SIZE + '</span>' + benchHTML + '</div>' +
@@ -7805,6 +7790,7 @@
     m.className = '';
     m.innerHTML = '';
     m.removeAttribute('data-report');
+    if (document.body) { document.body.classList.remove('tt-above'); }
     rolePick = null;
     posPick = null;
     ioState = { candId: null, outId: null };
@@ -8365,6 +8351,8 @@
       opts: ['중앙 집중', '중앙', '표준', '측면', '폭 최대'],
       note: 'v35 양 사이드 AI 흐름을 유지한 채 측면/중앙 패스 가중치만 밀어 줍니다' }
   ];
+  /* v123 — 공격 성향 한글 라벨(마이팀 전술·지시 칩 · 저장칸 요약) */
+  var MEN_KO = { defensive: '수비적', balanced: '균형', attacking: '공격적', allout: '총공세' };
   function ctacVal(k) {
     if (!S.ctac) { S.ctac = { line: 50, press: 50, wide: 50 }; }
     var v = S.ctac[k];
@@ -8373,19 +8361,50 @@
   function ctacIdx(k) { return Math.round(ctacVal(k) / 25); }
   /* v40 — 원터치 프리셋 4종 (3축을 한 번에). 값은 5단계(0/25/50/75/100)에 맞춘다. */
   var CTAC_PRESETS = [
-    { k: 'std', name: '표준', v: { line: 50, press: 50, wide: 50 } },
-    { k: 'high', name: '하이프레스', v: { line: 75, press: 100, wide: 50 } },
-    { k: 'counter', name: '선수비 역습', v: { line: 25, press: 25, wide: 50 } },
-    { k: 'wing', name: '측면 공세', v: { line: 50, press: 50, wide: 100 } }
+    { k: 'std', name: '표준', m: 'balanced', v: { line: 50, press: 50, wide: 50 } },
+    { k: 'high', name: '하이프레스', m: 'attacking', v: { line: 75, press: 100, wide: 50 } },
+    { k: 'counter', name: '선수비 역습', m: 'defensive', v: { line: 25, press: 25, wide: 50 } },
+    { k: 'wing', name: '측면 공세', m: 'attacking', v: { line: 50, press: 50, wide: 100 } }
   ];
+  /* v123 — 마이팀 커스텀 전술(3축) ↔ 경기 중 터치라인 지시(S.touch) 동기화.
+     호진님 제보: "커스텀 전술지시를 저장을 했는데 여긴 그대로야"
+     마이팀에서 바꾼 건 S.ctac(line·press·wide)뿐이고 S.touch 는 그대로여서,
+     경기 중 [터치라인 지시] 드로어는 예전 성향·압박·라인을 계속 보여 줬다.
+       · 라인  ≤25 내리기 / ≤60 표준 / >60 올리기
+       · 압박  ≤25 낮음   / ≤60 보통 / >60 전방 압박
+     저장칸(ctacSaves)에는 touch 도 함께 담고, 옛 저장칸(touch 없음)은 이 매핑으로 되살린다. */
+  function ctacTouchMap(line, press) {
+    var ln = (typeof line === 'number') ? line : 50, pr = (typeof press === 'number') ? press : 50;
+    return {
+      line: ln <= 25 ? 'deep' : (ln <= 60 ? 'standard' : 'high'),
+      pressing: pr <= 25 ? 'low' : (pr <= 60 ? 'normal' : 'high')
+    };
+  }
+  function ctacTouchSync(slot) {
+    if (!S.ctac) { S.ctac = { line: 50, press: 50, wide: 50 }; }
+    if (!S.touch || typeof S.touch !== 'object') { S.touch = touchInit(); }
+    var m = ctacTouchMap(ctacVal('line'), ctacVal('press')), st = (slot && slot.touch) ? slot.touch : null;
+    S.touch.line = st ? touchValid('line', st.line, m.line) : m.line;
+    S.touch.pressing = st ? touchValid('pressing', st.pressing, m.pressing) : m.pressing;
+    var mf = (slot && slot.m) ? slot.m : (st ? st.mentality : null);
+    if (mf) { S.touch.mentality = touchValid('mentality', mf, S.touch.mentality); }
+    if (DS.Match && DS.Match.running) {
+      if (DS.Match.setTouch) {
+        DS.Match.setTouch('line', S.touch.line);
+        DS.Match.setTouch('pressing', S.touch.pressing);
+      }
+      if (DS.Match.setCustomTactics) { DS.Match.setCustomTactics(S.ctac); }
+    }
+    return S.touch;
+  }
   function ctacApply(vals, msg) {
     if (!vals) { return; }
     if (!S.ctac) { S.ctac = { line: 50, press: 50, wide: 50 }; }
     S.ctac.line = clamp(Math.round(vals.line), 0, 100);
     S.ctac.press = clamp(Math.round(vals.press), 0, 100);
     S.ctac.wide = clamp(Math.round(vals.wide), 0, 100);
+    ctacTouchSync(vals);
     save();
-    if (DS.Match && DS.Match.setCustomTactics && DS.Match.running) { DS.Match.setCustomTactics(S.ctac); }
     renderSquad();
     if (msg) { toast(msg); }
   }
@@ -8407,7 +8426,8 @@
       h += '<div class="ctac-slot' + (v ? ' has' : '') + '"><b>' + i + '</b>' +
         '<button class="ctac-sv-btn" data-act="ctacsave" data-n="' + i + '" title="슬롯 ' + i + '에 지금 전술 저장">💾</button>' +
         '<button class="ctac-sv-btn' + (v ? '' : ' off') + '" data-act="ctacload" data-n="' + i + '"' + (v ? '' : ' disabled') + ' title="슬롯 ' + i + ' 불러오기">↩</button>' +
-        '<em>' + (v ? '라인 ' + v.line + ' · 압박 ' + v.press + ' · 측면 ' + v.wide : '빈 칸') + '</em></div>';
+        '<em>' + (v ? (v.touch && v.touch.mentality ? MEN_KO[v.touch.mentality] + ' · ' : '') +
+          '라인 ' + v.line + ' · 압박 ' + v.press + ' · 측면 ' + v.wide : '빈 칸') + '</em></div>';
     }
     if (nSlot < 3) {
       h += '<div class="ctac-slot lock" title="감독 편의 패스로 3칸까지 늘립니다"><b>2·3</b><span>감독 편의 패스로 3칸</span>' +
@@ -8417,6 +8437,21 @@
   }
   function ctacHTML() {
     var html = '', i, j, r, cur, pre = '';
+    /* v123 — 호진님: "커스텀에도 공격적 수비적 부분도 넣고".
+       공격 성향(수비적·균형·공격적·총공세)을 여기서도 고른다 — 값은 경기 중 터치라인 지시와 같은 S.touch.mentality.
+       저장칸(💾)에도 함께 담기고, 프리셋에도 성향이 붙는다. */
+    var men = (S.touch && S.touch.mentality) || touchInit().mentality, menBtns = '', menLb = '';
+    var mg = null;
+    for (i = 0; i < TOUCH_GROUPS.length; i++) { if (TOUCH_GROUPS[i].k === 'mentality') { mg = TOUCH_GROUPS[i]; } }
+    if (mg) {
+      for (j = 0; j < mg.opts.length; j++) {
+        if (mg.opts[j][0] === men) { menLb = mg.opts[j][1]; }
+        menBtns += '<button class="' + (mg.opts[j][0] === men ? 'on' : '') + '" data-act="ctactouch" data-k="mentality" data-v="' +
+          mg.opts[j][0] + '" aria-label="공격 성향 ' + mg.opts[j][1] + '">' + mg.opts[j][1] + '</button>';
+      }
+      html += '<div class="ctac-row ctac-men"><div class="ctac-lb"><span>공격 성향</span><b>' + (menLb || '균형') + '</b></div>' +
+        '<div class="ctac-men-seg">' + menBtns + '</div></div>';
+    }
     for (i = 0; i < CTAC_ROWS.length; i++) {
       r = CTAC_ROWS[i]; cur = ctacIdx(r.k);
       html += '<div class="ctac-row"><div class="ctac-lb"><span>' + r.name + '</span><b>' + r.opts[cur] + '</b></div>' +
@@ -8429,7 +8464,8 @@
     }
     for (i = 0; i < CTAC_PRESETS.length; i++) {
       r = CTAC_PRESETS[i];
-      var isOn = (ctacVal('line') === r.v.line && ctacVal('press') === r.v.press && ctacVal('wide') === r.v.wide);
+      var isOn = (ctacVal('line') === r.v.line && ctacVal('press') === r.v.press && ctacVal('wide') === r.v.wide &&
+        ((S.touch && S.touch.mentality) || 'balanced') === r.m);
       pre += '<button class="ctac-pre-btn' + (isOn ? ' on' : '') + '" data-act="ctacpreset" data-k="' + r.k + '">' + r.name + '</button>';
     }
     return html +
@@ -11635,8 +11671,14 @@
   function talkHTML() {
     var st = talkStateNow();
     if (!st || !st.key) {
-      return '<div class="tt-box quiet"><div class="tt-head"><b>🎙 하프타임 팀 토크</b>' +
-        '<span>이번 경기는 고르지 않았습니다 · 효과 없음</span></div></div>';
+      /* v123 — 호진님 제보: "하프타임 팀 토크가 안열려".
+         [자동 개입] 중이거나 이미 한 번 지나간 경기는 시트가 자동으로 뜨지 않는데,
+         교체창·추천서 안의 이 상자는 그냥 죽은 <div> 라 고를 방법이 없었다.
+         → 상자 자체를 버튼으로 바꿔 누르면 팀 토크 시트가 열린다(자동·이미 지난 경기도 강제로). */
+      return '<button type="button" class="tt-box quiet tt-open" data-act="wktalkopen" aria-label="하프타임 팀 토크 고르기">' +
+        '<span class="tt-head"><b>🎙 하프타임 팀 토크</b>' +
+        '<span>아직 고르지 않았습니다 · 눌러서 한마디 고르기</span></span>' +
+        '<i class="wk-go">›</i></button>';
     }
     return '<div class="tt-box on"><div class="tt-head"><b>🎙 하프타임 팀 토크</b>' +
       '<span>' + esc(st.fx || '') + '</span></div>' +
@@ -11646,11 +11688,19 @@
   function v113TalkAuto() {
     try { return !!(DS.Match && DS.Match.isAuto && DS.Match.isAuto()); } catch (e) { return false; }
   }
-  function v113TalkOpen() {
+  function v113TalkOpen(force) {
     if (!DS.Match || !DS.Match.running) { return false; }
-    if (v113Talk.shown || v113Talk.key) { return false; }
-    if (v113TalkAuto()) { return false; }
+    /* force — 하프타임 교체창·추천서에서 [하프타임 팀 토크]를 직접 눌렀을 때.
+       자동 개입이 켜져 있어도, 이미 한 번 지나갔어도 시트를 연다(경기당 1회 규칙은 고른 뒤 지킨다). */
+    if (!force) {
+      if (v113Talk.shown || v113Talk.key) { return false; }
+      if (v113TalkAuto()) { return false; }
+    }
     v113Talk.shown = 1;
+    /* #modal(z 40) 은 #m-overlay(z 55, 하프타임 교체창)보다 아래다 —
+       하프타임 창 위에서 열 때는 시트가 가려지지 않게 잠깐 올려 준다(closeModal 에서 해제). */
+    var subOv = document.getElementById('m-overlay');
+    if (subOv && subOv.classList.contains('on') && document.body) { document.body.classList.add('tt-above'); }
     var body = '<div class="wk-lead">후반 15분을 바꿀 한마디 — 경기당 1회, 고르지 않아도 됩니다</div>' +
       '<div class="wk-talk-list">' +
       talkOpts().map(function (o) {
@@ -15772,8 +15822,8 @@
       if (!S.ctac) { S.ctac = { line: 50, press: 50, wide: 50 }; }
       if ((ck3 === 'line' || ck3 === 'press' || ck3 === 'wide') && !isNaN(cv)) {
         S.ctac[ck3] = clamp(cv, 0, 100);
+        ctacTouchSync();          /* v123 — 터치라인 지시(드로어)도 같은 값으로 */
         save();
-        if (DS.Match && DS.Match.setCustomTactics && DS.Match.running) { DS.Match.setCustomTactics(S.ctac); }
         renderSquad();
         var rowName = ck3 === 'line' ? '수비 라인' : (ck3 === 'press' ? '압박 강도' : '측면 전개');
         toast(rowName + ' 지시 저장 · 경기 엔진에 바로 반영');
@@ -15781,16 +15831,33 @@
       return;
     }
     /* v40 — 원터치 프리셋 · 내 전술 1슬롯 저장/불러오기 */
+    /* v123 — 공격 성향(마이팀 전술·지시) → 경기 중 터치라인 지시와 같은 S.touch.mentality */
+    if (act === 'ctactouch') {
+      var tk2 = t.getAttribute('data-k'), tv2 = t.getAttribute('data-v');
+      if (tk2 === 'mentality' && touchValid('mentality', tv2, null)) {
+        if (!S.touch || typeof S.touch !== 'object') { S.touch = touchInit(); }
+        S.touch.mentality = tv2;
+        save();
+        if (DS.Match && DS.Match.running && DS.Match.setTouch) { DS.Match.setTouch('mentality', tv2); }
+        renderSquad();
+        toast('공격 성향 · ' + MEN_KO[tv2] + ' 저장 · 경기 엔진에 바로 반영');
+      }
+      return;
+    }
     if (act === 'ctacpreset') {
       var pk = t.getAttribute('data-k'), pr = null, pi;
       for (pi = 0; pi < CTAC_PRESETS.length; pi++) { if (CTAC_PRESETS[pi].k === pk) { pr = CTAC_PRESETS[pi]; } }
-      if (pr) { ctacApply(pr.v, '[' + pr.name + '] 프리셋 적용 · 경기 엔진에 바로 반영'); }
+      if (pr) { ctacApply({ line: pr.v.line, press: pr.v.press, wide: pr.v.wide, m: pr.m }, '[' + pr.name + '] 프리셋 적용 · 경기 엔진에 바로 반영'); }
       return;
     }
     if (act === 'ctacsave') {
       var cn1 = parseInt(t.getAttribute('data-n'), 10) || 1;
       if (cn1 > 1 && !(DS.IAP && DS.IAP.presetSlots && DS.IAP.presetSlots() >= cn1)) { toast('슬롯 ' + cn1 + '은 감독 편의 패스가 필요합니다'); return; }
-      ctacSlotSet(cn1, { line: ctacVal('line'), press: ctacVal('press'), wide: ctacVal('wide'), at: Date.now() });
+      ctacTouchSync();          /* v123 — 저장 직전에 터치라인 지시도 맞춰 둔다 */
+      ctacSlotSet(cn1, { line: ctacVal('line'), press: ctacVal('press'), wide: ctacVal('wide'),
+        touch: { line: (S.touch && S.touch.line) || null, pressing: (S.touch && S.touch.pressing) || null,
+          mentality: (S.touch && S.touch.mentality) || null },
+        at: Date.now() });
       save();
       renderSquad();
       toast('현재 전술을 ' + cn1 + '번 칸에 담았습니다');
@@ -16402,6 +16469,11 @@
       var advNow = DS.Match.adviceState ? DS.Match.adviceState() : null;
       if (subHalf && advNow && document.querySelector('#m-overlay .adv-panel')) { renderAdvice(advNow); }
       else if (subHalf) { openSubs(true); }
+      return;
+    }
+    /* v123 — 하프타임 교체창·추천서의 [🎙 하프타임 팀 토크] 상자를 눌러 시트를 연다 */
+    if (act === 'wktalkopen') {
+      if (!v113TalkOpen(true)) { toast('지금은 하프타임 팀 토크를 열 수 없습니다.'); }
       return;
     }
     /* v113 — 팀 토크 시트를 건너뛰고 기본값(효과 없음)으로 후반 */

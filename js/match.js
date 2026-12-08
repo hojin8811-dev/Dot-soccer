@@ -4585,9 +4585,15 @@
   M.setSpeed = function (n) { M.speed = clamp(n, 1, 3); };
   /* v30 — 중계뷰 / 전체뷰 토글. 전체뷰는 줌 1.0으로 피치 전체와 전술 배치를 한눈에. */
   M.setView = function (mode) {
+    var prevT = ISO.t;
     camMode = mode === 'full' ? 'full' : 'broadcast';
     /* v113 — 전체뷰/중계뷰에 따라 사선 피치의 눌림·배율을 다시 계산한다(폭을 더 쓰는 전체뷰) */
     if (ISO.on) { isoCalc(); }
+    /* v123 — 사선 뷰에서 뷰를 바꾸면 눌림(ISO.t: 중계 0.80 ↔ 전체 0.54)과 배율 ISO.k 가 바뀐다.
+       선수·공은 scr() 로 그 순간의 ISO.t 를 쓰는데, 피치·라인·관중석은 buildPitchLayer() 가
+       구워 둔 정적 레이어라 예전 눌림 그대로 남아 있었다 → 선수가 라인 밖(트랙·관중석)에 서 보였다.
+       눌림이 달라졌으면 레이어를 다시 굽는다(같은 값이면 그대로 — 불필요한 재작성 없음). */
+    if (ISO.on && Math.abs(ISO.t - prevT) > 1e-6) { buildPitchLayer(); }
     if (camMode === 'full') { cam.z = CAM_Z_FULL; cam.x = W / 2; cam.y = H / 2; }
     else if (!(cam.z > CAM_Z_FULL + 0.0005)) { cam.z = CAM_Z0; }
     camClampToView();
@@ -5934,12 +5940,14 @@
 
   /* v70 — 정적 레이어 해상도 배율. 최대 줌(CAM_Z_GOAL 2.90)에서도 1:1 에 가깝게. */
   var PL = 1;
+  var pitchBuilds = 0;            /* v123 QA — 정적 피치 레이어를 몇 번 다시 구웠는지 */
   function pitchLayerScale() {
     var w = Math.max(320, W) * dpr, h = Math.max(180, H) * dpr;
     var byW = 4096 / w, byPx = Math.sqrt(9.0e6 / (w * h));
     return Math.max(1, Math.min(2.8, byW, byPx));
   }
   function buildPitchLayer() {
+    pitchBuilds++;
     pitchLayer = document.createElement('canvas');
     /* v70 — 초대형 피치(2.6배)에서는 정적 스타디움 레이어도 그만큼 확대된다.
        1배로 그려 두면 잔디 줄무늬·라인·관중석이 뭉개지므로, 화면 픽셀의
@@ -10376,14 +10384,16 @@
     if (v62pick && (v62pick !== 'box' || xg >= 0.16 || chance(0.55))) {
       v62Slowmo(v62pick, v62pick === 'onone' ? 0.55 : 0.5, v62pick === 'onone' ? 0.32 : 0.35);
     }
-    /* v62 ③④ — 결정적 헤더 찬스·85분 이후 극장 슛은 발사 순간에 웹툰 컷인을 깐다.
-       컷인이 이미 떠 있으면 이 슛의 골/선방 컷인은 생략해 두 카드가 겹치지 않는다. */
+    /* v62 ③ — 결정적 헤더 찬스는 발사 순간에 웹툰 컷인을 깐다.
+       컷인이 이미 떠 있으면 이 슛의 골/선방 컷인은 생략해 두 카드가 겹치지 않는다.
+       v123 — 85분 이후 '극장 슛!' 카드는 발사 순간에 깔지 않는다(호진님 제보: "극장슛이 터지지 않았는데 일러가 뜸").
+         슛이 선방·골대 밖으로 끝나도 '⏱ 극장 슛!' 일러가 떠서 골이 들어간 줄 알았다.
+         발사 순간엔 슬로우모션(v62Slowmo 'late')만 남기고, 실제 85분 이후 골은 goal() 이 'cele'(극장골)로,
+         실제 선방은 선방 조건(패리·xg 0.30↑)일 때 'save' 로만 알린다 — 일러는 '일어난 일'에만 붙는다. */
     if (v62t.on && v62t.wcutCool <= 0 && cutinHold <= 0) {
       var v62wk = null, v62ws = '';
       if (fin && (fin.kind === 'header' || fin.kind === 'dive') && xg >= 0.24) {
         v62wk = 'header'; v62ws = '결정적 헤더 챈스 · ' + minute() + "'";
-      } else if (minute() >= 85 && xg >= 0.18) {
-        v62wk = 'late'; v62ws = '극장 슛 · ' + minute() + "'";
       }
       if (v62wk && webtoonCutin(v62wk, v62ws, { name: short(p.name) })) { v62t.suppress = 1; }
     }
@@ -22898,6 +22908,30 @@
       camMode: camMode, zoom: Math.round(cam.z * 1000) / 1000, k: Math.round(ISO.k * 1000) / 1000
     };
   };
+  /* v123 QA — 사선 뷰 정합: 구운 피치 레이어와 선수·공이 같은 눌림(ISO.t)을 쓰는지 실측.
+     setView('full'/'broadcast')로 눌림이 바뀔 때 pitchLayer 를 다시 굽지 않으면
+     선수만 새 눌림으로 그려져 라인 밖(트랙·관중석)에 서 보였다. */
+  M.v123Iso = function () {
+    var pts = [[0, 0], [WORLD_W, 0], [WORLD_W, WORLD_H], [0, WORLD_H]].map(function (p) {
+      var s = scr(p[0], p[1]);
+      return { x: Math.round(s.x * 10) / 10, y: Math.round(s.y * 10) / 10 };
+    });
+    var out = [], i, p, s;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (!p || p.off) { continue; }
+      s = scr(p.x, p.y);
+      out.push({ name: p.name, role: p.role, pos: p.pos, side: p.side,
+        x: Math.round(s.x * 10) / 10, y: Math.round(s.y * 10) / 10,
+        wx: Math.round(p.x * 10) / 10, wy: Math.round(p.y * 10) / 10 });
+    }
+    var bs = scr(ball.x, ball.y);
+    return { iso: ISO.on, cam: camMode, tilt: ISO.t, tiltBase: ISO.tilt, tiltFull: ISO.fullTilt,
+      k: Math.round(ISO.k * 1000) / 1000, builds: pitchBuilds, corners: pts,
+      players: out, ball: { x: Math.round(bs.x * 10) / 10, y: Math.round(bs.y * 10) / 10 },
+      canvas: { w: W, h: H }, running: !!M.running };
+  };
+
   /* v96c QA — 킥오프 대형: 선수별 포메이션 기본 좌표(baseX/baseY)와 현재 좌표(x,y).
      "첫 시작시 내 포메이션대로 시작 안함" 검증용 — 슬롯 좌표와 실제 킥오프 자리를 나란히 본다. */
   M.qaShape = function () {
