@@ -132,6 +132,43 @@ KO_UI = [
     '선발 평균 체력(경기 중) {c}', '지친 선수 {n}명', '시너지 {s}', '해당 없음',
     '협상 성공 · 상대 요구 {a} → {b}', '협상 거절 · 상대 요구 {a} · 남은 협상 {n}회'
 ]
+# ── 색 대비(WCAG) 측정 — 브라우저 안에서 계산한다(그라데이션은 첫 색 정지점으로 근사) ──
+CONTRAST_JS = """
+function parseRGB(s){ var m=/rgba?\\(([^)]+)\\)/.exec(s||''); if(!m) return null;
+  var p=m[1].split(',').map(function(x){return parseFloat(x);});
+  return {r:p[0],g:p[1],b:p[2],a:(p.length>3?p[3]:1)}; }
+function lum(c){ var f=function(v){v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);};
+  return 0.2126*f(c.r)+0.7152*f(c.g)+0.0722*f(c.b); }
+function effBg(el){ var e=el, stack=[];
+  while(e&&e.nodeType===1){ var st=getComputedStyle(e); var c=parseRGB(st.backgroundColor);
+    if((!c||c.a<0.001)&&/gradient/.test(st.backgroundImage||'')){ var m=/rgba?\\([^)]+\\)/.exec(st.backgroundImage); if(m) c=parseRGB(m[0]); }
+    if(c&&c.a>0.001){ stack.push(c); if(c.a>=0.999) break; } e=e.parentElement; }
+  var out={r:8,g:35,b:30,a:1};
+  for(var i=stack.length-1;i>=0;i--){ var t=stack[i];
+    out={r:out.r+(t.r-out.r)*t.a,g:out.g+(t.g-out.g)*t.a,b:out.b+(t.b-out.b)*t.a,a:1}; }
+  return out; }
+function ratioOf(el){ var fg=parseRGB(getComputedStyle(el).color); var bg=effBg(el); if(!fg) return null;
+  var a=lum(fg), b=lum(bg), l1=Math.max(a,b), l2=Math.min(a,b);
+  return Math.round(((l1+0.05)/(l2+0.05))*100)/100; }
+"""
+
+
+def contrast(pg, sel):
+    js = "(sel)=>{ " + CONTRAST_JS + """
+      return [].map.call(document.querySelectorAll(sel), function (e) {
+        return { text: (e.innerText || '').replace(/\\n/g, ' ').slice(0, 26), ratio: ratioOf(e) };
+      });
+    }"""
+    return E(pg, js, sel)
+
+
+def contrast_ok(pg, sel, name, floor=4.5, shot_name=None):
+    rows = contrast(pg, sel) or []
+    worst = min([r['ratio'] or 0 for r in rows], default=0)
+    ok(name, bool(rows) and worst >= floor, '최저 %.2f:1 · %s' % (worst, [r['text'] for r in rows if (r['ratio'] or 0) < floor][:3]))
+    return rows
+
+
 
 # ══════════════════════════════════════════════════════════════
 with sync_playwright() as pw:
@@ -147,8 +184,8 @@ with sync_playwright() as pw:
                 "return a.filter(function(s){return s.indexOf('b=128')>=0;}).length + '/' + a.filter(function(s){return s.indexOf('js/')===0;}).length;}")
     ok('모든 스크립트 ?v=113&b=128', str(ver).split('/')[0] == str(ver).split('/')[1], ver)
     sw = E(pg, "async()=>{var r=await fetch('sw.js?t='+Date.now()); var t=await r.text();"
-               "return t.indexOf('dot-soccer-v113-20261208-1')>=0 && t.indexOf('js/v113.js')>=0 && t.indexOf('v113-en.js')>=0;}")
-    ok('sw.js 캐시 dot-soccer-v113-20261208-1 + v113 자산', sw is True, sw)
+               "return t.indexOf('dot-soccer-v113-20261208-2')>=0 && t.indexOf('js/v113.js')>=0 && t.indexOf('v113-en.js')>=0;}")
+    ok('sw.js 캐시 dot-soccer-v113-20261208-2 + v113 자산', sw is True, sw)
     ok('title 버전 표기 v113', 'v113' in E(pg, "()=>document.title"), E(pg, "()=>document.title")[:40])
 
     # ── 1. 주간 디비전 — 주 경계 계산 ─────────────────────────────
@@ -201,6 +238,11 @@ with sync_playwright() as pw:
     ok('상세 시트 — 티어 사다리 4단', E(pg, "()=>document.querySelectorAll('#modal .wk-step').length") == 4)
     ok('상세 시트 — 미션 3줄', E(pg, "()=>document.querySelectorAll('#modal .wk-m').length") == 3)
     shot(pg, 'v113-03-division-sheet-844x390')
+    contrast_ok(pg, '#modal .wk-m-tx b', '미션 이름 대비 4.5:1 이상')
+    contrast_ok(pg, '#modal .wk-m-tx em', '미션 보상·진행도 대비 4.5:1 이상')
+    contrast_ok(pg, '#modal .wk-step b, #modal .wk-step em', '티어 사다리 글자 대비 4.5:1 이상')
+    contrast_ok(pg, '#modal .wk-claim', '미션 수령 버튼 대비 4.5:1 이상')
+    contrast_ok(pg, '#modal .wk-record span, #modal .wk-note', '전적·안내 문구 대비 4.5:1 이상')
     before_money = E(pg, "()=>DS.game.state().money")
     E(pg, "()=>{var b=document.querySelector('#modal [data-act=\"wkclaim\"][data-k=\"w3\"]'); if(b) b.click();}")
     pg.wait_for_timeout(600)
@@ -231,6 +273,8 @@ with sync_playwright() as pw:
     ss = txt(pg, '#modal .sheet')
     ok('정산 시트 문구 — 지난주 결과·티어·미션·합계', all(k in ss for k in ['지난주 디비전 결과', '실버', '미션 달성', '합계']), ss[:140])
     shot(pg, 'v113-05-settle-sheet-844x390')
+    contrast_ok(pg, '#modal .wk-s-row span', '정산 라벨 대비 4.5:1 이상')
+    contrast_ok(pg, '#modal .wk-s-row b', '정산 값 대비 4.5:1 이상')
     ok('정산 확인 뒤 다시 안 뜬다', E(pg, "()=>{var S=DS.game.state(); S.wkdiv.settle.seen=true; return DS.V113.takeSettle(S);}") is None)
     E(pg, CLEAR)
     pg.wait_for_timeout(200)
@@ -286,6 +330,10 @@ with sync_playwright() as pw:
       return {top:Math.round(r.top), bottom:Math.round(r.bottom), h:Math.round(r.height), cut:cut.length, vh:window.innerHeight};}""")
     ok('844×390 에서 시트·버튼이 잘리지 않는다', box['cut'] == 0 and box['bottom'] <= box['vh'] + 1, box)
     shot(pg, 'v113-06-halftime-talk-844x390')
+    # 대비(WCAG) — 선택지 3개 글자·효과 문구가 모두 읽혀야 한다(흰 카드+흰 글씨 사고 재발 방지)
+    contrast_ok(pg, '#modal .wk-talk .wk-tb b', '팀 토크 선택지 제목 대비 4.5:1 이상')
+    contrast_ok(pg, '#modal .wk-talk .wk-tb em', '팀 토크 효과 문구 대비 4.5:1 이상')
+    contrast_ok(pg, '#modal .wk-lead, #modal .wk-foot span', '팀 토크 안내 문구 대비 4.5:1 이상')
 
     # 6. 선택 → 후반 적용 · 효과 구간
     print('\n[6] 선택 효과 — fire 45~60분 · push 후반 전체')
@@ -387,17 +435,25 @@ with sync_playwright() as pw:
     pg.wait_for_timeout(500)
     E(pg, "()=>{if(DS.Match.resume) DS.Match.resume();}")
     pg.wait_for_timeout(200)
+    E(pg, "()=>DS.Match.qaRunTo(48)")
+    pg.wait_for_timeout(150)
+    avg48 = E(pg, "()=>DS.game.qa.v113.liveAvg()")
     E(pg, "()=>DS.Match.qaRunTo(68)")
     pg.wait_for_timeout(300)
     E(pg, "()=>DS.game.openSubs(true)")
     pg.wait_for_timeout(600)
     mood = E(pg, """()=>{var e=document.querySelector('#m-overlay .sub-mood'); var adv=DS.Match.adviceState();
       var sum=0,n=0; adv.onPitch.forEach(p=>{sum+=p.stam;n++;});
-      return {text:e?e.innerText.replace(/\\n/g,' '):'', live:DS.game.qa.v113.liveAvg(), adv:Math.round(sum/Math.max(1,n)), cond:DS.game.state().condition, min:Math.round(DS.Match.clock)};}""")
+      var S=DS.game.state(), pre=0, pn=0;
+      S.lineup.forEach(function(id){var p=null; S.squad.forEach(function(q){if(q.id===id) p=q;}); if(p){pre+=(typeof p.cond==='number'?p.cond:100);pn++;}});
+      return {text:e?e.innerText.replace(/\\n/g,' '):'', live:DS.game.qa.v113.liveAvg(), adv:Math.round(sum/Math.max(1,n)),
+              cond:S.condition, pre:Math.round(pre/Math.max(1,pn)), min:Math.round(DS.Match.clock)};}""")
     ok('라벨이 "선발 평균 체력(경기 중)"', '선발 평균 체력(경기 중)' in mood['text'], mood['text'][:70])
     ok('표시값 = 엔진 실시간 평균(추천서와 동일)', mood['live'] == mood['adv'], (mood['live'], mood['adv']))
-    ok('라커룸 컨디션(경기 전 값)과 다르다', mood['live'] != mood['cond'], (mood['live'], mood['cond']))
     shot(pg, 'v113-08-subs-live-stamina-844x390')
+    spread = E(pg, "()=>{var a=DS.Match.adviceState().onPitch.map(p=>p.stam); return {min:Math.min.apply(null,a), max:Math.max.apply(null,a), n:a.length};}")
+    ok('68분 값이 48분 이하이고 100 미만(경기로 소모된 값)',
+       mood['live'] <= avg48 and mood['live'] < 100 and spread['n'] == 11, (mood['live'], avg48, spread))
     E(pg, CLEAR)
     E(pg, "()=>{try{DS.Match.skipToEnd();}catch(e){}}")
     pg.wait_for_timeout(4000)
