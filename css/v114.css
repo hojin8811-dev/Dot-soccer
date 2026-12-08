@@ -1,0 +1,325 @@
+/*! 꼬마일레븐 FC v114 — 건물 진입형 허브 (클럽 · S매치 · 이적시장)
+   시안 downloads/club-buildings/club_campus_preview.png 톤:
+   다크 에메랄드 + 앤틱 골드 2px 테두리 + 둥근 모서리 + 2.5D 건물 + 스크롤 없는 한 화면.
+   화면 구조는 js/v114.js 가 만들고, 이 파일은 그 모양만 담당한다. */
+
+/* ───────── 캠퍼스 공통 ───────── */
+#screen-club.on > .cp-wrap,
+#screen-smatch.on > .cp-wrap,
+#screen-shop.on > .cp-wrap { grid-column: 1 / -1; margin: 0; }
+
+.cp-wrap {
+  display: flex; flex-direction: column; gap: 6px;
+  /* v114 병합 — v113 이 상단 바를 44px 로 키워(터치 40px) 예전 58px 계산이 1~2px 모자랐다 → 60px */
+  height: calc(100vh - 60px); height: calc(100dvh - 60px);
+  min-height: 0;
+}
+
+/* 머리줄 — 시설 이름 · 안내 · 요약 칩 */
+.cp-head {
+  flex: 0 0 auto;
+  display: flex; align-items: center; gap: 8px;
+  min-height: 26px;
+  padding: 0 3px;
+}
+.cp-head .cp-hl { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.cp-head .cp-hl b { font-size: 13px; font-weight: 900; letter-spacing: -.4px; color: #f3f8ea; }
+.cp-head .cp-hl em {
+  font-style: normal; font-size: 9.5px; font-weight: 700; color: #93b3a4;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cp-head .cp-hr { margin-left: auto; display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.cp-chip {
+  display: inline-flex; align-items: center; height: 19px; padding: 0 7px;
+  border-radius: 10px; font-size: 9px; font-weight: 800; letter-spacing: -.2px;
+  color: #cbe3d4; background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(184, 142, 54, .5);
+  white-space: nowrap;
+}
+.cp-chip.gold { color: #f4d189; background: rgba(240, 193, 90, .13); border-color: rgba(240, 193, 90, .7); }
+.cp-chip.lime { color: #dcf7a8; background: rgba(200, 241, 105, .13); border-color: rgba(200, 241, 105, .55); }
+
+/* 건물 줄 */
+.cp-row { display: grid; gap: 6px; min-height: 0; }
+.cp-row.r1 { flex: 1.22 1 0; grid-template-columns: 1.2fr 1fr; }
+.cp-row.r2 { flex: 1 1 0; grid-template-columns: repeat(3, 1fr); }
+.cp-row.r2.two { grid-template-columns: repeat(2, 1fr); }
+.cp-row.one, .cp-row.r1.one, .cp-row.r2.one { grid-template-columns: 1fr; }
+/* 한 칸짜리 큰 카드(경기장·방출 창구)는 그림을 줄이지 않고 통째로 앉힌다 */
+.cp-row.one .cp-art { background-size: auto 100%; }
+.cp-row.r2.one { flex: 0.92 1 0; }
+.cp-foot { flex: 0 0 auto; display: grid; grid-template-columns: 1fr; gap: 6px; min-height: 0; height: 34px; }
+
+/* ───────── 건물 카드 ─────────
+   그림은 정사각 원본을 'contain' 으로 앉히고 배경을 같은 다크 에메랄드로 깔아
+   남는 여백이 카드와 이어져 보이게 한다(그림 여백색 = 카드 바탕색). */
+.cp-b {
+  position: relative; display: block; width: 100%; height: 100%; min-height: 0;
+  padding: 0; margin: 0; text-align: left; font: inherit; color: inherit;
+  cursor: pointer; touch-action: manipulation;
+  border: 1.5px solid rgba(184, 142, 54, .85);
+  border-radius: 14px;
+  /* 바탕색을 건물 그림의 배경색(#031810)과 맞춰, 크롭한 그림 테두리가 드러나지 않게 한다 */
+  background-color: #031810;
+  background-image: radial-gradient(120% 92% at 50% 116%, rgba(24, 104, 78, .5) 0%, rgba(3, 24, 16, 0) 62%);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 226, 160, .12);
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+.cp-b::after {              /* 앤틱 골드 안쪽 얇은 테두리 */
+  content: ""; position: absolute; inset: 3px; border-radius: 11px;
+  border: 1px solid rgba(184, 142, 54, .28); pointer-events: none;
+}
+.cp-b:active { transform: scale(.985); border-color: #f0c15a; }
+
+.cp-art {
+  position: absolute; inset: 0;
+  background-repeat: no-repeat;
+  background-position: 50% 100%;
+  background-size: auto 112%;
+  pointer-events: none;
+}
+/* 글씨가 건물 위에 얹혀도 읽히게 아래쪽만 살짝 어둡게 */
+.cp-scrim {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 46%;
+  background: linear-gradient(to top, rgba(3, 20, 14, .94) 6%, rgba(3, 20, 14, .6) 42%, rgba(3, 20, 14, 0) 100%);
+  pointer-events: none;
+}
+
+.cp-badge {
+  position: absolute; top: 6px; right: 6px; z-index: 2;
+  display: inline-flex; align-items: center; height: 17px; padding: 0 6px;
+  border-radius: 9px; font-size: 8.5px; font-weight: 900; letter-spacing: -.2px;
+  color: #d9f2a6; background: rgba(9, 42, 32, .88);
+  border: 1px solid rgba(200, 241, 105, .55);
+  max-width: 62%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.cp-badge.gold { color: #f6dca0; border-color: rgba(240, 193, 90, .72); }
+.cp-badge.mute { color: #a7c0b2; border-color: rgba(167, 192, 178, .4); }
+
+.cp-tx {
+  position: absolute; left: 8px; right: 8px; bottom: 6px; z-index: 2;
+  display: flex; align-items: flex-end; gap: 6px;
+}
+.cp-tx .cp-nm { min-width: 0; flex: 1 1 auto; display: block; }
+.cp-tx .cp-nm b {
+  display: block; font-size: 11.5px; font-weight: 900; letter-spacing: -.4px;
+  color: #f6fbf0; text-shadow: 0 1px 3px rgba(0, 0, 0, .6);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cp-tx .cp-nm em {
+  display: block; font-style: normal; font-size: 8.5px; font-weight: 700; line-height: 1.22;
+  color: #a8c6b6; margin-top: 1px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.cp-go {
+  flex: 0 0 auto; display: inline-flex; align-items: center; height: 18px; padding: 0 7px;
+  border-radius: 9px; font-size: 8.5px; font-weight: 900; color: #0d2b21;
+  background: linear-gradient(180deg, #f5cf6b, #e0ab3c);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .3) inset;
+  white-space: nowrap;
+}
+/* 짧은 카드(클럽 둘째 줄)는 글씨를 조금 더 조인다 */
+.cp-b.cp-sm .cp-tx .cp-nm b { font-size: 10.5px; }
+.cp-b.cp-sm .cp-tx .cp-nm em { font-size: 8px; -webkit-line-clamp: 1; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 사무국 줄(클럽 탭 하단) — 건물이 아닌 작은 바로가기 */
+.cp-office {
+  display: flex; align-items: center; gap: 6px; width: 100%; height: 100%;
+  padding: 0 9px; border-radius: 11px; cursor: pointer; touch-action: manipulation;
+  background: rgba(9, 40, 31, .82);
+  border: 1px solid rgba(184, 142, 54, .55);
+  color: #cfe3d5; font: inherit; text-align: left;
+}
+.cp-office:active { border-color: #f0c15a; }
+.cp-office b { font-size: 10.5px; font-weight: 900; color: #f3f8ea; letter-spacing: -.3px; flex: 0 0 auto; }
+.cp-office em {
+  font-style: normal; font-size: 8.5px; font-weight: 700; color: #92b3a3;
+  min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.cp-office .cp-go { margin-left: auto; }
+
+/* 아주 낮은 화면(≤340px) — 카드 높이를 줄여 넘침을 막는다 */
+@media (max-height: 345px) {
+  .cp-wrap { gap: 5px; }
+  .cp-head { min-height: 22px; }
+  .cp-head .cp-hl b { font-size: 12px; }
+  .cp-foot { height: 30px; }
+  .cp-tx .cp-nm em { -webkit-line-clamp: 1; }
+}
+
+/* ───────── 건물 안(모달) ───────── */
+#modal .sheet.hb-sheet { max-width: 100%; }
+.hb-body { display: block; }
+.hb-body > .card:first-child { margin-top: 0; }
+.hb-body > .card:last-child { margin-bottom: 0; }
+.hb-lead {
+  display: flex; align-items: center; gap: 7px; margin: 0 0 7px;
+  padding: 7px 9px; border-radius: 11px;
+  background: rgba(240, 193, 90, .08);
+  border: 1px solid rgba(184, 142, 54, .45);
+}
+.hb-lead img.cp-mini {
+  width: 40px; height: 40px; border-radius: 9px; object-fit: cover; flex: 0 0 auto;
+  border: 1px solid rgba(184, 142, 54, .6); background: #08211a;
+}
+.hb-lead .hb-t { min-width: 0; }
+.hb-lead .hb-t b { display: block; font-size: 11px; font-weight: 900; color: #f3f8ea; letter-spacing: -.3px; }
+.hb-lead .hb-t em { font-style: normal; font-size: 9px; font-weight: 700; color: #a8c6b6; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   v114b — 마이팀(squad) 두 군데 다듬기
+   ① 우측 패널: 세로로 1,360px 쌓여 변형 포메이션 카드가 화면 끝에서 반쯤
+      잘리고 전술·지시는 스크롤로만 닿던 것을 세 칸(포메이션 · 전술·지시 ·
+      카드·성향)으로 나눠 각 칸이 한 화면에 끝나게 한다. 기능은 하나도 빼지 않는다.
+   ② 벤치 카드의 초록 ⓘ 배지가 선수 얼굴/이름을 덮지 않게 카드 위 빈 줄로 옮긴다.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── ① 우측 패널 세 칸 ── */
+#screen-squad .sq-right { gap: 3px; overflow: hidden; }  /* v113 상단 바 +8px → 칸 높이 2px 확보 */
+#screen-squad .sq-right .mgr-wrap { flex: 0 0 auto; padding: 3px 7px; }
+#screen-squad .sq-panes { flex: 0 0 auto; display: flex; gap: 3px; }
+#screen-squad .sq-pane-b {
+  flex: 1 1 0; min-width: 0; height: 23px; padding: 0 2px;
+  border-radius: 8px; font-size: 8.5px; font-weight: 900; letter-spacing: -.3px;
+  color: rgba(233, 244, 221, .62); background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(184, 142, 54, .40);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#screen-squad .sq-pane-b.on {
+  color: #1c2a0c; border-color: #c8f169;
+  background: linear-gradient(170deg, #e3ff9c, #a8da4e);
+  box-shadow: 0 2px 8px rgba(166, 216, 76, .28);
+}
+#screen-squad .sq-pane-body {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 4px;
+  overflow-y: auto; scrollbar-width: none;
+}
+#screen-squad .sq-pane-body::-webkit-scrollbar { width: 0; }
+#screen-squad .sq-pane-body > * { flex: 0 0 auto; }
+
+/* 포메이션 칸 — 가족 칩 한 줄(8) · 변형 칩 두 열 */
+#screen-squad .sq-form { padding: 5px 8px 6px; }
+#screen-squad .sq-form .card-head { margin-bottom: 3px; }
+#screen-squad .sq-form .fwrap { flex-wrap: nowrap; gap: 3px; }
+#screen-squad .sq-form .fwrap .fchip { flex: 1 1 0; min-width: 0; min-height: 22px; padding: 3px 1px; border-radius: 7px; text-align: center; overflow: hidden; }
+#screen-squad .sq-form .fwrap .fchip b { font-size: 8px; letter-spacing: -.5px; }
+#screen-squad .sq-form .fwrap .fchip span { display: none; }
+#screen-squad .sq-form .fln { margin: 4px 0 3px; padding: 2px 6px; border-radius: 8px; }
+#screen-squad .sq-form .fln b { font-size: 9.5px; }
+#screen-squad .sq-form .fln span { font-size: 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#screen-squad .sq-form .fvwrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px; align-items: stretch; }
+#screen-squad .sq-form .fvwrap .fchip { min-width: 0; min-height: 26px; padding: 3px 5px 3px; border-radius: 7px; gap: 0; justify-content: center; overflow: hidden; }
+#screen-squad .sq-form .fvwrap .fchip b { font-size: 8.5px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; }
+#screen-squad .sq-form .fvwrap .fchip .fl { font-size: 6px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
+#screen-squad .sq-form .fvwrap .fchip .own { position: absolute; top: 1px; right: 3px; font-size: 5.5px; }
+#screen-squad .sq-form .fvwrap .fchip { position: relative; }
+#screen-squad .sq-form .sq-fdesc { font-size: 8px; line-height: 1.35; margin-top: 4px; word-break: keep-all; }
+#screen-squad .sq-pane-body > .sq-apt { padding: 4px 8px; }
+#screen-squad .sq-pane-body > .sq-apt .card-head { margin-bottom: 1px; }
+#screen-squad .sq-pane-body > .sq-apt .apt-line { font-size: 8px; line-height: 1.3; }
+#screen-squad .sq-pane-body > .sq-apt .tiny { display: none; }
+#screen-squad .sq-actions { display: flex; flex-wrap: wrap; gap: 3px; }
+#screen-squad .sq-actions .btn { flex: 1 0 auto; height: 22px; min-height: 22px; padding: 0 5px; font-size: 8px; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 전술·지시 칸 — KPI · 주급 · 커스텀 지시(한 줄 × 3) */
+#screen-squad .sq-kpi { padding: 5px 8px; }
+#screen-squad .sq-kpi .kpis { gap: 4px; }
+#screen-squad .sq-kpi .kpi { padding: 2px 4px; }
+#screen-squad .sq-kpi .kpi b { font-size: 11px; }
+#screen-squad .sq-kpi .kpi span { font-size: 7.5px; }
+#screen-squad .sq-kpi .sq-wage-line { margin-top: 4px; padding-top: 4px; }
+#screen-squad .sq-ctac { padding: 5px 8px 6px; }
+#screen-squad .sq-ctac .card-head { margin-bottom: 3px; }
+#screen-squad .sq-ctac .ctac-row { display: flex; align-items: center; gap: 5px; margin-bottom: 2px; }
+#screen-squad .sq-ctac .ctac-lb { flex: 0 0 auto; width: 62px; display: block; font-size: 7px; line-height: 1.15; letter-spacing: -.2px; }
+#screen-squad .sq-ctac .ctac-lb span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#screen-squad .sq-ctac .ctac-lb b { display: block; margin-left: 0; font-size: 8.5px; white-space: nowrap; }
+#screen-squad .sq-ctac .ctac-seg { flex: 1 1 auto; margin-top: 0; gap: 2px; }
+#screen-squad .sq-ctac .ctac-seg button { height: 24px; min-height: 24px; border-radius: 6px; }
+#screen-squad .sq-ctac .ctac-pre { margin-top: 4px; display: flex; align-items: center; gap: 4px; }
+#screen-squad .sq-ctac .ctac-pre-lb { flex: 0 0 auto; font-size: 6.5px; margin-bottom: 0; width: 42px; line-height: 1.15; word-break: keep-all; }
+#screen-squad .sq-ctac .ctac-pre-row { flex: 1 1 auto; gap: 2px; }
+#screen-squad .sq-ctac .ctac-pre-btn { height: 22px; font-size: 7.5px; padding: 0 4px; }
+#screen-squad .sq-ctac .ctac-sv { margin-top: 3px; gap: 4px; flex-direction: row; align-items: center; flex-wrap: wrap; }
+#screen-squad .sq-ctac .ctac-slot { padding: 1px 4px; }
+#screen-squad .sq-ctac .ctac-slot em { font-size: 7px; }
+#screen-squad .sq-ctac > .tiny { font-size: 7px; margin-top: 2px !important; }
+
+/* 카드·성향 칸 — 덱 · 팀컬러 · 팀 체력 */
+#screen-squad .sq-deck { padding: 5px 8px 6px; }
+#screen-squad .sq-deck .card-head { margin-bottom: 3px; }
+#screen-squad .sq-deck .deckgrid { grid-template-columns: repeat(6, 1fr); gap: 3px; }
+/* 카드 칸은 이 패널 하나뿐이라 3열 카드 아트를 제대로 보여 준다 */
+#screen-squad .sq-pane-body[data-pane="deck"] .sq-deck { padding: 6px 8px 7px; }
+#screen-squad .sq-pane-body[data-pane="deck"] .deckgrid { grid-template-columns: repeat(3, 1fr); gap: 5px; }
+#screen-squad .sq-pane-body[data-pane="deck"] .deckcard { border-radius: 9px; padding: 4px 5px; }
+#screen-squad .sq-pane-body[data-pane="deck"] .deckcard .tg { display: block; font-size: 6.5px; }
+#screen-squad .sq-pane-body[data-pane="deck"] .deckcard .nm { font-size: 8.5px; height: 20px; margin-top: 2px; white-space: normal; }
+#screen-squad .sq-pane-body[data-pane="deck"] .deckcard .mt { position: absolute; left: 6px; bottom: 4px; font-size: 7px; }
+#screen-squad .sq-pane-body[data-pane="deck"] .deckcard .mt em { font-size: 8.5px; }
+#screen-squad .sq-pane-body[data-pane="deck"] .sq-deck > .btn { height: 24px; min-height: 24px; font-size: 9px; margin-top: 6px !important; }
+#screen-squad .sq-deck .deckcard { border-radius: 7px; padding: 2px 2px 1px; }
+#screen-squad .sq-deck .deckcard .tg { display: none; }
+#screen-squad .sq-deck .deckcard .nm { font-size: 6.5px; height: 9px; margin-top: 2px; white-space: nowrap; overflow: hidden; }
+#screen-squad .sq-deck .deckcard .mt { position: static; font-size: 6px; margin-top: 1px; }
+#screen-squad .sq-deck .deckcard .mt em { font-size: 7px; }
+#screen-squad .sq-deck > .btn { height: 20px; min-height: 20px; font-size: 8px; margin-top: 4px !important; }
+#screen-squad .sq-syn { padding: 5px 8px 6px; }
+#screen-squad .sq-syn .row { gap: 2px 4px; padding: 0 !important; }
+#screen-squad .sq-syn .lchip { font-size: 7.5px; height: 16px; padding: 0 5px; }
+#screen-squad .sq-syn .tc-fx { font-size: 8px; margin-top: 2px; }
+#screen-squad .sq-syn .syn-fx { font-size: 7px; margin-top: 2px; line-height: 1.3; }
+#screen-squad .sq-syn > .btn { height: 20px; min-height: 20px; font-size: 8px; margin-top: 3px !important; }
+#screen-squad .sq-mood { padding: 5px 8px 6px; }
+#screen-squad .sq-mood .md-top { gap: 4px; }
+#screen-squad .sq-mood .md-label { font-size: 7.5px; }
+#screen-squad .sq-mood .md-score { font-size: 14px; }
+#screen-squad .sq-mood .md-form { margin-top: 3px; }
+#screen-squad .sq-mood .md-note { display: none; }
+#screen-squad .sq-mood .md-mult { font-size: 7px; margin-top: 2px; }
+
+/* ── ② 벤치 ⓘ 배지 — 얼굴/이름 위가 아니라 카드 위 빈 줄 오른쪽 ── */
+#screen-squad .sq-bench { padding: 2px 5px 3px; }
+#screen-squad .sq-bench .pcard-wrap { padding-top: 9px; }
+#screen-squad .sq-bench .pinfo {
+  top: 0; right: 0; width: 16px; height: 16px; line-height: 16px; font-size: 9px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+}
+/* 터치 타깃은 그대로 두되, 히트 영역이 얼굴 쪽으로 넘치지 않게 위로만 넓힌다 */
+#screen-squad .sq-bench .pinfo::after { width: 26px; height: 26px; top: 42%; }
+
+/* 벤치 카드의 유망주·코치 표식 — ⓘ 배지와 얼굴 사이에 끼지 않게 카드 위 빈 줄 왼쪽으로 */
+#screen-squad .sq-bench .pc-yt,
+#screen-squad .sq-bench .pc-vet {
+  top: -8px; left: 0; right: auto; height: 9px; line-height: 9px;
+  font-size: 6px; padding: 0 2px; border-radius: 3px;
+}
+#screen-squad .sq-bench .pc-yt + .pc-vet { left: 26px; right: auto; }
+
+/* 아주 낮은 가로 화면(≤380px) — 패널이 좁아 감독 카드가 3줄로 늘어나고
+   우측 칸이 다시 잘리므로, 감독 카드의 전술 축 칩은 감독실에 맡기고 폭을 조금 넓힌다 */
+@media (orientation: landscape) and (max-height: 380px) {
+  #screen-squad .sq-pane-body { gap: 3px; }
+  #screen-squad .sq-syn, #screen-squad .sq-mood { padding: 4px 8px 5px; }
+  #screen-squad .sq-right .axchips { display: none; }
+  #screen-squad .sq-right .mgr-art { width: 30px; height: 30px; border-radius: 8px; }
+  #screen-squad .sq-right .mgr-wrap { padding: 2px 6px; }
+  #screen-squad .sq-bench .pcard .ph { width: 18px; height: 18px; margin-bottom: 0; }
+  #screen-squad .sq-bench .pcard .pn { font-size: 7px; }
+  #screen-squad .sq-bench .pinfo { width: 14px; height: 14px; line-height: 14px; font-size: 8px; }
+}
+
+/* 긴 번역(영어·스페인어 등)에서 제목·설명이 여러 줄로 늘어나 칸을 넘지 않도록 */
+#screen-squad .sq-pane-body .card-head { min-width: 0; }
+#screen-squad .sq-pane-body .card-head b { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#screen-squad .sq-pane-body .card-head .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+#screen-squad .sq-ctac > .tiny { max-height: 16px; overflow: hidden; }
+#screen-squad .sq-syn .syn-fx { max-height: 24px; overflow: hidden; }
+#screen-squad .sq-form .sq-fdesc { max-height: 24px; overflow: hidden; }
+/* 칸 내용이 넘치는 언어에서만 아래쪽 페이드 (넘치지 않으면 그대로) */
+#screen-squad .sq-pane-body.can-scroll {
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 14px), rgba(0, 0, 0, .15) 100%);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 14px), rgba(0, 0, 0, .15) 100%);
+}
