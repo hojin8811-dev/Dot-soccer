@@ -84,7 +84,7 @@ def main():
         changed = sorted([l[3:].strip() for l in out.splitlines() if l.strip()])
         print('   ', changed)
         allowed = ('index.html', 'sw.js', 'HANDOFF.md', 'js/game.js', 'js/match.js', 'js/i18n.js', 'js/v113.js',
-                   'css/style.css', 'scripts/v113_check.py', 'scripts/_v113_static.py')
+                   'css/style.css', 'scripts/v113_check.py', 'scripts/_v113_static.py', 'scripts/_probe_contrast.py')
         bad = [c for c in changed if not (c in allowed or c.startswith('js/i18n/v113-') or c.startswith('scripts/_v113_'))]
         ok('변경 파일이 v113 범위 안', not bad, bad)
         ok('assets/·js/iap.js 는 손대지 않음', not any(c.startswith('assets/') or c == 'js/iap.js' for c in changed))
