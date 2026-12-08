@@ -19,7 +19,12 @@
 >   · [ui] 844×390 · 740×360 · 660×340 · 390×844 5탭 가로 넘침 0 · 콘솔/페이지 오류 0
 >   · 캡처 `browser/v122/`: `v122-result-{844x390,740x360}.png` · `v122-event/weekly/season/rule/offer/wcev-{844x390,740x360}.png` · `v122-brief-{844x390,740x360}.png` · `v122-inmatch-*.png` · `v122-room-12.png` · **`v122-contact-36.png`(전신 36장)** · **`v122-portraits-12.png`**
 > ⑧ **바뀐 파일** — 신규 `css/v122.css`·`scripts/v122_check.py` · `js/data.js`(기본 비서·한하늘 스페셜·fullArts 12명) · `js/game.js`(SEC_POSE·secCastModal·setSheet 4번째 인자·무대 포즈 순환·normalize·로스터 문구·`v122sheet` QA 훅) · `js/match.js`(경기 중 제보 전신) · `js/v107.js`(한하늘 2줄) · `js/iap.js`(주석 11명) · `js/i18n.js`(TITLES 7개 언어) · `index.html`·`sw.js`(`?v=122&b=137` · `CACHE='dot-soccer-v122-20261208-1'` · v122.css 프리캐시 · 기본 비서 아트 프리캐시) · `manifest.webmanifest` · 비서 아트 36+12장 · 이 문서. **경기 엔진(match.js 의 시뮬)·세이브 형식·인앱결제 가격·i18n 키는 무변경.**
-> ⑨ **남은 것** — `#m-sec`(비서 무대)가 열린 채 건물 창을 열면 z-index 로 덮는 v120 의 남은 항목은 그대로다. 스페셜 11명의 상점 일러스트는 초상화(512²) 그대로이고, 상점 카드에는 전신을 쓰지 않는다.
+> ⑨ **라이브 반영 — 2026-12-08** · 커밋 `da9940c` · Pages **built**
+>   · `https://hojin8811-dev.github.io/Dot-soccer/?v=122&b=137`
+>   · **라이브 md5 11/11 일치** — index · sw · css/v122 · js/data · js/game · js/match · js/v107 · js/iap · manifest · sec_junho_full_1 · sp_10_full_3
+>   · **라이브 `scripts/v122_check.py live` 175/175 PASS** — 전신 48장 로드 · 12명 무대 3포즈 순환 · 결과서·이벤트 6종 전신 + 겹침 0 · 경기 중 제보 · 4뷰포트 넘침 0 · 콘솔 오류 0
+>   · 캡처(`preview/v122/`, 라이브): `v122-live-result-{844x390,740x360}.png` · `v122-live-{event,weekly,season,rule,offer,wcev}-{844x390,740x360}.png` · `v122-live-brief-{844x390,740x360}.png` · `v122-live-inmatch-{844x390,740x360}.png` · `v122-live-room-12.png` · **`v122-live-contact-36.png`** · **`v122-live-portraits-12.png`**
+> ⑩ **남은 것** — `#m-sec`(비서 무대)가 열린 채 건물 창을 열면 z-index 로 덮는 v120 의 남은 항목은 그대로다. 스페셜 11명의 상점 카드는 초상화(512²)를 그대로 쓰고 전신은 쓰지 않는다. 한하늘 초상화는 새 단장으로 바뀌었으니 옛 초상화와 나란히 보이던 홍보 이미지가 있으면 교체가 필요하다.
 
 > **[v121]** 기준 **v121 (`?v=121&b=136`)** — **전술판 선수 겹침 해소 · 선택상자(select) 가독성 · 비서 전신 브리핑(비주얼 노벨)** (2026-12-08)
 > 호진 님 제보 3건: ① `마이팀` 5-3-2W 에서 **MF 4명이 가로로 겹쳐 얼굴·MF 배지가 가려짐** ② `훈련장·2군실` 우측 **[동] 한지호 · GK 62** 선택상자가 **브라우저 기본 흰 배경 + 연한 글씨** ③ *"경기가 끝날때마다 비서가 창으로 띄우는것보단 전신이 나와서 브리핑"*.
