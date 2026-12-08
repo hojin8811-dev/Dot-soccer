@@ -2374,7 +2374,7 @@
     secStagePaint('a', secTutPanelHTML(0));
     toast('기본 구단으로 시작합니다 · [클럽 → 구단 꾸미기]에서 언제든 바꿀 수 있어요');
     /* v102c — 창단식을 건너뛰어도 구단은 출발했다. 오프닝 4컷은 이 자리에서 */
-    opAfterFounding(900);
+    opAfterFounding(900, true);
     return true;
   }
 
@@ -2496,7 +2496,7 @@
       '<span class="fdm-body">' +
         '<span class="fdm-top"><b>' + esc(m.name) + '</b><em>' + m.age + '세</em>' +
           '<i class="fdm-rar" style="color:' + R.color + ';background:' + R.color + '22">' + R.name + '급</i></span>' +
-        '<span class="fdm-style">' + (FD_TS_ICON[m.tacticStyle] || '⚽') + ' ' + esc(ts.name) + '</span>' +
+        '<span class="fdm-style">' + (FD_TS_ICON[m.tacticStyle] || '⚽') + ' ' + esc(ts.name) + mgrLockChip(m) + '</span>' +
         '<span class="fdm-form">' + esc(m.formation) + ' · ' + esc(DS.formationLineup(m.formation)) + '</span>' +
         '<span class="fdm-line">“' + esc(m.tacticLine) + '”</span>' +
         '<span class="fdm-tags">' + tags + '</span>' +
@@ -2773,8 +2773,9 @@
     save();
     renderHeader();
     secStagePaint('f', fdDraftDoneHTML(), false);
-    /* v102c — 구단 창단 완료(구단명·유니폼 → 감독 → 드래프트) 직후에 오프닝 4컷 */
-    opAfterFounding(900);
+    /* v102c — 구단 창단 완료(구단명·유니폼 → 감독 → 드래프트) 직후에 오프닝 4컷
+       v111 — 새 구단을 마친 자리이므로 force(예전에 오프닝을 본 브라우저라도 한 번은 보게) */
+    opAfterFounding(900, true);
   }
   function fdDraftDoneHTML() {
     var i, cards = '', p, R;
@@ -7450,7 +7451,7 @@
       var on = om.id === m.id;
       ownHTML += '<button class="mrow' + (on ? ' on' : '') + '" data-act="mgrset" data-id="' + om.id + '">' +
         '<span class="mrow-art"><img src="' + DS.Art.managerHead(om) + '" alt=""></span>' +
-        '<span class="mrow-main"><b>' + esc(om.name) + '</b>' +
+        '<span class="mrow-main"><b>' + esc(om.name) + mgrLockChip(om) + '</b>' +
         '<span class="mrow-sub">' + esc(om.formation) + ' · ' + esc(DS.tacticStyle(om.tacticStyle).name) + '</span>' +
         axisChipsHTML(om, 'row') +
         '<span class="mrow-gr">🌱 ' + esc(DS.growthLine(om)) + '</span></span>' +
@@ -7466,7 +7467,7 @@
       var price = DS.managerPrice(cm);
       candHTML += '<div class="mcard">' +
         '<span class="mcard-art"><img src="' + DS.Art.managerHead(cm) + '" alt=""></span>' +
-        '<span class="mcard-main"><span class="mcard-top"><b>' + esc(cm.name) + '</b>' +
+        '<span class="mcard-main"><span class="mcard-top"><b>' + esc(cm.name) + '</b>' + mgrLockChip(cm) +
         '<span class="chip" style="background:' + DS.RARITY[cm.rarity].color + '22;color:' + DS.RARITY[cm.rarity].color + '">' + DS.RARITY[cm.rarity].name + '</span>' +
         '<span class="tiny muted">' + cm.age + '세</span></span>' +
         '<span class="mcard-sub">' + esc(cm.formation) + ' · 고유 변형 ' + esc(DS.shapeOf(DS.mgrAxes(cm).shape).name) + ' · ' + esc(DS.tacticStyle(cm.tacticStyle).name) + '</span>' +
@@ -7480,7 +7481,7 @@
       '<div class="mhero">' +
       '<img class="mhero-art" src="' + DS.Art.managerHead(m) + '" alt="">' +
       '<div class="mhero-in">' +
-      '<div class="mhero-kicker">' + DS.RARITY[m.rarity].name + ' · ' + m.age + '세</div>' +
+      '<div class="mhero-kicker">' + DS.RARITY[m.rarity].name + ' · ' + m.age + '세' + mgrLockChip(m) + '</div>' +
       '<div class="mhero-name">' + esc(m.name) + ' <small>감독</small></div>' +
       '<div class="mhero-style">' + esc(m.style) + '</div>' +
       '<div class="mhero-tac">🧠 <b>' + esc(DS.tacticStyle(m.tacticStyle).name) + '</b> — ' + esc(m.tacticLine || '') + '</div>' +
@@ -16453,6 +16454,15 @@
     var L = DS.V109.lockOf(p.lock);
     return '<span class="lockchip" style="--lc:' + L.color + '"><i>' + DS.V109.iconOf(p.lock) + '</i>' + esc(L.name) + '</span>';
   }
+  /* 감독 성향 배지 — 선수 lockChip 과 같은 모양·색·다국어 처리.
+     v109 가 감독 50명에게 7종 성향을 균등 배분했지만 화면에 안 보이던 것을 채운다. */
+  function mgrLockChip(m) {
+    if (!DS.V109 || !m) { return ''; }
+    var k = DS.V109.mgrLock(m);
+    if (!k) { return ''; }
+    var L = DS.V109.lockOf(k);
+    return '<span class="lockchip mgrlk" style="--lc:' + L.color + '"><i>' + DS.V109.iconOf(k) + '</i>' + esc(L.name) + '</span>';
+  }
   /* 스쿼드 상단 팀컬러 바 — '투지 4/5 · 다음 단계(+6)까지 1명' + 감독 일치 ×1.5 */
   function tcBarHTML() {
     var tc = teamColorNow();
@@ -17904,18 +17914,25 @@
     e.root.classList.remove('on');
     e.root.setAttribute('aria-hidden', 'true');
     opMarkSeen();
+    /* v111 — 세이브에도 본 기록(새 구단 첫 완료 자리의 오프닝을 마친 것) */
+    try { if (S && S.club && !S.openingSeen) { S.openingSeen = true; save(); } } catch (e) { /* 무시 */ }
     global.__DS_OPENING_STATE = 'hidden';
     if (skipped) { toast('오프닝은 [? 가이드]에서 다시 볼 수 있습니다'); }
     return true;
   }
   /* 자동화·검수는 ?noopening=1 (또는 window.__DS_NO_OPENING) — 한 번 본 세이브는 다시 띄우지 않는다 */
-  function opAutoAllowed() {
-    var skip = false;
+  function opBlocked() {
     try {
-      skip = /(?:^|[?&])noopening=1(?:&|$)/.test((global.location && global.location.search) || '') ||
+      return /(?:^|[?&])noopening=1(?:&|$)/.test((global.location && global.location.search) || '') ||
              global.__DS_NO_OPENING === true;
-    } catch (e) { /* 무시 */ }
-    return !skip && !opSeen();
+    } catch (e) { return false; }
+  }
+  /* v111 — 세이브에도 본 기록을 남긴다(localStorage 를 못 쓰는 사생활 보호 모드 대비) */
+  function opSaveSeen() {
+    try { return !!(S && S.openingSeen); } catch (e) { return false; }
+  }
+  function opAutoAllowed() {
+    return !opBlocked() && !opSeen() && !opSaveSeen();
   }
   /* v102c — 오프닝은 '구단 창단 뒤'에 온다.
      호진님 지시: "오프닝일러는 구단 창단후 뜨는걸로".
@@ -17925,11 +17942,21 @@
   function opFounded() {
     try { return !!(secState().found || (S.totals && S.totals.matches > 0)); } catch (e) { return true; }
   }
-  /* 창단 완료 화면이 한 박자 보인 뒤 4컷을 얹는다(완료 카드가 곧바로 가려지지 않게) */
-  function opAfterFounding(delay) {
-    if (!opAutoAllowed()) { return false; }
+  /* 창단 완료 화면이 한 박자 보인 뒤 4컷을 얹는다(완료 카드가 바로 가려지지 않게)
+     v111 — force: 새 구단을 막 마친 자리는 localStorage 의 '본 적 있음'과 무관하게 한 번 띄운다.
+     (예전 버전에서 오프닝을 본 브라우저는 dot-soccer-opening-v1='1' 이 남아 새 게임에서도 안 떴다.)
+     자동화 차단(?noopening=1 · __DS_NO_OPENING)은 force 에서도 그대로 존중한다. */
+  var opFoundingFired = false;
+  function opAfterFounding(delay, force) {
+    if (force) {
+      if (opFoundingFired || opBlocked()) { return false; }
+    } else if (!opAutoAllowed()) { return false; }
     global.setTimeout(function () {
-      if (OP.open || !opAutoAllowed()) { return; }
+      if (OP.open) { return; }
+      if (force) {
+        if (opFoundingFired || opBlocked()) { return; }
+        opFoundingFired = true;
+      } else if (!opAutoAllowed()) { return; }
       opOpen(true);
     }, typeof delay === 'number' ? delay : 900);
     return true;

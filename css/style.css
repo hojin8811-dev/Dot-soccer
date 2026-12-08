@@ -7237,6 +7237,14 @@ body:not(.lang-ko) .tier {
   color: var(--lc, #cfe6b8); font-size: 8.5px; font-weight: 800; line-height: 1.5; white-space: nowrap;
 }
 .lockchip i { font-style: normal; font-size: 8px; }
+/* v111 — 감독 성향 배지(선수 lockchip 과 같은 톤) */
+.lockchip.mgrlk { margin-left: 5px; vertical-align: middle; font-size: 8px; padding: 0 3.5px; border-radius: 6px; }
+.lockchip.mgrlk i { font-size: 7.5px; }
+.mhero-kicker { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+.mrow-main b .lockchip.mgrlk { font-size: 7.4px; margin-left: 4px; letter-spacing: 0; }
+.mcard-top .lockchip.mgrlk { font-size: 7.6px; margin-left: 0; }
+#m-sec .fdm-style { display: flex; align-items: center; gap: 4px; }
+#m-sec .fdm-style .lockchip.mgrlk { margin-left: auto; font-size: 7.8px; }
 /* 경기 전 상성 배지 */
 .lb-tc {
   display: flex; align-items: center; gap: 5px; margin: 3px 0 0; padding: 2px 4px 2px 0;
