@@ -817,6 +817,26 @@
       ensurePvp(d);
       /* v107 — 감독 트리/시즌 MP·스킨·프레스티지·월드컵·광장 상태 */
       if (DS.V107) { DS.V107.ensure(d); }
+      /* v124 — 감독 승급 기록 · 선수 통산 기록(옛 세이브는 빈 값으로 채운다 — 진행은 그대로) */
+      if (!d.mgrPromo || typeof d.mgrPromo !== 'object') { d.mgrPromo = {}; }
+      (function () {
+        var q, p, arr;
+        for (q in d.mgrPromo) {
+          if (!Object.prototype.hasOwnProperty.call(d.mgrPromo, q)) { continue; }
+          p = d.mgrPromo[q];
+          if (!p || !DS.RARITY[p.rarity]) { delete d.mgrPromo[q]; continue; }
+          if (typeof p.auraKey !== 'string') { p.auraKey = ''; }
+          if (p.auraKey && !DS.legendAuraOf(p.auraKey)) { p.auraKey = ''; }
+          if (typeof p.season !== 'number') { p.season = 0; }
+        }
+        arr = d.squad || [];
+        for (q = 0; q < arr.length; q++) {
+          p = arr[q];
+          if (!p) { continue; }
+          if (!p.careerStats || typeof p.careerStats !== 'object') { p.careerStats = blankCareer(p); }
+          else { p.careerStats = fillCareer(p.careerStats); }
+        }
+      })();
       if (d.division !== 1 && d.division !== 2) {
         d.division = 1;
         d.migrated22 = 1;
@@ -1371,8 +1391,100 @@
   }
 
   /* ═════════════════  감독 (Manager) ═════════════════ */
-  function mgr() { return DS.managerOf(S.manager); }
+  /* ═════════ v124 — 감독 승급 사다리(effective tier) ═════════
+     1부 리그 우승(동→은) · 클럽 월드컵 우승(은→금) · 국가대표 월드컵 우승(금→레전드)으로
+     지금 선임 감독의 등급이 오른다. 승급은 세이브(S.mgrPromo)에 남고, 옛 세이브는 normalize 가 채운다.
+        S.mgrPromo[mgrId] = { rarity: 'eun'|'geum'|'legend', auraKey: '그 오라 키'(레전드만), season }
+     화면·EXP·카드 배지는 모두 이 함수 하나를 통한다. */
+  var MGR_LADDER = { dong: 'eun', eun: 'geum', geum: 'legend', legend: null };
+  var MGR_TIER_ORDER = { dong: 0, eun: 1, geum: 2, legend: 3 };
+  function mgrPromoMap() {
+    if (!S.mgrPromo || typeof S.mgrPromo !== 'object') { S.mgrPromo = {}; }
+    return S.mgrPromo;
+  }
+  function mgrPromoOf(id) {
+    var p = mgrPromoMap()[id];
+    if (!p || !DS.RARITY[p.rarity]) { return null; }
+    return p;
+  }
+  function mgrTierOf(id) {
+    var mid = id || S.manager, pr = mgrPromoOf(mid);
+    if (pr) { return pr.rarity; }
+    var base = DS.managerOf(mid);
+    return base ? base.rarity : 'dong';
+  }
+  /* 승급을 입힌 감독 객체(사본). 승급이 없으면 원본을 그대로 돌려준다. */
+  function effectiveManager(idOrM) {
+    var m = (typeof idOrM === 'string') ? DS.managerOf(idOrM) : (idOrM || DS.managerOf(S.manager));
+    if (!m) { return m; }
+    var pr = mgrPromoOf(m.id), tier = pr ? pr.rarity : m.rarity;
+    if (tier === m.rarity && !(pr && pr.auraKey)) { return m; }
+    var out = {}, k;
+    for (k in m) { if (Object.prototype.hasOwnProperty.call(m, k)) { out[k] = m[k]; } }
+    out.baseRarity = m.rarity;
+    out.rarity = tier;
+    out.promo = pr ? { rarity: pr.rarity, auraKey: pr.auraKey || '', season: pr.season || 0 } : null;
+    out.growth = DS.mgrGrowthFor(tier, m.growth);
+    out.aura = pr && pr.auraKey ? pr.auraKey : (tier === 'legend' ? m.aura : '');
+    return out;
+  }
+  function mgr() { return effectiveManager(S.manager); }
+  /* 지금 감독의 전용 오라(내장 레전드 7명 + 승급 레전드) */
+  function mgrAura() { return DS.legendAuraOfManager(mgr()); }
   function mgrFx() { return DS.managerFx(mgr()); }
+
+  /* ── v124 — 승급 실행 · 축하 알림 ──
+     사다리: 1부 리그 우승(동→은) · 클럽 월드컵 우승(은→금) · 국가대표 월드컵 우승(금→레전드 + 오라 추첨)
+     현재 감독의 (승급 반영) 등급이 출발 등급과 같을 때만 오른다 — 이미 윗 등급이면 아무 일도 없다. */
+  function rollLegendAuraKey() {
+    var list = DS.LEGEND_AURAS || [];
+    if (!list.length) { return ''; }
+    return list[Math.floor(Math.random() * list.length) % list.length].key;
+  }
+  function tryPromoteMgr(fromTier, toTier, why, forceAura) {
+    if (!S || !S.manager) { return null; }
+    var cur = mgrTierOf(S.manager);
+    if (cur !== fromTier || MGR_LADDER[cur] !== toTier) { return null; }
+    var id = S.manager, m = DS.managerOf(id);
+    var auraKey = '';
+    if (toTier === 'legend') {
+      auraKey = (forceAura && DS.legendAuraOf(forceAura)) ? forceAura : rollLegendAuraKey();
+    }
+    mgrPromoMap()[id] = { rarity: toTier, auraKey: auraKey, season: S.season || 1 };
+    var aura = auraKey ? DS.legendAuraOf(auraKey) : null;
+    var fromName = (DS.RARITY[cur] || {}).name || cur, toName = (DS.RARITY[toTier] || {}).name || toTier;
+    var info = {
+      id: id, name: m ? m.name : '', from: cur, to: toTier, fromName: fromName, toName: toName,
+      auraKey: auraKey, auraName: aura ? aura.name : '', auraIcon: aura ? aura.icon : '', auraLine: aura ? aura.line : '',
+      why: why || '', season: S.season || 1
+    };
+    S.log.push('S' + (S.season || 1) + ' 감독 승급 — ' + info.name + ' ' + fromName + ' → ' + toName +
+      (aura ? ' · 전용 오라 「' + aura.name + '」' : '') + ' (' + (why || '') + ')');
+    save();
+    toast('🎖 감독 승급 — ' + info.name + ' ' + fromName + ' → ' + toName + (aura ? ' · 「' + aura.name + '」' : ''));
+    return info;
+  }
+  /* 대회 우승 → 승급 사다리 한 칸. finishMatch(경기 결과)와 QA 가 같은 함수를 쓴다. */
+  function mgrAfterTitleWin(kind, forceAura) {
+    if (kind === 'league') { return tryPromoteMgr('dong', 'eun', '1부 리그 우승'); }
+    if (kind === 'cwc') { return tryPromoteMgr('eun', 'geum', '클럽 월드컵 우승'); }
+    if (kind === 'wc') { return tryPromoteMgr('geum', 'legend', '국가대표 월드컵 우승', forceAura); }
+    return null;
+  }
+  /* 승급 감독의 카드에 붙는 배지(감독실·마이팀) — 승급이 없으면 빈 문자열 */
+  function mgrPromoBadgeHTML(m, cls) {
+    var pr = m && m.promo ? m.promo : null;
+    if (!pr) { return ''; }
+    var r = DS.RARITY[pr.rarity] || DS.RARITY.eun;
+    return '<span class="mgr-promo ' + (cls || '') + '" style="--pc:' + r.color + '" title="승급 — ' +
+      esc((DS.RARITY[m.baseRarity] || {}).name || '') + ' → ' + esc(r.name) + (pr.season ? ' · S' + pr.season : '') + '">▲ 승급 ' + esc(r.name) + '</span>';
+  }
+  /* 전용 오라 한 줄 카드(감독실·마이팀) */
+  function mgrAuraHTML(m, cls) {
+    var a = DS.legendAuraOfManager(m);
+    if (!a) { return ''; }
+    return '<span class="mgr-aura ' + (cls || '') + '" title="' + esc(a.line) + '">' + a.icon + ' <b>' + esc(a.name) + '</b> — ' + esc(a.line) + '</span>';
+  }
   function mgrSync() { return !!(S.formation && DS.mgrOwnsFormation(mgr(), S.formation)); }
   /* 주력(감독의 첫 번째 대형)에 서 있는가 — 감독실 [고유 포메이션 적용] 버튼용 */
   function mgrOnPrimary() { return !!(S.formation && S.formation === mgr().formation); }
@@ -1414,15 +1526,17 @@
       t = DS.managerTrait(m.traits[i].k);
       tags += '<span class="mtag" style="background:' + t.color + '22;color:' + t.color + '">' + t.icon + ' ' + t.name + ' +' + m.traits[i].v + '</span>';
     }
-    return '<div class="mgr ' + (cls || '') + '">' +
+    return '<div class="mgr ' + (cls || '') + (m.promo ? ' promo' : '') + '">' +
       '<span class="mgr-art"><img src="' + DS.Art.managerHead(m) + '" alt=""></span>' +
       '<span class="mgr-main"><span class="mgr-top"><b>' + esc(m.name) + ' 감독</b>' +
-      '<span class="chip" style="background:' + DS.RARITY[m.rarity].color + '22;color:' + DS.RARITY[m.rarity].color + '">' + DS.RARITY[m.rarity].name + '</span></span>' +
+      '<span class="chip" style="background:' + DS.RARITY[m.rarity].color + '22;color:' + DS.RARITY[m.rarity].color + '">' + DS.RARITY[m.rarity].name + '</span>' +
+      mgrPromoBadgeHTML(m) + '</span>' +
       '<span class="mgr-sub">' + esc(DS.tacticStyle(m.tacticStyle).name) + ' · ' + esc(formTx) + ' · ' + esc(DS.shapeOf(DS.mgrAxes(m).shape).name) + (mgrSync() ? ' <em class="sync">시너지 ON</em>' : '') + '</span>' +
       axisChipsHTML(m, 'strip') +
       ((cls === 'club') ? '<span class="mgr-tags">' + tags + '</span>' : '') +
       ((cls === 'club') ? '<span class="mgr-grow">🎯 추천 롤 ' + esc(picks.roles.join('·')) + ' · 카드 ' + esc(picks.cards.join('·')) + '</span>' : '') +
       (cls === 'club' ? '<span class="mgr-grow">🌱 육성: ' + esc(DS.growthLine(m)) + '</span>' : '') +
+      ((cls === 'club') ? mgrAuraHTML(m, 'club') : (DS.legendAuraOfManager(m) ? '<span class="mgr-aura mini" title="' + esc(DS.legendAuraOfManager(m).line) + '">' + DS.legendAuraOfManager(m).icon + ' ' + esc(DS.legendAuraOfManager(m).name) + '</span>' : '')) +
       '</span>' +
       '</div>';
   }
@@ -3936,6 +4050,59 @@
     }
     return S.stats;
   }
+  /* ═════════ v124 — 선수별 시즌·통산 기록 ═════════
+     경기 엔진(res.ratings)이 남긴 경기별 기록을 시즌(S.stats.by)과 통산(p.careerStats)에 같이 쌓는다.
+       apps 출전 · g 골 · a 도움 · son 유효슈팅 · kp 키패스 · clr 클리어 · itc 인터셉트
+       tk 태클 · blk 블록 · sv 선방 · ga 실점 · cs 무실점 · mom MOM · rt 평점 합 · n 평점 표본
+     통산은 새 시즌에도 지워지지 않는다(normalize 가 없으면 채운다). */
+  var STAT_KEYS = ['apps', 'g', 'a', 'son', 'kp', 'clr', 'itc', 'tk', 'blk', 'sv', 'ga', 'cs', 'mom', 'rt', 'n'];
+  function blankCareer(p) {
+    var o = { name: p ? p.name : '', pos: p ? p.pos : '' }, i;
+    for (i = 0; i < STAT_KEYS.length; i++) { o[STAT_KEYS[i]] = 0; }
+    if (o.name) { o.name = p.name; }
+    return o;
+  }
+  function fillCareer(o) {
+    o = o || {};
+    var i, k;
+    for (i = 0; i < STAT_KEYS.length; i++) {
+      k = STAT_KEYS[i];
+      if (typeof o[k] !== 'number' || !isFinite(o[k])) { o[k] = 0; }
+    }
+    return o;
+  }
+  function careerOf(p) {
+    if (!p) { return fillCareer({}); }
+    if (!p.careerStats || typeof p.careerStats !== 'object') { p.careerStats = blankCareer(p); }
+    return fillCareer(p.careerStats);
+  }
+  /* 한 경기분을 기록 객체에 더한다(rr = match.js ratings 한 줄) */
+  function mergeStatRec(o, rr, gl, as) {
+    if (!o || !rr) { return o; }
+    o.name = rr.name || o.name;
+    o.pos = rr.pos || o.pos;
+    o.g = (o.g || 0) + gl;
+    o.a = (o.a || 0) + as;
+    o.apps = (o.apps || 0) + 1;
+    o.son = (o.son || 0) + (rr.shotsOn || 0);
+    o.kp = (o.kp || 0) + (rr.keyPasses || 0);
+    o.clr = (o.clr || 0) + (rr.clears || 0);
+    o.itc = (o.itc || 0) + (rr.intercepts || 0);
+    o.tk = (o.tk || 0) + (rr.tackles || 0);
+    o.blk = (o.blk || 0) + (rr.blocks || 0);
+    o.sv = (o.sv || 0) + (rr.saves || 0);
+    o.ga = (o.ga || 0) + (rr.goalsAgainst || 0);
+    o.cs = (o.cs || 0) + (rr.cleanSheet ? 1 : 0);
+    o.mom = (o.mom || 0) + (rr.mom || rr.mvp ? 1 : 0);
+    o.rt = (o.rt || 0) + (typeof rr.rating === 'number' ? rr.rating : 6);
+    o.n = (o.n || 0) + 1;
+    return o;
+  }
+  function avgRatingOf(o) {
+    var n = o ? (o.n || 0) : 0;
+    if (!n) { return 0; }
+    return Math.round((o.rt || 0) / n * 10) / 10;
+  }
   function statOf(p) {
     var stx = ensureStats();
     return stx.by[p.id] || null;
@@ -5958,6 +6125,8 @@
           '<span class="pm">' + posBadge(b.pos, master ? b.pos : DS.posGroup(b.pos)) + '<span class="ov">' + DS.ratingOf(b) + '</span></span>' +
           (DS.isYouthOrigin(b) ? '<em class="pc-yt">유망주 ×' + DS.YOUTH_EXP_MULT.toFixed(1) + '</em>' : '') +
           (DS.isVeteran(b) ? '<em class="pc-vet">🎖 코치</em>' : '') +
+          /* v124 — 올라운더 벤치 카드 표식 */
+          (b.allRounder ? '<em class="pc-ar" title="올라운더 — 5개 포지션 적성 8~9 · 교체 투입 시 이 경기 +5%">🔄</em>' : '') +
           '</button>' +
           '<button class="pinfo" data-act="player" data-id="' + b.id + '" aria-label="' + esc(b.name) + ' 상세">ⓘ</button></div>';
       } else {
@@ -7655,7 +7824,9 @@
         '<div class="mm">' +
         '<div class="nm">' + tierDot(p) + ' ' + esc(p.name) + '<span class="pv">' + ovr + '</span></div>' +
         '<div class="mt">' + posBadge(p.pos) +
-        '<span class="chip" style="background:' + rc + '22;color:' + rc + '">' + p.age + '세</span>' + footChip(p) + lockChip(p) + '</div>' +
+        '<span class="chip" style="background:' + rc + '22;color:' + rc + '">' + p.age + '세</span>' + footChip(p) + lockChip(p) +
+        /* v124 — 올라운더 표식(이적시장 매물) */
+        (p.allRounder ? '<span class="ar-tag" title="올라운더 — 5개 포지션 적성 8~9 · 몸값 +20%">🔄 올라운더</span>' : '') + '</div>' +
         '<div class="mt"><span class="chip">' + (DS.roleOf(p.role) ? DS.roleOf(p.role).name : '롤 없음') + '</span>' +
         (p.pass && p.pass[0] ? '<span class="chip lime">' + DS.passiveOf(p.pass[0].k).name + '</span>' : '') +
         '<span class="from">' + esc(L.fromName) + '</span></div>' +
@@ -7691,9 +7862,15 @@
     for (j = 0; j < sq.length; j++) {
       var sp = sq[j], listed = false, k, role = squadRoleOf(sp);
       for (k = 0; k < myList.length; k++) { if (myList[k].id === sp.id) { listed = true; } }
+      /* v124 — 방출·계약 창구: 한 줄에 나이 · 잠재 · 성향을 기본으로 보여 주고,
+         초상화·이름 영역을 누르면 선수 상세(playerModal)가 열린다(내놓기·즉시 버튼은 그대로). */
+      var lk = DS.lockOf(sp.lock), lkIc = (DS.V109 && DS.V109.ICONS && DS.V109.ICONS[sp.lock]) ? DS.V109.ICONS[sp.lock] : '🎭';
       sellRows += '<div class="sl-row r-' + role + (listed ? ' listed' : '') + '">' +
+        '<button class="sl-open" data-act="player" data-id="' + sp.id + '" title="선수 상세보기 — 나이 · 잠재 · 성향">' +
         '<span class="ph"><img src="' + DS.Art.headSrc(sp) + '" alt=""></span>' +
-        '<span class="nm">' + tierDot(sp) + ' ' + esc(shortName(sp.name)) + '<em>' + sp.pos + ' · ' + DS.ratingOf(sp) + '</em></span>' +
+        '<span class="nm">' + tierDot(sp) + ' ' + esc(shortName(sp.name)) + (sp.allRounder ? ' <span class="ar-tag sm">🔄</span>' : '') + '<em>' + sp.pos + ' · ' + DS.ratingOf(sp) + '</em>' +
+        '<em class="sl-det">' + sp.age + '세 · 잠재 ' + (sp.pot || '—') + ' · <b style="color:' + lk.color + '">' + lkIc + esc(lk.name) + '</b></em></span>' +
+        '</button>' +
         roleBadge(sp) +
         '<span class="val">' + fmt(DS.marketValue(sp)) + '</span>' +
         (listed ? '<span class="tag">매물</span>' :
@@ -7737,7 +7914,7 @@
     for (ri = 0; ri < spList.length; ri++) {
       var spp = listingPlayer(spList[ri]);
       if (!spp) { continue; }
-      spRows += '<div class="ml-row"><b>★ ' + esc(spp.name) + '</b><span class="tiny muted">' + spp.pos + ' · OVR ' + DS.ratingOf(spp) + ' · ' + fmt(marketFee(spList[ri].fee, spList[ri].fromId)) + '</span>' +
+      spRows += '<div class="ml-row"><b>★ ' + esc(spp.name) + '</b>' + (spp.allRounder ? '<span class="ar-tag sm">🔄 올라운더</span>' : '') + '<span class="tiny muted">' + spp.pos + ' · OVR ' + DS.ratingOf(spp) + ' · ' + fmt(marketFee(spList[ri].fee, spList[ri].fromId)) + '</span>' +
         '<button class="btn sm" data-act="player" data-id="' + spp.id + '" data-cmp="1">보기</button></div>';
     }
     var secScout =
@@ -8066,17 +8243,24 @@
       '<div class="mfx-tx"><b>육성 · ' + gk.name + '</b><em>' + esc(DS.growthLine(m)) + '</em></div></div>';
     fxHTML += '<div class="mfx"><span class="mfx-ico" style="background:rgba(63,127,184,.18);color:#26648f">📈</span>' +
       '<div class="mfx-tx"><b>레벨업 능력치 분배</b><em>스피드 ×' + gg.bias.s.toFixed(2) + ' · 테크닉 ×' + gg.bias.t.toFixed(2) + ' · 파워 ×' + gg.bias.p.toFixed(2) + '</em></div></div>';
+    /* v124 — 레전드 전용 오라(내장 7명 · 승급 레전드) */
+    var auraM = DS.legendAuraOfManager(m);
+    if (auraM) {
+      fxHTML += '<div class="mfx v124aura"><span class="mfx-ico" style="background:rgba(130,72,191,.20);color:#6b34a8">' + auraM.icon + '</span>' +
+        '<div class="mfx-tx"><b>전용 오라 · ' + esc(auraM.name) + '</b><em>' + esc(auraM.line) + '</em></div></div>';
+    }
 
     for (i = 0; i < S.managers.length; i++) {
-      var om = DS.managerOf(S.managers[i]);
+      var om = effectiveManager(S.managers[i]);
       if (!om) { continue; }
       var on = om.id === m.id;
-      ownHTML += '<button class="mrow' + (on ? ' on' : '') + '" data-act="mgrset" data-id="' + om.id + '">' +
+      ownHTML += '<button class="mrow' + (on ? ' on' : '') + (om.promo ? ' promo' : '') + '" data-act="mgrset" data-id="' + om.id + '">' +
         '<span class="mrow-art"><img src="' + DS.Art.managerHead(om) + '" alt=""></span>' +
-        '<span class="mrow-main"><b>' + esc(om.name) + mgrLockChip(om) + '</b>' +
+        '<span class="mrow-main"><b>' + esc(om.name) + mgrLockChip(om) + mgrPromoBadgeHTML(om) + '</b>' +
         '<span class="mrow-sub">' + esc(DS.tacticStyle(om.tacticStyle).name) + ' · ' + esc(DS.managerFormations(om).join(' / ')) + '</span>' +
         axisChipsHTML(om, 'row') +
-        '<span class="mrow-gr">🌱 ' + esc(DS.growthLine(om)) + '</span></span>' +
+        '<span class="mrow-gr">🌱 ' + esc(DS.growthLine(om)) + '</span>' +
+        mgrAuraHTML(om, 'row') + '</span>' +
         '<span class="mrow-side" style="color:' + DS.RARITY[om.rarity].color + '">' + DS.RARITY[om.rarity].name +
         (on ? '<em class="on">선임중</em>' : '<em>선임</em>') + '</span></button>';
     }
@@ -8104,7 +8288,7 @@
       '<div class="mhero">' +
       '<img class="mhero-art" src="' + DS.Art.managerHead(m) + '" alt="">' +
       '<div class="mhero-in">' +
-      '<div class="mhero-kicker">' + DS.RARITY[m.rarity].name + ' · ' + m.age + '세' + mgrLockChip(m) + '</div>' +
+      '<div class="mhero-kicker">' + DS.RARITY[m.rarity].name + ' · ' + m.age + '세' + mgrLockChip(m) + mgrPromoBadgeHTML(m, 'hero') + '</div>' +
       '<div class="mhero-name">' + esc(m.name) + ' <small>감독</small></div>' +
       '<div class="mhero-style">' + esc(m.style) + '</div>' +
       '<div class="mhero-tac">🧠 <b>' + esc(DS.tacticStyle(m.tacticStyle).name) + '</b> — ' + esc(m.tacticLine || '') + '</div>' +
@@ -8128,7 +8312,7 @@
           '<div class="axcard" style="--ax:#6b7f8a"><span class="axk">① 변형 대형 · ' + esc(m.formation) + '</span><b>🧩 ' + sh.name + '</b><em>' + esc(sh.desc) + '</em></div>' +
           '</div>' +
           '<div class="axpick">🎯 추천 롤 <b>' + esc(pick.roles.join(' · ')) + '</b> · 추천 카드 <b>' + esc(pick.cards.join(' · ')) + '</b></div>' +
-          '<div class="axeq">모든 감독의 <b>능력치는 동등</b>합니다 — 등급(동·은·금·레전드)은 경력 표시이고, 차이는 이 3축뿐입니다.</div>';
+          '<div class="axeq">모든 감독의 <b>전술 능력치는 동등</b>합니다 — 등급(동·은·금·레전드)은 <b>육성 EXP</b>(유소년·선수)와 영입가에 반영되고, 전술 차이는 이 3축뿐입니다.</div>';
       })() +
       '<div class="mstory">' + esc(m.story) + '</div>' +
       fxHTML +
@@ -8541,6 +8725,53 @@
       '</div>';
   }
 
+  /* ═════════ v124 — 선수 상세: 포지션 맞춤 시즌 기록 · 통산 기록 ═════════
+     호진님 #2739/#2753 — 공격수·미드필더·수비수·골키퍼가 각자 의미 있는 숫자를 본다.
+     左 이번 시즌(S.stats.by) 右 통산(p.careerStats). 통산은 새 시즌에도 지워지지 않는다. */
+  function recRowHTML(label, a, b) {
+    return '<div class="pd-rec-row"><span>' + esc(label) + '</span><b>' + a + '</b><b>' + b + '</b></div>';
+  }
+  function statRecordHTML(p, inSquad) {
+    if (!p) { return ''; }
+    var grp = DS.posGroup(p.pos);
+    var stx = ensureStats();
+    var se = stx.by[p.id] || null;
+    var ca = (inSquad || p.careerStats) ? careerOf(p) : blankCareer(p);
+    function v(o, k) { return o ? (o[k] || 0) : 0; }
+    var rows = '';
+    if (grp === 'FW') {
+      rows += recRowHTML('출전', v(se, 'apps'), v(ca, 'apps'));
+      rows += recRowHTML('골', v(se, 'g'), v(ca, 'g'));
+      rows += recRowHTML('도움', v(se, 'a'), v(ca, 'a'));
+      rows += recRowHTML('유효슈팅', v(se, 'son'), v(ca, 'son'));
+    } else if (grp === 'MF') {
+      rows += recRowHTML('출전', v(se, 'apps'), v(ca, 'apps'));
+      rows += recRowHTML('골', v(se, 'g'), v(ca, 'g'));
+      rows += recRowHTML('도움', v(se, 'a'), v(ca, 'a'));
+      rows += recRowHTML('키패스', v(se, 'kp'), v(ca, 'kp'));
+      rows += recRowHTML('인터셉트', v(se, 'itc'), v(ca, 'itc'));
+    } else if (grp === 'DF') {
+      rows += recRowHTML('출전', v(se, 'apps'), v(ca, 'apps'));
+      rows += recRowHTML('클리어', v(se, 'clr'), v(ca, 'clr'));
+      rows += recRowHTML('인터셉트', v(se, 'itc'), v(ca, 'itc'));
+      rows += recRowHTML('태클/블록', v(se, 'tk') + v(se, 'blk'), v(ca, 'tk') + v(ca, 'blk'));
+      rows += recRowHTML('무실점', v(se, 'cs'), v(ca, 'cs'));
+    } else {
+      rows += recRowHTML('출전', v(se, 'apps'), v(ca, 'apps'));
+      rows += recRowHTML('선방', v(se, 'sv'), v(ca, 'sv'));
+      rows += recRowHTML('무실점', v(se, 'cs'), v(ca, 'cs'));
+      rows += recRowHTML('실점', v(se, 'ga'), v(ca, 'ga'));
+    }
+    rows += recRowHTML('평균 평점', avgRatingOf(se) ? avgRatingOf(se).toFixed(1) : '—', avgRatingOf(ca) ? avgRatingOf(ca).toFixed(1) : '—');
+    rows += recRowHTML('MOM', v(se, 'mom'), v(ca, 'mom'));
+    var gname = { FW: '공격수', MF: '미드필더', DF: '수비수', GK: '골키퍼' }[grp] || '선수';
+    return '<div class="band">기록<span>' + gname + ' · 시즌 · 통산</span></div>' +
+      '<div class="pd-rec"><div class="pd-rec-row head"><span>' + esc(p.pos) + ' 기록</span><b>이번 시즌</b><b>통산</b></div>' +
+      rows +
+      (se && se.n ? '' : '<div class="pd-rec-note">이번 시즌 기록이 아직 없습니다 — 공식전에 출전하면 쌓입니다.</div>') +
+      '</div>';
+  }
+
   function playerModal(p, opts) {
     if (!p) { return; }
     opts = opts || {};
@@ -8587,6 +8818,9 @@
 
       /* v78 — 선수 기복(폼): 상태·게이지·최근 5경기 평점 */
       formBandHTML(p) +
+
+      /* v124 — 시즌 기록 · 통산 기록(포지션 맞춤) — 선수 상세보기에서만 보여 준다 */
+      statRecordHTML(p, inSquad) +
 
       (opts.cmp || opts.market ? compareCardHTML(p) : '') +
 
@@ -9359,6 +9593,13 @@
         (r.wage.short > 0 ? '<div class="tiny w-short" style="color:#b8452f">자금 부족 — 주급 ' + fmt(r.wage.short) + '원 일부 미지급(잔액 0)</div>' : '') +
         '</div>' : '') +
       '<div class="band">스코어<span>' + esc(r.competition) + ' · ' + r.roundLabel + '</span></div>' +
+      /* v124 — 감독 승급 축하(결과서 맨 위 금색 줄) */
+      (r.promo ? '<div class="card tight v124promo">' +
+        '<div class="rline"><span>🎖 감독 승급</span><b style="margin-left:auto">' + esc(r.promo.name) + ' ' + esc(r.promo.fromName) + ' → ' + esc(r.promo.toName) + '</b></div>' +
+        '<div class="rline"><span>' + esc(r.promo.why || '') + '</span><b style="margin-left:auto">' + (DS.RARITY[r.promo.to] ? DS.RARITY[r.promo.to].name : '') + ' 등급</b></div>' +
+        (r.promo.auraName ? '<div class="rline v124aura-line"><span>전용 오라</span><b style="margin-left:auto">' + esc(r.promo.auraIcon) + ' ' + esc(r.promo.auraName) + '</b></div>' +
+          '<div class="tiny" style="color:#4b3a12;line-height:1.45">' + esc(r.promo.auraLine) + '</div>' : '') +
+        '</div>' : '') +
       (r.pvp ? '<div class="band">유저 대전 <span>' + (r.pvp.res === 'W' ? '승리' : (r.pvp.res === 'D' ? '무승부' : '패배')) +
         ' · ' + r.pvp.record + (r.pvp.streak > 1 ? ' · ' + r.pvp.streak + '연승' : '') + '</span></div>' +
         '<div class="card tight" style="margin:0 0 8px"><div class="rline"><span>상대 구단</span><b style="margin-left:auto">' + esc(r.pvp.opp) + '</b></div>' +
@@ -10197,7 +10438,11 @@
     pendingOpp = null;                       /* 이 상대는 소모됐다 — 다음 경기는 새로 뽑는다 */
     var cfg = buildMatchCfg(prep, kind, lineup);
     global.setTimeout(function () {
-      if (DS.Match) { DS.Match.start(cfg); }
+      if (DS.Match) {
+        DS.Match.start(cfg);
+        /* v124 — 저장된 [자동] 상태로 시작 */
+        if (DS.Match.setAutoState) { DS.Match.setAutoState(matchAutoSaved()); }
+      }
       /* v79 — 관리자 모드 스킵: 엔진이 뜨면 바로 90분을 돌린다 */
       if (opt.adminSkip) { adminSkipWhenReady(0); }
       /* v94 — 감독 편의 패스 빠른 진행(하위·친선) */
@@ -10373,7 +10618,7 @@
       if (win) { S.totals.wins++; } else if (draw) { S.totals.draws++; } else { S.totals.losses++; }
     }
 
-    var points = null, reserveOut = null, pvpOut = null, cupOut = null, smOut = null, contOut = null, cwcOut = null, sm4Out = null, wcOut = null, wkOut = null;
+    var points = null, reserveOut = null, pvpOut = null, cupOut = null, smOut = null, contOut = null, cwcOut = null, sm4Out = null, wcOut = null, wkOut = null, promoOut = null;
     if (kind === 'league') {
       playMatchRows(gf, ga, oppId);
       S.round++;
@@ -10424,7 +10669,11 @@
     } else if (kind === 'cwc') {
       /* v60 — 세계 클럽 월드컵: 8강 단판, 무승부는 승부차기 */
       cwcOut = lgCwcApply(gf, ga, res.pkSo);
-      if (cwcOut && cwcOut.champion) { teamForm(5, '클럽 월드컵 우승'); }
+      if (cwcOut && cwcOut.champion) {
+        teamForm(5, '클럽 월드컵 우승');
+        /* v124 — 감독 승급 사다리: 클럽 월드컵 우승 → 은급 감독을 금급으로 */
+        promoOut = mgrAfterTitleWin('cwc');
+      }
     } else if (kind === 'tower') {
       /* v42 — 챌린지 타워: 리그 라운드를 소모하지 않는다 */
     } else if (kind === 'pvp') {
@@ -10440,6 +10689,11 @@
     } else if (kind === 'worldcup') {
       /* v107 — 국가대표팀 월드컵: 승리해야 다음 라운드, 지면 탈락. 무승부는 승부차기 결과를 따른다. */
       wcOut = v107WcFinish(gf, ga, res.pkSo);
+      /* v124 — 감독 승급 사다리: 국가대표 월드컵 우승 → 금급 감독을 레전드로 + 전용 오라 추첨 */
+      if (wcOut && wcOut.champion) {
+        promoOut = mgrAfterTitleWin('wc', meta && meta.forceAura);
+        if (promoOut && wcOut) { wcOut.promo = promoOut; }
+      }
     }
 
     /* v42 — 명성·감독 포인트·재료·숙련도·타워·멘토링·오디션·대륙 보상 */
@@ -10504,6 +10758,8 @@
       cautions: res.cautions,
       ratings: res.ratings,
       mvp: res.mvp || { name: '-' },
+      /* v124 — 감독 승급 축하(결과서 금색 줄) */
+      promo: promoOut || null,
       mvpRating: res.mvpRating || 6,
       shots: res.shots,
       passes: res.passes,
@@ -10620,14 +10876,13 @@
       p.apps = (p.apps || 0) + 1;
       p.goals = (p.goals || 0) + gl;
       p.assists = (p.assists || 0) + as;
-      /* v41 — 시즌 시상식·명예의 전당용 시즌 단위 기록 */
+      /* v41 — 시즌 시상식·명예의 전당용 시즌 단위 기록
+         v124 — 시즌 기록(S.stats.by)과 통산 기록(p.careerStats)에 경기별 세부 기록을 같이 쌓는다.
+         mergeStatRec 하나가 두 기록에 같은 값을 더한다(필드가 다 생긴다). */
       var stx = ensureStats();
       var rec = stx.by[p.id] || (stx.by[p.id] = { name: p.name, pos: p.pos, g: 0, a: 0, apps: 0, rt: 0, n: 0 });
-      rec.g = (rec.g || 0) + gl;
-      rec.a = (rec.a || 0) + as;
-      rec.apps = (rec.apps || 0) + 1;
-      rec.rt = (rec.rt || 0) + rr.rating;
-      rec.n = (rec.n || 0) + 1;
+      mergeStatRec(rec, rr, gl, as);
+      mergeStatRec(careerOf(p), rr, gl, as);
       p.ovrMax = Math.max(p.ovrMax || 0, DS.ratingOf(p));
       out.push({
         id: p.id, name: p.name, pos: p.pos,
@@ -10770,6 +11025,11 @@
       S.seasonReview.titleWon = true;
       var natOf = DS.V109.offer(S, S.season);
       if (natOf) { global.setTimeout(function () { toast('🌍 1부 우승 — 국가대표팀 감독 제안이 도착했습니다 (S매치)'); }, 1500); }
+    }
+    /* v124 — 감독 승급 사다리: 1부 리그 우승 → 동급 감독을 은급으로 */
+    if (S.division === 1 && myRank === 1) {
+      var promo1 = mgrAfterTitleWin('league');
+      if (promo1) { S.seasonReview.promo = promo1; }
     }
     /* v41 — FA컵 결산 · 결산 시상식 · 보드진 목표 결과 */
     cupFinishSeason();
@@ -11071,6 +11331,11 @@
       '<div class="rv-hero"><span class="rv-out ' + outCls + '">' + rv.outcome + '</span>' +
       '<div><b>' + divName(rv.division) + ' 최종 ' + rv.rank + '위 · 승점 ' + rv.pts + '</b>' +
       '<em>' + (rv.division === 2 ? '2부 우승 ' + esc(rv.champion2) : '1부 우승 ' + esc(rv.champion1)) + (rv.playoffText ? ' · ' + rv.playoffText : '') + '</em></div></div>' +
+      /* v124 — 감독 승급(1부 우승 → 동급에서 은급) */
+      (rv.promo ? '<div class="rv-sec v124promo"><div class="rv-h">🎖 감독 승급 <span>1부 리그 우승</span></div>' +
+        '<div class="rv-rows"><div class="rv-row"><span>' + esc(rv.promo.name) + '</span><b class="lime">' + esc(rv.promo.fromName) + ' → ' + esc(rv.promo.toName) + '</b><em>' + esc(rv.promo.why || '') + '</em></div>' +
+        (rv.promo.auraName ? '<div class="rv-row"><span>전용 오라</span><b>' + esc(rv.promo.auraIcon) + ' ' + esc(rv.promo.auraName) + '</b><em>월드컵 우승 시 추첨</em></div>' : '') +
+        '</div></div>' : '') +
       '<div class="rv-sec"><div class="rv-h">승격 플레이오프 <span>3~6위 · 4강 → 결승</span></div>' + poHTML +
       '<div class="tiny muted" style="margin-top:3px">승격 PO 우승 · ' + esc(rv.playoffWinner) + '</div></div>' +
       '<div class="rv-sec"><div class="rv-h">1부 승격 3팀</div><div class="rv-chips">' + proHTML + '</div></div>' +
@@ -11262,7 +11527,7 @@
       /* v62 — 스포츠 웹툰 컷인 ON/OFF (기본 ON, 터치 스킵은 카드 위에서) */
       '<button class="tbtn' + ((DS.Match && DS.Match.cutinState && DS.Match.cutinState()) ? ' on' : '') + '" data-act="cutintoggle" id="m-cutin-on" title="웹툰 컷인 켜기/끄기">' +
       '컷인 ' + ((DS.Match && DS.Match.cutinState && DS.Match.cutinState()) ? '켬' : '끔') + '</button>' +
-      '<button class="tbtn" data-act="auto" id="m-auto" title="자동 개입">자동</button>' +
+      '<button class="tbtn' + (matchAutoSaved() ? ' on' : '') + '" data-act="auto" id="m-auto" title="자동 개입 — 켜 두면 다음 경기도 자동으로 시작">자동</button>' +
       '<div class="seg mini" id="m-speeds">' +
       '<button data-act="speed" data-v="1" class="on">×1</button>' +
       '<button data-act="speed" data-v="2">×2</button>' +
@@ -14395,6 +14660,14 @@
   }
 
   /* ═══════════════ 매치 연동 페이로드 · 보상 ═══════════════ */
+  /* v124 — 경기 중 [자동] 개입 상태는 경기를 넘어 유지된다(localStorage 'ds.matchAuto').
+     한 번 켜 두면 다음 경기도 [자동] 켜진 채로 시작하고, 다시 누르면 꺼진 채로 남는다. */
+  function matchAutoSaved() {
+    try { return localStorage.getItem('ds.matchAuto') === '1'; } catch (e) { return false; }
+  }
+  function matchAutoSave(on) {
+    try { localStorage.setItem('ds.matchAuto', on ? '1' : '0'); } catch (e) { /* 사생활 보호 모드 등 — 무시 */ }
+  }
   /* v44 — 초반 모멘텀 기본값 (QA 하네스는 global.__V44_BASE_MOM 으로 비교 측정) */
   function v44BaseMomentum() {
     if (global.__V44_BASE_MOM != null && isFinite(global.__V44_BASE_MOM)) { return global.__V44_BASE_MOM; }
@@ -14413,6 +14686,8 @@
       startCond: sf.startCond || 0,
       mgrAcc: sf.acc || 0, mgrShotProb: sf.shotProb || 0, mgrSetpiece: sf.setpiece || 0, mgrBoxXg: sf.boxXg || 0,
       mgrDef: sf.def || 0, mgrPress: sf.press || 0, oppXgCut: sf.oppXg || 0, oppAccCut: sf.oppAcc || 0,
+      /* v124 — 레전드 감독 전용 오라가 쓰는 칸(없으면 0) */
+      passErrCut: 0,
       medical: Math.min(0.08, facLv('medical') * 0.006),
       handicap: 0, rule: null, floor: 0, kind: kind
     };
@@ -14429,6 +14704,18 @@
       var prf = prestigeNow();
       out.startCond += prf.startCond || 0;
       out.v107syn = synNow().map(function (x) { return x.k; });
+    }
+    /* v124 — 레전드 감독 전용 오라(내장 7명 + 승급 레전드)를 페이로드에 더한다.
+       엔진이 그대로 읽는 값만 쓰므로 판정식·확률 구조는 바꾸지 않는다. */
+    var auraNow = mgrAura();
+    if (auraNow && auraNow.fx) {
+      var ak;
+      for (ak in auraNow.fx) {
+        if (!Object.prototype.hasOwnProperty.call(auraNow.fx, ak)) { continue; }
+        if (typeof out[ak] === 'number') { out[ak] += auraNow.fx[ak]; }
+        else { out[ak] = auraNow.fx[ak]; }
+      }
+      out.auraKey = auraNow.key;
     }
     if (kind === 'tower' && prep && prep.towerFloor) {
       var fl = DS.towerOf(prep.towerFloor);
@@ -16359,6 +16646,8 @@
       var autoOn = (DS.Match && DS.Match.setAuto) ? DS.Match.setAuto(!(DS.Match.isAuto && DS.Match.isAuto())) : false;
       var ab = document.getElementById('m-auto');
       if (ab) { ab.classList.toggle('on', !!autoOn); }
+      /* v124 — 켜짐/꺼짐을 저장해 다음 경기도 같은 상태로 시작한다 */
+      matchAutoSave(!!autoOn);
       return;
     }
     if (act === 'snd') {
@@ -18423,6 +18712,145 @@
         var sq = buildAwaySquad(t, '4-4-2');
         return { team: t.name, names: sq.slice(0, 5).map(function (p) { return p.name; }) };
       }
+    },
+    /* ═════════ v124 QA — 감독 승급 · 전용 오라 · 대회 위계 · [자동] 유지 · 방출 창구 · 선수 기록 ═════════ */
+    v124: {
+      /* 영입 가격표 */
+      prices: function () { return JSON.parse(JSON.stringify(DS.MANAGER_PRICE)); },
+      /* 등급별 EXP 보너스(%) — 데이터(MGR_TIER_EXP)와 실제 growthOf 두 곳을 함께 돌려준다 */
+      expTable: function () {
+        var out = {}, k, m, i;
+        for (k in DS.MGR_TIER_EXP) {
+          if (!DS.MGR_TIER_EXP.hasOwnProperty(k)) { continue; }
+          m = null;
+          for (i = 0; i < DS.MANAGERS.length; i++) { if (DS.MANAGERS[i].rarity === k) { m = DS.MANAGERS[i]; break; } }
+          out[k] = {
+            youth: Math.round(DS.MGR_TIER_EXP[k].youth * 1000) / 10,
+            player: Math.round(DS.MGR_TIER_EXP[k].player * 1000) / 10,
+            dataYouth: Math.round((DS.growthOf(m).youthMult - 1) * 1000) / 10,
+            dataPlayer: Math.round((DS.growthOf(m).expMult - 1) * 1000) / 10,
+            chips: DS.growthChips(m)
+          };
+        }
+        return out;
+      },
+      /* 레전드 오라 7종 + 내장 감독 배정 */
+      auras: function () {
+        return (DS.LEGEND_AURAS || []).map(function (a) {
+          var m = DS.managerOf(a.mgr);
+          return { key: a.key, name: a.name, mgr: a.mgr, mgrName: m ? m.name : '', line: a.line, fx: a.fx, assigned: !!(m && m.aura === a.key) };
+        });
+      },
+      legendManagers: function () {
+        var out = [], i, m;
+        for (i = 0; i < DS.MANAGERS.length; i++) {
+          m = DS.MANAGERS[i];
+          if (m.rarity === 'legend') { out.push({ id: m.id, name: m.name, aura: m.aura || '', auraName: (DS.legendAuraOf(m.aura) || {}).name || '' }); }
+        }
+        return out;
+      },
+      /* 지금 감독의 (승급 반영) 등급 · 오라 · 카드 문구 */
+      mgr: function () {
+        var m = mgr(), a = mgrAura();
+        return { id: m.id, name: m.name, baseRarity: m.baseRarity || m.rarity, rarity: m.rarity, promo: m.promo || null,
+          aura: a ? { key: a.key, name: a.name, line: a.line } : null,
+          youthPct: Math.round((DS.growthOf(m).youthMult - 1) * 1000) / 10,
+          playerPct: Math.round((DS.growthOf(m).expMult - 1) * 1000) / 10 };
+      },
+      promo: function (id) { return JSON.parse(JSON.stringify(mgrPromoMap()[id] || null)); },
+      /* 승급 시험 — 지정 감독을 세우고 사다리를 한 칸 올린다(검수용) */
+      setManager: function (id) { if (DS.managerOf(id)) { S.manager = id; save(); } return S.manager; },
+      tryPromote: function (from, to, why, aura) { var o = tryPromoteMgr(from, to, why, aura); save(); return o; },
+      titleWin: function (kind, aura) { var o = mgrAfterTitleWin(kind, aura); save(); return o; },
+      /* 1부 우승 시즌 결산을 실제 경로로 돌린다(표를 1위로 만들어 둔다) */
+      leagueTitle: function () {
+        S.division = 1;
+        var row = null, i;
+        for (i = 0; i < S.table.length; i++) { if (S.table[i].id === 'me') { row = S.table[i]; } }
+        if (row) { row.pts = 300; row.p = 38; row.w = 34; row.d = 4; row.l = 0; row.gf = 120; row.ga = 20; row.gd = 100; }
+        S.seasonOver = true;
+        S.seasonReview = null;
+        var rv = ensureSeasonReview();
+        save();
+        return rv ? { promo: rv.promo || null, rank: rv.rank, outcome: rv.outcome } : null;
+      },
+      /* 경기장 페이로드에 오라가 실렸는지 */
+      payload: function () {
+        var p = v42MatchPayload('league', null), au = mgrAura();
+        return { auraKey: p.auraKey || '', passErrCut: p.passErrCut || 0, mgrAcc: p.mgrAcc || 0, mgrPress: p.mgrPress || 0,
+          mgrDef: p.mgrDef || 0, mgrSetpiece: p.mgrSetpiece || 0, oppXgCut: p.oppXgCut || 0, oppAccCut: p.oppAccCut || 0,
+          momStart: p.momStart || 0, cardCost: p.cardCost || 0, mgrBoxXg: p.mgrBoxXg || 0, mgrShotProb: p.mgrShotProb || 0,
+          want: au ? au.key : '' };
+      },
+      /* 대회 위계 — 클럽 월드컵 vs 국가대표 월드컵 */
+      tiers: function () {
+        var cwc = (DS.CWC_CLUBS || []).map(function (c) { return c.strength; });
+        var wc = ((DS.V107 && DS.V107.WC) ? DS.V107.WC.teams : []).map(function (t) { return t.strength; });
+        function lo(a) { return Math.min.apply(null, a); } function hi(a) { return Math.max.apply(null, a); }
+        return { cwc: { base: [lo(cwc), hi(cwc)], eff: [lo(cwc) + AI_EFF_BONUS, hi(cwc) + AI_EFF_BONUS] },
+          wc: { base: [lo(wc), hi(wc)], eff: [lo(wc) + AI_EFF_BONUS, hi(wc) + AI_EFF_BONUS] } };
+      },
+      tierOfTeam: function (kind, id) {
+        var t = null, i;
+        if (kind === 'cwc') { t = DS.cwcClubOf(id); }
+        else if (kind === 'wc') { for (i = 0; i < DS.V107.WC.teams.length; i++) { if (DS.V107.WC.teams[i].id === id) { t = DS.V107.WC.teams[i]; } } }
+        return t ? { id: t.id, name: t.name, strength: t.strength, eff: effPowOf(t) } : null;
+      },
+      /* 선수 시즌·통산 기록 */
+      record: function (id) {
+        var p = byId(id) || S.squad[0];
+        var se = ensureStats().by[p.id] || null;
+        return { id: p.id, name: p.name, pos: p.pos, grp: DS.posGroup(p.pos),
+          season: se ? JSON.parse(JSON.stringify(se)) : null,
+          career: JSON.parse(JSON.stringify(careerOf(p))) };
+      },
+      /* 경기 결과서 ratings 에 실린 선수별 기록 필드 확인 */
+      lastRatings: function () {
+        var r = S.lastReport;
+        if (!r || !r.ratings) { return []; }
+        return r.ratings.map(function (x) {
+          return { id: x.id, name: x.name, pos: x.pos, apps: x.apps, goals: x.goals, assists: x.assists, shotsOn: x.shotsOn,
+            keyPasses: x.keyPasses, clears: x.clears, intercepts: x.intercepts, tackles: x.tackles, blocks: x.blocks,
+            saves: x.saves, goalsAgainst: x.goalsAgainst, cleanSheet: x.cleanSheet, mom: x.mom, rating: x.rating };
+        });
+      },
+      matchAuto: function (on) {
+        if (typeof on === 'boolean') {
+          matchAutoSave(on);
+          if (DS.Match && DS.Match.setAutoState) { DS.Match.setAutoState(on); }
+        }
+        var ab = document.getElementById('m-auto');
+        return { saved: matchAutoSaved(), live: (DS.Match && DS.Match.isAuto) ? !!DS.Match.isAuto() : false,
+          dom: ab ? ab.classList.contains('on') : null };
+      },
+      /* 방출·계약 창구 행 검사용 — 열기 버튼 목록 */
+      releaseRows: function () {
+        var out = [], i, els = document.querySelectorAll('.sl-row');
+        for (i = 0; i < els.length; i++) {
+          var b = els[i].querySelector('.sl-open'), d = els[i].querySelector('.sl-det');
+          out.push({ id: b ? b.getAttribute('data-id') : '', hasBtn: !!b, det: d ? d.textContent.trim() : '',
+            ar: !!els[i].querySelector('.ar-tag'),
+            btns: els[i].querySelectorAll('button[data-act="list"],button[data-act="sellnow"],.tag').length });
+        }
+        return out;
+      },
+      /* 경기 시작·라인업(교체 시험용) */
+      lineup: function () {
+        return { starters: starters().map(function (p) { return p.id; }),
+          bench: benchPlayers().map(function (p) { return p.id; }),
+          allRounders: S.squad.filter(function (p) { return p.allRounder; }).map(function (p) { return { id: p.id, name: p.name, age: p.age, pos: p.pos, set: p.aptSet }; }) };
+      },
+      startMatch: function (kind) { startMatch(kind || 'league'); return LIVE_KIND; },
+      /* 교체 시험용 — 지정 선수를 올라운더로 만든다(검수 전용) */
+      markAllRounder: function (id) { var p = byId(id); if (p) { DS.applyAllRounder(p); save(); } return !!(p && p.allRounder); },
+      /* 몸값 비교 — 같은 능력치의 올라운더/일반 선수 */
+      valueCompare: function () {
+        var a = DS.makePlayer({ pos: 'CM', rarity: 'eun', age: 25 });
+        var b = JSON.parse(JSON.stringify(a));
+        a.allRounder = true; b.allRounder = false;
+        var va = DS.marketValue(a), vb = DS.marketValue(b);
+        return { allRound: va, plain: vb, k: Math.round(va / Math.max(1, vb) * 1000) / 1000 };
+      },
     },
     setTab: setTab,
     closeModal: function () { closeModal(); },

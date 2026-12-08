@@ -1805,6 +1805,28 @@
   DS.GROWTH_KIND = GROWTH_KIND;
   DS.GROWTH_BIAS = GROWTH_BIAS;
 
+  /* ═════════════ v124 — 감독 등급별 차등 육성(유소년 EXP · 선수 EXP) ═════════════
+     v123까지는 감독마다 growth.expMult/youthMult 가 제각각(1.05~1.30)이라 등급과 값이 어긋났다.
+     이제 **등급이 곧 값**이다 — 동 +10%/+5% · 은 +16%/+10% · 금 +23%/+15% · 레전드 +30%/+20%.
+     (육성 성향(kind)·능력치 분배(bias)는 감독 개성으로 그대로 남긴다) */
+  var MGR_TIER_EXP = {
+    dong:   { youth: 0.10, player: 0.05 },
+    eun:    { youth: 0.16, player: 0.10 },
+    geum:   { youth: 0.23, player: 0.15 },
+    legend: { youth: 0.30, player: 0.20 }
+  };
+  DS.MGR_TIER_EXP = MGR_TIER_EXP;
+  /* 등급(tier) + 기존 growth(성향·분배) → 그 등급의 EXP 배율을 입힌 growth */
+  DS.mgrGrowthFor = function (tier, growth) {
+    var e = MGR_TIER_EXP[tier] || MGR_TIER_EXP.dong, g = growth || {};
+    return {
+      kind: g.kind || 'allround',
+      expMult: 1 + e.player,
+      youthMult: 1 + e.youth,
+      bias: g.bias || GROWTH_BIAS.allround
+    };
+  };
+
   /* [성장 유형, EXP 배율, 유소년 배율(없으면 1)] */
   var MGR_GROWTH = {
     /* 동급 */
@@ -1833,13 +1855,14 @@
     for (i = 0; i < MANAGERS.length; i++) {
       row = MGR_GROWTH[MANAGERS[i].id] || ['allround', 1];
       kind = GROWTH_KIND[row[0]] ? row[0] : 'allround';
+      /* v124 — EXP 배율은 감독 개성이 아니라 **등급**이 정한다(MGR_TIER_EXP).
+         이 블록은 아래 DS.mgrGrowthFor 보다 먼저 돌기 때문에 값을 직접 계산한다. */
+      var te = MGR_TIER_EXP[MANAGERS[i].rarity] || MGR_TIER_EXP.dong;
       MANAGERS[i].growth = {
         kind: kind,
-        expMult: row[1] || 1,
-        youthMult: row[2] || 1,
-        bias: {
-          s: GROWTH_BIAS[kind].s, t: GROWTH_BIAS[kind].t, p: GROWTH_BIAS[kind].p
-        }
+        expMult: 1 + te.player,
+        youthMult: 1 + te.youth,
+        bias: { s: GROWTH_BIAS[kind].s, t: GROWTH_BIAS[kind].t, p: GROWTH_BIAS[kind].p }
       };
     }
   })();
@@ -1859,6 +1882,62 @@
   };
   DS.growthLine = function (m) { return DS.growthChips(m).join(' · '); };
   DS.growthKind = function (m) { var g = DS.growthOf(m); return GROWTH_KIND[g.kind] || GROWTH_KIND.allround; };
+
+  /* ═════════════ v124 — 레전드 감독 전용 오라(고유 패시브) 7종 ═════════════
+     내장 레전드 감독 7명(m28~m32 · m49 · m50)에게 한 명씩 붙는 고유 패시브.
+     각 fx 는 경기 엔진이 그대로 읽는 값이다(game.js v42MatchPayload → match.js v42cfg):
+       passErrCut  패스 오차 감소(0.10 = -10%) · mgrAcc 슛 정확도(+0.02 = +2%p)
+       mgrShotProb 슛 시도 확률 · mgrBoxXg 박스 안 xG · mgrDef 수비 · mgrPress 압박
+       mgrSetpiece 세트피스 xG · oppXgCut 상대 xG 감소 · oppAccCut 상대 슛 정확도 감소
+       momStart 시작 모멘텀 · cardCost 카드 비용 감소
+     금급 감독이 국가대표 월드컵 우승으로 레전드가 되면 이 7개 중 하나를 무작위로 받는다. */
+  var LEGEND_AURAS = [
+    { key: 'pass_web', name: '패스의 그물', icon: '🕸', mgr: 'm28',
+      line: '패스 오차 -10% · 슛 정확도 +2%p — 공이 발에 붙어 돈다',
+      fx: { passErrCut: 0.10, mgrAcc: 0.020 } },
+    { key: 'iron_wall', name: '철벽 요새', icon: '🧱', mgr: 'm29',
+      line: '상대 xG -0.045 · 수비 +3 — 골문 앞 30미터를 내주지 않는다',
+      fx: { oppXgCut: 0.045, mgrDef: 3 } },
+    { key: 'cold_finish', name: '냉정한 결정력', icon: '❄️', mgr: 'm30',
+      line: '슛 정확도 +3.5%p · 박스 xG +0.018 — 온 찬스를 놓치지 않는다',
+      fx: { mgrAcc: 0.035, mgrBoxXg: 0.018 } },
+    { key: 'storm_wing', name: '폭풍 윙백', icon: '🌪', mgr: 'm31',
+      line: '압박 +2.5 · 시작 모멘텀 +6 — 라인이 30미터 밀어 올라간다',
+      fx: { mgrPress: 2.5, momStart: 6 } },
+    { key: 'unbeaten', name: '무패의 균형', icon: '⚖️', mgr: 'm32',
+      line: '상대 슛 정확도 -3%p · 세트피스 xG +0.010 · 카드 비용 -1 — 화려함 없이 이긴다',
+      fx: { oppAccCut: 0.030, mgrSetpiece: 0.010, cardCost: 1 } },
+    { key: 'halfspace', name: '하프스페이스 창의', icon: '🎩', mgr: 'm49',
+      line: '패스 오차 -6% · 슛 정확도 +2.5%p · 모멘텀 +4 — 라인 사이에서 그림을 그린다',
+      fx: { passErrCut: 0.06, mgrAcc: 0.025, momStart: 4 } },
+    { key: 'six_second', name: '6초 압박', icon: '⏱', mgr: 'm50',
+      line: '압박 +3 · 상대 xG -0.02 · 수비 +1.5 — 잃으면 6초 안에 되찾는다',
+      fx: { mgrPress: 3, oppXgCut: 0.020, mgrDef: 1.5 } }
+  ];
+  DS.LEGEND_AURAS = LEGEND_AURAS;
+  DS.legendAuraOf = function (key) {
+    var i;
+    for (i = 0; i < LEGEND_AURAS.length; i++) { if (LEGEND_AURAS[i].key === key) { return LEGEND_AURAS[i]; } }
+    return null;
+  };
+  DS.legendAuraKeys = function () { return LEGEND_AURAS.map(function (a) { return a.key; }); };
+  /* 내장 레전드 감독의 기본 오라(승급 감독은 세이브에서 고른 오라를 쓴다) */
+  DS.legendAuraOfManager = function (m) {
+    if (!m) { return null; }
+    if (m.aura) { return DS.legendAuraOf(m.aura); }
+    var i;
+    for (i = 0; i < LEGEND_AURAS.length; i++) { if (LEGEND_AURAS[i].mgr === m.id) { return LEGEND_AURAS[i]; } }
+    return null;
+  };
+  (function () {
+    var i, a;
+    for (i = 0; i < LEGEND_AURAS.length; i++) {
+      a = LEGEND_AURAS[i];
+      var m = null, j;
+      for (j = 0; j < MANAGERS.length; j++) { if (MANAGERS[j].id === a.mgr) { m = MANAGERS[j]; break; } }
+      if (m) { m.aura = a.key; }
+    }
+  })();
 
   /* 감독이 보유한 변칙 포메이션 — 마이팀에서 선택 가능 */
   DS.managerAnomalies = function (m) {
@@ -1889,10 +1968,13 @@
     for (i = 0; i < MANAGERS.length; i++) { if (MANAGERS[i].id === id) { return i; } }
     return -1;
   };
-  /* 영입 가격 (동/은/금/레전드) */
-  var MANAGER_PRICE = { dong: 1200, eun: 3200, geum: 6800, legend: 14000 };
+  /* 영입 가격 (동/은/금/레전드)
+     v124 — 등급별 값을 전면 상향(동 1,200→3,000 · 은 3,200→6,500 · 금 6,800→14,000 · 레전드 14,000→30,000).
+     등급이 오를수록 '한 단계 더' 벌어지게(2.2배 → 2.1배) 잡아 상위 감독의 값을 만들었다. */
+  var MANAGER_PRICE = { dong: 3000, eun: 6500, geum: 14000, legend: 30000 };
   DS.MANAGER_PRICE = MANAGER_PRICE;
-  DS.managerPrice = function (mgr) { return mgr ? (MANAGER_PRICE[mgr.rarity] || 3200) : 0; };
+  DS.managerPrice = function (mgr) { return mgr ? (MANAGER_PRICE[mgr.rarity] || 6500) : 0; };
+
 
   /* ═════════════ v89 — 구단 비서 (SECRETARIES) ═════════════
      감독(유저) 곁에서 브리핑·보고를 맡는 구단 비서. 처음 시작하면 기본 비서 1명(강준호)이 무료로
@@ -2874,9 +2956,13 @@
       }
       /* v54 — 주발 쪽/반대쪽 차이(2점 이상)를 마지막에 다시 맞춘다 */
       DS.enforceFootOrder(p.apt, p.foot, null, p.pos);
-      /* v84 — 초기 18명에 올라운더 2명: ① 수비형(DM 자리) ② 공격형(RWF 자리) */
-      if (i === 13) { DS.applyAllRounder(p, 'def'); }        /* 벤치 DM → CB/LB/RB/DM/LWB */
-      else if (i === 10) { DS.applyAllRounder(p, 'atk'); }    /* 선발 RWF → ST/CF/LWF/RWF/AM */
+      /* v84 — 초기 18명에 올라운더 2명: ① 수비형(DM 자리) ② 공격형(RWF 자리)
+         v124 — 새 게임에는 **25세 올라운더 2명을 반드시** 넣는다(호진님 #2827).
+           ① 선발 RWF 자리 = 공격+미들 올라운더(atk 세트 · ST/CF/LWF/RWF/AM)
+           ② 벤치 DM 자리 = 미들+수비 올라운더(def 세트 · CB/LB/RB/DM/LWB)
+         둘 다 25세 — 어린 유망주도 노장도 아닌 바로 쓸 수 있는 나이. */
+      if (i === 13) { DS.applyAllRounder(p, 'def'); p.age = 25; }    /* 미들+수비 올라운더(벤치 DM) */
+      else if (i === 10) { DS.applyAllRounder(p, 'atk'); p.age = 25; }    /* 공격+미들 올라운더(선발 RWF) */
       p.stats = statSheet(p);
       p.role = INITIAL_ROLE_MAP[i] || null;
       if (!p.role) { p.role = null; }
@@ -3776,9 +3862,13 @@
     var rarK = { dong: 0.85, eun: 1, geum: 1.22, legend: 1.55 }[p.rarity] || 1;
     var band = 1;
     if (ovr > 56 && ovr < 88) { band = 1 - 0.10 * Math.sin(Math.PI * (ovr - 56) / 32); }
-    var fee = base * ageK * rarK * band * (1 + (p.level || 0) * 0.035);
+    /* v124 — 올라운더는 동급 선수보다 20% 비싸다(이적시장 영입가·내놓기·즉시 방출가에 모두 같은 잣대) */
+    var arK = p.allRounder ? DS.ALLROUND_VALUE_K : 1;
+    var fee = base * ageK * rarK * band * (1 + (p.level || 0) * 0.035) * arK;
     return Math.max(260, Math.round(fee / 50) * 50);
   };
+  /* v124 — 올라운더 몸값 가산 */
+  DS.ALLROUND_VALUE_K = 1.20;
   /* 주급 — v64: 등급(동·은·금·레전드)도 나이도 보지 않고 **순수 오버롤(OVR)** 로만 계산한다.
      v63까지는 이적료의 3.5%라 등급 배율(rarK 0.85~1.55)·나이 보정이 그대로 주급에 묻어,
      같은 능력이라도 레전드가 1.8배를 받았다. 이제 '능력치가 곧 주급'이다.
@@ -6318,17 +6408,20 @@
   })();
   DS.MGR_TRAIT_PT = MGR_TRAIT_PT;
   DS.MGR_TRAIT_N = MGR_TRAIT_N;
-  /* 육성 배율도 동등화 — 등급이 오르면 성장이 빨라지던 구조를 없앤다.
-     남는 차이는 '육성 유형'(어떤 능력치가 오르는가) 하나뿐이다. */
-  DS.MGR_EXP_MULT = 1.12;
-  DS.MGR_YOUTH_MULT = 1.28;
+  /* 육성 배율 — v124: **등급이 값을 정한다**
+       동 유소년 +10% / 선수 +5% · 은 +16% / +10% · 금 +23% / +15% · 레전드 +30% / +20%
+     v123까지는 모든 감독이 +28% / +12% 로 같았다(MGR_EXP_MULT · MGR_YOUTH_MULT 한 값).
+     승급한 감독은 game.js effectiveManager 가 승급 등급으로 이 값을 다시 입힌다. */
+  DS.MGR_EXP_MULT = 1 + MGR_TIER_EXP.legend.player;    /* 호환용 — 이제 '전 감독 공통값'이 아니다 */
+  DS.MGR_YOUTH_MULT = 1 + MGR_TIER_EXP.legend.youth;
   (function () {
-    var i, g;
+    var i, g, te;
     for (i = 0; i < MANAGERS.length; i++) {
       g = MANAGERS[i].growth;
       if (!g) { continue; }
-      g.expMult = DS.MGR_EXP_MULT;
-      g.youthMult = DS.MGR_YOUTH_MULT;
+      te = MGR_TIER_EXP[MANAGERS[i].rarity] || MGR_TIER_EXP.dong;
+      g.expMult = 1 + te.player;
+      g.youthMult = 1 + te.youth;
     }
   })();
 
@@ -6657,17 +6750,20 @@
      ═══════════════════════════════════════════════════════════════════════════ */
 
   /* ── ②-a 세계 클럽 월드컵 — 대륙 챔피언스 우승/결승 진출 시 다음 시즌 해금 ──
-     유럽·남미·아프리카·북중미 최강 구단 8팀 + 우리 구단(대륙 대표) 8강 단판 토너먼트. */
+     유럽·남미·아프리카·북중미 최강 구단 8팀 + 우리 구단(대륙 대표) 8강 단판 토너먼트.
+     v124 — 대회 위계 정리: 클럽 월드컵은 **국가대표 월드컵 아래**다.
+       클럽 월드컵 base 82~88 (실효 strength+8 = 90~96) < 국가대표 월드컵 base 86~93 (실효 94~101) */
   var CWC_CLUBS = [
-    { id: 'cwc_eu1', name: '레알 아스텔', short: '아스텔', region: '유럽', strength: 92, formation: '4-3-3', emblem: 'crown', kit: { shirt: '#f4f1e4', shorts: '#1b2430', trim: '#c8a83a' } },
-    { id: 'cwc_eu2', name: '노르드 하이드', short: '하이드', region: '유럽', strength: 90, formation: '4-2-3-1', emblem: 'shield', kit: { shirt: '#2f5fa8', shorts: '#101a2c', trim: '#d8e8ff' } },
-    { id: 'cwc_sa1', name: '리베르타드 델 수르', short: '리베르타드', region: '남미', strength: 89, formation: '4-2-2-2', emblem: 'star', kit: { shirt: '#e0c020', shorts: '#1d2418', trim: '#2f6f4a' } },
-    { id: 'cwc_sa2', name: '상파울루 아우루', short: '아우루', region: '남미', strength: 87, formation: '3-4-1-2', emblem: 'flame', kit: { shirt: '#c8432f', shorts: '#1d1d1d', trim: '#f6e6c8' } },
-    { id: 'cwc_af1', name: '카이로 피라미드', short: '피라미드', region: '아프리카', strength: 86, formation: '4-4-2', emblem: 'sun', kit: { shirt: '#d08a1e', shorts: '#241a10', trim: '#fff0c0' } },
-    { id: 'cwc_af2', name: '라고스 라이언스', short: '라이언스', region: '아프리카', strength: 85, formation: '5-3-2', emblem: 'claw', kit: { shirt: '#2a7a45', shorts: '#12241c', trim: '#e6f6c0' } },
-    { id: 'cwc_na1', name: '몬테레이 아길라', short: '아길라', region: '북중미', strength: 86, formation: '4-2-3-1', emblem: 'bolt', kit: { shirt: '#2f7a8a', shorts: '#10202a', trim: '#c8f0f6' } },
-    { id: 'cwc_na2', name: 'LA 선셋', short: '선셋', region: '북중미', strength: 84, formation: '4-3-3', emblem: 'wave', kit: { shirt: '#b8461e', shorts: '#1a1512', trim: '#ffd0a0' } }
+    { id: 'cwc_eu1', name: '레알 아스텔', short: '아스텔', region: '유럽', strength: 88, formation: '4-3-3', emblem: 'crown', kit: { shirt: '#f4f1e4', shorts: '#1b2430', trim: '#c8a83a' } },
+    { id: 'cwc_eu2', name: '노르드 하이드', short: '하이드', region: '유럽', strength: 87, formation: '4-2-3-1', emblem: 'shield', kit: { shirt: '#2f5fa8', shorts: '#101a2c', trim: '#d8e8ff' } },
+    { id: 'cwc_sa1', name: '리베르타드 델 수르', short: '리베르타드', region: '남미', strength: 86, formation: '4-2-2-2', emblem: 'star', kit: { shirt: '#e0c020', shorts: '#1d2418', trim: '#2f6f4a' } },
+    { id: 'cwc_sa2', name: '상파울루 아우루', short: '아우루', region: '남미', strength: 84, formation: '3-4-1-2', emblem: 'flame', kit: { shirt: '#c8432f', shorts: '#1d1d1d', trim: '#f6e6c8' } },
+    { id: 'cwc_af1', name: '카이로 피라미드', short: '피라미드', region: '아프리카', strength: 83, formation: '4-4-2', emblem: 'sun', kit: { shirt: '#d08a1e', shorts: '#241a10', trim: '#fff0c0' } },
+    { id: 'cwc_af2', name: '라고스 라이언스', short: '라이언스', region: '아프리카', strength: 82, formation: '5-3-2', emblem: 'claw', kit: { shirt: '#2a7a45', shorts: '#12241c', trim: '#e6f6c0' } },
+    { id: 'cwc_na1', name: '몬테레이 아길라', short: '아길라', region: '북중미', strength: 84, formation: '4-2-3-1', emblem: 'bolt', kit: { shirt: '#2f7a8a', shorts: '#10202a', trim: '#c8f0f6' } },
+    { id: 'cwc_na2', name: 'LA 선셋', short: '선셋', region: '북중미', strength: 82, formation: '4-3-3', emblem: 'wave', kit: { shirt: '#b8461e', shorts: '#1a1512', trim: '#ffd0a0' } }
   ];
+  DS.CWC_TIER = { label: '클럽 월드컵', rank: 2, base: [82, 88], eff: [90, 96] };
   DS.CWC_CLUBS = CWC_CLUBS;
   DS.cwcClubOf = function (id) {
     var i;

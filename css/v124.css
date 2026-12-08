@@ -1,0 +1,95 @@
+/*! 꼬마일레븐 FC v124 — 감독 승급·레전드 오라·방출 창구 선수 상세·선수 기록 섹션 */
+/* ═══════════════ ① 방출·계약 창구 — 나이 · 잠재 · 성향 + 초상화/이름 = 상세보기 ═══════════════
+   .sl-row 는 [열기 버튼][역할 배지][몸값][내놓기/즉시] 의 flex 다. 열기 버튼이 초상화·이름·한 줄 정보를
+   한 덩어리로 들고 있어, 그 영역을 누르면 선수 상세(playerModal)가 열리고 오른쪽 버튼은 그대로 동작한다. */
+.sl-row .sl-open {
+  display: flex; align-items: center; gap: 5px;
+  flex: 0 1 auto; min-width: 0;
+  margin: 0; padding: 0; border: 0; background: none;
+  font: inherit; color: inherit; text-align: left; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.sl-row .sl-open:active { transform: translateY(1px); }
+.sl-row .sl-open .ph { flex: 0 0 auto; }
+.sl-row .sl-open .nm { min-width: 0; }
+.sl-row .nm .sl-det {
+  display: block; font-style: normal; font-size: 7px; font-weight: 800;
+  color: #5f6f45; letter-spacing: -.2px; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
+.sl-row .nm .sl-det b { font-weight: 900; }
+#modal .sheet .sl-row .nm .sl-det { color: #6d7d52; }
+@media (max-width: 700px) {
+  .sl-row .nm .sl-det { font-size: 6.6px; }
+}
+
+/* ═══════════════ ② 선수 상세 — 시즌 기록 / 통산 기록 ═══════════════ */
+.pd-rec { display: flex; flex-direction: column; gap: 1px; margin: 0 0 8px; }
+.pd-rec-row {
+  display: grid; grid-template-columns: 1fr 62px 62px; align-items: center;
+  gap: 4px; padding: 2px 7px; border-radius: 7px;
+  background: rgba(255, 255, 255, .04);
+}
+.pd-rec-row:nth-child(even) { background: rgba(255, 255, 255, .015); }
+.pd-rec-row span { font-size: 9px; font-weight: 800; color: rgba(233, 244, 221, .82); }
+.pd-rec-row b {
+  font-size: 10px; font-weight: 900; text-align: right; color: #eef8e2;
+  font-variant-numeric: tabular-nums;
+}
+.pd-rec-row b:last-child { color: #cfe9b4; }
+.pd-rec-row.head { background: rgba(200, 241, 105, .14); border-radius: 7px 7px 3px 3px; }
+.pd-rec-row.head span, .pd-rec-row.head b { font-size: 8px; color: #dcf3b6; letter-spacing: -.2px; }
+.pd-rec-note { font-size: 8px; font-weight: 700; color: rgba(233, 244, 221, .55); padding: 3px 7px 0; }
+
+/* ═══════════════ ③ 감독 승급 배지 · 레전드 전용 오라 ═══════════════ */
+.mgr-promo {
+  display: inline-flex; align-items: center; gap: 2px;
+  margin-left: 3px; padding: 1px 5px; border-radius: 6px;
+  font-size: 7.5px; font-weight: 900; letter-spacing: -.2px; white-space: nowrap;
+  color: #fff4d6; background: linear-gradient(180deg, var(--pc, #c8a83a), rgba(0, 0, 0, .28));
+  box-shadow: inset 0 0 0 1px rgba(255, 245, 210, .45);
+}
+.mgr-promo.hero { font-size: 8.5px; padding: 2px 6px; }
+.mgr-aura {
+  display: block; margin-top: 2px; font-size: 7.5px; font-weight: 800; line-height: 1.35;
+  color: #e7d6ff; background: rgba(130, 72, 191, .20);
+  border: 1px solid rgba(160, 110, 220, .38); border-radius: 6px; padding: 2px 5px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mgr-aura b { color: #f0e2ff; font-weight: 900; }
+.mgr-aura.mini { font-size: 7px; padding: 1px 4px; }
+.mgr-aura.row { font-size: 7px; }
+#screen-club .mgr-aura.club, #modal .sheet .mgr-aura.club { color: #ecdcff; }
+.mfx.v124aura .mfx-tx b { color: #6b34a8; }
+
+/* ═══════════════ ⑤ 올라운더 표식 ═══════════════ */
+.ar-tag {
+  display: inline-flex; align-items: center; gap: 1px; flex: 0 0 auto;
+  padding: 1px 4px; border-radius: 5px;
+  font-size: 7px; font-weight: 900; letter-spacing: -.2px; white-space: nowrap;
+  color: #123a2a; background: linear-gradient(180deg, #c8f169, #9ed94a);
+  border: 1px solid rgba(60, 100, 10, .35);
+}
+.ar-tag.sm { font-size: 6.5px; padding: 0 3px; }
+#modal .sheet .ar-tag { color: #123a2a; }
+.pcard .pc-ar {
+  position: absolute; top: 1px; right: 1px; font-style: normal;
+  font-size: 7px; line-height: 1; padding: 1px 2px; border-radius: 4px;
+  background: rgba(200, 241, 105, .92); color: #123a2a;
+}
+.pcard { position: relative; }
+
+/* ═══════════════ ⑥ 승급 축하 카드(경기 결과서 · 시즌 결산) ═══════════════ */
+#modal .sheet .card.v124promo,
+.v124promo {
+  background: linear-gradient(180deg, rgba(255, 233, 168, .96), rgba(238, 210, 130, .96));
+  border: 1px solid rgba(140, 104, 24, .55);
+  box-shadow: inset 0 0 0 1px rgba(255, 250, 226, .6);
+  border-radius: 10px; padding: 6px 8px; margin: 0 0 8px;
+}
+.v124promo .rline, .v124promo .rv-row { color: #4a3811; }
+.v124promo .rline span, .v124promo .rv-row span { color: #6a5316; font-weight: 800; }
+.v124promo .rline b, .v124promo .rv-row b { color: #3a2c08; }
+.v124promo .rline.v124aura-line b { color: #6b34a8; }
+.v124promo .rv-h { color: #4a3811; }
+.v124promo .rv-h span { color: #7a6320; }

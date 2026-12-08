@@ -396,17 +396,19 @@
   V.WC = {
     every: 4,
     firstAt: 4,
-    /* 가상의 국가대표팀 8팀 — 실명·실제 단체 대신 게임 톤의 창작 국가 */
+    /* 가상의 국가대표팀 8팀 — 실명·실제 단체 대신 게임 톤의 창작 국가
+       v124 — 대회 위계: 국가대표 월드컵은 **끝판왕**. base 86~93 (실효 strength+8 = 94~101) 로
+       클럽 월드컵(82~88 · 실효 90~96)보다 한 단계 위다. */
     rounds: ['8강', '4강', '결승'],
     teams: [
-      { id: 'nt_1', name: '청룡 공화국', short: '청룡', strength: 84, formation: '4-3-3', style: 'gegenpress', emblem: 'bolt', kit: { shirt: '#1f4fa8', trim: '#f0e6cc' } },
-      { id: 'nt_2', name: '백호 연방', short: '백호', strength: 82, formation: '4-2-3-1', style: 'tikitaka', emblem: 'claw', kit: { shirt: '#e8e8ee', trim: '#1b2a4a' } },
-      { id: 'nt_3', name: '붉은 사막', short: '사막', strength: 85, formation: '4-4-2', style: 'counter', emblem: 'flame', kit: { shirt: '#b8392c', trim: '#f0d8a0' } },
-      { id: 'nt_4', name: '설원 왕국', short: '설원', strength: 80, formation: '5-3-2', style: 'counter', emblem: 'moon', kit: { shirt: '#dbe9f4', trim: '#2a6b97' } },
-      { id: 'nt_5', name: '해양 제국', short: '해양', strength: 83, formation: '4-1-4-1', style: 'wingplay', emblem: 'wave', kit: { shirt: '#1b7f88', trim: '#f4e7b8' } },
-      { id: 'nt_6', name: '알프스 연방', short: '알프스', strength: 81, formation: '3-5-2', style: 'direct', emblem: 'crown', kit: { shirt: '#2a7a45', trim: '#f0e6cc' } },
-      { id: 'nt_7', name: '초원 연맹', short: '초원', strength: 79, formation: '4-2-2-2', style: 'wingplay', emblem: 'star', kit: { shirt: '#c8a02a', trim: '#243a2a' } },
-      { id: 'nt_8', name: '섬나라 연합', short: '섬연', strength: 82, formation: '4-4-1-1', style: 'balanced', emblem: 'ball', kit: { shirt: '#6a34c0', trim: '#ffffff' } }
+      { id: 'nt_1', name: '청룡 공화국', short: '청룡', strength: 93, formation: '4-3-3', style: 'gegenpress', emblem: 'bolt', kit: { shirt: '#1f4fa8', trim: '#f0e6cc' } },
+      { id: 'nt_2', name: '백호 연방', short: '백호', strength: 91, formation: '4-2-3-1', style: 'tikitaka', emblem: 'claw', kit: { shirt: '#e8e8ee', trim: '#1b2a4a' } },
+      { id: 'nt_3', name: '붉은 사막', short: '사막', strength: 92, formation: '4-4-2', style: 'counter', emblem: 'flame', kit: { shirt: '#b8392c', trim: '#f0d8a0' } },
+      { id: 'nt_4', name: '설원 왕국', short: '설원', strength: 86, formation: '5-3-2', style: 'counter', emblem: 'moon', kit: { shirt: '#dbe9f4', trim: '#2a6b97' } },
+      { id: 'nt_5', name: '해양 제국', short: '해양', strength: 90, formation: '4-1-4-1', style: 'wingplay', emblem: 'wave', kit: { shirt: '#1b7f88', trim: '#f4e7b8' } },
+      { id: 'nt_6', name: '알프스 연방', short: '알프스', strength: 88, formation: '3-5-2', style: 'direct', emblem: 'crown', kit: { shirt: '#2a7a45', trim: '#f0e6cc' } },
+      { id: 'nt_7', name: '초원 연맹', short: '초원', strength: 87, formation: '4-2-2-2', style: 'wingplay', emblem: 'star', kit: { shirt: '#c8a02a', trim: '#243a2a' } },
+      { id: 'nt_8', name: '섬나라 연합', short: '섬연', strength: 89, formation: '4-4-1-1', style: 'balanced', emblem: 'ball', kit: { shirt: '#6a34c0', trim: '#ffffff' } }
     ],
     reward: [
       { money: 9000, rep: 12, mp: 3, fans: 400, label: '8강 승리' },

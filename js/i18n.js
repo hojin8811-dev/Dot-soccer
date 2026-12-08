@@ -440,13 +440,13 @@
   /* ───────────────────────── 제목·메타 ───────────────────────── */
   /* v116 — 긴급 수정(가독성·겹침·이름 표시). 문구는 7개 언어로 손번역. */
   var TITLES = {
-    ko: '꼬마일레븐 FC v123 — 비서 첫 브리핑을 끝까지 쭉 설명 · 중간 이동 링크 없이 다음 › 로만 · 7개 언어 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v123 — First Briefing Explained Step by Step, No Mid-way Jump Links · 7 Languages · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v123 — 初回ブリーフィングを最後まで順に説明 · 途中の移動リンクなし · 7言語 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v123 — 首次簡報從頭到尾順序說明 · 中途無跳轉連結 · 7種語言 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v123 — Bản tin đầu tiên giải thích tuần tự đến hết, không có liên kết nhảy giữa chừng · 7 ngôn ngữ · RPG quản lý CLB',
-    es: 'Little Eleven FC v123 — Primera charla explicada paso a paso, sin enlaces de salto · 7 idiomas · RPG de gestión de club',
-    pt: 'Little Eleven FC v123 — Primeira conversa explicada passo a passo, sem links de salto · 7 idiomas · RPG de gestão de clube'
+    ko: '꼬마일레븐 FC v124 — 감독 승급 사다리(1부·클럽 월드컵·국가대표 월드컵) · 레전드 전용 오라 7종 · 경기 중 [자동] 유지 · 선수 시즌/통산 기록 · 7개 언어 · 축구 구단 경영 RPG',
+    en: 'Little Eleven FC v124 — Manager Promotion Ladder (League · Club World Cup · National World Cup) · 7 Legend Auras · [Auto] Stays On · Season & Career Records · 7 Languages · Football Club Manager RPG',
+    ja: 'リトルイレブンFC v124 — 監督昇格のはしご（1部リーグ・クラブW杯・代表W杯） · レジェンド専用オーラ7種 · 試合中の[自動]維持 · 選手のシーズン/通算記録 · 7言語 · サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC v124 — 教練晉升階梯（1部聯賽・俱樂部世界盃・國家隊世界盃） · 7種傳奇專屬光環 · 比賽中[自動]保持 · 球員賽季/生涯紀錄 · 7種語言 · 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC v124 — Thang thăng cấp HLV (VĐQG · Club World Cup · World Cup quốc gia) · 7 hào quang huyền thoại · [Tự động] giữ nguyên · Kỷ lục mùa & sự nghiệp · 7 ngôn ngữ · RPG quản lý CLB',
+    es: 'Little Eleven FC v124 — Escalera de ascenso del entrenador (Liga · Mundial de Clubes · Mundial de Selecciones) · 7 auras legendarias · [Auto] se mantiene · Récords de temporada y carrera · 7 idiomas · RPG de gestión de club',
+    pt: 'Little Eleven FC v124 — Escada de promoção do técnico (Liga · Mundial de Clubes · Copa do Mundo) · 7 auras lendárias · [Auto] permanece · Recordes de temporada e carreira · 7 idiomas · RPG de gestão de clube'
   };
 
 

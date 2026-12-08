@@ -1,10 +1,10 @@
 {
   "name": "꼬마일레븐 FC — 감독별 고유 포메이션·감독 성향·월드컵 축구 구단 경영 RPG",
   "short_name": "꼬마일레븐 FC",
-  "description": "꼬마일레븐 FC v123 — 구단 비서의 첫 브리핑을 중간 이동 없이 끝까지 쭉 설명합니다. v122 비서 전신 3포즈, 7개 언어·16개국 리그. 축구 구단 경영 RPG.",
+  "description": "꼬마일레븐 FC v124 — 1부·클럽 월드컵·국가대표 월드컵 우승으로 감독이 동→은→금→레전드로 승급하고, 레전드 감독 7명은 전용 오라를 씁니다. 선수별 시즌·통산 기록, 7개 언어·16개국 리그. 축구 구단 경영 RPG.",
   "lang": "ko",
   "dir": "ltr",
-  "start_url": "./index.html?v=123&b=138",
+  "start_url": "./index.html?v=124&b=139",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",

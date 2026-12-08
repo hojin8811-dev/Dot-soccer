@@ -3677,8 +3677,9 @@
       foot: (DS.ensureFoot ? DS.ensureFoot(player) : '오른발'),
       mrole: (player && player.role) || '',
       subbedIn: null,
-      /* v98 ⑦ — 포지션별 평점 기여 계수(선방·태클·차단·블록·클리어·키패스·패스·경합) */
-      rt: { sv: 0, tk: 0, int: 0, blk: 0, clr: 0, kp: 0, pc: 0, dw: 0 },
+      /* v98 ⑦ — 포지션별 평점 기여 계수(선방·태클·차단·블록·클리어·키패스·패스·경합)
+         v124 — 슛·유효슈팅(sh·son)을 더해 선수별 시즌·통산 기록의 '유효슈팅'을 만든다 */
+      rt: { sv: 0, tk: 0, int: 0, blk: 0, clr: 0, kp: 0, pc: 0, dw: 0, sh: 0, son: 0 },
       /* v78 — 선수 기복(폼) 계수. 우리 팀(home)만 실제 폼을 쓰고, 폼 데이터가 없는
          상대 AI·옛 세이브는 1.0 이라 지금 밸런스가 그대로 유지된다. */
       formK: (side === 'home' && DS.formK) ? DS.formK(player) : 1
@@ -4763,6 +4764,8 @@
     say(autoCards ? '자동 개입 ON — 상황에 맞춰 전술 카드를 알아서 씁니다.' : '자동 개입 OFF — 직접 카드를 고르세요.', 'tactic');
     return autoCards;
   };
+  /* v124 — 경기 시작 때 저장된 [자동] 상태를 말없이 되살린다(중계 문장 없이) */
+  M.setAutoState = function (on) { autoCards = !!on; autoT = 3; return autoCards; };
   M.isAuto = function () { return autoCards; };
 
   M.handState = hudState;
@@ -5199,6 +5202,17 @@
     say(U.josa(info.out, '이/가') + ' 나가고 ' + U.josa(info.inn, '이/가') + ' 들어옵니다. (' + info.min + "' 교체)", 'tactic');
   }
 
+  M.v124sub = function () {
+    var out = [], i, q;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q.side !== 'home' || !q.arSub) { continue; }
+      out.push({ id: q.player.id, name: q.player.name, pos: q.pos, arBoost: q.arBoost || 1,
+        atk: q.player.stats ? q.player.stats.atk : null, def: q.player.stats ? q.player.stats.def : null,
+        spd: q.player.stats ? q.player.stats.spd : null });
+    }
+    return out;
+  };
   M.substitute = function (inId, outId) {
     if (!M.running || M.subsLeft <= 0) { return false; }
     var outP = null, inB = null, i;
@@ -5222,6 +5236,25 @@
       }
     }
     if (pbOf(newP).subSpd > 0) { v61t.subSup += 1; }
+    /* v124 — 올라운더 교체 투입: 이 경기만 능력치 5% 가중(세이브의 선수 값은 건드리지 않는다).
+       호진님 #2816 "5퍼콜" — 새로 들어온 선수의 player 를 얇게 복제해 stats(atk·def·spd·fin 등)만
+       ×1.05 로 키운다(동급 선수보다 한 끗 더 해 주는 맛). */
+    (function () {
+      var src = newP.player, k2, cl, st0;
+      if (!src || !src.allRounder) { return; }
+      cl = {};
+      for (k2 in src) { if (Object.prototype.hasOwnProperty.call(src, k2)) { cl[k2] = src[k2]; } }
+      st0 = src.stats || {};
+      cl.stats = {};
+      for (k2 in st0) {
+        if (!Object.prototype.hasOwnProperty.call(st0, k2)) { continue; }
+        cl.stats[k2] = (typeof st0[k2] === 'number') ? Math.round(st0[k2] * 1.05 * 10) / 10 : st0[k2];
+      }
+      cl.arSubK = 1.05;
+      newP.player = cl;
+      newP.arSub = true;
+      newP.arBoost = 1.05;
+    })();
     newP.baseX = outP.baseX; newP.baseY = outP.baseY;
     newP.zone = zoneFor(outP.pos, outP.baseY, 'home');
     newP.x = outP.x; newP.y = outP.y; newP.tx = outP.x; newP.ty = outP.y;
@@ -5253,6 +5286,11 @@
     subLog.push(subInfo);
     if (subLog.length > 8) { subLog.shift(); }
     subAnnounce(subInfo, newP);
+    /* v124 — 올라운더 투입은 한 줄 더 알린다(이 경기 능력치 +5%) */
+    if (newP.arSub) {
+      say('🔄 올라운더 ' + short(inB.player.name) + ' 투입 — 여러 자리를 소화하며 이 경기 능력치 +5%.', 'tactic');
+      try { bubbleUnique(newP, '🔄 +5%', '#c8f169', 1.7); } catch (eAR) { /* 연출 실패는 무시 */ }
+    }
     if (!M.halftime) { subCutin(subInfo); }
     return true;
   };
@@ -8841,6 +8879,8 @@
       if (v42cfg.formLv > 1) { err *= (1 - 0.012 * (v42cfg.formLv - 1)); }
       /* v107 — 스페셜 비서 메인 [패스] : 지정 포지션의 패스 오차 */
       err *= (1 - Math.min(0.10, secLv(p, 'pass') * 0.018));
+      /* v124 — 레전드 감독 전용 오라(패스의 그물 · 하프스페이스 창의) */
+      if (v42cfg.passErrCut) { err *= (1 - clamp(v42cfg.passErrCut, 0, 0.3)); }
     }
     if (v42cfg.rule && v42cfg.rule.passErr) { err *= v42cfg.rule.passErr; }
     /* v40 — 하프타임 팀 토크: 침착 유지는 실수를 줄이고, 격려는 집중력을 조금 올린다 */
@@ -10229,6 +10269,8 @@
     if (dist < V54.boxD && openS) { acc += V84.boxAcc; }
     if (soloS) { acc += V84.soloAcc; }
     var onTarget = chance(clamp(acc, 0.2, V84.accCap));
+    /* v124 — 선수별 슛 · 유효슈팅(시즌·통산 기록용) */
+    if (p.rt) { p.rt.sh += 1; if (onTarget) { p.rt.son += 1; } }
     if (V98.on && V98.subOn) {
       v98t.ab.shotTry[p.side] += 1;
       if (onTarget) { v98t.ab.shotOn[p.side] += 1; }
@@ -10785,6 +10827,7 @@
       var xg = clamp(0.34 * Math.exp(-dist / 10) + 0.02, 0.04, 0.30) * (ct.type === 'corner' ? 1 : 0.86);
       xg = clamp((xg + ct.xg * 0.35) * qualityK(side), 0.02, 0.40) * V105.xgK;
       var onTarget = chance(clamp(0.56 + (atkBest.player.stats.atk - 60) * 0.004 + cq * 0.09, 0.24, 0.86));
+      if (atkBest.rt) { atkBest.rt.sh += 1; if (onTarget) { atkBest.rt.son += 1; } }
       v19t.header += 1;
       if (onTarget) { v29t.headerOnTarget += 1; }
       if (onTarget && ct.type === 'corner') {
@@ -13196,6 +13239,8 @@
        '골대 밖 골'이 1건 생겼다. 추첨 순서·횟수는 그대로 두고 판정만 AND 로 묶는다. */
     var spOn = (pkOn != null ? !!pkOn : chance(clamp(onT, 0.2, 0.94)));
     var spGoal = (pkGoal != null ? !!pkGoal : chance(clamp(xg, 0.02, 0.8)));
+    /* v124 — 세트피스 슛도 키커의 슛·유효슈팅으로 센다 */
+    if (by && by.rt) { by.rt.sh += 1; if (spOn) { by.rt.son += 1; } }
     ball.shot = {
       by: by, xg: xg,
       onTarget: spOn,
@@ -14565,6 +14610,35 @@
       if (!r.subbedOut && (!best || r.rating > best.rating)) { best = r; }
     }
     if (best) { best.mvp = true; }
+    /* v124 — 선수별 한 경기 기록(시즌·통산 기록의 재료).
+       게임 엔진이 경기 내내 선수마다 쌓은 rt(선방·태클·차단·블록·클리어·키패스·패스·경합·슛·유효슈팅)와
+       골·도움·평점·MOM 을 ratings 한 줄에 함께 싣는다(game.js awardMatchExp 가 그대로 누적). */
+    (function () {
+      var byP = {}, pi2, r2, pl2, t2, grp2, conceded = M.awayScore;
+      for (pi2 = 0; pi2 < players.length; pi2++) {
+        if (players[pi2].side === 'home') { byP[players[pi2].player.id] = players[pi2]; }
+      }
+      for (pi2 = 0; pi2 < ratings.length; pi2++) {
+        r2 = ratings[pi2];
+        pl2 = byP[r2.id];
+        t2 = (pl2 && pl2.rt) ? pl2.rt : {};
+        grp2 = DS.posGroup(r2.pos);
+        r2.apps = 1;
+        r2.goals = r2.goals || 0;
+        r2.assists = r2.assists || 0;
+        r2.shots = t2.sh || 0;
+        r2.shotsOn = t2.son || 0;
+        r2.keyPasses = t2.kp || 0;
+        r2.clears = t2.clr || 0;
+        r2.intercepts = t2.int || 0;
+        r2.tackles = t2.tk || 0;
+        r2.blocks = t2.blk || 0;
+        r2.saves = t2.sv || 0;
+        r2.goalsAgainst = (grp2 === 'GK') ? conceded : 0;
+        r2.cleanSheet = (conceded === 0 && (grp2 === 'GK' || grp2 === 'DF')) ? 1 : 0;
+        r2.mom = !!r2.mvp;
+      }
+    })();
 
     var homePoss = possPct(possession.home, possession.away);
 
