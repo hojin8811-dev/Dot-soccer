@@ -439,13 +439,13 @@
 
   /* ───────────────────────── 제목·메타 ───────────────────────── */
   var TITLES = {
-    ko: '꼬마일레븐 FC v113 — 하프타임 팀 토크 · 주간 디비전 · 7개 언어 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v113 — Half-time Team Talk · Weekly Division · 7 Languages · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v113 — ハーフタイムのチームトーク · 週間ディビジョン · 7言語 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v113 — 中場團隊喊話 · 每週分區 · 7種語言 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v113 — Nói chuyện giờ nghỉ · Hạng đấu tuần · 7 ngôn ngữ · RPG quản lý CLB',
-    es: 'Little Eleven FC v113 — Charla del descanso · División semanal · 7 idiomas · RPG de gestión',
-    pt: 'Little Eleven FC v113 — Conversa do intervalo · Divisão semanal · 7 idiomas · RPG de gestão'
+    ko: '꼬마일레븐 FC v115 — 10시즌+ 장기 밸런스 · 건물 캠퍼스 허브 · 7개 언어 · 축구 구단 경영 RPG',
+    en: 'Little Eleven FC v115 — Long-run Balance (10+ Seasons) · Building Campus Hub · 7 Languages · Football Club Manager RPG',
+    ja: 'リトルイレブンFC v115 — 10シーズン以上の長期バランス · 建物キャンパスハブ · 7言語 · サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC v115 — 10賽季以上長期平衡 · 建築校園樞紐 · 7種語言 · 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC v115 — Cân bằng dài hạn 10+ mùa · Khu campus toà nhà · 7 ngôn ngữ · RPG quản lý CLB',
+    es: 'Little Eleven FC v115 — Balance a largo plazo (10+ temporadas) · Campus de edificios · 7 idiomas · RPG de gestión',
+    pt: 'Little Eleven FC v115 — Balanço de longo prazo (10+ temporadas) · Campus de edifícios · 7 idiomas · RPG de gestão'
   };
 
   function syncChrome() {
