@@ -1351,6 +1351,14 @@ body.in-match main { margin-left: 0; padding: 0; overflow: hidden; }
 .m-tac .seg button { flex: 1 1 0; min-width: 0; font-size: 10px; }
 .m-acts { flex: 0 0 auto; }
 .m-acts .btn { height: 32px; font-size: 11px; }
+/* v113 — [지시]와 [선수 교체]를 한 줄로 묶고 둘 다 40px 터치 영역으로 키운다(호진님: "버튼이 작아 자꾸 빗나간다").
+   두 줄(30+30+간격)을 한 줄 40px로 접어 세로 높이도 25px 남기 때문에 844×390 사이드바는 그대로 들어간다. */
+.m-actrow { display: flex; gap: 6px; flex: 0 0 auto; align-items: stretch; }
+.m-actrow .tl-strip { flex: 1 1 auto; min-width: 0; height: 40px; min-height: 40px; }
+.m-actrow .m-sub {
+  flex: 0 0 auto; height: 40px; min-height: 40px; padding: 0 10px;
+  font-size: 11px; font-weight: 900; border-radius: 10px; white-space: nowrap;
+}
 
 /* ── v9 실시간 미니 스탯 (점유율 · 슈팅 · 지친 선수) — 카드와 전술 버튼 사이 ── */
 .m-live {
@@ -3717,6 +3725,8 @@ main { margin-left: 64px; padding: 7px 8px 8px; }
 #screen-home.on { display: block; }
 .lobby {
   display: grid; grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr);
+  /* v113 — 첫 줄은 주간 디비전 배지(전체 폭), 나머지 줄이 히어로·타일 */
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 8px; height: calc(100dvh - 105px);   /* v94c — 아래 '구단 정보' 토글까지 첫 화면에 들어오게 */
   /* v94b — 어떤 환경에서 로비가 짜부라져도 타일 그림이 아래 시트를 덮지 않게 자른다 */
   overflow: hidden;
@@ -3841,12 +3851,13 @@ main { margin-left: 64px; padding: 7px 8px 8px; }
 .lb-cond.off .lc-main { color: rgba(226,241,212,.66); }
 .lb-cond.off .lc-sub { color: rgba(226,241,212,.68); }
 .lb-cond:active:not(.off):not([disabled]) { transform: translateY(1px); }
-.lb-mini { display: flex; gap: 4px; margin-top: 5px; }
+/* v113 — 로비 하단 보조 버튼 터치 영역 21px → 40px (호진님: "버튼이 너무 작아 누르기 어렵다") */
+.lb-mini { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; row-gap: 4px; }
 .lb-mini button {
-  flex: 1 1 0; min-width: 0; height: 21px; padding: 0 6px; cursor: pointer;
-  border-radius: 9px; border: 1px solid rgba(242,201,106,.22);
+  flex: 1 1 0; min-width: 0; min-height: 40px; height: 40px; padding: 0 7px; cursor: pointer;
+  border-radius: 10px; border: 1px solid rgba(242,201,106,.22);
   background: rgba(255,255,255,.055); color: #dfeada;
-  font-size: 8.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: 9.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .lb-mini button.ev { border-color: rgba(242,201,106,.55); color: #ffe4a6; background: rgba(242,201,106,.14); }
 .lb-empty { margin: auto 0; font-size: 11px; font-weight: 800; color: rgba(226,240,214,.7); }
@@ -3970,8 +3981,8 @@ main { margin-left: 64px; padding: 7px 8px 8px; }
   .lb-scout { font-size: 8px; line-height: 1.25; margin-bottom: 3px; }
   .lb-mu { margin: 0 0 4px; padding: 2px 6px; font-size: 8px; }
   .lb-kickbtn { height: 34px; font-size: 12.5px; }
-  .lb-mini { margin-top: 4px; }
-  .lb-mini button { height: 19px; font-size: 8px; }
+  .lb-mini { margin-top: 4px; gap: 5px; }
+  .lb-mini button { height: 40px; min-height: 40px; font-size: 9px; }
 }
 @media (orientation: landscape) and (max-height: 350px) {
   /* 아주 낮은 화면 — 다음 경기 미리보기 줄은 접어 카드가 넘치지 않게 한다 */
@@ -7341,3 +7352,156 @@ body:not(.lang-ko) .nfchip { font-size: 8.4px; }
 .chip.nat9 { background: rgba(255,217,124,.14); color: #ffd97c; border: 1px solid rgba(255,217,124,.45); font-weight: 900; }
 .sq-tcrow { display: flex; align-items: center; padding: 2px 4px 1px; min-width: 0; }
 .sq-tcrow .tcbar { max-width: 100%; margin-left: 0; }
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   v113 — ① 하프타임 팀 토크 시트 · ② 주간 디비전 배지/상세/정산
+        · 터치 영역 보정(경기 [지시]·[선수 교체] 40px · 상단 바 칩 40px 히트영역)
+        · 이적 협상 결과 한 줄
+   색은 기존 토큰(--lime·--gold·--ink…)만 쓰고 새 색은 만들지 않는다.
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+/* ── ① 하프타임 팀 토크 시트 ── */
+.sheet.wk-talk-sheet { max-width: 620px; margin: 0 auto; }
+.wk-lead { font-size: 11px; font-weight: 800; color: var(--ink2); margin-bottom: 7px; }
+.wk-talk-list { display: flex; flex-direction: column; gap: 6px; }
+.wk-talk {
+  display: flex; align-items: center; gap: 9px; width: 100%; min-height: 48px;
+  padding: 8px 10px; text-align: left; cursor: pointer;
+  border-radius: 12px; border: 1px solid var(--line); background: #fff;
+  box-shadow: var(--shadow2);
+}
+.wk-talk:active { transform: scale(.995); background: #f6ffe8; }
+.wk-talk .wk-ic {
+  flex: 0 0 auto; width: 30px; height: 30px; border-radius: 9px;
+  display: flex; align-items: center; justify-content: center; font-size: 15px;
+  background: rgba(200,241,105,.18); border: 1px solid rgba(140,190,60,.32);
+}
+.wk-talk .wk-tb { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.wk-talk .wk-tb b { font-size: 12.5px; font-weight: 900; color: var(--ink); letter-spacing: -.3px; }
+.wk-talk .wk-tb em { font-style: normal; font-size: 10px; font-weight: 800; color: var(--ink2); margin-top: 1px; }
+.wk-talk .wk-go { flex: 0 0 auto; font-style: normal; font-size: 16px; color: var(--ink3); }
+.wk-foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.wk-foot span { flex: 1 1 auto; font-size: 10px; font-weight: 700; color: var(--ink3); }
+.wk-foot .btn { flex: 0 0 auto; min-height: 40px; }
+/* 선택 후 교체창·추천서에 남는 칩 */
+.tt-box.quiet { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.10); }
+.tt-box.quiet .tt-head b { color: rgba(233,244,221,.72); }
+.tt-box.on { background: rgba(200,241,105,.14); border-color: rgba(140,190,60,.42); }
+.tt-box .tt-pick { display: flex; align-items: baseline; gap: 6px; }
+.tt-box .tt-pick b { font-size: 11px; font-weight: 900; color: #eaf6dd; letter-spacing: -.2px; }
+.tt-box .tt-pick em { font-style: normal; margin-left: auto; font-size: 8.5px; font-weight: 800; color: var(--lime); }
+
+/* ── ② 주간 디비전 배지(로비 상단) ── */
+.wk-badge {
+  display: flex; align-items: center; gap: 6px; width: 100%; min-height: 40px;
+  grid-column: 1 / -1; margin: 0; padding: 4px 10px; cursor: pointer; text-align: left;
+  border-radius: 12px; border: 1px solid rgba(200,241,105,.30);
+  background: linear-gradient(180deg, rgba(200,241,105,.14), rgba(200,241,105,.05));
+  color: #eaf6dd; font-family: inherit;
+}
+.wk-badge:active { background: linear-gradient(180deg, rgba(200,241,105,.22), rgba(200,241,105,.10)); }
+.wk-badge .wk-b-ic { font-style: normal; font-size: 15px; }
+.wk-badge .wk-b-tier {
+  flex: 0 0 auto; font-size: 11px; font-weight: 900; color: #0d2a24;
+  background: var(--lime); border-radius: 7px; padding: 2px 7px;
+}
+.wk-badge .wk-b-k { font-size: 9.5px; font-weight: 800; color: rgba(233,244,221,.66); }
+.wk-badge .wk-b-n { font-size: 11.5px; font-weight: 900; color: #f4ffe0; }
+.wk-badge .wk-b-go { margin-left: auto; font-style: normal; font-size: 15px; color: rgba(233,244,221,.6); }
+body.lang-en .wk-badge .wk-b-k, body.lang-es .wk-badge .wk-b-k, body.lang-pt .wk-badge .wk-b-k,
+body.lang-vi .wk-badge .wk-b-k { font-size: 9px; letter-spacing: -.2px; }
+
+/* 주간 디비전 상세·정산 시트 */
+.sheet.wk-sheet { max-width: 640px; margin: 0 auto; }
+.wk-hero {
+  display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 13px;
+  background: linear-gradient(150deg, #123a31, #0a2620); color: #eaf6dd; margin-bottom: 8px;
+}
+.wk-hero-l { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.wk-hero-l b { font-size: 17px; font-weight: 900; color: var(--lime); letter-spacing: -.5px; }
+.wk-hero-l span { font-size: 10px; font-weight: 800; color: rgba(233,244,221,.72); margin-top: 1px; }
+.wk-hero-r { flex: 0 0 auto; text-align: right; display: flex; flex-direction: column; }
+.wk-hero-r em { font-style: normal; font-size: 8.5px; font-weight: 800; color: rgba(233,244,221,.55); }
+.wk-hero-r b { font-size: 13px; font-weight: 900; color: #f4ffe0; }
+.wk-ladder { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 4px; margin-bottom: 8px; }
+.wk-step {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px;
+  border-radius: 9px; border: 1px solid var(--line); background: #fff; font-size: 9.5px; color: var(--ink2);
+}
+.wk-step b { font-size: 10px; font-weight: 900; color: var(--ink); }
+.wk-step em { font-style: normal; font-size: 8px; font-weight: 800; color: var(--ink3); }
+.wk-step.on { border-color: var(--lime2); background: rgba(200,241,105,.22); box-shadow: inset 0 0 0 1px rgba(140,190,60,.3); }
+.wk-step.on b { color: #23420f; }
+.wk-record { display: flex; align-items: baseline; gap: 7px; margin-bottom: 7px; font-size: 10.5px; color: var(--ink2); }
+.wk-record b { flex: 0 0 auto; font-size: 10.5px; font-weight: 900; color: var(--ink); }
+.wk-mlist { display: flex; flex-direction: column; gap: 5px; }
+.wk-m {
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 11px;
+  border: 1px solid var(--line); background: #fff;
+}
+.wk-m.ready { border-color: var(--lime2); background: rgba(200,241,105,.14); }
+.wk-m.done { opacity: .62; }
+.wk-m-ic { flex: 0 0 auto; font-size: 15px; }
+.wk-m-tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.wk-m-tx b { font-size: 11.5px; font-weight: 900; color: var(--ink); }
+.wk-m-tx em { font-style: normal; font-size: 9px; font-weight: 800; color: var(--ink2); }
+.wk-m-bar { display: block; height: 4px; margin-top: 3px; border-radius: 3px; background: rgba(20,33,28,.10); overflow: hidden; }
+.wk-m-bar > i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #a6d84c, #c8f169); }
+.wk-claim { flex: 0 0 auto; min-width: 62px; min-height: 34px; height: 34px; }
+.wk-claim.go { background: linear-gradient(170deg, #d6fb8a, #a8da4e); color: #1d3b07; border-color: #a8da4e; }
+.wk-claim.done { opacity: .55; }
+.wk-note { margin-top: 7px; font-size: 9.5px; font-weight: 700; color: var(--ink3); line-height: 1.35; }
+/* 정산 시트 */
+.wk-s-hero { display: flex; align-items: baseline; gap: 8px; margin-bottom: 7px; }
+.wk-s-hero b { font-size: 14px; font-weight: 900; color: var(--ink); letter-spacing: -.4px; }
+.wk-s-hero span { font-size: 10px; font-weight: 800; color: var(--ink3); }
+.wk-s-row { display: flex; align-items: baseline; gap: 8px; padding: 5px 2px; border-top: 1px dashed var(--line); font-size: 11px; color: var(--ink2); }
+.wk-s-row span { flex: 0 0 78px; font-weight: 800; }
+.wk-s-row b { flex: 1 1 auto; text-align: right; font-size: 11.5px; font-weight: 900; color: var(--ink); }
+.wk-s-row.total { border-top: 1px solid var(--line); }
+.wk-s-row.total b { color: #2f5410; font-size: 13px; }
+.wk-s-ok { margin-top: 10px; min-height: 44px; }
+
+/* ── 터치 영역 보정 ── */
+.m-side .m-actrow .tl-strip { height: 40px; min-height: 40px; }
+.m-side .m-actrow .m-sub { height: 40px; min-height: 40px; }
+/* 상단 바 칩: 보이는 높이는 그대로 두고 히트 영역만 40px로 넓힌다(낮은 가로 바 높이 유지) */
+.tb-chip { position: relative; }
+.tb-chip::after { content: ""; position: absolute; left: -2px; right: -2px; top: -9px; bottom: -9px; }
+
+/* ── 이적 협상 결과 한 줄 ── */
+.nego-last {
+  margin-top: 5px; padding: 3px 7px; border-radius: 8px; font-size: 9.5px; font-weight: 800;
+  background: rgba(239,106,82,.12); border: 1px solid rgba(239,106,82,.38); color: #8c2f22;
+}
+.nego-last.ok { background: rgba(166,216,76,.16); border-color: rgba(140,190,60,.42); color: #2f5410; }
+
+/* 390 높이에서도 새 요소 때문에 세로 스크롤이 생기지 않게 여백만 조금 당긴다 */
+@media (orientation: landscape) and (max-height: 420px) {
+  /* 390 높이에서 배지 38px가 들어갈 자리를 만든다 — 정보 손실 없이 여백·중복 줄만 덜어낸다.
+     (상대 전술 한 줄은 아래 스카우팅 카드에 그대로 있어 여기서는 접는다) */
+  .lobby .lb-hero-in { padding-bottom: 4px; }
+  .lobby { row-gap: 6px; }
+  .wk-badge { min-height: 40px; height: 40px; padding: 3px 8px; }
+}
+
+/* v113 — 가로 화면 상단 바 칩을 40px 터치 영역으로(호진님: "상단 바 버튼이 너무 작다").
+   바 높이 36→44px, 칩 22→40px, 탭 레일 시작점 41→49px. 경기 화면은 상단 바를 숨기므로 영향 없음. */
+@media (orientation: landscape) {
+  .topbar { height: 44px; padding: 0 10px 0 12px; }
+  /* 상단 바가 8px 높아진 만큼 로비 높이 계산도 같이 올린다(배지 줄 포함) */
+  .lobby { height: calc(100dvh - 113px); }
+  #screen-home.has-brief .lobby { height: calc(100dvh - 152px); }
+  .tb-chip { height: 40px; padding: 0 10px; border-radius: 12px; font-size: 11px; }
+  .tb-chip svg { width: 13px; height: 13px; }
+  .tb-emblem { width: 22px; height: 26px; }
+  .tabbar { top: 49px; }
+  .tb-chip::after { display: none; }
+  body:not(.lang-ko) .tb-chip { font-size: 10.5px; }
+}
+/* v113 — 390 높이 로비: 보조 버튼이 두 줄로 접히면 히어로가 잘리므로 한 줄 고정(칩처럼 가로 스크롤) */
+@media (orientation: landscape) and (max-height: 420px) {
+  #screen-home .lb-mini { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  #screen-home .lb-mini::-webkit-scrollbar { display: none; }
+  #screen-home .lb-mini button { flex: 1 1 0; min-width: 0; }
+}

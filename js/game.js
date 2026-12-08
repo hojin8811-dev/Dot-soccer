@@ -566,6 +566,8 @@
       boardSeason: 0,
       sMatch: defaultSMatch(),
       events: { lastRound: -1, pending: null, log: [], auto: -1 },
+      /* v113 — 주간 디비전(로컬). S.division 은 1·2부 리그 번호라 절대 쓰지 않는다 */
+      wkdiv: (DS.V113 ? DS.V113.default(Date.now()) : null),
       /* v42 — RPG 장기 성장(명성·각성·감독 스킬·숙련도·코치·타워) + 클럽하우스 확장 */
       v42: defaultV42(),
       /* v60 — 100시즌 장기 순환(계약·연대기·결번·클럽 월드컵·특수 룰) */
@@ -882,6 +884,8 @@
       ensureV42(d);
       /* v44 — 숙적·U-18 리그·미션·레이스 기본값 (없으면 채우기만, 진행은 그대로) */
       ensureV44(d);
+      /* v113 — 주간 디비전 필드 보장(없으면 기본값) · 이미 지난 주는 여기서 정산 표시만 예약한다 */
+      if (DS.V113) { DS.V113.ensure(d); }
       /* v46 — 옛 세이브 호환: U-18 리그를 아직 한 경기도 치르지 않았고 등록도 비어 있으면
          아카데미 유망주를 자동 등록한다. 이미 진행 중이던 세이브(등록 있음·경기 있음)는 건드리지 않고,
          autoReg 표식으로 두 번 보정하지 않는다(유저가 전원 대기로 돌린 선택도 보존). */
@@ -5194,6 +5198,143 @@
       '<span class="lc-sub">' + sub + '</span></button>';
   }
 
+  /* ═════════════════ v113 — 주간 디비전 (서버 없는 기기 로컬) ═════════════════
+     · 매주 월요일 00:00(기기 로컬)에 리셋 · 리그 경기만 승점(승 +3 · 무 +1 · 패 0)
+     · 티어: 브론즈(0~14) → 실버(15~34) → 골드(35~59) → 챔피언스(60+)
+     · 주간 미션 3종(각 1회) · 주가 바뀌면 지난주 정산 시트 1회
+     · 상태는 S.wkdiv 하나에만 담고, 옛 세이브는 기본값으로 보정한다(saveFormat 그대로). */
+  function T(s, vars) {
+    try { return (DS.I18N && DS.I18N.t) ? DS.I18N.t(s, vars) : s; } catch (e) { return s; }
+  }
+  function wkNow() { return DS.V113 ? DS.V113.state(S) : null; }
+  function wkBadgeHTML() {
+    if (!DS.V113) { return ''; }
+    var st = wkNow();
+    if (!st) { return ''; }
+    return '<button type="button" class="wk-badge" data-act="wkopen" aria-label="' + esc(T('디비전')) + '">' +
+      '<i class="wk-b-ic">🏅</i>' +
+      '<b class="wk-b-tier">' + esc(T(st.tierName)) + '</b>' +
+      '<span class="wk-b-k">' + esc(T('이번 주 승점')) + '</span><b class="wk-b-n">' + st.pts + '</b>' +
+      '<span class="wk-b-k">' + esc(T('남은 시간')) + '</span><b class="wk-b-n">' + esc(wkLeftText(st)) + '</b>' +
+      '<em class="wk-b-go">›</em></button>';
+  }
+  function wkLeftText(st) {
+    var L = (st && st.left) ? st.left : { d: 0, h: 0, m: 0 };
+    if (L.d > 0) { return T('{d}일 {h}시간', { d: L.d, h: L.h }); }
+    if (L.h > 0) { return T('{h}시간 {m}분', { h: L.h, m: L.m }); }
+    return T('{m}분', { m: L.m });
+  }
+  /* 배지의 숫자·남은 시간만 제자리에서 고친다(로비 전체를 다시 그리지 않는다) */
+  function wkBadgePaint() {
+    var el = document.querySelector('#screen-home .wk-badge');
+    if (!el) { return false; }
+    var st = wkNow();
+    if (!st) { return false; }
+    var ns = el.querySelectorAll('.wk-b-n');
+    if (ns[0]) { ns[0].textContent = String(st.pts); }
+    if (ns[1]) { ns[1].textContent = wkLeftText(st); }
+    var ti = el.querySelector('.wk-b-tier');
+    if (ti) { ti.textContent = T(st.tierName); }
+    return true;
+  }
+  /* 1분마다: 주 경계를 넘었으면 정산·리셋 후 로비를 다시 그린다. 아니면 배지만 갱신 */
+  function wkTick() {
+    if (!DS.V113 || !S) { return; }
+    var before = S.wkdiv ? S.wkdiv.start : null;
+    try { DS.V113.ensure(S); } catch (e) { return; }
+    var changed = !!(S.wkdiv && before != null && S.wkdiv.start !== before);
+    if (changed) {
+      save();
+      if (currentTab === 'home') { renderHome(); }
+      return;
+    }
+    if (currentTab === 'home') { wkBadgePaint(); }
+  }
+  function wkMoneyText(n) { return T('금화 {n}', { n: fmt(n) }); }
+  function wkBookText(n) { return T('훈련 교본 {n}', { n: n }); }
+  function wkRewardText(m) {
+    if (!m) { return ''; }
+    var out = [];
+    if (m.money) { out.push(wkMoneyText(m.money)); }
+    if (m.book) { out.push(wkBookText(m.book)); }
+    return out.join(' · ');
+  }
+
+  /* 상세 시트 — 티어 사다리 · 이번 주 전적 · 미션 3종 */
+  function wkSheetHTML() {
+    var st = wkNow();
+    if (!st) { return ''; }
+    var next = st.nextAt == null ? '' : T('다음 {t}까지 {n}점', { t: T(st.nextTier), n: Math.max(0, st.nextAt - st.pts) });
+    var ladder = (DS.V113.TIERS || []).map(function (t) {
+      return '<span class="wk-step' + (t.k === st.tier ? ' on' : '') + '">' + t.icon + ' <b>' + esc(T(t.name)) + '</b>' +
+        '<em>' + (t.max == null ? t.min + '+' : t.min + '~' + t.max) + '</em></span>';
+    }).join('');
+    var miss = (st.mission || []).map(function (m) {
+      var pct = Math.min(100, Math.round(m.raw / m.goal * 100));
+      var btn = m.claimed
+        ? '<button class="btn sm wk-claim done" disabled>' + esc(T('수령 완료')) + '</button>'
+        : '<button class="btn sm wk-claim' + (m.canClaim ? ' go' : '') + '" data-act="wkclaim" data-k="' + m.k + '"' + (m.canClaim ? '' : ' disabled') + '>' + esc(T('수령')) + '</button>';
+      return '<div class="wk-m' + (m.claimed ? ' done' : '') + (m.canClaim ? ' ready' : '') + '">' +
+        '<span class="wk-m-ic">' + m.icon + '</span>' +
+        '<span class="wk-m-tx"><b>' + esc(T(m.name)) + '</b><em>' + esc(T('보상 {r}', { r: m.reward })) + ' · ' + Math.min(m.raw, m.goal) + '/' + m.goal + '</em>' +
+        '<span class="wk-m-bar"><i style="width:' + pct + '%"></i></span></span>' + btn + '</div>';
+    }).join('');
+    return '<div class="wk-hero">' +
+      '<div class="wk-hero-l"><b>' + esc(T(st.tierName)) + '</b>' +
+      '<span>' + esc(T('이번 주 승점 {p}', { p: st.pts })) + (next ? ' · ' + esc(next) : ' · ' + esc(T('최고 티어'))) + '</span></div>' +
+      '<div class="wk-hero-r"><em>' + esc(T('남은 시간')) + '</em><b>' + esc(wkLeftText(st)) + '</b></div></div>' +
+      '<div class="wk-ladder">' + ladder + '</div>' +
+      '<div class="wk-record"><b>' + esc(T('이번 주 전적')) + '</b><span>' +
+        esc(T('{p}경기 {w}승 {d}무 {l}패 · {gf}득 {ga}실 · 무실점 {cs}', { p: st.w + st.d + st.l, w: st.w, d: st.d, l: st.l, gf: st.gf, ga: st.ga, cs: st.cs })) +
+      '</span></div>' +
+      '<div class="wk-mlist">' + miss + '</div>' +
+      '<div class="wk-note">' + esc(T('리그 경기만 집계합니다 · 매주 월요일 00:00에 새 주가 시작됩니다')) + '</div>';
+  }
+  function openWkSheet() {
+    if (!DS.V113) { return false; }
+    DS.V113.ensure(S);
+    setSheet('🏅 ' + T('주간 디비전'), wkSheetHTML(), 'wk-sheet');
+    return true;
+  }
+  function wkClaimAct(k) {
+    var r = DS.V113 ? DS.V113.claim(S, k) : null;
+    if (!r) { return false; }
+    if (r.money) { toast(T('미션 완료 — {n} · {r}', { n: T(r.name), r: wkMoneyText(r.money) })); }
+    if (r.book) { addItems({ book: r.book }, '주간 디비전 미션 — ' + r.name); toast(T('미션 완료 — {n} · {r}', { n: T(r.name), r: wkBookText(r.book) })); }
+    save();
+    if (document.getElementById('modal') && document.getElementById('modal').classList.contains('on')) {
+      setSheet('🏅 ' + T('주간 디비전'), wkSheetHTML(), 'wk-sheet');
+    }
+    renderHeader();
+    return true;
+  }
+  /* 주간 정산 시트 — 주가 바뀐 뒤 처음 한 번만 */
+  function wkSettleHTML(sum) {
+    var tier = DS.V113 ? DS.V113.tierByKey(sum.tier) : { name: '' };
+    return '<div class="wk-s-hero"><b>' + esc(T('지난주 디비전 결과')) + '</b>' +
+      '<span>' + esc(T('{a} ~ {b}', { a: wkDate(sum.start), b: wkDate(sum.end - 86400000) })) + '</span></div>' +
+      '<div class="wk-s-row"><span>' + esc(T('지난주 티어')) + '</span><b>' + esc(T(tier.name)) + ' · ' + esc(T('{p}점', { p: sum.pts })) + '</b></div>' +
+      '<div class="wk-s-row"><span>' + esc(T('전적')) + '</span><b>' + esc(T('{p}경기 {w}승 {d}무 {l}패', { p: sum.w + sum.d + sum.l, w: sum.w, d: sum.d, l: sum.l })) + '</b></div>' +
+      '<div class="wk-s-row"><span>' + esc(T('미션 달성')) + '</span><b>' + sum.claims + '/3 · ' + esc(wkMoneyText(sum.claimGold)) + (sum.claimBook ? ' · ' + esc(wkBookText(sum.claimBook)) : '') + '</b></div>' +
+      '<div class="wk-s-row"><span>' + esc(T('티어 정산')) + '</span><b>' + esc(wkMoneyText(sum.tierGold)) + '</b></div>' +
+      '<div class="wk-s-row total"><span>' + esc(T('합계')) + '</span><b>' + esc(wkMoneyText(sum.totalGold)) + '</b></div>' +
+      (sum.weeksSkipped > 1 ? '<div class="wk-note">' + esc(T('{n}주 만에 접속했습니다 · 정산은 지난 한 주 기준입니다', { n: sum.weeksSkipped })) + '</div>' : '') +
+      '<button class="btn primary wide wk-s-ok" data-act="wksettleok">' + esc(T('새 주 시작')) + '</button>';
+  }
+  function wkDate(ms) {
+    var d = new Date(ms);
+    return T('{m}월 {d}일', { m: d.getMonth() + 1, d: d.getDate() });
+  }
+  function wkSettleMaybe() {
+    if (!DS.V113 || !S || !S.wkdiv) { return false; }
+    DS.V113.ensure(S);
+    var sum = DS.V113.takeSettle(S);
+    if (!sum) { return false; }
+    save();
+    setSheet('🏅 ' + T('주간 정산'), wkSettleHTML(sum), 'wk-sheet');
+    return true;
+  }
+
   function renderHome() {
     var box = document.getElementById('screen-home');
     if (!box) { return; }
@@ -5353,7 +5494,7 @@
 
     box.innerHTML =
       secBar +
-      '<div class="lobby">' + heroHTML + '<div class="lb-tiles">' + tileHTML + '</div></div>' +
+      '<div class="lobby">' + wkBadgeHTML() + heroHTML + '<div class="lb-tiles">' + tileHTML + '</div></div>' +
       /* v94c — 로비는 첫 화면 한 장. 나머지 정보는 접이식 '구단 정보'로 내린다(칩을 누르면 자동으로 펼쳐진다). */
       '<div class="lobby-more' + (lobbyMoreOpen ? ' open' : '') + '">' +
       '<button type="button" class="lm-toggle" data-act="lobbyhome" aria-expanded="' + (lobbyMoreOpen ? 'true' : 'false') + '">' +
@@ -5389,6 +5530,8 @@
       '</div></div>';
 
     paintEmblems(box);
+    /* v113 — 주가 바뀌었으면 지난주 정산 시트를 한 번(다른 모달이 열려 있으면 다음 기회에) */
+    if (!document.querySelector('#modal.on')) { try { wkSettleMaybe(); } catch (eWK) { /* 정산 실패는 게임 진행을 막지 않는다 */ } }
   }
 
   function momentumHint() {
@@ -5861,6 +6004,30 @@
   function tiredCount() {
     var i, n = 0;
     for (i = 0; i < S.squad.length; i++) { if (condOf(S.squad[i]) < DS.V106.tiredAt) { n += 1; } }
+    return n;
+  }
+  /* v113 — 경기 중 실시간 선발 11명 평균 체력/지친 선수.
+     예전에는 교체창이 라커룸 값(S.condition = 경기 전 컨디션)을 보여 줘서 "68분에 100"처럼 어긋났다.
+     수석코치 추천서(adviceState.onPitch[].stam)와 같은 엔진 값을 쓰므로 두 화면의 숫자가 맞는다. */
+  function livePitch() {
+    try {
+      if (DS.Match && DS.Match.running && DS.Match.adviceState) {
+        var a = DS.Match.adviceState();
+        if (a && a.onPitch && a.onPitch.length) { return a.onPitch; }
+      }
+    } catch (eLP) { /* 경기 밖이면 라커룸 값으로 */ }
+    return null;
+  }
+  function liveSquadAvg() {
+    var list = livePitch(), s = 0, n = 0, i;
+    if (!list) { return S.condition; }
+    for (i = 0; i < list.length; i++) { if (list[i]) { s += list[i].stam; n += 1; } }
+    return n ? Math.round(s / n) : S.condition;
+  }
+  function liveTiredCount() {
+    var list = livePitch(), n = 0, i;
+    if (!list) { return tiredCount(); }
+    for (i = 0; i < list.length; i++) { if (list[i] && list[i].stam < DS.V106.tiredAt) { n += 1; } }
     return n;
   }
   /* v106 — 사기 대신: 1군 전원의 폼(단기 집중력·감각)을 ±N */
@@ -6681,6 +6848,8 @@
   function ensureMarket() {
     if (!S.transfer) { S.transfer = { season: -1, round: -1, listings: [], myListings: [], sold: 0, bought: 0 }; }
     if (!S.transfer.myListings) { S.transfer.myListings = []; }
+    /* v113 — 직전 협상 결과 한 줄(토스트로 사라지지 않게 매물 카드에 남긴다) */
+    if (S.transfer.negLog == null) { S.transfer.negLog = null; }
     var t = S.transfer;
     /* v87 — 매물은 라운드가 아니라 '창'(시즌_여름 / 시즌_겨울)마다 한 번만 생성한다.
        마감 기간(key='')에는 새로 만들지 않고, 남아 있는 창의 매물을 그대로 둔다(잠금 표시). */
@@ -6969,6 +7138,13 @@
     }
   }
 
+  /* v113 — 직전 협상 결과 한 줄(매물 카드에 남는다) */
+  function negoLastText(g) {
+    if (!g) { return ''; }
+    if (g.ok) { return T('협상 성공 · 상대 요구 {a} → {b}', { a: fmt(g.need), b: fmt(g.got) }); }
+    return T('협상 거절 · 상대 요구 {a} · 남은 협상 {n}회', { a: fmt(g.need), n: Math.max(0, g.left) });
+  }
+
   function doNegotiate(id) {
     if (!mktOpen()) { toast('이적시장이 마감됐습니다 · ' + mktNextLabel()); return; }
     var t = ensureMarket(), i, L = null;
@@ -6980,12 +7156,15 @@
     if (tries >= 3) { toast('이 매물은 협상 3회를 모두 썼습니다.'); return; }
     L.negoTries = tries + 1;
     var p = 0.68 - tries * 0.16;
+    var need0 = L.fee;
     if (chance(p)) {
       var cut = 0.80 + Math.random() * 0.10;
       L.fee = Math.max(280, Math.round(L.fee * cut / 50) * 50);
       L.negotiated = 1;
+      t.negLog = { id: L.id, ok: true, need: need0, got: L.fee, left: 3 - L.negoTries, round: S.round };
       toast('협상 성공! 이적료가 ' + fmt(L.fee) + ' 로 내려갔습니다.');
     } else {
+      t.negLog = { id: L.id, ok: false, need: need0, got: need0, left: 3 - L.negoTries, round: S.round };
       toast('상대 구단이 거절했습니다. 이적료는 그대로입니다 · 남은 협상 ' + (3 - L.negoTries) + '회');
     }
     save();
@@ -7096,7 +7275,10 @@
         '<div class="row mkt-btns">' +
         '<button class="btn primary sm" data-act="sign" data-id="' + L.id + '" ' + ((!open) ? 'disabled' : '') + '>영입</button>' +
         '<button class="btn ghost sm" data-act="nego" data-id="' + L.id + '" ' + ((!open || L.negotiated || (L.negoTries || 0) >= 3) ? 'disabled' : '') + '>' + (L.negotiated ? '협상 완료' : ((L.negoTries || 0) >= 3 ? '협상 소진' : '협상 ' + (3 - (L.negoTries || 0)) + '회')) + '</button>' +
-        '</div></div></div>';
+        '</div>' +
+        /* v113 — 직전 협상 결과를 카드 안에 남긴다(호진님: "거절이 토스트 한 줄로 사라진다") */
+        ((t.negLog && t.negLog.id === L.id) ? '<div class="nego-last' + (t.negLog.ok ? ' ok' : '') + '">' + esc(negoLastText(t.negLog)) + '</div>' : '') +
+        '</div></div>';
     }
     if (!cards) {
       cards = '<div class="mkt-empty">' + (open
@@ -9329,6 +9511,8 @@
        기본값으로 채워 **항상 엔진에 전달**한다(경기 시작에서 조용히 초기화되지 않게). */
     if (!S.touch || typeof S.touch !== 'object') { S.touch = touchInit(); }
     if (!S.ctac || typeof S.ctac !== 'object') { S.ctac = { line: 50, press: 50, wide: 50 }; }
+    /* v113 — 새 경기마다 하프타임 팀 토크 시트를 다시 한 번 연다 */
+    if (typeof v113TalkReset === 'function') { v113TalkReset(); }
 
     return {
       homeName: natOn ? natTeamName() : S.club.name,
@@ -9411,10 +9595,9 @@
         };
       })(),
       onHalftime: function () {
-        /* v28 — 하프타임엔 먼저 수석코치 교체 추천서를 띄우고, 교체 횟수가 없으면 기존 교체창으로 */
-        var adv = DS.Match && DS.Match.adviceState ? DS.Match.adviceState() : null;
-        if (adv && adv.subsLeft > 0 && openAdvice(true)) { return; }
-        openSubs(true);
+        /* v113 — 먼저 하프타임 팀 토크 시트(경기당 1회) → 고르거나 건너뛰면 기존 추천서·교체창으로 */
+        if (v113TalkOpen()) { return; }
+        v113HalftimeAfter();
       },
       onHud: function (st) { updateHud(st); },
       /* v84 — 지시를 바꿀 때마다 세이브에 남긴다(다음 경기 킥오프에 그대로 적용) */
@@ -9691,7 +9874,7 @@
       if (win) { S.totals.wins++; } else if (draw) { S.totals.draws++; } else { S.totals.losses++; }
     }
 
-    var points = null, reserveOut = null, pvpOut = null, cupOut = null, smOut = null, contOut = null, cwcOut = null, sm4Out = null, wcOut = null;
+    var points = null, reserveOut = null, pvpOut = null, cupOut = null, smOut = null, contOut = null, cwcOut = null, sm4Out = null, wcOut = null, wkOut = null;
     if (kind === 'league') {
       playMatchRows(gf, ga, oppId);
       S.round++;
@@ -9703,6 +9886,12 @@
       /* v23 — 리그 라운드가 돌면 2군도 같은 라운드를 치른다 */
       reserveOut = playReserveRound();
       points = win ? 3 : (draw ? 1 : 0);
+      /* v113 — 주간 디비전: 리그 경기만 승점·미션에 쌓는다(컵·국대·S매치·PvP 는 호출하지 않는다) */
+      wkOut = null;
+      if (DS.V113) {
+        wkOut = DS.V113.onLeague(S, gf, ga, win);
+        if (wkOut && wkOut.tierUp) { toast(T('디비전 승격 — {t}', { t: T(wkOut.tierUp.name) })); }
+      }
       if (S.round >= S.fixtures.length) { S.seasonOver = true; ensureSeasonReview(); }
       else { maybeLockerEvent(); }
     } else if (kind === 'challenge') {
@@ -10615,10 +10804,10 @@
       '<div class="lv-rate" id="m-rate"></div>' +
       '<div class="lv-tired none" id="m-tired">체력 40% 이하 없음</div>' +
       '</div>' +
-      /* v20 ① — 라이브 터치라인 지시: 한 줄 요약 + 탭하면 열리는 지시판 */
-      '<div class="m-tac"><button class="tl-strip" id="m-tl-strip" data-act="touchdrawer">' +
-      '<span class="tl-lbl">지시</span><span class="tl-chips" id="m-tl-chips">' + touchSummaryHTML() + '</span><span class="tl-go">조작 ›</span></button></div>' +
-      '<div class="m-acts"><button class="btn dark sm wide" data-act="subs">선수 교체</button></div>' +
+      /* v20 ① — 라이브 터치라인 지시 + v113 — [지시][선수 교체]를 한 줄로 묶어 둘 다 40px 터치 영역 */
+      '<div class="m-actrow"><button class="tl-strip" id="m-tl-strip" data-act="touchdrawer">' +
+      '<span class="tl-lbl">지시</span><span class="tl-chips" id="m-tl-chips">' + touchSummaryHTML() + '</span><span class="tl-go">조작 ›</span></button>' +
+      '<button class="btn dark m-sub" data-act="subs">선수 교체</button></div>' +
       '<div class="m-touch" id="m-touch">' + touchDrawerHTML() + '</div>' +
       '</aside></div>' +
 
@@ -10954,27 +11143,61 @@
     box.innerHTML = html;
   }
 
-  /* ═════════════════  v40 — 하프타임 팀 토크 ═════════════════
-     하프타임 패널·수석코치 추천서 양쪽에 같은 줄을 넣는다. 고른 한마디는 후반 시작 배너로 다시 알리고,
-     고르지 않으면 엔진이 중립(talk=null)으로 돌아간다. */
-  var TALK_OPTS = [
-    { k: 'encourage', icon: '🔥', name: '격려', desc: '집중력 소폭 + · 후반 체력 +3' },
-    { k: 'press', icon: '⚡', name: '전술 다그치기', desc: '45~65분 압박·슈팅 ↑ · 체력 소모 ↑' },
-    { k: 'calm', icon: '🧊', name: '침착 유지', desc: '패스 정확도 ↑ · 실수 억제' }
-  ];
+  /* ═════════════════  v113 — 하프타임 팀 토크 (시트 1장) ═════════════════
+     전반 종료(HT) → 팀 토크 시트 1회 → 후반 킥오프.
+       · 선택지 3개(효과 문구·수치를 그대로 노출) · 경기당 1회 · [그냥 후반 시작]으로 건너뛸 수 있다
+       · [자동 개입] 중이거나 이미 고른 경기는 시트를 띄우지 않고 기본값(효과 없음)으로 통과
+       · 고른 한마디는 기존 하프타임 교체창에 '선택 칩'으로만 남는다(중복 선택 방지) */
+  var v113Talk = { shown: 0, key: null };
+  function v113TalkReset() { v113Talk = { shown: 0, key: null }; }
   function talkStateNow() {
     try { return (DS.Match && DS.Match.talkState) ? DS.Match.talkState() : { key: null }; } catch (e) { return { key: null }; }
   }
-  function talkHTML() {
-    var st = talkStateNow(), html = '', i, o;
-    for (i = 0; i < TALK_OPTS.length; i++) {
-      o = TALK_OPTS[i];
-      html += '<button class="tt-btn' + (st.key === o.k ? ' on' : '') + '" data-act="ttalk" data-k="' + o.k + '">' +
-        '<span class="tt-ic">' + o.icon + '</span><b>' + o.name + '</b><em>' + o.desc + '</em></button>';
+  function talkOpts() {
+    if (DS.V113 && DS.V113.TALK) {
+      return DS.V113.TALK.map(function (o) { return { k: o.k, icon: o.icon, name: o.name, fx: o.fx }; });
     }
-    return '<div class="tt-box"><div class="tt-head"><b>🎙 후반 한마디</b>' +
-      '<span>' + (st.key ? esc(st.label) + ' 선택 · 후반 시작에 적용' : '1회 선택 · 고르지 않으면 중립') + '</span></div>' +
-      '<div class="tt-row">' + html + '</div></div>';
+    return [];
+  }
+  /* 하프타임 교체창·추천서에 들어가는 한 줄 — 고른 한마디를 그대로 보여 준다(다시 고르는 버튼은 없다) */
+  function talkHTML() {
+    var st = talkStateNow();
+    if (!st || !st.key) {
+      return '<div class="tt-box quiet"><div class="tt-head"><b>🎙 하프타임 팀 토크</b>' +
+        '<span>이번 경기는 고르지 않았습니다 · 효과 없음</span></div></div>';
+    }
+    return '<div class="tt-box on"><div class="tt-head"><b>🎙 하프타임 팀 토크</b>' +
+      '<span>' + esc(st.fx || '') + '</span></div>' +
+      '<div class="tt-pick"><b>' + esc(st.name || st.label) + '</b><em>후반 시작에 적용</em></div></div>';
+  }
+  /* 자동 진행(자동 개입) 중에는 시트를 띄우지 않는다 */
+  function v113TalkAuto() {
+    try { return !!(DS.Match && DS.Match.isAuto && DS.Match.isAuto()); } catch (e) { return false; }
+  }
+  function v113TalkOpen() {
+    if (!DS.Match || !DS.Match.running) { return false; }
+    if (v113Talk.shown || v113Talk.key) { return false; }
+    if (v113TalkAuto()) { return false; }
+    v113Talk.shown = 1;
+    var body = '<div class="wk-lead">후반 15분을 바꿀 한마디 — 경기당 1회, 고르지 않아도 됩니다</div>' +
+      '<div class="wk-talk-list">' +
+      talkOpts().map(function (o) {
+        return '<button class="wk-talk" data-act="wktalk" data-k="' + o.k + '">' +
+          '<span class="wk-ic">' + o.icon + '</span>' +
+          '<span class="wk-tb"><b>' + esc(o.name) + '</b><em>' + esc(o.fx) + '</em></span>' +
+          '<i class="wk-go">›</i></button>';
+      }).join('') +
+      '</div>' +
+      '<div class="wk-foot"><span>고르지 않으면 효과 없이 후반이 시작됩니다</span>' +
+      '<button class="btn ghost" data-act="wktalkskip">그냥 후반 시작</button></div>';
+    setSheet('🎙 하프타임 팀 토크', body, 'wk-talk-sheet');
+    return true;
+  }
+  /* 시트를 닫은 뒤 — 기존 v28 추천서 → 교체창 순서 그대로 */
+  function v113HalftimeAfter() {
+    var adv = DS.Match && DS.Match.adviceState ? DS.Match.adviceState() : null;
+    if (adv && adv.subsLeft > 0 && openAdvice(true)) { return; }
+    openSubs(true);
   }
 
   /* ═════════════════  교체 ═════════════════ */
@@ -11027,7 +11250,7 @@
       ((st.subs && st.subs.length) ? '<div class="sub-log">' + st.subs.map(function (s2) {
         return '<b>🔄 ' + s2.min + "' " + esc(s2.out) + ' → ' + esc(s2.inn) + (s2.pos ? ' · ' + s2.pos : '') + '</b>';
       }).join('') + '</div>' : '') +
-      '<div class="sub-mood">라커룸 ' + (function () { var t = tiredCount(); return '<b style="color:' + (t ? '#c9662c' : '#2f8f62') + '">선발 평균 체력 ' + S.condition + '</b> · 지친 선수 ' + t + '명 · 시너지 ' + (lockSynText() || '없음'); })() + '</div>' +
+      '<div class="sub-mood">라커룸 ' + (function () { var t = liveTiredCount(); var av = liveSquadAvg(); return '<b style="color:' + (t ? '#c9662c' : '#2f8f62') + '">' + esc(T('선발 평균 체력(경기 중) {c}', { c: av })) + '</b> · ' + esc(T('지친 선수 {n}명', { n: t })) + ' · ' + esc(T('시너지 {s}', { s: lockSynText() || T('해당 없음') })); })() + '</div>' +
       (halftime ? talkHTML() : '') +
       '<div class="sub-cols"><div><div class="sub-title">OUT · 선발</div><div class="sub-list">' + outHTML + '</div></div>' +
       '<div><div class="sub-title">IN · 벤치</div><div class="sub-list">' + inHTML + '</div></div></div>' +
@@ -11219,7 +11442,7 @@
     html += '<div class="adv-panel" role="dialog" aria-label="수석코치 하프타임 교체 추천서">' +
       '<div class="adv-head"><b>📋 수석코치 하프타임 교체 추천서</b>' +
         '<span class="adv-meta">전반 ' + st.minute + "' · " + st.score[0] + ' : ' + st.score[1] +
-        ' · 교체 ' + st.subsLeft + '/' + (st.subsMax || 5) + '</span></div>' +
+        ' · 남은 교체 ' + st.subsLeft + '/' + (st.subsMax || 5) + '회</span></div>' +
       '<div class="adv-sub">전반 평점·체력·경고를 기준으로 최대 ' + ADV.maxRows + '명 · 같은 포지션 미출전 벤치를 1:1로 붙였습니다</div>';
     for (i = 0; i < advDone.length; i++) { html += advDoneHTML(advDone[i]); }
     if (rows.length) {
@@ -13421,7 +13644,9 @@
   /* v44 — 초반 모멘텀 기본값 (QA 하네스는 global.__V44_BASE_MOM 으로 비교 측정) */
   function v44BaseMomentum() {
     if (global.__V44_BASE_MOM != null && isFinite(global.__V44_BASE_MOM)) { return global.__V44_BASE_MOM; }
-    return 18;
+    /* v113 — 킥오프 시작 모멘텀 18 → 40 (호진님: "첫 카드까지 너무 오래 기다린다")
+       카드 코스트는 그대로라 바뀌는 것은 '첫 카드까지 걸리는 시간' 하나다(전투력·밸런스 무변경). */
+    return 40;
   }
 
   function v42MatchPayload(kind, prep) {
@@ -15350,20 +15575,38 @@
       subHalf = false; closeSubs(); return;
     }
     if (act === 'advsubs') { openSubs(true); return; }
-    /* v40 — 하프타임 팀 토크: 고르면 패널을 다시 그리고(선택 표시), 후반 시작 때 배너로 알린다 */
-    if (act === 'ttalk') {
+    /* v40 → v113 — 하프타임 팀 토크: 고르면 패널을 다시 그리고(선택 표시), 후반 시작 때 배너로 알린다 */
+    if (act === 'ttalk' || act === 'wktalk') {
       var ttK = t.getAttribute('data-k');
       if (!DS.Match || !DS.Match.teamTalk) { return; }
       var ttSt = DS.Match.teamTalk(ttK);
       var ttPicked = ttSt && ttSt.key;
-      var ttName = '';
-      for (var ti = 0; ti < TALK_OPTS.length; ti++) { if (TALK_OPTS[ti].k === ttPicked) { ttName = TALK_OPTS[ti].name; } }
-      if (ttPicked) { toast('후반 팀 토크 · ' + ttName + ' — 후반 시작에 적용됩니다'); }
+      v113Talk.key = ttPicked || null;
+      if (document.getElementById('modal') && document.getElementById('modal').classList.contains('on')) {
+        /* 시트에서 골랐다 — 시트를 먼저 닫고 기존 추천서·교체창으로 이어간다 */
+        closeModal();
+        if (ttPicked) { toast(T('후반 팀 토크 · {n} — 후반 시작에 적용됩니다', { n: T(ttSt.name || '') })); }
+        v113HalftimeAfter();
+        return;
+      }
+      if (ttPicked) { toast(T('후반 팀 토크 · {n} — 후반 시작에 적용됩니다', { n: T(ttSt.name || '') })); }
       var advNow = DS.Match.adviceState ? DS.Match.adviceState() : null;
       if (subHalf && advNow && document.querySelector('#m-overlay .adv-panel')) { renderAdvice(advNow); }
       else if (subHalf) { openSubs(true); }
       return;
     }
+    /* v113 — 팀 토크 시트를 건너뛰고 기본값(효과 없음)으로 후반 */
+    if (act === 'wktalkskip') {
+      if (DS.Match && DS.Match.teamTalk) { DS.Match.teamTalk(''); }
+      v113Talk.key = null;
+      closeModal();
+      v113HalftimeAfter();
+      return;
+    }
+    /* v113 — 주간 디비전 상세·미션 수령·정산 확인 */
+    if (act === 'wkopen') { openWkSheet(); return; }
+    if (act === 'wkclaim') { wkClaimAct(t.getAttribute('data-k')); return; }
+    if (act === 'wksettleok') { closeModal(); if (currentTab === 'home') { renderHome(); } return; }
     if (act === 'advsub') {
       var aOut = t.getAttribute('data-out'), aIn = t.getAttribute('data-in');
       var aSt = DS.Match && DS.Match.adviceState ? DS.Match.adviceState() : null;
@@ -15533,6 +15776,8 @@
     ensureV44Season();
     /* v78 — 폼·서사·올스타전 상태 보정(옛 세이브 호환) */
     ensureV78();
+    /* v113 — 주간 디비전 상태 보정 + 주가 넘어졌으면 정산(옛 세이브는 기본값으로 보정) */
+    try { if (DS.V113) { DS.V113.ensure(S); } } catch (eV113) { if (!global.__DS_V113_ERR) { global.__DS_V113_ERR = String(eV113); } }
     ensureFormsAll();
     ensureAdmin();
     /* v94 — ?admin=1 로도 관리자 모드를 켠다(로고 5연타와 같은 상태). 상점 테스트용 진입로. */
@@ -15553,6 +15798,12 @@
     }
     var i;
     for (i = 0; i < S.squad.length; i++) { EXTRA[S.squad[i].id] = S.squad[i]; }
+    /* v113 — 주간 디비전 타이머(1분): 주 경계를 넘으면 정산·리셋, 아니면 배지의 남은 시간만 갱신 */
+    if (DS.V113 && !global.__DS_WK_TIMER) {
+      global.__DS_WK_TIMER = global.setInterval(function () {
+        try { wkTick(); } catch (eWk) { /* 타이머 오류는 게임을 막지 않는다 */ }
+      }, 60000);
+    }
     renderHeader();
     setTab('home');
     /* v89 — 새 구단이면 기본 비서가 첫 브리핑을 연다(이미 경기를 치른 세이브는 건너뛰다). */
@@ -16824,6 +17075,34 @@
         scenario: function (gf, ga, goals) { return DS.V112 ? DS.V112.scenario(gf, ga, goals || []) : ''; },
         eventOpen: function (k) { var ev = ensureEvents(); ev.pending = k; save(); return openLockerEvent(); }
       },
+      /* v113 — 하프타임 팀 토크 · 주간 디비전 QA(하네스 전용) */
+      v113: {
+        talk: function () { return DS.V113 ? DS.V113.qa.talk() : []; },
+        talkSheet: function () { v113Talk = { shown: 0, key: null }; return v113TalkOpen(); },
+        talkState: function () { return talkStateNow(); },
+        talkPick: function (k) { return DS.Match && DS.Match.teamTalk ? DS.Match.teamTalk(k) : null; },
+        talkSkip: function () { if (DS.Match && DS.Match.teamTalk) { DS.Match.teamTalk(''); } v113Talk.key = null; return true; },
+        talkInfo: function () { return (DS.Match && DS.Match.v113) ? DS.Match.v113() : null; },
+        talkAfter: function () { v113HalftimeAfter(); return true; },
+        wk: function () { return DS.V113 ? DS.V113.state(S) : null; },
+        wkRaw: function () { return S.wkdiv ? JSON.parse(JSON.stringify(S.wkdiv)) : null; },
+        badge: function () { var e = document.querySelector('#screen-home .wk-badge'); return e ? e.innerText.replace(/\n/g, ' ').trim() : ''; },
+        open: function () { return openWkSheet(); },
+        claim: function (k) { return DS.V113 ? DS.V113.claim(S, k) : null; },
+        claimUi: function (k) { return wkClaimAct(k); },
+        settleSheet: function (sum) {
+          var s2 = sum || (S.wkdiv && S.wkdiv.settle) || (S.wkdiv && S.wkdiv.hist && S.wkdiv.hist[S.wkdiv.hist.length - 1]);
+          if (!s2) { return false; }
+          setSheet('🏅 ' + T('주간 정산'), wkSettleHTML(s2), 'wk-sheet');
+          return true;
+        },
+        league: function (gf, ga, win) { return DS.V113 ? DS.V113.onLeague(S, gf, ga, win) : null; },
+        setWeekStart: function (ms) { if (S.wkdiv) { S.wkdiv.start = ms; } return S.wkdiv ? S.wkdiv.start : null; },
+        tick: function () { wkTick(); return DS.V113 ? DS.V113.state(S) : null; },
+        save: function () { return save(); },
+        /* 경기 중 실시간 선발 평균 체력(교체창 숫자) */
+        liveAvg: liveSquadAvg
+      },
       /* v99 ④ — 사기 표시 검증용: 화면에 찍힌 값과 내부 계산값을 그대로 대조한다 */
       /* v106 — 사기 → 개인 체력: 화면 값과 내부 값을 그대로 대조한다 */
       mood: function () {
@@ -17354,6 +17633,9 @@
     },
     /* v44 — 하프타임 교체창 높이 검증용 */
     openSubs: function (halftime) { openSubs(!!halftime); return true; },
+    /* v113 — 하프타임 화면 QA 훅 */
+    openAdvice: function (fresh) { return openAdvice(fresh !== false); },
+    openTalkSheet: function () { v113Talk = { shown: 0, key: null }; return v113TalkOpen(); },
     /* v24 — 비동기 PvP 검증용 */
     pvpExport: function () { return myPvpCode(); },
     pvpImport: function (code) { return DS.Pvp.importSquadCode(code); },
@@ -17728,6 +18010,18 @@
       t.badge.style.height = Math.round(bh) + 'px';
       global.__DS_TITLE_BADGE_RECT = { left: Math.round(bx), top: Math.round(by),
         width: Math.round(bw), height: Math.round(bh) };
+      /* v113 — 언어 버튼·캡션 묶음을 배지 '아래 줄'로 내린다(배지와 글자가 겹치던 문제).
+         가로 844×390 · 세로 390×844 둘 다 배지 아래에 앉고, 화면 밖으로 나가면 위로 조인다. */
+      var mount = document.querySelector('#title-splash .ia-title-mount');
+      if (mount) {
+        var mh = mount.offsetHeight || 44;
+        var mtop = by + bh + 6;
+        if (mtop + mh > ch - 6) { mtop = Math.max(6, ch - 6 - mh); }
+        mount.style.top = Math.round(mtop) + 'px';
+        mount.style.right = '8px';
+        var cap = mount.querySelector('.ia-title-cap');
+        if (cap) { cap.style.maxWidth = Math.round(Math.min(cw * 0.56, Math.max(150, bw + 30))) + 'px'; }
+      }
     }
     return rect;
   }

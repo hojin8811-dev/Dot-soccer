@@ -1546,8 +1546,22 @@
        calm(침착 유지) : 패스 정확도·실수 억제 상승
      qaSim·자동 진행처럼 고르지 않은 경기는 talk=null 로 그대로 돌아간다. */
   var talk = null;
-  var TALK_KEYS = { encourage: 1, press: 1, calm: 1 };
-  var TALK_LABEL = { encourage: '🔥 격려', press: '⚡ 전술 다그치기', calm: '🧊 침착 유지' };
+  /* v113 — 선택지·수치를 DS.V113.TALK 한 표로 옮겼다(화면 시트와 엔진이 같은 값을 쓴다).
+       fire(정신 차려, 아직 안 끝났어) : 사기 +6 · 집중력 +4 → 후반 15분(45~60′) 패스 오차 ×0.96 · 마무리 ×1.04
+       pace(우리 페이스 그대로 가자)   : 실수 감소 · 사기 +2 → 후반 15분(45~60′) 오차 ×0.95 · 마무리 ×1.01
+       push(더 밀어붙여)             : 공격 성향 ↑ · 체력 소모 +5% → 후반 전체(45~90′) 슈팅 ×1.08 · 압박 +9 · 소모 ×1.05 */
+  var TALK_KEYS = { fire: 1, pace: 1, push: 1 };
+  function talkEng() {
+    if (!talk) { return null; }
+    var t = (DS.V113 && DS.V113.talkOf) ? DS.V113.talkOf(talk) : null;
+    return (t && t.eng) ? t.eng : null;
+  }
+  function talkWin(e) {
+    if (!e || !halftimeDone) { return false; }
+    var mn = minute();
+    return mn >= (e.from || 45) && mn <= (e.to || 90);
+  }
+  var TALK_LABEL = { fire: '🔥 정신 차려, 아직 안 끝났어', pace: '🧊 우리 페이스 그대로 가자', push: '⚡ 더 밀어붙여' };
   var v40t = {
     fastBreak: { home: 0, away: 0 },        /* 라인이 올라온 상대에게 연 빠른 역습 */
     fastBreakRuns: 0,                       /* 역습 동시 침투 인원 */
@@ -1561,7 +1575,7 @@
   /* v40 — 팀 토크 효과가 걸리는 구간: 후반 45~65분.
      halfNo 는 하프타임을 실제로 통과(M.resume)해야 2가 되므로, qaSim 처럼 하프타임을 건너뛰고
      돌리는 경로에서도 같은 판정이 되도록 halftimeDone 을 기준으로 삼는다. */
-  function talkWindow() { return halftimeDone && minute() >= 45 && minute() <= 65; }
+  function talkWindow() { var e = talkEng(); return !!e && talkWin(e); }
   function talkOn(side, key) { return side === 'home' && talk === key; }
   /* v40 — 세트피스 키커의 기본기(s/t)와 전담 능력치(fk/ck)를 −1~+1 한 값으로 모은다.
      상세창의 '기본기 s/t'와 '세트피스 FK·코너킥'이 실제 프리킥·코너 결과에 반영되게 하는 축이다. */
@@ -2038,6 +2052,10 @@
     on: false,
     ang: Math.PI / 4,        /* 45° — 사선 대각 */
     tilt: 0.80,              /* 세로 눌림(2.5D 아이소메트릭) — v63b 0.56 → 0.80 */
+    /* v113 — 전체뷰에서는 눌림을 0.58로 조금 눕혀 다이아몬드가 화면 폭을 더 쓴다.
+       예전에는 세로(높이)에 맞춰 줄이다 보니 844×390에서 좌우 여백이 37%나 남았다(호진님 지적). */
+    fullTilt: 0.54,
+    t: 0.80,                 /* 이번 프레임에 실제로 쓰는 눌림값(뷰에 따라 tilt/fullTilt) */
     k: 4,                    /* 월드 1단위 → 화면 px (resize 때 재계산) */
     cx: 0, cy: 0,            /* 피치 중심의 화면 좌표 */
     ca: 0.7071, sa: 0.7071,
@@ -2048,8 +2066,9 @@
   function isoCalc() {
     var ca = Math.cos(ISO.ang), sa = Math.sin(ISO.ang);
     ISO.ca = ca; ISO.sa = sa;
+    ISO.t = (camMode === 'full') ? ISO.fullTilt : ISO.tilt;
     ISO.extW = WORLD_H * ca + WORLD_W * sa;
-    ISO.extH = (WORLD_H * sa + WORLD_W * ca) * ISO.tilt;
+    ISO.extH = (WORLD_H * sa + WORLD_W * ca) * ISO.t;
     ISO.k = Math.min((W * 0.995) / ISO.extW, (H * ISO.fit) / ISO.extH);
     ISO.cx = W / 2;
     ISO.cy = H / 2;
@@ -2061,14 +2080,14 @@
   function isoScreen(wx, wy) {
     var dx = wx - WORLD_W / 2, dy = wy - WORLD_H / 2;
     var u = (-dy * ISO.ca + dx * ISO.sa) * ISO.k;
-    var v = (dy * ISO.sa + dx * ISO.ca) * ISO.k * ISO.tilt;
+    var v = (dy * ISO.sa + dx * ISO.ca) * ISO.k * ISO.t;
     var n = dy / WORLD_H;                         /* -0.5(먼쪽) ~ +0.5(가까운쪽) */
     return { x: ISO.cx + u, y: ISO.cy + v, v: clamp(0.5 + n, 0, 1), s: 1 + n * 0.16 };
   }
   /* 사선 화면 좌표 → 월드 (미니맵에 카메라 사각형을 그릴 때만 쓴다) */
   function isoUnproject(sx, sy) {
     var u = (sx - ISO.cx) / ISO.k;
-    var v = (sy - ISO.cy) / (ISO.k * ISO.tilt);
+    var v = (sy - ISO.cy) / (ISO.k * ISO.t);
     var dx = u * ISO.sa + v * ISO.ca;
     var dy = -u * ISO.ca + v * ISO.sa;
     return { x: dx + WORLD_W / 2, y: dy + WORLD_H / 2 };
@@ -3544,7 +3563,7 @@
       /* v38 — 유저가 고른 커스텀 압박 지시 */
       press += ctacPress();
       /* v40 — 하프타임 '전술 다그치기': 후반 45~65분은 한 발 더 나가서 붙는다 */
-      if (talkOn('home', 'press') && talkWindow()) { press += 9; }
+      (function () { var e = talkEng(); if (e && e.press && talkWin(e)) { press += e.press; } })();
       /* v42 — 감독 스킬 [압박 트리거] · 주장의 품격 */
       press += (v42cfg.mgrPress || 0) + v42t.captainPress;
       /* v107 — 스페셜 비서 메인 [압박·활동량] : 지정 포메이션의 해당 포지션만 */
@@ -4567,6 +4586,8 @@
   /* v30 — 중계뷰 / 전체뷰 토글. 전체뷰는 줌 1.0으로 피치 전체와 전술 배치를 한눈에. */
   M.setView = function (mode) {
     camMode = mode === 'full' ? 'full' : 'broadcast';
+    /* v113 — 전체뷰/중계뷰에 따라 사선 피치의 눌림·배율을 다시 계산한다(폭을 더 쓰는 전체뷰) */
+    if (ISO.on) { isoCalc(); }
     if (camMode === 'full') { cam.z = CAM_Z_FULL; cam.x = W / 2; cam.y = H / 2; }
     else if (!(cam.z > CAM_Z_FULL + 0.0005)) { cam.z = CAM_Z0; }
     camClampToView();
@@ -4600,7 +4621,7 @@
   M.isoState = function () {
     return {
       on: ISO.on, mode: ISO.on ? 'iso' : 'flat',
-      angleDeg: Math.round(ISO.ang * 180 / Math.PI), tilt: ISO.tilt,
+      angleDeg: Math.round(ISO.ang * 180 / Math.PI), tilt: ISO.t, tiltBase: ISO.tilt, tiltFull: ISO.fullTilt,
       k: Math.round(ISO.k * 1000) / 1000, view: camMode,
       zoom: Math.round(cam.z * 1000) / 1000,
       extW: Math.round(ISO.extW * 10) / 10, extH: Math.round(ISO.extH * 10) / 10
@@ -7697,7 +7718,7 @@
       /* v39 — 슈퍼 조커: 후반 교체 자원의 탄력으로 체력 소모가 줄어든다 */
       if (p.side === 'home' && buffOf('jokersub') > 0) { drain *= (minute() >= 60 ? 0.84 : 0.92); }
       /* v40 — 전술 다그치기: 후반 45~65분은 발이 더 빠져나간다(체력 소모 소폭 증가) */
-      if (talkOn('home', 'press') && talkWindow()) { drain *= 1.07; }
+      (function () { var e0 = talkEng(); if (p.side === 'home' && e0 && e0.drainK !== 1 && talkWin(e0)) { drain *= e0.drainK; } })();
       /* v38 — 헌신형·시너지는 체력 소모가 적다 */
       drain *= (1 - lockVal(p, 'stamina') - synOf(p.side, 'dev') * 0.6);
       /* v69 ① — 한 명이 퇴장하면 남은 10명이 그 자리를 메우느라 더 뛴다(체력 소모 증가) */
@@ -8811,8 +8832,9 @@
     if (v42cfg.rule && v42cfg.rule.passErr) { err *= v42cfg.rule.passErr; }
     /* v40 — 하프타임 팀 토크: 침착 유지는 실수를 줄이고, 격려는 집중력을 조금 올린다 */
     if (p.side === 'home' && talk) {
-      if (talk === 'calm') { err *= 0.80; }
-      else if (talk === 'encourage') { err *= 0.94; }
+      /* v113 — 선택지 표(DS.V113.TALK)의 오차 계수를 그대로 건다(효과 구간은 표의 from~to) */
+      var _te1 = talkEng();
+      if (_te1 && _te1.errK !== 1 && talkWin(_te1)) { err *= _te1.errK; }
     }
     /* 감독 패스율 업·조직력 업: 패스 오차를 줄인다 */
     if (p.side === 'home') { err *= (1 - clamp(mfx('pass') * 0.05 + mfx('org') * 0.015, 0, 0.55)); }
@@ -9896,9 +9918,9 @@
       if (p.side === 'home' && buffOf('roar') > 0) { pShot *= 1.08; }
       /* v40 — 하프타임 팀 토크: 격려는 집중력을, 침착은 마무리 선택을, 다그치기는 후반 초반 슈팅 물량을 민다 */
       if (p.side === 'home' && talk) {
-        if (talk === 'press' && talkWindow()) { pShot *= 1.10; }
-        else if (talk === 'encourage') { pShot *= 1.03; }
-        else if (talk === 'calm') { pShot *= 1.02; }
+        /* v113 — 선택지 표의 마무리 계수(사기)만 얹는다 */
+        var _te2 = talkEng();
+        if (_te2 && _te2.shotK !== 1 && talkWin(_te2)) { pShot *= _te2.shotK; }
       }
       /* v48 — 오픈 찬스라도 '완전히 열린'(수비 9 이상) 경우에만 중거리 슛을 강제한다 */
       if (openChance && (inBox || pressure > 9)) { pShot = Math.max(pShot, inBox ? 1.0 : 0.86); }
@@ -18288,6 +18310,25 @@
   /* v79 — 관리자 모드 '경기 스킵'. 가짜 점수가 아니라 실제 판정(step)을 90분 끝까지 그대로 돌린다.
      하프타임 팀 토크·컷인 대기는 건넌다(자동 진행과 같은 방식). 끝나면 endMatch 가
      cfg.onEnd → finishMatch 를 불러 결과서·승점·폼·FA컵 진출이 정상 경기와 똑같이 처리된다. */
+  /* v113 — QA 전용: 전반 종료(하프타임)까지 실제 step 으로 돌린다.
+     하프타임 진입 순간 cfg.onHalftime 이 불리므로 화면 시트도 실제 경로로 뜬다. */
+  M.qaToHalf = function (maxSteps) {
+    if (!M.running) { return null; }
+    var n = 0, lim = maxSteps || Math.round(62 * PER_MIN / (1 / 60));
+    while (!M.halftime && M.phase !== 'ended' && n < lim) { step(1 / 60); n += 1; }
+    return { half: !!M.halftime, min: Math.round(minute()), paused: !!M.paused, n: n, score: M.homeScore + ':' + M.awayScore };
+  };
+  /* v113 — QA 전용: 목표 분까지 진행(하프타임 일시정지는 건넌다). 팀 토크 효과 구간 확인용 */
+  M.qaRunTo = function (targetMin, maxSteps) {
+    if (!M.running) { return null; }
+    var t = Math.max(0, Math.min(90, targetMin || 46));
+    var n = 0, lim = maxSteps || Math.round((t + 6) * PER_MIN / (1 / 60));
+    while (minute() < t && M.phase !== 'ended' && n < lim) {
+      if (M.paused) { M.paused = false; M.halftime = false; }
+      step(1 / 60); n += 1;
+    }
+    return { min: Math.round(minute()), paused: !!M.paused, half: !!M.halftime, n: n, score: M.homeScore + ':' + M.awayScore };
+  };
   /* v80 — QA 전용: 시계를 옮긴 뒤 교체(후반 조커 검증). 화면·저장에는 영향 없음. */
   M.qaSubAt = function (minWanted, inId, outId) {
     if (!M.running) { return false; }
@@ -18783,28 +18824,23 @@
     return ctacState();
   };
 
-  /* ═════════ v40 — 하프타임 팀 토크 ═════════
+  /* ═════════ v40 — 하프타임 팀 토크 (v113에서 선택지·수치를 DS.V113.TALK 표로 이관) ═════════
      하프타임 패널에서 감독이 후반 한마디를 1회 고르면 후반 시작과 함께 효과가 걸린다.
-     · encourage(격려)        : 후반 시작 체력 +3 · 슈팅 정확도 소폭 · 패스 오차 −6%
-     · press(전술 다그치기) : 후반 45~65분 압박 +9 · 슈팅 빈도 ×1.10 · 체력 소모 ×1.07
-     · calm(침착 유지)       : 패스 오차 ×0.80 · 마무리 선택 ×1.02
+     · fire / pace / push — 수치·효과 구간은 v113.js 의 표가 단일 출처.
+     고르지 않으면 talk=null 로 지금까지와 완전히 같은 경기가 된다(QA·자동 진행 경로). */
+  /* ═════════ v40/v113 — 하프타임 팀 토크 ═════════
+     v113 — 선택지와 수치는 DS.V113.TALK 한 표에서만 온다(화면 시트·QA·엔진이 같은 값).
+     · fire : 사기 +6 · 집중력 +4  → 후반 15분(45~60′) 패스 오차 ×0.96 · 마무리 ×1.04
+     · pace : 실수 감소 · 사기 +2  → 후반 15분(45~60′) 패스 오차 ×0.95 · 마무리 ×1.01
+     · push : 공격 성향 ↑ · 체력 −  → 후반 전제(45~90′) 슈팅 ×1.08 · 압박 +9 · 소모 ×1.05
      고르지 않으면 talk=null 로 지금까지와 완전히 같은 경기가 된다(QA·자동 진행 경로). */
   function applyTeamTalk() {
     if (!talk) { return null; }
-    var i, q;
-    if (talk === 'encourage') {
-      for (i = 0; i < players.length; i++) {
-        q = players[i];
-        if (q.side === 'home' && !q.off) { q.stam = clamp(q.stam + 3, 3, 100); }
-      }
-    }
-    var sub = talk === 'encourage' ? '집중력 소폭 보너스 · 후반 시작 체력 +3'
-      : (talk === 'press' ? '후반 45~65분 압박·슈팅 상승 · 체력 소모 소폭 증가'
-        : '패스 정확도 상승 · 실수 억제');
+    var sub = (DS.I18N && DS.I18N.t) ? DS.I18N.t(DS.V113 ? DS.V113.talkFx(talk) : '') : '';
     banner(TALK_LABEL[talk], sub, 'talk');
     bannerT = 2.6;
     v40t.talkBanner += 1;
-    say('📣 하프타임 팀 토크 — ' + TALK_LABEL[talk] + '. ' + sub + '.', 'tactic');
+    say('📣 ' + TALK_LABEL[talk] + ' — ' + sub, 'tactic');
     hudDirty = true;
     return { key: talk, sub: sub };
   }
@@ -18818,9 +18854,28 @@
     return M.talkState();
   };
   M.talkState = function () {
+    var e = talkEng();
     return {
       key: talk, label: talk ? TALK_LABEL[talk] : '중립(선택 없음)', keyLabel: talk ? TALK_LABEL[talk] : '',
-      window: talkWindow(), half: halftimeDone ? 2 : 1, minute: Math.round(minute())
+      name: talk ? ((DS.V113 && DS.V113.talkName(talk)) || '') : '',
+      fx: talk ? ((DS.V113 && DS.V113.talkFx(talk)) || '') : '',
+      eng: e ? { from: e.from, to: e.to, errK: e.errK, shotK: e.shotK, press: e.press, drainK: e.drainK } : null,
+      window: talkWindow(), window15: !!(e && talkWin(e)),
+      half: halftimeDone ? 2 : 1, minute: Math.round(minute())
+    };
+  };
+  /* v113 — 검수용: 지금 이 순간 엔진에 걸린 팀 토크 계수(선수 1명 기준)과 적용 여부 */
+  M.v113 = function () {
+    var e = talkEng();
+    return {
+      talk: talk, name: talk ? ((DS.V113 && DS.V113.talkName(talk)) || TALK_LABEL[talk]) : '',
+      fx: talk ? ((DS.V113 && DS.V113.talkFx(talk)) || '') : '',
+      eng: e ? { from: e.from, to: e.to, errK: e.errK, shotK: e.shotK, press: e.press, drainK: e.drainK } : null,
+      minute: Math.round(minute()), halfDone: !!halftimeDone, halftime: !!M.halftime,
+      window: !!talkWin(e), applied: v40t.talkBanner,
+      /* 지금 적용 중인 계수(구간 밖이면 1) */
+      live: { errK: (e && talkWin(e)) ? e.errK : 1, shotK: (e && talkWin(e)) ? e.shotK : 1,
+        press: (e && talkWin(e)) ? e.press : 0, drainK: (e && talkWin(e)) ? e.drainK : 1 }
     };
   };
   M.ctacState = ctacState;
@@ -19425,7 +19480,7 @@
       shown += 1;
     }
     return {
-      on: ISO.on, view: camMode, angleDeg: Math.round(ISO.ang * 180 / Math.PI), tilt: ISO.tilt,
+      on: ISO.on, view: camMode, angleDeg: Math.round(ISO.ang * 180 / Math.PI), tilt: ISO.t, tiltBase: ISO.tilt, tiltFull: ISO.fullTilt,
       k: Math.round(ISO.k * 1000) / 1000, zpx: Math.round(ISO.zpx * 100) / 100,
       canvas: { w: W, h: H }, extW: Math.round(ISO.extW * 10) / 10, extH: Math.round(ISO.extH * 10) / 10,
       cam: { x: Math.round(cam.x * 10) / 10, y: Math.round(cam.y * 10) / 10, z: Math.round(cam.z * 1000) / 1000 },

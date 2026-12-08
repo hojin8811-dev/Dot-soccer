@@ -439,13 +439,13 @@
 
   /* ───────────────────────── 제목·메타 ───────────────────────── */
   var TITLES = {
-    ko: '꼬마일레븐 FC v108 — 글로벌 다국어 7종 · 16개국 리그 선택 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v108 — 7 Languages · 16 Country Leagues · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v108 — 7言語対応 · 16か国リーグ選択 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v108 — 7種語言 · 16國聯賽選擇 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v108 — 7 ngôn ngữ · 16 giải quốc gia · RPG quản lý CLB bóng đá',
-    es: 'Little Eleven FC v108 — 7 idiomas · 16 ligas de países · RPG de gestión de clubes',
-    pt: 'Little Eleven FC v108 — 7 idiomas · 16 ligas de países · RPG de gestão de clubes'
+    ko: '꼬마일레븐 FC v113 — 하프타임 팀 토크 · 주간 디비전 · 7개 언어 · 축구 구단 경영 RPG',
+    en: 'Little Eleven FC v113 — Half-time Team Talk · Weekly Division · 7 Languages · Football Club Manager RPG',
+    ja: 'リトルイレブンFC v113 — ハーフタイムのチームトーク · 週間ディビジョン · 7言語 · サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC v113 — 中場團隊喊話 · 每週分區 · 7種語言 · 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC v113 — Nói chuyện giờ nghỉ · Hạng đấu tuần · 7 ngôn ngữ · RPG quản lý CLB',
+    es: 'Little Eleven FC v113 — Charla del descanso · División semanal · 7 idiomas · RPG de gestión',
+    pt: 'Little Eleven FC v113 — Conversa do intervalo · Divisão semanal · 7 idiomas · RPG de gestão'
   };
 
   function syncChrome() {
@@ -560,6 +560,8 @@
       '<div class="ia-title-cap">' + (CAPTIONS[IA.lang] || CAPTIONS.en) + '</div>';
     ts.appendChild(wrap);
     IA.bindButton(wrap);
+    /* v113 — 배지 아래 줄에 앉힐 자리를 다시 잰다(타이틀 레이아웃이 배지 위치를 안다) */
+    try { if (global.__DS_TITLE_LAYOUT) { global.__DS_TITLE_LAYOUT(); } } catch (eTL) { /* 무시 */ }
   }
 
   /* ───────────────────────── 부팅 ───────────────────────── */
