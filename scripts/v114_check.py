@@ -56,7 +56,7 @@ def open_page(pw, w=844, h=390):
     pg.on('console', lambda m: errs.append('console:' + m.text[:200])
           if (m.type == 'error' and 'Failed to load resource' not in m.text) else None)
     bad = []
-    pg.on('response', lambda r: bad.append(r.status + ' ' + r.url.split('127.0.0.1:%d' % PORT)[-1])
+    pg.on('response', lambda r: bad.append(str(r.status) + ' ' + r.url.split('127.0.0.1:%d' % PORT)[-1])
           if r.status >= 400 else None)
     pg.goto(BASE + '/index.html?notitle=1&noopening=1&lang=ko', wait_until='domcontentloaded')
     pg.wait_for_timeout(2600)
