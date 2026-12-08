@@ -440,13 +440,13 @@
   /* ───────────────────────── 제목·메타 ───────────────────────── */
   /* v116 — 긴급 수정(가독성·겹침·이름 표시). 문구는 7개 언어로 손번역. */
   var TITLES = {
-    ko: '꼬마일레븐 FC v121 — 전술판 MF 겹침 해소 · 선택상자(select) 가독성 · 비서 전신 브리핑 · 7개 언어 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v121 — Pitch Overlap Fixed · Readable Dropdowns · Secretary Full-body Briefing · 7 Languages · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v121 — 戦術版の選手重なり解消 · 選択ボックスの視認性 · 秘書の全身ブリーフィング · 7言語 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v121 — 戰術板球員重疊修正 · 下拉選單可讀性 · 秘書全身匯報 · 7種語言 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v121 — Sửa chồng lấp trên sân · Hộp chọn dễ đọc · Thư ký báo cáo toàn thân · 7 ngôn ngữ · RPG quản lý CLB',
-    es: 'Little Eleven FC v121 — Sin solapes en el campo · Selectores legibles · Informe de la secretaria · 7 idiomas · RPG de gestión',
-    pt: 'Little Eleven FC v121 — Sem sobreposição no campo · Seletores legíveis · Relatório da secretária · 7 idiomas · RPG de gestão'
+    ko: '꼬마일레븐 FC v122 — 비서 12명 전신 3포즈 · 결과서·이벤트 브리핑 · 새 기본 비서 강준호 · 7개 언어 · 축구 구단 경영 RPG',
+    en: 'Little Eleven FC v122 — 12 Secretaries, 3 Full-body Poses · Result & Event Briefings · New Secretary Junho · 7 Languages · Football Club Manager RPG',
+    ja: 'リトルイレブンFC v122 — 秘書12人の全身3ポーズ · 結果・イベント報告 · 新秘書ジュノ · 7言語 · サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC v122 — 12位秘書3種全身姿勢 · 賽果與事件匯報 · 新秘書俊浩 · 7種語言 · 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC v122 — 12 thư ký, 3 tư thế toàn thân · Báo cáo kết quả & sự kiện · Thư ký mới Junho · 7 ngôn ngữ · RPG quản lý CLB',
+    es: 'Little Eleven FC v122 — 12 secretarios, 3 poses de cuerpo entero · Informes de resultados y eventos · Nuevo secretario Junho · 7 idiomas · RPG de gestión',
+    pt: 'Little Eleven FC v122 — 12 secretários, 3 poses de corpo inteiro · Relatórios de resultados e eventos · Novo secretário Junho · 7 idiomas · RPG de gestão'
   };
 
 

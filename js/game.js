@@ -466,10 +466,17 @@
        tut      : 첫 시작 브리핑(감독님께 설명) 진행 { done, step, runs }
        brief    : 마지막으로 띄운 경기 보고의 라운드(같은 경기로 두 번 띄우지 않는다)
        hide     : 홈 한 줄 배너 닫기(라운드 단위) */
+  /* v122 — 기본(tier basic) 비서 id 목록 — 강준호·한하늘. 모두 무료 해금, 새 게임 기본은 강준호 */
+  function secBasicIds() {
+    var out = [], i, arr = DS.SECRETARIES || [];
+    for (i = 0; i < arr.length; i++) { if (arr[i] && arr[i].tier === 'basic') { out.push(arr[i].id); } }
+    if (!out.length) { out = [DS.SECRETARY_DEFAULT || 'sec_junho']; }
+    return out;
+  }
   function defaultSecretary() {
     return {
-      id: DS.SECRETARY_DEFAULT || 'sec_haneul',
-      unlocked: [DS.SECRETARY_DEFAULT || 'sec_haneul'],
+      id: DS.SECRETARY_DEFAULT || 'sec_junho',
+      unlocked: secBasicIds(),
       tut: { done: false, step: 0, runs: 0 },
       /* v91 — 창단식(구단명·유니폼·엠블럼)을 마쳤는지. 새 게임만 false */
       found: false,
@@ -484,11 +491,17 @@
   }
   function secState() {
     if (!S.secretary || typeof S.secretary !== 'object') { S.secretary = defaultSecretary(); }
-    var x = S.secretary;
-    if (!Array.isArray(x.unlocked)) { x.unlocked = [DS.SECRETARY_DEFAULT || 'sec_haneul']; }
-    if (x.unlocked.indexOf(DS.SECRETARY_DEFAULT || 'sec_haneul') < 0) { x.unlocked.unshift(DS.SECRETARY_DEFAULT || 'sec_haneul'); }
+    var x = S.secretary, i, bi = secBasicIds();
+    if (!Array.isArray(x.unlocked)) { x.unlocked = secBasicIds(); }
+    /* v122 — 기본 비서는 모두 무료 해금(강준호·한하늘). 기본이 바뀌어도 예전 기본 비서 선택은 유지된다 */
+    for (i = 0; i < bi.length; i++) {
+      if (x.unlocked.indexOf(bi[i]) < 0) { x.unlocked.unshift(bi[i]); }
+    }
+    if (x.unlocked.indexOf(DS.SECRETARY_DEFAULT || 'sec_junho') < 0) { x.unlocked.unshift(DS.SECRETARY_DEFAULT || 'sec_junho'); }
     /* v94 — 상점에서 산 스페셜 비서는 세이브의 unlocked 에 들어오기 전(부팅 직후)에도 선택을 유지한다 */
-    if (!x.id || (x.unlocked.indexOf(x.id) < 0 && !iapOwns(x.id))) { x.id = DS.SECRETARY_DEFAULT || 'sec_haneul'; }
+    /* v122 — 한하늘이 스페셜로 승격했다. 예전에 기본 비서로 그녀를 모시던 세이브는 그대로 유지한다(자동 해금) */
+    if (x.id === 'sec_haneul' && x.unlocked.indexOf('sec_haneul') < 0) { x.unlocked.unshift('sec_haneul'); }
+    if (!x.id || (x.unlocked.indexOf(x.id) < 0 && !iapOwns(x.id))) { x.id = DS.SECRETARY_DEFAULT || 'sec_junho'; }
     if (!x.tut || typeof x.tut !== 'object') { x.tut = { done: false, step: 0, runs: 0 }; }
     if (typeof x.tut.done !== 'boolean') { x.tut.done = !!(S.totals && S.totals.matches > 0); }
     if (typeof x.tut.step !== 'number') { x.tut.step = 0; }
@@ -915,9 +928,16 @@
       if (typeof d.tut.done !== 'boolean') { d.tut.done = !!(d.totals && d.totals.matches > 0); }
       /* v89 — 구단 비서 상태 보정. 옛 세이브(이미 경기를 치른 구단)는 첫 브리핑을 접어 둔다. */
       if (!d.secretary || typeof d.secretary !== 'object') { d.secretary = defaultSecretary(); }
-      if (!Array.isArray(d.secretary.unlocked)) { d.secretary.unlocked = [DS.SECRETARY_DEFAULT || 'sec_haneul']; }
-      if (d.secretary.unlocked.indexOf(DS.SECRETARY_DEFAULT || 'sec_haneul') < 0) { d.secretary.unlocked.unshift(DS.SECRETARY_DEFAULT || 'sec_haneul'); }
-      if (!d.secretary.id || d.secretary.unlocked.indexOf(d.secretary.id) < 0) { d.secretary.id = DS.SECRETARY_DEFAULT || 'sec_haneul'; }
+      if (!Array.isArray(d.secretary.unlocked)) { d.secretary.unlocked = secBasicIds(); }
+      /* v122 — 기본 비서는 모두 무료 해금. 예전 기본 비서(한하늘) 선택은 그대로 둔다 */
+      var _bi = secBasicIds(), _bj;
+      for (_bj = 0; _bj < _bi.length; _bj++) {
+        if (d.secretary.unlocked.indexOf(_bi[_bj]) < 0) { d.secretary.unlocked.unshift(_bi[_bj]); }
+      }
+      if (d.secretary.unlocked.indexOf(DS.SECRETARY_DEFAULT || 'sec_junho') < 0) { d.secretary.unlocked.unshift(DS.SECRETARY_DEFAULT || 'sec_junho'); }
+      /* v122 — 한하늘 스페셜 승격: 예전 기본 비서로 그녀를 모시던 세이브는 자동 해금해 선택을 잃지 않게 */
+      if (d.secretary.id === 'sec_haneul' && d.secretary.unlocked.indexOf('sec_haneul') < 0) { d.secretary.unlocked.unshift('sec_haneul'); }
+      if (!d.secretary.id || d.secretary.unlocked.indexOf(d.secretary.id) < 0) { d.secretary.id = DS.SECRETARY_DEFAULT || 'sec_junho'; }
       if (!d.secretary.tut || typeof d.secretary.tut !== 'object') {
         d.secretary.tut = { done: !!(d.totals && d.totals.matches > 0), step: 0, runs: 0 };
       }
@@ -2029,8 +2049,65 @@
   function secArt(sec) { return (sec && sec.art) || 'assets/secretaries/sec_haneul.webp'; }
   function secFaceBg(sec) { return "background-image:url('" + secArt(sec) + "')"; }
   /* v90 — 전신 아트(무대에 세우는 컷). 전신 컷이 없는 스페셜 비서는 초상화로 대체한다. */
-  function secHasFull(sec) { return !!(sec && sec.fullArt); }
-  function secFullArt(sec) { return (sec && sec.fullArt) || secArt(sec); }
+  function secHasFull(sec) { return !!(sec && (sec.fullArt || (sec.fullArts && sec.fullArts.length))); }
+  /* v122 — 전신 3포즈를 보고가 열릴 때마다 돌려 쓴다(첫 등장은 1포즈).
+     자리마다(무대·결과서/이벤트 모달·경기 중 제보) 자기 순번을 가진다 — 그래야 결과서를 열 때마다
+     늘 다음 포즈가 나오고, 중간에 뜬 다른 보고가 순번을 먹어 버리지 않는다.
+     SEC_POSE['id|자리'] = 지금 서 있는 포즈 번호. 무대 안에서 단계만 넘길 때는 유지된다. */
+  var SEC_POSE = {};
+  function secPoses(sec) {
+    if (!sec) { return []; }
+    if (sec.fullArts && sec.fullArts.length) { return sec.fullArts; }
+    return sec.fullArt ? [sec.fullArt] : [];
+  }
+  function secPoseKey(sec, ctx) { return (sec ? sec.id : '') + '|' + (ctx || ''); }
+  function secPoseIdx(sec, ctx) {
+    var i = sec ? SEC_POSE[secPoseKey(sec, ctx)] : 0;
+    return (typeof i === 'number' && i >= 0) ? i : 0;
+  }
+  function secFullArt(sec, ctx) {
+    var p = secPoses(sec);
+    return p.length ? p[secPoseIdx(sec, ctx) % p.length] : secArt(sec);
+  }
+  /* 다음 포즈로 넘기고 그 경로를 돌려준다(보고·이벤트가 새로 열릴 때마다 호출) */
+  function secPoseAdvance(sec, ctx) {
+    var p = secPoses(sec), i;
+    if (!p.length) { return ''; }
+    i = SEC_POSE[secPoseKey(sec, ctx)];
+    i = (typeof i === 'number' && i >= 0) ? (i + 1) % p.length : 0;
+    SEC_POSE[secPoseKey(sec, ctx)] = i;
+    return p[i];
+  }
+  /* v122 — 모달(경기 결과서·락커룸 이벤트·시즌 결산·보고 시트) 옆에 전신을 세운다.
+     #modal 은 flex 이고 .sec-cast-on 이 오른쪽에 전신 자리(gutter)를 비워 둔다 → 글자·점수·버튼을
+     가리지 않는다. 닫기는 closeModal 이 className 을 비우면서 함께 정리된다. */
+  function secCastClear() {
+    var m = document.getElementById('modal'), f;
+    if (!m) { return; }
+    m.classList.remove('sec-cast-on');
+    f = m.querySelector ? m.querySelector('.sec-modalfig') : null;
+    if (f && f.parentNode) { f.parentNode.removeChild(f); }
+  }
+  var SEC_CAST_KEY = null;      /* v122 — 같은 보고를 두 번 그릴 때 포즈를 또 넘기지 않게 하는 열쇠 */
+  function secCastModal(key) {
+    var m = document.getElementById('modal'), sec, src, fig, adv;
+    if (!m) { return; }
+    sec = secCur();
+    /* key 를 주면 그 보고가 바뀔 때만 포즈를 넘긴다(다시 그리기·다시 열기에서는 그대로) */
+    adv = (key == null) || (key !== SEC_CAST_KEY);
+    if (key != null) { SEC_CAST_KEY = key; }
+    src = adv ? (secPoseAdvance(sec, 'modal') || secFullArt(sec, 'modal')) : secFullArt(sec, 'modal');
+    secCastClear();
+    if (!src) { return; }
+    m.classList.add('sec-cast-on');
+    fig = document.createElement('div');
+    fig.className = 'sec-modalfig';
+    fig.setAttribute('data-sec', sec.id);
+    fig.setAttribute('data-pose', src);
+    fig.setAttribute('aria-hidden', 'true');
+    fig.innerHTML = '<div class="smf-glow"></div><img class="smf-img" src="' + src + '" alt="" draggable="false">';
+    m.appendChild(fig);
+  }
   function secTutSteps() { return secTutDef().length; }
 
   /* ═════════ v90 — 전신 기상캐스터 무대 ═════════
@@ -2043,9 +2120,9 @@
   var SEC_CLOSING = false;
   var SEC_CLOSE_T = null;        /* 퇴장 대기 타이머 — 그 사이 무대를 다시 열면 취소한다 */
   function secCastHTML(sec) {
-    return '<div class="sec-cast-zone" data-sec="' + esc(sec.id) + '">' +
+    return '<div class="sec-cast-zone" data-sec="' + esc(sec.id) + '" data-pose="' + secPoseIdx(sec, 'stage') + '">' +
       '<div class="sec-halo"></div><div class="sec-floor"></div>' +
-      '<img class="sec-cast' + (secHasFull(sec) ? '' : ' is-portrait') + '" src="' + secFullArt(sec) + '"' +
+      '<img class="sec-cast' + (secHasFull(sec) ? '' : ' is-portrait') + '" src="' + secFullArt(sec, 'stage') + '"' +
       ' alt="' + esc(sec.name) + ' ' + esc(sec.role) + ' 전신" draggable="false">' +
       /* v121 — 인물 가장자리를 무대(어두운 스크림)에 스며들게 하는 비네트. 액자처럼 보이던 네모 테두리를 지운다 */
       '<div class="sec-vig" aria-hidden="true"></div>' +
@@ -2077,6 +2154,8 @@
     if (!ov) { return null; }
     if (SEC_CLOSE_T) { global.clearTimeout(SEC_CLOSE_T); SEC_CLOSE_T = null; }
     SEC_CLOSING = false;
+    /* v122 — 무대가 새로 열릴 때마다 다음 전신 포즈로 넘어간다(같은 보고 안의 단계 이동은 그대로) */
+    secPoseAdvance(secCur(), 'stage');
     ov.innerHTML = secStageHTML(mood, panelHTML, closeable);
     ov.classList.add('on');
     ov.classList.remove('out');
@@ -3249,9 +3328,9 @@
       '<div class="sr-acts">' + acts + '</div>' +
       '<div class="sec-h4"><b>보고할 일</b><span>' + (n.length ? n.length + '건' : '없음') + '</span></div>' + rows +
       '</div></div>' +
-      '<div class="sec-h4"><b>비서 교체</b><span>기본 1명 무료 · 스페셜 ' + (DS.SECRETARIES.length - 1) + '명' + (iapShopOn() ? '은 상점에서 해금' : '은 준비 중') + '</span></div>' +
+      '<div class="sec-h4"><b>비서 교체</b><span>기본 ' + secBasicIds().length + '명 무료 · 스페셜 ' + (DS.SECRETARIES.length - secBasicIds().length) + '명' + (iapShopOn() ? '은 상점에서 해금' : '은 준비 중') + '</span></div>' +
       '<div class="sec-roster">' + secRosterHTML() + '</div>' +
-      '<div class="tiny muted" style="margin-top:6px">스페셜 비서는 저마다 <b>[메인] 지정 포메이션의 핵심 포지션 버프</b> 하나와 <b>[서브] 구단 운영 보너스</b> 하나를 가집니다. 기본 비서(한하늘)는 무료입니다.' +
+      '<div class="tiny muted" style="margin-top:6px">스페셜 비서는 저마다 <b>[메인] 지정 포메이션의 핵심 포지션 버프</b> 하나와 <b>[서브] 구단 운영 보너스</b> 하나를 가집니다. 기본 비서(강준호)는 무료이고, 한하늘은 스페셜로 상점에서 엽니다.' +
       (iapShopOn() ? ' 스페셜 비서는 상점에서 한 명씩(1,900원) 해금합니다.' : '') + '</div>',
       'sec-sheet');
   }
@@ -5001,7 +5080,7 @@
     }
     setSheet(def.ic + ' ' + def.name,
       '<div class="ev-desc">' + esc(def.desc) + '</div><div class="ev-opts">' + opts + '</div>' +
-      '<div class="tiny muted">선택 하나가 바로 적용됩니다 · 4라운드마다 한 번씩 찾아옵니다</div>', 'ev-sheet');
+      '<div class="tiny muted">선택 하나가 바로 적용됩니다 · 4라운드마다 한 번씩 찾아옵니다</div>', 'ev-sheet', 1);
   }
   function pickEventOption(i) {
     var ev = ensureEvents(), def = ev.pending ? eventDef(ev.pending) : null;
@@ -5443,7 +5522,7 @@
     var sum = DS.V113.takeSettle(S);
     if (!sum) { return false; }
     save();
-    setSheet('🏅 ' + T('주간 정산'), wkSettleHTML(sum), 'wk-sheet');
+    setSheet('🏅 ' + T('주간 정산'), wkSettleHTML(sum), 'wk-sheet', 1);
     return true;
   }
 
@@ -7735,7 +7814,7 @@
     pendingStart = null;
     if (wasReport && currentTab === 'match') { setTab('home'); global.setTimeout(secAfterMatch, 240); }
   }
-  function setSheet(title, body, cls) {
+  function setSheet(title, body, cls, cast) {
     var m = document.getElementById('modal');
     if (!m) { return; }
     m.className = 'on';
@@ -7743,6 +7822,8 @@
       '<button class="x" data-act="closemodal">닫기 ✕</button></div>' +
       '<div class="sheet-body">' + body + '</div></div>';
     m.scrollTop = 0;
+    /* v122 — 비서가 보고하는 시트는 그 오른쪽에 전신을 세운다(포즈는 열릴 때마다 한 장씩 넘어간다) */
+    if (cast) { secCastModal(); }
   }
 
   function statRow(label, v, cls, max) {
@@ -9357,6 +9438,9 @@
       '<div class="sheet-body">' + reportHTML(r) + '</div></div>';
     paintEmblems(m);
     paintShotMaps(m);
+    /* v122 — 결과서에도 비서가 전신으로 서서 결과를 브리핑한다.
+       같은 결과서를 다시 열면(상세 결과서) 포즈는 그대로 둔다 */
+    secCastModal('rep:' + (r && r.season) + ':' + S.round + ':' + (r && r.roundLabel) + ':' + (r && r.gf) + ':' + (r && r.ga));
   }
 
   /* ═════════════════  v24 — 비동기 PvP (유저 대전) ═════════════════
@@ -9943,8 +10027,9 @@
         rival: !!(prep && prep.isRival),
         rivalName: (prep && prep.isRival) ? prep.team.name : ''
       },
-      /* v106 — 경기 중 비서 돌발 제보에 쓰는 이름·얼굴 */
-      secretary: { name: secCur().name, art: secArt(secCur()) },
+      /* v106 — 경기 중 비서 돌발 제보에 쓰는 이름·얼굴 (v122 — 전신 포즈도 함께) */
+      secretary: { name: secCur().name, art: secArt(secCur()),
+        full: secPoseAdvance(secCur(), 'match') || secArt(secCur()) },
       /* v107 — 폭죽 스킨 · 비서 메인 버프 · 감독×전술×성향 시너지 · AI 스케일 */
       v107: (function () {
         var vv = v107();
@@ -10966,7 +11051,7 @@
       '<div class="rv-row"><span>리그</span><b>' + divName(rv.division) + ' → ' + divName(rv.nextDivision) + '</b><em>20팀 · 38라운드</em></div>' +
       '</div></div>' + finHTML +
       '<button class="btn primary wide" style="margin-top:8px" data-act="newseason">새 시즌 시작</button>';
-    setSheet('시즌 ' + rv.season + ' 결산 · ' + divName(rv.division), body, 'rv-sheet');
+    setSheet('시즌 ' + rv.season + ' 결산 · ' + divName(rv.division), body, 'rv-sheet', 1);
   }
 
   function renderMatchIdle() {
@@ -17423,7 +17508,7 @@
       '<div class="tiny muted">' + (r.grand ? '10시즌 마일스톤 — 보상 ×1.6 · ' : '') +
       '이번 시즌 테마 룰을 하나 고르세요. 룰은 리그 경기 엔진에도 걸립니다(위반 시 xG -8% · 패스 오차 +5%).</div>' +
       '<div class="rule-pick" style="grid-template-columns:1fr">' + opts + '</div>' +
-      '<div class="tiny muted" style="margin-top:6px">준수율 60% 이상이면 시즌 결산에서 특별 보상을 지급합니다.</div>');
+      '<div class="tiny muted" style="margin-top:6px">준수율 60% 이상이면 시즌 결산에서 특별 보상을 지급합니다.</div>', '', 1);
   }
   /* 계약 오퍼 모달 */
   function lgOfferModal() {
@@ -17440,7 +17525,7 @@
     }
     setSheet('감독 계약 만료 — 선택',
       '<div class="tiny muted">3년 계약이 끝났습니다. <b>감독 명성·스킬·100시즌 기록실 연대기는 그대로</b> 이어집니다. ' +
-      '이적하면 새 구단에서 새 챕터가 시작됩니다(선수단·유산은 유지).</div>' + rows);
+      '이적하면 새 구단에서 새 챕터가 시작됩니다(선수단·유산은 유지).</div>' + rows, '', 1);
   }
 
   /* ═══════════════ v109 — 7종 성향 팀컬러 · 7각 상성 · 국가대표팀 개편 ═══════════════ */
@@ -17655,7 +17740,7 @@
     }
     setSheet('대회 직전 돌발 변수 · ' + ev.name,
       '<div class="tiny muted">' + esc(ev.desc) + '</div>' + opts +
-      '<div class="tiny muted">선택은 이번 대회 1회뿐입니다.</div>', 'wcev');
+      '<div class="tiny muted">선택은 이번 대회 1회뿐입니다.</div>', 'wcev', 1);
   }
   function v109WcEventPick(k) {
     var w = v107() && v107().wc.state;
@@ -17959,7 +18044,7 @@
         settleSheet: function (sum) {
           var s2 = sum || (S.wkdiv && S.wkdiv.settle) || (S.wkdiv && S.wkdiv.hist && S.wkdiv.hist[S.wkdiv.hist.length - 1]);
           if (!s2) { return false; }
-          setSheet('🏅 ' + T('주간 정산'), wkSettleHTML(s2), 'wk-sheet');
+          setSheet('🏅 ' + T('주간 정산'), wkSettleHTML(s2), 'wk-sheet', 1);
           return true;
         },
         league: function (gf, ga, win) { return DS.V113 ? DS.V113.onLeague(S, gf, ga, win) : null; },
@@ -18830,6 +18915,40 @@
     },
     v60Legacy: function () { return lgLegacyScan(); },
     v60Records: function () { lgRecordsUpdate(); return S.long.records; },
+    /* v122 — 검수 하네스: 비서 전신이 서는 보고/이벤트 시트를 이름으로 연다 */
+    v122sheet: function (name) {
+      var L, d, w;
+      if (name === 'season') {
+        S.seasonOver = true; ensureSeasonReview(); openSeasonReview(); return true;
+      }
+      if (name === 'weekly') {
+        var sum = { start: Date.now() - 604800000, end: Date.now(), tier: '',
+          pts: 120, w: 3, d: 1, l: 1, claims: 2, claimGold: 900, claimBook: 0, tierGold: 1200, totalGold: 2100, weeksSkipped: 1 };
+        setSheet('🏅 주간 정산', wkSettleHTML(sum), 'wk-sheet', 1); return true;
+      }
+      if (name === 'event') {
+        var ev = ensureEvents(); ev.pending = EVENT_POOL[0].k; save(); openLockerEvent(); return true;
+      }
+      if (name === 'rule') {
+        L = ensureLong(); d = DS.seasonRuleOf('u21');
+        L.rule = { season: S.season, key: d.key, opts: [d.key, d.key], comply: 0, played: 0, grand: DS.isGrandSeason(S.season), done: false };
+        lgRuleModal(); return true;
+      }
+      if (name === 'offer') {
+        L = ensureLong();
+        L.offers = { list: [
+          { title: '재계약 오퍼 · 꼬마일레븐 FC', sub: '3년 재계약 · 연봉 12,000', tags: ['안정', '명성 유지'], money: 12000, kind: 'renew', key: 'qa_renew' },
+          { title: '이적 오퍼 · 항구 유나이티드', sub: '새 챕터 · 1부 리그', tags: ['1부', '새 구단'], money: 24000, kind: 'move', key: 'qa_move' }
+        ] };
+        lgOfferModal(); return true;
+      }
+      if (name === 'wcev') {
+        w = v107(); if (!w) { return false; }
+        w.wc.state = { season: S.season, round: 0, alive: true, results: [], started: true };
+        v109WcEventSheet(); return true;
+      }
+      return false;
+    },
     v60RuleForce: function (key) {
       var L = ensureLong(), d = DS.seasonRuleOf(key || 'u21');
       if (!d) { return false; }

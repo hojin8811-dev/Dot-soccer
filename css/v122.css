@@ -1,0 +1,66 @@
+/* ══════════════════════════════════════════════════════════════════
+   v122 — 비서 전신 3포즈 (모든 보고·이벤트 팝업)
+     · 경기 결과서 · 락커룸 이벤트 · 시즌 결산 · 주간 정산 · 특수 룰 ·
+       감독 계약 · 대회 돌발 변수 시트의 오른쪽에 비서 전신을 세운다.
+     · #m-sec 무대(첫 브리핑·경기 후 보고)와 같은 그림을 쓰고, 포즈는
+       보고가 열릴 때마다 game.js 의 SEC_POSE 가 한 장씩 넘긴다.
+     · 모달은 flex 이므로 오른쪽에 gutter(패딩)만 비워 두면 글자·점수·버튼이
+       전신과 겹치지 않는다(폭을 줄이는 대신 자리를 비켜 앉는 방식).
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ── ① 모달 오른쪽 전신 자리 ───────────────────────────────── */
+#modal.sec-cast-on { padding-right: clamp(120px, 21.5vw, 190px); }
+
+.sec-modalfig {
+  position: absolute; right: 3px; bottom: 0;
+  height: 96%; width: clamp(120px, 21.5vw, 190px);
+  display: flex; align-items: flex-end; justify-content: flex-end;
+  pointer-events: none; z-index: 3;
+}
+.sec-modalfig .smf-img {
+  display: block; height: 100%; width: auto; max-width: none;
+  filter: drop-shadow(0 8px 22px rgba(0, 0, 0, .62));
+  animation: smfIn .38s cubic-bezier(.2, .8, .3, 1) both;
+}
+/* 인물 뒤 후광 — 어두운 모달 배경에 붙은 사진처럼 보이지 않게 */
+.sec-modalfig .smf-glow {
+  position: absolute; right: -10%; bottom: 0; width: 150%; height: 68%;
+  background: radial-gradient(60% 62% at 62% 88%, rgba(56, 176, 132, .40), rgba(20, 90, 68, .16) 46%, rgba(10, 61, 45, 0) 74%);
+  pointer-events: none;
+}
+@keyframes smfIn {
+  from { opacity: 0; transform: translateX(26px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 결과서는 두 단으로 나뉘므로 전신이 서는 만큼만 폭을 비켜 준다 */
+#modal[data-report="1"].sec-cast-on .sheet { max-width: min(780px, calc(100% - 14px)); }
+
+/* 아주 좁은 화면(세로 폰)에서는 전신 자리를 만들 수 없으니 뺀다 — 게임은 가로 전용 */
+@media (max-width: 620px), (max-width: 620px) and (orientation: portrait) {
+  #modal.sec-cast-on { padding-right: 0; }
+  .sec-modalfig { display: none; }
+}
+
+/* ── ② 경기 중 돌발 제보 — 배너 안 왼쪽에 작은 전신 ────────────── */
+.m-secrep { min-height: 74px; padding-left: 6px; }
+.m-secrep .msr-cast {
+  position: relative; flex: 0 0 30px; align-self: stretch;
+  width: 30px; pointer-events: none;
+}
+.m-secrep .msr-img {
+  /* 배너 높이(74)에 딱 맞춰 세운다 — 머리가 배너 위 경기 정보 줄을 덮지 않게 */
+  position: absolute; left: 0; bottom: -6px;
+  height: 74px; width: auto; max-width: none;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .55));
+}
+.m-secrep .msr-tx { padding-left: 2px; }
+
+@media (max-height: 380px) {
+  .m-secrep { min-height: 64px; }
+  .m-secrep .msr-img { height: 64px; bottom: -5px; }
+  .m-secrep .msr-cast { flex: 0 0 26px; width: 26px; }
+}
+
+/* ── ③ 비서실 — 기본 비서 2명(강준호·한하늘) 표시 ─────────────── */
+.sec-item .si-face { background-size: cover; background-position: center 18%; }

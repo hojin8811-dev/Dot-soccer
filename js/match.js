@@ -5075,13 +5075,18 @@
     if (!el || !sug) { return false; }
     var nm = (cfg && cfg.secretary && cfg.secretary.name) ? cfg.secretary.name : '비서';
     el.className = 'm-secrep on';
-    el.innerHTML = '<div class="msr-face"></div><div class="msr-tx"><b>🔔 ' + esc0(nm) + ' 제보 · ' + esc0(sug.tag) + '</b>' +
+    el.innerHTML = '<span class="msr-cast"></span><div class="msr-tx"><b>🔔 ' + esc0(nm) + ' 제보 · ' + esc0(sug.tag) + '</b>' +
       '<span>' + esc0(sug.body) + '</span></div>' +
       '<button class="msr-go" data-act="secrep">전술 적용</button>' +
       '<button class="msr-x" data-act="secrepclose" aria-label="제보 닫기">✕</button>';
-    if (cfg && cfg.secretary && cfg.secretary.art) {
-      var f = el.querySelector('.msr-face');
-      if (f) { f.style.backgroundImage = 'url("' + cfg.secretary.art + '")'; }
+    /* v122 — 둘레 얼굴 대신 전신 컷(투명). 없으면 초상화로 대체. */
+    var cast = el.querySelector('.msr-cast');
+    if (cast) {
+      var full = (cfg && cfg.secretary && cfg.secretary.full) ? cfg.secretary.full
+        : ((cfg && cfg.secretary && cfg.secretary.art) ? cfg.secretary.art : '');
+      if (full) {
+        cast.innerHTML = '<img class="msr-img" src="' + full + '" alt="" draggable="false">';
+      }
     }
     v106sec.timer = 12;
     say('🔔 비서 제보 — ' + sug.body, 'tactic');
