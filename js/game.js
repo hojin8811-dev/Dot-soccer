@@ -20,16 +20,16 @@
   var SQUAD_FULL_MSG = '1군(선발+벤치 18명)이 가득 찼습니다. 선수를 방출/매각한 뒤 승격하세요.';
   var BENCH_SIZE = 7;
   var DIV_SIZE = 20;              /* 1부 · 2부 각 20팀 */
-  var DIV_TV = { 1: 320, 2: 180 }; /* 리그별 경기당 중계권 수입
-     v27 — 2부 90→120. v103 — 호진님 지시 "원정 경기 TV 중계권료 보강": 2부 120→180(+60/경기),
-     1부 260→320(+60/경기 · 2부와의 비율 1.78 유지). 2부는 홈 관중 수입 없이 주급이 매 라운드
-     나가 35R께 407골드까지 몰리던 구간을 완화하되, cash() ×0.65 를 거쳐 실제로는 +39/경기다. */
+  var DIV_TV = { 1: 500, 2: 240 }; /* 리그별 경기당 중계권 수입
+     v27 — 2부 90→120. v103 — 2부 120→180 · 1부 260→320.
+     v114 — 장기 밸런스: 1부 320→500 · 2부 180→240. 15시즌 실측에서 중계권이 리그·순위와
+     무관하게 평평해 '성장할수록 적자'가 고정됐다. cash() ×0.70 를 거쳐 실효 +126/경기(1부). */
   /* ═════════ v98 ⑨ — 경제 긴축 ═════════
      호진님: "돈 버는건 좀더 쪼였으면해 너무 잘벌려" (시즌 2 시작에 5만+)
-     경기 수입·시즌/컵 상금 등 주요 현금 유입을 35% 줄인다(×0.65). 주급·체력 회복·영입
-     비용은 그대로 두어, 38라운드를 치르면 흑자는 나지만 폭이 절반 가까이 줄어 경영을 고민하게 된다.
-     （1시즌 38R 시뮬에서 파산 0·과도한 적자 0 을 v98_check.py 로 검증） */
-  var INCOME_K = 0.65;
+     경기 수입·시즌/컵 상금 등 주요 현금 유입을 35% 줄인다(×0.65).
+     v114 — 장기 밸런스: 0.65 → 0.75 (15시즌 실측에서 주급이 수입을 앞질러 자금이 0에 고착).
+     주급 곡선 완화(exp 3.1→2.2)와 함께 '성장하면 유지비가 아프지만 파산하지는 않는' 폭을 만든다. */
+  var INCOME_K = 0.75;
   function cash(v) {
     var x = (typeof v === 'number' && isFinite(v)) ? v : 0;
     return Math.max(0, Math.round(x * INCOME_K));
@@ -5216,6 +5216,7 @@
       '<b class="wk-b-tier">' + esc(T(st.tierName)) + '</b>' +
       '<span class="wk-b-k">' + esc(T('이번 주 승점')) + '</span><b class="wk-b-n">' + st.pts + '</b>' +
       '<span class="wk-b-k">' + esc(T('남은 시간')) + '</span><b class="wk-b-n">' + esc(wkLeftText(st)) + '</b>' +
+      wageBadgeTag() +
       '<em class="wk-b-go">›</em></button>';
   }
   function wkLeftText(st) {
@@ -5440,6 +5441,7 @@
         '<button data-act="scrollto" data-to="home-scout">스카우팅</button>' +
         '<button data-act="deck">전술 덱</button>' +
         (S.events && S.events.pending ? '<button class="ev" data-act="eventopen">🎉 라커룸</button>' : '') +
+        (retireAskOf().length ? '<button class="ev" data-act="retireask">👋 은퇴 제안 ' + retireAskOf().length + '</button>' : '') +
         (ensureV78().story.pending ? '<button class="ev story" data-act="storyopen">📨 편지</button>' : '') +
         (S.condition < COND_WARN && restAvailable() ? '<button class="ev" data-act="rest">💚 휴식 +' + restGainNow() + '</button>' : '') +
         (adRewardLeft('cond') > 0 ? '<button class="ev ad" data-act="adcond">📺 회복 +20 (' + adRewardLeft('cond') + '/3)</button>' : '') +
@@ -6154,8 +6156,10 @@
   var YOUTH_REROLL = 700;
   /* v54 — 한 시즌 유소년 1군 승격은 **최대 1명**(MVP 승격식 + 수동 승격 합산).
      유저 지시: "유소년이 1년에 3명씩 뽑히면 10년이면 30명이라는 얘긴데, 그러면 이적 시장이
-     필요 없어지지 않나?". 유소년은 원석·자금줄, 이적시장은 즉시전력·자리 땜뻵으로 역할을 나눈다. */
-  var YOUTH_PROMO_MAX = 1;
+     필요 없어지지 않나?". 유소년은 원석·자금줄, 이적시장은 즉시전력·자리 땜뻵으로 역할을 나눈다.
+     v114 — 장기 밸런스: 1명 → 2명. 36세 은퇴 제안·38세 강제 은퇴로 자리가 비는 만큼
+     세대교체가 한 시즌에 끝나지 않게 하려면 승격 통로를 하나 더 열어야 했다(15시즌 실측: 정원 18 고착). */
+  var YOUTH_PROMO_MAX = 2;
   var YOUTH_GRAD_AGE = 21;          /* 이 나이를 넘긴 유소년은 시즌 시작에 자동 매각(졸업) */
   var youthSel = { id: null, pos: null };
 
@@ -6375,7 +6379,7 @@
       '<div class="yg-lead">21세가 된 유망주입니다. <b>2군 잔류</b>는 아카데미에 남겨 다음 시즌에도 계속 육성하고(이후 1군 승격 가능), ' +
       '<b>방출 &amp; 새 유소년</b>은 이적료 없이 자리를 비우고 새 유소년(은 등급 이상)을 받습니다 (유망주는 매각해도 돈이 되지 않습니다).</div>' +
       '<div class="yg-list">' + youthGradHTML() + '</div>' +
-      '<div class="yg-foot tiny muted">시즌 1명 1군 승격 제한은 그대로 · 이번 시즌 승격 ' + youthPromoUsed() + '/' + YOUTH_PROMO_MAX +
+      '<div class="yg-foot tiny muted">시즌 ' + YOUTH_PROMO_MAX + '명 1군 승격 제한 · 이번 시즌 승격 ' + youthPromoUsed() + '/' + YOUTH_PROMO_MAX +
       ' · 아카데미 ' + y.intake.length + '/' + YOUTH_SIZE + '명 · 결정하지 않으면 다음 시즌에 다시 물어봅니다.</div>', 'ygrad');
     return true;
   }
@@ -6441,7 +6445,7 @@
     if (!p) { return; }
     /* v54 — 한 시즌 1명 제한 (MVP 승격식 포함) */
     if (youthPromoLeft() <= 0) {
-      toast('이번 시즌 유소년 1군 승격 1명을 이미 썼습니다. 다음 시즌에 다시 승격할 수 있어요. (남은 승격 0/' + YOUTH_PROMO_MAX + ')');
+      toast('이번 시즌 유소년 1군 승격 ' + YOUTH_PROMO_MAX + '명을 이미 썼습니다. 다음 시즌에 다시 승격할 수 있어요. (남은 승격 0/' + YOUTH_PROMO_MAX + ')');
       return;
     }
     /* v44 — 정원 18/18 이면 바로 방출 대상을 고르는 화면으로 (승격까지 한 번에) */
@@ -9864,7 +9868,7 @@
     if (pkSoOpen(res, oppTeam, oppId, kind, venueHome, meta)) { return; }
     var gf = res.homeScore, ga = res.awayScore;
     var win = gf > ga, draw = gf === ga;
-    var base = win ? (420 + gf * 60 + (gf - ga) * 40) : (draw ? 210 : 110 + gf * 30);
+    var base = win ? (580 + gf * 60 + (gf - ga) * 40) : (draw ? 210 : 110 + gf * 30);
     if (kind === 'challenge') { base = Math.round(base * 2); }
     if (kind === 'smatch') { base = Math.round(base * 1.35); if (meta.s4) { base = Math.round(base * 1.6); } }
     /* v78 — 명예의 전당 올스타전: 이번 시즌 첫 도전은 큰 보상, 재도전은 30% */
@@ -9894,7 +9898,11 @@
     }
     /* v106 — 기본 스폰서(공짜 금화) 폐지. 경기 수입은 중계권 · 매치데이 · 시즌 스폰서 계약으로만 */
     var tv = 0;
-    if (kind === 'league') { tv = DIV_TV[S.division] || 0; }
+    if (kind === 'league') {
+      tv = DIV_TV[S.division] || 0;
+      /* v114 — 승격 첫 시즌 중계권 1.5배(그 시즌 한정) */
+      if (S.division === 1 && S.promoFirst === S.season) { tv = Math.round(tv * 1.5); }
+    }
     /* v42 — 스폰서 계약(승리 수당·관중 수익) + 홈구장 매치데이 수익 */
     var v42in = v42Income(kind, meta, win);
     var reward = cash(base + tv + facValue('shop') + v42in.money);
@@ -10421,12 +10429,13 @@
        1부 1위 12,400(우승 보너스 +3,400 포함) ~ 20위 1,800 · 2부 1위 4,700 ~ 20위 900 */
   function seasonPrize(div, rank) {
     var r = Math.min(20, Math.max(1, rank || 20));
-    var top = div === 1 ? 9000 : 4700, low = div === 1 ? 1800 : 900;
+    /* v114 — 1부 1위 9,000→18,000 · 2부 1위 4,700→8,000 (15시즌 실측: 우승 상금 실효 8,060원) */
+    var top = div === 1 ? 18000 : 8000, low = div === 1 ? 1800 : 900;
     var v = top + (low - top) * ((r - 1) / 19);
     if (div === 1 && r === 1) { v += 3400; }
     /* v107 — 비서 서브(시즌 상금) */
     if (DS.V107 && typeof S !== 'undefined' && S) { v *= (1 + secSubV('prize')); }
-    /* v98 ⑨ — 시즌 상금도 ×0.65 로 쪼인다 */
+    /* v98 ⑨ — 시즌 상금도 ×INCOME_K 로 쪼인다 (v114 — 0.75) */
     return Math.round(v * INCOME_K / 100) * 100;
   }
 
@@ -10448,13 +10457,16 @@
     var rank = ourRank();
     var prevDiv = S.division;          /* v42 — 직전 시즌 소속 리그(대륙 출전권 판정) */
     var prize = seasonPrize(S.division, rank);
-    var promoBonus = rv && rv.outcome === '승격' ? cash(12000) : 0;   /* v98 ⑨ — 승격 보너스도 ×0.65 */
+    var promoBonus = rv && rv.outcome === '승격' ? cash(50000) : 0;   /* v114 — 12,000 → 50,000 (승격 요요 완화) */
     var me = tableRow('me');
     S.career.push({
       season: S.season, division: S.division, rank: rank, outcome: rv ? rv.outcome : '',
       p: me.p, w: me.w, d: me.d, l: me.l, gf: me.gf, ga: me.ga, pts: me.pts
     });
     S.money += prize + promoBonus;
+    /* v114 — 승격 첫 시즌 중계권 1.5배 보너스(그 시즌만). 승격 → 강등 요요를 끊는 장치. */
+    if (rv && rv.outcome === '승격') { S.promoFirst = S.season + 1; }
+    else if (S.promoFirst && S.promoFirst <= S.season) { S.promoFirst = 0; }
     /* v41 — 보드진 목표 달성 보상 · 시상식 보너스 · 명예의 전당 헌액 */
     var bList = (rv && rv.board) ? rv.board : [], bMoney = 0, bFans = 0, bHit = 0, bi;
     for (bi = 0; bi < bList.length; bi++) {
@@ -10568,6 +10580,8 @@
     var gradAskN = youthGradPending();
     /* v23 — 시즌이 바뀌면 전원이 한 살을 먹는다 (32세 이상은 피지컬 하락) */
     var aged = ageSeason();
+    /* v114 — 세대교체: 38세 강제 은퇴(코치 전직 무료) · 36~37세 은퇴 제안 */
+    var retOut = retireAutoTick();
     S.fans += 120;
     /* v60 — 영구 결번·레전드 동상 버프: 시즌 시작 전원 체력 회복 +N% */
     teamCond(Math.round(4 * lgBuffMult('morale')) + 16);
@@ -10601,10 +10615,13 @@
     if (rv && rv.outcome === '승격') { msg = '시즌 ' + S.season + ' · 1부 리그 승격! 중계권과 스폰서 수입이 올랐습니다'; }
     if (rv && rv.outcome === '강등') { msg = '시즌 ' + S.season + ' · 2부 리그로 강등 · 다시 올라가야 합니다'; }
     if (aged && aged.count) { msg += ' · 노화 ' + aged.count + '명 피지컬 하락'; }
+    if (retOut && retOut.forced.length) { msg += ' · 은퇴 ' + retOut.forced.length + '명(38세 자동)'; }
     toast(msg);
     renderAll();
     /* v56 — 졸업 대상이 있으면 시즌 시작 직후 결정 화면 */
     if (gradAskN > 0) { global.setTimeout(function () { openYouthGrad(); }, 380); }
+    /* v114 — 36~37세 은퇴 제안은 졸업 결정이 끝난 뒤에 한 장 */
+    else if (retOut && retOut.ask.length) { global.setTimeout(function () { retireAskSheet(); }, 900); }
   }
 
   /* 시즌 결산 모달 — 승격/잔류/강등 결과 · 플레이오프 · 1부 진출 보상 상향 */
@@ -12375,7 +12392,11 @@
   var MP_EX = [
     { k: 'book', name: '훈련 교본 3', cost: 10, fx: { book: 3 } },
     { k: 'shard', name: '전술 조각 1', cost: 12, fx: { shard: 1 } },
-    { k: 'core', name: '각성 코어 1', cost: 20, fx: { core: 1 } }
+    { k: 'core', name: '각성 코어 1', cost: 20, fx: { core: 1 } },
+    /* v114 — 호진님 지시: "스킬 19/19 완성 후 남는 MP를 골드 또는 특훈 포인트로 전환"
+       15시즌 실측에서 스킬을 다 찍은 뒤 MP 204 가 쓰이지 않고 쌓이기만 했다.
+       1 MP = 300 금화 (10 MP → 3,000). 스킬 19/19 전에도 보이지만, 교환 강조는 완성 뒤에 한다. */
+    { k: 'gold', name: '금화 3,000', cost: 10, fx: {}, money: 3000 }
   ];
   function mpExchange(k) {
     var v = ensureV42(), row = null, i;
@@ -12383,19 +12404,32 @@
     if (!row) { return; }
     if (v.mp < row.cost) { toast('MP가 부족합니다. (필요 ' + row.cost + ')'); return; }
     v.mp -= row.cost;
-    addItems(row.fx, 'MP 교환 · ' + row.name);
+    if (row.money) {
+      S.money = moneyAdd(row.money);
+      S.log.push('S' + S.season + ' MP ' + row.cost + ' → 금화 ' + row.money);
+    }
+    if (row.fx && Object.keys(row.fx).length) { addItems(row.fx, 'MP 교환 · ' + row.name); }
     save();
     renderClub();
+    renderHome();
     toast('MP ' + row.cost + ' → ' + row.name);
   }
-  function mpExchangeHTML() {
-    var i, rows = '';
+  function mpExchangeHTML() {    var i, rows = '';
     for (i = 0; i < MP_EX.length; i++) {
       var r = MP_EX[i], can = mpNow() >= r.cost;
       rows += '<button class="btn sm wide' + (can ? ' primary' : ' ghost') + '" style="margin-top:4px" data-act="mpex" data-k="' + r.k + '"' +
         (can ? '' : ' disabled') + '>' + r.name + ' · MP ' + r.cost + '</button>';
     }
     return rows;
+  }
+  /* 스킬트리 시트용 — 19노드를 다 찍은 뒤 '남은 MP' 처분 창구를 한 칸 위로 올린다 */
+  function mpSurplusHTML() {
+    var owned = skillOwnedCount(), total = 19;
+    if (owned < total) { return ''; }
+    return '<div class="card" style="margin-top:8px"><div class="card-head"><b>남은 MP 전환</b>' +
+      '<span class="meta">스킬 ' + owned + '/' + total + ' 완성</span></div>' +
+      '<div class="tiny muted" style="margin-bottom:4px">모든 노드를 찍었습니다. 남는 MP는 재료나 금화로 바꾸세요 (1 MP ≈ 300 금화).</div>' +
+      mpExchangeHTML() + '</div>';
   }
   function addItems(obj, why) {
     var v = ensureV42(), k;
@@ -12428,7 +12462,7 @@
 
   /* ── 감독 스킬 집계 ─────────────────────────── */
   function skillOwned(k) { return !!(S.v42 && S.v42.skills && S.v42.skills[k]); }
-  function skillFx() {
+  function skillOwnedCount() { return Object.keys((S.v42 && S.v42.skills) || {}).length; }  function skillFx() {
     var out = {
       acc: 0, shotProb: 0, setpiece: 0, boxXg: 0, def: 0, press: 0, oppXg: 0, oppAcc: 0,
       youthExp: 0, youthPot: 0, trainCost: 0, youthAge: 0, startCond: 0, cardCost: 0, recover: 0, momStart: 0
@@ -13000,6 +13034,158 @@
     toast(p.name + ' 은퇴식 · ' + def.name + ' 전직 완료' + (gift ? ' · 팬 +' + gift.fans : ''));
   }
 
+  /* ═══════════════════ v114 — 자동 은퇴 · 세대교체 ═══════════════════
+     호진님 지시(장기 밸런스): 36세 이상은 시즌 시작에 자동 은퇴 오퍼, 거절 가능하되
+     38세에는 강제 은퇴(코치 전직 무료 · 자리 확보).
+     15시즌 실측: 은퇴가 전부 수동이라 손대지 않는 플레이는 47세 선수가 1군 주급을 받았고
+     평균 40.6세 · XI OVR 51 까지 내려갔다(정원 18 고참으로 유소년 승격도 막혔다).
+     강제 은퇴만은 UI 없이 코드에서 처리한다 — 오퍼를 안 열어도 40세 스쿼드는 안 생긴다. */
+  var RETIRE_ASK_AGE = 36;
+  var RETIRE_FORCE_AGE = 38;
+  function retireAskOf() {
+    var out = [], i, p, a = S.retireAsk;
+    if (!a || !a.ids || a.season !== S.season) { return out; }
+    for (i = 0; i < a.ids.length; i++) {
+      p = byId(a.ids[i]);
+      if (p && !p.retireDone && (p.age || 0) >= RETIRE_ASK_AGE) { out.push(p); }
+    }
+    return out;
+  }
+  /* 은퇴 뒤 받을 자리 — 코치 슬롯이 차 있으면 스카우터 → 아카데미 감독 순으로 빈 자리를 찾는다 */
+  function retireFreeRole() {
+    if (!staffRoleFull('coach')) { return 'coach'; }
+    if (!staffRoleFull('scout')) { return 'scout'; }
+    if (!staffRoleFull('academy')) { return 'academy'; }
+    return null;
+  }
+  /* 한 명 은퇴 처리 — doRetire 와 같은 장부(은퇴 목록·코치·스탭·명전)에 남긴다.
+     forced=true 면 정원 11명 가드와 슬롯 제한을 건너뛰고 자리를 비운다(무료 전직). */
+  function retVeteran(p, forced) {
+    if (!p) { return null; }
+    if (!forced && S.squad.length <= 11) { return null; }
+    var role = retireFreeRole(), def = role ? staffRoleOf(role) : null;
+    var ovr = Math.max(DS.ratingOf(p), p.ovrMax || 0);
+    var potGain = 2 + Math.min(3, Math.floor(ovr / 12) - 5);
+    var done = farewellDoneOf(p.id);
+    var gift = done ? null : { fans: 200, rep: 8 };
+    hofAdd(p, '은퇴식 · ' + (def ? def.name : '명예 은퇴'), 'retire');
+    S.v42.retired.push({ id: p.id, name: p.name, pos: p.pos, ovr: ovr, age: p.age, season: S.season });
+    if (S.v42.retired.length > 30) { S.v42.retired.shift(); }
+    if (role === 'coach') {
+      S.v42.coaches.push({
+        id: 'coach_' + p.id, name: p.name, pos: p.pos, group: DS.coachPosGroup(p.pos),
+        ovr: ovr, potGain: potGain, lock: p.lock,
+        passive: (p.pass && p.pass[0]) ? p.pass[0].k : null,
+        season: S.season, nickname: p.nickname
+      });
+    }
+    var v = ensureV80();
+    if (role) {
+      v.staff.push({
+        id: 'staff_' + p.id, pid: p.id, name: p.name, pos: p.pos, role: role, ovr: ovr,
+        age: p.age, season: S.season, nickname: p.nickname, apps: p.apps || 0, goals: p.goals || 0,
+        farewell: done ? 1 : 0, auto: forced ? 1 : 0
+      });
+    }
+    v.vetLog.unshift({ season: S.season, name: p.name, role: role || 'honor', age: p.age, farewell: done ? 1 : 0 });
+    if (v.vetLog.length > 20) { v.vetLog.pop(); }
+    if (gift) { S.fans += gift.fans; repAdd(gift.rep, '은퇴식'); }
+    p.retireDone = 1;
+    removeFromSquad(p);
+    if (!S.retireLog) { S.retireLog = []; }
+    S.retireLog.unshift({ season: S.season, name: p.name, age: p.age, role: role || 'honor', forced: forced ? 1 : 0 });
+    if (S.retireLog.length > 20) { S.retireLog.pop(); }
+    S.log.push('S' + S.season + ' ' + p.name + ' (' + p.age + '세) 은퇴 — ' + (def ? def.name + ' 전직' : '명예 은퇴') +
+      (forced ? ' (38세 자동)' : '') + (gift ? ' · 팬 +' + gift.fans + ' · 명성 +' + gift.rep : ''));
+    lgLegacyScan();
+    return { id: p.id, name: p.name, age: p.age, role: role, forced: !!forced };
+  }
+  /* 시즌 시작 1회 — 38세 이상은 강제 은퇴, 36~37세는 오퍼 목록에 올린다 */
+  function retireAutoTick() {
+    var forced = [], ask = [], i, p, list = S.squad.slice();
+    for (i = 0; i < list.length; i++) {
+      p = list[i];
+      if (!p || p.retireDone) { continue; }
+      if ((p.age || 0) >= RETIRE_FORCE_AGE && S.squad.length > 11) { forced.push(p); }
+      else if ((p.age || 0) >= RETIRE_ASK_AGE) { ask.push(p); }
+    }
+    var outF = [];
+    for (i = 0; i < forced.length; i++) {
+      if (S.squad.length <= 11) { break; }          /* 11명 이하면 은퇴를 멈춘다(경기 불가 방지) */
+      var r = retVeteran(forced[i], true);
+      if (r) { outF.push(r); }
+    }
+    var ids = ask.map(function (q) { return q.id; });
+    S.retireAsk = ids.length ? { season: S.season, ids: ids } : null;
+    return { forced: outF, ask: ask.map(function (q) { return { id: q.id, name: q.name, age: q.age }; }) };
+  }
+  function retireAskSheet() {
+    var list = retireAskOf(), i, p, rows = '', role = retireFreeRole();
+    if (!list.length) { toast('은퇴 제안 중인 선수가 없습니다.'); return; }
+    for (i = 0; i < list.length; i++) {
+      p = list[i];
+      rows += '<div class="rs-row">' +
+        '<span class="rs-ico">' + DS.posGroup(p.pos) + '</span>' +
+        '<div class="rs-txt"><b>' + tierDot(p) + ' ' + esc(p.name) + ' <i class="rs-own">' + p.pos + ' · ' + p.age + '세 · OVR ' + DS.ratingOf(p) + '</i></b>' +
+        '<span>' + (p.age >= RETIRE_FORCE_AGE ? '38세 — 다음 시즌 시작에 자동 은퇴합니다' : '36세 이상 — 지금 은퇴하면 ' + (role ? staffRoleOf(role).name + '로 전직' : '명예 은퇴')) + '</span></div>' +
+        '<button class="btn sm primary" data-act="retireyes" data-id="' + p.id + '">은퇴 · ' + (role ? staffRoleOf(role).name : '명예') + '</button>' +
+        '<button class="btn sm ghost" data-act="retireno" data-id="' + p.id + '">1년 더</button></div>';
+    }
+    setSheet('은퇴 제안 · ' + list.length + '명',
+      '<div class="tiny muted" style="margin-bottom:6px">36세가 넘으면 시즌마다 은퇴를 물어봅니다. <b>1년 더</b>를 고르면 다음 시즌까지 뛰고 다시 물어봅니다 — ' +
+      '<b>38세가 되면 그 시즌 시작에 자동 은퇴</b>하고 코치·스카우터·아카데미 감독 자리를 무료로 받습니다. 은퇴하면 1군 자리가 비어 유소년 승격이 열립니다.</div>' + rows);
+  }
+  function retireDecline(id) {
+    var a = S.retireAsk;
+    if (!a || !a.ids) { return; }
+    a.ids = a.ids.filter(function (x) { return x !== id; });
+    if (!a.ids.length) { S.retireAsk = null; }
+    save();
+    closeModal();
+    renderAll();
+    toast('1년 더 뛰기 — 다음 시즌에 다시 은퇴를 제안합니다.');
+  }
+  function doRetireYes(id) {
+    var p = byId(id);
+    if (!p) { return; }
+    var r = retVeteran(p, false);
+    if (!r) { toast('선수가 11명 이하일 때는 은퇴시킬 수 없습니다.'); return; }
+    if (S.retireAsk && S.retireAsk.ids) {
+      S.retireAsk.ids = S.retireAsk.ids.filter(function (x) { return x !== id; });
+      if (!S.retireAsk.ids.length) { S.retireAsk = null; }
+    }
+    save();
+    closeModal();
+    renderAll();
+    toast(p.name + ' 은퇴 · ' + (r.role ? staffRoleOf(r.role).name + ' 전직' : '명예 은퇴') + ' · 팬 +200');
+  }
+
+  /* ═══════════════════ v114 — 주급 경고 배지 ═══════════════════
+     호진님 지시: "주급 총액이 리그 평균 라운드 수입의 70%를 넘으면 로비에 가벼운 경고 배지".
+     리그 평균 라운드 수입은 실제 지급식(finishMatch)을 그대로 따라 추정한다:
+       승 45% / 무 25% / 패 30%의 기본금 + 중계권(매 경기) + 홈 매치데이(절반 라운드) + 스폰서(승리 수) → ×INCOME_K.
+     정확한 예측이 아니라 '내 주급이 수입의 몇 %인지'를 보이기 위한 축적이다. */
+  var WAGE_WARN = 0.70;
+  function leagueRoundIncomeEst(div) {
+    var shop = facLv('shop'), tier = repTier(), fan = facLv('fanclub'), pf = prestigeNow();
+    var win = 580 + 60 * 1.7 + 40 * 1.2, draw = 210 + 60, loss = 110 + 30;
+    var base = win * 0.45 + draw * 0.25 + loss * 0.30;
+    var mday = (1400 + shop * 130 + tier.lv * 260) * (1 + fan * 0.015) * (1 + (pf.mday || 0)) * 0.5;
+    var spon = (900 + tier.lv * 300 + shop * 45) * (1 + fan * 0.02) * 0.45;
+    var raw = base + (DIV_TV[div] || 0) + mday + spon;
+    return Math.round(raw * INCOME_K);
+  }
+  function wageRatioNow() {
+    var inc = leagueRoundIncomeEst(S.division);
+    if (inc <= 0) { return 0; }
+    return wageBill() / inc;
+  }
+  function wageBadgeTag() {
+    var r = wageRatioNow(), pct = Math.round(r * 100);
+    if (r < WAGE_WARN) { return ''; }
+    return '<span class="wk-b-wage' + (r >= 1 ? ' over' : '') + '">💸 ' + T('주급') + ' ' + pct + '%</span>';
+  }
+
   function coachListHTML() {
     var cs = coachesNow(), slots = coachSlotsNow(), i, rows = '';
     if (!cs.length) {
@@ -13408,9 +13594,72 @@
           '</div>';
       }
     }
+    var batchN = researchBatchPlan().length;
     return '<div class="card span2"><div class="card-head"><b>전술 연구소</b><span class="meta">연구소 · ' + V42_ITEM_ICON.shard + ' ' + S.v42.items.shard + ' · ' + V42_ITEM_ICON.book + ' ' + S.v42.items.book + '</span></div>' +
       '<div class="tiny muted" style="margin-bottom:4px">리그·FA컵·챌린지 타워에서 모은 <b>훈련 교본·전술 조각</b>으로 연구합니다. <b>패시브는 한 번 사면 끝이 아니라, 한 선수에게 전수하는 소모성</b>입니다 — 누구에게 먼저 달아 줄지가 세대교체의 설계도입니다.</div>' +
+      (batchN ? '<button class="btn sm primary wide" style="margin-bottom:5px" data-act="researchbatch">⚡ 일괄 전수 ' + batchN + '건 — 포지션 적합 선수에게 자동 배분</button>' : '') +
       rows + '</div>';
+  }
+  /* ═══════════════ v114 — 전술 연구소 '일괄 전수' ═══════════════
+     호진님 지시(장기 밸런스): "재료가 충분할 때 '일괄 전수' 버튼".
+     15시즌 실측에서 재료는 🧩139·📘251·코어12 로 넘치게 쌓였는데, 19종 패시브를 한 명씩
+     대상 시트에서 골라야 해서 실제로는 0건이 소모됐다(재료가 아니라 UI 절차 때문에 미소모).
+     배분 규칙은 기존 '전수 대상 시트'와 같다 — 포지션군(grp)에 맞는 선수 중
+     제자리(want)·빈 슬롯·높은 OVR 순으로, 재료가 바는 만큼만. */
+  function researchBatchPlan() {
+    var v = ensureV42(), i, j, r, ps, plan = [], used = {};
+    var shard = v.items.shard, book = v.items.book;
+    var players = S.squad.slice().sort(function (a, b) { return DS.ratingOf(b) - DS.ratingOf(a); });
+    var yth = (S.youth && S.youth.intake) || [];
+    for (i = 0; i < yth.length; i++) { if (yth[i]) { players.push(yth[i]); } }
+    for (i = 0; i < DS.RESEARCH.length; i++) {
+      r = DS.RESEARCH[i];
+      if (r.kind !== 'passive') { continue; }
+      if (v.research[r.k]) { continue; }                 /* 옛 세이브의 공용 해금은 그대로 */
+      if (passOwnedCount(r.k) > 0) { continue; }          /* 이미 누군가 보유 → 일괄 대상에서 제외(눌리 두 번 방지) */
+      ps = DS.passiveOf(String(r.k).replace(/^pass_/, ''));
+      if (!ps) { continue; }
+      if (shard < r.cost.shard || book < r.cost.book) { continue; }
+      var best = null, bestScore = -1;
+      for (j = 0; j < players.length; j++) {
+        var p = players[j];
+        ensureV42Player(p);
+        if (passOwnedOf(p).indexOf(String(r.k).replace(/^pass_/, '')) >= 0) { continue; }
+        var g = DS.posGroup(p.pos), grp = ps.grp || ['all'];
+        if (grp.indexOf('all') < 0 && grp.indexOf(g) < 0) { continue; }
+        var score = DS.ratingOf(p);
+        if (ps.want && ps.want.indexOf(p.pos) >= 0) { score += 12; }
+        if (!p.pass[0] || !p.pass[1]) { score += 6; }
+        if (score > bestScore) { bestScore = score; best = p; }
+      }
+      if (!best) { continue; }
+      shard -= r.cost.shard; book -= r.cost.book;
+      plan.push({ k: r.k, id: best.id, name: best.name, pname: ps.name, shard: r.cost.shard, book: r.cost.book });
+    }
+    return plan;
+  }
+  function doResearchBatch() {
+    var plan = researchBatchPlan(), v = ensureV42(), i, done = 0;
+    if (!plan.length) { toast('일괄 전수할 패시브가 없습니다 (재료 부족 또는 이미 전수 완료).'); return 0; }
+    for (i = 0; i < plan.length; i++) {
+      var it = plan[i];
+      if (v.items.shard < it.shard || v.items.book < it.book) { break; }
+      var p = byId(it.id) || youthById(it.id);
+      if (!p) { continue; }
+      var pk = String(it.k).replace(/^pass_/, '');
+      v.items.shard -= it.shard; v.items.book -= it.book;
+      ensureV42Player(p);
+      if (passOwnedOf(p).indexOf(pk) < 0) { p.passOwned.push(pk); }
+      var slot = !p.pass[0] ? 0 : (!p.pass[1] ? 1 : 0);
+      p.pass[slot] = { k: pk, lv: 1 };
+      S.log.push('S' + S.season + ' 전술 연구소 일괄 전수 — ' + p.name + ' [' + it.pname + ']');
+      done += 1;
+    }
+    save();
+    closeModal();
+    renderClub();
+    toast('일괄 전수 ' + done + '건 완료');
+    return done;
   }
   function doResearch(k) {
     var r = DS.researchOf(k), v = ensureV42();
@@ -13717,7 +13966,7 @@
       '이번 시즌 적립 <b>' + ms.earned + '/' + ms.cap + '</b> — 시즌이 깊어질수록 상한이 늘고, ' +
       '1~4단은 <b>시즌 ' + (DS.V107 ? DS.V107.NODE_SEASON.join('·') : '') + '</b>, 다섯 번째 계열은 <b>시즌 ' +
       (DS.V107 ? DS.V107.STYLE_SEASON.join('·') : '') + '</b>에 열립니다. 다섯 번째 계열은 지금 감독(' + esc(mgr().name) + ')의 전술 성향 전용입니다.</div>' +
-      '<div class="sk-grid">' + cols + '</div>');
+      '<div class="sk-grid">' + cols + '</div>' + mpSurplusHTML());
   }
   function formationLvHTML() {
     var f = S.formation, lv = formLvOf(f), xp = formXpOf(f);
@@ -13801,7 +14050,7 @@
       out.sponsor = Math.round((900 + tier.lv * 300 + shop * 45) * (1 + fan * 0.02));
     }
     if (competitive && home) {
-      var base = 1100 + shop * 130 + tier.lv * 260;
+      var base = 1400 + shop * 130 + tier.lv * 260;
       if (deal && deal.k === 'gate') { base = Math.round(base * 1.55); }
       out.mday = Math.round(base * (1 + fan * 0.015));
       v.mday.matches += 1;
@@ -14649,6 +14898,9 @@
     if (act === 'mpex') { mpExchange(t.getAttribute('data-k')); return true; }
     if (act === 'skillbuy') { buySkill(t.getAttribute('data-k')); return true; }
     if (act === 'retire') { retireModal(byId(t.getAttribute('data-id'))); return true; }
+    if (act === 'retireask') { retireAskSheet(); return true; }
+    if (act === 'retireyes') { doRetireYes(t.getAttribute('data-id')); return true; }
+    if (act === 'retireno') { retireDecline(t.getAttribute('data-id')); return true; }
     /* v98 ⑧ — 은퇴 모아보기·원플릭·일괄 */
     if (act === 'retirelist') { retireListModal(); return true; }
     if (act === 'retirequick') { doRetireQuick(t.getAttribute('data-id')); return true; }
@@ -14673,6 +14925,7 @@
       return true;
     }
     if (act === 'research') { doResearch(t.getAttribute('data-k')); return true; }
+    if (act === 'researchbatch') { doResearchBatch(); return true; }
     if (act === 'researchpass') { doResearchPass(t.getAttribute('data-id'), t.getAttribute('data-k')); return true; }
     if (act === 'deal') { pickDeal(t.getAttribute('data-k')); return true; }
     if (act === 'mentoropen') { mentorPickModal(); return true; }
@@ -16170,13 +16423,16 @@
     var gap = mine - (avg + AI_EFF_BONUS);
     var meRow = tableRow('me'), smash = !!(meRow && meRow.p >= 30 && meRow.l <= 2);
     var boost = lgGrowBoost(gap, prevDiv, stars, smash);
-    /* 기본 성장 — 전 구단 +1 (기존 v39 규칙). 우리 리그 상위 8팀은 +1 더 (상향 평준화) */
+    /* 기본 성장 — 전 구단 +1 (기존 v39 규칙). 우리 리그 상위 8팀은 +1 더 (상향 평준화)
+       v114 — +1 → +0.6/시즌 · 상한 94 → 88. 15시즌 실측에서 AI 1부 평균이 84.9 → 91.9 로
+       올라 '우리 76 고정'과 격차가 벌어졌다. 누적 소수를 strength 에 더해 두어(반올림 없음)
+       같은 시즌에 전 구단이 동시에 1을 먹는 '계단' 없이 완만하게 오르게 한다. */
     var myDivTeams = DS.teamsOf(S.division).slice().sort(function (a, b) { return b.strength - a.strength; });
     var topEight = {}, k;
     for (i = 0; i < 8 && i < myDivTeams.length; i++) { topEight[myDivTeams[i].id] = 1; }
     for (i = 0; i < DS.TEAMS.length; i++) {
       t = DS.TEAMS[i];
-      t.strength = clamp(t.strength + 1 + (topEight[t.id] ? Math.min(5, boost) : 0), 52, 94);
+      t.strength = clamp(t.strength + 0.6 + (topEight[t.id] ? Math.min(5, boost) : 0), 52, 88);
     }
     /* 세대교체 — 한 팀은 뛰어오르고(신흥 강호) 한 팀은 내려간다(세대교체 실패) */
     var rng = lcg(h32('v60ai|' + S.season + '|' + S.club.name));
@@ -16186,8 +16442,8 @@
       sur = pool[idx];
       fall = pool[idx2] === sur ? pool[(idx2 + 1) % pool.length] : pool[idx2];
       var gain = 2 + (boost >= 2 ? 1 : 0);
-      sur.strength = clamp(sur.strength + gain, 52, 94);
-      fall.strength = clamp(fall.strength - 2, 52, 94);
+      sur.strength = clamp(sur.strength + gain, 52, 88);
+      fall.strength = clamp(fall.strength - 2, 52, 88);
     }
     /* AI 슈퍼스타 원더키드 — 매 시즌 리그에 한 명씩 등장 */
     var wonder = null;
@@ -17522,6 +17778,37 @@
       v107Eff: function (id) { var t = opponentTeam(id); return { id: id, strength: t.strength, eff: effPowOf(t) }; },
       v107SetSeason: function (n) { S.season = Math.max(1, Math.round(n || 1)); save(); return S.season; },
       v107Mp: function (n) { var got = addMp(n, 'QA'); save(); return { got: got, mp: mpNow(), state: DS.V107.mpState(S) }; },
+      /* ── v114 장기 밸런스 검수 훅 ── */
+      v114Wage: function (ovrs) {
+        var out = [], i, c = DS.WAGE_CFG, list = ovrs || [55, 63, 65, 68, 70, 72, 75, 78, 80, 82, 85, 88];
+        for (i = 0; i < list.length; i++) {
+          var o = list[i], raw = Math.pow(o / 55, c.exp) * c.base * c.fee * c.pre;
+          if (o >= DS.WAGE_ELITE_OVR) { raw *= DS.WAGE_ELITE_MULT; }
+          else if (o >= DS.WAGE_TOP_OVR) { raw *= DS.WAGE_TOP_MULT; }
+          out.push({ ovr: o, wage: Math.max(c.min, Math.round(raw / 10) * 10) });
+        }
+        return { cfg: DS.WAGE_CFG, top: [DS.WAGE_TOP_OVR, DS.WAGE_TOP_MULT], elite: [DS.WAGE_ELITE_OVR, DS.WAGE_ELITE_MULT], list: out };
+      },
+      v114WageTag: function () { return { bill: wageBill(), income: leagueRoundIncomeEst(S.division), ratio: Math.round(wageRatioNow() * 1000) / 1000, warn: WAGE_WARN, tag: wageBadgeTag() }; },
+      v114Income: function () { return { tv: DIV_TV, k: INCOME_K, mday: 1400, winBase: 580 }; },
+      v114Ai: function () { return { cap: DS.V107.AI_CAP, step: DS.V107.AI_STEP, base: DS.V107.AI_BASE, bonus: DS.V107.aiBonus(S), hist: (v107().ai.hist || []).slice(-4) }; },
+      v114Retire: function () {
+        return { askAge: RETIRE_ASK_AGE, forceAge: RETIRE_FORCE_AGE, ask: retireAskOf().map(function (p) { return { id: p.id, name: p.name, age: p.age }; }),
+          log: (S.retireLog || []).slice(0, 8), old: S.squad.filter(function (p) { return (p.age || 0) >= 36; }).length,
+          youthPromoMax: YOUTH_PROMO_MAX, promoUsed: youthPromoUsed() };
+      },
+      v114RetireOpen: function () { retireAskSheet(); return retireAskOf().length; },
+      v114Open: function (what) {
+        if (what === 'skills') { skillTreeHTML(); }
+        else if (what === 'club') { setTab('club'); }
+        else if (what === 'retire') { retireAskSheet(); }
+        return true;
+      },
+      v114RetireTick: function () { var r = retireAutoTick(); save(); renderAll(); return r; },
+      v114ResearchPlan: function () { return { plan: researchBatchPlan(), items: { shard: ensureV42().items.shard, book: ensureV42().items.book } }; },
+      v114ResearchBatch: function () { return { done: doResearchBatch() }; },
+      v114MpEx: function () { return { ex: MP_EX.map(function (x) { return { k: x.k, cost: x.cost, money: x.money || 0 }; }), mp: mpNow(), skills: skillOwnedCount(), html: mpSurplusHTML().length }; },
+      v114Prestige: function () { return { total: DS.V107.PRESTIGE.reduce(function (a, x) { return a + x.cost; }, 0), costs: DS.V107.PRESTIGE.map(function (x) { return x.cost; }) }; },
       v107Buy: function (k) { buySkill(k); return { owned: skillOwned(k), mp: mpNow(), skills: Object.keys(S.v42.skills) }; },
       v107Traits: function (list) {
         /* 선발 11명의 성향을 지정 목록으로 채운다(시너지 검증용) — ['fight','tech',...] */

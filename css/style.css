@@ -7525,3 +7525,16 @@ body.lang-vi .wk-badge .wk-b-k { font-size: 9px; letter-spacing: -.2px; }
   #screen-home .lb-mini::-webkit-scrollbar { display: none; }
   #screen-home .lb-mini button { flex: 1 1 0; min-width: 0; }
 }
+
+/* ═════════ v114 — 장기 밸런스 패치 ═════════
+   ① 로비 주간 디비전 배지에 붙는 '주급 경고'(주급 총액 / 리그 평균 라운드 수입 ≥ 70%).
+      배지 한 줄 높이(40px)를 그대로 쓰도록 안쪽에 작은 칩으로 넣는다 — 로비 세로 스크롤 0 유지. */
+.wk-badge .wk-b-wage {
+  flex: 0 0 auto; margin-left: 4px; padding: 2px 6px; border-radius: 7px;
+  font-size: 9.5px; font-weight: 900; letter-spacing: -.2px; white-space: nowrap;
+  color: #2b1d05; background: #f3c85a; border: 1px solid rgba(255,255,255,.22);
+}
+.wk-badge .wk-b-wage.over { color: #fff2ee; background: #b6422f; border-color: rgba(255,255,255,.18); }
+body:not(.lang-ko) .wk-badge .wk-b-wage { font-size: 9px; }
+/* ② 은퇴 제안 시트 — 전수 대상 시트(.rs-row)를 그대로 쓰되 버튼이 두 개라 줄바꿈만 허용 */
+.sheet .rs-row > .btn { flex: 0 0 auto; }

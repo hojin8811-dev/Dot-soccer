@@ -3733,18 +3733,23 @@
      · balance(pre) 0.34: 실측 2부 리그 수입이 라운드당 1,827원이라, 이 값에서
        초반(OVR 53~65 · 18명) 1시즌 주급 ≈ 4.3만 · 수입 ≈ 6.9만 → **+2.6만 흑자**(지시 범위 +1.5~4.5만).
        OVR 85+ 18명이면 3,400원/R 로 치솟아 1부 수입(≈2,350/R)으로는 1시즌 -4만 적자 — 스쿼드 관리가 필요해진다. */
-  DS.WAGE_CFG = { base: 4200, exp: 3.1, fee: 0.035, pre: 0.34, min: 30 };
-  /* v88 — 주급 상위 구간 가중: OVR 70 이상은 ×1.5.
-     v87까지 상위권 주전(OVR 70~85)도 라운드당 120~190원이라 시즌 흑자가 두 배씩 쌓였다.
-     스타일수록 구단을 유지하는 값이 비싸지게 만들어 '누구를 남기고 누구를 정리할지'를 만든다. */
+  /* v114 — 장기 밸런스: 주급 지수 3.1 → 2.2 · OVR 70 가중 1.5 → 1.10 · OVR 80+ 1.22.
+     v112까지 OVR 69→70 한 점에서 주급이 1.6배(100→160)로 뛰어 **성장이 곧 파산**이었다
+     (15시즌 실측: 1군 평균 OVR 65가 손익분기, 70이면 시즌 −5만). OVR 80+ 구간은 남겨
+     '최상위권 유지비'라는 긴장감은 유지하되, 1부 우승급(XI 85)이 연 10만원대로 내려온다. */
+  DS.WAGE_CFG = { base: 4200, exp: 2.2, fee: 0.035, pre: 0.34, min: 30 };
+  /* v88 — 주급 상위 구간 가중(1.5). v114 — 70 이상 1.10 · 80 이상 1.22 로 완만하게. */
   DS.WAGE_TOP_OVR = 70;
-  DS.WAGE_TOP_MULT = 1.5;
+  DS.WAGE_TOP_MULT = 1.10;
+  DS.WAGE_ELITE_OVR = 80;
+  DS.WAGE_ELITE_MULT = 1.22;
   DS.wageOf = function (p) {
     if (!p) { return 0; }
     var c = DS.WAGE_CFG;
     var ovr = Math.max(20, ratingOf(p));
     var raw = Math.pow(ovr / 55, c.exp) * c.base * c.fee * c.pre;
-    if (ovr >= DS.WAGE_TOP_OVR) { raw *= DS.WAGE_TOP_MULT; }
+    if (ovr >= DS.WAGE_ELITE_OVR) { raw *= DS.WAGE_ELITE_MULT; }
+    else if (ovr >= DS.WAGE_TOP_OVR) { raw *= DS.WAGE_TOP_MULT; }
     return Math.max(c.min, Math.round(raw / 10) * 10);
   };
   /* 1군 선수단(선발 11 + 벤치 7) 라운드당 주급 합계.

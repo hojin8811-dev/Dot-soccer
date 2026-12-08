@@ -351,15 +351,18 @@
      ②-b 구장 프레스티지(골드 싱크) · 특급 해외 전지훈련
      시설 시스템은 v53에서 사라졌으므로 '구장 프레스티지'로 후반 골드 싱크를 만든다.
      ═══════════════════════════════════════════════════════════════ */
+  /* v114 — 장기 밸런스: 8단계 총액 668,000 → 420,000 (약 63%).
+     15시즌 실측에서 프레스티지 3단(합 70,000)도 현금 0~2.5만 때문에 영구히 막혔다.
+     수입 보강과 함께 '3~4시즌치 리그 수입으로 8단 도달'이 되도록 내리되, 완전히 싸지진 않게(엔드게임 싱크 유지). */
   var PRESTIGE = [
-    { lv: 1, name: '관중석 증축', cost: 12000, fx: { mday: 0.03, fans: 0.02 }, desc: '홈 매치데이 +3% · 승리 팬 +2%' },
-    { lv: 2, name: '조명 타워', cost: 22000, fx: { mday: 0.03, fans: 0.02 }, desc: '홈 매치데이 +3% · 승리 팬 +2%' },
-    { lv: 3, name: '하이브리드 잔디', cost: 36000, fx: { startCond: 2, mday: 0.02 }, desc: '경기 시작 전원 체력 +2 · 매치데이 +2%' },
-    { lv: 4, name: '전광판', cost: 54000, fx: { fans: 0.04, rep: 1 }, desc: '승리 팬 +4% · 시즌 명성 +1' },
-    { lv: 5, name: '스카이박스', cost: 78000, fx: { mday: 0.05, sponsor: 0.03 }, desc: '매치데이 +5% · 스폰서 +3%' },
-    { lv: 6, name: '실내 훈련동', cost: 108000, fx: { train: 0.05 }, desc: '훈련·경기 EXP +5%' },
-    { lv: 7, name: '클럽 뮤지엄', cost: 148000, fx: { fans: 0.06, rep: 2 }, desc: '승리 팬 +6% · 시즌 명성 +2' },
-    { lv: 8, name: '프레스티지 아레나', cost: 210000, fx: { mday: 0.06, startCond: 3 }, desc: '매치데이 +6% · 시작 체력 +3' }
+    { lv: 1, name: '관중석 증축', cost: 8000, fx: { mday: 0.03, fans: 0.02 }, desc: '홈 매치데이 +3% · 승리 팬 +2%' },
+    { lv: 2, name: '조명 타워', cost: 14000, fx: { mday: 0.03, fans: 0.02 }, desc: '홈 매치데이 +3% · 승리 팬 +2%' },
+    { lv: 3, name: '하이브리드 잔디', cost: 22000, fx: { startCond: 2, mday: 0.02 }, desc: '경기 시작 전원 체력 +2 · 매치데이 +2%' },
+    { lv: 4, name: '전광판', cost: 34000, fx: { fans: 0.04, rep: 1 }, desc: '승리 팬 +4% · 시즌 명성 +1' },
+    { lv: 5, name: '스카이박스', cost: 49000, fx: { mday: 0.05, sponsor: 0.03 }, desc: '매치데이 +5% · 스폰서 +3%' },
+    { lv: 6, name: '실내 훈련동', cost: 68000, fx: { train: 0.05 }, desc: '훈련·경기 EXP +5%' },
+    { lv: 7, name: '클럽 뮤지엄', cost: 93000, fx: { fans: 0.06, rep: 2 }, desc: '승리 팬 +6% · 시즌 명성 +2' },
+    { lv: 8, name: '프레스티지 아레나', cost: 132000, fx: { mday: 0.06, startCond: 3 }, desc: '매치데이 +6% · 시작 체력 +3' }
   ];
   V.PRESTIGE = PRESTIGE;
   V.prestigeOf = function (lv) {
@@ -464,17 +467,24 @@
   /* ═══════════════════════════════════════════════════════════════
      ②-c AI 동반 성장(동적 스케일링)
      우리 전력이 오르면 다음 시즌 AI 도 따라 오른다. 격차가 벌어지면 더 오르고,
-     우리가 뒤처지면 따라잡기만 한다. 상한 +12 (표시 전력 기준).
+     우리가 뒤처지면 따라잡기만 한다.
+     v114 — 상한 +12 → +6 · 한 시즌 최대 +2 → +1 · 기준선 1부 60/2부 52 → 74/70.
+     15시즌 실측: 기준선이 60/52 라 우리가 2부에 머물러도 +8이 1·2부 전 구단에 얹혀
+     '우리 76 고정 vs AI 90' 이 만들어졌고 1부 우승이 영구히 잠겼다. 이제 보너스는
+     우리 전력이 기준선을 넘을 때만 따라오는 폭(+6)으로만 작동한다.
      ═══════════════════════════════════════════════════════════════ */
+  V.AI_CAP = 6;
+  V.AI_STEP = 1;
+  V.AI_BASE = { 1: 74, 2: 70 };
   V.aiNext = function (st, ourPower, myRank, div) {
     var s = V.ensure(st), p = num(ourPower, 60);
     var prev = num(s.ai.bonus, 0);
-    /* 기준선: 1부 60 · 2부 52 → 그 위로 3마다 +1, 아래로 6마다 -1 */
-    var base = (div === 1 ? 60 : 52);
+    /* 기준선: 1부 74 · 2부 70 → 그 위로 3마다 +1, 아래로 6마다 -1 */
+    var base = (div === 1 ? V.AI_BASE[1] : V.AI_BASE[2]);
     var want = Math.round((p - base) / 3);
-    want = Math.max(0, Math.min(12, want));
+    want = Math.max(0, Math.min(V.AI_CAP, want));
     var next;
-    if (want > prev) { next = prev + Math.min(2, want - prev); }     /* 한 시즌 최대 +2 */
+    if (want > prev) { next = prev + Math.min(V.AI_STEP, want - prev); }     /* 한 시즌 최대 +1 */
     else if (want < prev) { next = Math.max(want, prev - 1); }        /* 완만하게 내려온다 */
     else { next = prev; }
     s.ai.bonus = next;
@@ -484,7 +494,7 @@
   };
   V.aiBonus = function (st) {
     var s = V.ensure(st);
-    return s ? Math.max(0, Math.min(12, Math.round(num(s.ai.bonus, 0)))) : 0;
+    return s ? Math.max(0, Math.min(V.AI_CAP, Math.round(num(s.ai.bonus, 0)))) : 0;
   };
 
   /* ═══════════════════════════════════════════════════════════════
