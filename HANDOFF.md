@@ -28,6 +28,12 @@
 >   · 버전 일괄 `?v=114&b=129`(index 71곳·sw 78곳) · `sw.js` `CACHE = 'dot-soccer-v114-20261208-1'` · title/description v114.
 >   · `js/iap.js` · `IAP_PUBLIC` · v113 QA 3건(타이틀 겹침·교체창 체력·터치 타깃)은 **한 줄도 손대지 않았다**.
 > ⑪ **v114 최종 검수** — `scripts/v114_check.py` **135/135 PASS**(844×390 · 740×360) · `scripts/v113_check.py` 위 6건 외 전부 PASS · 콘솔 오류 0 · `__DS_ERRS` 0.
+> ⑫ **라이브 반영 — 2026-12-08** · 커밋 `48b53c0` · Pages **built**
+>   · `https://hojin8811-dev.github.io/Dot-soccer/?v=114&b=129`
+>   · **라이브 md5 9/9 일치** — index · sw · css/v114 · css/style · js/v114 · js/game · js/i18n/v114-en · assets/buildings/bldg_tactics · bldg_smatch_arena
+>   · **라이브 실기 13/13 PASS**(844×390, Playwright) — 탭 순서 · 세 허브 스크롤0/넘침0 · 전술 연구소 건물 열림/뒤로가기로 창만 닫힘(클럽 탭 유지) · 마이팀 네 칸 · 콘솔 오류 0 · `__DS_ERRS` 0 · 404 0
+>   · v113 기능 라이브 확인 — 로비 `🏅 브론즈 이번 주 승점 0 남은 시간 5일 8시간` 배지 + 주간 디비전 상세 시트 정상
+>   · 캡처(로컬 보관, 저장소엔 안 올림 — `.gitignore` `/preview/`): `/workspace/ds-v114/preview/v114/v114-live-{club,smatch,shop,squad,home-wkdiv,building-tactics}-844x390.png`
 > 기준 **v112 (`?v=112&b=127`) — 코믹 톤 패치(문장만)**: 오프닝 4컷 내레이션 · 창단식 0~3단계 비서 한하늘 대사 · 감독 50명 `tacticLine`/`story` · 라커룸 이벤트 11종 설명·선택지 · 경기 중 비서 제보 4종 · 결과서 코믹 한 줄/종료 해설 · 7개 언어 손번역 177항목 · 2026-12-08
 > ① **수치·밸런스·세이브 키 무변경** — 바뀐 것은 화면에 찍히는 문자열뿐이다. 정적 검사(`scripts/_v112_managers.py` 재실행으로 확인): 감독 50명의 id·name·age·rarity·formation·alt·tacticStyle·style·traits 전부 동일, 라커룸 이벤트 11종의 k·순서·`fx`·`note` 전부 동일. 결과 계산·저장 필드·분기 조건은 손대지 않았다.
 > ② **새 파일 `js/v112.js`** — 로드 순서 `… → js/v109.js → **js/v112.js** → js/match.js → js/game.js`. 결과서 코믹 한 줄 표 `DS.V112.DRIB`(nil·win·bigwin·comeback·draw·loss·bigloss 각 2문장)와 `DS.V112.scenario(gf, ga, goals)`(득점 순서로 역전승 판정, 랜덤 없음). `game.js` 의 `coachOneLine()` 이 지표 한 줄 아래 `.cr1-drip` 로 붙이고, `match.js` 의 `endMatch()` 가 종료 휘슬에 해설(🎧) 한 줄로 읽는다. 실패해도 경기 종료를 막지 않게 try 로 감쌌다.
