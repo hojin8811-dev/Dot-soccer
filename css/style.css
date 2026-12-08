@@ -7858,3 +7858,25 @@ body:not(.lang-ko) .wk-badge .wk-b-wage { font-size: 9px; }
 #modal .sheet .mrow .mrow-sub { color: #b8d2c2; }
 /* v117 — 건물 창(다크 시트)의 '선발 평균 체력' lime 숫자가 어두운 배경에 묻히던 것 (3.41:1 → 밝은 라임) */
 #modal .sheet .cond-row b.lime { color: #b7e35c; }
+
+/* ═════════════ v119 — 좁은 가로 폰(<700px) '공식전' 로비 히어로·타일 겹침 ═════════════
+   제보(호진 님 폰): 가로로 든 폰에서 화면 확대 등으로 뷰포트 폭이 700px 이하가 되면
+   (max-width:700px) 규칙이 .lobby 를 한 열로 바꾸고 .lb-hero{height:220px}·.lb-tiles{min-height:244px}
+   로 키우는데, 뒤쪽 (orientation:landscape) 규칙이 .lobby 높이를 calc(100dvh-113px) 로 잠근다.
+   그러면 grid-template-rows: auto minmax(0,1fr) 의 히어로 행이 0px 로 찌그러지고
+   타일(최소 244px)이 같은 자리에서 겹쳐 히어로·타일 4개가 통째로 포개졌다.
+   → 가로 모드에서는 폭이 좁아도 2열 벤토를 유지하고, 히어로/타일의 고정 높이·최소 높이를 풀어
+     남는 높이를 두 칸이 나눠 갖게 한다(내용은 각 칸 안에서 줄어든다). */
+@media (orientation: landscape) and (max-width: 700px) {
+  .lobby, #screen-home.has-brief .lobby {
+    grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .lobby .lb-hero { height: auto; min-height: 0; }
+  .lobby .lb-tiles { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; min-height: 0; }
+  .lobby .lobby-more { grid-template-columns: 1fr; }
+}
+/* 세로에서는 어느 규칙이 뒤에 오든 로비 높이를 내용에 맡긴다(타일이 아래 시트를 덮지 않게). */
+@media (orientation: portrait) {
+  .lobby, #screen-home.has-brief .lobby { height: auto; }
+}

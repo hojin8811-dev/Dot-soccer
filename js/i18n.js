@@ -440,13 +440,13 @@
   /* ───────────────────────── 제목·메타 ───────────────────────── */
   /* v116 — 긴급 수정(가독성·겹침·이름 표시). 문구는 7개 언어로 손번역. */
   var TITLES = {
-    ko: '꼬마일레븐 FC v118 — 페널티킥 무대 그래픽 리뉴얼 · 야간 스타디움·3D 골대 그물 · 7개 언어 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v118 — Penalty Kick Stage Graphics Renewal · Night Stadium & 3D Net · 7 Languages · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v118 — PKステージのグラフィック刷新 · ナイトスタジアムと3Dネット · 7言語 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v118 — PK舞台圖形翻新 · 夜間球場與3D球網 · 7種語言 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v118 — Làm mới đồ hoạ sân phạt đền · Sân vận động ban đêm & lưới 3D · 7 ngôn ngữ · RPG quản lý CLB',
-    es: 'Little Eleven FC v118 — Renovación gráfica del escenario de penalti · Estadio nocturno y red 3D · 7 idiomas · RPG de gestión',
-    pt: 'Little Eleven FC v118 — Renovação gráfica do cenário de pênalti · Estádio noturno e rede 3D · 7 idiomas · RPG de gestão'
+    ko: '꼬마일레븐 FC v119 — PK 골키퍼 캐릭터 업그레이드 · 헤어·눈빛·표정 · 손목 스트랩 장갑 · 7개 언어 · 축구 구단 경영 RPG',
+    en: 'Little Eleven FC v119 — Penalty Kick Goalkeeper Upgrade · Hair, Eyes & Expressions · Strap Gloves · 7 Languages · Football Club Manager RPG',
+    ja: 'リトルイレブンFC v119 — PKゴールキーパーをキャラクター化 · 髪・瞳・表情 · リストストラップ手袋 · 7言語 · サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC v119 — PK守門員角色升級 · 髮型·眼神·表情 · 腕帶手套 · 7種語言 · 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC v119 — Nâng cấp thủ môn phạt đền · Tóc, ánh mắt & biểu cảm · Găng tay quai cổ tay · 7 ngôn ngữ · RPG quản lý CLB',
+    es: 'Little Eleven FC v119 — Mejora del portero de penalti · Pelo, mirada y expresiones · Guantes con correa · 7 idiomas · RPG de gestión',
+    pt: 'Little Eleven FC v119 — Upgrade do goleiro de pênalti · Cabelo, olhar e expressões · Luvas com alça · 7 idiomas · RPG de gestão'
   };
 
   function syncChrome() {

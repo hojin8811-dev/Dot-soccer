@@ -21833,92 +21833,627 @@
     g.drawImage(ch.cv, 0, 0, G.w, G.h);
   }
 
+  /* ════════════ v119 — PK 골키퍼 캐릭터 업그레이드(캔버스만) ════════════
+     호진 님: "다른 건 좋은데 골키퍼가.. 더 퀄리티 있게ㅜ"
+     v118 키퍼는 '눈코입 없는 살색 원 + 빨간 둥근 몸통 + 동그란 장갑 + 막대 다리'라
+     스타디움·잔디·3D 골대와 혼자 이질적이었다. 이제 '살아있는 치비 골키퍼'를 그린다.
+      ① 얼굴 — 앞머리/옆머리 입체 헤어 · 귀 · 눈(흰자·눈동자·하이라이트) · 진지한 눈썹 · 입 · 홍조
+         표정 3종: 조준(집중) · 선방(자신만만한 미소) · 실점(아쉬움 + 땀방울)
+      ② 유니폼 — 깃(칼라)·소매 커프·어깨/옆구리 2단 명암·가슴 엠블럼·등번호 · 반바지 밑단·
+         양말 줄무늬·축구화(앞코 하이라이트·스터드)
+      ③ 장갑 — 손목 벨크로 스트랩 · 엄지/손가락이 구분되는 2톤 라텍스 글러브
+      ④ 자세 — 조준: 무릎 굽힌 준비 자세 + 글러브 까딱임 / 다이빙: 팔·다리 뻗은 자세 + 잔디 먼지
+     판정·확률·xG·세이브 모델·i18n 은 그대로다. */
+  function pkKpLerp(a, b, t) { return a + (b - a) * t; }
+
+  function pkKpMix(hex, k) {
+    if (typeof hex !== 'string' || hex.charAt(0) !== '#') { return hex; }
+    var h = hex.length === 4
+      ? '#' + hex.charAt(1) + hex.charAt(1) + hex.charAt(2) + hex.charAt(2) + hex.charAt(3) + hex.charAt(3)
+      : hex;
+    if (h.length < 7) { return hex; }
+    var r = parseInt(h.substr(1, 2), 16), gr = parseInt(h.substr(3, 2), 16), b = parseInt(h.substr(5, 2), 16);
+    if (isNaN(r) || isNaN(gr) || isNaN(b)) { return hex; }
+    var t = k > 0 ? 255 : 0, a = Math.abs(k);
+    return 'rgb(' + Math.round(r + (t - r) * a) + ',' + Math.round(gr + (t - gr) * a) +
+      ',' + Math.round(b + (t - b) * a) + ')';
+  }
+
+  function pkKpPal() {
+    var gk = PK.gk;
+    var side = (gk && gk.side) ? gk.side : 'away';
+    var kit = (side === 'home' && cfg && cfg.homeKit) ? cfg.homeKit : (cfg && cfg.awayKit);
+    if (typeof kit === 'string') { kit = { shirt: kit }; }
+    var body = (kit && kit.shirt) ? kit.shirt : '#ff4b4b';
+    var trim = (kit && kit.trim) ? kit.trim : '#ffffff';
+    var shorts = (kit && kit.shorts) ? kit.shorts : '#2b2f3a';
+    return {
+      num: (gk && gk.player && gk.player.number) ? String(gk.player.number) : '1',
+      body: body, bodyHi: pkKpMix(body, 0.34), bodySh: pkKpMix(body, -0.26), bodyDeep: pkKpMix(body, -0.52),
+      trim: trim, trimSh: pkKpMix(trim, -0.34),
+      shorts: shorts, shortsHi: pkKpMix(shorts, 0.30), shortsSh: pkKpMix(shorts, -0.26),
+      sock: pkKpMix(body, -0.08), sockSh: pkKpMix(body, -0.46),
+      skin: '#f3c69d', skinHi: '#ffe5ca', skinSh: '#d59e72', skinDeep: '#b07f57',
+      hair: '#2c323c', hairHi: '#505c6e', hairSh: '#15181d',
+      glove: '#f9fdf2', gloveSh: '#dcebca', glove2: '#c8f169', glove2Sh: '#8dbb37',
+      boot: '#1e232b', bootHi: '#3f4a5a',
+      iris: '#7c5330', irisHi: '#c48d50',
+      line: 'rgba(8,14,12,.5)', ink: '#231b15'
+    };
+  }
+
+  function pkKpRound(g, x, y, w, h, r) {
+    if (g.roundRect) { g.beginPath(); g.roundRect(x, y, w, h, r); return; }
+    var rr = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+    g.beginPath();
+    g.moveTo(x + rr, y);
+    g.lineTo(x + w - rr, y); g.quadraticCurveTo(x + w, y, x + w, y + rr);
+    g.lineTo(x + w, y + h - rr); g.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+    g.lineTo(x + rr, y + h); g.quadraticCurveTo(x, y + h, x, y + h - rr);
+    g.lineTo(x, y + rr); g.quadraticCurveTo(x, y, x + rr, y);
+    g.closePath();
+  }
+
+  /* 잔디 먼지 · 파편 — 다이빙 발진과 착지에서 퍼진다 */
+  var PK_KP_DUST = (function () {
+    var rnd = pkSeeded(31337), out = [], i;
+    for (i = 0; i < 14; i++) { out.push({ a: rnd(), b: rnd(), c: rnd() }); }
+    return out;
+  })();
+  function pkKpDust(g, x, y, dir, amt, t, s2, grass) {
+    if (!(amt > 0.03)) { return; }
+    var i, q;
+    for (i = 0; i < PK_KP_DUST.length; i++) {
+      q = PK_KP_DUST[i];
+      var life = 0.5 + q.c * 0.5;
+      var age = clamp((t * 1.05 - q.a * 0.42) / life, 0, 1);
+      if (age <= 0.02 || age >= 0.995) { continue; }
+      var dx = dir * (0.30 + q.b * 1.45) * (9 + 20 * age) * amt * s2;
+      var dy = -(0.10 + q.c * 0.70) * (2 + 7 * age) * amt * s2;
+      var rr = (1.5 + q.a * 2.6) * (0.35 + age * 1.25) * amt * s2;
+      g.fillStyle = 'rgba(224,236,208,' + ((1 - age) * 0.68 * amt).toFixed(3) + ')';
+      g.beginPath(); g.ellipse(x + dx, y + dy, rr, rr * 0.48, 0, 0, Math.PI * 2); g.fill();
+    }
+    if (grass) {
+      g.lineCap = 'round';
+      for (i = 0; i < 4; i++) {
+        var k = i / 4;
+        var ang = -0.35 - k * 1.5;
+        var len = (4 + k * 7) * s2 * amt;
+        var bx = x + dir * (2 + k * 9) * s2;
+        g.strokeStyle = 'rgba(150,199,110,' + (0.5 * amt * (1 - k * 0.5)).toFixed(3) + ')';
+        g.lineWidth = Math.max(0.8, s2 * 0.75);
+        g.beginPath();
+        g.moveTo(bx, y - 1);
+        g.lineTo(bx + Math.cos(ang) * dir * len, y - 2.5 + Math.sin(ang) * len);
+        g.stroke();
+      }
+    }
+  }
+
+  /* 골키퍼 장갑 — 손목 벨크로 스트랩 + 엄지·손가락이 구분되는 2톤 라텍스 */
+  function pkKpGlove(g, pal, x, y, ang, r, back) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(ang);
+    var main = back ? pal.gloveSh : pal.glove;
+    /* 손목 스트랩 */
+    g.fillStyle = back ? pal.glove2Sh : pal.glove2;
+    pkKpRound(g, -1.86 * r, -0.86 * r, 1.02 * r, 1.72 * r, 0.30 * r); g.fill();
+    g.fillStyle = pkKpMix(pal.glove2, -0.34);
+    g.fillRect(-1.86 * r, -0.86 * r, 0.30 * r, 1.72 * r);
+    g.fillStyle = 'rgba(255,255,255,.36)';
+    g.fillRect(-1.56 * r, -0.60 * r, 0.42 * r, 1.20 * r);
+    g.strokeStyle = 'rgba(10,16,14,.30)'; g.lineWidth = 0.20;
+    g.strokeRect(-1.56 * r, -0.60 * r, 0.42 * r, 1.20 * r);
+    /* 엄지 */
+    g.fillStyle = back ? pkKpMix(main, -0.10) : pkKpMix(main, 0.08);
+    pkKpRound(g, -0.42 * r, 0.72 * r, 1.06 * r, 0.64 * r, 0.32 * r); g.fill();
+    g.strokeStyle = pal.line; g.lineWidth = 0.26; g.stroke();
+    /* 손바닥 + 손가락 실루엣(한 덩어리) */
+    var pg = g.createLinearGradient(-0.9 * r, -r, 0.9 * r, r);
+    pg.addColorStop(0, pal.glove); pg.addColorStop(0.50, main); pg.addColorStop(1, pal.gloveSh);
+    g.fillStyle = pg;
+    g.beginPath();
+    g.moveTo(-0.96 * r, -0.86 * r);
+    g.lineTo(0.52 * r, -1.00 * r);
+    g.quadraticCurveTo(1.30 * r, -0.96 * r, 1.28 * r, -0.64 * r);
+    g.quadraticCurveTo(1.26 * r, -0.44 * r, 1.00 * r, -0.40 * r);
+    g.quadraticCurveTo(1.36 * r, -0.34 * r, 1.36 * r, -0.02 * r);
+    g.quadraticCurveTo(1.36 * r, 0.24 * r, 1.02 * r, 0.26 * r);
+    g.quadraticCurveTo(1.30 * r, 0.34 * r, 1.24 * r, 0.60 * r);
+    g.quadraticCurveTo(1.16 * r, 0.88 * r, 0.62 * r, 0.92 * r);
+    g.lineTo(-0.28 * r, 0.92 * r);
+    g.quadraticCurveTo(-0.96 * r, 0.90 * r, -0.96 * r, 0.24 * r);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = pal.line; g.lineWidth = 0.28; g.stroke();
+    /* 손가락 사이 홈 */
+    g.strokeStyle = 'rgba(10,20,16,.32)'; g.lineWidth = 0.24; g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(0.96 * r, -0.40 * r); g.lineTo(1.16 * r, -0.36 * r);
+    g.moveTo(0.98 * r, 0.26 * r); g.lineTo(1.20 * r, 0.30 * r);
+    g.stroke();
+    /* 손등 하이라이트 */
+    g.fillStyle = 'rgba(255,255,255,.62)';
+    g.beginPath(); g.ellipse(-0.30 * r, -0.48 * r, 0.36 * r, 0.21 * r, -0.5, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+
+  function pkKpLeg(g, pal, hip, knee, foot, back) {
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    /* 허벅지 — 피부 */
+    g.strokeStyle = back ? pal.skinSh : pal.skin;
+    g.lineWidth = 6.6;
+    g.beginPath(); g.moveTo(hip.x, hip.y); g.lineTo(knee.x, knee.y); g.stroke();
+    g.strokeStyle = back ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.16)';
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.moveTo(hip.x - 1.5, hip.y); g.lineTo(knee.x - 1.4, knee.y);
+    g.stroke();
+    /* 무릎 그늘 */
+    g.fillStyle = 'rgba(140,90,60,.22)';
+    g.beginPath(); g.arc(knee.x, knee.y, 2.5, 0, Math.PI * 2); g.fill();
+    /* 양말 */
+    var vx = foot.x - knee.x, vy = foot.y - knee.y;
+    var vl = Math.sqrt(vx * vx + vy * vy) || 1;
+    var nx = -vy / vl, ny = vx / vl;
+    var ax = knee.x + vx * 0.12, ay = knee.y + vy * 0.12;
+    var bx = knee.x + vx * 0.86, by = knee.y + vy * 0.86;
+    g.strokeStyle = back ? pal.sockSh : pal.sock;
+    g.lineWidth = 6.2;
+    g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+    /* 양말 줄무늬 2줄 */
+    g.strokeStyle = back ? pal.trimSh : pal.trim;
+    g.lineWidth = 1.5;
+    var i, tt;
+    for (i = 0; i < 2; i++) {
+      tt = 0.24 + i * 0.15;
+      var qx = knee.x + vx * tt, qy = knee.y + vy * tt;
+      g.beginPath();
+      g.moveTo(qx - nx * 3.0, qy - ny * 3.0);
+      g.lineTo(qx + nx * 3.0, qy + ny * 3.0);
+      g.stroke();
+    }
+    g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 1.1;
+    g.beginPath();
+    g.moveTo(ax - nx * 1.7, ay - ny * 1.7);
+    g.lineTo(bx - nx * 1.7, by - ny * 1.7);
+    g.stroke();
+    /* 축구화 */
+    var ow = foot.x >= 0 ? 1 : -1;
+    g.save();
+    g.translate(foot.x, foot.y - 0.7);
+    g.rotate(ow * 0.10);
+    g.fillStyle = back ? '#11151b' : pal.boot;
+    pkKpRound(g, -3.6, -2.1, 7.6, 4.2, 2.1); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 0.28; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.18)';
+    g.beginPath(); g.ellipse(ow * 1.2, -0.85, 1.9, 0.75, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.32)'; g.lineWidth = 0.42;
+    g.beginPath(); g.moveTo(-0.7, -0.55); g.lineTo(1.3, -0.85); g.stroke();
+    g.fillStyle = 'rgba(6,8,12,.78)';
+    var st = [-2.1, -0.2, 1.7];
+    for (i = 0; i < 3; i++) { g.beginPath(); g.arc(st[i], 2.15, 0.55, 0, Math.PI * 2); g.fill(); }
+    g.restore();
+  }
+
+  function pkKpArm(g, pal, sh, elb, hand, back) {
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    var sx = sh.x + (elb.x - sh.x) * 0.62, sy = sh.y + (elb.y - sh.y) * 0.62;
+    /* 소매 */
+    g.strokeStyle = back ? pal.bodySh : pal.body;
+    g.lineWidth = 7.6;
+    g.beginPath(); g.moveTo(sh.x, sh.y); g.lineTo(sx, sy); g.stroke();
+    g.strokeStyle = back ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.22)';
+    g.lineWidth = 2.0;
+    g.beginPath(); g.moveTo(sh.x, sh.y - 2.0); g.lineTo(sx, sy - 1.9); g.stroke();
+    /* 소매 커프 */
+    g.strokeStyle = back ? pal.trimSh : pal.trim;
+    g.globalAlpha = 0.85; g.lineWidth = 7.7;
+    g.beginPath();
+    g.moveTo(sx - (elb.x - sh.x) * 0.04, sy - (elb.y - sh.y) * 0.04);
+    g.lineTo(sx + (elb.x - sh.x) * 0.05, sy + (elb.y - sh.y) * 0.05);
+    g.stroke();
+    g.globalAlpha = 1;
+    /* 팔뚝 — 피부 */
+    g.strokeStyle = back ? pal.skinSh : pal.skin;
+    g.lineWidth = 5.0;
+    g.beginPath(); g.moveTo(sx, sy); g.lineTo(elb.x, elb.y); g.lineTo(hand.x, hand.y); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.15)'; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(sx, sy - 1.4); g.lineTo(hand.x, hand.y - 1.4); g.stroke();
+    /* 팔꿈치 그늘 */
+    g.fillStyle = 'rgba(140,90,60,.18)';
+    g.beginPath(); g.arc(elb.x, elb.y, 1.9, 0, Math.PI * 2); g.fill();
+  }
+
+  function pkKpTorsoPath(g, shY, wY) {
+    g.beginPath();
+    g.moveTo(-10.8, wY);
+    g.bezierCurveTo(-12.9, wY - 3.6, -13.9, shY + 3.4, -12.9, shY + 1.0);
+    g.bezierCurveTo(-12.2, shY - 1.0, -9.4, shY - 1.2, -5.4, shY - 1.2);
+    g.lineTo(5.4, shY - 1.2);
+    g.bezierCurveTo(9.4, shY - 1.2, 12.2, shY - 1.0, 12.9, shY + 1.0);
+    g.bezierCurveTo(13.9, shY + 3.4, 12.9, wY - 3.6, 10.8, wY);
+    g.bezierCurveTo(5.0, wY + 2.0, -5.0, wY + 2.0, -10.8, wY);
+    g.closePath();
+  }
+
+  function pkKpTorso(g, pal, shY, wY) {
+    pkKpTorsoPath(g, shY, wY);
+    var jg = g.createLinearGradient(-13, shY - 1, 13, wY);
+    jg.addColorStop(0, pal.bodyHi); jg.addColorStop(0.42, pal.body);
+    jg.addColorStop(0.78, pal.body); jg.addColorStop(1, pal.bodySh);
+    g.fillStyle = jg; g.fill();
+    /* 2단 명암 — 어깨/옆구리 */
+    g.save();
+    pkKpTorsoPath(g, shY, wY); g.clip();
+    var sg = g.createLinearGradient(1.5, 0, 13.5, 0);
+    sg.addColorStop(0, 'rgba(0,0,0,0)'); sg.addColorStop(0.55, 'rgba(0,0,0,.14)'); sg.addColorStop(1, 'rgba(0,0,0,.30)');
+    g.fillStyle = sg; g.fillRect(1.5, shY - 2, 13, wY - shY + 6);
+    var lg = g.createLinearGradient(-13.5, 0, -5, 0);
+    lg.addColorStop(0, 'rgba(255,255,255,.20)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = lg; g.fillRect(-13.5, shY - 2, 9, wY - shY + 6);
+    /* 옆구리 패널 */
+    g.fillStyle = 'rgba(0,0,0,.10)';
+    g.beginPath();
+    g.moveTo(9.6, shY + 1.6); g.lineTo(11.4, shY + 2.4); g.lineTo(10.2, wY);
+    g.lineTo(8.6, wY); g.closePath(); g.fill();
+    g.beginPath();
+    g.moveTo(-9.6, shY + 1.6); g.lineTo(-11.4, shY + 2.4); g.lineTo(-10.2, wY);
+    g.lineTo(-8.6, wY); g.closePath(); g.fill();
+    /* 밑단 트림 */
+    g.strokeStyle = pal.trim; g.globalAlpha = 0.92; g.lineWidth = 1.3;
+    g.beginPath(); g.moveTo(-10.6, wY - 0.2); g.bezierCurveTo(-5, wY + 1.6, 5, wY + 1.6, 10.6, wY - 0.2); g.stroke();
+    g.globalAlpha = 1;
+    g.restore();
+    /* 어깨 이음선 */
+    g.strokeStyle = 'rgba(0,0,0,.20)'; g.lineWidth = 0.55;
+    g.beginPath();
+    g.moveTo(-11.6, shY + 2.2); g.quadraticCurveTo(-9.0, shY - 0.9, -5.6, shY - 1.1);
+    g.moveTo(11.6, shY + 2.2); g.quadraticCurveTo(9.0, shY - 0.9, 5.6, shY - 1.1);
+    g.stroke();
+    /* 가슴 엠블럼 */
+    g.save();
+    g.translate(-7.0, shY + 4.0);
+    g.fillStyle = pal.trim;
+    g.beginPath();
+    g.moveTo(-1.9, -2.1); g.lineTo(1.9, -2.1); g.lineTo(1.9, 0.5);
+    g.quadraticCurveTo(1.9, 2.1, 0, 2.6);
+    g.quadraticCurveTo(-1.9, 2.1, -1.9, 0.5);
+    g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 0.28; g.stroke();
+    g.fillStyle = pal.bodyDeep;
+    g.beginPath();
+    g.moveTo(-1.0, 1.2); g.lineTo(0, -1.1); g.lineTo(1.0, 1.2);
+    g.lineTo(0, 0.4); g.closePath(); g.fill();
+    g.restore();
+    /* 등번호 */
+    g.font = '900 6.4px system-ui, -apple-system, "Segoe UI", sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 1.5; g.strokeStyle = 'rgba(0,0,0,.38)';
+    g.strokeText(pal.num, 3.2, shY + 7.2);
+    g.fillStyle = pal.trim;
+    g.fillText(pal.num, 3.2, shY + 7.2);
+    g.textBaseline = 'alphabetic';
+    /* 깃(칼라) */
+    g.fillStyle = pal.skinDeep;
+    g.beginPath();
+    g.moveTo(-5.0, shY - 1.2); g.lineTo(5.0, shY - 1.2); g.lineTo(0, shY + 3.6);
+    g.closePath(); g.fill();
+    g.strokeStyle = pal.trim; g.lineWidth = 1.4; g.lineJoin = 'round';
+    g.beginPath();
+    g.moveTo(-5.2, shY - 1.3); g.lineTo(0, shY + 3.9); g.lineTo(5.2, shY - 1.3);
+    g.stroke();
+    g.strokeStyle = 'rgba(0,0,0,.20)'; g.lineWidth = 0.4;
+    g.beginPath(); g.moveTo(-5.6, shY - 1.9); g.lineTo(5.6, shY - 1.9); g.stroke();
+  }
+
+  function pkKpShorts(g, pal) {
+    g.beginPath();
+    g.moveTo(-10.8, -28.8);
+    g.lineTo(10.8, -28.8);
+    g.lineTo(11.4, -23.0);
+    g.bezierCurveTo(10.6, -19.6, 9.2, -19.0, 8.0, -19.3);
+    g.bezierCurveTo(4.0, -20.2, 1.9, -21.6, 1.1, -23.0);
+    g.bezierCurveTo(0.5, -23.9, -0.5, -23.9, -1.1, -23.0);
+    g.bezierCurveTo(-1.9, -21.6, -4.0, -20.2, -8.0, -19.3);
+    g.bezierCurveTo(-9.2, -19.0, -10.6, -19.6, -11.4, -23.0);
+    g.closePath();
+    var sg = g.createLinearGradient(-12, -28.4, 12, -19);
+    sg.addColorStop(0, pal.shortsHi); sg.addColorStop(0.5, pal.shorts); sg.addColorStop(1, pal.shortsSh);
+    g.fillStyle = sg; g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.26)'; g.lineWidth = 0.3; g.stroke();
+    /* 밑단 트림 */
+    g.strokeStyle = pal.trim; g.lineWidth = 0.9; g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(-10.9, -20.0); g.quadraticCurveTo(-9.4, -19.2, -8.0, -19.4);
+    g.moveTo(10.9, -20.0); g.quadraticCurveTo(9.4, -19.2, 8.0, -19.4);
+    g.stroke();
+    /* 옆 줄 */
+    g.strokeStyle = pal.trim; g.lineWidth = 0.75;
+    g.beginPath();
+    g.moveTo(-11.2, -27.4); g.lineTo(-10.2, -20.8);
+    g.moveTo(11.2, -27.4); g.lineTo(10.2, -20.8);
+    g.stroke();
+  }
+
+  function pkKpHead(g, pal, cx, cy, ex, t) {
+    var r = 10.6, ry = 11.2, i;
+    /* 목 */
+    g.fillStyle = pal.skin;
+    pkKpRound(g, cx - 2.1, cy + ry * 0.66, 4.2, 5.2, 1.6); g.fill();
+    g.fillStyle = 'rgba(150,100,70,.20)';
+    pkKpRound(g, cx - 2.1, cy + ry * 0.66, 4.2, 2.0, 1.0); g.fill();
+    /* 귀 */
+    for (i = 0; i < 2; i++) {
+      var sd = i === 0 ? -1 : 1;
+      g.fillStyle = pal.skin;
+      g.beginPath(); g.ellipse(cx + sd * r * 0.94, cy + 1.6, 1.75, 2.35, 0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(120,80,55,.30)'; g.lineWidth = 0.22; g.stroke();
+      g.fillStyle = pal.skinDeep;
+      g.beginPath(); g.ellipse(cx + sd * r * 0.94 + sd * 0.25, cy + 1.5, 0.85, 1.5, 0, 0, Math.PI * 2); g.fill();
+    }
+    /* 얼굴 */
+    var fg = g.createRadialGradient(cx - r * 0.40, cy - ry * 0.42, r * 0.25, cx, cy + 1.4, r * 1.24);
+    fg.addColorStop(0, pal.skinHi); fg.addColorStop(0.58, pal.skin); fg.addColorStop(1, pal.skinSh);
+    g.fillStyle = fg;
+    g.beginPath(); g.ellipse(cx, cy, r, ry, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(120,80,55,.26)'; g.lineWidth = 0.3; g.stroke();
+    /* 턱 그늘 */
+    g.fillStyle = 'rgba(165,112,80,.13)';
+    g.beginPath(); g.ellipse(cx, cy + ry * 0.64, r * 0.60, ry * 0.20, 0, 0, Math.PI * 2); g.fill();
+    /* 눈 위치값 */
+    var eyY = cy + ry * 0.06;
+    var ex2 = 0.43 * r, ew = 0.345 * r, eh = 0.40 * ry;
+    /* 머리카락 — 덮개 + 부드러운 앞머리 갈래 */
+    var hg = g.createLinearGradient(cx - r, cy - ry * 1.05, cx + r * 0.9, cy - ry * 0.1);
+    hg.addColorStop(0, pal.hairHi); hg.addColorStop(0.45, pal.hair); hg.addColorStop(1, pal.hairSh);
+    g.fillStyle = hg;
+    g.beginPath();
+    g.moveTo(cx - r * 1.03, cy - ry * 0.06);
+    g.quadraticCurveTo(cx - r * 1.16, cy - ry * 1.04, cx - r * 0.14, cy - ry * 1.09);
+    g.quadraticCurveTo(cx + r * 1.05, cy - ry * 1.10, cx + r * 1.03, cy - ry * 0.03);
+    /* 앞머리 — 둥근 갈래 3개가 흘러내린다(뾰족한 톱니 금지) */
+    g.quadraticCurveTo(cx + r * 0.99, cy - ry * 0.40, cx + r * 0.80, cy - ry * 0.38);
+    g.quadraticCurveTo(cx + r * 0.66, cy - ry * 0.24, cx + r * 0.54, cy - ry * 0.42);
+    g.quadraticCurveTo(cx + r * 0.44, cy - ry * 0.58, cx + r * 0.24, cy - ry * 0.52);
+    g.quadraticCurveTo(cx + r * 0.10, cy - ry * 0.36, cx - r * 0.06, cy - ry * 0.50);
+    g.quadraticCurveTo(cx - r * 0.20, cy - ry * 0.62, cx - r * 0.34, cy - ry * 0.50);
+    g.quadraticCurveTo(cx - r * 0.48, cy - ry * 0.34, cx - r * 0.62, cy - ry * 0.44);
+    g.quadraticCurveTo(cx - r * 0.78, cy - ry * 0.58, cx - r * 0.86, cy - ry * 0.34);
+    g.quadraticCurveTo(cx - r * 0.96, cy - ry * 0.18, cx - r * 1.03, cy - ry * 0.06);
+    g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(8,10,14,.32)'; g.lineWidth = 0.22; g.stroke();
+    /* 옆머리 */
+    g.fillStyle = pal.hair;
+    for (i = 0; i < 2; i++) {
+      var sb = i === 0 ? -1 : 1;
+      g.beginPath();
+      g.moveTo(cx + sb * r * 0.99, cy - ry * 0.30);
+      g.quadraticCurveTo(cx + sb * r * 1.10, cy + ry * 0.16, cx + sb * r * 0.86, cy + ry * 0.30);
+      g.quadraticCurveTo(cx + sb * r * 0.80, cy - ry * 0.02, cx + sb * r * 0.84, cy - ry * 0.34);
+      g.closePath(); g.fill();
+    }
+    /* 삐죽 머리(아호게) */
+    g.strokeStyle = pal.hair; g.lineWidth = 1.15; g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(cx + r * 0.10, cy - ry * 1.06);
+    g.quadraticCurveTo(cx + r * 0.30, cy - ry * 1.34, cx - r * 0.04, cy - ry * 1.30);
+    g.stroke();
+    /* 머리 하이라이트 */
+    g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 0.85; g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(cx - r * 0.66, cy - ry * 0.72);
+    g.quadraticCurveTo(cx - r * 0.34, cy - ry * 1.02, cx + r * 0.12, cy - ry * 0.98);
+    g.stroke();
+    /* 눈썹 — 앞머리 위에 얹어 눈매를 만든다(작은 얼굴에서도 또렷하게) */
+    g.strokeStyle = '#5b4331'; g.lineWidth = 0.48; g.lineCap = 'round';
+    for (i = 0; i < 2; i++) {
+      var sb2 = i === 0 ? -1 : 1;
+      var bx0 = cx + sb2 * (ex2 - ew * 0.66), bx1 = cx + sb2 * (ex2 + ew * 0.52);
+      var by0, by1;
+      if (ex.brow > 0) { by0 = eyY - eh * 1.10; by1 = eyY - eh * 1.32; }
+      else { by0 = eyY - eh * 1.36; by1 = eyY - eh * 1.08; }
+      g.beginPath(); g.moveTo(bx0, by0);
+      g.quadraticCurveTo((bx0 + bx1) / 2, (by0 + by1) / 2 - eh * 0.10, bx1, by1);
+      g.stroke();
+    }
+    /* 눈 */
+    var mode = ex.eye || 'focus';
+    for (i = 0; i < 2; i++) {
+      var se = i === 0 ? -1 : 1;
+      var exx = cx + se * ex2;
+      if (mode === 'happy') {
+        g.strokeStyle = pal.ink; g.lineWidth = 0.90; g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(exx - ew * 0.86, eyY + eh * 0.20);
+        g.quadraticCurveTo(exx, eyY - eh * 0.56, exx + ew * 0.86, eyY + eh * 0.20);
+        g.stroke();
+        continue;
+      }
+      var ehE = eh * (mode === 'focus' ? 0.88 : 1);
+      g.fillStyle = '#fbf6ec';
+      g.beginPath();
+      g.ellipse(exx, eyY, ew, ehE, 0, 0, Math.PI * 2);
+      g.fill();
+      var dy = mode === 'sad' ? eh * 0.16 : 0;
+      var ig = g.createLinearGradient(exx, eyY - ehE * 0.9, exx, eyY + ehE * 0.9);
+      ig.addColorStop(0, '#5a3c22'); ig.addColorStop(0.55, pal.iris); ig.addColorStop(1, '#3a2617');
+      g.fillStyle = ig;
+      g.beginPath();
+      g.ellipse(exx + se * 0.02 * r, eyY + dy, ew * 0.86, ehE * 0.94, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#171310';
+      g.beginPath(); g.arc(exx + se * 0.02 * r, eyY + dy + ehE * 0.04, ew * 0.40, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.96)';
+      g.beginPath(); g.arc(exx - se * 0.12 * r, eyY + dy - ehE * 0.30, ew * 0.30, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.45)';
+      g.beginPath(); g.arc(exx + se * 0.16 * r, eyY + dy + ehE * 0.42, ew * 0.12, 0, Math.PI * 2); g.fill();
+      /* 윗눈꺼풀 — 눈 위에 얇게 얹어 눈매를 만든다 */
+      g.strokeStyle = '#2a1c12'; g.lineWidth = 0.46; g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(exx - ew * 1.00, eyY - ehE * 0.62);
+      g.quadraticCurveTo(exx, eyY - ehE * (mode === 'focus' ? 0.94 : 1.04),
+        exx + ew * 1.00, eyY - ehE * 0.62);
+      g.stroke();
+    }
+    /* 코 */
+    g.strokeStyle = 'rgba(150,100,70,.40)'; g.lineWidth = 0.40; g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(cx - 0.45, eyY + eh * 0.66);
+    g.quadraticCurveTo(cx + 0.1, eyY + eh * 0.92, cx + 0.65, eyY + eh * 0.68);
+    g.stroke();
+    /* 입 */
+    var my = cy + ry * 0.56;
+    g.strokeStyle = pal.ink; g.lineCap = 'round';
+    if (ex.mouth === 'grin') {
+      g.lineWidth = 0.66;
+      g.beginPath();
+      g.moveTo(cx - 2.3, my - 0.7);
+      g.quadraticCurveTo(cx, my + 2.5, cx + 2.3, my - 0.7);
+      g.stroke();
+      g.fillStyle = '#f7f1e7';
+      g.beginPath(); g.ellipse(cx, my + 0.45, 1.7, 0.60, 0, 0, Math.PI); g.fill();
+    } else if (ex.mouth === 'open') {
+      g.fillStyle = '#5d2a2a';
+      g.beginPath(); g.ellipse(cx, my + 0.6, 1.8, 1.6, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#f2e7dc';
+      g.beginPath(); g.ellipse(cx, my - 0.25, 1.5, 0.50, 0, 0, Math.PI * 2); g.fill();
+    } else if (ex.mouth === 'frown') {
+      g.lineWidth = 0.70;
+      g.beginPath(); g.moveTo(cx - 1.8, my + 0.9); g.quadraticCurveTo(cx, my - 0.9, cx + 1.8, my + 0.9); g.stroke();
+    } else if (ex.mouth === 'smile') {
+      g.lineWidth = 0.70;
+      g.beginPath(); g.moveTo(cx - 1.7, my - 0.2); g.quadraticCurveTo(cx, my + 1.5, cx + 1.7, my - 0.2); g.stroke();
+    } else {
+      g.strokeStyle = '#4a3020'; g.lineWidth = 0.52;
+      g.beginPath();
+      g.moveTo(cx - 1.25, my + 0.12);
+      g.quadraticCurveTo(cx, my + 0.02, cx + 1.25, my - 0.16);
+      g.stroke();
+    }
+    /* 홍조 */
+    g.fillStyle = 'rgba(240,112,92,.17)';
+    g.beginPath(); g.ellipse(cx - r * 0.60, cy + ry * 0.38, 1.9, 1.15, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(cx + r * 0.60, cy + ry * 0.38, 1.9, 1.15, 0, 0, Math.PI * 2); g.fill();
+    /* 땀방울 */
+    if (ex.sweat) {
+      var sy2 = cy - ry * 0.26 + Math.sin(t * 3.2) * 0.5;
+      g.fillStyle = 'rgba(150,215,250,.88)';
+      g.beginPath();
+      g.moveTo(cx + r * 0.94, sy2 - 2.7);
+      g.quadraticCurveTo(cx + r * 1.18, sy2 + 0.4, cx + r * 0.94, sy2 + 1.5);
+      g.quadraticCurveTo(cx + r * 0.72, sy2 + 0.4, cx + r * 0.94, sy2 - 2.7);
+      g.fill();
+      g.fillStyle = 'rgba(255,255,255,.72)';
+      g.beginPath(); g.arc(cx + r * 0.88, sy2 - 0.1, 0.55, 0, Math.PI * 2); g.fill();
+    }
+  }
+
   /* ── ④ 키퍼 ─────────────────────────────────────────────── */
   function pkDrawKeeper(g, G) {
-    var F = PK.fx, shot = PK.shot;
-    var prog = shot ? clamp(shot.t / 0.34, 0, 1) : 0;
-    var plan = shot && shot.plan ? shot.plan : null;
+    var shot = PK.shot, plan = shot && shot.plan ? shot.plan : null;
+    var dur = shot ? Math.max(0.16, shot.dur) : 0.5;
+    var prog = shot ? clamp(shot.t / (dur * 0.84), 0, 1) : 0;
+    var e = prog * prog * (3 - 2 * prog);
+    var land = shot ? clamp((shot.t - dur * 0.70) / 0.30, 0, 1) : 0;
     var keepStay = plan ? !!plan.keepStay : false;
     var high = plan ? !!plan.keepHigh : false;
-    var dir = plan ? (plan.keepDir || 1) : 1;
-    /* 조준 중 좌우 스텝(살짝 몸을 흔든다) — 슛 순간엔 다이빙 */
-    var st = PK.clock * 2.1;
-    var stepX = shot ? 0 : Math.sin(st) * G.innerW * 0.030;
-    var bob = shot ? 0 : Math.abs(Math.cos(st)) * G.innerH * 0.010;
+    var dir = (plan && plan.keepDir) ? plan.keepDir : 1;
+    var pal = pkKpPal();
     var s = Math.max(0.62, G.innerH / 93);
-    var px = G.cx + stepX + dir * (keepStay ? 0.09 : 0.55) * prog * (G.innerW / 2);
-    var py = G.gy - G.innerH * 0.026 - bob - (high ? 0.34 : 0.11) * prog * G.innerH;
-    var tilt = shot ? dir * (keepStay ? 0.16 : 0.62) * prog : Math.sin(st * 0.9) * 0.03;
-    var ak = cfg && cfg.awayKit;
-    var body = (ak && ak.shirt) ? ak.shirt : (typeof ak === 'string' ? ak : '#ff4b4b');
-    var trim = (ak && ak.trim) ? ak.trim : '#ffffff';
-    var shorts = (ak && ak.shorts) ? ak.shorts : '#2b2f3a';
+    var st = PK.clock;
+    var ready = !shot;
+    var sway = ready ? Math.sin(st * 2.1) : 0;
+    var bobA = ready ? Math.abs(Math.sin(st * 2.1)) : 0;
+    var gb = ready ? Math.sin(st * 3.3) : 0;                    /* 글러브 까딱임 */
+    /* 무대 위 위치 — 다이빙하면 골 쪽으로 날아간다 */
+    var px = G.cx + sway * G.innerW * 0.020 + dir * e * (keepStay ? 0.10 : 0.52) * (G.innerW / 2);
+    var py = G.gy - G.innerH * 0.024 - bobA * G.innerH * 0.005 - e * (high ? 0.30 : 0.10) * G.innerH;
+    var rot = shot ? dir * (keepStay ? 0.14 : 0.62) * e : sway * 0.016;
+    var i;
+    /* 표정 — 조준(집중) · 다이빙(각오) · 선방(자신만만) · 실점(아쉬움 + 땀) */
+    var ex = { eye: 'focus', brow: 1, mouth: 'line', sweat: false };
+    if (shot) {
+      if (PK.resKind === 'goal') { ex = { eye: 'sad', brow: -1, mouth: 'frown', sweat: true }; }
+      else if (PK.resKind === 'save') { ex = { eye: 'happy', brow: 1, mouth: 'grin', sweat: false }; }
+      else if (PK.resKind === 'miss') { ex = { eye: 'happy', brow: 1, mouth: 'smile', sweat: false }; }
+      else if (prog > 0.10) { ex = { eye: 'wide', brow: 1, mouth: 'open', sweat: false }; }
+    }
     g.save();
-    /* 그림자 — 다이빙하면 공 쪽으로 늘어난다 */
-    g.fillStyle = 'rgba(0,0,0,.34)';
+    /* ① 그림자 — 다이빙하면 공 쪽으로 늘어난다 */
+    g.fillStyle = 'rgba(0,0,0,' + (0.34 - e * 0.10).toFixed(2) + ')';
     g.beginPath();
-    g.ellipse(G.cx + stepX + (px - G.cx - stepX) * 0.55, G.gy + G.h * 0.004,
-      (24 + Math.abs(px - G.cx) * 0.35) * s, 6.5 * s, 0, 0, Math.PI * 2);
+    g.ellipse(G.cx + (px - G.cx) * 0.72, G.gy + G.h * 0.004,
+      (18 + Math.abs(px - G.cx) * 0.30) * s * (1 - e * 0.16),
+      6.4 * s * (1 - e * 0.22), 0, 0, Math.PI * 2);
     g.fill();
+    /* ② 잔디 먼지 — 발진 & 착지 */
+    if (shot) {
+      pkKpDust(g, G.cx + dir * 9 * s, G.gy + 1, dir,
+        clamp(e * 1.8, 0, 1) * (1 - clamp(land * 1.6, 0, 1)), clamp(e * 1.35, 0, 1), s, true);
+      if (land > 0.02) {
+        pkKpDust(g, px - dir * 7 * s, Math.min(py + 30 * s, G.gy) + 1, dir, land, land, s, true);
+      }
+    }
+    /* ③ 몸통 좌표계 — 회전축은 골반(다이빙이 자연스럽게 기울도록) */
     g.translate(px, py);
-    g.rotate(tilt);
-    /* 다리·스타킹 */
-    g.strokeStyle = '#20303a'; g.lineWidth = 5.2 * s; g.lineCap = 'round';
-    var legSw = shot ? (keepStay ? 0.2 : 0.9) : Math.sin(st) * 0.35;
-    g.beginPath(); g.moveTo(-5 * s, -15 * s); g.lineTo(-7 * s - 4 * s * legSw, -1 * s); g.stroke();
-    g.beginPath(); g.moveTo(5 * s, -15 * s); g.lineTo(7 * s + 4 * s * legSw, -1 * s); g.stroke();
-    /* 스타킹 밴드 */
-    g.strokeStyle = trim; g.lineWidth = 2.0 * s;
-    g.beginPath(); g.moveTo(-6.4 * s, -8 * s); g.lineTo(-7.6 * s - 3 * s * legSw, -6 * s); g.stroke();
-    g.beginPath(); g.moveTo(6.4 * s, -8 * s); g.lineTo(7.6 * s + 3 * s * legSw, -6 * s); g.stroke();
-    /* 반바지 */
-    g.fillStyle = shorts;
-    g.beginPath();
-    if (g.roundRect) { g.roundRect(-12 * s, -26 * s, 24 * s, 13 * s, 3 * s); } else { g.rect(-12 * s, -26 * s, 24 * s, 13 * s); }
-    g.fill();
-    /* 몸통(유니폼) */
-    var bg2 = g.createLinearGradient(-13 * s, -46 * s, 13 * s, -20 * s);
-    bg2.addColorStop(0, body); bg2.addColorStop(1, 'rgba(0,0,0,.35)');
-    g.fillStyle = body;
-    g.beginPath();
-    if (g.roundRect) { g.roundRect(-13 * s, -45 * s, 26 * s, 26 * s, 7 * s); } else { g.rect(-13 * s, -45 * s, 26 * s, 26 * s); }
-    g.fill();
-    g.fillStyle = 'rgba(0,0,0,.18)';
-    g.beginPath();
-    if (g.roundRect) { g.roundRect(2 * s, -45 * s, 11 * s, 26 * s, 7 * s); } else { g.rect(2 * s, -45 * s, 11 * s, 26 * s); }
-    g.fill();
-    /* 유니폼 트림·등번호 */
-    g.fillStyle = trim; g.globalAlpha = 0.9;
-    g.fillRect(-13 * s, -30 * s, 26 * s, 2.4 * s);
-    g.globalAlpha = 1;
-    g.fillStyle = 'rgba(255,255,255,.75)';
-    g.font = '900 ' + Math.max(4, Math.round(9 * s)) + 'px system-ui, sans-serif';
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('1', 0, -36 * s);
-    g.textBaseline = 'alphabetic';
-    /* 팔 + 장갑 — 다이빙 방향으로 뻗는다 */
-    var armY = -40 * s, reach = shot ? (9 + 11 * prog) : (8 + Math.abs(Math.sin(st)) * 2);
-    var lift2 = (high ? 16 : 6) * prog;
-    g.lineCap = 'round';
-    g.strokeStyle = body; g.lineWidth = 5.6 * s;
-    g.beginPath(); g.moveTo(-11 * s, armY); g.lineTo(-(11 + reach) * s, armY + (6 - lift2) * s); g.stroke();
-    g.beginPath(); g.moveTo(11 * s, armY); g.lineTo((11 + reach) * s, armY + (6 - lift2) * s); g.stroke();
-    /* 장갑(밝은 라임·흰색) */
-    var glv = function (gx, gy2) {
-      g.fillStyle = '#f4fbe9';
-      g.beginPath(); g.arc(gx, gy2, 5.6 * s, 0, Math.PI * 2); g.fill();
-      g.fillStyle = 'rgba(200,241,105,.85)';
-      g.beginPath(); g.arc(gx, gy2 + 0.6 * s, 3.2 * s, 0, Math.PI * 2); g.fill();
-    };
-    glv(-(11 + reach) * s - 3 * s, armY + (6 - lift2) * s);
-    glv((11 + reach) * s + 3 * s, armY + (6 - lift2) * s);
-    /* 머리 */
-    g.fillStyle = '#e8b98d';
-    g.beginPath(); g.arc(0, -53 * s, 8.6 * s, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#22262b';
-    g.beginPath(); g.arc(0, -56 * s, 8.6 * s, Math.PI * 0.98, Math.PI * 2.02); g.fill();
-    g.fillStyle = 'rgba(255,255,255,.55)';
-    g.fillRect(-8.6 * s, -54.5 * s, 17.2 * s, 1.1 * s);
+    g.translate(0, -21 * s);
+    g.rotate(rot);
+    g.translate(0, 21 * s);
+    g.scale(s, s);
+    /* ④ 자세 보간 */
+    var bodyDy = ready ? bobA * 1.1 : -e * 0.7;
+    var shY = -42.6 + bodyDy, wY = -28.6 + bodyDy * 0.8, hipY = -21.4 + bodyDy;
+    var lead = dir > 0 ? 1 : 0;
+    var feet = [], knees = [], hips = [], shs = [], elbs = [], hnds = [];
+    for (i = 0; i < 2; i++) {
+      var sgn = i === 0 ? -1 : 1;
+      var isLead = (i === lead);
+      feet.push({
+        x: pkKpLerp(sgn * 10.6, isLead ? sgn * 11.4 : sgn * 2.4, e),
+        y: pkKpLerp(0, isLead ? 1.4 : -5.8, e)
+      });
+      knees.push({
+        x: pkKpLerp(sgn * 9.3, isLead ? sgn * 8.8 : sgn * 6.6, e),
+        y: pkKpLerp(-11.6, isLead ? -10.6 : -12.6, e)
+      });
+      hips.push({ x: sgn * 5.2, y: hipY });
+      shs.push({ x: sgn * 12.2, y: shY });
+      /* 팔 — 조준: 양옆으로 벌리고 글러브 까딱 / 다이빙: 공 쪽 팔은 쭉, 반대 팔은 가슴으로 */
+      var hA = { x: sgn * (23.4 + gb * 0.8 * sgn), y: -28.2 + gb * 2.4 * (sgn > 0 ? -1 : 1) };
+      var eA = { x: sgn * 18.2, y: -34.4 + gb * 0.9 };
+      var hB, eB;
+      if (keepStay) {
+        /* 정면으로 읽은 슛 — 크게 날지 않고 두 손을 앞으로 내민 캐치 자세 */
+        hB = isLead ? { x: sgn * 10.8, y: -37.4 + (high ? -5.0 : 0) } : { x: sgn * 4.2, y: -31.8 };
+        eB = isLead ? { x: sgn * 16.2, y: -39.4 } : { x: sgn * 12.8, y: -34.2 };
+      } else {
+        hB = isLead ? { x: sgn * 32.4, y: -47.0 + (high ? -5.8 : 0) } : { x: sgn * 14.6, y: -24.2 };
+        eB = isLead ? { x: sgn * 23.2, y: -44.6 } : { x: sgn * 16.4, y: -33.4 };
+      }
+      hnds.push({ x: pkKpLerp(hA.x, hB.x, e), y: pkKpLerp(hA.y, hB.y, e) });
+      elbs.push({ x: pkKpLerp(eA.x, eB.x, e), y: pkKpLerp(eA.y, eB.y, e) });
+    }
+    /* ⑤ 그리기 — 뒤 다리 → 반바지 → 뒤 팔 → 몸통 → 앞 다리 → 앞 팔 → 장갑 → 머리 */
+    var back = 1 - lead, gr = 4.7;
+    var gaB = Math.atan2(hnds[back].y - elbs[back].y, hnds[back].x - elbs[back].x);
+    var gaL = Math.atan2(hnds[lead].y - elbs[lead].y, hnds[lead].x - elbs[lead].x);
+    pkKpLeg(g, pal, hips[back], knees[back], feet[back], true);
+    pkKpLeg(g, pal, hips[lead], knees[lead], feet[lead], false);
+    pkKpShorts(g, pal);
+    pkKpArm(g, pal, shs[back], elbs[back], hnds[back], true);
+    pkKpGlove(g, pal, hnds[back].x, hnds[back].y, gaB, gr, true);
+    pkKpTorso(g, pal, shY, wY);
+    pkKpArm(g, pal, shs[lead], elbs[lead], hnds[lead], false);
+    pkKpGlove(g, pal, hnds[lead].x, hnds[lead].y, gaL, gr, false);
+    /* 머리 — 살짝만 따로 세워 다이빙 중에도 얼굴이 보이게 */
+    g.save();
+    g.translate(0, -56.8 + bodyDy * 0.9);
+    g.rotate(-rot * 0.34);
+    pkKpHead(g, pal, 0, 0, ex, st);
+    g.restore();
     g.restore();
   }
 
