@@ -440,13 +440,13 @@
   /* ───────────────────────── 제목·메타 ───────────────────────── */
   /* v116 — 긴급 수정(가독성·겹침·이름 표시). 문구는 7개 언어로 손번역. */
   var TITLES = {
-    ko: '꼬마일레븐 FC v116 — 가독성·겹침·이름 표시 긴급 수정 · 건물 캠퍼스 허브 · 7개 언어 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v116 — Readability, Overlap & Name Display Fix · Building Campus Hub · 7 Languages · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v116 — 可読性・重なり・名前表示の緊急修正 · 建物キャンパスハブ · 7言語 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v116 — 可讀性・重疊・名字顯示緊急修正 · 建筑校園樞紐 · 7種語言 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v116 — Sửa gấp: độ dễ đọc, chồng chữ và hiển thị tên · Khu campus toà nhà · 7 ngôn ngữ · RPG quản lý CLB',
-    es: 'Little Eleven FC v116 — Corrección urgente: legibilidad, solapamientos y nombres · Campus de edificios · 7 idiomas · RPG de gestión',
-    pt: 'Little Eleven FC v116 — Correção urgente: legibilidade, sobreposição e nomes · Campus de edifícios · 7 idiomas · RPG de gestão'
+    ko: '꼬마일레븐 FC v117 — 감독별 고유 포메이션 3개 · 감독을 바꾸면 대형도 바뀐다 · 7개 언어 · 축구 구단 경영 RPG',
+    en: 'Little Eleven FC v117 — Three signature formations per manager · Change the manager, change the shape · 7 Languages · Football Club Manager RPG',
+    ja: 'リトルイレブンFC v117 — 監督ごとの固有フォーメーション3つ · 監督を変えれば形も変わる · 7言語 · サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC v117 — 每位教練專屬3種陣式 · 換教練就換陣式 · 7種語言 · 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC v117 — Ba đội hình riêng của mỗi HLV · Đổi HLV là đổi sơ đồ · 7 ngôn ngữ · RPG quản lý CLB',
+    es: 'Little Eleven FC v117 — Tres formaciones propias por entrenador · Cambia de entrenador y de sistema · 7 idiomas · RPG de gestión',
+    pt: 'Little Eleven FC v117 — Três formações próprias por treinador · Trocar de treinador troca o esquema · 7 idiomas · RPG de gestão'
   };
 
   function syncChrome() {

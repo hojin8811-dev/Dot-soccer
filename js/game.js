@@ -439,6 +439,26 @@
     };
   }
 
+  /* ═════════ v117 — 감독 고유 포메이션 3개 안전장치 ═════════
+     이제 쓰는 대형은 감독이 들고 있는 셋뿐이다(호진님 승인).
+     구세이브·감독 교체·다른 화면에서 들어온 값이 그 셋 밖이면
+       · 변형(-D·-W·-S)이면 같은 가족이 감독 대형에 있을 때 그 가족으로
+       · 아니면 그 감독의 주력(첫 번째)으로
+     맞춘다. 선발 11명은 지금 사람을 그대로 두고 새 슬롯에 적성 순서로 앉히며,
+     숙련도(S.v42.formExp)는 **건드리지 않는다**(예전에 닦은 대형의 숙련도도 남는다).
+     돌려주는 값: 실제로 바뀌었으면 true */
+  function ensureMgrFormation(silent) {
+    var m = mgr(), nf = DS.mgrFormationOf(m, S.formation);
+    if (!nf || nf === S.formation) { return false; }
+    S.formation = nf;
+    S.lineup = reflowLineup(S.lineup || [], S.squad || [], nf);
+    S.bench = autoBench(S.squad || [], S.lineup);
+    autoRoles();
+    if (!silent) { toast(m.name + ' 감독의 ' + (DS.FORMATIONS[nf].name || nf) + ' 으로 맞췄습니다 · 선발 유지'); }
+    save();
+    return true;
+  }
+
   /* ═════════════ v89 — 구단 비서 상태 ═════════════
      S.secretary 하나에 비서 시스템 상태를 모두 모은다(세이브 용량을 늘리지 않게).
        id       : 지금 모시는 비서(DS.SECRETARIES 의 id)
@@ -1008,6 +1028,25 @@
       /* v5: 감독(매니저) — 기본 감독 1명 지급 */
       if (!d.managers || !d.managers.length) { d.managers = ['m01']; }
       if (!d.manager || d.managers.indexOf(d.manager) < 0) { d.manager = d.managers[0]; }
+      /* v117 — 감독 고유 포메이션 3개 밖의 대형(구세이브·감독 교체 전 값)이면 감독 대형으로 맞춘다.
+         변형(-D·-W·-S)이면 같은 가족이 감독 대형에 있을 때 그 가족으로, 아니면 그 감독의 주력으로.
+         선발 11명은 재배치하고, 숙련도(formExp)는 한 줄도 건드리지 않는다. */
+      if (DS.mgrFormationOf && d.squad && d.lineup) {
+        var fLoad = DS.mgrFormationOf(DS.managerOf(d.manager), d.formation);
+        if (fLoad && fLoad !== d.formation) {
+          var fOld = d.formation;
+          d.formation = fLoad;
+          /* 강제로 대형이 바뀐 1회성 이전이라, 새 슬롯에 **가장 잘 맞는 11명**으로 다시 짠다
+             (적성 경고를 안고 첫 경기를 치르지 않게). 이후 플레이어가 짠 선발은 늘 그대로 둔다. */
+          d.lineup = autoLineup(d.squad, fLoad);
+          d.bench = autoBench(d.squad, d.lineup);
+          d.formationFix = 117;
+          if (d.log && d.log.length < 400) {
+            d.log.push('S' + (d.season || 1) + ' 감독 고유 포메이션 3개 적용 — ' + fOld + ' → ' +
+              (DS.FORMATIONS[fLoad] ? (DS.FORMATIONS[fLoad].name || fLoad) : fLoad) + ' (선발 재배치)');
+          }
+        }
+      }
       if (!d.mgrCand) { d.mgrCand = []; }
       /* v2 → v3 포지션 마이그레이션 */
       var i;
@@ -1314,7 +1353,9 @@
   /* ═════════════════  감독 (Manager) ═════════════════ */
   function mgr() { return DS.managerOf(S.manager); }
   function mgrFx() { return DS.managerFx(mgr()); }
-  function mgrSync() { return !!(S.formation && mgr().formation === S.formation); }
+  function mgrSync() { return !!(S.formation && DS.mgrOwnsFormation(mgr(), S.formation)); }
+  /* 주력(감독의 첫 번째 대형)에 서 있는가 — 감독실 [고유 포메이션 적용] 버튼용 */
+  function mgrOnPrimary() { return !!(S.formation && S.formation === mgr().formation); }
   /* v60 — 감독 3축 칩(압박 스타일 · 주 공격 루트 · 변형 대형). 감독실·마이팀·클럽이 같은 함수를 쓴다. */
   function axisChipsHTML(m, cls) {
     var ax = DS.mgrAxes(m), i, a, chips = [];
@@ -1346,6 +1387,9 @@
   function managerHTML(cls) {
     var m = mgr(), i, t, tags = '';
     var picks = axisPickText(m);
+    /* v117 — 감독은 대형 3개를 들고 있다. 좁은 strip 에서는 '주력 외 2' 로 짧게 */
+    var trio = DS.managerFormations(m);
+    var formTx = (cls === 'strip' && trio.length > 1) ? (trio[0] + ' 외 ' + (trio.length - 1)) : trio.join(' · ');
     for (i = 0; i < m.traits.length; i++) {
       t = DS.managerTrait(m.traits[i].k);
       tags += '<span class="mtag" style="background:' + t.color + '22;color:' + t.color + '">' + t.icon + ' ' + t.name + ' +' + m.traits[i].v + '</span>';
@@ -1354,7 +1398,7 @@
       '<span class="mgr-art"><img src="' + DS.Art.managerHead(m) + '" alt=""></span>' +
       '<span class="mgr-main"><span class="mgr-top"><b>' + esc(m.name) + ' 감독</b>' +
       '<span class="chip" style="background:' + DS.RARITY[m.rarity].color + '22;color:' + DS.RARITY[m.rarity].color + '">' + DS.RARITY[m.rarity].name + '</span></span>' +
-      '<span class="mgr-sub">' + esc(DS.tacticStyle(m.tacticStyle).name) + ' · ' + esc(m.formation) + ' · ' + esc(DS.shapeOf(DS.mgrAxes(m).shape).name) + (mgrSync() ? ' <em class="sync">시너지 ON</em>' : '') + '</span>' +
+      '<span class="mgr-sub">' + esc(DS.tacticStyle(m.tacticStyle).name) + ' · ' + esc(formTx) + ' · ' + esc(DS.shapeOf(DS.mgrAxes(m).shape).name) + (mgrSync() ? ' <em class="sync">시너지 ON</em>' : '') + '</span>' +
       axisChipsHTML(m, 'strip') +
       ((cls === 'club') ? '<span class="mgr-tags">' + tags + '</span>' : '') +
       ((cls === 'club') ? '<span class="mgr-grow">🎯 추천 롤 ' + esc(picks.roles.join('·')) + ' · 카드 ' + esc(picks.cards.join('·')) + '</span>' : '') +
@@ -2534,6 +2578,16 @@
 
   var FD_TS_ICON = { gegenpress: '🔥', tikitaka: '🔁', counter: '🛡', wingplay: '🚀', hybrid3241: '🧩', direct: '🎯', balanced: '⚖' };
 
+  /* v117 — 감독의 고유 포메이션 3개 배지(창단식 · 감독실 · 영입 카드 공통) */
+  function form3BadgesHTML(m, cls) {
+    var list = DS.managerFormations(m), i, h = '', f;
+    for (i = 0; i < list.length; i++) {
+      f = DS.FORMATIONS[list[i]];
+      h += '<span class="f3b' + (i === 0 ? ' p' : '') + '" title="' + esc(list[i] + (f && f.tag ? ' · ' + f.tag : '')) + '">' + esc(list[i]) + '</span>';
+    }
+    return '<span class="f3s ' + (cls || '') + '">' + h + '</span>';
+  }
+
   function fdMgrCardHTML(m) {
     var R = DS.RARITY[m.rarity] || DS.RARITY.dong;
     var ts = DS.tacticStyle(m.tacticStyle), i, tags = '';
@@ -2547,7 +2601,7 @@
         '<span class="fdm-top"><b>' + esc(m.name) + '</b><em>' + m.age + '세</em>' +
           '<i class="fdm-rar" style="color:' + R.color + ';background:' + R.color + '22">' + R.name + '급</i></span>' +
         '<span class="fdm-style">' + (FD_TS_ICON[m.tacticStyle] || '⚽') + ' ' + esc(ts.name) + mgrLockChip(m) + '</span>' +
-        '<span class="fdm-form">' + esc(m.formation) + ' · ' + esc(DS.formationLineup(m.formation)) + '</span>' +
+        form3BadgesHTML(m, 'fdm-f3') +
         '<span class="fdm-line">“' + esc(m.tacticLine) + '”</span>' +
         '<span class="fdm-tags">' + tags + '</span>' +
         '<span class="fdm-go">이 감독님과 시작</span>' +
@@ -2597,6 +2651,13 @@
     S.manager = m.id;
     S.managers = [m.id];
     S.mgrCand = [];
+    /* v117 — 기본 감독(m01)의 주력 대형으로 맞춘다(예전엔 4-2-3-1 이 남아 감독 3개 밖이 됐다) */
+    if (DS.FORMATIONS[m.formation]) {
+      S.formation = m.formation;
+      S.lineup = autoLineup(S.squad, S.formation);
+      S.bench = autoBench(S.squad, S.lineup);
+      autoRoles();
+    }
     secState().mgrPick = true;
     save();
     fdDraftReset();
@@ -5771,37 +5832,29 @@
   function renderSquad() {
     var box = document.getElementById('screen-squad');
     if (!box) { return; }
+    /* v117 — 세이브에 감독 3개 밖의 대형이 남아 있어도 여기서 절대 깨지지 않게 한 번 더 맞춘다 */
+    ensureMgrFormation();
     var f = DS.FORMATIONS[S.formation];
     var master = S.uiMode === 'master';
-    var i, slot, p, chips = '', toks = '';
+    var i, slot, p, toks = '';
 
-    /* v60 — 포메이션은 '가족 → 세분화 변형' 2단으로 고른다.
-       ① 가족 칩(4-4-2 · 4-3-3 …) ② 그 가족의 변형 칩(-D 더블DM·풀백 / -W 윙백·공미) + 11명 포지션 구성 */
-    var curFam = DS.familyOf(S.formation);
-    for (i = 0; i < DS.FORMATION_KEYS.length; i++) {
-      var kk = DS.FORMATION_KEYS[i];
-      chips += '<button class="fchip fam ' + (curFam === kk ? 'on' : '') + '" data-act="formation" data-f="' + kk + '" title="' + kk + ' · ' + DS.FORMATIONS[kk].tag + '">' +
-        '<b>' + kk + '</b><span>' + DS.FORMATIONS[kk].tag + '</span></button>';
-    }
-    var vs = DS.variantsOf(curFam), varChips = '';
-    for (i = 0; i < vs.length; i++) {
-      var vk = vs[i], vf = DS.FORMATIONS[vk], vOwn = mgr().formation === vk || mgr().alt === vk;
-      varChips += '<button class="fchip var ' + (vf.kind === 'D' ? 'd ' : (vf.kind === 'W' ? 'w ' : '')) + (S.formation === vk ? 'on' : '') +
-        '" data-act="formation" data-f="' + vk + '">' +
-        '<b>' + (vf.variant ? (vk.slice(-1) === 'D' ? '수비형 ' : '공격형 ') + '' : '원형 ') + vf.tag + '</b>' +
-        '<span class="fl">' + DS.formationLineup(vk) + '</span>' +
-        (vOwn ? '<em class="own">감독</em>' : '') + '</button>';
-    }
-    /* 감독 전용 변칙 포메이션(다른 가족)도 함께 보여 준다 */
-    var anoms = DS.managerAnomalies(mgr());
-    if (S.formation && DS.isAnomaly(S.formation) && anoms.indexOf(S.formation) < 0) { anoms.push(S.formation); }
-    for (i = 0; i < anoms.length; i++) {
-      var ak = anoms[i];
-      if (vs.indexOf(ak) >= 0) { continue; }
-      var owned = mgr().formation === ak || mgr().alt === ak;
-      varChips += '<button class="fchip var anom' + (S.formation === ak ? ' on' : '') + '" data-act="formation" data-f="' + ak + '">' +
-        '<b>' + DS.FORMATIONS[ak].tag + '</b><span class="fl">' + DS.formationLineup(ak) + '</span>' +
-        (owned ? '<em class="own">감독</em>' : '') + '</button>';
+    /* v117 — 포메이션은 "지금 감독의 고유 3개"만 고른다(호진님 승인).
+       감독마다 [주력 · 보편 · 특화] 세 대형을 들고 있고, 다른 대형은 잠근다.
+       감독을 바꾸면 그 감독의 3개로 갈아탄다 — 감독실·영입 카드에 3개를 미리 보여 준다. */
+    var mgrNow = mgr(), myForms = DS.mgrFormations(mgrNow), fcards = '';
+    var FC_ROLE = ['주력', '보편', '특화'];
+    for (i = 0; i < myForms.length; i++) {
+      var fk = myForms[i], fd = DS.FORMATIONS[fk];
+      if (!fd) { continue; }
+      var onF = S.formation === fk;
+      fcards += '<button class="fcard' + (onF ? ' on' : '') + (fd.anom ? ' anom' : '') +
+        '" data-act="formation" data-f="' + fk + '" aria-pressed="' + (onF ? 'true' : 'false') +
+        '" title="' + esc(fk + ' · ' + (fd.tag || '') + ' · ' + DS.formationLineup(fk) + (fd.desc ? ' — ' + fd.desc : '')) + '">' +
+        '<i class="fc-role">' + FC_ROLE[i] + '</i>' +
+        '<b>' + esc(fd.name || fk) + '</b>' +
+        '<span class="fc-sub"><em>' + esc(fd.tag || '') + '</em><i class="fc-lv">' +
+          (fd.tag ? ' · ' : '') + 'Lv.' + formLvOf(fk) + '</i></span>' +
+        '</button>';
     }
     var curLine = DS.formationLineup(S.formation), curDef = DS.FORMATIONS[S.formation];
 
@@ -5848,18 +5901,28 @@
       }
     }
 
-    /* v53 — 자리 적성 경고 수(주 포지션이 아닌 선발) */
-    var aptNear = 0, aptBadN = 0, aptRows = '';
+    /* v53 — 자리 적성 경고 수(주 포지션이 아닌 선발).
+       v117 — v114b 의 네 칸 설계(포메이션 칸은 한 화면에)를 지키려고 목록은 심한 순서로
+       최대 2건만 적고 총계·'외 N명'은 머리말에 남긴다(어느 선수인지는 피치 토큰의 ! · △ 배지로도 보인다). */
+    var aptNear = 0, aptBadN = 0, aptList = [];
     for (i = 0; i < f.slots.length; i++) {
       var pp = byId(S.lineup[i]);
       if (!pp) { continue; }
       var apS = DS.aptPenalty(pp, f.slots[i].pos);
-      if (apS.tier >= 3) { aptBadN++; aptRows += '<div class="apt-line bad">' + esc(shortName(pp.name)) + ' · ' + f.slots[i].pos + ' 적성 ' + apS.apt + ' — ' + apS.label + ' (패스 오차 ×' + apS.err.toFixed(2) + ')</div>'; }
-      else if (apS.tier === 2) { aptNear++; aptRows += '<div class="apt-line">' + esc(shortName(pp.name)) + ' · ' + f.slots[i].pos + ' 적성 ' + apS.apt + ' — ' + apS.label + ' (패스 오차 ×' + apS.err.toFixed(2) + ')</div>'; }
+      if (apS.tier >= 3) { aptBadN++; }
+      else if (apS.tier === 2) { aptNear++; }
+      else { continue; }
+      aptList.push({ t: apS.tier, h: '<div class="apt-line' + (apS.tier >= 3 ? ' bad' : '') + '">' +
+        esc(shortName(pp.name)) + ' · ' + f.slots[i].pos + ' 적성 ' + apS.apt + ' — ' + apS.label +
+        ' (패스 오차 ×' + apS.err.toFixed(2) + ')</div>' });
     }
+    aptList.sort(function (a, b) { return b.t - a.t; });
+    var aptRows = '', aptShown = Math.min(2, aptList.length), aptMore = aptList.length - aptShown;
+    for (i = 0; i < aptShown; i++) { aptRows += aptList[i].h; }
     var aptHTML = (aptNear || aptBadN)
       ? '<div class="sq-card sq-apt"><div class="card-head"><b>자리 적성 경고</b><span class="meta">' + (aptBadN ? '비적성 ' + aptBadN + '명' : '') +
-        (aptBadN && aptNear ? ' · ' : '') + (aptNear ? '인접 ' + aptNear + '명' : '') + '</span></div>' + aptRows +
+        (aptBadN && aptNear ? ' · ' : '') + (aptNear ? '인접 ' + aptNear + '명' : '') +
+        (aptMore > 0 ? ' · 외 ' + aptMore + '명' : '') + '</span></div>' + aptRows +
         '<div class="tiny muted">주 포지션이 아니면 패스 오차·슈팅 정확도·볼 흘림이 커집니다. [자동 배치]로 맞추거나 클럽 &gt; 구단에서 포지션을 바꿀 수 있습니다.</div></div>'
       : '';
     /* v109 — 7종 성향: 주력 성향(팀컬러) 한 갈래만 보너스가 붙는다 */
@@ -5895,10 +5958,11 @@
       '<button role="tab" class="sq-pane-b' + (paneKey === 'team' ? ' on' : '') + '" data-act="sqpane" data-k="team" aria-selected="' + (paneKey === 'team' ? 'true' : 'false') + '">성향·체력</button>' +
       '</div>';
     var paneForm =
-      '<div class="sq-card sq-form"><div class="card-head"><b>포메이션</b><span class="meta">' + esc(curDef.name || S.formation) + '</span></div>' +
-      '<div class="fwrap">' + chips + '</div>' +
-      '<div class="fln"><b>' + esc(S.formation) + '</b><span>' + esc(curLine) + '</span></div>' +
-      '<div class="fvwrap">' + varChips + '</div>' +
+      '<div class="sq-card sq-form"><div class="card-head"><b>포메이션</b>' +
+      '<span class="meta">고유 3 · 감독을 바꾸면 새 3개</span>' +
+      '<button class="fc-mgr2" data-act="mgrmodal" title="감독실에서 감독을 선임·교체하면 그 감독의 포메이션 3개로 바뀝니다">감독실 ›</button></div>' +
+      '<div class="fcwrap">' + fcards + '</div>' +
+      '<div class="fln"><b>' + esc(curDef.name || S.formation) + '</b><span>' + esc(curLine) + '</span></div>' +
       '<div class="tiny muted sq-fdesc">' + esc(curDef.desc || '') +
       (curDef.variant ? ' · <b>' + (curDef.kind === 'D' ? '수비형' : '공격형') + ' 특화</b>' : '') + '</div></div>' +
       aptHTML +
@@ -7220,13 +7284,15 @@
       S.managers.push(sm.id);
       S.manager = sm.id;
       S.mgrCand = (S.mgrCand || []).filter(function (x) { return x !== sm.id; });
+      /* v117 — 새 감독의 고유 3개 밖의 대형이었다면 그 감독의 대형으로 맞춘다(숙련도는 보존) */
+      var mgrMoveF = ensureMgrFormation(true);
       S.log.push('S' + S.season + ' 감독 영입 — ' + sm.name + ' · 계약금 ' + fmt(fee) + ' (협상 ' + s.bump + '회)');
       save();
       negoSess = null; negoBusy = false;
       closeModal();
       renderAll();
       managerRoom();
-      toast(sm.name + ' 감독 영입 · 선임 완료 · ' + fmt(fee));
+      toast(sm.name + ' 감독 영입 · 선임 완료 · ' + fmt(fee) + (mgrMoveF ? ' · ' + S.formation + ' 로 자동 조정' : ''));
     } catch (eN) {
       negoBusy = false;
       toast('영입 처리 중 문제가 생겼습니다 — 다시 시도해 주세요.');
@@ -7775,7 +7841,7 @@
       ownHTML += '<button class="mrow' + (on ? ' on' : '') + '" data-act="mgrset" data-id="' + om.id + '">' +
         '<span class="mrow-art"><img src="' + DS.Art.managerHead(om) + '" alt=""></span>' +
         '<span class="mrow-main"><b>' + esc(om.name) + mgrLockChip(om) + '</b>' +
-        '<span class="mrow-sub">' + esc(om.formation) + ' · ' + esc(DS.tacticStyle(om.tacticStyle).name) + '</span>' +
+        '<span class="mrow-sub">' + esc(DS.tacticStyle(om.tacticStyle).name) + ' · ' + esc(DS.managerFormations(om).join(' / ')) + '</span>' +
         axisChipsHTML(om, 'row') +
         '<span class="mrow-gr">🌱 ' + esc(DS.growthLine(om)) + '</span></span>' +
         '<span class="mrow-side" style="color:' + DS.RARITY[om.rarity].color + '">' + DS.RARITY[om.rarity].name +
@@ -7793,7 +7859,8 @@
         '<span class="mcard-main"><span class="mcard-top"><b>' + esc(cm.name) + '</b>' + mgrLockChip(cm) +
         '<span class="chip" style="background:' + DS.RARITY[cm.rarity].color + '22;color:' + DS.RARITY[cm.rarity].color + '">' + DS.RARITY[cm.rarity].name + '</span>' +
         '<span class="tiny muted">' + cm.age + '세</span></span>' +
-        '<span class="mcard-sub">' + esc(cm.formation) + ' · 고유 변형 ' + esc(DS.shapeOf(DS.mgrAxes(cm).shape).name) + ' · ' + esc(DS.tacticStyle(cm.tacticStyle).name) + '</span>' +
+        '<span class="mcard-sub">' + esc(DS.tacticStyle(cm.tacticStyle).name) + ' · 고유 변형 ' + esc(DS.shapeOf(DS.mgrAxes(cm).shape).name) + '</span>' +
+        form3BadgesHTML(cm, 'mcard-f3') +
         axisChipsHTML(cm, 'card') +
         '<span class="mcard-gr">🌱 ' + esc(DS.growthLine(cm)) + '</span></span>' +
         '<button class="btn sm primary" data-act="mgrsign" data-id="' + cm.id + '" ' + (S.money < price ? 'disabled' : '') + '>' + fmt(price) + '</button></div>';
@@ -7809,9 +7876,10 @@
       '<div class="mhero-style">' + esc(m.style) + '</div>' +
       '<div class="mhero-tac">🧠 <b>' + esc(DS.tacticStyle(m.tacticStyle).name) + '</b> — ' + esc(m.tacticLine || '') + '</div>' +
 
-      '<div class="mhero-form">고유 포메이션 <b>' + esc(DS.FORMATIONS[m.formation].name || m.formation) + '</b> · ' + DS.FORMATIONS[m.formation].tag +
+      '<div class="mhero-form">고유 포메이션 <b>3개</b> — 감독을 바꾸면 이 3개가 통째로 바뀝니다</div>' +
+      '<div class="mhero-trio">' + form3BadgesHTML(m, 'mhero-f3') + '</div>' +
+      '<div class="mhero-form">지금 대형 <b>' + esc(DS.FORMATIONS[S.formation] ? (DS.FORMATIONS[S.formation].name || S.formation) : S.formation) + '</b> · ' + esc(DS.formationLineup(S.formation)) +
       (mgrSync() ? ' <em class="sync">시너지 ON</em>' : '') + '</div>' +
-      '<div class="mhero-form">11명 구성 <b>' + esc(DS.formationLineup(m.formation)) + '</b></div>' +
       (function () {
         var an = DS.managerAnomalies(m), i, tags = [];
         if (!an.length) { return ''; }
@@ -7831,9 +7899,9 @@
       })() +
       '<div class="mstory">' + esc(m.story) + '</div>' +
       fxHTML +
-      '<button class="btn wide ' + (mgrSync() ? 'ghost' : 'primary') + '" style="margin:8px 0 4px" data-act="mgrform" ' + (mgrSync() ? 'disabled' : '') + '>' +
-      (mgrSync() ? (DS.FORMATIONS[m.formation].name || m.formation) + ' · 고유 포메이션 적용중'
-        : (DS.FORMATIONS[m.formation].name || m.formation) + ' · ' + DS.formationLineup(m.formation) + ' 원클릭 적용') + '</button>' +
+      '<button class="btn wide ' + (mgrOnPrimary() ? 'ghost' : 'primary') + '" style="margin:8px 0 4px" data-act="mgrform" ' + (mgrOnPrimary() ? 'disabled' : '') + '>' +
+      (mgrOnPrimary() ? (DS.FORMATIONS[m.formation].name || m.formation) + ' · 주력 포메이션 적용중'
+        : (DS.FORMATIONS[m.formation].name || m.formation) + ' · ' + DS.formationLineup(m.formation) + ' 주력으로 적용') + '</button>' +
       '<div class="band">보유 감독 <span>' + S.managers.length + '명 / ' + DS.MANAGERS.length + '명</span></div>' +
       '<div class="mlist">' + ownHTML + '</div>' +
       '<div class="band">영입 후보 <span>금화로 영입 · 즉시 선임</span></div>' +
@@ -14297,8 +14365,8 @@
         '<button class="btn sm" data-act="mgrmodal">감독 교체</button></div>' +
         '<div class="row" style="margin-top:5px;gap:5px">' +
         '<button class="btn sm primary grow" data-act="skilltree">감독 스킬트리</button>' +
-        '<button class="btn sm grow ' + (mgrSync() ? 'ghost' : 'primary') + '" data-act="mgrform" ' + (mgrSync() ? 'disabled' : '') + '>' +
-        (mgrSync() ? '포메이션 적용중' : '고유 포메이션') + '</button></div>' +
+        '<button class="btn sm grow ' + (mgrOnPrimary() ? 'ghost' : 'primary') + '" data-act="mgrform" ' + (mgrOnPrimary() ? 'disabled' : '') + '>' +
+        (mgrOnPrimary() ? '주력 포메이션' : '고유 포메이션') + '</button></div>' +
         '<div class="tiny muted" style="margin-top:6px">감독 포인트 교환 — 스킬트리를 다 찍은 뒤 남는 MP를 재료로</div>' +
         mpExchangeHTML() + '</div>' +
         dealHTML() +
@@ -14362,8 +14430,8 @@
         '<button class="btn sm" data-act="mgrmodal">감독 교체</button></div>' +
         '<div class="row" style="margin-top:5px;gap:5px">' +
         '<button class="btn sm primary grow" data-act="skilltree">감독 스킬트리</button>' +
-        '<button class="btn sm grow ' + (mgrSync() ? 'ghost' : 'primary') + '" data-act="mgrform" ' + (mgrSync() ? 'disabled' : '') + '>' +
-        (mgrSync() ? '포메이션 적용중' : '고유 포메이션') + '</button></div>' +
+        '<button class="btn sm grow ' + (mgrOnPrimary() ? 'ghost' : 'primary') + '" data-act="mgrform" ' + (mgrOnPrimary() ? 'disabled' : '') + '>' +
+        (mgrOnPrimary() ? '주력 포메이션' : '고유 포메이션') + '</button></div>' +
         '<div class="tiny muted" style="margin-top:6px">감독 포인트 교환 — 스킬트리를 다 찍은 뒤 남는 MP를 재료로</div>' +
         mpExchangeHTML() + '</div>' +
         researchHTML();
@@ -15028,6 +15096,11 @@
   /* ═════════════════  액션 ═════════════════ */
   function doFormation(f) {
     if (!DS.FORMATIONS[f]) { return; }
+    /* v117 — 감독이 들고 있는 3개 밖의 대형은 고를 수 없다(화면에도 3개만 나온다) */
+    if (!DS.mgrOwnsFormation(mgr(), f)) {
+      toast('지금 감독의 고유 포메이션 3개 중에서만 고를 수 있습니다 — 감독을 바꾸면 새 3개를 쓸 수 있어요.');
+      return;
+    }
     S.formation = f;
     /* v98 ⑤ — 사용자가 짠 선발 11명은 그대로 두고 새 포메이션 슬롯에 적성 기준으로 앉힌다.
        (자동 배치는 별도 [자동 배치] 버튼 — act=autolineup) */
@@ -15494,8 +15567,11 @@
     if (act === 'mgrset') {
       id = t.getAttribute('data-id');
       if (!id || S.managers.indexOf(id) < 0) { return; }
-      S.manager = id; save(); renderAll(); managerRoom();
-      toast(DS.managerOf(id).name + ' 감독 선임');
+      S.manager = id;
+      /* v117 — 새 감독의 고유 3개 밖에 서 있었다면 그 감독의 대형으로 맞춘다 */
+      var movedF = ensureMgrFormation(true);
+      save(); renderAll(); managerRoom();
+      toast(DS.managerOf(id).name + ' 감독 선임' + (movedF ? ' · ' + S.formation + ' 로 자동 조정' : ''));
       return;
     }
     if (act === 'mgrsign') {

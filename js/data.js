@@ -1860,11 +1860,9 @@
   DS.growthLine = function (m) { return DS.growthChips(m).join(' · '); };
   DS.growthKind = function (m) { var g = DS.growthOf(m); return GROWTH_KIND[g.kind] || GROWTH_KIND.allround; };
 
-  /* 감독이 보유한 변칙 포메이션 (고유 + 두 번째) — 마이팀에서 선택 가능 */
+  /* 감독이 보유한 변칙 포메이션 — 마이팀에서 선택 가능 */
   DS.managerAnomalies = function (m) {
-    var out = [], i, k;
-    if (!m) { return out; }
-    var keys = [m.formation, m.alt];
+    var out = [], i, k, keys = DS.managerFormations(m);
     for (i = 0; i < keys.length; i++) {
       k = keys[i];
       if (k && DS.isAnomaly(k) && out.indexOf(k) < 0) { out.push(k); }
@@ -1874,11 +1872,12 @@
   DS.managerFormations = function (m) {
     var out = [], i, keys;
     if (!m) { return out; }
-    keys = [m.formation, m.alt];
+    keys = (m.formations && m.formations.length) ? m.formations.slice() : [m.formation, m.alt];
     for (i = 0; i < keys.length; i++) { if (keys[i] && DS.FORMATIONS[keys[i]] && out.indexOf(keys[i]) < 0) { out.push(keys[i]); } }
     return out;
   };
   DS.managerStyle = function (m) { return DS.tacticStyle(m && m.tacticStyle); };
+
   DS.MANAGERS = MANAGERS;
   DS.managerOf = function (id) {
     var i;
@@ -6527,6 +6526,81 @@
     var f = m ? FORMATIONS[m.formation] : null;
     if (!f) { return ''; }
     return (f.name || m.formation) + ' · ' + DS.formationLineup(m.formation);
+  };
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     v117 — 감독별 고유 포메이션 3개 (호진님 승인: "감독마다 고유 포메이션 3개씩만")
+
+     감독 한 명이 쓰는 대형을 셋으로 좁힌다: [주력(formation) · 보편(alt) · 특화(3번째)].
+     셋 다 FORMATIONS 에 있는 실제 대형이고, 셋 중 **최소 하나는 4백 기본 대형**
+     (4-4-2 · 4-2-3-1 · 4-3-3 · 4-1-4-1)이라 창단 드래프트 직후의 얇은 스쿼드로도
+     무리 없이 소화된다. 세 번째는 그 감독의 전술 성향과 어울리는 대형을 골라,
+     감독을 바꾸면 플레이 방식이 실제로 달라지게 했다(감독 영입·교체의 재미).
+     ══════════════════════════════════════════════════════════════════════════ */
+  var MGR_THIRD = {
+    /* 동급 8명 */
+    m01: '4-1-4-1', m02: '4-4-2',   m03: '4-2-3-1', m04: '4-1-4-1',
+    m05: '4-4-2',   m06: '4-4-2',   m07: '4-3-3',   m08: '4-3-3',
+    /* 은급 10명 */
+    m09: '4-3-3',   m10: '5-3-2',   m11: '4-2-3-1', m12: '4-1-4-1',
+    m13: '4-3-3',   m14: '4-4-2',   m15: '4-2-3-1', m16: '4-2-3-1',
+    m17: '4-4-2',   m18: '4-3-3',
+    /* 금급 9명 */
+    m19: '4-3-3',   m20: '3-5-2',   m21: '3-4-2-1', m22: '4-1-4-1',
+    m23: '4-3-3',   m24: '4-4-2',   m25: '4-4-2',   m26: '4-2-3-1',
+    m27: '4-2-3-1',
+    /* 레전드 5명 */
+    m28: '4-1-4-1', m29: '4-1-4-1', m30: '4-4-2',   m31: '4-3-3',
+    m32: '4-2-3-1',
+    /* 추가 동급 5명 */
+    m33: '4-1-3-2', m34: '5-3-2',   m35: '4-2-3-1', m36: '4-1-4-1',
+    m37: '4-4-2',
+    /* 추가 은급 6명 */
+    m38: '3-4-2-1', m39: '4-3-3',   m40: '4-2-3-1', m41: '4-4-2',
+    m42: '5-3-2',   m43: '3-4-2-1',
+    /* 추가 금급 5명 */
+    m44: '3-4-2-1', m45: '4-3-3',   m46: '4-1-4-1', m47: '4-4-2',
+    m48: '4-4-2',
+    /* 추가 레전드 2명 */
+    m49: '4-2-3-1', m50: '3-5-2'
+  };
+  DS.MGR_THIRD = MGR_THIRD;
+  (function () {
+    var i, j, m, out, fill = ['4-4-2', '4-2-3-1', '4-3-3', '4-1-4-1', '3-5-2', '5-3-2'];
+    for (i = 0; i < MANAGERS.length; i++) {
+      m = MANAGERS[i];
+      out = [];
+      if (m.formation && FORMATIONS[m.formation]) { out.push(m.formation); }
+      if (m.alt && FORMATIONS[m.alt] && out.indexOf(m.alt) < 0) { out.push(m.alt); }
+      if (MGR_THIRD[m.id] && FORMATIONS[MGR_THIRD[m.id]] && out.indexOf(MGR_THIRD[m.id]) < 0) { out.push(MGR_THIRD[m.id]); }
+      /* 데이터가 모자라도 늘 3개가 되게 기본 대형으로 채운다 */
+      for (j = 0; j < fill.length && out.length < 3; j++) { if (out.indexOf(fill[j]) < 0) { out.push(fill[j]); } }
+      m.formations = out.slice(0, 3);
+    }
+  })();
+  /* 감독의 3개 대형 — 화면·세이브 보정이 모두 이 함수 하나를 읽는다 */
+  DS.mgrFormations = function (m) { return DS.managerFormations(m); };
+  /* 이 감독이 쓸 수 있는 대형인가 */
+  DS.mgrOwnsFormation = function (m, f) {
+    return !!(f && DS.managerFormations(m).indexOf(f) >= 0);
+  };
+  /* 세이브에 남은 대형 → 이 감독의 대형으로 맞춘다 (숙련도 formExp 는 건드리지 않는다)
+     · 그대로 쓸 수 있으면 그대로
+     · 변형(-D·-W·-S)이면 같은 가족이 감독 대형에 있을 때 그 가족으로
+     · 아니면 주력(첫 번째) */
+  DS.mgrFormationOf = function (m, f) {
+    var list = DS.managerFormations(m);
+    if (!list.length) { return DS.FORMATIONS[f] ? f : '4-4-2'; }
+    if (f && list.indexOf(f) >= 0) { return f; }
+    if (f && FORMATIONS[f]) {
+      var fam = FORMATIONS[f].variantOf || f, i;
+      if (list.indexOf(fam) >= 0) { return fam; }
+      /* 같은 가족의 다른 키(원형 ↔ 변형)가 감독 대형에 있으면 그것으로 — 의도를 살린다 */
+      for (i = 0; i < list.length; i++) {
+        if ((FORMATIONS[list[i]].variantOf || list[i]) === fam) { return list[i]; }
+      }
+    }
+    return list[0];
   };
 
   /* ═══════════════════════════════════════════════════════════════════════════
