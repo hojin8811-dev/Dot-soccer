@@ -440,13 +440,13 @@
   /* ───────────────────────── 제목·메타 ───────────────────────── */
   /* v116 — 긴급 수정(가독성·겹침·이름 표시). 문구는 7개 언어로 손번역. */
   var TITLES = {
-    ko: '꼬마일레븐 FC v134 — 비서 보유 보너스·포메이션 밸런스·시즌 결산 UI 패치(보유 비서 1명당 경기 수익·경기 EXP +2% 누적 · 포메·성향 격차 완화 · 최종전 뒤 결산 우선) · 전술 카드 24종 · 7개 언어 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v134 — owned-secretary bonus & formation balance patch (+2% match income and EXP per special secretary owned · narrower formation/style gaps · season review first after the final match) · 24 tactic cards · 7 languages · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v134 — 保有秘書ボーナス・フォーメーションバランス・決算UIパッチ(保有1名ごとに試合収入・試合EXP +2% · フォーメーション/戦術の格差緩和 · 最終戦後の決算優先) · 戦術カード24種 · 7言語 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v134 — 持有秘書加成・陣型平衡・賽季結算UI更新(每位持有特級秘書比賽收入與EXP +2% · 陣型/戰術差距縮小 · 最終戰後優先顯示結算) · 戰術卡24種 · 7 種語言 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v134 — bản vá thưởng thư ký sở hữu & cân bằng sơ đồ (mỗi thư ký đặc biệt +2% thu nhập và EXP trận · thu hẹp chênh lệch sơ đồ/phong cách · ưu tiên bảng tổng kết sau trận cuối) · 24 thẻ chiến thuật · 7 ngôn ngữ · RPG quản lý CLB',
-    es: 'Little Eleven FC v134 — parche de bono por secretarias y equilibrio de formaciones (+2% de ingresos y EXP por secretaria especial · menos diferencias entre formaciones/estilos · resumen de temporada primero) · 24 cartas tácticas · 7 idiomas · RPG de gestión de club',
-    pt: 'Little Eleven FC v134 — patch de bônus por secretárias e equilíbrio de formações (+2% de receita e EXP por secretária especial · menos diferença entre formações/estilos · resumo da temporada primeiro) · 24 cartas táticas · 7 idiomas · RPG de gestão de clube'
+    ko: '꼬마일레븐 FC v139 — 오픈 선물 금카드(OVR 69 · 수비 2·미드 3) · 1부 승격 보너스 5,000 · 2부 AI 전력 상향 · 유료 스킨은 상점으로 · 전술 카드 24종 · 7개 언어 · 축구 구단 경영 RPG',
+    en: 'Little Eleven FC v139 — opening gift gold card (OVR 69 · 2 defenders · 3 midfielders) · promotion bonus 5,000 · stronger Div.2 AI · paid skins moved to the shop · 24 tactic cards · 7 languages · Football Club Manager RPG',
+    ja: 'リトルイレブンFC v139 — オープン記念ゴールドカード(OVR69・DF2・MF3) · 昇格ボーナス5,000 · 2部AI強化 · 有料スキンはショップへ · 戦術カード24種 · 7言語 · サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC v139 — 開服金卡贈禮(OVR 69 · 後衛2 · 中場3) · 升班獎金 5,000 · 第2級AI強化 · 付費造型移至商店 · 戰術卡24種 · 7種語言 · 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC v139 — quà thẻ vàng khai mở (OVR 69 · 2 hậu vệ · 3 tiền vệ) · thưởng thăng hạng 5.000 · AI hạng 2 mạnh hơn · skin trả phí chuyển vào cửa hàng · 24 thẻ chiến thuật · 7 ngôn ngữ · RPG quản lý CLB',
+    es: 'Little Eleven FC v139 — carta dorada de apertura (OVR 69 · 2 defensas · 3 centrocampistas) · bono de ascenso 5.000 · IA de 2.ª más fuerte · skins de pago en la tienda · 24 cartas tácticas · 7 idiomas · RPG de gestión de club',
+    pt: 'Little Eleven FC v139 — carta dourada de abertura (OVR 69 · 2 defensores · 3 meio-campistas) · bônus de acesso 5.000 · IA da 2ª divisão mais forte · skins pagos na loja · 24 cartas táticas · 7 idiomas · RPG de gestão de clube',
   };
 
 
