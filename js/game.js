@@ -1763,6 +1763,19 @@
   /* 산 상품을 세이브에 반영 — iap.js 가 부팅·구매 때마다 부른다(여러 번 불러도 안전) */
   function iapApply(id) {
     var i, s, changed = false, x = secState();
+    /* v128 — 폭죽·엠블럼 스킨 단품(900원) 구매 → 세이브의 보유 목록(v.fire.owned / v.emb.owned)에 넣고 장착.
+       v127까지 금화로 산 스킨과 같은 목록이라 장착 로직·연출은 하나로 움직인다. */
+    if (id && id.indexOf('skin_') === 0) {
+      var sp = skinProduct(id);
+      if (sp) {
+        var vv = v107();
+        var box = sp.kind === 'emb' ? vv.emb : vv.fire;
+        if (box.owned.indexOf(sp.key) < 0) { box.owned.push(sp.key); }
+        box.on = sp.key;
+        DS.V107.log(vv, (sp.kind === 'emb' ? '엠블럼' : '골 폭죽') + ' 스킨 구매 (900원) — ' + sp.name);
+        changed = true;
+      }
+    }
     for (i = 0; i < DS.SECRETARIES.length; i++) {
       s = DS.SECRETARIES[i];
       if (s.premium === true && iapOwns(s.id) && x.unlocked.indexOf(s.id) < 0) {
@@ -1784,6 +1797,28 @@
     try { renderHeader(); } catch (e1) { /* 무시 */ }
     if (currentTab === 'home') { renderHome(); }
     if (currentTab === 'club') { renderClub(); }
+    return true;
+  }
+  /* v128 — 스킨 상품 id(`skin_fire_ember` / `skin_emb_gold`) → { kind, key, name } */
+  function skinProduct(id) {
+    var m = /^skin_(fire|emb)_([a-z]+)$/.exec(String(id || ''));
+    if (!m || !DS.V107) { return null; }
+    var tbl = m[1] === 'emb' ? DS.V107.EMB : DS.V107.FIRE, e = tbl[m[2]];
+    if (!e) { return null; }
+    return { id: id, kind: m[1], key: m[2], name: e.name, iap: e.iap || 0 };
+  }
+  function iapPickSkin(id) {
+    var sp = skinProduct(id), vv;
+    if (!sp) { return false; }
+    if (!iapOwns(id)) { toast('아직 보유하지 않은 스킨입니다'); return false; }
+    vv = v107();
+    var box = sp.kind === 'emb' ? vv.emb : vv.fire;
+    if (box.owned.indexOf(sp.key) < 0) { box.owned.push(sp.key); }
+    box.on = sp.key;
+    save(); renderHeader();
+    if (currentTab === 'club') { renderClub(); }
+    if (DS.IAP && DS.IAP.close) { DS.IAP.close(); }
+    toast(sp.name + ' 스킨 장착 완료');
     return true;
   }
   function iapPickSecretary(id) {
@@ -2229,6 +2264,7 @@
           ['구장 프레스티지 (8단)', '총 <b>420,000</b> — 매치데이 <b>+19%</b> · 승리 팬 <b>+14%</b> · 시작 체력 <b>+5</b> · 스폰서 +3% · 훈련 +5% · 시즌 명성 +3.'],
           ['특급 해외 전지훈련', '<b>6,500</b> · 시즌 <b>2회</b> · 전 선수 EXP <b>+900</b> · 체력 +8 · 팬 +300.'],
           ['스폰서 (시즌 1곳)', '승리 수당형(승리 900+) · 관중 수익형(홈 1,400+) · 유망주 지원형(유소년 +15% · 잠재 하한 +2 · 매 경기 교본 +1). 공짜 기본 스폰서는 없습니다.'],
+          ['팬 입장료 보너스', 'v128 — 팬 <b>2,000명</b>당 홈 입장료(매치데이) <b>+1%</b> · 상한 <b>+10%</b>(팬 20,000명). <b>홈 리그·대륙·타워 경기만</b>이고 원정·FA컵은 제외. 예) 팬 1,280명 → +0% · 6,000명 → +3% · 20,000명 이상 → +10%.'],
           ['보드진 목표', '시즌 목표 3개 — 달성하면 새 시즌에 보상금·팬. 비서가 진행을 보고합니다.'],
           ['명성 5단계', '동네 구단 0 → 지역 강호 <b>60</b> → 전국구 <b>160</b> → 아시아 명문 <b>320</b> → 세계 챔피언 <b>560</b>. 전담 코치 슬롯은 전국구 2 · 아시아 명문 3.']
         ]) +
@@ -2237,7 +2273,7 @@
           ['기본 비서', '<b>강준호</b> (무료). 스페셜 11명은 상점에서 1,900원~.'],
           ['스페셜 비서 11명', '공통 <b>경기 수익 +5%</b> + 개성 1줄 — 경기 EXP +6% · 스폰서 +4% · 팬 +10% · 상대 결정력 −2% · 훈련 +5% · 시즌 상금 +3% · 스카우트 +1명 · 카드 코스트 −2 · 이적 4% 할인 · 경기 후 체력 +1 · 유소년 +5%. <b>포메이션 조건 없이 상시</b>.'],
           ['구단주 응원 팩', '<b>1,900원</b> (1회) — 👑 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 <b>3,000</b> + <b>매 시즌 시작 1,500</b>.'],
-          ['폭죽·엠블럼 스킨', '골 폭죽 5종 · 엠블럼 5종을 금화로 구매. 득점 연출 색·모양과 구단 문장 테두리가 바뀝니다.']
+          ['폭죽·엠블럼 스킨', 'v128 — 단품 <b>900원</b> 통일(비소모성 · 영구). 골 폭죽 5종 · 엠블럼 5종 중 기본 2종(<b>황금 불꽃</b>·<b>클래식</b>)은 무료. 득점 연출 색·모양과 구단 문장 테두리가 바뀌고, 예전에 금화로 산 스킨도 계속 쓸 수 있습니다.']
         ]) +
         '<div class="bk-note">수입 = 중계권(1부 500 · 2부 240, ×0.75 반영) + 홈 매치데이 + 스폰서 + 상금. 지출 = 1군 18명 주급 + 영입·각성·특훈·드링크. 2군·유소년은 주급이 없습니다.</div>';
     }
@@ -2251,7 +2287,7 @@
           ['FA컵', '32강→결승 <b>5라운드</b> · 단판 · 무승부 승부차기 · 게이트 6/12/18/24/30R'],
           ['대륙 챔피언스', '16강→결승 · 게이트 7/14/21/28R · 우승 상금 <b>20,000</b> + 명성 70'],
           ['클럽 월드컵', '8팀 8강→결승 · 게이트 12/20/30R · 우승 <b>48,000</b> + 명성 110'],
-          ['국가대표 월드컵', '<b>4시즌마다</b>(첫 제안 S4) · 8강→4강→결승 <b>3경기</b> · 1부 우승 후 해금'],
+          ['국가대표 월드컵', '<b>4시즌마다</b> — <b>1부 우승 시즌</b>에 첫 제안, 그 뒤 4시즌 간격 · <b>조별 3경기</b>(2승 이상 → 4강) → 4강 → 결승 = 최대 <b>5경기</b> · 무승부는 승부차기'],
           ['S매치', '이용권 <b>3장</b> · 친선 · 챌린지(보상 2배) · 테마 4팀(전력 60~88) · 유저 대전']
         ]) +
         '<div class="bk-note">대회 위계 — 클럽 월드컵(실효 전력 <b>90~96</b>) &lt; 국가대표 월드컵(<b>94~101</b>). 클럽 월드컵 출전권은 <b>대륙 챔피언스 우승 또는 결승 진출</b> 시 다음 시즌에 열립니다. 월드컵은 무승부 → 승부차기, 리그 라운드·S매치 이용권을 쓰지 않습니다.</div>' +
@@ -5678,13 +5714,17 @@
      동작은 클럽 > 구단의 [팀 휴식]·[체력 드링크]와 같은 restTeam()/conddrink 를 쓴다. */
   /* ═════════ v98 ⑩ · ⑪ — 보상형 광고(하루 3회) ═════════
      호진님: "하루３번 광고보고 돈 수급하게" · "체력도 보상형 광고"
-     · 금화 지원금 1,500 · 팀 체력 +10(v126 — DS.V106.drinkGain), 각각 하루 3회(iap.js 가 로컬 날짜로 센다).
+     · 금화 지원금 1,000(v128 — 1,500 에서 하향) · 팀 체력 +10(v126 — DS.V106.drinkGain), 각각 하루 3회(iap.js 가 로컬 날짜로 센다).
      · 유저가 직접 누를 때만 열린다 — 자동 전면 광고(AD_ON)와는 별개다. */
   function adRewardLeft(kind) {
     try { return (DS.IAP && DS.IAP.rewardLeft) ? DS.IAP.rewardLeft(kind) : 0; } catch (e) { return 0; }
   }
   function adRewardMax(kind) {
     try { return (DS.IAP && DS.IAP.rewardDefs) ? DS.IAP.rewardDefs()[kind].perDay : 3; } catch (e) { return 3; }
+  }
+  /* v128 — 보상형 광고 금화 지원금 액수(iap.js REWARD_DEFS.gold.amount). 문구가 코드와 따로 놀지 않게 한 곳에서 읽는다 */
+  function adGoldAmt() {
+    try { return fmt(DS.IAP.rewardDefs().gold.amount); } catch (e) { return '1,000'; }
   }
   function applyAdReward(kind, amount) {
     var out = { ok: true, kind: kind };
@@ -5714,9 +5754,9 @@
     setSheet('광고 보고 지원금 · 하루 3회',
       '<div class="tiny muted" style="margin-bottom:8px">원할 때 직접 누르는 보상형 광고입니다. 하루 3회까지, 자정(0시)에 다시 충전됩니다. 테스트 기간에는 5초 테스트 광고가 뜨고, 5초를 다 보면 보상이 들어옵니다.</div>' +
       '<div class="card tight" style="margin:0 0 8px">' +
-      '<div class="rline"><span>💰 금화 지원금</span><b style="margin-left:auto">1,500</b><em class="tiny muted" style="margin-left:6px">오늘 ' + (3 - g) + '/3 사용</em></div>' +
+      '<div class="rline"><span>💰 금화 지원금</span><b style="margin-left:auto">' + adGoldAmt() + '</b><em class="tiny muted" style="margin-left:6px">오늘 ' + (3 - g) + '/3 사용</em></div>' +
       '<div class="rline"><span>💚 팀 체력 회복</span><b style="margin-left:auto">+' + DS.V106.drinkGain + '</b><em class="tiny muted" style="margin-left:6px">오늘 ' + (3 - c) + '/3 사용</em></div></div>' +
-      '<button class="btn primary wide" data-act="adgold"' + (g > 0 ? '' : ' disabled') + '>📺 광고 보고 지원금 · 1,500 (' + g + '/3)</button>' +
+      '<button class="btn primary wide" data-act="adgold"' + (g > 0 ? '' : ' disabled') + '>📺 광고 보고 지원금 · ' + adGoldAmt() + ' (' + g + '/3)</button>' +
       '<button class="btn dark wide" style="margin-top:5px" data-act="adcond"' + (c > 0 ? '' : ' disabled') + '>📺 광고 보고 체력 +' + DS.V106.drinkGain + ' (' + c + '/3)</button>' +
       (g > 0 || c > 0 ? '' : '<div class="tiny muted" style="margin-top:6px">오늘 보상은 모두 받았습니다 — 내일 0시에 다시 3/3 으로 찼니다.</div>') +
       '<button class="btn ghost wide" style="margin-top:6px" data-act="closemodal">닫기</button>');
@@ -6276,6 +6316,22 @@
   /* v114b — 마이팀 우측 패널의 세 칸(포메이션 / 전술·지시 / 카드·성향). 화면 상태라 저장하지 않는다. */
   var sqPane = 'form';
 
+  /* v128 — 역할 배지(호진님: "주장표시는 cap으로 하고 전담키커나 fk 이런것도 보이게").
+     피치 토큰과 벤치 카드가 같은 출처(`S.roles`)를 읽어 CAP · PK · FK · CK 를 그린다. */
+  function roleTagsOf(p) {
+    var out = { cap: false, kick: '', chips: '' };
+    if (!p || !p.id || !S.roles) { return out; }
+    out.cap = S.roles.cap === p.id;
+    var list = [], k, all = ['pk', 'fk', 'ck'];
+    for (k = 0; k < all.length; k++) { if (S.roles[all[k]] === p.id) { list.push(all[k].toUpperCase()); } }
+    out.kick = '';
+    var i;
+    for (i = 0; i < list.length; i++) { out.kick += '<b class="kb kb-' + list[i].toLowerCase() + '">' + list[i] + '</b>'; }
+    out.chips = (out.cap ? '<i class="rb cap" title="주장 — 경기 집중력 · 통솔">CAP</i>' : '') +
+      list.map(function (t) { return '<i class="rb kk" title="' + t + ' 전담 키커">' + t + '</i>'; }).join('');
+    return out;
+  }
+
   function renderSquad() {
     var box = document.getElementById('screen-squad');
     if (!box) { return; }
@@ -6308,7 +6364,8 @@
     for (i = 0; i < f.slots.length; i++) {
       slot = f.slots[i];
       p = byId(S.lineup[i]);
-      var tokBadge = master ? slot.pos : DS.posGroup(slot.pos);
+      var tokBadge = slot.pos;          /* v128 — 기본 모드에서도 세부 포지션(CB·LWB·DM·AM·LWF·ST) */
+      var tokRole = roleTagsOf(p);      /* v128 — CAP · PK · FK · CK 배지 */
       /* v53 — 주 포지션이 아닌 자리에 서면 토큰에 적성 경고 배지를 단다 */
       var apTok = p ? DS.aptPenalty(p, slot.pos) : null;
       var apBad = !!(apTok && apTok.tier >= 2);
@@ -6321,7 +6378,9 @@
         'style="left:' + (100 - slot.y).toFixed(1) + '%;top:' + slot.x.toFixed(1) + '%" ' +
         'data-u="' + ((100 - slot.y) / 100).toFixed(4) + '" data-v="' + (slot.x / 100).toFixed(4) + '" ' +
         'data-act="starter" data-slot="' + i + '" data-id="' + (p ? p.id : '') + '">' +
-        (slot.k ? '<span class="key">☆</span>' : '') +
+        (p && p.allRounder ? '<span class="tbadge ar" title="올라운더 — 5개 포지션 적성 8~9 · 교체 투입 시 이 경기 +5%">ALL</span>' : '') +
+        (tokRole.cap ? '<span class="tbadge cap" title="주장 — 경기 집중력 · 통솔">CAP</span>' : '') +
+        (tokRole.kick ? '<span class="tbadge kicks">' + tokRole.kick + '</span>' : '') +
         '<span class="rl' + (master ? ' role' : '') + '">' + tokBadge + (apBad ? '<i class="apt-w">' + (apTok.tier >= 3 ? '!' : '△') + '</i>' : '') + '</span>' +
         (p && DS.isVeteran(p) ? '<i class="tok-vet" title="플레이잉 코치">★</i>' : '') +
         '<span class="ring">' + (p ? '<img src="' + DS.Art.headSrc(p) + '" alt="">' : '') + '</span>' +
@@ -6338,11 +6397,12 @@
           '<span class="ph"><img src="' + DS.Art.headSrc(b) + '" alt=""></span>' +
           '<span class="pn">' + esc(shortName(b.name)) + '</span>' +
           '<span class="stambar pc-stam ' + condClass(condOf(b)) + '" title="체력 ' + condOf(b) + '"><i style="width:' + condOf(b) + '%"></i></span>' +
-          '<span class="pm">' + posBadge(b.pos, master ? b.pos : DS.posGroup(b.pos)) + '<span class="ov">' + DS.ratingOf(b) + '</span></span>' +
+          '<span class="pm">' + posBadge(b.pos, master ? b.pos : DS.posGroup(b.pos)) + '<span class="ov">' + DS.ratingOf(b) + '</span>' +
+          roleTagsOf(b).chips + '</span>' +
           (DS.isYouthOrigin(b) ? '<em class="pc-yt">유망주 ×' + DS.YOUTH_EXP_MULT.toFixed(1) + '</em>' : '') +
           (DS.isVeteran(b) ? '<em class="pc-vet">🎖 코치</em>' : '') +
-          /* v124 — 올라운더 벤치 카드 표식 */
-          (b.allRounder ? '<em class="pc-ar" title="올라운더 — 5개 포지션 적성 8~9 · 교체 투입 시 이 경기 +5%">🔄</em>' : '') +
+          /* v128 — 올라운더 표식을 오른쪽(i 버튼 옆)에서 **왼쪽 위**로 옴기고 글자를 `ALL` 로 */
+          (b.allRounder ? '<em class="pc-ar" title="올라운더 — 5개 포지션 적성 8~9 · 교체 투입 시 이 경기 +5%">ALL</em>' : '') +
           '</button>' +
           '<button class="pinfo" data-act="player" data-id="' + b.id + '" aria-label="' + esc(b.name) + ' 상세">ⓘ</button></div>';
       } else {
@@ -6440,7 +6500,7 @@
       '<div class="seg mode" id="ui-mode">' +
       '<button data-act="uimode" data-v="basic" class="' + (master ? '' : 'on') + '">기본</button>' +
       '<button data-act="uimode" data-v="master" class="' + (master ? 'on' : '') + '">마스터</button></div>' +
-      '<span class="modehint">' + (master ? '세부 포지션 · 롤 · xG' : '직관 포지션 · 핵심 전력') + '</span>' +
+      '<span class="modehint">' + (master ? '세부 포지션 · 롤 · xG' : '세부 포지션 · 핵심 전력') + '</span>' +
       '<span class="sq-org">' + S.formation + ' · 조직력 <em>' + chemistry() + '</em> · 전력 <em>' + teamPower() + '</em></span>' +
       '</div>' +
       /* v123 — 주급 칩은 첫 줄에서 내려 둘째 줄(팀컬러 바 오른쪽)에 앉힌다.
@@ -9899,7 +9959,8 @@
         (r.v42.items && (r.v42.items.book || r.v42.items.shard) ? '<div class="rline"><span>연구 재료</span><b style="margin-left:auto">' +
           (r.v42.items.book ? '📘 +' + r.v42.items.book + ' ' : '') + (r.v42.items.shard ? '🧩 +' + r.v42.items.shard : '') + '</b></div>' : '') +
         (r.v42.income && (r.v42.income.mday || r.v42.income.sponsor) ?
-          (r.v42.income.mday ? '<div class="rline"><span>매치데이 수익</span><b style="margin-left:auto">' + fmt(r.v42.income.mday) + '</b></div>' : '') +
+          (r.v42.income.mday ? '<div class="rline"><span>매치데이 수익</span><b style="margin-left:auto">' + fmt(r.v42.income.mday) +
+            (r.v42.income.fanGate ? ' <span class="tiny" style="color:#3d6b12">팬 보너스 +' + Math.round(r.v42.income.fanGate * 100) + '% (' + fmt(r.v42.income.fanGateAmt) + ')</span>' : '') + '</b></div>' : '') +
           (r.v42.income.sponsor ? '<div class="rline"><span>스폰서 수당</span><b style="margin-left:auto">' + fmt(r.v42.income.sponsor) + '</b></div>' : '') : '') +
         (r.v42.mentor ? '<div class="rline"><span>멘토링 완료</span><b style="margin-left:auto">' + esc(r.v42.mentor.pupil) + ' · ' + esc(r.v42.mentor.msg) + '</b></div>' : '') +
         (r.v42.audition ? '<div class="rline"><span>유소년 오디션</span><b style="margin-left:auto">클럽 &gt; 유소년에서 1명 지명</b></div>' : '') +
@@ -14726,7 +14787,10 @@
       '<div class="tiny muted" style="margin-bottom:4px">시즌마다 1곳과 계약합니다. 경기 수익은 <b>스폰서 + 홈구장·상업 시설 + 명성</b>이 함께 계산됩니다.</div>' +
       rows +
       '<div class="mday-row"><span>🏟 매치데이 누적 <b>' + fmt(v.mday.revenue) + '</b> (' + v.mday.matches + '회)</span>' +
-      '<span class="chip">명성 ' + tier.name + '</span></div></div>';
+      '<span class="chip">명성 ' + tier.name + '</span></div>' +
+      /* v128 — 팬 수 비례 홈 입장료 보너스 안내 */
+      '<div class="mday-row fan-gate"><span>🎫 팬 입장료 보너스 <b>+' + Math.round(fanGateRate() * 100) + '%</b>' +
+      '<em class="tiny muted"> 팬 ' + fmt(S.fans) + '명 · 2,000명당 +1% (최대 +10%) · 다음 +1%까지 ' + fmt(Math.max(0, fanGateNextAt() - S.fans)) + '명</em></span></div></div>';
   }
   function pickDeal(k) {
     var v = ensureV42(), d = DS.sponsorDealOf(k);
@@ -15047,8 +15111,21 @@
   }
 
   /* 경기 수익 — 스폰서 계약 + 홈 매치데이 (시설·명성 배율) */
+  /* ═════════ v128 — 팬 수 비례 홈 입장료 보너스 ═════════
+     호진님: "팬이 늘면 뭐가 좋지?" → "팬 2,000명당 홈 입장료 +1% (최대 +10%)" · "오케".
+     · **홈 경기 매치데이(입장료) 수입에만** 건다. 원정·FA컵(컵)은 제외 — 경제 과잉 방지.
+     · 한 시즌 팬 증가가 1,500~2,500명이라 시즌 1 끝 +1%, 10시즌(2만 명)에 상한 +10% 로 천천히 찬다. */
+  var FAN_GATE = { per: 2000, k: 0.01, cap: 0.10 };
+  function fanGateRate() {
+    var n = Math.max(0, S.fans || 0);
+    return Math.min(FAN_GATE.cap, Math.floor(n / FAN_GATE.per) * FAN_GATE.k);
+  }
+  function fanGateNextAt() {
+    var step = Math.floor(Math.max(0, S.fans || 0) / FAN_GATE.per) + 1;
+    return step * FAN_GATE.per;
+  }
   function v42Income(kind, meta, win) {
-    var v = ensureV42(), out = { money: 0, mday: 0, sponsor: 0, items: {} };
+    var v = ensureV42(), out = { money: 0, mday: 0, sponsor: 0, items: {}, fanGate: 0, fanGateAmt: 0 };
     if (!v) { return out; }
     var tier = repTier(), shop = facLv('shop'), fan = facLv('fanclub');
     var deal = (v.deal && v.deal.key) ? DS.sponsorDealOf(v.deal.key) : null;
@@ -15060,7 +15137,11 @@
     if (competitive && home) {
       var base = 1400 + shop * 130 + tier.lv * 260;
       if (deal && deal.k === 'gate') { base = Math.round(base * 1.55); }
-      out.mday = Math.round(base * (1 + fan * 0.015));
+      /* v128 — 팬 수 비례 홈 입장료 보너스 (원정·컵 제외) */
+      var fanGate = home && kind !== 'cup' ? fanGateRate() : 0;
+      out.mday = Math.round(base * (1 + fan * 0.015) * (1 + fanGate));
+      out.fanGate = fanGate;
+      out.fanGateAmt = fanGate ? out.mday - Math.round(base * (1 + fan * 0.015)) : 0;
       v.mday.matches += 1;
       v.mday.revenue += out.mday;
     }
@@ -15514,7 +15595,13 @@
       (campLeft <= 0 ? '이번 시즌 전지훈련 완료' : '전지훈련 보내기 · ' + fmt(DS.V107.CAMP.cost)) + '</button></div>';
   }
 
-  /* 골 폭죽 · 엠블럼 스킨 상점(금화) */
+  /* 골 폭죽 · 엠블럼 스킨 상점 (v128 — 인앱 과금 단품 900원 통일 · 기본 2종 0원)
+     호진님: "폭죽 엠블럼 스킨도 과금으로" · "단품 900 통일".
+     · 이미 가진 것(기존 세이브의 골드 구매 목록 v.fire.owned / v.emb.owned 포함)은 그대로 장착만.
+     · 미보유 → 카드를 누르면 구단 상점(iap.js) 스킨 탭의 그 상품으로 바로 간다. */
+  function skinOwnedIap(kind, key) {
+    try { return !!(DS.IAP && DS.IAP.owns && DS.IAP.owns('skin_' + kind + '_' + key)); } catch (e) { return false; }
+  }
   function v107SkinHTML() {
     var v = v107(), i, k, f, e, fire = '', emb = '';
     if (!v || !DS.V107) { return ''; }
@@ -15522,25 +15609,28 @@
     for (i = 0; i < keys.length; i++) {
       k = keys[i]; f = DS.V107.FIRE[k];
       if (!f) { continue; }
-      var own = v.fire.owned.indexOf(k) >= 0, on = v.fire.on === k;
+      var own = v.fire.owned.indexOf(k) >= 0 || skinOwnedIap('fire', k), on = v.fire.on === k;
+      var tag = on ? '장착' : (own ? '장착하기' : (f.iap ? f.iap + '원' : '0원'));
       fire += '<button class="sk-skin' + (on ? ' on' : '') + (own ? '' : ' lock') + '" data-act="v107fire" data-k="' + k + '">' +
         '<span class="sk-chip fire-' + k + '"></span><b>' + esc(f.name) + '</b>' +
-        '<em>' + (on ? '장착' : (own ? '장착하기' : fmt(f.price))) + '</em></button>';
+        '<em>' + tag + '</em></button>';
     }
     var ek = ['classic', 'gold', 'neon', 'emerald', 'holo'];
     for (i = 0; i < ek.length; i++) {
       k = ek[i]; e = DS.V107.EMB[k];
       if (!e) { continue; }
-      var eown = v.emb.owned.indexOf(k) >= 0, eon = v.emb.on === k;
+      var eown = v.emb.owned.indexOf(k) >= 0 || skinOwnedIap('emb', k), eon = v.emb.on === k;
+      var etag = eon ? '장착' : (eown ? '장착하기' : (e.iap ? e.iap + '원' : '0원'));
       emb += '<button class="sk-skin' + (eon ? ' on' : '') + (eown ? '' : ' lock') + '" data-act="v107emb" data-k="' + k + '">' +
         '<span class="sk-chip emb-' + k + '"></span><b>' + esc(e.name) + '</b>' +
-        '<em>' + (eon ? '장착' : (eown ? '장착하기' : fmt(e.price))) + '</em></button>';
+        '<em>' + etag + '</em></button>';
     }
-    return '<div class="card span2"><div class="card-head"><b>🎆 폭죽 · 엠블럼 스킨</b><span class="meta">골 연출 · 구단 문장</span></div>' +
+    return '<div class="card span2"><div class="card-head"><b>🎆 폭죽 · 엠블럼 스킨</b><span class="meta">단품 900원 · 영구 보유</span></div>' +
       '<div class="tiny muted" style="margin-bottom:5px">골 폭죽 — 경기 중 득점 연출의 색·모양이 바뀝니다(장착 즉시 다음 경기부터).</div>' +
       '<div class="sk-grid2">' + fire + '</div>' +
       '<div class="tiny muted" style="margin:7px 0 5px">엠블럼 — 로비·경기 카드의 우리 구단 문장 테두리·광채가 바뀝니다.</div>' +
-      '<div class="sk-grid2">' + emb + '</div></div>';
+      '<div class="sk-grid2">' + emb + '</div>' +
+      '<div class="tiny muted" style="margin-top:6px">기본 <b>황금 불꽃 · 클래식</b>은 무료 · 나머지 8종은 <b>단품 900원</b>(구단 상점 → 폭죽·문장 탭). 예전에 금화로 산 스킨도 그대로 쓸 수 있습니다.</div></div>';
   }
 
   /* 국가대표팀 임시 감독(월드컵) 카드 — 4시즌마다 제안 */
@@ -15684,16 +15774,15 @@
       var table = isFire ? DS.V107.FIRE : DS.V107.EMB;
       var box = isFire ? v.fire : v.emb, def = table[key];
       if (!def) { return true; }
-      if (box.owned.indexOf(key) < 0) {
-        if (!v107MoneyOk(def.price)) { return true; }
-        S.money -= def.price;
-        box.owned.push(key);
-        box.on = key;
-        DS.V107.log(v, (isFire ? '골 폭죽' : '엠블럼') + ' 스킨 구매 — ' + def.name);
-        save();
-        renderClub();
-        renderHeader();
-        toast(def.name + ' 스킨 구매 · 장착 완료');
+      var pid = DS.V107.skinProductId ? DS.V107.skinProductId(isFire ? 'fire' : 'emb', key) : '';
+      if (box.owned.indexOf(key) < 0 && !skinOwnedIap(isFire ? 'fire' : 'emb', key)) {
+        /* v128 — 금화 판매 종료. 스킨은 구단 상점 인앱 과금(단품 900원) 단품으로만 산다. */
+        if (!DS.IAP || !DS.IAP.visible || !DS.IAP.visible()) {
+          toast('스킨은 구단 상점에서 삽니다 · 지금은 테스트 기간이라 관리자 모드에서만 열립니다');
+          return true;
+        }
+        DS.IAP.open('skin', pid);
+        DS.IAP.askBuy(pid);
         return true;
       }
       box.on = key;
@@ -18660,6 +18749,92 @@
     /* v90 — 방어 코드 QA 훅(검수 하네스 전용) */
     qa: {
       autoLineup: function (squad, form) { return autoLineup(squad || S.squad, form || S.formation); },
+      /* ═════════ v128 QA — 배지·좌표·스킨·광고·팬 보너스 ═════════ */
+      startForm: function (f, kind) {
+        if (f) { S.formation = f; save(); }
+        startMatch(kind || 'league');
+        return { formation: S.formation, running: !!(DS.Match && DS.Match.running) };
+      },
+      v128: function () {
+        var list = [], k, f, cnt, out = {}, i, s;
+        /* ① 포메이션 좌표 — 모든 대형(기본 + 변형)의 슬롯 겹칩 검사 */
+        var worst = 0, worstKey = '', bad = [], maxBody = 0, bodyKey = '';
+        for (k in DS.FORMATIONS) {
+          if (!DS.FORMATIONS.hasOwnProperty(k)) { continue; }
+          f = DS.FORMATIONS[k];
+          if (!f || !f.slots) { continue; }
+          cnt = {};
+          for (i = 0; i < f.slots.length; i++) { cnt[f.slots[i].pos] = (cnt[f.slots[i].pos] || 0) + 1; }
+          var minGap = 99, j;
+          for (i = 0; i < f.slots.length; i++) {
+            for (j = i + 1; j < f.slots.length; j++) {
+              var a = f.slots[i], b = f.slots[j];
+              var dx = Math.abs(a.x - b.x), dy = Math.abs(a.y - b.y);
+              /* 같은 줄(Δy<11)이면 Δx 가 최소 17 이상이어야 토큰이 안 겹친다 */
+              var gap = dy >= 11 ? 99 : dx;
+              if (gap < minGap) { minGap = gap; }
+            }
+          }
+          if (minGap < worst || !worstKey) { worst = minGap; worstKey = k; }
+          if (minGap < 17) { bad.push(k + ':' + minGap.toFixed(1)); }
+          /* spec 순서와 slots 포지션 순서가 같은가(변형) */
+          if (f.spec) {
+            var same = true;
+            for (i = 0; i < f.spec.length; i++) { if (!f.slots[i] || f.slots[i].pos !== f.spec[i]) { same = false; } }
+            if (!same) { out['specMismatch_' + k] = f.spec.join(',') + ' vs ' + f.slots.map(function (x) { return x.pos; }).join(','); }
+          }
+        }
+        out.forms = Object.keys(DS.FORMATIONS).length;
+        out.minGap = Math.round(worst * 10) / 10; out.minGapForm = worstKey;
+        out.overlapForms = bad;
+        /* ② 현재 대형 슬롯(좌표) 그대로 */
+        out.cur = (DS.FORMATIONS[S.formation] ? DS.FORMATIONS[S.formation].slots.map(function (x) {
+          return { pos: x.pos, x: x.x, y: x.y }; }) : []);
+        /* ③ 스킨 가격/보유 */
+        list = [];
+        var fk = ['gold', 'ember', 'lightning', 'aurora', 'galaxy'], ek = ['classic', 'gold', 'neon', 'emerald', 'holo'];
+        for (i = 0; i < fk.length; i++) {
+          var fd = DS.V107.FIRE[fk[i]];
+          list.push({ kind: 'fire', key: fk[i], name: fd.name, iap: fd.iap || 0,
+            owned: (v107().fire.owned.indexOf(fk[i]) >= 0), iapHeld: !!(DS.IAP && DS.IAP.owns('skin_fire_' + fk[i])) });
+        }
+        for (i = 0; i < ek.length; i++) {
+          var ed = DS.V107.EMB[ek[i]];
+          list.push({ kind: 'emb', key: ek[i], name: ed.name, iap: ed.iap || 0,
+            owned: (v107().emb.owned.indexOf(ek[i]) >= 0), iapHeld: !!(DS.IAP && DS.IAP.owns('skin_emb_' + ek[i])) });
+        }
+        out.skins = list;
+        out.skinProducts = (DS.IAP && DS.IAP.productsOf) ? DS.IAP.productsOf('skin').map(function (x) { return { id: x.id, price: x.price, name: x.name }; }) : [];
+        /* ④ 광고 금화 · 팬 입장료 보너스 */
+        out.adGold = (DS.IAP && DS.IAP.rewardDefs) ? DS.IAP.rewardDefs().gold.amount : null;
+        out.adGoldLine = (DS.IAP && DS.IAP.rewardDefs) ? DS.IAP.rewardDefs().gold.line : '';
+        out.fanGate = { fans: S.fans, rate: fanGateRate(), next: fanGateNextAt() };
+        /* ⑤ 역할 배지 */
+        out.roles = { cap: S.roles.cap, fk: S.roles.fk, ck: S.roles.ck, pk: S.roles.pk };
+        out.roleNames = {};
+        var rk = ['cap', 'fk', 'ck', 'pk'];
+        for (i = 0; i < rk.length; i++) {
+          var rp = byId(S.roles[rk[i]]);
+          out.roleNames[rk[i]] = rp ? shortName(rp.name) + ' · ' + rp.pos : null;
+        }
+        out.allRounders = S.squad.filter(function (p) { return p.allRounder; }).map(function (p) { return { name: p.name, pos: p.pos, id: p.id }; });
+        out.startXI = starters().map(function (p) { return { id: p.id, name: p.name, pos: p.pos, allRound: !!p.allRounder }; });
+        return out;
+      },
+      /* 팬 수 → 홈 입장료 보너스 계산(경제 검수용): 팬 수를 바꿔 실제 v42Income 을 돌린다 */
+      fanGateSim: function (fans, kind) {
+        var keep = S.fans, out;
+        S.fans = Math.max(0, fans | 0);
+        out = { fans: S.fans, rate: fanGateRate(), next: fanGateNextAt() };
+        try { out.income = v42Income(kind || 'league', { venueHome: true }, true); } catch (e) { out.err = String(e); }
+        try { out.incomeCup = v42Income('cup', { venueHome: true }, true); } catch (e2) { out.err2 = String(e2); }
+        try { out.incomeAway = v42Income('league', { venueHome: false }, true); } catch (e3) { out.err3 = String(e3); }
+        S.fans = keep;
+        return out;
+      },
+      skinBuy: function (id) { return (DS.IAP && DS.IAP.buy) ? DS.IAP.buy(id) : false; },
+      skinOwn: function (id) { return !!(DS.IAP && DS.IAP.owns && DS.IAP.owns(id)); },
+      skinPick: function (id) { return iapPickSkin(id); },
       moneySafe: moneySafe,
       saveError: function () { return { fails: SAVE_FAILED, msg: SAVE_ERR_MSG }; },
       saveNow: function () { return save(); },
@@ -19742,6 +19917,8 @@
       open: function (tab, id) { return DS.IAP ? DS.IAP.open(tab, id) : false; },
       apply: function (id) { return iapApply(id); },
       pickSecretary: iapPickSecretary,
+      pickSkin: iapPickSkin,
+      skinProduct: skinProduct,
       slots: function () { var o = [], i; for (i = 1; i <= 5; i++) { o.push(iapSlotMeta(i)); } return o; },
       slotMeta: iapSlotMeta,
       slotSave: iapSlotSave,

@@ -297,7 +297,7 @@
         { pos: 'CM',  role: 'CM',  x: 74, y: 50 },
         { pos: 'AM',  role: 'AM',  x: 50, y: 36, k: true },
         { pos: 'ST',  role: 'ST',  x: 40, y: 16 },
-        { pos: 'CF',  role: 'CF',  x: 60, y: 26, k: true }
+        { pos: 'CF',  role: 'CF',  x: 62, y: 24, k: true }
       ]
     },
     '3-5-2': {
@@ -310,7 +310,7 @@
         { pos: 'CB',  role: 'CB',  x: 74, y: 80 },
         { pos: 'LWB', role: 'LWB', x: 8,  y: 58 },
         { pos: 'DM',  role: 'DM',  x: 38, y: 60 },
-        { pos: 'CM',  role: 'CM',  x: 50, y: 52 },
+        { pos: 'CM',  role: 'CM',  x: 50, y: 48 },
         { pos: 'DM',  role: 'DM',  x: 62, y: 60 },
         { pos: 'RWB', role: 'RWB', x: 92, y: 58 },
         { pos: 'ST',  role: 'ST',  x: 40, y: 17, k: true },
@@ -322,11 +322,11 @@
       metrics: { press: 44, line: 40, width: 60, tempo: 58 },
       slots: [
         { pos: 'GK',  role: 'GK',  x: 50, y: 93 },
-        { pos: 'LWB', role: 'LWB', x: 8,  y: 72 },
-        { pos: 'CB',  role: 'CB',  x: 18, y: 84 },
-        { pos: 'CB',  role: 'CB',  x: 50, y: 84, k: true },
-        { pos: 'CB',  role: 'CB',  x: 82, y: 84 },
-        { pos: 'RWB', role: 'RWB', x: 92, y: 72 },
+        { pos: 'LWB', role: 'LWB', x: 8,  y: 70 },
+        { pos: 'CB',  role: 'CB',  x: 18, y: 82 },
+        { pos: 'CB',  role: 'CB',  x: 50, y: 82, k: true },
+        { pos: 'CB',  role: 'CB',  x: 82, y: 82 },
+        { pos: 'RWB', role: 'RWB', x: 92, y: 70 },
         { pos: 'CM',  role: 'CM',  x: 26, y: 50 },
         { pos: 'DM',  role: 'DM',  x: 50, y: 58, k: true },
         { pos: 'CM',  role: 'CM',  x: 74, y: 50 },
@@ -366,9 +366,9 @@
     metrics: { press: 82, line: 76, width: 58, tempo: 82 },
     slots: [
       { pos: 'GK',  role: 'GK',  x: 50, y: 93 },
-      { pos: 'CB',  role: 'CB',  x: 26, y: 82 },
-      { pos: 'CB',  role: 'CB',  x: 50, y: 84, k: true },
-      { pos: 'CB',  role: 'CB',  x: 74, y: 82 },
+      { pos: 'CB',  role: 'CB',  x: 26, y: 81 },
+      { pos: 'CB',  role: 'CB',  x: 50, y: 82, k: true },
+      { pos: 'CB',  role: 'CB',  x: 74, y: 81 },
       { pos: 'DM',  role: 'DM',  x: 38, y: 62, k: true },
       { pos: 'DM',  role: 'DM',  x: 62, y: 62 },
       { pos: 'LWB', role: 'LWB', x: 12, y: 44 },
@@ -384,16 +384,16 @@
     metrics: { press: 70, line: 64, width: 66, tempo: 72 },
     slots: [
       { pos: 'GK',  role: 'GK',  x: 50, y: 93 },
-      { pos: 'CB',  role: 'CB',  x: 26, y: 82 },
-      { pos: 'CB',  role: 'CB',  x: 50, y: 84, k: true },
-      { pos: 'CB',  role: 'CB',  x: 74, y: 82 },
+      { pos: 'CB',  role: 'CB',  x: 26, y: 81 },
+      { pos: 'CB',  role: 'CB',  x: 50, y: 82, k: true },
+      { pos: 'CB',  role: 'CB',  x: 74, y: 81 },
       { pos: 'LWB', role: 'LWB', x: 8,  y: 58 },
       { pos: 'DM',  role: 'DM',  x: 34, y: 62, k: true },
       { pos: 'DM',  role: 'DM',  x: 66, y: 62 },
       { pos: 'RWB', role: 'RWB', x: 92, y: 58 },
       { pos: 'AM',  role: 'AM',  x: 50, y: 36, k: true },
       { pos: 'ST',  role: 'ST',  x: 40, y: 16 },
-      { pos: 'CF',  role: 'CF',  x: 60, y: 26 }
+      { pos: 'CF',  role: 'CF',  x: 62, y: 23 }
     ]
   };
   FORMATIONS['4-1-3-2'] = {
@@ -420,11 +420,11 @@
     metrics: { press: 58, line: 52, width: 64, tempo: 66 },
     slots: [
       { pos: 'GK',  role: 'GK',  x: 50, y: 93 },
-      { pos: 'LWB', role: 'LWB', x: 8,  y: 74 },
-      { pos: 'CB',  role: 'CB',  x: 18, y: 84 },
-      { pos: 'CB',  role: 'CB',  x: 50, y: 84, k: true },
-      { pos: 'CB',  role: 'CB',  x: 82, y: 84 },
-      { pos: 'RWB', role: 'RWB', x: 92, y: 74 },
+      { pos: 'LWB', role: 'LWB', x: 8,  y: 70 },
+      { pos: 'CB',  role: 'CB',  x: 18, y: 82 },
+      { pos: 'CB',  role: 'CB',  x: 50, y: 82, k: true },
+      { pos: 'CB',  role: 'CB',  x: 82, y: 82 },
+      { pos: 'RWB', role: 'RWB', x: 92, y: 70 },
       { pos: 'DM',  role: 'DM',  x: 34, y: 62 },
       { pos: 'DM',  role: 'DM',  x: 66, y: 62, k: true },
       { pos: 'AM',  role: 'AM',  x: 36, y: 38 },
@@ -484,33 +484,49 @@
        같은 줄은 Δx≥32(앞)~17(뒤), 앞뒤 줄은 Δy≥11 이 필요하다.
      · 그래서 ① 깊이 줄(y)을 11~12 단위씩 벌리고 ② 폭(x)을 넓게 펼쳤다.
      · 옛 좌표: CB 36/64 · DM 38/62 · ST 38/62 는 24~28 차이라 앞쪽에서 33px 밖에 안 벌어졌다. */
-  var POS_Y = { GK: 94, LB: 71, RB: 71, LWB: 63, RWB: 63, CB: 82, DM: 57, CM: 47, AM: 36, LWF: 30, RWF: 30, ST: 16, CF: 27 };
-  var POS_XS = {
-    GK: [50], LB: [10], RB: [90], LWB: [6], RWB: [94],
-    CB: [34, 66], DM: [34, 66], CM: [26, 74], AM: [34, 66], LWF: [8], RWF: [92],
-    ST: [32, 68], CF: [50]
+  /* v128 — 변형 포메이션 좌표 전면 재계산 (호진님: "이게 무슨 포메지?")
+     v79 좌표표는 **같은 포지션이 여럿일 때만** 좌우로 펴고, 포지션마다 고정 x·y 를 썼다. 그래서 변형 대형에서
+       · `AM(50,36)` 과 `CF(50,27)` 처럼 **서로 다른 포지션이 같은 세로줄에 겹쳐** 토큰이 포개지고,
+       · 한 명뿐인 `ST` 가 늘 x=32 로 치우쳐 투톱이 비대칭으로 보이고,
+       · 윙백(LWB 6,63)과 윙어(LWF 8,30)가 같은 터치라인에 세로로 붙어 4-2-4처럼 읽혔다.
+     v128 은 spec(포지션 11개)을 **깊이 줄(band)** 로 묶어 각 줄 안에서 좌→우로 고르게 펴고,
+     깊이 줄 사이 간격을 최소 11단위(토큰 43px 기준) 이상 벌린다. 두 톱(ST+CF)은 대각으로 나눈다.
+     결과: 어떤 변형이든 **spec 그대로의 대형**이 피치에 보이고 토큰이 겹치지 않는다. */
+  var POS_Y = { GK: 94, LB: 70, RB: 70, LWB: 64, RWB: 64, CB: 83, DM: 58, CM: 46, AM: 35, LWF: 28, RWF: 28, ST: 12, CF: 23 };
+  /* 측면 포지션은 자기 터치라인에 — 화면 왼쪽(x 작음)이 L, 오른쪽이 R */
+  var WIDE_X = { LB: 10, LWB: 6, LWF: 7, RB: 90, RWB: 94, RWF: 93 };
+  /* 중앙 포지션이 n명일 때 좌→우 좌표. 3 CB 는 18·50·82 로 펴고, 3 CM·AM 은 22·50·78 */
+  var CENTER_X = {
+    CB: { 1: [50], 2: [31, 69], 3: [18, 50, 82] },
+    DM: { 1: [50], 2: [33, 67], 3: [26, 50, 74] },
+    CM: { 1: [50], 2: [26, 74], 3: [22, 50, 78] },
+    AM: { 1: [50], 2: [32, 68], 3: [22, 50, 78] },
+    ST: { 1: [50], 2: [38, 62] },
+    CF: { 1: [50], 2: [38, 62] }
   };
-  /* 포지션 코드 배열 → 슬롯 좌표. 같은 포지션이 여럿이면 좌우 대칭으로 편다(3 CB는 26·50·74). */
-  /* v79 — 한 명만 있는 측면 포지션은 자기 측면에 세운다.
-     v78까지는 cnt===1 이면 무조건 x=50(중앙)으로 보내 LWB·RWB 가 같이 중앙에 겹쳤다
-     (호진님: "4-2-3-1W에서 LWB가 DM과 겹쳐 윙백이 안 보인다"). */
-  var SINGLE_X = { LWB: 6, RWB: 94, LB: 10, RB: 90, LWF: 8, RWF: 92 };
+  /* 포지션 코드 배열 → 슬롯 좌표 (v128) */
   function v60Slots(spec) {
-    var cnt = {}, i, p, out = [];
+    var cnt = {}, i, p, out = [], seen = {};
     for (i = 0; i < spec.length; i++) { cnt[spec[i]] = (cnt[spec[i]] || 0) + 1; }
-    var seen = {};
     for (i = 0; i < spec.length; i++) {
       p = spec[i];
-      var xs = POS_XS[p] || [50], k = seen[p] || 0, x;
-      seen[p] = k + 1;
-      if (cnt[p] >= 3 && (p === 'CB')) { xs = [18, 50, 82]; }
-      else if (cnt[p] === 1) { xs = [SINGLE_X[p] != null ? SINGLE_X[p] : 50]; }
-      x = xs[Math.min(k, xs.length - 1)];
-      var y = POS_Y[p] != null ? POS_Y[p] : 50;
-      if (p === 'CB' && cnt[p] >= 3) { y = 82; }
+      var x = 50, y = POS_Y[p] != null ? POS_Y[p] : 50;
+      if (WIDE_X[p] != null) {
+        x = WIDE_X[p];
+      } else {
+        var tbl = CENTER_X[p] || {}, n = cnt[p] || 1, k = seen[p] || 0;
+        var xs = tbl[n] || tbl[1] || [50];
+        x = xs[Math.min(k, xs.length - 1)];
+        /* 두 톱(ST+CF)은 대각으로 나눈다 — 같은 세로줄에 서면 한 덩어리로 보인다 */
+        if (p === 'ST' && cnt.ST === 1 && cnt.CF === 1) { x = 40; }
+        if (p === 'CF' && cnt.ST === 1 && cnt.CF === 1) { x = 60; }
+        /* 3 CB 는 가운데가 가장 깊게 — 양옆 CB 를 반 보 뒤로 */
+        if (p === 'CB' && n >= 3) { y = (k === 1 ? 83 : 81); }
+      }
+      seen[p] = (seen[p] || 0) + 1;
       out.push({ pos: p, role: p, x: x, y: y });
     }
-    /* 주장(☆) 표시 — 첫 CB · 중원 1명 · 최전방 1명 */
+    /* 핵심 자리(k) — 자동 배치 가중치용. v128부터 피치에 ☆ 를 그리지 않고 `CAP` 배지를 쓴다. */
     var capIdx = [], j;
     for (j = 0; j < out.length; j++) { if (out[j].pos === 'CB' && !capIdx.length) { capIdx.push(j); } }
     for (j = 0; j < out.length; j++) { if ((out[j].pos === 'DM' || out[j].pos === 'CM' || out[j].pos === 'AM') && capIdx.length < 2) { capIdx.push(j); } }

@@ -341,20 +341,26 @@
      ④ 골 폭죽 스킨 · 엠블럼 스킨 — 상점 구매/장착
      ═══════════════════════════════════════════════════════════════ */
   /* 골 폭죽 스킨은 match.js 의 V105.skins 에 합쳐진다(aurora·galaxy 는 v107 신규). */
+  /* v128 — 폭죽·엠블럼 스킨 8종을 **인앱 과금 단품 900원 통일**로 전환 (호진님: "폭죽 엠블럼 스킨도 과금으로" · "단품 900 통일").
+     · `iap: 900` = 상점(iap.js) 단품 가격. 비소모성 · 계정(기기) 영구 보유 → 새 게임·다른 슬롯에서도 그대로.
+     · 기본 2종(`황금 불꽃` · `클래식`)은 0원 그대로.
+     · v127까지 **금화로 산 스킨은 세이브(v.fire.owned / v.emb.owned)에 남아 있으므로 계속 장착**할 수 있다(호환 보호). */
   V.FIRE = {
-    gold: { key: 'gold', name: '황금 불꽃', price: 0, desc: '기본 지급 — 금빛 스파크' },
-    ember: { key: 'ember', name: '불씨', price: 1600, desc: '주황 불티가 천천히 흩날린다' },
-    lightning: { key: 'lightning', name: '번개', price: 2200, desc: '푸른 번개가 골망을 가른다' },
-    aurora: { key: 'aurora', name: '오로라', price: 3200, desc: '초록·보라 커튼이 물결친다' },
-    galaxy: { key: 'galaxy', name: '은하', price: 4200, desc: '별가루가 은하수처럼 퍼진다' }
+    gold: { key: 'gold', name: '황금 불꽃', price: 0, iap: 0, desc: '기본 지급 — 금빛 스파크' },
+    ember: { key: 'ember', name: '불씨', price: 0, iap: 900, desc: '주황 불티가 천천히 흩날린다' },
+    lightning: { key: 'lightning', name: '번개', price: 0, iap: 900, desc: '푸른 번개가 골망을 가른다' },
+    aurora: { key: 'aurora', name: '오로라', price: 0, iap: 900, desc: '초록·보라 커튼이 물결친다' },
+    galaxy: { key: 'galaxy', name: '은하', price: 0, iap: 900, desc: '별가루가 은하수처럼 퍼진다' }
   };
   V.EMB = {
-    classic: { key: 'classic', name: '클래식', price: 0, desc: '기본 — 유니폼 색 테두리' },
-    gold: { key: 'gold', name: '황금 문장', price: 2600, desc: '금테 + 금빛 광채' },
-    neon: { key: 'neon', name: '네온', price: 3000, desc: '형광 시안 글로우' },
-    emerald: { key: 'emerald', name: '에메랄드', price: 2400, desc: '짙은 초록 + 크림 링' },
-    holo: { key: 'holo', name: '홀로그램', price: 3800, desc: '무지갯빛 그라데이션 링' }
+    classic: { key: 'classic', name: '클래식', price: 0, iap: 0, desc: '기본 — 유니폼 색 테두리' },
+    gold: { key: 'gold', name: '황금 문장', price: 0, iap: 900, desc: '금테 + 금빛 광채' },
+    neon: { key: 'neon', name: '네온', price: 0, iap: 900, desc: '형광 시안 글로우' },
+    emerald: { key: 'emerald', name: '에메랄드', price: 0, iap: 900, desc: '짙은 초록 + 크림 링' },
+    holo: { key: 'holo', name: '홀로그램', price: 0, iap: 900, desc: '무지갯빛 그라데이션 링' }
   };
+  V.SKIN_IAP = 900;                                  /* 단품 가격 — iap.js 상품표가 이 값을 읽는다 */
+  V.skinProductId = function (kind, key) { return 'skin_' + (kind === 'emb' ? 'emb' : 'fire') + '_' + key; };
 
   /* ═══════════════════════════════════════════════════════════════
      ②-b 구장 프레스티지(골드 싱크) · 특급 해외 전지훈련

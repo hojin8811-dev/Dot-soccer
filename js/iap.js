@@ -24,8 +24,8 @@
   var IAP_TEST = true;             /* 테스트 기간 — 실제 청구 없는 '테스트 결제' 시뮬레이션 허용 */
   var KEY = 'dot-soccer-iap-v1';
   var WON = '원';
-  var TAB_ORDER = ['sec', 'pass', 'club'];
-  var TAB_NAME = { sec: '스페셜 비서', pass: '편의 · 패스', club: '구단 · 슬롯' };
+  var TAB_ORDER = ['sec', 'pass', 'skin', 'club'];
+  var TAB_NAME = { sec: '스페셜 비서', pass: '편의 · 패스', skin: '폭죽 · 문장', club: '구단 · 슬롯' };
 
   /* ═════════════════════════ 1. 상품표 (가격·구성은 여기 한 표에서만 바뀐다) ═════════════════════════ */
   /* 스페셜 비서 11명은 DS.SECRETARIES(premium)에서 이름·역할·일러스트를 그대로 당겨 쓴다(1:1 연동).
@@ -65,6 +65,27 @@
       ico: '👑' }
   ];
 
+  /* ═════════ v128 — 폭죽 4종 · 엠블럼 4종 스킨 단품 900원 통일 ═════════
+     호진님: "폭죽 엠블럼 스킨도 과금으로" · "단품 900 통일".
+     가격·이름은 DS.V107.FIRE / EMB 한 표에서만 온다(게임 안 상점과 같은 출처).
+     기본 2종(황금 불꽃 · 클래식)은 0원이라 상품이 아니다. */
+  function skinList() {
+    var out = [], i, k, e, tbl;
+    var kinds = [{ t: 'fire', label: '골 폭죽', ico: '🎆' }, { t: 'emb', label: '엠블럼', ico: '🛡' }];
+    for (i = 0; i < kinds.length; i++) {
+      tbl = (DS.V107 && ((kinds[i].t === 'fire') ? DS.V107.FIRE : DS.V107.EMB)) || {};
+      for (k in tbl) {
+        if (!tbl.hasOwnProperty(k)) { continue; }
+        e = tbl[k];
+        if (!e || !(e.iap > 0)) { continue; }
+        out.push({ id: 'skin_' + kinds[i].t + '_' + k, kind: 'skin', tab: 'skin', price: e.iap,
+          skinKind: kinds[i].t, skinKey: k, name: e.name, sub: kinds[i].label + ' 스킨 · ' + e.desc,
+          ico: kinds[i].ico });
+      }
+    }
+    return out;
+  }
+
   function slotProducts() {
     var out = [], n;
     for (n = 2; n <= 5; n++) {
@@ -87,7 +108,7 @@
         buffKeys: lines.map(function (x) { return x.k; }),
         art: list[i].art, ico: '👩' });
     }
-    out = out.concat(PASSES, ONCE, slotProducts());
+    out = out.concat(PASSES, ONCE, slotProducts(), skinList());
     return out;
   }
   function productOf(id) {
@@ -337,8 +358,8 @@
      · 일반 웹·테스트: 5초 카운트다운 테스트 광고 모달 — 5초 전에 닫으면 미지급,
        5초 뒤 [보상 받기]로 지급한다. AD_ON(자동 전면 광고)과는 완전히 별개다. */
   var REWARD_DEFS = {
-    gold: { key: 'gold', name: '금화 지원금', ico: '💰', amount: 1500, perDay: 3,
-      line: '광고를 끝까지 보면 금화 1,500을 받습니다' },
+    gold: { key: 'gold', name: '금화 지원금', ico: '💰', amount: 1000, perDay: 3,
+      line: '광고를 끝까지 보면 금화 1,000을 받습니다' },
     /* v126 — 회복량은 팀 드링크와 같은 DS.V106.drinkGain(+10). 버튼 문구·로비 바·광고 보상이 한 값으로 움직인다 */
     cond: { key: 'cond', name: '팀 체력 회복', ico: '💚',
       amount: (global.DS && global.DS.V106 && global.DS.V106.drinkGain) || 10, perDay: 3,
@@ -597,7 +618,8 @@
     }
     var body = root.querySelector('#iap-body');
     if (body) {
-      body.innerHTML = UI.tab === 'sec' ? secTabHTML() : (UI.tab === 'pass' ? passTabHTML() : clubTabHTML());
+      body.innerHTML = UI.tab === 'sec' ? secTabHTML() : (UI.tab === 'pass' ? passTabHTML() :
+        (UI.tab === 'skin' ? skinTabHTML() : clubTabHTML()));
       var f = UI.focus ? body.querySelector('[data-pid="' + UI.focus + '"]') : null;
       if (f) { f.classList.add('focus'); }
     }
@@ -608,9 +630,30 @@
     if (UI.busy === p.id) { return '<button type="button" class="ib-buy busy" disabled>결제 중…</button>'; }
     if (owns(p.id)) {
       if (p.kind === 'secretary') { return '<button type="button" class="ib-buy owned" data-iap="pick" data-id="' + p.id + '">보유 · 이 비서로</button>'; }
+      if (p.kind === 'skin') { return '<button type="button" class="ib-buy owned" data-iap="skinpick" data-id="' + p.id + '">보유 · 장착</button>'; }
       return '<button type="button" class="ib-buy owned" disabled>보유 중 ✓</button>';
     }
     return '<button type="button" class="ib-buy" data-iap="buy" data-id="' + p.id + '">' + won(p.price) + '</button>';
+  }
+
+  /* v128 — 스킨 탭: 폭죽 4종 · 엠블럼 4종 단품 900원 통일(비소모성 · 영구) */
+  function skinTabHTML() {
+    var list = productsOf('skin'), i, p, h = '';
+    h += '<div class="iap-note"><b>폭죽 · 엠블럼 스킨</b> — 골 연출과 구단 문장을 바꾸는 꾸밈 상품입니다. ' +
+      '<b>단품 ' + won(900) + ' 통일</b> · 한 번 사면 <b>영구 보유</b>(새 게임·다른 슬롯에서도 그대로). ' +
+      '기본 <b>황금 불꽃</b> · <b>클래식</b>은 무료이고, 예전에 금화로 산 스킨도 계속 쓸 수 있습니다.</div>';
+    h += '<div class="iap-grid kskin">';
+    for (i = 0; i < list.length; i++) {
+      p = list[i];
+      h += '<div class="ib-card kskin' + (owns(p.id) ? ' have' : '') + '" data-pid="' + p.id + '">' +
+        '<div class="ib-pass-top"><span class="sk-chip ' + p.skinKind + '-' + p.skinKey + '"></span>' +
+        '<div class="ib-tt"><b>' + esc(p.name) + '</b><span>' + esc(p.skinKind === 'emb' ? '엠블럼 스킨' : '골 폭죽') + '</span></div>' +
+        (owns(p.id) ? '<span class="ib-ownpin">보유</span>' : '') + '</div>' +
+        '<div class="ib-skin-desc">' + esc(p.sub.split(' · ').pop()) + '</div>' +
+        '<div class="ib-row">' + stateBtn(p) + '<span class="ib-term">영구 · 1회 결제</span></div></div>';
+    }
+    h += '</div>';
+    return h;
   }
 
   function secTabHTML() {
@@ -774,6 +817,11 @@
     if (a === 'pick') {
       var pid = t.getAttribute('data-id');
       try { if (DS.game && DS.game.iap && DS.game.iap.pickSecretary) { DS.game.iap.pickSecretary(pid); } } catch (e) { /* 무시 */ }
+      return;
+    }
+    if (a === 'skinpick') {
+      var sid = t.getAttribute('data-id');
+      try { if (DS.game && DS.game.iap && DS.game.iap.pickSkin) { DS.game.iap.pickSkin(sid); } } catch (e) { /* 무시 */ }
       return;
     }
     if (a === 'slot-save' || a === 'slot-load') {

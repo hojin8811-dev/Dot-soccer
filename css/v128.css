@@ -1,0 +1,93 @@
+/*! 꼬마일레븐 FC v128 — 포메이션 세부 포지션 · CAP/PK/FK/CK·ALL 배지 · 스킨 상점 · 팬 입장료 보너스
+   ─────────────────────────────────────────────────────────────────────────────
+   호진님(2026-12-09):
+     · "이렇게 해놓으니 이게 무슨 포메지? 하는데" → 피치 위 세부 포지션 + 변형 좌표 정상화
+     · "올라운더 표시가 왼쪽으로 가야할듯 잘 안보여" → ALL 배지를 왼쪽 위로
+     · "주장표시는 cap으로 하고 전담키커나 fk 이런것도 보이게" → CAP · PK · FK · CK 배지
+     · "경기장도 올라운더 표시가 있어야하지 않을까?" → 경기 캔버스 ALL 배지(js/match.js)
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* ═══════════ ① 피치 토큰 — 세부 포지션 + 배지 ═══════════
+   예전: 기본 모드에서 posGroup(DF/MF/FW) 글자만 보여 "4-1-3-2W 가 4-2-4 처럼" 읽혔다.
+   v128: 포지션 글자는 항상 세부 포지션(CB·LWB·DM·AM·LWF·ST) — js/game.js renderSquad. */
+.sq-pitch .tok .rl { font-size: 6px; letter-spacing: -.1px; }
+.sq-pitch .tok .rl.role { font-size: 6px; }
+
+/* 왼쪽 위 — 올라운더 ALL · 주장 CAP (세로로 쌓아도 32px 링 안쪽에 들어온다) */
+.tbadge {
+  position: absolute; z-index: 4;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-style: normal; font-weight: 900; line-height: 1;
+  border-radius: 4px; letter-spacing: -.2px;
+  pointer-events: none;
+}
+.tbadge.ar {
+  left: -4px; top: -4px;
+  min-width: 17px; height: 9px; padding: 0 2px;
+  font-size: 6px;
+  color: #123a2a;
+  background: linear-gradient(180deg, #d6ff86, #9ed94a);
+  border: 1px solid rgba(40, 80, 8, .55);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+}
+.tbadge.cap {
+  left: -4px; top: 7px;
+  min-width: 18px; height: 9px; padding: 0 2px;
+  font-size: 6px;
+  color: #3a2402;
+  background: linear-gradient(180deg, #ffe9a8, #f2b93b);
+  border: 1px solid rgba(120, 78, 6, .55);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+}
+/* 오른쪽 위(포지션 칩 위) — 전담 키커 PK · FK · CK */
+.tbadge.kicks {
+  right: -4px; top: -4px;
+  flex-direction: column; align-items: flex-end; gap: 1px;
+  background: none;
+}
+.tbadge.kicks .kb {
+  display: block; min-width: 15px; height: 9px; padding: 0 2px;
+  font-size: 6px; font-weight: 900; line-height: 9px; text-align: center;
+  color: #eef6ff;
+  background: linear-gradient(180deg, #2d4f74, #1c3450);
+  border: 1px solid rgba(180, 215, 255, .5);
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+}
+.tbadge.kicks .kb-pk { background: linear-gradient(180deg, #7b2d55, #4d1a35); border-color: rgba(255, 190, 220, .55); }
+.tbadge.kicks .kb-fk { background: linear-gradient(180deg, #2f5b7a, #1b3a52); }
+
+/* 벤치 카드 — ALL 을 왼쪽 위로(예전: i 버튼 옆 오른쪽 아래) */
+.pcard .pc-ar {
+  left: 1px; right: auto; top: 1px;
+  font-size: 6px; font-weight: 900; line-height: 1;
+  padding: 1px 2px; border-radius: 4px;
+  background: linear-gradient(180deg, #d6ff86, #9ed94a);
+  color: #123a2a;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+}
+/* 벤치 카드 역할 칩 — CAP · PK · FK · CK */
+.pcard .pm .rb {
+  display: inline-flex; align-items: center; justify-content: center;
+  font-style: normal; font-size: 5.5px; font-weight: 900; line-height: 1;
+  padding: 1px 2px; border-radius: 3px; letter-spacing: -.2px;
+  color: #123a2a; background: #cfe88f;
+}
+.pcard .pm .rb.cap { color: #3a2402; background: #f4cf6a; }
+.pcard .pm .rb.kk { color: #eef6ff; background: #2f5375; }
+#modal .sheet .pcard .pm .rb { color: #123a2a; }
+
+/* ═══════════ ② 구단 상점 — 폭죽·문장(스킨) 탭 ═══════════ */
+.iap-grid.kskin { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ib-card.kskin { padding: 6px 6px 5px; }
+.ib-card.kskin .sk-chip { width: 22px; height: 22px; border-radius: 7px; flex: 0 0 auto; }
+.ib-skin-desc { font-size: 8.5px; color: var(--ink3); font-weight: 700; margin: 3px 0 4px; line-height: 1.25; }
+.ib-card.kskin .ib-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+@media (max-width: 780px) {
+  .iap-grid.kskin { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* ═══════════ ③ 팬 입장료 보너스 안내 줄 ═══════════ */
+.mday-row.fan-gate { margin-top: 3px; }
+.mday-row.fan-gate b { color: #3d6b12; }
+.mday-row.fan-gate em { font-style: normal; }

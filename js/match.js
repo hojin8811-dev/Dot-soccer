@@ -1084,6 +1084,54 @@
     return { artist: 0, oddDrib: 0, oddShot: 0, clutch: 0, gale: 0, spirit: 0, cool: 0, leader: 0 };
   }
   var v125t = blankV125();
+  /* ═════════════ v128 — 포메이션별 고유 움직임 · 전술 개입 즉시 반영 · 팀 단위 블록 슬라이드 ═════════════
+     호진님: "우린 정말 축구 경기처럼 만들어야해 선수들의 움직임 포메이션별 움직임 전술대로의 움직임.
+              다른 양산게임을 이기려면 경기뛰는게 정말 축구여야해. 개인들의 움직임도"
+     · v128Shape() : 라이브 **13가족 + 변형 전부**의 인-포제션 대형(4-3-3 윙어 컷인·풀백 오버랩·CM 하프스페이스,
+       4-4-2 투톱 1명 내려와 연결 + 1명 뒷공간, 3·5백 윙백 터치라인 끝 + 중앙 CB 빌드업 가담,
+       4-2-3-1·4-1-3-2 AM 배급·2선 스위칭 …). 포메이션을 바꾸면 경기장 위 대형이 눈으로 달라진다.
+     · v128Focus() : 터치라인 지시(좌/우/중앙·전방압박·라인 올림/내림·역습/점유)가 **목표 좌표와 패스 선택에
+       다음 프레임부터** 걸린다(+ 화면에 1.3초 전술 화살표).
+     · v128Block() : 공 위치에 맞춰 수비/미드 블록이 간격을 유지한 채 통째로 슬라이드.
+     · v128Build() : 빌드업 때 DM 이 CB 사이로 내려가 3백, 3백 대형에선 중앙 CB 가 올라와 가담.
+     · 원투(v49)·사이드 전환(v29)·컷백(v66)은 이미 엔진에 있어, v128 은 **발동 조건과 화면 표시만** 손봐
+       포메이션·개입에 따라 결이 달라지게 만든다(새로 만든 것처럼 중복 구현하지 않는다).
+     계측은 v128t 에 쌓고 M.qaV128() 로 읽는다(하네스 전용). */
+  var V128 = {
+    on: true,
+    shapeW: 0.62,        /* 포메이션 대형 블렌딩 비중 */
+    shapeBallK: 0.10,    /* 공 쪽으로 같이 흘러가는 폭 */
+    fbOverlap: 40,       /* 풀백 터치라인 오버랩 폭 */
+    focusW: 0.52,        /* 공격 루트 지시 비중(v20 0.36~0.72 를 지시별로 한 단계 강하게) */
+    focusAdv: 3.2,       /* 루트 지시 때 전방으로 미는 거리 */
+    pressAdv: 2.6,       /* 전방 압박 지시 — 미드·최전방이 앞으로 붙는 거리 */
+    lineAdv: 3.0,        /* 라인 올림/내림이 공격 위치에 주는 영향 */
+    blockSlide: 6.5,     /* 블록 좌우 슬라이드 최대 폭 */
+    farPost: 9.5,        /* 파포스트 쇄도 폭(중앙에서) */
+    wallK: 1,            /* 원투 발동 */
+    switchK: 1,          /* 사이드 전환 롱패스 발동 */
+    traitK: 1,           /* 개성별 이동 성향 */
+    arrowSec: 1.3,       /* 전술 화살표 표시 시간 */
+    allBadge: 1          /* 경기장 ALL 배지 */
+  };
+  function blankV128() {
+    return {
+      shape: { home: 0, away: 0 }, tag: {},         /* 대형 적용 프레임 · 가족별 태그 */
+      block: { home: 0, away: 0 },                  /* 블록 슬라이드 프레임 */
+      build3: { home: 0, away: 0 },                 /* 3백 빌드업(DM 내려섬) */
+      farPost: { home: 0, away: 0 }, farRun: { home: 0, away: 0 },
+      switch: { home: 0, away: 0 }, switchTry: { home: 0, away: 0 }, switchMate: { home: 0, away: 0 },
+      wall: { home: 0, away: 0 }, wallNow: 0,
+      wallNo: { carrier: 0, time: 0, offside: 0, marked: 0, dist: 0, chance: 0 },
+      trait: { home: 0, away: 0 },
+      focus: { n: 0, last: null },                  /* 지시 적용 횟수 */
+      arrow: 0, arrowDraw: 0, alert: null,
+      all: 0                                         /* ALL 배지 그린 횟수 */
+    };
+  }
+  var v128t = blankV128();
+  /* 화면 연출 — 지시가 바뀐 순간 해당 라인·선수 발밑에 잠깐 뜨는 전술 화살표 */
+  var v128Arrow = { t: 0, t0: 1.3, key: '', val: '', side: 'home' };
   /* ═════════════ v62 — 결정적 순간 완급 조절 · 헤더 경합 타격감 · 스포츠 웹툰 컷인 ═════════════
      ① 완급: 박스 안 결정적 슛·1:1 칩·PK에서 0.45~0.55초 슬로우. ×2/×3 배속에서도 배속 영향을
         6분의 1로 눌러(v62EffK) '멈칫'이 실제로 느껴진다. 쿨다운 6초로 남발하지 않는다.
@@ -4461,6 +4509,8 @@
     v42t = { captainPress: 0, captainErr: 0 };
     v61t = blankV61();
     v125t = blankV125();
+    v128t = blankV128();
+    v128Arrow = { t: 0, t0: 1.3, key: '', val: '', side: 'home' };
     v62t = blankV62();                           /* v62 — 완급·헤더 경합·웹툰 컷인 계측 초기화 */
     (function () {
       var i2, b2;
@@ -6721,6 +6771,221 @@
     return { x: clamp(x, 4, 96), y: progY(side, prog) };
   }
 
+  /* ═════════════ v128 — 가족별 인-포제션 대형 표 ═════════════
+     각 항목 = [진행도 4단계(build·mid·wide·final), 폭(중앙에서 좌우, 음수 가능)]
+       · 진행도 0 = 우리 골라인, 1 = 상대 골라인 (progY 로 월드 y 로 바꾼다)
+       · 폭은 baseX<50(왼쪽)이면 −, 오른쪽이면 + 로 붙는다. 배열이면 단계별 폭(컷인·오버랩).
+     v69 표보다 단계가 촘촘하고, 모든 가족을 담는다. */
+  var V128_T = {
+    /* 4-3-3 — 윙어 안쪽 컷인 · 풀백 터치라인 오버랩 · CM 하프스페이스 침투 */
+    '4-3-3': {
+      CB: [0.20, 0.26, 0.30, 0.32, 21], FB: [0.34, 0.50, 0.64, 0.70, null],
+      WB: [0.40, 0.56, 0.71, 0.79, 45], DM: [0.25, 0.34, 0.43, 0.49, 0],
+      CM: [0.38, 0.51, 0.63, 0.71, [17, 16, 13, 12]], AM: [0.47, 0.59, 0.70, 0.76, 8],
+      W:  [0.56, 0.68, 0.79, 0.86, [31, 27, 22, 19]], F: [0.66, 0.75, 0.85, 0.90, 8]
+    },
+    /* 4-4-2 — 투톱 1명 내려와 연결(CF) + 1명 뒷공간(ST) · 측면 미드·풀백 크로스 지원 */
+    '4-4-2': {
+      CB: [0.19, 0.24, 0.27, 0.29, 20], FB: [0.32, 0.46, 0.58, 0.64, 40],
+      WB: [0.36, 0.52, 0.66, 0.72, 45], DM: [0.29, 0.38, 0.47, 0.53, 0],
+      CM: [0.41, 0.51, 0.61, 0.67, 17], AM: [0.52, 0.62, 0.72, 0.78, 6],
+      W:  [0.44, 0.55, 0.67, 0.73, 38], F: [0.58, 0.68, 0.80, 0.86, 0]
+    },
+    /* 3-5-2 · 5-3-2 · 3-2-4-1 · 3-4-1-2 · 5-2-2-1 — 윙백이 터치라인 끝까지, 중앙 CB 빌드업 가담 */
+    '3-5-2': {
+      CB: [0.17, 0.21, 0.25, 0.27, 23], FB: [0.24, 0.40, 0.56, 0.62, 40],
+      WB: [0.34, 0.53, 0.70, 0.80, 46], DM: [0.26, 0.36, 0.46, 0.52, 12],
+      CM: [0.36, 0.46, 0.56, 0.63, 21], AM: [0.48, 0.59, 0.69, 0.77, 14],
+      W:  [0.40, 0.54, 0.68, 0.75, 40], F: [0.65, 0.75, 0.85, 0.90, 7]
+    },
+    /* 4-2-3-1 · 4-1-3-2 — AM 이 중원에서 좌우·전방 배급, 2선 스위칭·침투 */
+    '4-2-3-1': {
+      CB: [0.19, 0.24, 0.27, 0.29, 20], FB: [0.35, 0.50, 0.62, 0.68, null],
+      WB: [0.38, 0.54, 0.68, 0.76, 45], DM: [0.24, 0.32, 0.39, 0.43, 11],
+      CM: [0.38, 0.48, 0.58, 0.64, 12], AM: [0.49, 0.60, 0.70, 0.76, 3],
+      W:  [0.54, 0.65, 0.77, 0.84, [33, 29, 25, 21]], F: [0.64, 0.73, 0.84, 0.90, 0]
+    },
+    '4-1-3-2': {
+      CB: [0.19, 0.24, 0.27, 0.29, 20], FB: [0.33, 0.47, 0.59, 0.65, 40],
+      WB: [0.37, 0.53, 0.67, 0.74, 45], DM: [0.25, 0.34, 0.44, 0.50, 0],
+      CM: [0.41, 0.51, 0.61, 0.67, 10], AM: [0.49, 0.60, 0.71, 0.77, 12],
+      W:  [0.46, 0.57, 0.68, 0.74, 34], F: [0.66, 0.75, 0.86, 0.91, 9]
+    },
+    /* 4-1-4-1 — 한 줄 네 명이 폭을 지키고 홀딩이 앞을 보호 */
+    '4-1-4-1': {
+      CB: [0.18, 0.23, 0.26, 0.28, 20], FB: [0.29, 0.43, 0.55, 0.61, 40],
+      WB: [0.33, 0.49, 0.63, 0.70, 45], DM: [0.23, 0.31, 0.39, 0.43, 0],
+      CM: [0.42, 0.52, 0.62, 0.68, 16], AM: [0.46, 0.60, 0.70, 0.76, 26],
+      W:  [0.40, 0.53, 0.67, 0.73, 40], F: [0.60, 0.70, 0.82, 0.88, 0]
+    },
+    /* 4-2-2-2 — 두 개의 하프스페이스 침투 */
+    '4-2-2-2': {
+      CB: [0.19, 0.24, 0.27, 0.29, 20], FB: [0.32, 0.46, 0.58, 0.64, 40],
+      WB: [0.36, 0.52, 0.66, 0.74, 45], DM: [0.26, 0.36, 0.44, 0.50, 12],
+      CM: [0.39, 0.49, 0.59, 0.65, 12], AM: [0.44, 0.56, 0.66, 0.72, 16],
+      W:  [0.48, 0.60, 0.72, 0.78, 32], F: [0.64, 0.74, 0.86, 0.92, 8]
+    },
+    /* 4-2-4 — 윙 둘 + 투톱, 측면 폭주 */
+    '4-2-4': {
+      CB: [0.19, 0.24, 0.27, 0.29, 20], FB: [0.31, 0.46, 0.60, 0.67, null],
+      WB: [0.35, 0.51, 0.66, 0.75, 45], DM: [0.27, 0.37, 0.45, 0.51, 12],
+      CM: [0.37, 0.47, 0.57, 0.63, 21], AM: [0.46, 0.57, 0.68, 0.74, 10],
+      W:  [0.56, 0.68, 0.80, 0.87, [38, 35, 33, 31]], F: [0.66, 0.76, 0.86, 0.91, 9]
+    },
+    /* 3-3-1-3 — 최전방 셋이 높게, 중원 셋이 받친다 */
+    '3-3-1-3': {
+      CB: [0.18, 0.22, 0.26, 0.28, 21], FB: [0.26, 0.42, 0.58, 0.64, 40],
+      WB: [0.32, 0.50, 0.68, 0.78, 46], DM: [0.23, 0.33, 0.41, 0.47, 0],
+      CM: [0.36, 0.48, 0.58, 0.66, 17], AM: [0.47, 0.59, 0.70, 0.78, 6],
+      W:  [0.60, 0.72, 0.83, 0.90, [30, 27, 24, 22]], F: [0.70, 0.78, 0.88, 0.92, 0]
+    },
+    /* 3-4-2-1 — 스리백 · 측면 수적 우위 */
+    '3-4-2-1': {
+      CB: [0.17, 0.21, 0.25, 0.27, 23], FB: [0.24, 0.40, 0.56, 0.62, 40],
+      WB: [0.34, 0.53, 0.70, 0.80, 46], DM: [0.26, 0.36, 0.46, 0.52, 12],
+      CM: [0.36, 0.46, 0.56, 0.63, 21], AM: [0.48, 0.59, 0.69, 0.77, 16],
+      W:  [0.44, 0.56, 0.69, 0.76, 36], F: [0.65, 0.75, 0.85, 0.90, 7]
+    }
+  };
+  /* 5-3-2 · 5-2-2-1 · 3-2-4-1 · 3-4-1-2 는 3-5-2 표를 뼈대로 쓰고 차이만 덮어쓴다 */
+  V128_T['5-3-2'] = {
+    CB: [0.16, 0.20, 0.24, 0.26, 23], FB: [0.22, 0.36, 0.50, 0.56, 40],
+    WB: [0.30, 0.48, 0.66, 0.76, 46], DM: [0.25, 0.35, 0.45, 0.51, 13],
+    CM: [0.35, 0.45, 0.55, 0.62, 21], AM: [0.44, 0.55, 0.66, 0.74, 10],
+    W:  [0.38, 0.50, 0.64, 0.72, 40], F: [0.62, 0.72, 0.83, 0.89, 7]
+  };
+  V128_T['5-2-2-1'] = {
+    CB: [0.16, 0.20, 0.24, 0.26, 23], FB: [0.22, 0.36, 0.50, 0.56, 40],
+    WB: [0.30, 0.46, 0.62, 0.72, 46], DM: [0.29, 0.39, 0.47, 0.53, 14],
+    CM: [0.40, 0.50, 0.60, 0.66, 0], AM: [0.46, 0.58, 0.68, 0.74, 17],
+    W:  [0.38, 0.50, 0.64, 0.70, 40], F: [0.60, 0.72, 0.84, 0.88, 0]
+  };
+  V128_T['3-2-4-1'] = {
+    CB: [0.17, 0.21, 0.25, 0.27, 23], FB: [0.24, 0.40, 0.56, 0.62, 40],
+    WB: [0.36, 0.54, 0.72, 0.82, 46], DM: [0.29, 0.39, 0.49, 0.55, 12],
+    CM: [0.40, 0.50, 0.60, 0.66, 0], AM: [0.46, 0.58, 0.68, 0.76, 15],
+    W:  [0.44, 0.56, 0.70, 0.78, 38], F: [0.62, 0.73, 0.84, 0.90, 0]
+  };
+  V128_T['3-4-1-2'] = {
+    CB: [0.17, 0.21, 0.25, 0.27, 23], FB: [0.24, 0.40, 0.56, 0.62, 40],
+    WB: [0.32, 0.50, 0.68, 0.78, 46], DM: [0.27, 0.37, 0.47, 0.53, 12],
+    CM: [0.38, 0.48, 0.58, 0.64, 0], AM: [0.48, 0.60, 0.70, 0.78, 0],
+    W:  [0.40, 0.52, 0.66, 0.73, 38], F: [0.65, 0.75, 0.85, 0.90, 9]
+  };
+  var V128_PROG128 = { build: 0, mid: 1, wide: 2, final: 3 };
+  function v128StageIdx(st) { return V128_PROG128[st] == null ? 1 : V128_PROG128[st]; }
+  function v128FamOf(side) {
+    var f = formationOf(side);
+    return (DS.familyOf ? DS.familyOf(f) : f);
+  }
+  /* 가족·포지션 → 이번 단계의 목표 (없으면 null) */
+  function v128Shape(p, st, ctx) {
+    if (!V128.on || p.pos === 'GK') { return null; }
+    var side = p.side, fam = (ctx && ctx.fam) ? ctx.fam : v128FamOf(side), T = V128_T[fam];
+    if (!T) { return null; }
+    var s = v128StageIdx(st), pos = p.pos;
+    var left = p.baseX < 50, sg = left ? -1 : 1;
+    var ballX = (ctx && typeof ctx.ballX === 'number') ? ctx.ballX : ball.x;
+    var sameSideBall = (sg === (ballX < 50 ? -1 : 1));
+    var nCB = ctx ? ctx.nCB : v69CountPos(side, ['CB']);
+    var nF = ctx ? ctx.nF : v69CountPos(side, ['ST', 'CF']);
+    var nDM = ctx ? ctx.nDM : v69CountPos(side, ['DM']);
+    var e = null, tag = '';
+    if (pos === 'CB') { e = T.CB; }
+    else if (pos === 'LB' || pos === 'RB') { e = T.FB; }
+    else if (pos === 'LWB' || pos === 'RWB') { e = T.WB; }
+    else if (pos === 'DM') { e = T.DM; }
+    else if (pos === 'CM') { e = T.CM; }
+    else if (pos === 'AM') { e = T.AM; }
+    else if (pos === 'LWF' || pos === 'RWF' || pos === 'LM' || pos === 'RM') { e = T.W; }
+    else if (pos === 'ST' || pos === 'CF') { e = T.F; }
+    if (!e) { return null; }
+    function pk(a) { return a[s > 3 ? 3 : s]; }
+    var prog = pk([e[0], e[1], e[2], e[3]]);
+    var wv = e[4], w;
+    if (wv == null) { w = 0; } else if (Object.prototype.toString.call(wv) === '[object Array]') { w = pk(wv); }
+    else { w = wv; }
+    /* v128 — 폭이 '중앙(0)'인 포지션이 둘 이상이면 각자의 슬롯 레인을 지킨다(더블DM·2AM 이 겹치지 않게) */
+    var ownW = clamp(Math.abs(p.baseX - 50) * 0.85, 0, 46);
+    if (Math.abs(w) < 8 && ownW > 4) { w = ownW; }   /* 폭은 |값| — 좌우 부호는 아래 sg 가 붙인다 */
+    /* 풀백 표가 null(오버래핑 가족)인데 위에서 따로 규칙이 없으면: 볼 쪽은 터치라인, 반대쪽은 접힌다 */
+    if ((pos === 'LB' || pos === 'RB') && e === T.FB && wv == null) {
+      if (sameSideBall && s >= 1) { w = 44; tag = 'fbOverlap'; }
+      else { w = 20; prog -= 0.08; tag = 'fbRest'; }
+    }
+    /* ── 가족별 실제 축구 특성 ── */
+    if (fam === '4-3-3' && (pos === 'LB' || pos === 'RB')) {
+      /* 풀백 오버래핑 — 볼 쪽 풀백은 터치라인을 타고 올라가고, 반대쪽은 3-2 휴식처로 접힌다 */
+      if (sameSideBall && s >= 1) { w = V128.fbOverlap; tag = 'fbOverlap'; }
+      else { w = 19; prog -= 0.09; tag = 'fbRest'; }
+    } else if (fam === '4-3-3' && (pos === 'CM')) {
+      tag = 'halfspace';                       /* 하프스페이스 전진 침투 */
+    } else if (fam === '4-3-3' && (pos === 'LWF' || pos === 'RWF')) {
+      tag = 'cutIn';                           /* 안쪽 컷인 */
+    } else if (fam === '4-2-3-1' && (pos === 'LB' || pos === 'RB')) {
+      if (sameSideBall && s >= 1) { w = 41; tag = 'fbOverlap'; }
+      else { w = 20; prog -= 0.08; tag = 'fbRest'; }
+    } else if (fam === '4-2-3-1' && pos === 'AM') {
+      tag = 'amDistribute';
+    } else if ((fam === '3-5-2' || fam === '5-3-2' || fam === '3-2-4-1' || fam === '3-4-1-2' || fam === '3-3-1-3' || fam === '5-2-2-1' || fam === '3-4-2-1') && (pos === 'LWB' || pos === 'RWB')) {
+      w = 46;
+      if (s >= 2) { tag = 'wbTouch'; }         /* 윙백이 터치라인 끝까지 */
+    } else if (fam === '5-3-2' || fam === '5-2-2-1') {
+      if (pos === 'CB') { w = (nCB >= 3 && Math.abs(p.baseX - 50) < 6) ? 0 : 24; }
+    }
+    /* 3백 중 중앙/한쪽 CB 빌드업 가담 — 빌드업·중원 단계에서 한 발 앞으로 */
+    if (pos === 'CB' && nCB >= 3) {
+      w = Math.abs(p.baseX - 50) < 8 ? 0 : 23;
+      if (s <= 1) {
+        prog += 0.055;
+        tag = 'cbStep';
+        if (!ctx) { v128t.build3[side] += 1; }
+      }
+    }
+    /* 빌드업 때 DM 이 CB 사이로 내려와 3백 — 4백 가족 · DM 1명일 때 */
+    if (pos === 'DM' && nCB === 2 && nDM <= 1 && s === 0) {
+      prog = 0.145; w = 0; tag = 'dmDrop3';
+      if (!ctx) { v128t.build3[side] += 1; }
+    }
+    /* 4-4-2 · 4-2-4 · 3-5-2 투톱: 한 명은 내려와 연결, 다른 한 명은 뒤 공간 */
+    if ((pos === 'ST' || pos === 'CF') && nF >= 2) {
+      var dropK = (s === 0 ? 0.20 : (s === 1 ? 0.15 : 0.12));
+      if (left) { prog = Math.max(0.30, prog - dropK); tag = 'stDrop'; }
+      else { prog = Math.min(0.98, prog + 0.05); tag = 'stRun'; }
+      w = 12 + (fam === '3-5-2' || fam === '3-4-1-2' || fam === '3-4-2-1' || fam === '3-2-4-1' ? 3 : 0);
+    }
+    var x = 50 + sg * w + (ballX - 50) * V128.shapeBallK;
+    var y = progY(side, clamp(prog, 0.05, 0.97));
+    return { x: clamp(x, 3, 97), y: clamp(y, 4, WORLD_H - 4), tag: tag, fam: fam };
+  }
+  /* 터치라인 지시 → 이번 프레임 목표 보정 (지시를 바꾸면 다음 프레임부터 바로 걸린다) */
+  function v128Focus(px, py, p, g, sg) {
+    if (!V128.on || p.side !== 'home' || !ball.carrier || ball.carrier === p) { return null; }
+    var out = { x: px, y: py, tag: '' };
+    var z = p.zone;
+    /* 공격 루트(좌·우·중앙 집중) — 고른 레인으로 확실히 쏠린다(v20 0.36~0.72 → 지시별 0.52 고정+거리 가중) */
+    if (touch.focus !== 'balance') {
+      var fx0 = TOUCH_FOCUS_X[touch.focus];
+      var wF = (g === 'DF' ? 0.20 : (g === 'MF' ? 0.44 : 0.58));
+      if (Math.abs(out.x - fx0) < 26) { wF = Math.min(0.82, wF * 1.5); }
+      out.x = out.x * (1 - wF) + fx0 * wF;
+      out.y -= z.dir * (g === 'DF' ? 1.2 : V128.focusAdv);   /* 그쪽에서 한 발 더 전진 */
+      out.tag += 'focus:' + touch.focus + ' ';
+    }
+    /* 압박 지시 — 미드·최전방은 앞으로 붙고, 수비 라인은 따라 올라온다 */
+    if (touch.pressing === 'high' && (g === 'MF' || g === 'FW')) { out.y -= z.dir * V128.pressAdv; out.tag += 'press:high '; }
+    if (touch.pressing === 'low' && g === 'FW') { out.y += z.dir * 2.0; }
+    /* 수비 라인 — 올리기/내리기가 블록 뿐 아니라 공격 위치에도 걸린다 */
+    var la = TOUCH_LINE[touch.line] || 0;
+    if (la) { out.y += z.dir * la * V128.lineAdv / 12; }
+    /* 성향 — 수비적이면 최전방이 조금 내려서고, 총공세면 올라붙는다 */
+    if (touch.mentality === 'defensive' && g === 'FW') { out.y += z.dir * 1.8; out.tag += 'ment:def '; }
+    if (touch.mentality === 'allout' && g !== 'DF') { out.y -= z.dir * 2.4; out.tag += 'ment:allout '; }
+    out.y = clamp(out.y, 4, WORLD_H - 4);
+    out.x = clamp(out.x, 3, 97);
+    return out;
+  }
+
   function attackTarget(p) {
     var z = p.zone;
     var st = play.stage;
@@ -6779,18 +7044,18 @@
     if (sh.name === 'attack' && (p.pos === 'AM' || p.pos === 'CM') && (st === 'wide' || st === 'final') && ball.carrier) {
       var carryProg = progressOf(ball.carrier.side, ball.carrier.y);
       if (carryProg > 0.45) {
-        ty -= z.dir * (st === 'final' ? 9 : 5);
+        ty += z.dir * (st === 'final' ? 9 : 5);      /* v128 — 전진 부호 수정 */
         tx += (p.baseX < 50 ? 4 : -4);
       }
     } else if (sh.secondLine > 0 && (p.pos === 'AM' || p.pos === 'CM') && st === 'final') {
-      ty -= z.dir * 5 * sh.secondLine;
+      ty += z.dir * 5 * sh.secondLine;              /* v128 — 전진 부호 수정 */
     }
 
     /* ── v14 감독 전술 철학: 침투 인원 · 하이 라인 · 폭 성향 ── */
-    if (sty.throughBias > 1.6 && (g === 'MF' || isFwdGroup(p)) && st !== 'build') { ty -= z.dir * 2.5; }
+    if (sty.throughBias > 1.6 && (g === 'MF' || isFwdGroup(p)) && st !== 'build') { ty += z.dir * 2.5; }   /* v128 — 전진 부호 수정 */
     if (sty.crossBias > 1.8 && (p.pos === 'LWF' || p.pos === 'RWF') && st !== 'build') {
       tx = sideX(p, p.pos === 'LWF' ? 2.6 : 97.4);
-      if (st === 'wide' || st === 'final') { ty -= z.dir * 4; }
+      if (st === 'wide' || st === 'final') { ty += z.dir * 4; }   /* v128 — 전진 부호 수정 */
     }
 
     /* ── v14 변칙 포메이션 morph: 공격 시 대형이 실제로 바뀐다 ── */
@@ -6799,18 +7064,18 @@
       if (mo.boxMid > 0 && (p.pos === 'DM' || ((p.pos === 'LB' || p.pos === 'RB') && (mo.fbIn || 0) >= 0.5))) {
         var cx2 = p.baseX < 50 ? 42.5 : 57.5;
         tx = tx * (1 - 0.72 * mo.boxMid) + cx2 * (0.72 * mo.boxMid);
-        if (st !== 'build') { ty -= z.dir * 5 * mo.boxMid; }
+        if (st !== 'build') { ty += z.dir * 5 * mo.boxMid; }   /* v128 — 전진 부호 수정 */
       }
       if (mo.wbUp > 0 && (p.pos === 'LWB' || p.pos === 'RWB')) {
         if (st === 'mid' || st === 'wide' || st === 'final') {
           tx = sideX(p, p.pos === 'LWB' ? 3.6 : 96.4);
-          ty -= z.dir * (st === 'final' ? 18 : 27);
+          ty += z.dir * (st === 'final' ? 18 : 27);   /* v128 — 윙백 오버래핑 부호 수정 */
         }
       }
       if (mo.diamond > 0 && (p.pos === 'LWF' || p.pos === 'RWF')) {
         if (st === 'wide' || st === 'final') {
           tx += (p.baseX < 50 ? 11 : -11);
-          ty -= z.dir * 6;
+          ty += z.dir * 6;   /* v128 — 전진 부호 수정 */
         }
       }
       if (mo.fbIn > 0 && (p.pos === 'LB' || p.pos === 'RB') && st !== 'build') {
@@ -6818,7 +7083,7 @@
       }
       if (mo.wingHigh > 0 && (p.pos === 'LWF' || p.pos === 'RWF')) {
         tx = sideX(p, p.pos === 'LWF' ? 3 : 97);
-        if (st !== 'build') { ty -= z.dir * 5; }
+        if (st !== 'build') { ty += z.dir * 5; }   /* v128 — 전진 부호 수정 */
       }
     }
 
@@ -6856,11 +7121,24 @@
         v69t.shape[p.side] += 1;
       }
     }
+    /* ═════════════ v128 — 포메이션별 고유 대형(진짜 축구) ═════════════
+       v69 표가 덮지 않던 가족까지 전부 자기 대형을 갖는다. 포메이션을 바꾸면 경기장 위 대형이 눈으로 달라진다. */
+    if (V128.on) {
+      var t128 = v128Shape(p, st);
+      if (t128) {
+        var w128 = V128.shapeW;
+        if (numAdvOf(p.side) < 0) { w128 *= 0.86; }
+        tx = tx * (1 - w128) + t128.x * w128;
+        ty = ty * (1 - w128) + t128.y * w128;
+        v128t.shape[p.side] += 1;
+        if (t128.tag) { v128t.tag[t128.tag] = (v128t.tag[t128.tag] || 0) + 1; }
+      }
+    }
     /* v69 ④ — 선수비 후역습: 탈취 후 5초 동안 중원·최전방이 한꺼번에 뛰어오른다 */
     if (V69.on && v69Counter.t > 0 && v69Counter.side === p.side && p !== ball.carrier) {
       var cw69 = clamp(v69Counter.t / v69Counter.t0, 0, 1);
-      if (isFwdGroup(p)) { ty -= z.dir * V69.counterPush * cw69; }
-      else if (isMidGroup(p)) { ty -= z.dir * V69.counterPush * 0.55 * cw69; }
+      if (isFwdGroup(p)) { ty += z.dir * V69.counterPush * cw69; }            /* v128 — 역습 전진 부호 수정 */
+      else if (isMidGroup(p)) { ty += z.dir * V69.counterPush * 0.55 * cw69; }
     }
 
     /* 삼각 지원: 볼 주변 동료가 패스 각으로 벌어진다 */
@@ -6971,6 +7249,26 @@
       }
     }
 
+    /* ═════════ v128 — 파포스트(반대 골대 앞) 대각선 쇄도 ═════════
+       공을 몬 쪽이 측면이면 반대편 윙어·공격수가 골문 앞 먼 포스트로 대각선으로 달려든다.
+       (호진님: "공 가진 쪽이 측면 돌파할 때 반대편 윙어/FW는 파포스트로 대각선 쇄도") */
+    if (V128.on && carrierV && carrierV.side === p.side && carrierV !== p &&
+        (st === 'wide' || st === 'final') && (isFwdGroup(p) || p.pos === 'LWF' || p.pos === 'RWF') &&
+        Math.abs(ball.x - 50) > 14) {
+      var ballLeft128 = ball.x < 50, myLeft128 = isLeftLane(p);
+      if (ballLeft128 !== myLeft128) {
+        tx = 50 + (ballLeft128 ? V128.farPost : -V128.farPost);
+        ty = attackGoalY(p.side) - z.dir * (st === 'final' ? 6.4 : 11.5);
+        v128t.farPost[p.side] += 1;
+        if (st === 'final' && !(p.farT > simTime) && chance(0.05)) {
+          p.runTo = { x: clamp(tx + range(-3, 3), 22, 78), y: clamp(ty, 5, WORLD_H - 5) };
+          p.runT = 0.95; p.farT = simTime + 7;
+          v128t.farRun[p.side] += 1;
+          bubbleUnique(p, '🏃 파포스트!', '#9fd8ff', 1.0);
+        }
+      }
+    }
+
     /* ⑤ 오프사이드 라인 존중: 공이 라인 뒤에 있는 동안 비소유 공격수는 라인 안쪽에 머문다
        (라인을 넘는 것은 침투 러닝이 걸린 순간에만) */
     if (p !== carrierV && !isDefGroup(p)) {
@@ -7005,7 +7303,7 @@
     if (sty.key === 'wingplay') {
       if (p.pos === 'LWF' || p.pos === 'RWF') {
         tx = sideX(p, p.pos === 'LWF' ? 2.2 : 97.8);
-        if (st === 'wide' || st === 'final') { ty -= z.dir * 3; }
+        if (st === 'wide' || st === 'final') { ty += z.dir * 3; }   /* v128 — 전진 부호 수정 */
       } else if ((p.pos === 'LB' || p.pos === 'LWB' || p.pos === 'RB' || p.pos === 'RWB') &&
         carrierV && carrierV.side === p.side && carrierV !== p &&
         (st === 'mid' || st === 'wide' || st === 'final')) {
@@ -7118,21 +7416,30 @@
       }
     }
 
-    /* ── v20 ① 공격 루트 지시: 고른 레인으로 목표를 당기고 그쪽에서 한 발 더 전진한다 ── */
-    if (p.side === 'home' && touch.focus !== 'balance' && p !== carrierV) {
-      var fx0 = TOUCH_FOCUS_X[touch.focus];
-      var wF = g === 'DF' ? 0.14 : (g === 'MF' ? 0.36 : 0.52);
-      /* 고른 레인에 가까운 선수는 거의 그 자리로, 먼 쪽 선수는 절반만 당긴다 */
-      if (Math.abs(tx - fx0) < 26) { wF = Math.min(0.72, wF * 1.5); }
-      tx = tx * (1 - wF) + fx0 * wF;
-      ty = ty - z.dir * (g === 'DF' ? 0 : (g === 'MF' ? 2.2 : 3.2));
+    /* ── v20 ① 공격 루트 지시 / v128 — 지시를 바꾸면 **다음 프레임부터** 목표가 바로 바뀐다 ──
+       (호진님: "터치라인 지시를 누르면 실제 목표 좌표·패스 선택이 즉시 바뀌어야") */
+    if (p.side === 'home' && p !== carrierV) {
+      var f128 = v128Focus(tx, ty, p, g, p.baseX < 50 ? -1 : 1);
+      if (f128) { tx = f128.x; ty = f128.y; if (f128.tag) { v128t.focus.n += 1; } }
+    }
+
+    /* ═════════ v128 — 개인 성향/특기별 이동 성향 ═════════
+       질풍 = 치고 달리기(한 발 더 전진) · 예술가/플레이메이커 = 볼 받으러 내려와 각 만들기 · 포처 = 라인 대기 */
+    if (V128.on && V128.traitK && p.player && p.player.trait && p !== carrierV) {
+      var tr128 = traitKeyOf(p);
+      if (tr128 === 'gale' && !isDefGroup(p)) { ty += z.dir * 2.6; v128t.trait[p.side] += 1; }
+      else if (tr128 === 'artist' && (isMidGroup(p) || isFwdGroup(p)) && st !== 'final') {
+        ty -= z.dir * 2.4; tx = tx * 0.86 + ball.x * 0.14; v128t.trait[p.side] += 1;
+      } else if (tr128 === 'poacher' && isFwdGroup(p) && st !== 'final') {
+        ty = supportLineY(p.side) - z.dir * 1.4; v128t.trait[p.side] += 1;
+      }
     }
 
     /* ④ 전술 버튼(수비/군형/공격): 누르면 라인·폭이 눈앞에서 확 달라진다 */
     if (p.side === 'home') {
       var shpV = shapeOf('home').name;
-      if (shpV === 'attack') { ty -= z.dir * 4; tx = 50 + (tx - 50) * 1.06; }
-      else if (shpV === 'defense') { ty += z.dir * 3; tx = 50 + (tx - 50) * 0.93; }
+      if (shpV === 'attack') { ty += z.dir * 4; tx = 50 + (tx - 50) * 1.06; }     /* v128 — 부호 수정 */
+      else if (shpV === 'defense') { ty -= z.dir * 3; tx = 50 + (tx - 50) * 0.93; }
     }
 
     p.tx = clamp(tx, z.xMin, z.xMax);
@@ -7322,6 +7629,16 @@
       var bsNow = clamp((ball.x - 50) * V69.bsK, -V69.bsMax, V69.bsMax) * (0.45 + 0.55 * bsThr);
       tx += bsNow;
       if (Math.abs(ball.x - 50) < 22 && g === 'MF') { tx = 50 + (tx - 50) * 0.92; }
+    }
+    /* ═════════ v128 — 팀 단위 블록 슬라이드 ═════════
+       수비·미드 줄 전체가 공 위치에 맞춰 **간격을 유지한 채** 좌우로 함께 미끄러진다.
+       (v69 ⑤ 위에 한 겹 더 — 공이 측면으로 갈수록 블록이 통째로 따라가고, 터치라인을 지키는
+        넓은 선수는 폭을 잃지 않는다) */
+    if (V128.on && (g === 'DF' || g === 'MF') && Math.abs(tx - 50) < 38) {
+      var th128 = clamp((b.threat - 0.28) / 0.5, 0, 1);
+      var sl128 = clamp((ball.x - 50) * 0.20, -V128.blockSlide, V128.blockSlide) * (0.5 + 0.5 * th128);
+      tx += sl128 * 0.55;
+      v128t.block[p.side] += 1;
     }
     /* 윙어·풀백·윙백은 수비 시에도 터치라인 폭을 지켜 상대 전환 패스를 막는다 */
     if (p.pos === 'LWF' || p.pos === 'LWB' || p.pos === 'LB' || p.pos === 'RWF' || p.pos === 'RWB' || p.pos === 'RB') {
@@ -9137,12 +9454,18 @@
       progressOf(p.side, p.y) > 0.46 && v49GiveGoReady(p, q)) {
       var gapX = clamp(p.x + (q.x - p.x) * 0.22 + (50 - p.x) * 0.10, 5, WORLD_W - 5);
       var gapY = clamp(p.y + goalDir(p.side) * range(7, 12), 5, WORLD_H - 5);
-      oneTwo = { passer: p, receiver: q, x: gapX, y: gapY, t: 1.75, v49: true };
+      /* v128 — 원투로 뛰어드는 자리가 오프사이드 라인을 넘지 않게(넘으면 리턴이 막혀 원투가 성사되지 않는다) */
+      if (V128.on) {
+        var limGG = supportLineY(p.side) - goalDir(p.side) * 2.4;
+        if (goalDir(p.side) < 0) { gapY = Math.max(gapY, limGG); } else { gapY = Math.min(gapY, limGG); }
+        gapY = clamp(gapY, 5, WORLD_H - 5);
+      }
+      oneTwo = { passer: p, receiver: q, x: gapX, y: gapY, t: V128.on ? 2.2 : 1.75, v49: true };   /* v128 — 리턴 창을 조금 넓혀 원투가 실제로 완성된다 */
       p.runTo = { x: gapX, y: gapY };
       p.runT = 1.65;
       v19t.wallTries += 1;
       v49t.oneTwoTry[p.side] += 1;
-      v49Cool('giveGo', p.side, V49.giveGoCool);
+      v49Cool('giveGo', p.side, V128.on ? 11 : V49.giveGoCool);
       play.oneTwoLine = { x1: p.x, y1: p.y, x2: gapX, y2: gapY, t: 1.3, t0: 1.3, side: p.side };
       bubbleUnique(p, '🔁 원투!', '#8ff0b6', 1.1);
       v49Overlap(p);
@@ -9155,15 +9478,16 @@
   /* v19 ① — 원투 리턴: 벽 역할을 한 선수가 공간으로 빠져나왔고 마크가 없으면 되돌려 준다 */
   function wallReturn(rv, wt, force) {
     var p = wt.passer;
-    if (!p || p.off || p === rv || ball.carrier !== rv) { return false; }
-    if (wt.t <= 0) { return false; }
+    if (!p || p.off || p === rv || ball.carrier !== rv) { v128t.wallNo.carrier += 1; return false; }
+    if (wt.t <= 0) { v128t.wallNo.time += 1; return false; }
     if (!force) {
-      if (isOffsidePos(p)) { return false; }
+      if (isOffsidePos(p)) { v128t.wallNo.offside += 1; return false; }
       var opp = nearestOpponent(p, 10);
-      if (opp.player && opp.dist < 2.2) { return false; }
-      if (Math.hypot(p.x - wt.x, p.y - wt.y) > 13) { return false; }
-      if (!chance(wt.v49 ? V49.returnK : 0.62)) { return false; }
+      if (opp.player && opp.dist < 2.2) { v128t.wallNo.marked += 1; return false; }
+      if (Math.hypot(p.x - wt.x, p.y - wt.y) > (V128.on ? 16 : 13)) { v128t.wallNo.dist += 1; return false; }
+      if (!chance(wt.v49 ? V49.returnK : 0.62)) { v128t.wallNo.chance += 1; return false; }
     }
+    v128t.wallNow += 1;
     v19t.wallPass += 1;
     if (wt.v49) {
       /* v49 ③ — 2:1 완성: 벽이 되어 준 동료가 공을 받자마자 다시 찔러 준다 */
@@ -9561,6 +9885,30 @@
     }
     return n;
   }
+  /* v128 — 사이드 전환 대상: 반대편 터치라인 근처에서 비어 있는 동료 */
+  function v128SwitchMate(p) {
+    var i, q, best = null, bv = -1e9, d, open, prog, wOut, fwd;
+    if (isGK(p)) { return null; }
+    var pLeft = p.x < 50;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q === p || q.side !== p.side || q.off || isGK(q)) { continue; }
+      if ((q.x < 50) === pLeft) { continue; }                  /* 반대편만 */
+      wOut = Math.abs(q.x - 50);
+      if (wOut < 26) { continue; }
+      d = Math.hypot(q.x - p.x, q.y - p.y);
+      if (d < 18 || d > 64) { continue; }
+      open = nearestOpponent(q, 26).dist;
+      if (open < 4.2) { continue; }
+      prog = progressOf(q.side, q.y);
+      if (prog < 0.30 || isOffsidePos(q)) { continue; }
+      fwd = (q.y - p.y) * goalDir(p.side);
+      bv = open * 1.2 + prog * 18 + wOut * 0.5 + Math.max(-6, Math.min(6, fwd * 0.2));
+      if (bv > 1e9) { bv = 1e9; }
+      if (best === null || bv > (best.v || -1e9)) { best = { q: q, v: bv }; }
+    }
+    return best ? best.q : null;
+  }
   function wideOutlet(p) {
     var i, q, best = null, bv = 0, d, open, wOut, prog, v;
     var crowd = centerCrowd(p);
@@ -9775,6 +10123,23 @@
     var pbD = pbOf(p);
     v48t.diag.dec += 1;
     if (inBox) { v48t.diag.boxDec += 1; } else if (distOld < 24) { v48t.diag.nearDec += 1; }
+
+    /* ═════════ v128 — 사이드 전환 롱패스 ═════════
+       한쪽 측면·중원이 막혔을 때 반대편 빈 윙어에게 **높게 띄우는 전환 패스**. v29 의 wideOutlet 을
+       그대로 써서 받는 자리를 고르고, v128 은 조건(포메이션·개입)만 정한다. 궤적은 kickPass 의
+       'switchLong' 포물선(arcH 1.55)이라 화면에서 높이·낙하가 느껴진다. */
+    if (V128.on && !inBox && (play.stage === 'mid' || play.stage === 'wide') && chance(0.40 * V128.switchK)) {
+      v128t.switchTry[p.side] += 1;
+      var swq = v128SwitchMate(p);
+      if (swq) {
+        v128t.switchMate[p.side] += 1;
+        if (kickPass(p, swq, 'switchLong')) {
+          v128t.switch[p.side] += 1;
+          actionTimer = 0.42;
+          return;
+        }
+      }
+    }
 
     /* ═════════ v66 ① — 크로스 존(사각지대): 슛 금지 → 컷백 · 크로스 · 안쪽 컷인 ═════════
        골라인 쪽 측면(|x−50| > 21)에서 골문이 좁게만 보이는 자리다. 여기서 발 슛을 때리던
@@ -11424,7 +11789,7 @@
   /* ── ③ 2:1 원투(월) 패스 · 오버래핑 ── */
   function v49GiveGoReady(p, q) {
     if (!q || q.off || isGK(q)) { return false; }
-    if (v49t.oneTwo[p.side] >= V49.giveGoMax) { return false; }
+    if (v49t.oneTwo[p.side] >= (V128.on ? 9 : V49.giveGoMax)) { return false; }   /* v128 — 원투를 조금 더 자주 */
     if (!v49CoolOk('giveGo', p.side)) { return false; }
     var d = Math.hypot(q.x - p.x, q.y - p.y);
     if (d < 6 || d > 26) { return false; }
@@ -13790,6 +14155,8 @@
     if (shake.t > 0) { shake.t -= dt; if (shake.t < 0) { shake.t = 0; shake.rot = 0; } }
     if (flash.t > 0) { flash.t -= dt; if (flash.t < 0) { flash.t = 0; } }
     if (touchFx.t > 0) { touchFx.t -= dt; if (touchFx.t < 0) { touchFx.t = 0; } }
+    /* v128 — 전술 화살표 수명 */
+    if (v128Arrow.t > 0) { v128Arrow.t -= dt; if (v128Arrow.t < 0) { v128Arrow.t = 0; } }
     if (tacCallFx.t > 0) { tacCallFx.t -= dt; if (tacCallFx.t < 0) { tacCallFx.t = 0; } }
     /* v29 ③ — 전술 상성 재판단(상대 감독 포스처 변경·하프타임 포함) · 피드백 칏 수명 */
     if (matchupFx.t > 0) { matchupFx.t -= dt; if (matchupFx.t < 0) { matchupFx.t = 0; } }
@@ -17161,6 +17528,9 @@
       ctx.restore();
     }
 
+    /* ── v128 — 올라운더 `ALL` 배지 (교체 투입해도 경기장에서 한눈에) ── */
+    drawV128AllBadge(p, cx, cy, r, ringW);
+
     /* ── 체력 경고 게이지 (40% 이하) ── */
     if (p.stam <= 40) { drawFatigue(p, cx, cy, r, ringW); }
 
@@ -17192,6 +17562,93 @@
       ctx.fillText('GK', cx, g.y + 3.4 * lk + gb * 0.95 + 0.3);
       ctx.textAlign = 'left';
     }
+  }
+
+  /* ═════════ v128 — 전술 개입 화살표 ═════════
+     터치라인 지시(좌/우/중앙·전방압박·라인·성향)를 누른 순간, 해당 라인·선수 발밑에 1.3초짜리 화살표가
+     떠서 "어느 쪽으로 쏠리는지"가 눈으로 보인다. (호진님: "개입이 적용되는 순간 경기장 위에 짧은 전술 화살표") */
+  function drawV128TacArrows() {
+    if (!V128.on || v128Arrow.t <= 0 || play.phase !== 'play') { return; }
+    var k = clamp(v128Arrow.t / v128Arrow.t0, 0, 1);
+    var a = Math.min(1, k * 2.2);
+    var key = v128Arrow.key, val = v128Arrow.val;
+    var dx = 0, dy = 0, label = '';
+    if (key === 'focus') {
+      if (val === 'left') { dx = -1; label = '◀ 좌측 집중'; }
+      else if (val === 'right') { dx = 1; label = '우측 집중 ▶'; }
+      else if (val === 'center') { label = '중앙 집중'; }
+      else { label = '양쪽 루트'; }
+    } else if (key === 'pressing') {
+      dy = val === 'high' ? 1 : (val === 'low' ? -1 : 0);
+      label = val === 'high' ? '▲ 전방 압박' : (val === 'low' ? '▼ 압박 낮춤' : '압박 보통');
+    } else if (key === 'line') {
+      dy = val === 'high' ? 1 : (val === 'deep' ? -1 : 0);
+      label = val === 'high' ? '▲ 라인 올리기' : (val === 'deep' ? '▼ 라인 내리기' : '라인 유지');
+    } else if (key === 'mentality') {
+      dy = (val === 'attacking' || val === 'allout') ? 1 : (val === 'defensive' ? -1 : 0);
+      label = (val === 'allout' ? '▲▲ 총공세' : (val === 'attacking' ? '▲ 공격적' : (val === 'defensive' ? '▼ 수비적' : '균형')));
+    }
+    var i, p, g2, len, uk = uiK();
+    var col = dx < 0 ? '#9fd8ff' : (dx > 0 ? '#ffd98a' : (dy > 0 ? '#c8f169' : (dy < 0 ? '#9fb8ff' : '#e6f4c8')));
+    var groupPick = (key === 'line') ? ['DF'] : ((key === 'pressing') ? ['MF', 'FW'] : null);
+    var n = 0;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.side !== 'home' || p.off || isGK(p) || p === ball.carrier) { continue; }
+      var grp = groupOf(p);
+      if (groupPick && groupPick.indexOf(grp) < 0) { continue; }
+      if (key === 'focus' && dx !== 0) {
+        var left = p.baseX < 50;
+        if ((dx < 0) !== left && Math.abs(p.baseX - 50) < 16) { continue; }
+      }
+      g2 = scr(p.x, p.y);
+      len = Math.max(7, 11 * uk) * (0.55 + 0.45 * a);
+      ctx.save();
+      ctx.globalAlpha = a * 0.92;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(1.2, 1.7 * uk);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(g2.x, g2.y - 1);
+      ctx.lineTo(g2.x + dx * len, g2.y - 1 + dy * len * 0.55);
+      ctx.stroke();
+      var ex = g2.x + dx * len, ey = g2.y - 1 + dy * len * 0.55;
+      var ang = Math.atan2(dy * 0.55, dx || 0.0001);
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(ex - Math.cos(ang - 0.5) * len * 0.42, ey - Math.sin(ang - 0.5) * len * 0.42);
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(ex - Math.cos(ang + 0.5) * len * 0.42, ey - Math.sin(ang + 0.5) * len * 0.42);
+      ctx.stroke();
+      ctx.restore();
+      n += 1;
+    }
+    v128t.arrowDraw = n;
+    v128t.alert = label;
+  }
+
+  /* ═════════ v128 — 경기장 올라운더 `ALL` 배지 ═════════ */
+  function drawV128AllBadge(p, cx, cy, r, ringW) {
+    if (!V128.allBadge || !(p.player && p.player.allRounder)) { return; }
+    var uk = uiK();
+    var ab = clamp(r * 0.52, 2.4 * uk, 6.0 * uk);
+    var txt = 'ALL';
+    ctx.save();
+    ctx.font = '900 ' + ab.toFixed(1) + 'px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    var tw = Math.max(ab * 2.0, ctx.measureText(txt).width + ab * 0.9);
+    var bx = cx - r - ringW * 0.2 - tw * 0.42;
+    var by = cy - r - ab * 1.9;
+    ctx.fillStyle = 'rgba(200,241,105,0.96)';
+    roundRect(bx, by, tw, ab * 1.65, ab * 0.55); ctx.fill();
+    ctx.strokeStyle = 'rgba(24,58,16,0.55)';
+    ctx.lineWidth = Math.max(0.6, 0.8 * uk);
+    roundRect(bx, by, tw, ab * 1.65, ab * 0.55); ctx.stroke();
+    ctx.fillStyle = '#123a2a';
+    ctx.fillText(txt, bx + tw / 2, by + ab * 0.88);
+    ctx.restore();
+    v128t.all += 1;
   }
 
   /* v70 — 절대 px 로 쓰는 UI(링 두께·글자·뱃지)를 화면상 같은 크기로 유지하는 배율.
@@ -17623,6 +18080,7 @@
     drawSupportWeb();
     drawDecals();
     drawRunArrows();                /* v30 — 오프더볼 침투 방향 화살표 (발밑) */
+    drawV128TacArrows();            /* v128 — 지시가 바뀐 순간의 전술 화살표(1.3초) */
     drawParts(false);
     drawRipples();
     /* v96 ④⑤ — 리시브 타겟 링 · 킥 아크 (지면 그래픽 — 선수 뒤에 깔린다) */
@@ -18289,6 +18747,8 @@
     v20t.touch.last = { min: minute(), key: key, from: from, to: val };
     v20t.touch.callouts += 1;
     touchFx = { t: touchFx.t0, t0: 2.6, label: d.label + ' · ' + touchLabel(key, val), tone: key, sub: touchFxLine(key, val) };
+    /* v128 — 경기장 위 전술 화살표(1.3초) — 지시가 다음 프레임부터 목표에 걸린다는 걸 눈으로 보여 준다 */
+    if (V128.on) { v128Arrow = { t: V128.arrowSec, t0: V128.arrowSec, key: key, val: val, side: 'home' }; v128t.focus.last = { key: key, val: val, min: minute() }; }
     for (i = 0; i < players.length; i++) {
       p = players[i];
       if (p.side === 'home' && !isGK(p) && !p.off) { cap = p; break; }
@@ -18701,6 +19161,90 @@
     return V69;
   };
   /* v69 QA — 현재 장면 요약(스크린샷 하네스가 '공 소유·중원 전개' 프레임을 잡을 때) */
+  /* ═════════ v128 QA (하네스 전용) ═════════
+     · qaV128()      : 이번 경기의 v128 계측(대형·블록·파포스트·전환·화살표·ALL 배지 …)
+     · qaV128Table() : 라이브 42종 포메이션 **전부**의 스테이지별 목표 좌표(경기 없이 계산)
+     · qaV128Focus() : 좌/우/중앙·압박·라인 지시를 바꿨을 때 홈 선수 목표가 얼마나 움직이는가
+     · qaAll()       : 올라운더 선수를 강제로 만들어 ALL 배지가 실제로 그려졌는지 확인 */
+  M.qaV128 = function () {
+    var out = { on: V128.on, running: !!M.running, form: null, fam: null, stage: play.stage,
+      counters: JSON.parse(JSON.stringify(v128t)),
+      arrow: { t: Math.round(v128Arrow.t * 100) / 100, key: v128Arrow.key, val: v128Arrow.val, draw: v128t.arrowDraw, alert: v128t.alert },
+      all: v128t.all, players: [] };
+    /* v128 — 원투(월 패스)는 v49 가 이미 돌리므로 그 계측을 그대로 읽어 함께 보고한다 */
+    try { out.wall = { home: v49t.oneTwo.home, away: v49t.oneTwo.away, try: v19t.wallTries, ret: v19t.wallPass }; } catch (eW) { out.wall = null; }
+    if (!M.running) { return out; }
+    out.form = formationOf('home'); out.fam = v128FamOf('home');
+    var i, p;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.side !== 'home' || p.off) { continue; }
+      out.players.push({ pos: p.pos, name: p.name, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10,
+        tx: Math.round(p.tx * 10) / 10, ty: Math.round(p.ty * 10) / 10,
+        baseX: Math.round(p.baseX * 10) / 10, allRound: !!(p.player && p.player.allRounder) });
+    }
+    return out;
+  };
+  M.qaV128Table = function (stage, ballX) {
+    var out = {}, key, f, i, cnt, res, fam, sl, pp, t;
+    var st = stage || 'wide', bx = (typeof ballX === 'number') ? ballX : 50;
+    for (key in DS.FORMATIONS) {
+      if (!DS.FORMATIONS.hasOwnProperty(key)) { continue; }
+      f = DS.FORMATIONS[key];
+      if (!f || !f.slots || !f.slots.length) { continue; }
+      cnt = {};
+      for (i = 0; i < f.slots.length; i++) { cnt[f.slots[i].pos] = (cnt[f.slots[i].pos] || 0) + 1; }
+      fam = f.variantOf || key;
+      res = [];
+      for (i = 0; i < f.slots.length; i++) {
+        sl = f.slots[i];
+        pp = { side: 'home', pos: sl.pos, baseX: sl.x, baseY: sl.y, player: { id: sl.pos + i } };
+        t = v128Shape(pp, st, { fam: fam, nCB: cnt.CB || 0, nF: (cnt.ST || 0) + (cnt.CF || 0), nDM: cnt.DM || 0, ballX: bx });
+        if (t) { res.push({ pos: sl.pos, x: Math.round(t.x * 10) / 10, y: Math.round(t.y * 10) / 10, tag: t.tag }); }
+      }
+      out[key] = res;
+    }
+    return out;
+  };
+  /* 지시를 바꿔 가며 홈 선수 목표(target) 평균이 실제로 움직이는지 잰다 */
+  M.qaV128Focus = function (key, val) {
+    if (!M.running) { return null; }
+    var before = [], i, p, tt;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.side !== 'home' || p.off || isGK(p)) { continue; }
+      before.push({ name: p.name, pos: p.pos, tx: p.tx, ty: p.ty });
+    }
+    M.setTouch(key, val);
+    updateTargets(0.016);
+    var moved = 0, sumX = 0, sumY = 0, n = 0, j;
+    for (i = 0; i < before.length; i++) {
+      for (j = 0; j < players.length; j++) {
+        p = players[j];
+        if (p.side !== 'home' || p.off || isGK(p) || p.name !== before[i].name) { continue; }
+        tt = Math.hypot(p.tx - before[i].tx, p.ty - before[i].ty);
+        sumX += Math.abs(p.tx - before[i].tx); sumY += Math.abs(p.ty - before[i].ty);
+        if (tt > 0.8) { moved += 1; }
+        n += 1;
+      }
+    }
+    return { key: key, val: val, n: n, moved: moved,
+      avgX: Math.round(sumX / Math.max(1, n) * 100) / 100, avgY: Math.round(sumY / Math.max(1, n) * 100) / 100,
+      arrow: Math.round(v128Arrow.t * 100) / 100, arrowDraw: v128t.arrowDraw, alert: v128t.alert };
+  };
+  /* 올라운더 1명을 강제로 만들어 경기장 ALL 배지 카운터가 오르는지 본다 */
+  M.qaV128All = function () {
+    if (!M.running) { return null; }
+    var i, p = null;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.side === 'home' && !p.off && !isGK(p)) { if (p.player) { p.player.allRounder = true; } break; }
+    }
+    var c0 = v128t.all, f0 = 0, j;
+    for (j = 0; j < 3; j++) { if (M.phase !== 'ended') { step(1 / 60); } }
+    return { applied: !!p, delta: v128t.all - c0, total: v128t.all };
+  };
+
   M.qaInfo = function () {
     return {
       min: minute(), stage: play.stage, atk: play.atkSide, phase: play.phase,
