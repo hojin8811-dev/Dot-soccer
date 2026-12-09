@@ -1006,6 +1006,9 @@
     /* ⑷ 포메이션의 측면(wing·wideFwd)/중앙(center) 힘 */
     var wingF = 1 + Math.max(0, (mu.wing || 1) - 1) * 0.24 + Math.max(0, mu.wideFwd || 0) * 0.06;
     var cenF = 1 + Math.max(0, (mu.center || 1) - 1) * 0.30;
+    /* 변형 대형 — W(윙백·윙어 두 줄)는 측면, D(더블 DM)는 중앙에 무게 */
+    if (/W$/.test(key)) { wingF *= 1.16; cenF *= 0.92; }
+    else if (/D$/.test(key)) { cenF *= 1.10; wingF *= 0.96; }
     lanes.left *= wingF; lanes.right *= wingF; lanes.center *= cenF;
     /* ⑸ 감독 전술 — width·crossBias·전술 key */
     var sW = (st.width || 0) / 50;

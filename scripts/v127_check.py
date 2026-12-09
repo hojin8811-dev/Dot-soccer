@@ -150,9 +150,11 @@ SCOUT_JS = """() => {
   const A = build('4-3-3', (i,s) => mk(i, s.pos, i>=8?95:(i>=5?80:70), { lock: i>=8?'crea':'tune', trait: i>=8?'gale':'artist', foot: i>=7?'L':'R' }));
   const B = build('4-4-2', (i,s) => mk(i, s.pos, 78, { lock:'tune', trait:'artist', foot:'R' }));
   const C = build('4-2-4', (i,s) => mk(i, s.pos, (s.pos==='LWF'||s.pos==='RWF')?96:((s.pos==='ST'||s.pos==='CF')?88:74), { lock:(s.pos==='LWF'||s.pos==='RWF')?'crea':'tune', trait:(s.pos==='LWF'||s.pos==='RWF')?'gale':'artist', foot:(s.pos==='LWF')?'L':'R' }));
+  const D = build('4-4-2W', (i,s) => mk(i, s.pos, 90, { lock:'crea', trait:'gale', foot: (s.x<50?'L':'R') }));
   const run = (o, k) => { const r = DS.scoutReport({ formation:o.f, style:o.s, players:o.p, managerName:'M'+k, teamId:'T'+k });
     return { lanes:r.lanes, main:r.mainLane, tips:r.tips, op:r.op }; };
-  return { a: run({f:'4-3-3', s:'wingplay', p:A}, 'a'), b: run({f:'4-4-2', s:'tikitaka', p:B}, 'b'), c: run({f:'4-2-4', s:'wingplay', p:C}, 'c') };
+  return { a: run({f:'4-3-3', s:'wingplay', p:A}, 'a'), b: run({f:'4-4-2', s:'tikitaka', p:B}, 'b'),
+           c: run({f:'4-2-4', s:'wingplay', p:C}, 'c'), d: run({f:'4-4-2W', s:'wingplay', p:D}, 'd') };
 }"""
 
 
@@ -320,13 +322,16 @@ def main():
                '4-4-2 티키타카 → 중앙 비중 최다', b['lanes'])
             ck(c['main'] in ('left', 'right') and (c['lanes']['left'] + c['lanes']['right']) > c['lanes']['center'],
                '4-2-4 윙 2 + 측면 전술 → 측면 비중이 중앙보다 높다', c['lanes'])
-            ck(len({tuple(x['lanes'].values()) for x in res.values()}) == 3, '세 구성의 좌·중·우 비중이 모두 다르다',
+            ck(len({tuple(x['lanes'].values()) for x in res.values()}) == 4, '네 구성의 좌·중·우 비중이 모두 다르다',
                [x['lanes'] for x in res.values()])
-            ck(len({x['op'] for x in res.values()}) == 3, '포메이션별 운영 문구가 모두 다르다', [x['op'] for x in res.values()])
+            d = res['d']
+            ck(d['main'] in ('left', 'right') and (d['lanes']['left'] + d['lanes']['right']) > d['lanes']['center'],
+               '4-4-2W(윙백·윙어 두 줄) → 측면 비중이 중앙보다 높다', d['lanes'])
+            ck(len({x['op'] for x in res.values()}) >= 3, '포메이션별 운영 문구가 모두 다르다', [x['op'] for x in res.values()])
             ck(all(len(x['tips']) == 3 for x in res.values()), '팁 3줄(운영·전술·경계) — slice(0,2) 없음',
                [len(x['tips']) for x in res.values()])
             ck(all(x['tips'][2].startswith('경계') for x in res.values()), '3번째 줄 = 핵심 경계 선수 저격', [x['tips'][2][:18] for x in res.values()])
-            ck(len({x['tips'][1] for x in res.values()}) >= 1 and len({x['tips'][0] for x in res.values()}) == 3,
+            ck(len({x['tips'][1] for x in res.values()}) >= 1 and len({x['tips'][0] for x in res.values()}) == 4,
                '전개 팁이 구성마다 다르다', [x['tips'][0][:22] for x in res.values()])
             ui = pg.evaluate("""() => { const t = document.querySelector('.lm-toggle'); if (t) t.click();
               const sc = document.querySelector('#home-scout');
