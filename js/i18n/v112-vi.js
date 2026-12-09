@@ -70,7 +70,7 @@
 "내려서 기다리다 한 번에 뒤집는다": "Lùi sâu, chờ đợi, rồi lật lại một nhịp",
 "강팀 상대로 유독 강하다. “먼저 넣지 말고 먼저 버텨라”가 지론이고, 버티는 동안 관중석은 조용히 지친다.": "Lạ là anh rất mạnh trước các đội lớn. \"Đừng ghi bàn trước, hãy chịu đựng trước\" là tôn chỉ, và trong lúc đội chịu đựng khán đài lặng lẽ mệt.",
 "전방에서부터 세 명이 물고 늘어진다": "Ba người bám riết từ tuyến trên",
-"선수 시절 압박 하나로 이름을 남겼다. 후반 체력 관리가 영원한 숙제이고, 그는 아직도 그 숙제를 다음 주로 미룬다.": "Anh nổi danh nhờ pressing khi còn là cầu thủ. Thể lực hiệp hai là bài tập về nhà mãi mãi, và anh vẫn dời nó sang tuần sau.",
+"선수 시절 압박 하나로 이름을 남겼다. 후반 컨디션 관리가 영원한 숙제이고, 그는 아직도 그 숙제를 다음 주로 미룬다.": "Anh nổi danh nhờ pressing khi còn là cầu thủ. Thể lực hiệp hai là bài tập về nhà mãi mãi, và anh vẫn dời nó sang tuần sau.",
 "짧게 주고 짧게 받는다 — 점유가 곧 수비": "Chuyền ngắn, nhận ngắn — kiểm soát bóng là phòng ngự",
 "패스 하나를 백 번 반복시킨다. 선수들은 지루해하지만 결과는 늘 따라오고, 그 결과가 지루함을 이긴다.": "Anh bắt lặp lại một đường chuyền cả trăm lần. Cầu thủ chán, nhưng kết quả vẫn tới, và kết quả thắng sự chán.",
 "크게 걷어내고 머리로 싸운다": "Phá bóng thật xa rồi đánh đầu",

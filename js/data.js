@@ -4233,7 +4233,7 @@
     },
     {
       key: 'medical', name: '메디컬룸', icon: 'medical',
-      desc: '경기 후 체력 회복 +{v} (경기 소모 -5~16 · 승/무/패 차등)', target: '체력 회복',
+      desc: '경기 후 컨디션 회복 +{v} (경기 소모 -5~16 · 승/무/패 차등)', target: '컨디션 회복',
       base: 1200, grow: 1.5,
       effect: function (lv) { return lv * 2; },
       unit: ''
@@ -6400,7 +6400,7 @@
       { k: 'y4', name: '조기 데뷔', cost: 16, desc: '유소년 배율 적용 나이 +2세', fx: { youthAge: 2 }, req: 'y3' }
     ] },
     { key: 'momentum', name: '모멘텀', icon: '⚡', color: '#a87513', nodes: [
-      { k: 'p1', name: '라커룸 스피커', cost: 4, desc: '경기 시작 전원 체력 +4', fx: { startCond: 4 } },
+      { k: 'p1', name: '라커룸 스피커', cost: 4, desc: '경기 시작 전원 컨디션 +4', fx: { startCond: 4 } },
       { k: 'p2', name: '카드 연구', cost: 7, desc: '전술 카드 코스트 −2', fx: { cardCost: 2 }, req: 'p1' },
       { k: 'p3', name: '회복 프로토콜', cost: 11, desc: '라운드 휴식 회복 +6', fx: { recover: 6 }, req: 'p2' },
       { k: 'p4', name: '빅매치 준비', cost: 16, desc: '경기 시작 모멘텀 +12', fx: { momStart: 12 }, req: 'p3' }

@@ -2054,7 +2054,7 @@
       '<div class="gd-foot2"><button class="btn primary sm gd-book bk-entry" data-act="guidebook">📖 구단 백과사전 열기</button>' +
       '<button class="btn sm gd-book" data-act="sectreplay">👩 비서 브리핑 다시 보기</button>' +
       '<button class="btn sm gd-book" data-act="opening">▶ 오프닝 다시 보기</button>' +
-      '<span>' + (pg.done >= pg.total ? '모두 끝냈습니다. 이제 원하는 대로 즐기세요' : '막히면 이 가이드 · 비서 브리핑 — 전술·체력·육성 공략이 한곳에') + '</span></div>',
+      '<span>' + (pg.done >= pg.total ? '모두 끝냈습니다. 이제 원하는 대로 즐기세요' : '막히면 이 가이드 · 비서 브리핑 — 전술·컨디션·육성 공략이 한곳에') + '</span></div>',
       'gd-sheet');
   }
 
@@ -2080,7 +2080,7 @@
       '<button class="gd-x" data-act="guidefold" aria-label="가이드 접기">⌃</button></div>' +
       rows +
       '<div class="gd-foot"><button class="btn sm gd-book bk-entry" data-act="guidebook">📖 구단 백과사전</button>' +
-      '<span>' + (done >= total ? '모두 끝냈습니다. 이제 원하는 대로 즐기세요' : '막히면 [? 가이드] — 전술·체력·육성 공략이 한곳에') + '</span>' +
+      '<span>' + (done >= total ? '모두 끝냈습니다. 이제 원하는 대로 즐기세요' : '막히면 [? 가이드] — 전술·컨디션·육성 공략이 한곳에') + '</span>' +
       '<button class="gd-hide" data-act="guidehide">다시 보지 않기</button></div></div>';
   }
 
@@ -2105,7 +2105,7 @@
     { k: 'grow',   n: '성장·각성',   ic: '🌱' },
     { k: 'trait',  n: '성향·특기',   ic: '🎭' },
     { k: 'tactic', n: '전술·경기',   ic: '♟' },
-    { k: 'club',   n: '체력·구단',   ic: '🏥' },
+    { k: 'club',   n: '컨디션·구단',   ic: '🏥' },
     { k: 'tour',   n: '대회·감독',   ic: '🏆' },
     { k: 'youth',  n: '유소년·이적', ic: '🎓' }
   ];
@@ -2227,6 +2227,17 @@
           ['커스텀 전술', '라인·압박·측면 + <b>공격 성향</b>(수비적·균형·공격적·총공세). 마이팀에서 저장하면 경기 중 <b>터치라인 지시에 그대로 동기화</b>됩니다.'],
           ['포메이션 상성', '상성 1점 ≈ <b>OVR 5점</b>. 지시가 포메이션 문법과 맞아야 보정이 온전히 붙습니다(궁합 25% 미만이면 0). 경기 전 스카우팅에서 상대 상성을 확인.']
         ]) +
+        bkSec('🎯', '능력치 → 경기장', '세부 능력치가 그대로 성공 확률이 됩니다') +
+        bkRows([
+          ['패스·시야', '패스 성공률 = <b>6% + 패스 × 0.95</b> — 패스 90 → <b>91%</b>, 75 → 77%, 60 → 63%, 45 → 49%. 압박(상대 3m 이내)·길목 차단·롱패스·스루패스·체력 구간만큼 깎입니다.'],
+          ['수비·태클', '1:1·길목 차단 승률이 수비 능력치를 <b>55 기준 1.55배 기울기</b>로 따라갑니다 — 수비 90 vs 60 은 같은 상대에게 확실한 우위, 40은 열세.'],
+          ['결정력·슛', '온타깃 확률이 atk·결정력(fin)을 따라갑니다(90+ → 60대보다 <b>+7~10%p</b>). 골 확률은 GK 반사신경·위치선정·각도·거리와 맞물려 <b>경기당 2~3골</b>을 지킵니다.'],
+          ['스피드', '주력이 그대로 이동 속도입니다 — 스피드 90 은 60 보다 <b>+18%</b> 빠르고, 뒷공간 침투·수비 복귀가 눈에 띄게 다릅니다.'],
+          ['드리블·몸싸움', '1:1 탈압박·볼 지키기에서 돌파자와 수비수의 <b>드리블·몸싸움</b>이 직접 맞부닺칩니다.'],
+          ['GK 6종', '반사신경(근거리)·위치선정(중거리)·핸들링(째내기)·공중볼(코너·크로스)·1:1·킥·배급으로 선방과 실점이 갈립니다.'],
+          ['체력 구간', '위 모든 판정에 체력 구간 계수(주황 ×0.90 · 빨강 ×0.80)가 <b>곱해집니다</b> — 지친 선수의 90 능력치는 90 으로 나오지 않습니다.'],
+          ['폼·전력차', '같은 능력치라도 팀 전력차(OVR)와 폼(절정·슬럼프)이 확률을 조금씩 밀고 당깁니다.']
+        ]) +
         bkSec('⏱', '경기 운영', '90분을 어떻게 쓰는가') +
         bkCards([
           ['교체 5명', '경기당 최대 <b>5명</b>. 하프타임 추천서는 체력 <b>62%</b>·후반 예상 55% 기준으로 같은 포지션 벤치를 1:1로 제안합니다.'],
@@ -2245,24 +2256,35 @@
     }
     /* ── ④ 체력·구단·재정 ─────────────────────────────── */
     if (k === 'club') {
-      return '<div class="bk-lead">체력은 <b>시간(라운드)</b>으로 회복하고, 구단은 <b>스폰서·프레스티지·비서</b>로 벌어들입니다.</div>' +
-        bkSec('💚', '체력 규칙', '선발 평균이 게이트와 폼을 정한다') +
+      return '<div class="bk-lead">컨디션은 <b>시간(라운드)</b>으로 회복하고, 구단은 <b>스폰서·프레스티지·비서</b>로 벌어들입니다.</div>' +
+        bkSec('💚', '컨디션 규칙', '선발 평균이 게이트와 폼을 정한다') +
         bkRows([
           ['경기 후 소모 (뛴 선수)', '승 <b>−5~8</b> · 무 <b>−9~12</b> · 패 <b>−13~16</b>'],
           ['벤치 (안 뛴 7명)', '다음 경기 전 <b>+16</b> 자동 회복'],
           ['메디컬 센터', '경기 후 <b>+4</b> (고정 Lv.2)'],
           ['킥오프 게이트', '선발 평균 <b>30</b> 미만이면 킥오프 잠김 (<b>COND_GATE = 30</b>)'],
           ['무료 팀 휴식', '라운드당 <b>1회</b> · 전원 <b>+4</b>'],
-          ['팀 체력 드링크', '<b>600원</b> · 전원 <b>+10</b> (체력 40 미만은 <b>+13</b>)'],
-          ['개인 체력 회복', '<b>60원</b> · 그 선수만 <b>+10</b> (상한 100)'],
+          ['팀 컨디션 드링크', '<b>600원</b> · 전원 <b>+10</b> (컨디션 40 미만은 <b>+13</b>)'],
+          ['개인 컨디션 회복', '<b>60원</b> · 그 선수만 <b>+10</b> (상한 100)'],
           ['광고 회복', '하루 <b>3회</b> · <b>+10</b>']
         ]) +
-        '<div class="bk-note"><b>S.condition</b> = 선발 11명 평균 — 킥오프 게이트·xG·폼 곡선이 이 값을 읽습니다. 벤치 선수를 개인 회복해도 선발 평균은 그대로입니다. 체력 55 아래면 경고, 60 아래면 교체 후보.</div>' +
+        '<div class="bk-note"><b>S.condition</b> = 선발 11명 평균 — 킥오프 게이트·xG·폼 곡선이 이 값을 읽습니다. 벤치 선수를 개인 회복해도 선발 평균은 그대로입니다. 컨디션 30 미만이면 출전할 수 없고, 55 아래면 주의 · 70 이상이면 최상입니다.</div>' +
+        bkSec('⚡', '경기 중 체력 (컨디션과 다른 값)', '시작 체력 N → N분에 빨강 · 주황 −10% · 빨강 −20%') +
+        bkRows([
+          ['시작 체력', '킥오프 때 그 선수의 <b>컨디션 수치가 그대로 시작 체력</b>이 됩니다(감독 스킬·프레스티지 보너스는 그 위에 +). 컨디션 90으로 나가면 체력 90에서 시작합니다.'],
+          ['빨강 진입 시각', '시작 체력 <b>N</b> 인 선수는 <b>N분</b>에 빨강(30%)에 들어옵니다 — 90이면 90분, 60이면 60분, 100이면 100분(90분 안엔 빨강이 오지 않음). 포지션·압박·전력질주에 따라 몇 분 앞뒤로 움직입니다.'],
+          ['색 구간', '초록 <b>60~100</b> · 주황 <b>30~59</b> · 빨강 <b>30 미만</b> — 경기장 토큰 링과 명부 체력바가 같은 기준입니다.'],
+          ['주황 구간 (30~59)', '이동 속도·패스·드리블·수비(태클·차단)·슛 정확도·골키퍼 판정 <b>×0.90 (−10%)</b>'],
+          ['빨강 구간 (30 미만)', '같은 항목 전부 <b>×0.80 (−20%)</b> — 후반에 지친 주전은 발이 풀리고 패스가 끊깁니다.'],
+          ['하프타임', '시작 체력의 <b>11%</b> 회복(최대 11점 · 4점 하한). 90으로 시작한 선수는 후반 시작에 +10.'],
+          ['교체의 값', '벤치에서 쉰 선수는 <b>컨디션 100</b> — 교체로 들어오면 체력 100에서 시작해 90분 동안 빨강이 오지 않습니다. 후반 조커 교체가 승부처가 되는 이유입니다.'],
+          ['상대 AI 도 동일', '상대 팀도 같은 곡선을 탑니다(상대는 컨디션 90 기준). 후반에는 양 팀 모두 체력 구간 페널티를 받습니다.']
+        ]) +
         bkSec('🏛', '구단 — 시설·프레스티지·전지훈련') +
         bkCards([
           ['시설 (고정)', '훈련 Lv.4(특훈 +32%) · 메디컬 Lv.2(회복 +4) · 상점·팬클럽 Lv.4 · 아카데미 Lv.4. v53부터 시설 건설은 없고 기본값으로 깔려 있습니다.'],
-          ['구장 프레스티지 (8단)', '총 <b>420,000</b> — 매치데이 <b>+19%</b> · 승리 팬 <b>+14%</b> · 시작 체력 <b>+5</b> · 스폰서 +3% · 훈련 +5% · 시즌 명성 +3.'],
-          ['특급 해외 전지훈련', '<b>6,500</b> · 시즌 <b>2회</b> · 전 선수 EXP <b>+900</b> · 체력 +8 · 팬 +300.'],
+          ['구장 프레스티지 (8단)', '총 <b>420,000</b> — 매치데이 <b>+19%</b> · 승리 팬 <b>+14%</b> · 시작 컨디션 <b>+5</b> · 스폰서 +3% · 훈련 +5% · 시즌 명성 +3.'],
+          ['특급 해외 전지훈련', '<b>6,500</b> · 시즌 <b>2회</b> · 전 선수 EXP <b>+900</b> · 컨디션 +8 · 팬 +300.'],
           ['스폰서 (시즌 1곳)', '승리 수당형(승리 900+) · 관중 수익형(홈 1,400+) · 유망주 지원형(유소년 +15% · 잠재 하한 +2 · 매 경기 교본 +1). 공짜 기본 스폰서는 없습니다.'],
           ['팬 입장료 보너스', 'v128 — 팬 <b>2,000명</b>당 홈 입장료(매치데이) <b>+1%</b> · 상한 <b>+10%</b>(팬 20,000명). <b>홈 리그·대륙·타워 경기만</b>이고 원정·FA컵은 제외. 예) 팬 1,280명 → +0% · 6,000명 → +3% · 20,000명 이상 → +10%.'],
           ['보드진 목표', '시즌 목표 3개 — 달성하면 새 시즌에 보상금·팬. 비서가 진행을 보고합니다.'],
@@ -2271,7 +2293,7 @@
         bkSec('💼', '비서·구단주 팩·스킨') +
         bkCards([
           ['기본 비서', '<b>강준호</b> (무료). 스페셜 11명은 상점에서 1,900원~.'],
-          ['스페셜 비서 11명', '공통 <b>경기 수익 +5%</b> + 개성 1줄 — 경기 EXP +6% · 스폰서 +4% · 팬 +10% · 상대 결정력 −2% · 훈련 +5% · 시즌 상금 +3% · 스카우트 +1명 · 카드 코스트 −2 · 이적 4% 할인 · 경기 후 체력 +1 · 유소년 +5%. <b>포메이션 조건 없이 상시</b>.'],
+          ['스페셜 비서 11명', '공통 <b>경기 수익 +5%</b> + 개성 1줄 — 경기 EXP +6% · 스폰서 +4% · 팬 +10% · 상대 결정력 −2% · 훈련 +5% · 시즌 상금 +3% · 스카우트 +1명 · 카드 코스트 −2 · 이적 4% 할인 · 경기 후 컨디션 +1 · 유소년 +5%. <b>포메이션 조건 없이 상시</b>.'],
           ['구단주 응원 팩', '<b>1,900원</b> (1회) — 👑 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 <b>3,000</b> + <b>매 시즌 시작 1,500</b>.'],
           ['폭죽·엠블럼 스킨', 'v128 — 단품 <b>900원</b> 통일(비소모성 · 영구). 골 폭죽 5종 · 엠블럼 5종 중 기본 2종(<b>황금 불꽃</b>·<b>클래식</b>)은 무료. 득점 연출 색·모양과 구단 문장 테두리가 바뀌고, 예전에 금화로 산 스킨도 계속 쓸 수 있습니다.']
         ]) +
@@ -2301,7 +2323,7 @@
         bkCards([
           ['스킬트리 — MP', '시즌마다 <b>12 + 2×(시즌−1)</b>, 최대 <b>40 MP</b>. 계열 1~4단은 누적 시즌 <b>1·2·3·5</b>, 성향 전용 3노드는 <b>2·4·6</b> 시즌에 열립니다.'],
           ['스킬트리 — 구성', '일반 4계열(공격·수비·유망주·모멘텀) <b>16노드</b> + 감독 성향 전용 <b>3노드</b> = 19노드. 전부 찍으려면 8시즌 이상.'],
-          ['스킬트리 — 계열 효과', '<b>공격</b> 슛 정확도·시도·세트피스·박스 xG · <b>수비</b> 태클·압박·상대 결정력·상대 정확도 · <b>유망주</b> 유소년 EXP·잠재 하한·특훈 비용·배율 나이 · <b>모멘텀</b> 시작 체력·카드 코스트·휴식 회복·시작 모멘텀.'],
+          ['스킬트리 — 계열 효과', '<b>공격</b> 슛 정확도·시도·세트피스·박스 xG · <b>수비</b> 태클·압박·상대 결정력·상대 정확도 · <b>유망주</b> 유소년 EXP·잠재 하한·특훈 비용·배율 나이 · <b>모멘텀</b> 시작 컨디션·카드 코스트·휴식 회복·시작 모멘텀.'],
           ['레전드 전용 오라 7종', '조영광 패스의 그물(패스 오차 −10%·정확도 +2%p) · 하태봉 철벽 요새(상대 xG −0.045·수비 +3) · 유일한 냉정한 결정력(정확도 +3.5%p·박스 xG +0.018) · 문세진 폭풍 윙백(압박 +2.5·모멘텀 +6) · 배영달 무패의 균형(상대 정확도 −3%p·카드 −1) · 명재현 하프스페이스 창의(패스 오차 −6%·모멘텀 +4) · 백서진 6초 압박(압박 +3·상대 xG −0.02)'],
           ['승급 사다리', '<b>1부 우승</b> → 동→은 (클럽 월드컵·월드컵 해금) · <b>클럽 월드컵 우승</b> → 은→금 · <b>국가대표 월드컵 우승</b> → 금→레전드 + <b>전용 오라 7종 무작위</b>. 승급은 세이브에 남고 등급 EXP·카드·경기 페이로드가 함께 오릅니다.'],
           ['감독 계약', '3년 계약 — 만료 시 재계약/이적 오퍼. 감독 교체는 이적시장에서.'],
@@ -2375,12 +2397,12 @@
     { k: 'squad', t: '① 선수는 제자리에 — 적성 8 이상',
       say: '감독님, 좋은 선수도 자리를 잘못 잡으면 반값이에요.',
       b: '<b>[마이팀]</b>에서 포메이션과 선발 11명을 볼 수 있어요. 주 포지션 <b>적성 8~9</b>면 능력이 그대로 나오고, 옆자리(적성 7)부터는 패스·슛이 살짝 흔들려요. 헷갈리면 <b>[자동 배치]</b> 한 번이면 끝! 포지션 변경은 선수 상세창의 <b>🔄 포지션 변경</b>, 경기 중에는 <b>교체 5명</b>까지 쓸 수 있어요.' },
-    { k: 'cond', t: '② 체력은 돈보다 시간, 첫 경기는 [킥오프]',
-      say: '감독님, 체력이 ' + COND_GATE + ' 아래면 킥오프가 잠겨요.',
+    { k: 'cond', t: '② 컨디션은 돈보다 시간, 첫 경기는 [킥오프]',
+      say: '감독님, 컨디션이 ' + COND_GATE + ' 아래면 킥오프가 잠겨요.',
       /* 수치(REST_GAIN · DRINK_PRICE)는 아래쪽에서 정의되므로 카드를 그릴 때 읽는다 */
       b: function () {
-        return '경기마다 체력이 빠져요(' + condCostText() + '). 공식전 첫 화면의 <b>💚 체력 회복</b>을 누르면 이번 라운드 <b>무료 회복(+' + REST_GAIN +
-          ')</b>, 이미 썼다면 <b>드링크 ' + fmt(DRINK_PRICE) + '</b>(+' + DS.V106.drinkGain + ')가 열려요. 급할 땐 선수 상세창의 <b>💚 체력 회복</b>으로 한 명만 <b>' + fmt(HEAL_PRICE) + '</b>에 +' + HEAL_GAIN + ' 회복할 수도 있어요. <b>[킥오프]</b>를 누르면 90분이 시작되고, 화면 위 <b>×1 · ×2 · ×3</b>으로 빨리 감을 수 있어요.';
+        return '경기마다 컨디션이 빠져요(' + condCostText() + '). 공식전 첫 화면의 <b>💚 컨디션 회복</b>을 누르면 이번 라운드 <b>무료 회복(+' + REST_GAIN +
+          ')</b>, 이미 썼다면 <b>드링크 ' + fmt(DRINK_PRICE) + '</b>(+' + DS.V106.drinkGain + ')가 열려요. 급할 땐 선수 상세창의 <b>💚 컨디션 회복</b>으로 한 명만 <b>' + fmt(HEAL_PRICE) + '</b>에 +' + HEAL_GAIN + ' 회복할 수도 있어요. <b>[킥오프]</b>를 누르면 90분이 시작되고, 화면 위 <b>×1 · ×2 · ×3</b>으로 빨리 감을 수 있어요.';
       } },
     { k: 'market', t: '③ 이적시장은 창이 열릴 때만, 유소년은 미래의 주전',
       say: '감독님, 급하게 사지 않아도 돼요. 때가 있어요.',
@@ -3350,7 +3372,7 @@
       out.push({ k: 'story', ic: '📨', t: '편지가 도착했습니다', d: '구단 스토리 편지 · 읽어 보십시오', act: 'storyopen' });
     }
     if (S.condition < COND_WARN) {
-      out.push({ k: 'cond', ic: '🫀', t: '체력 ' + S.condition + ' — 회복이 필요합니다',
+      out.push({ k: 'cond', ic: '🫀', t: '컨디션 ' + S.condition + ' — 회복이 필요합니다',
         d: '킥오프 게이트 ' + COND_GATE + ' · 무료 휴식 +' + restGainNow() + (restAvailable() ? '' : ' (이번 라운드 사용함)'),
         act: 'lobbygo', tab: 'club', sub: 'team' });
     }
@@ -3409,7 +3431,7 @@
     youth: { dot: '🎓', st: '선택', cls: 'b' },
     board: { dot: '🏛', st: '달성', cls: 'g' }
   };
-  var SEC_ROW_LB = { event: '라커룸 이벤트', story: '편지', cond: '체력', mkt: '이적시장',
+  var SEC_ROW_LB = { event: '라커룸 이벤트', story: '편지', cond: '컨디션', mkt: '이적시장',
     retire: '은퇴 제안', youth: '유소년', board: '보드 목표' };
   /* 보고 문장을 라벨·설명으로 나눠 시안 B 의 한 줄(라벨 · 설명 · 상태)로 만든다 */
   function secRowParts(n) {
@@ -3437,7 +3459,7 @@
     }
     if (!have.cond) {
       out += '<button class="sc-row' + (S.condition < COND_WARN ? ' warn' : '') + '" data-act="secjump" data-a="lobbygo" data-tab="club" data-sub="team">' +
-        '<span class="dot">' + (S.condition < COND_WARN ? '!' : '✓') + '</span><span class="lb">체력</span>' +
+        '<span class="dot">' + (S.condition < COND_WARN ? '!' : '✓') + '</span><span class="lb">컨디션</span>' +
         '<span class="ds">' + S.condition + ' · ' + (S.condition < COND_WARN ? '오늘 휴식이 필요합니다' : '킥오프 게이트 ' + COND_GATE + ' 이상') + '</span>' +
         '<span class="st ' + (S.condition < COND_WARN ? 'r' : 'g') + '">' + (S.condition < COND_WARN ? '회복' : '정상') + '</span></button>';
     }
@@ -3492,7 +3514,7 @@
     return secCardHead(sec, (lr.roundLabel || '경기') + ' · 종료', (lr.awayName || '') + ' · ' + secResultWord(gf, ga)) +
       '<div class="sc-say">' + secResultHead(gf, ga) +
       '<span class="sm">' + esc(secGoalLine(lr)) +
-      (S.condition < COND_WARN ? ' — 지금 체력 ' + S.condition + ', 회복부터 챙기셔야 합니다' : '') + '</span></div>' +
+      (S.condition < COND_WARN ? ' — 지금 컨디션 ' + S.condition + ', 회복부터 챙기셔야 합니다' : '') + '</span></div>' +
       '<div class="sc-list">' + rows + '</div>' +
       '<div class="sc-foot"><span class="note">확인을 누르면 비서가 내려갑니다</span>' +
       '<div class="sc-btns"><button class="sc-btn" data-act="secroom">비서실</button>' +
@@ -3580,7 +3602,7 @@
     if (lr) {
       /* 경기 직후에는 결과가 먼저 — 보고할 일은 건수로 붙인다 */
       tx = '<b>' + esc(secCur().name) + '</b> 직전 ' + lr.gf + ':' + lr.ga + ' ' + secResultWord(lr.gf, lr.ga) +
-        ' · 체력 ' + S.condition + ' · ' + (top ? (top.ic + ' 보고할 일 ' + n.length + '건') : esc(mktShortLabel()));
+        ' · 컨디션 ' + S.condition + ' · ' + (top ? (top.ic + ' 보고할 일 ' + n.length + '건') : esc(mktShortLabel()));
     } else if (top) {
       tx = '<b>' + esc(secCur().name) + '</b> 감독님, 보고드릴 일이 있습니다 — ' + esc(top.t);
     } else if (n.length && S.totals && S.totals.matches > 0) {
@@ -3614,7 +3636,7 @@
     var x = secState(), sec = secCur(), lr = S.lastReport;
     if (!x.tut.done) { return '감독님, 처음 뵙겠습니다. 오늘부터 구단 일을 제가 정리해 드리겠습니다.'; }
     if (lr && x.brief === S.round) { return secResultSay(lr.homeScore, lr.awayScore); }
-    if (S.condition < COND_WARN) { return '감독님, 지금 체력 <b>' + S.condition + '</b>입니다. 회복부터 챙기시죠.'; }
+    if (S.condition < COND_WARN) { return '감독님, 지금 컨디션 <b>' + S.condition + '</b>입니다. 회복부터 챙기시죠.'; }
     return esc(sec.line);
   }
   /* v125 — 스페셜 비서의 '정체성 2줄'
@@ -5364,36 +5386,36 @@
      v112 — 상황 설명·선택지 이름만 코믹 톤으로(효과 수치 note 는 그대로). */
   var EVENT_POOL = [
     { k: 'fanmeet', ic: '📣', name: '팬 사인회 요청', desc: '주말 팬 사인회 요청이 들어왔습니다. 펜을 들면 팬이 늘고, 다리는 무거워집니다. 둘 다는 안 됩니다.',
-      opts: [{ name: '선수 3명 파견(웃는 얼굴 필수)', fx: { fans: 220, cond: -6 }, note: '팬 +220 · 체력 -6' },
+      opts: [{ name: '선수 3명 파견(웃는 얼굴 필수)', fx: { fans: 220, cond: -6 }, note: '팬 +220 · 컨디션 -6' },
         { name: '훈련에 집중(사인은 다음에)', fx: { morale: 2, exp: 260 }, note: '전원 폼 +2 · 훈련 EXP' }] },
     { k: 'clash', ic: '🔥', name: '라커룸 언쟁', desc: '주전과 신인 사이에 말다툼이 붙었습니다. 중재는 감독 몫이지만, 이겨도 상금은 없습니다.',
-      opts: [{ name: '감독이 직접 중재(회의실 30분)', fx: { morale: 5, cond: -3 }, note: '전원 폼 +5 · 체력 -3' },
+      opts: [{ name: '감독이 직접 중재(회의실 30분)', fx: { morale: 5, cond: -3 }, note: '전원 폼 +5 · 컨디션 -3' },
         { name: '알아서 풀게 두기(시간이 약)', fx: { morale: -5, exp: 180 }, note: '전원 폼 -5 · 훈련 EXP' }] },
     { k: 'sponsor', ic: '🤝', name: '지역 업체 제안', desc: '동네 식당이 후원을 제안했습니다. 광고판을 내주면 후원금이 들어옵니다. 광고판에는 “치킨 반값”이라고 적혀 있습니다.',
       opts: [{ name: '후원 수락(광고판은 치킨)', fx: { money: 2400, fans: 40 }, note: '+2,400 · 팬 +40' },
         { name: '정중히 거절(팬 감성 지킴)', fx: { morale: 3 }, note: '전원 폼 +3 (팬 감성)' }] },
     { k: 'clinic', ic: '🧒', name: '유소년 클리닉', desc: '지역 초등학교가 방문 클리닉을 요청했습니다. 아이들 서른 명의 첫 터치를 책임지는 날입니다.',
       opts: [{ name: '클리닉 진행(첫 터치 책임)', fx: { fans: 150, exp: 300 }, note: '팬 +150 · 훈련 EXP' },
-        { name: '훈련 우선(아이들은 다음에)', fx: { cond: 4, morale: -2 }, note: '체력 +4 · 전원 폼 -2' }] },
+        { name: '훈련 우선(아이들은 다음에)', fx: { cond: 4, morale: -2 }, note: '컨디션 +4 · 전원 폼 -2' }] },
     { k: 'recovery', ic: '🛌', name: '회복 세션 특별 허가', desc: '의무팀이 하루 회복 세션을 추가로 잡을 수 있다고 합니다. 대신 그 하루에 전술 훈련은 사라집니다.',
-      opts: [{ name: '회복 세션 승인(다리부터)', fx: { cond: 10 }, note: '체력 +10' },
-        { name: '전술 훈련으로 전환(머리부터)', fx: { exp: 320, cond: -4 }, note: '전원 훈련 EXP · 체력 -4' }] },
+      opts: [{ name: '회복 세션 승인(다리부터)', fx: { cond: 10 }, note: '컨디션 +10' },
+        { name: '전술 훈련으로 전환(머리부터)', fx: { exp: 320, cond: -4 }, note: '전원 훈련 EXP · 컨디션 -4' }] },
     { k: 'media', ic: '📺', name: '방송 인터뷰', desc: '지역 방송이 다큐멘터리를 찍겠다고 합니다. 카메라가 훈련 시간을 먹고, 선수들은 그 사이 웃는 연습을 합니다.',
       opts: [{ name: '촬영 수락(카메라 앞 미소)', fx: { fans: 280, morale: -3 }, note: '팬 +280 · 전원 폼 -3' },
         { name: '거절하고 훈련(카메라 없음)', fx: { morale: 4, exp: 160 }, note: '전원 폼 +4 · 훈련 EXP' }] },
     { k: 'fine', ic: '💸', name: '규율 위반 벌금', desc: '선수 한 명이 통금을 어겼습니다. 벌금을 받으면 라커룸이 조용해지고, 팀 벌칙을 주면 다 같이 힘들어집니다.',
       opts: [{ name: '벌금 부과(조용한 라커룸)', fx: { money: 1200, morale: -4 }, note: '+1,200 · 전원 폼 -4' },
-        { name: '팀 훈련 벌칙(다 같이 고생)', fx: { morale: 2, cond: -8, exp: 220 }, note: '전원 폼 +2 · 체력 -8 · 훈련 EXP' }] },
+        { name: '팀 훈련 벌칙(다 같이 고생)', fx: { morale: 2, cond: -8, exp: 220 }, note: '전원 폼 +2 · 컨디션 -8 · 훈련 EXP' }] },
     { k: 'camp', ic: '⛺', name: '1박 합숙 훈련', desc: '주말 1박 합숙으로 조직력을 끌어올립니다. 불편한 침대, 부족한 잠, 그리고 확실히 늘어나는 조직력.',
-      opts: [{ name: '합숙 강행(침대는 불편)', fx: { exp: 420, cond: -10, morale: 3 }, note: '훈련 EXP · 체력 -10 · 전원 폼 +3' },
-        { name: '휴식 우선(조직력은 다음에)', fx: { cond: 8, morale: 1 }, note: '체력 +8 · 전원 폼 +1' }] },
+      opts: [{ name: '합숙 강행(침대는 불편)', fx: { exp: 420, cond: -10, morale: 3 }, note: '훈련 EXP · 컨디션 -10 · 전원 폼 +3' },
+        { name: '휴식 우선(조직력은 다음에)', fx: { cond: 8, morale: 1 }, note: '컨디션 +8 · 전원 폼 +1' }] },
     { k: 'refund', ic: '🏟️', name: '관중석 보수 공사', desc: '시의회가 관중석 보수 비용을 일부 대겠다고 합니다. 나머지는 구단 부담입니다 — 정치와 축구가 늘 그렇습니다.',
       opts: [{ name: '공사 착수(팬이 앉을 자리)', fx: { money: -1500, fans: 320 }, note: '-1,500 · 팬 +320' },
         { name: '다음 시즌으로(자재 재판매)', fx: { money: 600 }, note: '+600 (자재 재판매)' }] },
     /* v78 ① — 슬럼프 극복 드라마: 감독 격려·특훈으로 선수를 되살린다 */
     { k: 'slump', ic: '💬', name: '슬럼프 선수와의 대화', desc: '폼이 떨어진 선수가 훈련장에 혼자 남아 공을 굴리고 있습니다. 다가가는 방식에 따라 다음 주가 달라집니다.',
       opts: [{ name: '감독이 직접 격려(어깨 한 번)', fx: { form: 16, morale: 2 }, note: '가장 폼이 낮은 선수 +16 · 전원 폼 +2' },
-        { name: '특훈으로 감각 찾기(땀으로)', fx: { form: 9, cond: -4, exp: 180 }, note: '폼 +9 · 체력 -4 · 훈련 EXP' },
+        { name: '특훈으로 감각 찾기(땀으로)', fx: { form: 9, cond: -4, exp: 180 }, note: '폼 +9 · 컨디션 -4 · 훈련 EXP' },
         { name: '스스로 이겨내게 둔다(기다림)', fx: { form: -4, morale: -1 }, note: '폼 -4 · 전원 폼 -1' }] },
     { k: 'revival', ic: '⚡', name: '부활한 선수의 한마디', desc: '슬럼프를 이겨낸 선수가 라커룸 앞에 섰습니다. 3분짜리 말이지만, 오래 남을 3분입니다.',
       opts: [{ name: '인터뷰로 팬에게 알린다(카메라 앞에서)', fx: { fans: 260, form: 6 }, note: '팬 +260 · 폼 +6' },
@@ -5755,9 +5777,9 @@
       '<div class="tiny muted" style="margin-bottom:8px">원할 때 직접 누르는 보상형 광고입니다. 하루 3회까지, 자정(0시)에 다시 충전됩니다. 테스트 기간에는 5초 테스트 광고가 뜨고, 5초를 다 보면 보상이 들어옵니다.</div>' +
       '<div class="card tight" style="margin:0 0 8px">' +
       '<div class="rline"><span>💰 금화 지원금</span><b style="margin-left:auto">' + adGoldAmt() + '</b><em class="tiny muted" style="margin-left:6px">오늘 ' + (3 - g) + '/3 사용</em></div>' +
-      '<div class="rline"><span>💚 팀 체력 회복</span><b style="margin-left:auto">+' + DS.V106.drinkGain + '</b><em class="tiny muted" style="margin-left:6px">오늘 ' + (3 - c) + '/3 사용</em></div></div>' +
+      '<div class="rline"><span>💚 팀 컨디션 회복</span><b style="margin-left:auto">+' + DS.V106.drinkGain + '</b><em class="tiny muted" style="margin-left:6px">오늘 ' + (3 - c) + '/3 사용</em></div></div>' +
       '<button class="btn primary wide" data-act="adgold"' + (g > 0 ? '' : ' disabled') + '>📺 광고 보고 지원금 · ' + adGoldAmt() + ' (' + g + '/3)</button>' +
-      '<button class="btn dark wide" style="margin-top:5px" data-act="adcond"' + (c > 0 ? '' : ' disabled') + '>📺 광고 보고 체력 +' + DS.V106.drinkGain + ' (' + c + '/3)</button>' +
+      '<button class="btn dark wide" style="margin-top:5px" data-act="adcond"' + (c > 0 ? '' : ' disabled') + '>📺 광고 보고 컨디션 +' + DS.V106.drinkGain + ' (' + c + '/3)</button>' +
       (g > 0 || c > 0 ? '' : '<div class="tiny muted" style="margin-top:6px">오늘 보상은 모두 받았습니다 — 내일 0시에 다시 3/3 으로 찼니다.</div>') +
       '<button class="btn ghost wide" style="margin-top:6px" data-act="closemodal">닫기</button>');
   }
@@ -5769,21 +5791,21 @@
     var main, sub, attrs;
     if (full) {
       cls += ' off';
-      main = '체력 ' + S.condition + ' · 최상';
+      main = '컨디션 ' + S.condition + ' · 최상';
       sub = '가득 참 · 회복할 필요 없음';
       attrs = ' type="button" disabled aria-disabled="true"';
     } else if (avail) {
       main = '회복 +' + restGainNow();
-      sub = '평균 체력 ' + S.condition + ' · 무료 회복 1/1';
+      sub = '평균 컨디션 ' + S.condition + ' · 무료 회복 1/1';
       attrs = ' type="button" data-act="condrest"';
     } else {
       main = '드링크 +' + DS.V106.drinkGain + ' · ' + fmt(DRINK_PRICE);
-      sub = '평균 체력 ' + S.condition + ' · 무료 회복 사용함';
+      sub = '평균 컨디션 ' + S.condition + ' · 무료 회복 사용함';
       attrs = ' type="button" data-act="conddrink"' + (poor ? ' disabled aria-disabled="true"' : '');
       if (poor) { cls += ' off'; }
     }
     return '<button class="' + cls + '"' + attrs +
-      ' title="경기 후 체력 — ' + condCostText() + ' · ' + COND_GATE + ' 아래면 킥오프가 잠깁니다">' +
+      ' title="경기 후 컨디션 — ' + condCostText() + ' · ' + COND_GATE + ' 아래면 킥오프가 잠깁니다">' +
       '<span class="lc-main">💚 ' + main + '</span>' +
       '<span class="lc-sub">' + sub + '</span></button>';
   }
@@ -6012,7 +6034,7 @@
         '<span class="b-gold">전력 <b>' + power + '</b></span>' +
         '<span class="b-lime">조직력 <b>' + chem + '</b></span>' +
         '<span>' + S.formation + '</span>' +
-        '<span class="' + (S.condition < COND_WARN ? 'b-coral' : '') + '">체력 <b>' + S.condition + '</b></span>' +
+        '<span class="' + (S.condition < COND_WARN ? 'b-coral' : '') + '">컨디션 <b>' + S.condition + '</b></span>' +
         '</div>' +
         '<div class="lb-scout">' + (isCup ? 'FA컵 단판 · ' : '상대 ') +
         esc(oppFormation(opp)) + (scH ? ' · ' + esc(scH.styleName) + ' · 압박 ' + scH.press + ' · 주 루트 ' + esc(scH.mainLaneKo) : ' · 전력 ' + effPowOf(opp)) +
@@ -6022,7 +6044,7 @@
         nextUpHTML() +
         '</div><div class="lb-cta"><div class="lb-cta-row"><button class="lb-kickbtn' + (isCup ? ' cup' : '') + '" data-act="kickoff">' +
         (isCup ? '🏆 ' : '⚽ ') +
-        (S.condition < COND_GATE ? '체력 회복 후 킥오프 · ' + S.condition : (isCup ? 'FA컵 ' + cupNx.round + ' 킥오프' : '킥오프')) + ' <i>›</i></button>' +
+        (S.condition < COND_GATE ? '컨디션 회복 후 킥오프 · ' + S.condition : (isCup ? 'FA컵 ' + cupNx.round + ' 킥오프' : '킥오프')) + ' <i>›</i></button>' +
         condBarHTML() +
         '</div>' +
         '<div class="lb-mini">' +
@@ -6384,7 +6406,7 @@
         '<span class="rl' + (master ? ' role' : '') + '">' + tokBadge + (apBad ? '<i class="apt-w">' + (apTok.tier >= 3 ? '!' : '△') + '</i>' : '') + '</span>' +
         (p && DS.isVeteran(p) ? '<i class="tok-vet" title="플레이잉 코치">★</i>' : '') +
         '<span class="ring">' + (p ? '<img src="' + DS.Art.headSrc(p) + '" alt="">' : '') + '</span>' +
-        (p ? '<span class="stambar ' + condClass(condOf(p)) + '" title="체력 ' + condOf(p) + '"><i style="width:' + condOf(p) + '%"></i></span>' : '') +
+        (p ? '<span class="stambar ' + condClass(condOf(p)) + '" title="컨디션 ' + condOf(p) + '"><i style="width:' + condOf(p) + '%"></i></span>' : '') +
         '<span class="nm">' + (p ? esc(shortName(p.name)) : slot.pos) + '</span>' +
         '</button>';
     }
@@ -6396,7 +6418,7 @@
         benchHTML += '<div class="pcard-wrap"><button class="pcard ' + (selId === b.id ? 'sel' : '') + (DS.isYouthOrigin(b) ? ' yth' : '') + '" data-act="bench" data-id="' + b.id + '">' +
           '<span class="ph"><img src="' + DS.Art.headSrc(b) + '" alt=""></span>' +
           '<span class="pn">' + esc(shortName(b.name)) + '</span>' +
-          '<span class="stambar pc-stam ' + condClass(condOf(b)) + '" title="체력 ' + condOf(b) + '"><i style="width:' + condOf(b) + '%"></i></span>' +
+          '<span class="stambar pc-stam ' + condClass(condOf(b)) + '" title="컨디션 ' + condOf(b) + '"><i style="width:' + condOf(b) + '%"></i></span>' +
           '<span class="pm">' + posBadge(b.pos, master ? b.pos : DS.posGroup(b.pos)) + '<span class="ov">' + DS.ratingOf(b) + '</span>' +
           roleTagsOf(b).chips + '</span>' +
           (DS.isYouthOrigin(b) ? '<em class="pc-yt">유망주 ×' + DS.YOUTH_EXP_MULT.toFixed(1) + '</em>' : '') +
@@ -6451,7 +6473,7 @@
       '<div class="kpis">' +
       '<div class="kpi"><b class="lime">' + xgEstimate().toFixed(1) + '</b><span>기대득점 xG</span></div>' +
       '<div class="kpi"><b>' + pressLevel() + '</b><span>압박</span></div>' +
-      '<div class="kpi"><b class="coral">-' + staminaCost() + '%</b><span>체력</span></div></div>';
+      '<div class="kpi"><b class="coral">-' + staminaCost() + '%</b><span>컨디션</span></div></div>';
     /* v64 — 라운드당 1군 주급(선발 11 + 벤치 7). 매 리그 라운드에 실제로 차감된다. */
     var wb = wageBill();
     /* v114b — 우측 패널을 세 칸(포메이션 · 전술·지시 · 카드·성향)으로 나눈다.
@@ -6464,7 +6486,7 @@
       '<button role="tab" class="sq-pane-b' + (paneKey === 'form' ? ' on' : '') + '" data-act="sqpane" data-k="form" aria-selected="' + (paneKey === 'form' ? 'true' : 'false') + '">포메이션</button>' +
       '<button role="tab" class="sq-pane-b' + (paneKey === 'tac' ? ' on' : '') + '" data-act="sqpane" data-k="tac" aria-selected="' + (paneKey === 'tac' ? 'true' : 'false') + '">전술·지시</button>' +
       '<button role="tab" class="sq-pane-b' + (paneKey === 'deck' ? ' on' : '') + '" data-act="sqpane" data-k="deck" aria-selected="' + (paneKey === 'deck' ? 'true' : 'false') + '">카드</button>' +
-      '<button role="tab" class="sq-pane-b' + (paneKey === 'team' ? ' on' : '') + '" data-act="sqpane" data-k="team" aria-selected="' + (paneKey === 'team' ? 'true' : 'false') + '">성향·체력</button>' +
+      '<button role="tab" class="sq-pane-b' + (paneKey === 'team' ? ' on' : '') + '" data-act="sqpane" data-k="team" aria-selected="' + (paneKey === 'team' ? 'true' : 'false') + '">성향·컨디션</button>' +
       '</div>';
     var paneForm =
       '<div class="sq-card sq-form"><div class="card-head"><b>포메이션</b>' +
@@ -6491,7 +6513,7 @@
       '<div class="sq-card sq-syn"><div class="card-head"><b>라커룸 성향 · 팀컬러</b><span class="meta">7종 · 3명↑</span></div>' + synHTML +
       '<div class="syn-fx tiny muted">투지=슛·압박 · 창의=스루패스·전환 · 헌신=압박·태클 · 냉정=패스 오차↓ · 기교=돌파 · 화합=패스 정확 · 패기=슛 시도</div>' +
       '<button class="btn ghost sm wide" style="margin-top:4px" data-act="tc7">7각 상성표 보기 ?</button></div>' +
-      '<div class="sq-card sq-mood"><div class="card-head"><b>팀 체력</b><span class="meta">선발 평균 · 로테이션</span></div>' + moodHTML() + '</div>';
+      '<div class="sq-card sq-mood"><div class="card-head"><b>팀 컨디션</b><span class="meta">선발 평균 · 로테이션</span></div>' + moodHTML() + '</div>';
     var paneBody = paneKey === 'tac' ? paneTac : (paneKey === 'deck' ? paneDeck : (paneKey === 'team' ? paneTeam : paneForm));
     box.innerHTML =
       '<div class="sq">' +
@@ -6849,7 +6871,7 @@
   function condPipHTML(p, cls) {
     if (!p) { return ''; }
     var v = condOf(p);
-    return '<span class="stam ' + (cls || 'cond-stam') + ' ' + condClass(v) + '" title="체력 ' + v + ' / 100">' +
+    return '<span class="stam ' + (cls || 'cond-stam') + ' ' + condClass(v) + '" title="컨디션 ' + v + ' / 100">' +
       condBarInner(v) + '</span>';
   }
   function tiredPlayers(limit) {
@@ -6913,13 +6935,13 @@
       toast('이번 라운드 휴식은 이미 사용했습니다. 다음 라운드에 다시 쓸 수 있습니다.');
       return false;
     }
-    if (S.condition >= 100 && tiredCount() === 0) { toast('전원 체력이 이미 최상입니다.'); return false; }
+    if (S.condition >= 100 && tiredCount() === 0) { toast('전원 컨디션이 이미 최상입니다.'); return false; }
     var before = S.condition, gain = restGainNow();
     teamCond(gain);                       /* v106 — 1군 전원이 각자 +N */
     S.restRound = S.round;
     save();
     renderAll();
-    toast('팀 휴식 · 전원 체력 +' + gain + ' (선발 평균 ' + before + ' → ' + S.condition + ' · 라운드당 1회)');
+    toast('팀 휴식 · 전원 컨디션 +' + gain + ' (선발 평균 ' + before + ' → ' + S.condition + ' · 라운드당 1회)');
     return true;
   }
 
@@ -6939,23 +6961,23 @@
   function conditionModalHTML(inClub) {
     var canStart = !!pendingStart && S.condition >= COND_GATE;
     return '<div class="condbox">' +
-      '<div class="cond-row"><span>선발 평균 체력</span><b class="' + (S.condition < COND_WARN ? 'coral' : 'lime') + '">' + S.condition + '</b>' +
+      '<div class="cond-row"><span>선발 평균 컨디션</span><b class="' + (S.condition < COND_WARN ? 'coral' : 'lime') + '">' + S.condition + '</b>' +
       '<span class="tiny muted" style="margin-left:auto">지친 선수 ' + tiredCount() + '명</span></div>' +
       '<div class="cond-bar"><i class="' + (S.condition < COND_WARN ? 'low' : '') + '" style="width:' + clamp(S.condition, 0, 100) + '%"></i></div>' +
       '<div class="ct-list">' + condTiredRowsHTML(4) + '</div>' +
-      '<div class="tiny muted" style="margin:6px 0 8px">경기에 뛴 선수만 체력이 줄고, <b>벤치에서 쉰 선수는 다음 경기 전에 +' + DS.V106.benchRecover + '</b> 회복합니다. 경기 후 ' + condCostText() + ' · 메디컬룸 +' + facValue('medical') +
+      '<div class="tiny muted" style="margin:6px 0 8px">경기에 뛴 선수만 컨디션이 줄고, <b>벤치에서 쉰 선수는 다음 경기 전에 +' + DS.V106.benchRecover + '</b> 회복합니다. 경기 후 ' + condCostText() + ' · 메디컬룸 +' + facValue('medical') +
       ' · 무료 휴식 ' + (restAvailable() ? '가능' : '사용함') + ' · 킥오프 게이트 ' + COND_GATE + '</div>' +
-      '<button class="btn primary wide" data-act="condrest" ' + (restAvailable() ? '' : 'disabled') + '>팀 휴식 · 무료 (전원 체력 +' + restGainNow() + ')</button>' +
-      '<button class="btn dark wide" style="margin-top:5px" data-act="conddrink" ' + (S.money < DRINK_PRICE ? 'disabled' : '') + '>체력 드링크 · ' + fmt(DRINK_PRICE) + ' (전원 +' + DS.V106.drinkGain + ', 지친 선수 +' + (DS.V106.drinkGain + DS.V106.drinkTiredBonus) + ')</button>' +
+      '<button class="btn primary wide" data-act="condrest" ' + (restAvailable() ? '' : 'disabled') + '>팀 휴식 · 무료 (전원 컨디션 +' + restGainNow() + ')</button>' +
+      '<button class="btn dark wide" style="margin-top:5px" data-act="conddrink" ' + (S.money < DRINK_PRICE ? 'disabled' : '') + '>컨디션 드링크 · ' + fmt(DRINK_PRICE) + ' (전원 +' + DS.V106.drinkGain + ', 지친 선수 +' + (DS.V106.drinkGain + DS.V106.drinkTiredBonus) + ')</button>' +
       (adRewardLeft('cond') > 0 ? '<button class="btn dark wide" style="margin-top:5px" data-act="adcond">📺 광고 보고 회복 +' + DS.V106.drinkGain + ' (' + adRewardLeft('cond') + '/3)</button>' : '') +
       (pendingStart ? '<button class="btn ' + (canStart ? 'primary' : 'ghost') + ' wide" style="margin-top:5px" data-act="condgo" ' + (canStart ? '' : 'disabled') + '>' +
-        (canStart ? '이 체력으로 킥오프' : '선발 평균 ' + COND_GATE + ' 이상이어야 킥오프할 수 있습니다') + '</button>' : '') +
+        (canStart ? '이 컨디션으로 킥오프' : '선발 평균 ' + COND_GATE + ' 이상이어야 킥오프할 수 있습니다') + '</button>' : '') +
       '</div>';
   }
 
   function openConditionModal(kind, opt) {
     pendingStart = { kind: kind, opt: opt || {} };
-    setSheet('선발 평균 체력 ' + S.condition + ' — 회복하고 킥오프', conditionModalHTML(), 'narrow');
+    setSheet('선발 평균 컨디션 ' + S.condition + ' — 회복하고 킥오프', conditionModalHTML(), 'narrow');
   }
 
   /* ═════════════════  유소년 아카데미 (v21) ═════════════════
@@ -8970,12 +8992,12 @@
     if (!f.length) { dots = '<span class="tiny muted">아직 경기 기록이 없습니다</span>'; }
     var cls = condClass(avg), label = avg >= 85 ? '매우 좋음' : (avg >= 60 ? '양호' : (avg >= 30 ? '피로' : '위험'));
     return '<div class="mood">' +
-      '<div class="md-top"><span class="md-label st-' + cls + '">선발 평균 체력</span>' +
+      '<div class="md-top"><span class="md-label st-' + cls + '">선발 평균 컨디션</span>' +
       '<b class="md-score st-' + cls + '">' + avg + '</b><em>/100</em>' +
       '<span class="md-raw">지친 선수 <b>' + low + '</b>명</span></div>' +
       '<div class="cond-bar" style="margin-top:4px"><i class="' + (cls === 'lo' ? 'low' : '') + '" style="width:' + clamp(avg, 0, 100) + '%"></i></div>' +
       '<div class="md-form" style="margin-top:4px">' + dots + '</div>' +
-      (compact ? '' : '<div class="md-note">' + label + ' — 경기에 뛴 선수만 체력이 줄고, 벤치에서 쉰 선수는 +' + DS.V106.benchRecover + ' 회복합니다</div>') +
+      (compact ? '' : '<div class="md-note">' + label + ' — 경기에 뛴 선수만 컨디션이 줄고, 벤치에서 쉰 선수는 +' + DS.V106.benchRecover + ' 회복합니다</div>') +
       '<div class="md-mult">전술 시너지 <b>' + (lockSynText() || '없음') + '</b> · 무료 휴식 ' + (restAvailable() ? '가능' : '사용함') + '</div></div>';
   }
   function lockSynText() {
@@ -9112,13 +9134,13 @@
       /* v106 — 개인 체력(초록/노랑/빨강) · v126 — 그 선수만 회복하는 버튼 */
       (inSquad ? (function () {
         var cv = condOf(p), full = cv >= (DS.V106.staminaMax || 100), poor = S.money < HEAL_PRICE;
-        return '<div class="pd-cond"><span class="pd-cond-l">체력</span>' +
+        return '<div class="pd-cond"><span class="pd-cond-l">컨디션</span>' +
           '<span class="cond-bar pd-cond-bar"><i class="' + (condClass(cv) === 'lo' ? 'low' : '') + '" style="width:' + cv + '%"></i></span>' +
           '<b class="' + condClass(cv) + '">' + cv + '</b><span class="tiny muted">/100</span>' +
           '<button class="pd-heal" type="button" data-act="condheal" data-id="' + p.id + '"' +
           (full || poor ? ' disabled aria-disabled="true"' : '') +
-          ' title="' + (full ? '체력이 이미 가득 찼습니다' : (poor ? '금화가 부족합니다 — ' + fmt(HEAL_PRICE) : '그 선수 한 명만 체력을 +' + HEAL_GAIN + ' 회복합니다')) + '">' +
-          '💚 체력 회복 +' + HEAL_GAIN + ' · ' + fmt(HEAL_PRICE) + '원</button>' +
+          ' title="' + (full ? '컨디션이 이미 가득 찼습니다' : (poor ? '금화가 부족합니다 — ' + fmt(HEAL_PRICE) : '그 선수 한 명만 컨디션을 +' + HEAL_GAIN + ' 회복합니다')) + '">' +
+          '💚 컨디션 회복 +' + HEAL_GAIN + ' · ' + fmt(HEAL_PRICE) + '원</button>' +
           '</div>';
       })() : '') +
 
@@ -9970,7 +9992,7 @@
       '<div class="rline"><span>관중</span><b style="margin-left:auto">' + fmt(r.attendance) + '명</b></div>' +
       '<div class="rline"><span>슛</span><b style="margin-left:auto">' + r.shots.home + ' : ' + r.shots.away + '</b></div>' +
       '<div class="rline"><span>패스 · 태클 · 선방</span><b style="margin-left:auto">' + r.passes + ' · ' + r.tackles + ' · ' + r.saves + '</b></div>' +
-      (r.cond ? '<div class="rline"><span>체력</span><b style="margin-left:auto">' + r.cond.before + ' → ' + r.cond.after +
+      (r.cond ? '<div class="rline"><span>컨디션</span><b style="margin-left:auto">' + r.cond.before + ' → ' + r.cond.after +
         ' <span class="' + (r.cond.delta >= 0 ? 'pos' : 'neg') + '">(' + (r.cond.delta >= 0 ? '+' : '') + r.cond.delta + ')</span>' +
         ' <span class="tiny muted">' + (r.cond.result === 'W' ? '승리 — 소모 완화' : (r.cond.result === 'D' ? '무승부 — 보통' : '패배 — 기본 피로')) +
         (r.cond.played ? ' · 뛴 ' + r.cond.played + '명 −' + r.cond.cost + ' · 벤치 ' + r.cond.rested + '명 +' + r.cond.benchRecover : '') + '</span></b></div>' : '') +
@@ -10729,14 +10751,14 @@
     if (lineup.length < 8) { toast('선발 선수가 부족합니다.'); return; }
     if (S.condition < COND_GATE && kind !== 'farewell' && kind !== 'worldcup') {
       /* v25 — 조용히 막지 않고, 바로 회복하고 이어갈 수 있게 모달을 연다 */
-      toast('선발 평균 체력 ' + S.condition + ' — 회복이 필요합니다. 휴식이나 드링크를 고르세요.');
+      toast('선발 평균 컨디션 ' + S.condition + ' — 회복이 필요합니다. 휴식이나 드링크를 고르세요.');
       openConditionModal(kind, opt);
       return;
     }
 
     /* v25c (C1) — 이용권은 '실제로 킥오프까지 간' 경기에서만 1장 차감한다.
        예전에는 체력 모달·라인업 부족으로 되돌아가는 경로에서도 먼저 빠져,
-       '이 체력으로 킥오프'를 누르면 한 경기에 2장이 사라졌다. */
+       '이 컨디션으로 킥오프'를 누르면 한 경기에 2장이 사라졌다. */
     if (kind === 'smatch' || kind === 'tower') { S.smatchTickets--; }
     if (kind === 'tower') { S.v42.tower.tries = (S.v42.tower.tries || 0); }
 
@@ -10899,15 +10921,21 @@
     var playedIds = {}, ri, rp;
     var rsList = (res && res.ratings) || [];
     for (ri = 0; ri < rsList.length; ri++) { if (rsList[ri] && rsList[ri].id) { playedIds[rsList[ri].id] = 1; } }
-    var medK = facValue('medical') + (DS.V107 ? secSubV('recover') : 0), played = 0, rested = 0, dropped = [];
+    var medK = facValue('medical') + (DS.V107 ? secSubV('recover') : 0), played = 0, rested = 0, dropped = [], minsOut = [];
     for (ri = 0; ri < S.squad.length; ri++) {
       rp = S.squad[ri];
       if (!rp) { continue; }
       if (playedIds[rp.id]) {
-        var was = condOf(rp), now0 = was - condCost + medK;
+        /* v130 — 출전 시간 비례: 90분 풀타임 기준 소모량을 '뛴 분 / 90' 만큼만 뺀다.
+           전반 45분만 뛰고 나간 선수·후반 투입 선수는 절반, 15~20분 뛴 선수는 1/5 수준. */
+        var was = condOf(rp);
+        var minsPlayed = (res && res.minutes && typeof res.minutes[rp.id] === 'number') ? res.minutes[rp.id] : 90;
+        var mK = clamp(minsPlayed / 90, 0, 1);
+        var now0 = was - (condCost - medK) * mK;
         setCond(rp, now0);
         played += 1;
-        if (now0 < DS.V106.tiredAt) { dropped.push({ id: rp.id, name: rp.name, from: was, to: condOf(rp) }); }
+        minsOut.push({ id: rp.id, name: rp.name, min: Math.round(minsPlayed), cost: Math.round((condCost - medK) * mK * 10) / 10 });
+        if (now0 < DS.V106.tiredAt) { dropped.push({ id: rp.id, name: rp.name, from: was, to: condOf(rp), min: Math.round(minsPlayed) }); }
       } else {
         setCond(rp, condOf(rp) + DS.V106.benchRecover);
         rested += 1;
@@ -10916,7 +10944,8 @@
     syncTeamCond();
     var condOut = { before: condBefore, after: S.condition, delta: S.condition - condBefore,
       cost: condCost, medical: medK, result: win ? 'W' : (draw ? 'D' : 'L'),
-      played: played, rested: rested, benchRecover: DS.V106.benchRecover, tired: dropped.slice(0, 4) };
+      played: played, rested: rested, benchRecover: DS.V106.benchRecover, tired: dropped.slice(0, 4),
+      partial: minsOut.filter(function (x) { return x.min < 90; }).slice(0, 6) };
     S.money = moneyAdd(reward);
     /* v64 — 공식전 리그 라운드마다 1군 주급을 실제로 정산한다.
        경기 수입을 먼저 넣고, 그 돈에서 1군(선발 11 + 벤치 7) 주급을 뺀다.
@@ -11738,7 +11767,7 @@
         '<div class="vs-mid"><b>VS</b><span>' + oppFormation(opp) + ' · ' + DS.tacticStyle(oppManager(opp).tacticStyle).name + '</span></div>' +
         '<div class="vs-team"><canvas data-emblem="' + opp.emblem + '" data-kit="' + opp.kit.shirt + '|' + opp.kit.trim + '" width="38" height="44"></canvas><span class="nm">' + esc(opp.short) + '</span></div></div>' +
         '<div class="kpis" style="margin-bottom:8px"><div class="kpi"><b class="lime">' + xgEstimate(opp.strength).toFixed(1) + '</b><span>xG</span></div>' +
-        '<div class="kpi"><b>' + pressLevel() + '</b><span>압박</span></div><div class="kpi"><b class="coral">-' + staminaCost() + '%</b><span>체력</span></div></div>' +
+        '<div class="kpi"><b>' + pressLevel() + '</b><span>압박</span></div><div class="kpi"><b class="coral">-' + staminaCost() + '%</b><span>컨디션</span></div></div>' +
         '<button class="btn primary wide" data-act="kickoff">킥오프</button></div>';
       html += scoutHTML(prep);
     }
@@ -12373,7 +12402,11 @@
     for (i = 0; i < st.onPitch.length; i++) {
       it = st.onPitch[i];
       outHTML += '<button class="sub-item' + (subState.outId === it.id ? ' on' : '') + (it.off ? ' off' : '') + '" data-act="subpick" data-side="out" data-id="' + it.id + '" ' + (it.off ? 'disabled' : '') + '>' +
-        '<span class="sp">' + it.role + '</span><span class="sn">' + esc(it.name) + '</span><span class="sr">' + it.rating + '</span></button>';
+        '<span class="sp">' + it.role + '</span><span class="sn">' + esc(it.name) + '</span>' +
+        /* v130 — 교체 판단: 경기 중 체력과 컨디션을 함께 */
+        '<span class="sg' + (typeof it.stam === 'number' && it.stam < 60 ? ' hot' : '') + '">체 ' + (typeof it.stam === 'number' ? it.stam : '-') + '</span>' +
+        '<span class="cg' + (typeof it.cond === 'number' && it.cond <= ADV.condHot ? ' hot' : (typeof it.cond === 'number' && it.cond <= ADV.condWarn ? ' warm' : '')) + '">컨 ' + (typeof it.cond === 'number' ? it.cond : '-') + '</span>' +
+        '<span class="sr">' + it.rating + '</span></button>';
     }
     /* 선택된 OUT 선수의 자리에 대한 적성 표시 */
     var outPos = null, k2;
@@ -12388,11 +12421,13 @@
         '<span class="sp">' + it.pos + '</span><span class="sn">' + esc(it.name) + '</span>' +
         (fit ? '<span class="sf ' + fit.c + '" title="' + fit.l + (apIn ? ' · 적성 ' + apIn.apt + ' (' + apIn.label + ')' : '') + '">' +
           fit.m + (apIn && apIn.tier > 0 ? apIn.apt : '') + '</span>' : '') +
+        (it.allRounder ? '<span class="sg all">ALL</span>' : '') +
+        '<span class="cg ok">컨 ' + (typeof it.cond === 'number' ? it.cond : '-') + '</span>' +
         '<span class="sr">' + it.rating + '</span></button>';
     }
     ov.innerHTML = '<div class="sub-panel">' +
       '<div class="sub-head"><b>선수 교체</b><span>남은 교체 ' + st.subsLeft + '/' + (st.subsMax || 5) + '회 · 최대 5회 · 벤치 ' + st.bench.length + '명' + (halftime ? ' · 하프타임' : '') + '</span></div>' +
-      '<div class="sub-min">현재 ' + st.minute + '분 · 스코어 ' + st.score + '</div>' +
+      '<div class="sub-min">현재 ' + st.minute + '분 · 스코어 ' + st.score + ' · <b>체</b> 경기 중 체력 · <b>컨</b> 컨디션</div>' +
       /* v39 — 지금까지의 교체 기록 (인/아웃이 패널에서도 보인다) */
       ((st.subs && st.subs.length) ? '<div class="sub-log">' + st.subs.map(function (s2) {
         return '<b>🔄 ' + s2.min + "' " + esc(s2.out) + ' → ' + esc(s2.inn) + (s2.pos ? ' · ' + s2.pos : '') + '</b>';
@@ -12425,8 +12460,12 @@
     formSoft: 5.99,     /* 팀 하위 2명이면 이 안에서도 부진으로 본다 — 6.0(기준)은 부진이 아니다 */
     formRank: 2,        /* 팀 하위 2명 — 팀 평균보다 낮으면 부진으로 함께 본다 */
     aptGap: 2,          /* 슬롯 적성이 자기 최고 적성보다 2 이상 낮으면 전술 부적응 */
-    stam: 62,           /* 체력 62% 이하 → 고갈 위험 (하프타임 +11 회복 뒤 값) */
+    stam: 62,           /* 체력 62% 이하 → 고갈 위험 (하프타임 회복 뒤 값) */
+    /* v130 — 교체 우선순위: 컨디션(경기 밖) 먼저, 그다음 경기 중 체력 */
+    condHot: 55,        /* 컨디션 55 이하 = 확실히 아껴야 할 선수 */
     stamProj: 55,       /* v44 (B8) — 전반 소모 속도로 경기 종료 체력을 예상해 55% 이하면 위험군 */
+    condWarn: 70,       /* 컨디션 70 이하 = 관리 권장 */
+    condW: 0.85,        /* 컨디션 1점당 교체 점수(체력 1점당 0.55보다 무겁게 — 컨디션 우선) */
     dropForm: 2,        /* 부진 교체는 OVR -2까지 (더 약한 선수로 바꿔 팀을 약화시키지 않는다) */
     dropUrgent: 5,      /* 체력·경고처럼 어쩔 수 없는 교체는 OVR -5까지 */
     maxRows: 3
@@ -12450,7 +12489,7 @@
 
   /* 추천 1건에 붙일 '왜' — 부진·체력·경고를 한 사람에 여러 개 붙일 수 있다 */
   function advTagsOf(p, lowCut, minute) {
-    var tags = [], score = 0, flags = { form: false, slot: false, stam: false, card: false };
+    var tags = [], score = 0, flags = { form: false, slot: false, stam: false, card: false, cond: false };
     var formLow = (p.rating <= ADV.formAbs) ||
       (p.rating <= lowCut + 0.001 && p.rating <= ADV.formSoft);
     var slotBad = ((p.aptBest || 0) - (p.aptSlot || 0)) >= ADV.aptGap;
@@ -12459,6 +12498,19 @@
     else if (slotBad) { tags.push('📉 전술 부적응'); }
     if (formLow) { score += (6.4 - p.rating) * 12; }
     if (slotBad) { score += 3.5; }
+    /* v130 — 교체 우선순위 1번은 **컨디션**: 경기 밖에서 관리하는 값이라 여기서 아껴 줘야 한다.
+       (컨디션이 낮은 선수를 계속 뛰게 하면 다음 경기 시작 체력까지 무너진다) */
+    var cond = (typeof p.cond === 'number') ? p.cond : 100;
+    p.cond = cond;
+    if (cond <= ADV.condHot) {
+      tags.push('💚 컨디션 ' + cond + ' · 보호 필요');
+      score += (ADV.condHot + 12 - cond) * ADV.condW;
+      flags.cond = true;
+    } else if (cond <= ADV.condWarn) {
+      tags.push('💚 컨디션 ' + cond + ' · 관리 권장');
+      score += (ADV.condWarn + 6 - cond) * ADV.condW * 0.6;
+      flags.cond = true;
+    }
     var proj = projStam(p, minute);
     p.proj = proj;
     if (p.stam <= ADV.stam) {
@@ -12485,7 +12537,9 @@
       if (outP.ovr - b.ovr > maxDrop) { continue; }   /* 너무 약한 후보로 바꿔 팀을 약화시키지 않는다 */
       fit = advFit(b.pos, outP.pos);
       if (!fit.score) { continue; }              /* 골키퍼↔필드플레이어처럼 자리가 안 맞으면 추천하지 않는다 */
-      val = fit.score + b.ovr * 0.9 + ((b.apt && b.apt[outP.pos]) || 1) * 1.2;
+      /* v130 — 벤치 후보는 컨디션이 넉넉한 선수·올라운더(ALL)를 먼저 본다 */
+      val = fit.score + b.ovr * 0.9 + ((b.apt && b.apt[outP.pos]) || 1) * 1.2 +
+        ((typeof b.cond === 'number' ? b.cond : 100) - 70) * 0.35 + (b.allRounder ? 8 : 0);
       if (!best || val > best.val) { best = { b: b, fit: fit, val: val }; }
     }
     return best;
@@ -12511,7 +12565,7 @@
       return a.p.stam - b.p.stam;
     });
     for (i = 0; i < cands.length && rows.length < ADV.maxRows; i++) {
-      var drop = (cands[i].flags.stam || cands[i].flags.card) ? ADV.dropUrgent : ADV.dropForm;
+      var drop = (cands[i].flags.stam || cands[i].flags.card || cands[i].flags.cond) ? ADV.dropUrgent : ADV.dropForm;
       var pick = advBestBench(cands[i].p, st, taken, drop);
       if (!pick) { continue; }
       taken[pick.b.id] = 1;
@@ -12536,6 +12590,7 @@
         '<div class="adv-l1">' + posBadge(o.pos) + '<span class="adv-name">' + esc(o.name) + '</span>' +
           '<span class="adv-lmeta"><span class="adv-st' + (o.stam <= 40 ? ' hot' : '') + '">체력 ' + o.stam + '%' +
           (o.proj != null && o.proj < o.stam ? ' → ' + o.proj + '%' : '') + '</span>' +
+          '<span class="adv-cd' + ((typeof o.cond === 'number' && o.cond <= ADV.condHot) ? ' hot' : ((typeof o.cond === 'number' && o.cond <= ADV.condWarn) ? ' warm' : '')) + '">컨디션 ' + (typeof o.cond === 'number' ? o.cond : 100) + '</span>' +
           '<span class="adv-rt">평점 ' + o.rating.toFixed(1) + '</span></span></div>' +
         '<div class="adv-l2">' + advTagHTML(r.tags) + '</div>' +
       '</div>' +
@@ -12545,6 +12600,8 @@
           '<span class="adv-fit ' + r.fit.cls + '" title="' + (r.fit.label || '') + '">' + r.fit.mark + '</span></div>' +
         '<div class="adv-l2"><span class="adv-ovr">OVR ' + b.ovr + '</span>' +
           '<span class="adv-diff' + (diff >= 0 ? ' up' : ' down') + '">' + (diff >= 0 ? '+' : '') + diff + '</span>' +
+          '<span class="adv-cd ok">컨디션 ' + (typeof b.cond === 'number' ? b.cond : 100) + '</span>' +
+          (b.allRounder ? '<span class="adv-all">ALL</span>' : '') +
           '<span class="adv-bench">미출전</span></div>' +
       '</div>' +
       '<button class="adv-go" data-act="advsub" data-out="' + o.id + '" data-in="' + b.id + '"' +
@@ -12590,7 +12647,7 @@
       '<div class="adv-head"><b>📋 수석코치 하프타임 교체 추천서</b>' +
         '<span class="adv-meta">전반 ' + st.minute + "' · " + st.score[0] + ' : ' + st.score[1] +
         ' · 남은 교체 ' + st.subsLeft + '/' + (st.subsMax || 5) + '회</span></div>' +
-      '<div class="adv-sub">전반 평점·체력·경고를 기준으로 최대 ' + ADV.maxRows + '명 · 같은 포지션 미출전 벤치를 1:1로 붙였습니다</div>';
+      '<div class="adv-sub">컨디션 우선 · 경기 중 체력·평점·경고를 함께 봐 최대 ' + ADV.maxRows + '명 · 같은 포지션 미출전 벤치를 1:1로 붙였습니다</div>';
     for (i = 0; i < advDone.length; i++) { html += advDoneHTML(advDone[i]); }
     if (rows.length) {
       html += '<div class="adv-rows">';
@@ -15312,7 +15369,7 @@
       out += '<div class="card"><div class="card-head"><b>라커룸 성향 · 팀 체력</b><span class="meta">성향 · 연승/연패</span></div>' +
         moodHTML() +
         '<div class="tiny muted" style="margin-top:4px">선발 11명 성향: ' + lockSynText() + ' — 같은 성향 3명 이상이면 경기 엔진에 시너지가 붙습니다</div></div>' +
-        '<div class="card"><div class="card-head"><span class="dot"></span><b>팀 체력 · 회복</b><span class="meta">개인 체력 · 휴식</span></div>' +
+        '<div class="card"><div class="card-head"><span class="dot"></span><b>팀 컨디션 · 회복</b><span class="meta">개인 컨디션 · 휴식</span></div>' +
         conditionModalHTML(true) + '</div>' +
         formDramaHTML() +
         veteranCoachHTML() +          /* v80 — 클럽 > 구단에서도 플레잉 코치 효과를 바로 본다 */
@@ -15415,12 +15472,12 @@
       out += '<div class="card span2"><div class="card-head"><b>라커룸 성향 · 팀 체력</b><span class="meta">성향 · 연승/연패</span></div>' +
         moodHTML() +
         '<div class="tiny muted" style="margin-top:4px">선발 11명 성향: ' + lockSynText() + ' — 같은 성향 3명 이상이면 경기 엔진에 시너지가 붙습니다</div></div>' +
-        '<div class="card span2"><div class="card-head"><span class="dot"></span><b>팀 체력 · 회복</b><span class="meta">개인 체력 · 휴식</span></div>' +
+        '<div class="card span2"><div class="card-head"><span class="dot"></span><b>팀 컨디션 · 회복</b><span class="meta">개인 컨디션 · 휴식</span></div>' +
         conditionModalHTML(true) + '</div>' +
         '<div class="card tight"><div class="card-head"><b>처방 아이템</b><span class="meta">드링크 · 회복 파티</span></div>' +
         '<div class="row between" style="margin-bottom:5px"><span class="tiny muted">체력 드링크 · 체력 +' + DS.V106.drinkGain + '</span>' +
         '<button class="btn sm" data-act="item" data-k="drink" ' + (S.money < DRINK_PRICE ? 'disabled' : '') + '>' + fmt(DRINK_PRICE) + '</button></div>' +
-        '<div class="row between"><span class="tiny muted">회복 파티 · 전원 체력 +12</span>' +
+        '<div class="row between"><span class="tiny muted">회복 파티 · 전원 컨디션 +12</span>' +
         '<button class="btn sm" data-act="item" data-k="party" ' + (S.money < 900 ? 'disabled' : '') + '>900</button></div></div>' +
         formDramaHTML() + rosterHTML();
     } else if (cs === 'training') {
@@ -15589,7 +15646,7 @@
       '<div class="tiny muted" style="margin-top:5px">누적 효과 — 매치데이 +' + Math.round((pf.mday || 0) * 100) + '% · 승리 팬 +' + Math.round((pf.fans || 0) * 100) + '% · 시작 체력 +' + (pf.startCond || 0) + '</div>' +
       '</div>' +
       '<div class="card"><div class="card-head"><b>✈️ 특급 해외 전지훈련</b><span class="meta">시즌 ' + (DS.V107.CAMP.perSeason - campLeft) + '/' + DS.V107.CAMP.perSeason + '</span></div>' +
-      '<div class="tiny muted" style="margin-bottom:6px">전 선수 EXP +' + fmt(DS.V107.CAMP.exp) + ' · 체력 +' + DS.V107.CAMP.cond + ' · 팬 +' + DS.V107.CAMP.fans + ' — 1회 ' + fmt(DS.V107.CAMP.cost) + '</div>' +
+      '<div class="tiny muted" style="margin-bottom:6px">전 선수 EXP +' + fmt(DS.V107.CAMP.exp) + ' · 컨디션 +' + DS.V107.CAMP.cond + ' · 팬 +' + DS.V107.CAMP.fans + ' — 1회 ' + fmt(DS.V107.CAMP.cost) + '</div>' +
       '<button class="btn sm wide ' + (campLeft > 0 && S.money >= DS.V107.CAMP.cost ? 'primary' : 'ghost') + '" data-act="v107camp"' +
       (campLeft <= 0 || S.money < DS.V107.CAMP.cost ? ' disabled' : '') + '>' +
       (campLeft <= 0 ? '이번 시즌 전지훈련 완료' : '전지훈련 보내기 · ' + fmt(DS.V107.CAMP.cost)) + '</button></div>';
@@ -16683,7 +16740,7 @@
       save();
       if (pendingStart) { openConditionModal(pendingStart.kind, pendingStart.opt); }
       else { renderAll(); }
-      toast('체력 드링크 · 전원 체력 +' + cg + ' (지친 선수 +' + (cg + DS.V106.drinkTiredBonus) + ') · 평균 ' + S.condition);
+      toast('컨디션 드링크 · 전원 컨디션 +' + cg + ' (지친 선수 +' + (cg + DS.V106.drinkTiredBonus) + ') · 평균 ' + S.condition);
       return;
     }
     if (act === 'condclub') { closeModal(); setTab('club'); return; }
@@ -16693,7 +16750,7 @@
       if (!hp) { return; }
       var hr = healOnePlayer(hp);
       if (!hr.ok) {
-        toast(hr.why === 'full' ? '이미 체력이 가득 찼습니다.' : ('금화가 부족합니다 — 개인 회복 ' + fmt(HEAL_PRICE)));
+        toast(hr.why === 'full' ? '이미 컨디션이 가득 찼습니다.' : ('금화가 부족합니다 — 개인 회복 ' + fmt(HEAL_PRICE)));
         return;
       }
       playerModal(hp); renderAll();          /* 모달과 메인(체력 바·금화) 동기화 */
@@ -16846,8 +16903,8 @@
     if (act === 'normalScout') { doScoutNormal(); return; }
     if (act === 'item') {
       var kk = t.getAttribute('data-k');
-      if (kk === 'drink') { if (S.money < DRINK_PRICE) { toast('금화가 부족합니다.'); return; } S.money -= DRINK_PRICE; teamCond(DS.V106.drinkGain, { tiredBonus: DS.V106.drinkTiredBonus, tiredBelow: 40 }); save(); renderAll(); toast('체력 드링크 · 전원 체력 +' + DS.V106.drinkGain + ' · 평균 ' + S.condition); }
-      else { if (S.money < 900) { toast('금화가 부족합니다.'); return; } S.money -= 900; teamCond(12); save(); renderAll(); toast('회복 파티 · 전원 체력 +12'); }
+      if (kk === 'drink') { if (S.money < DRINK_PRICE) { toast('금화가 부족합니다.'); return; } S.money -= DRINK_PRICE; teamCond(DS.V106.drinkGain, { tiredBonus: DS.V106.drinkTiredBonus, tiredBelow: 40 }); save(); renderAll(); toast('컨디션 드링크 · 전원 컨디션 +' + DS.V106.drinkGain + ' · 평균 ' + S.condition); }
+      else { if (S.money < 900) { toast('금화가 부족합니다.'); return; } S.money -= 900; teamCond(12); save(); renderAll(); toast('회복 파티 · 전원 컨디션 +12'); }
       return;
     }
 
@@ -17361,7 +17418,7 @@
     d.condition = 100;
     d.restRound = -1;
     if (!d.log) { d.log = []; }
-    d.log.push('v102 새 구단 시작 — 체력 100 · 무료 회복 초기화');
+    d.log.push('v102 새 구단 시작 — 컨디션 100 · 무료 회복 초기화');
     return true;
   }
 
@@ -18236,12 +18293,12 @@
       '<div class="lg-kpi"><b>' + (st.cont + st.cwc) + '</b><span>대륙+월드컵</span></div>' +
       '</div>' +
       '<div class="tiny muted" style="margin-top:4px">FA컵 ' + st.cup + '회 · 대륙 챔피언스 ' + st.cont + '회 · 클럽 월드컵 ' + st.cwc + '회 · ' +
-      '영구 버프 훈련·체력·유소년 +' + lgBuffPct('train') + '%</div>' +
+      '영구 버프 훈련·컨디션·유소년 +' + lgBuffPct('train') + '%</div>' +
       (rows ? '<div class="band">연대기<span>최근 12시즌</span></div>' + rows : '<div class="tiny muted" style="margin-top:4px">아직 연대기가 없습니다 — 시즌을 마치면 기록됩니다.</div>') +
       '</div>';
     var legacy = '<div class="card"><div class="card-head"><b>영구 결번 · 레전드 동상</b><span class="meta">' + (L.legacy.numbers || []).length + '명</span></div>' +
       (nums || '<div class="tiny muted">아직 결번이 없습니다. 통산 100경기 또는 5시즌 이상 뛴 레전드가 은퇴하면 등번호가 영구 결번되고 구단 버프(+1%)가 붙습니다.</div>') +
-      '<div class="tiny muted" style="margin-top:4px">결번 1명당 훈련·체력·유소년 +1% (최대 +' + LG_STARS_MAX + '%)</div></div>';
+      '<div class="tiny muted" style="margin-top:4px">결번 1명당 훈련·컨디션·유소년 +1% (최대 +' + LG_STARS_MAX + '%)</div></div>';
     var totals = '<div class="card"><div class="card-head"><b>통산 기록</b><span class="meta">100시즌 보존</span></div>' +
       (recTable('최다 득점', L.records.goals, { k: 'g', u: '골' }) +
         recTable('최다 도움', L.records.assists, { k: 'a', u: '도움' }) +

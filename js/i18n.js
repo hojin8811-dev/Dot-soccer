@@ -440,13 +440,13 @@
   /* ───────────────────────── 제목·메타 ───────────────────────── */
   /* v116 — 긴급 수정(가독성·겹침·이름 표시). 문구는 7개 언어로 손번역. */
   var TITLES = {
-    ko: '꼬마일레븐 FC v127 — 📖 구단 백과사전 6탭(성장·성향·전술·체력·대회·유소년) · 첫 브리핑 뒤 자동 열림 · 7개 언어 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v127 — Club Encyclopedia in 6 tabs (Growth · Traits · Tactics · Stamina · Tournaments · Youth) · opens right after the first briefing · 7 languages · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v127 — クラブ百科事典6タブ(成長・性格・戦術・体力・大会・ユース) · 初回ブリーフィング後に自動で開く · 7言語 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v127 — 俱樂部百科全書6分頁(成長·性格·戰術·體力·大賽·青年) · 首次簡報後自動開啟 · 7種語言 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v127 — Bách khoa toàn thư CLB 6 tab (Phát triển · Tính cách · Chiến thuật · Thể lực · Giải đấu · Trẻ) · tự mở sau buổi họp đầu tiên · 7 ngôn ngữ · RPG quản lý CLB',
-    es: 'Little Eleven FC v127 — Enciclopedia del club en 6 pestañas (Crecimiento · Rasgos · Táctica · Resistencia · Torneos · Cantera) · se abre tras la primera charla · 7 idiomas · RPG de gestión de club',
-    pt: 'Little Eleven FC v127 — Enciclopédia do clube em 6 abas (Crescimento · Traços · Tática · Resistência · Torneios · Base) · abre após o primeiro briefing · 7 idiomas · RPG de gestão de clube'  };
+    ko: '꼬마일레븐 FC v130 — 경기 중 체력 구간(주황 -10% · 빨강 -20%) · 시작 체력 N → N분에 빨강 · 능력치 90+ 판정 · 컨디션/체력 구분 · 7개 언어 · 축구 구단 경영 RPG',
+    en: 'Little Eleven FC v130 — in-match stamina tiers (orange -10% · red -20%) · stamina N hits red at minute N · 90+ ratings on the pitch · condition vs stamina · 7 languages · Football Club Manager RPG',
+    ja: 'リトルイレブンFC v130 — 試合中スタミナ段階(オレンジ-10%・赤-20%) · 開始スタミナNはN分で赤 · 90以上の能力がそのまま · コンディションとスタミナの区別 · 7言語 · サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC v130 — 比賽中體力分段(橘 -10% · 紅 -20%) · 起始體力 N 於 N 分鐘轉紅 · 90 以上能力直接呈現 · 狀態與體力區分 · 7 種語言 · 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC v130 — thể lực trong trận theo mức (cam -10% · đỏ -20%) · thể lực N chuyển đỏ ở phút N · chỉ số 90+ thể hiện đúng · phân biệt thể trạng và thể lực · 7 ngôn ngữ · RPG quản lý CLB',
+    es: 'Little Eleven FC v130 — resistencia por tramos en el partido (naranja -10% · rojo -20%) · resistencia N llega al rojo en el minuto N · valoraciones 90+ reales · condición vs resistencia · 7 idiomas · RPG de gestión de club',
+    pt: 'Little Eleven FC v130 — vigor por faixas na partida (laranja -10% · vermelho -20%) · vigor N chega ao vermelho no minuto N · notas 90+ reais · condição vs vigor · 7 idiomas · RPG de gestão de clube'  };
 
 
   function syncChrome() {

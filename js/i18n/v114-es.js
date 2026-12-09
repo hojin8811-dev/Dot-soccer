@@ -62,7 +62,7 @@
     '포메이션': 'Formación',
     '전술·지시': 'Táctica',
     '카드': 'Cartas',
-    '성향·체력': 'Rasgos·Resistencia',
+    '성향·컨디션': 'Rasgos·Resistencia',
     '마이팀 패널': 'Panel de mi equipo',
     '자동 배치': 'Auto alineac.',
     '역할 지정': 'Roles',

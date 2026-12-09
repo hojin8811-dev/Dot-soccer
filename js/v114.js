@@ -25,7 +25,7 @@
       foot: 'office',
       b: {
         tactics: { ico: '📐', n: '전술 연구소', d: '훈련 교본 · 전술 조각 전수 · 감독 스킬', img: 'bldg_tactics' },
-        medical: { ico: '🏥', n: '메디컬 센터', d: '라커룸 시너지 · 선수 체력 · 무료 휴식', img: 'bldg_medical' },
+        medical: { ico: '🏥', n: '메디컬 센터', d: '라커룸 시너지 · 선수 컨디션 · 무료 휴식', img: 'bldg_medical' },
         youth: { ico: '🌱', n: '유소년 아카데미', d: '유망주 육성 · 승격 · 졸업', img: 'bldg_youth' },
         training: { ico: '🏋️', n: '훈련장 · 2군실', d: '특훈 · 롤 진화 · 2군 · 플레잉 코치', img: 'bldg_training' },
         hof: { ico: '🏆', n: '명예의 전당', d: '우승 컵 · 통산 기록 · 레전드', img: 'bldg_hof' },

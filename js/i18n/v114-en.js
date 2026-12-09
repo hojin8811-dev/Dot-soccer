@@ -62,7 +62,7 @@
     '포메이션': 'Formation',
     '전술·지시': 'Tactics',
     '카드': 'Cards',
-    '성향·체력': 'Traits·Stamina',
+    '성향·컨디션': 'Traits·Stamina',
     '마이팀 패널': 'My Team panels',
     '자동 배치': 'Auto lineup',
     '역할 지정': 'Roles',

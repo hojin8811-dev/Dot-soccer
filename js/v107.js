@@ -139,7 +139,7 @@
       nodes: [
         { k: 'sd1', name: '한 번에 앞으로', cost: 6, desc: '슛 시도 +6% · 슛 정확도 +1%p', fx: { shotProb: 0.06, acc: 0.01 } },
         { k: 'sd2', name: '공중 결투', cost: 10, desc: '박스 안 xG +0.03 · 태클 +2', fx: { boxXg: 0.03, def: 2 }, req: 'sd1' },
-        { k: 'sd3', name: '몸으로 버티기', cost: 15, desc: '상대 결정력 −2% · 시작 체력 +3', fx: { oppXg: 0.02, startCond: 3 }, req: 'sd2' }
+        { k: 'sd3', name: '몸으로 버티기', cost: 15, desc: '상대 결정력 −2% · 시작 컨디션 +3', fx: { oppXg: 0.02, startCond: 3 }, req: 'sd2' }
       ]
     },
     hybrid3241: {
@@ -315,7 +315,7 @@
     /* 의전 비서 — 협상 자리 */
     sec_harin: { own: { k: 'nego', v: 0.04, label: '이적 영입 할인 4%' } },
     /* 메디컬 트레이너 — 회복 */
-    sec_segyeong: { own: { k: 'recover', v: 1, label: '경기 후 체력 회복 +1' } },
+    sec_segyeong: { own: { k: 'recover', v: 1, label: '경기 후 컨디션 회복 +1' } },
     /* 명예·시상 담당 — 기록과 유소년 */
     sec_chaerin: { own: { k: 'youth', v: 0.05, label: '유소년 성장 +5%' } }
   };
@@ -372,12 +372,12 @@
   var PRESTIGE = [
     { lv: 1, name: '관중석 증축', cost: 8000, fx: { mday: 0.03, fans: 0.02 }, desc: '홈 매치데이 +3% · 승리 팬 +2%' },
     { lv: 2, name: '조명 타워', cost: 14000, fx: { mday: 0.03, fans: 0.02 }, desc: '홈 매치데이 +3% · 승리 팬 +2%' },
-    { lv: 3, name: '하이브리드 잔디', cost: 22000, fx: { startCond: 2, mday: 0.02 }, desc: '경기 시작 전원 체력 +2 · 매치데이 +2%' },
+    { lv: 3, name: '하이브리드 잔디', cost: 22000, fx: { startCond: 2, mday: 0.02 }, desc: '경기 시작 전원 컨디션 +2 · 매치데이 +2%' },
     { lv: 4, name: '전광판', cost: 34000, fx: { fans: 0.04, rep: 1 }, desc: '승리 팬 +4% · 시즌 명성 +1' },
     { lv: 5, name: '스카이박스', cost: 49000, fx: { mday: 0.05, sponsor: 0.03 }, desc: '매치데이 +5% · 스폰서 +3%' },
     { lv: 6, name: '실내 훈련동', cost: 68000, fx: { train: 0.05 }, desc: '훈련·경기 EXP +5%' },
     { lv: 7, name: '클럽 뮤지엄', cost: 93000, fx: { fans: 0.06, rep: 2 }, desc: '승리 팬 +6% · 시즌 명성 +2' },
-    { lv: 8, name: '프레스티지 아레나', cost: 132000, fx: { mday: 0.06, startCond: 3 }, desc: '매치데이 +6% · 시작 체력 +3' }
+    { lv: 8, name: '프레스티지 아레나', cost: 132000, fx: { mday: 0.06, startCond: 3 }, desc: '매치데이 +6% · 시작 컨디션 +3' }
   ];
   V.PRESTIGE = PRESTIGE;
   V.prestigeOf = function (lv) {
@@ -399,7 +399,7 @@
     return out;
   };
 
-  /* 특급 해외 전지훈련 — 시즌 2회까지, 1회 6,500골드. 전 선수 EXP +900 · 체력 +8 */
+  /* 특급 해외 전지훈련 — 시즌 2회까지, 1회 6,500골드. 전 선수 EXP +900 · 컨디션 +8 */
   V.CAMP = { cost: 6500, perSeason: 2, exp: 900, cond: 8, fans: 300 };
 
   /* ═══════════════════════════════════════════════════════════════

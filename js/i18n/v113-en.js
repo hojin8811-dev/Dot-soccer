@@ -48,7 +48,7 @@
 "주간 정산": "Weekly settlement",
 "디비전 승격 — {t}": "Division promoted — {t}",
 "{m}월 {d}일": "{m}/{d}",
-"선발 평균 체력(경기 중) {c}": "Starting XI average stamina (in match) {c}",
+"선발 평균 체력(경기 중) {c}": "Starting XI average condition (in match) {c}",
 "지친 선수 {n}명": "{n} tired",
 "시너지 {s}": "Synergy {s}",
 "해당 없음": "none",

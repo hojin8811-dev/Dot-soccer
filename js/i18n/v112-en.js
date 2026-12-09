@@ -70,7 +70,7 @@
 "내려서 기다리다 한 번에 뒤집는다": "Sit deep, wait, then flip it in one move",
 "강팀 상대로 유독 강하다. “먼저 넣지 말고 먼저 버텨라”가 지론이고, 버티는 동안 관중석은 조용히 지친다.": "Unusually strong against the big clubs. \"Do not score first, survive first\" is his creed, and while his team survives the stand quietly tires.",
 "전방에서부터 세 명이 물고 늘어진다": "Three men snapping at you from the front",
-"선수 시절 압박 하나로 이름을 남겼다. 후반 체력 관리가 영원한 숙제이고, 그는 아직도 그 숙제를 다음 주로 미룬다.": "He made his name with pressing as a player. Second-half fitness is the eternal homework, and he keeps postponing it to next week.",
+"선수 시절 압박 하나로 이름을 남겼다. 후반 컨디션 관리가 영원한 숙제이고, 그는 아직도 그 숙제를 다음 주로 미룬다.": "He made his name with pressing as a player. Second-half fitness is the eternal homework, and he keeps postponing it to next week.",
 "짧게 주고 짧게 받는다 — 점유가 곧 수비": "Short give, short take — possession is defence",
 "패스 하나를 백 번 반복시킨다. 선수들은 지루해하지만 결과는 늘 따라오고, 그 결과가 지루함을 이긴다.": "He repeats one pass a hundred times. His players get bored, the results keep coming, and the results beat the boredom.",
 "크게 걷어내고 머리로 싸운다": "Hoof it clear and fight for the header",

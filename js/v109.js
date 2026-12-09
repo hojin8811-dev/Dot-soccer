@@ -451,9 +451,9 @@
         { k: 'open', name: '명단 공개로 정면 돌파', desc: '여론 +2 · 조직력 +1', opinion: 2, value: 1 },
         { k: 'ignore', name: '무대응', desc: '여론 −3 · 조직력 +2', opinion: -3, value: 2 }
       ] },
-    { k: 'heat', name: '폭염 특보', desc: '대회 첫 경기 체감 35도. 체력 관리가 승부를 가릅니다.',
+    { k: 'heat', name: '폭염 특보', desc: '대회 첫 경기 체감 35도. 컨디션 관리가 승부를 가릅니다.',
       opts: [
-        { k: 'rotate', name: '로테이션 강행', desc: '여론 +1 · 조직력 +1 (체력 회복)', opinion: 1, value: 1, stamina: 6 },
+        { k: 'rotate', name: '로테이션 강행', desc: '여론 +1 · 조직력 +1 (컨디션 회복)', opinion: 1, value: 1, stamina: 6 },
         { k: 'push', name: '주전으로 밀어붙이기', desc: '여론 −2 · 조직력 +2', opinion: -2, value: 2 }
       ] }
   ];
@@ -538,7 +538,7 @@
         out.rival.push({ tid: q.homeTeam, name: q.name });
       }
     }
-    /* 변수 '로테이션' 선택은 내 선수 체력 회복 */
+    /* 변수 '로테이션' 선택은 내 선수 컨디션 회복 */
     if (w.event && w.mod && w.mod.stamina) {
       for (i = 0; i < st.squad.length; i++) {
         if (inSquad.some(function (x) { return x && x.homeTeam === 'me' && x.id === st.squad[i].id; })) {

@@ -70,7 +70,7 @@
 "내려서 기다리다 한 번에 뒤집는다": "Recuar, esperar e virar de uma vez",
 "강팀 상대로 유독 강하다. “먼저 넣지 말고 먼저 버텨라”가 지론이고, 버티는 동안 관중석은 조용히 지친다.": "Surpreendentemente forte contra os grandes. \"Não faça o gol primeiro, aguente primeiro\" é o lema dele, e enquanto o time aguenta a arquibancada cansa em silêncio.",
 "전방에서부터 세 명이 물고 늘어진다": "Três homens mordendo desde a frente",
-"선수 시절 압박 하나로 이름을 남겼다. 후반 체력 관리가 영원한 숙제이고, 그는 아직도 그 숙제를 다음 주로 미룬다.": "Fez o nome pressionando como jogador. O físico do segundo tempo é a tarefa eterna, e ele segue empurrando para a semana que vem.",
+"선수 시절 압박 하나로 이름을 남겼다. 후반 컨디션 관리가 영원한 숙제이고, 그는 아직도 그 숙제를 다음 주로 미룬다.": "Fez o nome pressionando como jogador. O físico do segundo tempo é a tarefa eterna, e ele segue empurrando para a semana que vem.",
 "짧게 주고 짧게 받는다 — 점유가 곧 수비": "Toca curto, devolve curto — posse é defesa",
 "패스 하나를 백 번 반복시킨다. 선수들은 지루해하지만 결과는 늘 따라오고, 그 결과가 지루함을 이긴다.": "Repete um passe cem vezes. Os jogadores se entediam, os resultados continuam vindo e os resultados vencem o tédio.",
 "크게 걷어내고 머리로 싸운다": "Chutão para longe e briga de cabeça",

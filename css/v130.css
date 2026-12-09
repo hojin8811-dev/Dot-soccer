@@ -1,0 +1,51 @@
+/*! 꼬마일레븐 FC v130 — 컨디션/체력 두 값을 교체 화면에서 함께 보여 주는 칩.
+   · .adv-cd  교체 추천서의 컨디션 칩 (hot 55 이하 · warm 70 이하)
+   · .sub-item .sg/.cg  직접 교체 목록의 '체 N' · '컨 N' 미니 칩
+   · .adv-all 벤치 올라운더(ALL) 표시
+   좁은 화면(740×360)에서도 한 줄을 유지하려고 글자는 8px, 패딩은 최소로 둔다. */
+
+.adv-lmeta .adv-cd,
+.adv-l2 .adv-cd {
+  display: inline-block; font-size: 8.5px; font-weight: 900; letter-spacing: -0.2px;
+  padding: 1px 5px; border-radius: 999px; color: #123006;
+  background: #cdef94;
+  border: 1px solid #8fbf35;
+}
+.adv-lmeta .adv-cd.warm,
+.adv-l2 .adv-cd.warm { color: #4a3200; background: #ffd766; border-color: #c69a1e; }
+.adv-lmeta .adv-cd.hot,
+.adv-l2 .adv-cd.hot { color: #5c1208; background: #ff9d85; border-color: #c94a28; }
+.adv-l2 .adv-cd.ok { color: #123006; background: #bfe873; border-color: #7fae2c; }
+
+.adv-all {
+  display: inline-block; font-size: 8px; font-weight: 900; letter-spacing: 0.2px;
+  padding: 1px 4px; border-radius: 5px; color: #2e4a12;
+  background: #c8f169; border: 1px solid rgba(90, 130, 20, 0.45);
+}
+
+/* 직접 교체 목록 미니 칩 — '체 78' · '컨 64' */
+.sub-item .sg,
+.sub-item .cg {
+  flex: 0 0 auto; font-size: 7.5px; font-weight: 900; letter-spacing: -0.3px;
+  padding: 1px 3px; border-radius: 4px; white-space: nowrap;
+  background: rgba(120, 170, 220, 0.20); color: #2f5378; border: 1px solid rgba(70, 120, 170, 0.28);
+}
+.sub-item .sg.hot { background: rgba(255, 120, 90, 0.26); color: #8f2417; border-color: rgba(190, 70, 40, 0.4); }
+.sub-item .cg { background: rgba(200, 241, 105, 0.28); color: #3f6b12; border-color: rgba(120, 160, 40, 0.35); }
+.sub-item .cg.warm { background: rgba(255, 210, 90, 0.32); color: #8a5a10; border-color: rgba(190, 140, 20, 0.4); }
+.sub-item .cg.hot { background: rgba(255, 120, 90, 0.30); color: #8f2417; border-color: rgba(190, 70, 40, 0.45); }
+.sub-item .sg.all { background: #c8f169; color: #2e4a12; border-color: rgba(90, 130, 20, 0.45); }
+
+/* 낮은 가로 화면 — 이름이 먼저 줄고 칩은 남는다 */
+@media (max-height: 380px) {
+  .sub-item .sg, .sub-item .cg { font-size: 7px; padding: 0 2px; }
+  .adv-lmeta .adv-cd, .adv-l2 .adv-cd { font-size: 8px; padding: 0 4px; }
+}
+
+/* 상위 규칙(#m-overlay .adv-lmeta span)보다 세게 — 라임 칩 위 글자는 진한 초록 */
+#m-overlay .adv-lmeta .adv-cd,
+#m-overlay .adv-l2 .adv-cd { color: #123006; }
+#m-overlay .adv-lmeta .adv-cd.warm,
+#m-overlay .adv-l2 .adv-cd.warm { color: #4a3200; }
+#m-overlay .adv-lmeta .adv-cd.hot,
+#m-overlay .adv-l2 .adv-cd.hot { color: #5c1208; }

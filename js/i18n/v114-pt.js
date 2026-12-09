@@ -62,7 +62,7 @@
     '포메이션': 'Formação',
     '전술·지시': 'Tática',
     '카드': 'Cartas',
-    '성향·체력': 'Traços·Resistência',
+    '성향·컨디션': 'Traços·Resistência',
     '마이팀 패널': 'Painel do meu time',
     '자동 배치': 'Auto escala',
     '역할 지정': 'Funções',

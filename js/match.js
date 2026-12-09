@@ -1130,6 +1130,85 @@
     };
   }
   var v128t = blankV128();
+  /* ═════════════ v130 — 능력치를 경기장 안에서 그대로 체감시키는 판정 보정 ═════════════
+     호진님: "전체 능력치를 경기장내에 알맞게 맞추자는거야" · "패스도 90이상이면 거의 그대로 퍼센트 적용,
+             나머지 수비수들도, 슈팅이나 결정력은 밸런스 안 깨지게"
+     ① **abK(v)** — 세부 능력치(20~99) → 판정 계수. 55 = 1.00, 90 = 1.126, 99 = 1.158,
+        40 = 0.892, 30 = 0.82. v98까지 엔진이 쓰던 DS.subK(span 0.24~0.50)는 90 과 60 의 차이가
+        4~8%뿐이라 '능력치가 화면 숫자대로 느껴지지 않는다'는 지적을 받았다. 그 자리를 이 곡선으로 바꾼다.
+     ② **passP()** — 패스 성공 확률을 능력치에서 직접 계산한다(패스 90 = 90% 내외).
+        성공으로 뽑힌 패스는 길목 차단 저항이 커지고 리시버 트래핑이 안정되고,
+        실패로 뽑힌 패스는 오차가 커져 실제로 끊긴다. (물리·궤적·연출은 그대로)
+     ③ **stamK(p)** — 체력 구간 패널티. 주황(30~59) = ×0.90 · 빨강(30 미만) = ×0.80.
+        이동·패스·수비·슈팅·GK 판정 전부에 같은 계수가 곱해진다.
+     ④ **drainKOf(p)** — 체력 소모 곡선. 시작 체력 S0 인 선수는 **S0분에 빨강(30%)** 에 들어오도록
+        선수마다 소모 계수를 맞춘다(하프타임 +11 회복까지 계산). → 90 시작은 90분, 60 시작은 60분. */
+  var V130 = {
+    on: true,
+    lo: 30,                 /* 빨강(과 기존 체력바 lo) 임계 */
+    mid: 60,                /* 초록(hi) 임계 — game.js condClass 와 같은 값 */
+    kOrange: 0.90,          /* 주황 구간 능력치 계수 */
+    kRed: 0.80,             /* 빨강 구간 능력치 계수 */
+    drainBase: 0.925,       /* v129 실측 0.90점/분 → 0.79점/분(시작 90 이 90분에 빨강) */
+    drainMove: 0.12,        /* 달릴 때 추가 소모(포지션 편차를 줄이려 0.21 → 0.12) */
+    drainBase0: 0.66,       /* 가만히 있을 때 기본 소모 */
+    stamp: 0.36,            /* 몸싸움(tough)이 소모에 주는 폭(±6%) — 기준선을 지키는 범위 */
+    passA: 0.0095,          /* 패스 성공률 = 0.06 + pas×0.0095 (90 → 0.915) */
+    passB: 0.06,
+    passMin: 0.22, passMax: 0.95,
+    passGoodInt: 0.02,      /* 성공 패스의 길목 차단 배율 */
+    passBadInt: 3.40,       /* 실패 패스의 길목 차단 배율 */
+    passGoodErr: 0.22,      /* 성공 패스의 조준 오차 배율 */
+    passBadErr: 2.40,
+    htShare: 0.11,          /* 하프타임 회복 = 시작 체력의 11%(9 시작→+10 · 90→+10 · 60→+7) */
+    tackleK: 1.00,          /* 수비수가 붙었을 때 실제로 공을 따내는 비율(경기당 태클 1~3 → 4~7) */
+    finAccW: 0.85,          /* 결정력 → 온타깃 확률 폭(95 → +12%p · 55 → 0) */
+    finXgW: 0.55,           /* 결정력 → xG 폭 */
+    xgK: 1.55
+  };
+  function blankV130() {
+    return { passTry: { home: 0, away: 0 }, passOk: { home: 0, away: 0 }, passFail: { home: 0, away: 0 },
+      tackleWin: { home: 0, away: 0 }, tackleTry: { home: 0, away: 0 },
+      intc: { home: 0, away: 0 }, shot: { home: 0, away: 0 }, goal: { home: 0, away: 0 },
+      redIn: [], tier: { green: 0, orange: 0, red: 0 }, lastTier: null };
+  }
+  var v130t = blankV130();
+  /* ① 능력치 → 판정 계수 (55 기준, 위로 완만·아래로 가파르게) */
+  function abK(v) {
+    if (typeof v !== 'number' || !isFinite(v)) { return 1; }
+    var d = v - 55;
+    return clamp(1 + (d >= 0 ? d * 0.0036 : d * 0.0072), 0.74, 1.20);
+  }
+  function abV(p, key) { return (p && p.player) ? DS.subVal(p.player, key) : 55; }
+  function abKp(p, key) { return abK(abV(p, key)); }
+  /* ③ 체력 구간 패널티 — 주황 -10% · 빨강 -20% (기존 체력바 condClass 와 같은 경계) */
+  function stamK(p) {
+    if (!p || V130.on === false) { return 1; }
+    var s = (typeof p.stam === 'number') ? p.stam : 100;
+    if (s < V130.lo) { return V130.kRed; }
+    if (s < V130.mid) { return V130.kOrange; }
+    return 1;
+  }
+  function tierOf(p) {
+    var s = (typeof p.stam === 'number') ? p.stam : 100;
+    return s < V130.lo ? 'red' : (s < V130.mid ? 'orange' : 'green');
+  }
+  /* ④ 체력 소모 곡선 — 시작 체력 S0 인 선수가 S0분에 빨강(30)에 들어오게 만드는 배율.
+     하프타임(+11)이 45분에 끼어들므로, 45분 이후에 빨강이 오는 선수는 11점을 더 잃어야 한다. */
+  function drainRateOf(s0) {
+    var v = clamp(s0 || 90, 31, 100);
+    /* ① 하프타임(45분) 전에 빨강이 오는 선수는 회복을 받지 못한다 → 하프타임 항 없이 */
+    if (v <= 46) { return (v - V130.lo) / v; }
+    /* ② 45분 이후에 빨강이 오는 선수는 하프타임 회복분(시작의 11%)을 더 잃어야 한다 */
+    var ht = clamp(Math.round(v * V130.htShare), 4, 11);
+    var r = (v - V130.lo + ht) / v;
+    /* ③ 45분에 실수로 30 아래로 내려가지 않게 상한을 건다(밴드 46~56 의 톱니 방지) */
+    return Math.min(r, (v - V130.lo) / 45);
+  }
+  function drainKOf(p) {
+    var s0 = (p && typeof p.stam0 === 'number') ? p.stam0 : 90;
+    return clamp(drainRateOf(s0) / drainRateOf(90), 0.25, 1.12);
+  }
   /* 화면 연출 — 지시가 바뀐 순간 해당 라인·선수 발밑에 잠깐 뜨는 전술 화살표 */
   var v128Arrow = { t: 0, t0: 1.3, key: '', val: '', side: 'home' };
   /* ═════════════ v62 — 결정적 순간 완급 조절 · 헤더 경합 타격감 · 스포츠 웹툰 컷인 ═════════════
@@ -3734,6 +3813,9 @@
       support: null, runTo: null, runT: 0, supportT: 0,
       mark: null, zone: zoneFor(pos, by, side), homeX: bx, homeY: by,
       boxSlot: null, stam: 100, kind: 'keep',
+      /* v130 — 경기 시작 체력(교체 투입 시점 포함). 체력 소모 곡선의 기준값 */
+      stam0: 100,
+      v130: { pt: 0, po: 0, tt: 0, tw: 0, it: 0, st: 0, son: 0, gl: 0, sv: 0, faced: 0 },
       foot: (DS.ensureFoot ? DS.ensureFoot(player) : '오른발'),
       mrole: (player && player.role) || '',
       subbedIn: null,
@@ -3761,15 +3843,16 @@
   function makeHomePlayers(lineup) {
     var out = [], i;
     /* v106 — 개인 체력: 선수의 세이브 체력(p.cond)을 경기 시작 체력으로 이어받는다.
-       100 을 그대로 쓰면 로테이션·휴식이 경기 안에서 아무 의미가 없고, cond 를 그대로 쓰면
-       체력 30 선수가 20분 만에 쓰러진다. 그래서 45 + cond×0.55 (30→61.5 · 70→83.5 · 100→100)로
-       완만하게 옮기고, [라커룸 스피커] 감독 스킬(v42.startCond)은 그 위에 더한다. */
+       v130 — 컨디션 수치가 **그대로 시작 체력**이 된다(컨디션 90 → 체력 90에서 킥오프 → 90분에 빨강).
+       감독 스킬(v42.startCond)은 그 위에 더한다. 이전의 45 + cond×0.55 는 컨디션 60 선수를
+       체력 78 로 올려 '컨디션 구간 차등'이 화면 숫자와 어긋났다. */
     var sc = (v42cfg && typeof v42cfg.startCond === 'number') ? v42cfg.startCond : 0;
     for (i = 0; i < lineup.length; i++) {
       var s = lineup[i];
       var q = mkPlayer('home', s.player, cfg.homeKit, s.role, s.pos, s.x, s.y);
       var c0 = (s.player && typeof s.player.cond === 'number' && isFinite(s.player.cond)) ? s.player.cond : 100;
-      q.stam = clamp(Math.round(45 + c0 * 0.55) + sc, 40, 100);
+      q.stam = clamp(Math.round(c0) + sc, 30, 100);
+      q.stam0 = q.stam;                       /* v130 — 소모 곡선 기준(시작 체력) */
       q.cond0 = c0;
       out.push(q);
     }
@@ -3780,7 +3863,13 @@
     var slots = f.slots, out = [], i, s;
     for (i = 0; i < list.length; i++) {
       s = slots[i] || { role: 'ST', pos: 'ST', x: 50, y: 40 };
-      out.push(mkPlayer('away', list[i], cfg.awayKit, s.role, s.pos, s.x, s.y));
+      var q = mkPlayer('away', list[i], cfg.awayKit, s.role, s.pos, s.x, s.y);
+      /* v130 — 상대 AI 도 우리 팀과 같은 체력 곡선을 탄다. 상대 선수의 cond 가 있으면 그대로,
+         없으면 90(벤치 기준). 예전엔 늘 체력 100 으로 시작해 AI 가 후반에도 지치지 않았다. */
+      var a0 = (list[i] && typeof list[i].cond === 'number' && isFinite(list[i].cond)) ? list[i].cond : 90;
+      q.stam = clamp(Math.round(a0), 40, 100);
+      q.stam0 = q.stam;
+      out.push(q);
     }
     return out;
   }
@@ -4510,6 +4599,7 @@
     v61t = blankV61();
     v125t = blankV125();
     v128t = blankV128();
+    v130t = blankV130();
     v128Arrow = { t: 0, t0: 1.3, key: '', val: '', side: 'home' };
     v62t = blankV62();                           /* v62 — 완급·헤더 경합·웹툰 컷인 계측 초기화 */
     (function () {
@@ -4517,6 +4607,7 @@
       for (i2 = 0; i2 < players.length; i2++) {
         players[i2].pbv = null;                 /* v42 — 패시브 캐시는 경기마다 새로 계산 */
         players[i2].recvN = 0;                  /* v65 — 경기마다 리시브 횟수를 새로 센다 */
+        players[i2].v130 = { pt: 0, po: 0, tt: 0, tw: 0, it: 0, st: 0, son: 0, gl: 0, sv: 0, faced: 0 };
         if (players[i2].side !== 'home') { continue; }
         b2 = pbOf(players[i2]);
         if (b2.teamPress > v42t.captainPress) { v42t.captainPress = b2.teamPress; }
@@ -4945,13 +5036,21 @@
       if (players[i].side !== 'home') { continue; }
       onPitch.push({
         id: players[i].player.id, name: players[i].name, role: players[i].role,
-        pos: players[i].pos, rating: DS.ratingOf(players[i].player), off: players[i].off
+        pos: players[i].pos, rating: DS.ratingOf(players[i].player), off: players[i].off,
+        /* v130 — 교체 판단에 경기 중 체력과 컨디션을 함께 본다 */
+        stam: Math.round(players[i].stam),
+        stam0: players[i].stam0,
+        cond: (typeof players[i].player.cond === 'number') ? Math.round(players[i].player.cond) : 100,
+        allRounder: !!players[i].player.allRounder
       });
     }
     for (i = 0; i < benchState.length; i++) {
       bench.push({
         id: benchState[i].player.id, name: benchState[i].player.name,
-        pos: benchState[i].pos, rating: benchState[i].rating, used: benchState[i].used
+        pos: benchState[i].pos, rating: benchState[i].rating, used: benchState[i].used,
+        /* v130 — 벤치 후보: 컨디션이 넉넉한 선수·올라운더(ALL)를 우선 */
+        cond: (typeof benchState[i].player.cond === 'number') ? Math.round(benchState[i].player.cond) : 100,
+        allRounder: !!benchState[i].player.allRounder
       });
     }
     return {
@@ -4985,6 +5084,8 @@
         ovr: DS.ratingOf(q.player),
         rating: rq ? Math.round(rq.rating * 10) / 10 : 6.0,
         stam: Math.round(q.stam),
+        cond: (typeof q.player.cond === 'number') ? Math.round(q.player.cond) : 100,
+        allRounder: !!q.player.allRounder,
         yellows: q.yellows || 0,
         apt: (q.player.apt && typeof q.player.apt === 'object') ? q.player.apt : {},
         aptSlot: (q.player.apt && typeof q.player.apt[q.pos] === 'number') ? q.player.apt[q.pos] : 5,
@@ -4998,6 +5099,8 @@
         number: bw.player.number || 0,
         ovr: DS.ratingOf(bw.player),
         apt: (bw.player.apt && typeof bw.player.apt === 'object') ? bw.player.apt : {},
+        cond: (typeof bw.player.cond === 'number') ? Math.round(bw.player.cond) : 100,
+        allRounder: !!bw.player.allRounder,
         used: !!bw.used
       });
     }
@@ -5359,6 +5462,9 @@
     /* v39 — 교체 연출 (인/아웃이 눈에 띄게) */
     var subInfo = {
       out: short(outP.name), inn: short(inB.player.name), pos: outP.pos,
+      /* v130 — 출전 시간(컨디션 비례 차감) 계산용 id */
+      outId: outP.player.id, inId: inB.player.id,
+      outStam: Math.round(outP.stam), inStam: Math.round(newP.stam),
       min: minute(), x: outP.x, y: outP.y, p: newP
     };
     subLog.push(subInfo);
@@ -7946,6 +8052,8 @@
   function movePlayer(p, dt) {
     var spd = (9.2 + (p.player.stats.spd / 99) * 8.2) * PACE;
     if (isGK(p)) { spd = (10.4 + p.player.stats.spd / 40) * PACE; }
+    /* v130 — 체력 구간: 주황 -10% · 빨강 -20%. 속도가 가장 먼저 무너지는 것이 보인다. */
+    spd *= stamK(p);
     /* v125 — 개성 [질풍]: 이동·가속 속도 +3% */
     if (tfx(p, 'spd')) { spd *= 1 + tfx(p, 'spd'); v125t.gale += 1; }
     /* v49 ② — 스위퍼 키퍼가 달려 나올 때는 한 박자 빠르다 */
@@ -8107,11 +8215,15 @@
     p.x = clamp(p.x, 2, WORLD_W - 2);
     p.y = clamp(p.y, 2, WORLD_H - 2);
 
-    /* 체력 소모 — 달린 양·지구력·압박 성향으로 결정. GK는 절반 */
+    /* 체력 소모 — 달린 양·지구력·압박 성향으로 결정. GK는 절반
+       v130 — 소모 곡선을 새로 잡았다. 시작 체력 S0 인 선수가 **S0분에 빨강(30%)** 에 들어오도록
+       선수마다 drainKOf() 배율을 곱하고(90 시작→90분 · 60 시작→60분 · 하프타임 +11 반영),
+       포지션·달린 양 편차는 ±10% 안으로 줄여 기준선을 지킨다. */
     if (!p.off) {
       var toughS = (p.player && p.player.stamina) ? p.player.stamina : 6;
-      var drain = (0.60 + (p.moving ? 0.21 : 0)) * (1.22 - toughS * 0.038) * (96 / MATCH_SECONDS);
-      if (isGK(p)) { drain *= 0.55; }
+      var drain = (V130.drainBase0 + (p.moving ? V130.drainMove : 0)) *
+        (1 + (6 - toughS) * V130.stamp * 0.01) * (96 / MATCH_SECONDS) * V130.drainBase * drainKOf(p);
+      /* v130 — 골키퍼도 같은 곡선을 탄다(예전엔 0.55배라 혼자 초록으로 남았다) */
       if (p.side === 'home' && buffOf('press') > 0) { drain *= 1.10; }
       /* v39 — 슈퍼 조커: 후반 교체 자원의 탄력으로 체력 소모가 줄어든다 */
       if (p.side === 'home' && buffOf('jokersub') > 0) { drain *= (minute() >= 60 ? 0.84 : 0.92); }
@@ -8129,6 +8241,9 @@
       else if (v42cfg.rule && v42cfg.rule.awayPress) { drain *= 1.06; }
       if (v42cfg.rule && v42cfg.rule.drain) { drain *= v42cfg.rule.drain; }
       p.stam = clamp(p.stam - drain * dt, 3, 100);
+      /* v130 — 체력 구간 진입 계측(빨강으로 처음 들어간 분을 남긴다) */
+      var t130 = tierOf(p);
+      if (t130 === 'red' && p.v130redMin == null) { p.v130redMin = minute(); }
     }
   }
 
@@ -8277,6 +8392,27 @@
     ball.offside = null;
     ball.lastTouch = p.side;
     ball.contest = null;
+    /* v130 — 패스 하나는 한 번만 성사/실패로 기록한다. */
+    (function () {
+      var vp = ball.v130pass;
+      if (!vp || vp.done) { return; }
+      if (simTime - (vp.t || 0) > 3.5) { ball.v130pass = null; return; }
+        vp.done = true;
+      if (vp.good) { v130t.gN = (v130t.gN || 0) + 1; } else { v130t.bN = (v130t.bN || 0) + 1; }
+      var by = vp.by;
+      if (!by || !by.v130) { return; }
+      if (by.side === p.side) {
+        if (by !== p) {
+          by.v130.po += 1; v130t.passOk[by.side] += 1;
+          if (vp.good) { v130t.gOk = (v130t.gOk || 0) + 1; } else { v130t.bOk = (v130t.bOk || 0) + 1; }
+        }
+      } else {
+        by.v130.it += 1; v130t.passFail[by.side] = (v130t.passFail[by.side] || 0) + 1;
+        if (p.v130) { p.v130.itw = (p.v130.itw || 0) + 1; }
+      }
+    })();
+    ball.v130pass = null;
+    ball.v130good = null; ball.v130by = null;   /* v130 — 패스 플래그는 한 번의 패스에만 산다 */
     var prev = ball.carrier ? ball.carrier.side : ball.from ? ball.from.side : null;
     if (ball.carrier && ball.carrier !== p) { ball.carrier.stun = Math.max(ball.carrier.stun, 0.15); }
     ball.carrier = p;
@@ -9146,6 +9282,43 @@
     return kickPass(p, best.q, type);
   }
 
+  /* ═════════════ v130 — 패스 성공 확률을 능력치에서 직접 계산 ═════════════
+     호진님: "패스도 90이상이면 거의 그대로 퍼센트 적용" — 패스/시야 90 = 90% 내외.
+     · 기본값 = 0.06 + 패스×0.0095  (90 → 0.915 · 75 → 0.773 · 60 → 0.63 · 45 → 0.488)
+     · 거리·압박·길목·패스 종류·체력 구간 만큼 깎는다(성공/실패 판정은 kickPass 가 지시).
+     · 골키퍼는 킥·배급(kck)을 쓴다. */
+  function v130LaneBlocked(p, q) {
+    var ax = p.x, ay = p.y, bx = q.x, by = q.y;
+    var vx2 = bx - ax, vy2 = by - ay;
+    var len2 = vx2 * vx2 + vy2 * vy2;
+    var n = 0, i, o, t, d, px2, py2;
+    if (len2 < 1) { return 0; }
+    for (i = 0; i < players.length; i++) {
+      o = players[i];
+      if (!o || o.off || o === p || o === q || o.side === p.side) { continue; }
+      t = clamp(((o.x - ax) * vx2 + (o.y - ay) * vy2) / len2, 0.08, 0.92);
+      px2 = ax + vx2 * t; py2 = ay + vy2 * t;
+      d = Math.hypot(o.x - px2, o.y - py2);
+      if (d < 3.4) { n += 1; v130t.laneNear = (v130t.laneNear || 0) + 1; }
+    }
+    return n;
+  }
+  function v130PassP(p, q, type, dist) {
+    var key = (p.player && p.player.pos === 'GK') ? 'kck' : 'pas';
+    var v = abV(p, key);
+    var base = V130.passB + v * V130.passA;
+    if (dist > 20) { base -= Math.min(0.10, (dist - 20) * 0.0035); }
+    if (type === 'through') { base -= 0.055; }
+    else if (type === 'cross' || type === 'cutback') { base -= 0.035; }
+    else if (type === 'switchLong' || type === 'longkick') { base -= 0.045; }
+    var opp = nearestOpponent(p, 6);
+    if (opp.player && opp.dist < 3.0) { base -= 0.055; }
+    else if (opp.player && opp.dist < 4.4) { base -= 0.025; }
+    base -= Math.min(0.12, v130LaneBlocked(p, q) * 0.05);
+    base *= stamK(p);
+    return clamp(base, V130.passMin, V130.passMax);
+  }
+
   function kickPass(p, q, type, origin, opt) {
     opt = opt || {};
     if (V98.on && V98.subOn && type !== 'goalkick') {
@@ -9256,6 +9429,29 @@
     /* v54 — 세부 스탯: 패스·시야(×0.88~1.12) — v58 골키퍼는 킥·배급(kck)을 쓴다(골킥·롱패스 정확도) */
     var passKey = (p.player && p.player.pos === 'GK') ? 'kck' : 'pas';
     err *= 2 - DS.subK(p.player, passKey, V98.on && V98.subOn ? 0.50 : 0.24);
+    /* v130 — 패스 성공 판정. 능력치에서 직접 뽑은 확률로 '이 패스가 연결되는가'를 먼저 정하고,
+       성공이면 조준이 정확해지고 실패면 크게 흔들린다(차단·트래핑 확률도 같은 깃발을 본다). */
+    var v130p = v130PassP(p, q, type, Math.hypot(q.x - p.x, q.y - p.y));
+    var v130good = chance(v130p);
+    ball.v130good = v130good;
+    ball.v130by = p;
+    /* v130 — 패스 성사 판정 토큰: 다음에 이 공을 **아군**이 잡으면 성공, **적**이 잡으면 실패.
+       (엔진의 트래핑 지점과 무관하게 실제 축구식 '같은 편에게 연결'로 센다) */
+    ball.v130pass = { by: p, t: simTime, done: false, p: v130p, good: v130good };
+    if (p.v130) { p.v130.pt += 1; v130t.passTry[p.side] += 1; }
+    err *= v130good ? V130.passGoodErr : V130.passBadErr;
+    /* v130 — 실패로 뽑힌 패스는 '상대 발 앞'으로 간다: 리시버 주변 14단위 안의 상대를 찾아
+       그 자리로 조준한다(길목 차단 ×5 와 맞물려 실제로 끊긴다). 상대가 없으면 공간으로 흘러간다. */
+    var v130Cut = null;
+    if (!v130good) {
+      var v130Best = 20, v130i, v130o, v130d2;
+      for (v130i = 0; v130i < players.length; v130i++) {
+        v130o = players[v130i];
+        if (!v130o || v130o.off || v130o.side === p.side) { continue; }
+        v130d2 = Math.hypot(v130o.x - q.x, v130o.y - q.y);
+        if (v130d2 < v130Best) { v130Best = v130d2; v130Cut = v130o; }
+      }
+    }
     if (passKey === 'kck') {
       v58t.kckN += 1; v58t.kckMul += 2 - DS.subK(p.player, 'kck', 0.24);
       /* v61 — 스위퍼 키퍼(롱패스)·역습 시발점(전진 배급)은 키퍼 패스 오차를 줄인다 */
@@ -9418,7 +9614,16 @@
     var arcH = type === 'cross' ? 1.40 : (type === 'through' ? 1.22 :
       (type === 'switchLong' ? 1.55 : (type === 'switch' ? 1.45 : 1.42)));
     if (typeof opt.arcH === 'number') { arcH = opt.arcH; }
-    kickBall(p, tx, ty, speed, 'pass', opt.loose ? null : q, lofted ? 1 : 0, arcH);
+    /* v130 — 끊길 패스는 상대 발 앞으로: 조준을 그 상대 자리로 바꾸고 낮게 깐다.
+       (성공 패스는 그대로 리시버에게 간다. 차단 ×3.4 배율과 맞물려 실제로 끊긴다) */
+    if (v130Cut) {
+      tx = clamp(v130Cut.x + range(-1.2, 1.2), 5, 95);
+      ty = clamp(v130Cut.y + range(-1.2, 1.2), 5, WORLD_H - 5);
+      lofted = 0; arcH = 1;
+      ball.receiver = null;
+      v130t.badTo = (v130t.badTo || 0) + 1;
+    }
+    kickBall(p, tx, ty, speed, 'pass', (opt.loose || v130Cut) ? null : q, lofted ? 1 : 0, arcH);
     /* v29 ① — 전환 롱패스·크로스는 감기는 곡선 궤적, 스루패스는 침투 보정 */
     if (type === 'switchLong') { ball.bend = range(7, 11); ball.crossKind = 'switch'; }
     else if (type === 'switch') { ball.bend = range(3, 6); ball.crossKind = 'switch'; }
@@ -10603,10 +10808,13 @@
       legendFire(p, lk, '황금 궤적으로 골문을 감아 찹니다');
     }
     var longshot = distOld > 19 || (p.side === 'home' && buffOf('longshot') > 0);
-    var acc = 0.50 + p.player.stats.atk / 520 + ((p.side === 'home' ? formFactor : formFactorAway) - 1) * 0.9;    /* v33 — 팀 전력차가 결정력에 그대로 드러나게 (OVR 1당 0.5%p) */
-    /* v54 — 8대 스탯: 결정력이 실제 마무리에 걸린다(±2%p) */
-    var finK = DS.subK(p.player, 'fin', V98.on && V98.subOn ? 0.40 : 0.24);
-    acc += (finK - 1) * (V98.on && V98.subOn ? 0.30 : 0.16);
+    /* v130 — 공격·결정력이 마무리에 직접 걸린다: atk 90 ≈ 0.63 · 60 ≈ 0.56 · 40 ≈ 0.50 */
+    var acc = 0.40 + p.player.stats.atk / 380 + ((p.side === 'home' ? formFactor : formFactorAway) - 1) * 0.9;    /* v33 — 팀 전력차가 결정력에 그대로 드러나게 (OVR 1당 0.5%p) */
+    /* v130 — 결정력(fin) 95 → 온타깃 +12%p · 55 → 0 (v54 의 ±2%p 에서 폭을 넓혔다) */
+    var finK = abK(abV(p, 'fin'));
+    acc += (finK - 1) * V130.finAccW;
+    /* v130 — 체력 구간: 빨강이면 마무리 정확도 -6%p */
+    acc += (stamK(p) - 1) * 0.30;
     if (V98.on && V98.subOn) { v98t.sub.fin += 1; }
     if (lsk) { acc += V54.legendShotAcc; }
     /* v54 — Lv.5 마일스톤: 경기 내 활약도 소폭 상승 */
@@ -10669,6 +10877,7 @@
     var onTarget = chance(clamp(acc, 0.2, V84.accCap));
     /* v124 — 선수별 슛 · 유효슈팅(시즌·통산 기록용) */
     if (p.rt) { p.rt.sh += 1; if (onTarget) { p.rt.son += 1; } }
+    if (p.v130) { p.v130.st += 1; if (onTarget) { p.v130.son += 1; } v130t.shot[p.side] += 1; }
     if (V98.on && V98.subOn) {
       v98t.ab.shotTry[p.side] += 1;
       if (onTarget) { v98t.ab.shotOn[p.side] += 1; }
@@ -10731,8 +10940,9 @@
     }
     /* v58 — GK 6대 능력치: 반사신경(근거리·박스 안 순간 선방) · 위치선정(중거리·각도 좁히기).
        수비팀 키퍼의 세부 능력치가 높을수록 같은 슛의 xG 가 낮아진다(최대 ±10% 수준). */
+    /* v54 — 세부 스탯(반사신경·위치선정): v130 부터 abK 곡선으로 폭을 넓혔다(90 → 선방 xG -9% · 40 → +9%) */
     if (gkE && gkE.player) {
-      var gkRefK = DS.subK(gkE.player, 'ref', 0.26), gkPosK = DS.subK(gkE.player, 'pos', 0.26);
+      var gkRefK = abK(abV(gkE, 'ref')), gkPosK = abK(abV(gkE, 'pos'));
       var refW = dist < V54.spotD ? 1 : (dist < V54.boxD ? 0.55 : 0);
       if (refW > 0) {
         var refMul = 1 - (gkRefK - 1) * 0.85 * refW;
@@ -10744,6 +10954,8 @@
         xg *= posMul;
         v58t.posN += 1; v58t.posMul += posMul;
       }
+      /* v130 — 체력 구간: 지친 골키퍼는 민첩하게 나오지 못한다(주황 +9% · 빨강 +18% 실점 확률) */
+      xg *= 1 + (1 - stamK(gkE)) * 0.90;
     }
     /* v61 — 골키퍼 전용 패시브(6종)가 상대 슛의 질을 직접 깎는다.
        gk_spider 근거리 선방 · gk_aerial 헤더 억제 · gk_commander 수비진 조율(박스 밖 슛).
@@ -10777,8 +10989,12 @@
     /* v50 — 공이 발밑에 더 오래 남고 슛 기회가 늘어난 만큼, 예전 득점대(1.8~2.3골)를
        지키도록 결정력 계수를 한 번 더 곱한다(골키퍼 선방이 늘어난 것으로 보인다). */
     xg *= V50.finK;
-    /* v54 — 8대 스탯: 결정력 스탯이 xG도 흔든다(×0.97~1.03) */
-    xg *= 1 + (finK - 1) * 0.35;
+    /* v130 — 8대 스탯: 결정력이 xG 도 흔든다(90 → +4.4% · 40 → -3.8%) */
+    xg *= 1 + (finK - 1) * V130.finXgW;
+    /* v130 — 체력 구간: 지친 선수의 슛 질은 떨어진다(주황 ×0.90 · 빨강 ×0.80) */
+    xg *= stamK(p);
+    /* v130 — 체력 구간: 지친 선수의 슛 질은 떨어진다(주황 ×0.90 · 빨강 ×0.80) */
+    xg *= stamK(p);
     /* v54 — ⚡ 캐논 감아차기: 결정력·xG 폭증 */
     if (lsk) { xg *= V54.legendShotXg; }
     /* v97c — 골 추첨은 v97과 같은 자리·같은 순서로 뽑아 RNG 흐름을 바꾸지 않고,
@@ -10787,7 +11003,7 @@
        GOAL!! 팝업·전광판·컷인이 뜨는 '골대 밖 골'이 가능했다. 골대 강타(post)도 골이 아니다. */
     /* v105 — 득점 빈도 상향: 마지막에 xG 자체를 올린다. 결과서에 적히는 xG·전환율도 함께 올라가고,
        골 추첨은 그 xG를 그대로 쓰므로 '표시와 실제'가 어긋나지 않는다. */
-    xg *= V105.xgK;
+    xg *= V105.xgK * V130.xgK;          /* v130 — 능력치·체력 보정 뒤 득점대를 다시 맞추는 계수 */
     var goalRoll = chance(clamp(xg * V103.finK * V105.finK, 0.01, 0.66));
     /* v84 — 조준을 골문 기하(V84)에 맞춘다. 온타깃은 골포스트 안쪽, 빗나감은 포스트 바로 바깥,
        골대 타격은 포스트·크로스바 정확히. (v83까지는 온타깃이 38~62로 조준돼 골문(44.6~55.4) 밖으로
@@ -10961,6 +11177,8 @@
       return;
     }
     if (gk) {
+      /* v130 — 유효슈팅을 맞은 횟수(골키퍼 선방률 검증용) */
+      if (gk.v130) { gk.v130.faced += 1; }
       /* v53 — 자리 적성: 골키퍼 자리에 선 필드 플레이어(또는 비적성 GK)는 선방에 실패한다 */
       if (gk.aptPen && gk.aptPen.saveMiss > 0 && chance(gk.aptPen.saveMiss)) {
         v53t.gkMiss[gk.side] += 1;
@@ -11487,6 +11705,7 @@
   function save(gk, parry) {
     stats.saves++;
     if (gk.rt) { gk.rt.sv += 1; }
+    if (gk.v130) { gk.v130.sv += 1; }
     /* v98 ⑦ — 선방 가점을 낮추고(0.55 → 0.18) 포지션별 보너스가 골키퍼 평점을 만든다.
        v97c는 선방 한 번에 +0.55 라, 선방 5개면 평점이 10 에 붙어 늘 GK가 MVP 였다. */
     addRating(gk, (V98.on && V98.rateOn) ? 0.18 : 0.55);
@@ -12006,6 +12225,11 @@
     var i;
     var mn = minute();
     var half = mn < 45 ? 0 : 1;
+    if (scorer && scorer.v130) { scorer.v130.gl += 1; v130t.goal[side] += 1; }
+    (function () {                  /* v130 — 실점한 골키퍼(선방률 검증) */
+      var g2 = goalkeeper(side === 'home' ? 'away' : 'home');
+      if (g2 && g2.v130) { g2.v130.con = (g2.v130.con || 0) + 1; }
+    })();
     if (side === 'home') {
       M.homeScore++;
       halfScore[half][0]++;
@@ -12335,6 +12559,13 @@
     var dpx = pxDist(defender.x, defender.y, carrier.x, carrier.y);
     var dLim = 2 * SPR_H * TOKEN_R * 1.30;
     if (dpx > dLim) { return; }
+    /* v130 — 경합 시도 계측(수비수당 0.6초 창) — 능력치별 태클 성공률 검증용 */
+    if (defender.v130) {
+      if (!defender.v130duelT || simTime - defender.v130duelT > 0.6) {
+        defender.v130duelT = simTime; defender.v130duelWon = false;
+        defender.v130.tt += 1; v130t.tackleTry[defender.side] += 1;
+      }
+    }
     /* v54 — 수비수 레전드 필살기: 🛡️ 절대 방벽 커트 (우리 진영 1:1 위기에서 확실한 탈취) */
     var wls = legendReady(defender);
     if (wls && wls.group === 'DF' && progressOf(carrier.side, ball.y) > 0.70 &&
@@ -12379,7 +12610,8 @@
     }
     /* 가까울수록 성공 확률이 높다 (화면 거리 기준) */
     var near = clamp(1.18 - (dpx - dLim * 0.75) / (dLim * 0.75) * 0.80, 0.35, 1.18);
-    var defSkill = defender.player.stats.def + 8 + (defender.side === 'home' && buffOf('press') > 0 ? V45.pressDef * cardK(defender.side) : 0);
+    /* v130 — 수비 능력치를 경합 승률에 직접 건다. 55 기준 1.55배 기울기(90 vs 60 이 확실히 갈린다) */
+    var defSkill = 55 + (defender.player.stats.def - 55) * 1.55 + (defender.side === 'home' && buffOf('press') > 0 ? V45.pressDef * cardK(defender.side) : 0);
     /* v60 — 감독 3축: 압박 스타일(press/counter/possession/direct)의 태클 계수 + 추천 롤을 쓴 선발 수 시너지 */
     var axD = axesOf(defender.side);
     if (axD) { defSkill += (DS.pressStyleOf(axD.press).tackle || 0) + Math.min(3, roleSynOf(defender.side)) * 0.9; }
@@ -12403,7 +12635,10 @@
       }
     })();
     if (defender.side === 'home') { defSkill += mfx('def') * 1.2 + mfx('press') * 1.0; }
-    var atkSkill = carrier.player.stats.spd * 0.7 + carrier.player.stats.atk * 0.3 + 12;
+    var atkSkill = 55 + (carrier.player.stats.spd * 0.7 + carrier.player.stats.atk * 0.3 - 55) * 1.55;
+    /* v130 — 체력 구간: 지친 수비수는 늦고, 지친 돌파자는 쉽게 밀린다(주황 -10% · 빨강 -20%) */
+    defSkill *= stamK(defender);
+    atkSkill *= stamK(carrier);
     /* v98 ③ — 드리블: 돌파 성공(spd*0.7 + atk*0.3)에 개인기·탈압박을 직접 곱한다 */
     if (V98.on && V98.subOn) {
       atkSkill *= DS.subK(carrier.player, 'drb', 0.30);
@@ -12421,7 +12656,7 @@
     if (defender.formK && defender.formK !== 1) { defSkill *= defender.formK; }
     if (carrier.aptPen && carrier.aptPen.tier >= 3) { defSkill *= 1.08; }   /* 볼 다루는 쪽도 비적성 */
     atkSkill *= duelK(carrier.side);
-    var pT = clamp(0.85 * (defSkill / (defSkill + atkSkill)) * dt * 1.9 * near * 0.30, 0, 0.5);
+    var pT = clamp(0.85 * (defSkill / (defSkill + atkSkill)) * dt * 1.9 * near * 0.30 * V130.tackleK, 0, 0.6);
     /* v44 — 전력 우위 팀의 탈취 성공↑ · 탈취당함↓ (점유 체감) */
     pT *= possK(defender.side) / possK(carrier.side);
     /* v38 — 승부욕·창의형 캐리어는 탈취당하지 않으려는 집념(돌파)이 강하다 */
@@ -12440,6 +12675,10 @@
     if (buffOf('build') > 0 && carrier.side === 'home') { pT *= V45.buildKeep; }
     var tackleOK98 = chance(pT);
     if (!tackleOK98) { return; }
+    if (defender.v130) {
+      /* v130 — 0.6초 경합 창 당 한 번만 승리로 센다(프레임 반복 방지) */
+      if (!defender.v130duelWon) { defender.v130.tw += 1; v130t.tackleWin[defender.side] += 1; defender.v130duelWon = true; }
+    }
     doTackle(defender, carrier);
   }
 
@@ -14264,7 +14503,10 @@
       M.halftime = true;
       clearGoalShow();                 /* v97c — 전반 종료 직전 골의 GOAL 카드·팝업을 후반으로 끌고 가지 않는다 */
       for (var hi = 0; hi < players.length; hi++) {
-        players[hi].stam = clamp(players[hi].stam + 11, 3, 100);
+        /* v130 — 하프타임 회복을 시작 체력 비례(11%, 4~11점)로 바꿨다.
+           고정 +11 이면 체력 60 선수가 전반에 빨강을 찍고 하프타임에 되살아나는 톱니가 생겨,
+           "시작 체력 N = N분에 빨강" 곡선이 깨졌다. */
+        players[hi].stam = clamp(players[hi].stam + clamp(Math.round((players[hi].stam0 || 100) * V130.htShare), 4, 11), 3, 100);
       }
       hudDirty = true;
       say('전반 종료! ' + M.homeScore + ' : ' + M.awayScore, 'big');
@@ -14769,6 +15011,11 @@
             pInt *= 2 - DS.subK(ball.from.player, 'pas', 0.40);
             v98t.sub.pas += 1;
           }
+          /* v130 — 수비(차단·태클) 90+ 는 길목을 확실히 읽는다: 90 → ×0.72 · 60 → ×0.93 · 40 → ×1.07 */
+          if (V130.on) {
+            pInt *= clamp(1.35 - abV(q, 'def') * 0.007, 0.62, 1.25);
+            if (ball.v130good != null) { pInt *= ball.v130good ? V130.passGoodInt : V130.passBadInt; }
+          }
           if (chance(pInt)) {
             stats.interceptions++;
             if (ball.crossKind === 'switch') { noteSwitchDone(null, false); }
@@ -14787,8 +15034,10 @@
         var rv = ball.receiver, wt = oneTwo;
         var ckRecv = ball.crossKind;
         oneTwo = null;
+        /* v130 — 성공으로 뽑힌 패스는 첫 터치가 안정적이고, 실패로 뽑힌 패스는 손끝을 떠난다. */
+        var v130spillK = (ball.v130good == null) ? 1 : (ball.v130good ? 0.10 : 3.2);
         /* v53 — 자리 적성: 트래핑·퍼스트터치 실수(볼 흘림). 주 포지션이 아니면 확률이 커진다 */
-        if (rv.aptPen && rv.aptPen.spill > 0 && chance(rv.aptPen.spill)) {
+        if (rv.aptPen && rv.aptPen.spill > 0 && chance(rv.aptPen.spill * v130spillK)) {
           v53t.spill[rv.side] += 1;
           ball.kind = 'idle';
           ball.aim = null; ball.receiver = null; ball.from = null;
@@ -14806,7 +15055,7 @@
         /* v98 ③ — 패스·시야: 패스가 정확하지 않으면 리시버의 첫 터치가 흘러 세컨볼이 된다.
            (오차가 작은 패스를 받으면 컨트롤 확률이 올라가 실제 '패스 성공률'이 갈린다) */
         if (V98.on && V98.subOn && passer98 && passer98.player && passer98 !== rv &&
-            chance(clamp(0.06 - (DS.subK(passer98.player, 'pas', 0.50) - 1) * 1.10, 0.005, 0.16))) {
+            chance(clamp(0.06 - (DS.subK(passer98.player, 'pas', 0.50) - 1) * 1.10, 0.005, 0.16) * v130spillK)) {
           v98t.ab.passSpill[passer98.side] += 1;
           ball.kind = 'idle';
           ball.aim = null; ball.receiver = null; ball.from = null;
@@ -15085,6 +15334,20 @@
           o.push({ name: q2.name, pos: q2.pos, stam: Math.round(q2.stam) });
         }
         return o;
+      })(),
+      /* v130 — 선수별 실제 출전 시간(분). 경기 후 컨디션 차감을 '뛴 시간 / 90' 비례로 한다.
+         시작 11명 = 90분(교체 아웃되면 그 분까지), 교체 투입 = 투입 분부터 90분까지. */
+      minutes: (function () {
+        var out = {}, i2, r2, sl2, inM, outM;
+        for (i2 = 0; i2 < ratings.length; i2++) {
+          r2 = ratings[i2]; inM = 0; outM = 90;
+          for (sl2 = 0; sl2 < subLog.length; sl2++) {
+            if (subLog[sl2].inId === r2.id) { inM = subLog[sl2].min; }
+            if (subLog[sl2].outId === r2.id) { outM = subLog[sl2].min; }
+          }
+          out[r2.id] = clamp(outM - inM, 1, 90);
+        }
+        return out;
       })(),
       /* v19 ④ — 상세 결과서용 원자료 (슈팅 로그 · 평균 포지션 · 패스 연결망) */
       tele: reportData(),
@@ -19243,6 +19506,79 @@
     var c0 = v128t.all, f0 = 0, j;
     for (j = 0; j < 3; j++) { if (M.phase !== 'ended') { step(1 / 60); } }
     return { applied: !!p, delta: v128t.all - c0, total: v128t.all };
+  };
+
+  /* ═════════════ v130 QA — 능력치 → 경기장 판정 검증 스냅샷 (하네스 전용) ═════════════
+     선수마다 세부 능력치·체력 구간·이 경기 누적 판정(패스 시도/성공·태클 시도/승리·차단·슛/유효/골)을
+     그대로 돌려준다. 검수 스크립트가 능력치 구간별 성공률을 모아 '90+ 는 90% 내외'를 확인한다. */
+  M.v130 = function () {
+    var out = [], i, p, j, ks, sub;
+    var GK_SUB = ['ref', 'han', 'aer', 'pos', 'kck', 'one'];
+    var FD_SUB = ['spd', 'phy', 'fin', 'pas', 'drb', 'cro', 'def'];
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (!p || !p.player) { continue; }
+      sub = {}; ks = DS.isGK(p.player) ? GK_SUB : FD_SUB;
+      for (j = 0; j < ks.length; j++) { sub[ks[j]] = DS.subVal(p.player, ks[j]); }
+      out.push({
+        name: p.name, side: p.side, pos: p.pos, id: p.player.id, off: !!p.off,
+        ovr: DS.ratingOf(p.player), stats: { atk: p.player.stats.atk, def: p.player.stats.def, spd: p.player.stats.spd },
+        sub: sub, stam: Math.round(p.stam), stam0: p.stam0, tier: tierOf(p), stamK: stamK(p),
+        redMin: (p.v130redMin == null ? null : p.v130redMin), subbedIn: p.subbedIn,
+        c: p.v130 || null
+      });
+    }
+    return { minute: minute(), running: !!M.running, players: out, t: v130t, cfg: V130 };
+  };
+  /* v130 QA — 체력 구간 계수·이동 속도 계측(검수 전용).
+     v130K(90) → green 1 · v130K(50) → orange 0.9 · v130K(20) → red 0.8.
+     v130SetStam() 은 선발 전원의 체력을 지정값으로 맞춰 '같은 선수의 속도 변화'를 잰다. */
+  M.v130K = function (stam) {
+    var q = { stam: (typeof stam === 'number') ? stam : 100 };
+    return { stam: q.stam, tier: tierOf(q), k: stamK(q), lo: V130.lo, mid: V130.mid,
+      kOrange: V130.kOrange, kRed: V130.kRed };
+  };
+  M.v130SetStam = function (side, v) {
+    var i, q, n = 0;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (!q || (side && q.side !== side)) { continue; }
+      q.stam = clamp(v, 3, 100); n += 1;
+    }
+    return n;
+  };
+  /* v130 — 실제 이동 최고 속도(체력 계수 포함). qaSpeedOf 는 '지금 속도'라 정지 상태면 0 이다. */
+  M.v130MaxSpeed = function (name) {
+    var i, q;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q.name !== name) { continue; }
+      var base = (9.2 + (q.player.stats.spd / 99) * 8.2) * PACE;
+      return { name: name, spd: Math.round(base * 100) / 100, stam: Math.round(q.stam),
+        stamK: stamK(q), max: Math.round(base * stamK(q) * 100) / 100, tier: tierOf(q) };
+    }
+    return null;
+  };
+  /* v130 — 패스 성공 확률 곡선(세부 능력치 pas → 확률). 검수에서 단조 증가·90 근처를 확인한다. */
+  M.v130PassCurve = function () {
+    var out = [], i, pas;
+    for (i = 40; i <= 99; i += 5) {
+      pas = i;
+      out.push({ pas: pas, p: Math.round((V130.passB + pas * V130.passA) * 1000) / 1000 });
+    }
+    return { a: V130.passA, b: V130.passB, min: V130.passMin, max: V130.passMax, curve: out };
+  };
+
+  /* v130 QA — 체력 소모 곡선만 따로(경기 중 스냅샷). 시작 체력별 빨강 진입 분을 모은다. */
+  M.v130Stam = function () {
+    var out = [], i, p;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (!p || p.off) { continue; }
+      out.push({ side: p.side, name: p.name, pos: p.pos, stam0: p.stam0,
+        stam: Math.round(p.stam), tier: tierOf(p), redMin: (p.v130redMin == null ? null : p.v130redMin) });
+    }
+    return { minute: minute(), players: out };
   };
 
   M.qaInfo = function () {
