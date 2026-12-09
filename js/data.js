@@ -39,7 +39,7 @@
 
   /* ─────────────────────────  등급  ───────────────────────── */
   var RARITY = {
-    dong:   { key: 'dong',   name: '동',     en: 'BRONZE', color: '#a86a26', light: '#e7c191', stars: 2, base: [3, 5] },
+    dong:   { key: 'dong',   name: '동',     en: 'BRONZE', color: '#3478c6', light: '#bad6ff', stars: 2, base: [3, 5] },
     eun:    { key: 'eun',    name: '은',     en: 'SILVER', color: '#7d8b99', light: '#dbe4ed', stars: 3, base: [4, 6] },
     geum:   { key: 'geum',   name: '금',     en: 'GOLD',   color: '#c1911b', light: '#ffe7a4', stars: 4, base: [5, 7] },
     legend: { key: 'legend', name: '레전드', en: 'LEGEND', color: '#8248bf', light: '#e6d0ff', stars: 5, base: [6, 9] }

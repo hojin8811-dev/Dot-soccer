@@ -368,7 +368,7 @@ main {
   z-index: 1;
 }
 .tok .ring img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 34%; display: block; }
-.tok.r-dong .ring { border-color: #b8792f; }
+.tok.r-dong .ring { border-color: #3478c6; }
 .tok.r-eun .ring { border-color: #8e9aa6; }
 .tok.r-geum .ring { border-color: #d9a427; }
 .tok.r-legend .ring { border-color: #9a6ce0; box-shadow: 0 0 0 2px rgba(154, 108, 224, .35), 0 3px 10px rgba(0,0,0,.4); }
@@ -1465,7 +1465,7 @@ body.in-match main { margin-left: 0; padding: 0; overflow: hidden; }
   flex: 1 1 0; min-width: 0; padding: 2px; border-radius: 8px;
   background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .09);
 }
-.sq-bench .pcard .ph { width: 24px; height: 24px; margin: 0 auto 1px; border-width: 1px; }
+.sq-bench .pcard .ph { width: 32px; height: 32px; margin: 0 auto 1px; border-width: 2px; }
 .sq-bench .pcard .pn { font-size: 7.5px; color: #e9f4dd; }
 .sq-bench .pcard .pm { font-size: 6.5px; gap: 2px; }
 .sq-bench .pcard .pb { font-size: 6px; height: 11px; padding: 0 3px; }
@@ -1603,7 +1603,8 @@ body.rot { overflow: hidden; }
   .sq { gap: 4px; }
   .sq-left { gap: 4px; }
   .sq-bench { padding: 2px 5px; }
-  .sq-bench .pcard .ph { width: 22px; height: 22px; }
+  .sq-bench .pcard { padding: 3px 2px; }
+  .sq-bench .pcard .ph { width: 32px; height: 32px; }
   .sq-bench .pcard .pb { height: 10px; }
 }
 .mgr-strip-btn { margin-left: auto; font-size: 9px; font-weight: 800; color: var(--lime); border: 1px solid rgba(200,241,105,.4); border-radius: 7px; padding: 3px 7px; white-space: nowrap; position: relative; }
@@ -2293,7 +2294,7 @@ body.rot { overflow: hidden; }
   box-shadow: inset 0 -1px 1px rgba(0,0,0,.22), 0 0 0 1px rgba(255,255,255,.45);
   vertical-align: 1px;
 }
-.tier.t-dong  { background: radial-gradient(circle at 34% 28%, #e8c39a 0%, #b07a34 55%, #7d4f16 100%); }
+.tier.t-dong  { background: radial-gradient(circle at 34% 28%, #9cc8f4 0%, #3a7fc9 55%, #16416f 100%); }
 .tier.t-eun   { background: radial-gradient(circle at 34% 28%, #ffffff 0%, #c3ccd4 55%, #83909a 100%); color: #2b3238; }
 .tier.t-geum  { background: radial-gradient(circle at 34% 28%, #fff4c4 0%, #e8bf49 55%, #a67c11 100%); color: #4a3505; }
 .tier.t-legend{ background: radial-gradient(circle at 34% 28%, #efe2ff 0%, #b692f2 45%, #6a35c8 100%); color: #2b0f5c; }
@@ -6172,7 +6173,7 @@ body.in-match #toast { top: 46px; bottom: auto; }
 .pb.fw { background: #a83a29; }
 .pb.gk { background: #2b628c; }
 .pb.df { background: #2a62a8; }
-.tier.t-dong { background: radial-gradient(circle at 34% 28%, #d8b184 0%, #9a6524 55%, #6b3f0e 100%); }
+.tier.t-dong { background: radial-gradient(circle at 34% 28%, #8fbce8 0%, #3478c6 55%, #123c6a 100%); }
 #screen-club .axchip.strip.k-route { color: #cbb0ff; }
 #screen-club .dc-ico { color: #7cc4f0; }
 /* ③-2 v97 — 적성 경고 줄·뱃지 (다크 위 4.5:1) */
@@ -6180,7 +6181,7 @@ body.in-match #toast { top: 46px; bottom: auto; }
 #screen-squad .sq-apt .apt-line.bad { color: #ffb3a2; background: rgba(200, 67, 47, .18); }
 .tok .apt-w { background: #a5371f; }
 .tok.apt-near .apt-w { background: #7d5410; }
-.tier.t-dong { background: radial-gradient(circle at 34% 28%, #c08d52 0%, #7d4f16 55%, #4e2c05 100%); }
+.tier.t-dong { background: radial-gradient(circle at 34% 28%, #7fabd6 0%, #2a66ad 55%, #0e3159 100%); }
 
 /* ═══════════════════════════════════════════════════════════════════════
    v97b ② — 경기 오버레이(하프타임 추천서 · 선수 교체 · 첫 경기 코치마크) 다크 에메랄드 통일
@@ -7614,8 +7615,8 @@ body:not(.lang-ko) .wk-badge .wk-b-wage { font-size: 9px; }
 #modal .sheet.hb-sheet .rs-pot { color: #cfe6d9; }
 #modal .sheet.hb-sheet .rs-lk { color: #ffd98a; filter: brightness(1.45) saturate(1.05); }
 #modal .sheet.hb-sheet .rs-row .chip[style] { filter: brightness(1.55) saturate(1.05); }
-/* 동(청동) 등급 배지 — 흰 글씨가 2.9:1 이었다 */
-#modal .sheet.hb-sheet .tier.t-dong { color: #2b1c07; }
+/* 동(청동→파랑) 등급 배지 — 흰 글씨가 2.9:1 이었다 */
+#modal .sheet.hb-sheet .tier.t-dong { color: #eaf4ff; }
 #modal .sheet.hb-sheet .md-dot { filter: brightness(1.12); }
 #modal .sheet.hb-sheet b.coral, #modal .sheet.hb-sheet .coral { color: #ff9d88; }
 #modal .sheet.hb-sheet b.ct-xi { color: #1d3b07; background: var(--lime); border-radius: 5px; padding: 0 3px; }

@@ -7059,9 +7059,9 @@
   /* v54 — 한 시즌 유소년 1군 승격은 **최대 1명**(MVP 승격식 + 수동 승격 합산).
      유저 지시: "유소년이 1년에 3명씩 뽑히면 10년이면 30명이라는 얘긴데, 그러면 이적 시장이
      필요 없어지지 않나?". 유소년은 원석·자금줄, 이적시장은 즉시전력·자리 땜뻵으로 역할을 나눈다.
-     v114 — 장기 밸런스: 1명 → 2명. 36세 은퇴 제안·38세 강제 은퇴로 자리가 비는 만큼
-     세대교체가 한 시즌에 끝나지 않게 하려면 승격 통로를 하나 더 열어야 했다(15시즌 실측: 정원 18 고착). */
-  var YOUTH_PROMO_MAX = 2;
+     v114 — 장기 밸런스로 1명 → 2명으로 늘렸던 것을 **v136에 1명으로 되돌린다**(호진 님 지시).
+     백과사전 '1군 승격 — 한 시즌 최대 1명' 문구와 실제 제한이 어긋나 있던 것도 함께 맞춘다. */
+  var YOUTH_PROMO_MAX = 1;
   var YOUTH_GRAD_AGE = 21;          /* 이 나이를 넘긴 유소년은 시즌 시작에 자동 매각(졸업) */
   var youthSel = { id: null, pos: null };
 
@@ -11773,7 +11773,7 @@
     addMp(6 + (rank <= 4 ? 4 : (rank <= 10 ? 2 : 0)), '시즌 결산');
     if (v42s.deal && v42s.deal.key) { S.log.push('S' + S.season + ' 스폰서 계약 만료 — 새 계약을 선택하세요'); }
     v42s.deal = { season: 0, key: null };
-    v42s.audition = { round: -1, cands: [], picked: null };
+    v42s.audition = { round: -1, win: '', cands: [], picked: null };
     v42s.mentor = null;
     S.stats = { season: S.season, by: {} };
     S.boardGoals = boardPool(S.division, teamPower());
@@ -12898,7 +12898,7 @@
       tower: { floor: 1, best: 0, cleared: {}, tries: 0 },
       coaches: [], retired: [],
       mentor: null,
-      audition: { round: -1, cands: [], picked: null },
+      audition: { round: -1, win: '', cands: [], picked: null },
       deal: { season: 0, key: null },
       mday: { matches: 0, revenue: 0 },
       sub: 'team',
@@ -12961,9 +12961,10 @@
     if (!Array.isArray(v.retired)) { v.retired = []; }
     if (!Array.isArray(v.log)) { v.log = []; }
     if (v.mentor && typeof v.mentor !== 'object') { v.mentor = null; }
-    if (!v.audition || typeof v.audition !== 'object') { v.audition = { round: -1, cands: [], picked: null }; }
+    if (!v.audition || typeof v.audition !== 'object') { v.audition = { round: -1, win: '', cands: [], picked: null }; }
     if (!Array.isArray(v.audition.cands)) { v.audition.cands = []; }
     if (typeof v.audition.round !== 'number') { v.audition.round = -1; }
+    if (typeof v.audition.win !== 'string') { v.audition.win = ''; }
     if (!v.deal || typeof v.deal !== 'object') { v.deal = { season: 0, key: null }; }
     if (v.deal.key && !DS.sponsorDealOf(v.deal.key)) { v.deal.key = null; }
     if (typeof v.deal.season !== 'number') { v.deal.season = 0; }
@@ -15219,9 +15220,22 @@
   }
 
   /* ═══════════════ 클럽하우스 ④ 유소년 스카우트 오디션 ═══════════════ */
+  /* v136 — 유소년 스카우트 오디션은 이적시장 개장 기간(여름 1~4R · 겨울 19~22R)에
+     창(window)당 1회 열린다(예전: 5라운드마다 시즌 7회). 호진 님 지시
+     "유소년 컨테스트도 1년에 2번 이적시장과 같이". a.win = '시즌_창키'로 그 창에서 이미
+     열었는지 기억하므로, 창이 바뀌면(여름→겨울→다음 시즌 여름) 다시 열린다. */
+  function auditionDue() {
+    var v = ensureV42(), a = v.audition;
+    return !!mktWindow() && a.win !== mktWindowKey();
+  }
+  function auditionNextLabel() {
+    var n = mktNextInfo();
+    if (n.nextSeason || S.seasonOver) { return '다음 시즌 여름 이적시장(1~4R)'; }
+    return n.w.name + ' ' + n.w.from + '~' + n.w.to + 'R';
+  }
   function auditionRoll(force) {
     var v = ensureV42(), a = v.audition;
-    if (!force && a.round === S.round) { return a; }
+    if (!force && a.win === mktWindowKey()) { return a; }
     var i, cands = [], used = {}, base;
     for (i = 0; i < 3; i++) {
       var p = DS.makeYouthProspect({});
@@ -15239,19 +15253,24 @@
       cands.push(p);
     }
     a.round = S.round;
+    a.win = mktWindowKey();
     a.cands = cands;
     a.picked = null;
     return a;
   }
   function auditionHTML() {
-    var v = ensureV42(), a = v.audition, i, cards = '', due = (S.round > 0 && S.round % 5 === 0);
+    var v = ensureV42(), a = v.audition, i, cards = '', due = auditionDue(), w = mktWindow();
     if (a.picked) {
       return '<div class="card"><div class="card-head"><b>유소년 스카우트 오디션</b><span class="meta">오디션</span></div>' +
-        '<div class="tiny muted">이번 오디션은 <b>' + esc(a.picked.name || '선수') + '</b>를 아카데미로 데려왔습니다. 다음 오디션은 5라운드 뒤에 열립니다.</div></div>';
+        '<div class="tiny muted">이번 오디션은 <b>' + esc(a.picked.name || '선수') + '</b>를 아카데미로 데려왔습니다. 다음 오디션은 ' + esc(auditionNextLabel()) + '에 열립니다.</div></div>';
     }
     if (!a.cands || !a.cands.length) {
-      return '<div class="card"><div class="card-head"><b>유소년 스카우트 오디션</b><span class="meta">오디션</span></div>' +
-        '<div class="tiny muted">5라운드마다 특수 유망주 3명이 오디션을 봅니다. 지금 ' + (due ? '오디션을 열 수 있습니다' : '다음 오디션까지 ' + (5 - (S.round % 5)) + '라운드') + '.</div>' +
+      var stateTx = due
+        ? '지금 <b>' + esc(w ? w.name : '이적시장') + '</b>이 열려 있어 특수 유망주 3명이 오디션을 봅니다.'
+        : (w ? '이번 <b>' + esc(w.name) + '</b> 오디션은 마쳤습니다. 다음 오디션은 ' + esc(auditionNextLabel()) + '에 열립니다.'
+             : '오디션은 여름(1~4R)·겨울(19~22R) 이적시장 기간에 열립니다. 다음 오디션은 ' + esc(auditionNextLabel()) + '.');
+      return '<div class="card"><div class="card-head"><b>유소년 스카우트 오디션</b><span class="meta">' + (due ? '오늘 개장' : '마감') + '</span></div>' +
+        '<div class="tiny muted">' + stateTx + '</div>' +
         '<button class="btn ' + (due ? 'primary' : 'ghost') + ' sm wide" style="margin-top:6px" data-act="auditionroll"' + (due ? '' : ' disabled') + '>오디션 열기</button></div>';
     }
     for (i = 0; i < a.cands.length; i++) {
@@ -15496,10 +15515,11 @@
       out.formXp = Math.round((10 + (win ? 10 : 0)) * mult) / 10;
       formXpAdd(S.formation, out.formXp);
       out.mentor = mentorTick();
-      if (S.round > 0 && S.round % 5 === 0 && v.audition.round !== S.round) {
+      /* v136 — 이적시장 개장 기간(여름 1~4R · 겨울 19~22R)에 창당 1회 자동 개최 */
+      if (mktWindow() && v.audition.win !== mktWindowKey()) {
         auditionRoll(true);
         out.audition = true;
-        S.log.push('S' + S.season + ' R' + S.round + ' 유소년 스카우트 오디션 개최 — 클럽 > 유소년');
+        S.log.push('S' + S.season + ' ' + mktCurRound() + 'R ' + mktWindow().name + ' 유소년 스카우트 오디션 개최 — 클럽 > 유소년에서 1명 지명');
       }
     } else if (kind === 'cup') {
       out.mp = win ? 3 : 1;
@@ -16326,7 +16346,8 @@
     if (act === 'mentorset') { setMentor(t.getAttribute('data-side'), t.getAttribute('data-id')); return true; }
     if (act === 'mentorclear') { v.mentor = null; save(); renderClub(); toast('멘토링을 해제했습니다.'); return true; }
     if (act === 'auditionroll') {
-      if (S.round % 5 !== 0) { toast('오디션은 5라운드마다 열립니다. (현재 ' + S.round + 'R)'); return true; }
+      if (!mktWindow()) { toast('오디션은 여름(1~4R)·겨울(19~22R) 이적시장 기간에 열립니다. (지금은 마감 · 다음 ' + auditionNextLabel() + ')'); return true; }
+      if (!auditionDue()) { toast('이번 ' + mktWindow().name + ' 오디션은 이미 마쳤습니다. 다음 오디션은 ' + auditionNextLabel() + '에 열립니다.'); return true; }
       auditionRoll(true);
       save(); renderClub(); toast('스카우트 오디션 — 특수 유망주 3명이 도착했습니다');
       return true;

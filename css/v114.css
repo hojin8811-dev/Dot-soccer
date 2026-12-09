@@ -281,7 +281,7 @@
 #screen-squad .sq-mood .md-mult { font-size: 7px; margin-top: 2px; }
 
 /* ── ② 벤치 ⓘ 배지 — 얼굴/이름 위가 아니라 카드 위 빈 줄 오른쪽 ── */
-#screen-squad .sq-bench { padding: 2px 5px 3px; }
+#screen-squad .sq-bench { padding: 4px 5px 4px; }
 #screen-squad .sq-bench .pcard-wrap { padding-top: 9px; }
 #screen-squad .sq-bench .pinfo {
   top: 0; right: 0; width: 16px; height: 16px; line-height: 16px; font-size: 9px;
@@ -306,9 +306,19 @@
   #screen-squad .sq-right .axchips { display: none; }
   #screen-squad .sq-right .mgr-art { width: 30px; height: 30px; border-radius: 8px; }
   #screen-squad .sq-right .mgr-wrap { padding: 2px 6px; }
-  #screen-squad .sq-bench .pcard .ph { width: 18px; height: 18px; margin-bottom: 0; }
+  #screen-squad .sq-bench .pcard .ph { width: 30px; height: 30px; margin-bottom: 0; }
   #screen-squad .sq-bench .pcard .pn { font-size: 7px; }
-  #screen-squad .sq-bench .pinfo { width: 14px; height: 14px; line-height: 14px; font-size: 8px; }
+  #screen-squad .sq-bench .pinfo { width: 14px; height: 14px; line-height: 14px; font-size: 8px; top: -4px; }
+  /* v136 — 벤치 얼굴을 18px→30px로 키우면서 늘어난 높이를 벤치 안쪽 여백에서 되찾는다
+     (전술판이 짧아지면 아래쪽 토큰 이름이 잘리므로 전술판 높이는 그대로 둔다) */
+  #screen-squad .sq { gap: 3px; }
+  #screen-squad .sq-left { gap: 2px; }
+  #screen-squad .sq-bench { padding: 1px 4px 2px; gap: 2px; }
+  #screen-squad .sq-bench .pcard-wrap { padding-top: 6px; }
+  #screen-squad .sq-bench .pcard { padding: 1px 1px 2px; }
+  #screen-squad .sq-bench .pcard .pn { line-height: 1.15; }
+  #screen-squad .sq-bench .pcard .pb { height: 9px; }
+  #screen-squad .sq-bench .pcard .pc-stam { margin-top: 0; }
 }
 
 /* 긴 번역(영어·스페인어 등)에서 제목·설명이 여러 줄로 늘어나 칸을 넘지 않도록 */
