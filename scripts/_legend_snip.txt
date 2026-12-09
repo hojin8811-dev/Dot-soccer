@@ -1,0 +1,39 @@
+# ═══════════════════════════════ legend ═══════════════════════════════
+def check_legend(pg):
+    print("\n== legend: 오픈 기념 특별 레전드는 해외 오퍼 대상에서 제외 ==", flush=True)
+    boot(pg)
+    r = pg.evaluate("""() => { const S = DS.game.state();
+        /* 1군 최고 OVR 선수를 특별 레전드로 표시하고, 그 아래 선수는 낮춘다 */
+        const sq = S.squad.slice().sort((a, b) => DS.ratingOf(b) - DS.ratingOf(a));
+        const star = sq[0];
+        sq.slice(1).forEach(p => { p.s = 1; p.t = 1; p.p = 1; p.level = 0; p.ovrMax = 40; });
+        star.openLegend = true; star.freeWage = true;
+        DS.game.save();
+        return { star: star.name, pid: star.id, ovr: DS.ratingOf(star), legend: !!star.openLegend,
+          second: sq[1] ? { name: sq[1].name, ovr: DS.ratingOf(sq[1]) } : null }; }""")
+    chk(r['legend'] and r['ovr'] >= 60, '특별 레전드가 팀 최고 OVR', r)
+    r2 = pg.evaluate("""() => { const S = DS.game.state();
+        const st = S.v78.story; const out = [];
+        for (let k = 0; k < 8; k++) {
+          S.round = 4 * (k + 1); st.count = 1; st.pending = null; st.lastRound = -1;
+          st.count = 1 + k * 2;                    /* 홀수 = 오퍼 차례 */
+          DS.game.qa.maybeStory();
+          const pd = st.pending;
+          out.push(pd ? { type: pd.type, pid: pd.pid, name: pd.name, fee: pd.fee } : null);
+        }
+        return { out: out, legendId: S.squad.slice().sort((a, b) => DS.ratingOf(b) - DS.ratingOf(a))[0].id }; }""")
+    offers = [x for x in r2['out'] if x and x['type'] == 'offer']
+    chk(all(o['pid'] != r['pid'] for o in offers), '8라운드 반복 — 특별 레전드에게 오퍼 0건', offers[:4])
+    # 특별 레전드가 없으면 오퍼가 정상적으로 온다
+    r3 = pg.evaluate("""() => { const S = DS.game.state();
+        S.squad.forEach(p => { p.openLegend = false; p.freeWage = false; });
+        const st = S.v78.story; let got = null;
+        for (let k = 0; k < 12 && !got; k++) {
+          S.round = 4 * (k + 1); st.pending = null; st.lastRound = -1; st.count = 1 + k * 2;
+          DS.game.qa.maybeStory();
+          if (st.pending && st.pending.type === 'offer') { got = st.pending; }
+        }
+        return { got: got }; }""")
+    chk(r3['got'] is not None, '특별 레전드가 없으면 해외 오퍼는 그대로 온다', r3['got'])
+
+

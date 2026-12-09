@@ -1,10 +1,10 @@
 {
   "name": "꼬마일레븐 FC — 감독별 고유 포메이션·감독 성향·월드컵 축구 구단 경영 RPG",
   "short_name": "꼬마일레븐 FC",
-  "description": "꼬마일레븐 FC v137 — 은퇴식 전용 일러스트 · 고별전 입장 수익 승 600·무 500·패 400원 · 고별전은 체력 소모 0 · 전술 카드 24종 · 7개 언어 · 축구 구단 경영 RPG.",
+  "description": "꼬마일레븐 FC v138 — 성향 변경권(990원) · 스카우트 광고 무료 갱신(하루 3회) · 반칙/프리킥 지점 수정 · 대표팀 차출 1~2경기 결장 · 순위표 조직력/전력 · 전술 카드 24종 · 7개 언어 · 축구 구단 경영 RPG.",
   "lang": "ko",
   "dir": "ltr",
-  "start_url": "./index.html?v=137&b=152",
+  "start_url": "./index.html?v=138&b=153",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",

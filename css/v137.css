@@ -28,7 +28,9 @@
 .retire-id .tiny { font-size: 8.5px; line-height: 1.35; }
 .retire-dedi {
   margin-top: 3px; padding: 3px 6px 3px 7px; border-radius: 8px; border-left: 3px solid #d8a53a;
-  background: linear-gradient(90deg, #fff7e0, rgba(255,247,224,0)); color: #6b4d10;
+  /* v138 — 오른쪽이 투명으로 사라져 어두운 시트가 비치던 것을 고쳤다(전폭 밝은 금색) */
+  background: linear-gradient(90deg, rgba(255,247,224,.97) 0%, rgba(255,235,186,.92) 62%, rgba(255,226,158,.88) 100%);
+  color: #4a3200;
   font-size: 9px; font-weight: 800; line-height: 1.4; letter-spacing: -.2px;
 }
 

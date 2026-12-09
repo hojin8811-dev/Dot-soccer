@@ -854,6 +854,19 @@
       if (!d.bankruptPending || typeof d.bankruptPending !== 'object') { d.bankruptPending = null; }
       /* v107 — 감독 트리/시즌 MP·스킨·프레스티지·월드컵·광장 상태 */
       if (DS.V107) { DS.V107.ensure(d); }
+      /* v138 — 경기 중에 앱을 닫은 세이브: 그 경기의 '경기 중 지시'를 원위치로 되돌린다 */
+      if (d.preTac) { preTacApply(d); }
+      /* v138 — 대표팀 차출 결장 카운트 보정(옛 세이브·깨진 값 대비) */
+      (function () {
+        var arr = d.squad || [], qi, qp;
+        for (qi = 0; qi < arr.length; qi++) {
+          qp = arr[qi];
+          if (!qp || !qp.natOut || typeof qp.natOut !== 'object') { qp && (qp.natOut = null); continue; }
+          var lf = Math.round(qp.natOut.left || 0);
+          if (!isFinite(lf) || lf <= 0) { qp.natOut = null; continue; }
+          qp.natOut.left = Math.min(2, lf);
+        }
+      })();
       /* v124 — 감독 승급 기록 · 선수 통산 기록(옛 세이브는 빈 값으로 채운다 — 진행은 그대로) */
       if (!d.mgrPromo || typeof d.mgrPromo !== 'object') { d.mgrPromo = {}; }
       (function () {
@@ -1576,7 +1589,8 @@
     return '<div class="mgr ' + (cls || '') + (m.promo ? ' promo' : '') + '">' +
       '<span class="mgr-art"><img src="' + DS.Art.managerHead(m) + '" alt=""></span>' +
       '<span class="mgr-main"><span class="mgr-top"><b>' + esc(m.name) + ' 감독</b>' +
-      '<span class="chip" style="background:' + DS.RARITY[m.rarity].color + '22;color:' + DS.RARITY[m.rarity].color + '">' + DS.RARITY[m.rarity].name + '</span>' +
+      /* v138 — 어두운 감독 띠 위에서 8~9px 작은 글씨는 등급 색 원색이 묻힌다(동 #3478c6 2.56) → 밝은 톤 사용 */
+      '<span class="chip mgr-rar" style="background:' + DS.RARITY[m.rarity].color + '33;color:' + (DS.RARITY[m.rarity].light || DS.RARITY[m.rarity].color) + '">' + DS.RARITY[m.rarity].name + '</span>' +
       mgrPromoBadgeHTML(m) + '</span>' +
       '<span class="mgr-sub">' + esc(DS.tacticStyle(m.tacticStyle).name) + ' · ' + esc(formTx) + ' · ' + esc(DS.shapeOf(DS.mgrAxes(m).shape).name) + (mgrSync() ? ' <em class="sync">시너지 ON</em>' : '') + '</span>' +
       axisChipsHTML(m, 'strip') +
@@ -2323,7 +2337,7 @@
       return '<div class="bk-lead">컨디션은 <b>시간(라운드)</b>으로 회복하고, 구단은 <b>스폰서·프레스티지·비서</b>로 벌어들입니다.</div>' +
         bkSec('💚', '컨디션 규칙', '선발 평균이 게이트와 폼을 정한다') +
         bkRows([
-          ['경기 후 소모 (뛴 선수)', '승 <b>−5~8</b> · 무 <b>−9~12</b> · 패 <b>−13~16</b>'],
+          ['경기 후 소모 (뛴 선수)', '승 <b>−10~12</b> · 무 <b>−13~15</b> · 패 <b>−17~20</b>'],
           ['벤치 (안 뛴 7명)', '다음 경기 전 <b>+16</b> 자동 회복'],
           ['메디컬 센터', '경기 후 <b>+4</b> (고정 Lv.2)'],
           ['킥오프 게이트', '선발 평균 <b>30</b> 미만이면 킥오프 잠김 (<b>COND_GATE = 30</b>)'],
@@ -4838,6 +4852,28 @@
     national: { tag: '국가대표', ic: '🎖', title: '국가대표 소집 통지서' },
     offer: { tag: '빅클럽', ic: '🌍', title: '해외 빅클럽 오퍼' }
   };
+  /* v138 — 해외 빅클럽 오퍼 대상. 호진 님: "특별로 받은 건데.. 계속 오네" —
+     오픈 기념 특별 레전드(p.openLegend · 주급 0원 명예 계약)는 팔리지 않게 보호한다
+     (방출 목록에서 빼 둔 것과 같은 규칙). 국가대표 차출은 별도 경로(natAce)라 그대로 가능. */
+  function storyAceForOffer() {
+    /* v138 — '최고 OVR 1명 고정'이 아니라 주전권 풀에서 골고루 뽑는다.
+       호진 님: "꼭 최고 ovr 이 아니더라도 골고루 오게 해줘 고민하게".
+       풀 = ① OVR 65 이상 ② 그게 3명 미만이면 OVR 상위 6명. 직전에 오퍼가 간 선수는 되도록 피한다. */
+    var i, p, list = [], prev = S.v78 && S.v78.story ? S.v78.story.lastOfferPid : null;
+    for (i = 0; i < S.squad.length; i++) {
+      p = S.squad[i];
+      if (!p || p.openLegend || p.freeWage || p.pos === 'GK') { continue; }
+      list.push({ p: p, v: Math.max(DS.ratingOf(p), p.ovrMax || 0) * 10 + DS.ensureForm(p).v * 0.2 });
+    }
+    if (!list.length) { return null; }
+    list.sort(function (a, b) { return b.v - a.v; });
+    var pool = list.filter(function (x) { return x.v / 10 >= 65; });
+    if (pool.length < 3) { pool = list.slice(0, Math.min(6, list.length)); }
+    if (pool.length > 8) { pool = pool.slice(0, 8); }
+    var pick = pool.filter(function (x) { return x.p.id !== prev; });
+    if (!pick.length) { pick = pool; }
+    return pick[Math.floor(Math.random() * pick.length)].p;
+  }
   function storyAce() {
     var i, p, best = null, bv = -1;
     for (i = 0; i < S.squad.length; i++) {
@@ -4904,13 +4940,23 @@
     if (st.pending) { return false; }
     if (S.seasonOver || S.round <= 0 || S.round % 4 !== 0) { return false; }
     if (st.lastRound === S.round) { return false; }
-    var ace = storyAce();
+    var offerAce = storyAceForOffer();          /* v138 — 특별 레전드 제외 */
+    var ace = offerAce || storyAce();
     if (!ace) { return false; }
     if (!chance(0.62)) { st.lastRound = S.round; return false; }
     st.lastRound = S.round;
-    var ovr = Math.max(DS.ratingOf(ace), ace.ovrMax || 0);
+    var ovr = ace ? Math.max(DS.ratingOf(ace), ace.ovrMax || 0) : 0;
     /* v100 ⑤ — 대표팀은 순환 선발(시즌 1인 1회). 빅클럽 오퍼는 팀 최고 선수를 그대로 노린다. */
     var nat = natAce();
+    if (!offerAce && (st.count % 2 !== 0 || ovr >= 68)) {
+      /* 오퍼 대상이 특별 레전드뿐이면 오퍼를 만들지 않고 소집 쪽으로 돌린다 */
+      if (!nat) { st.count += 1; return false; }
+      natMark(nat);
+      st.pending = { type: 'national', pid: nat.id, name: nat.name, at: Date.now() };
+      st.count += 1;
+      S.log.push('구단 앞으로 편지 — 국가대표 소집 통지서 (' + nat.name + ')');
+      return true;
+    }
     if (st.count % 2 === 0 || ovr < 68) {
       if (!nat) { st.count += 1; return false; }
       natMark(nat);
@@ -4919,6 +4965,7 @@
     } else {
       var club = DS.storyClubByIdx(st.count * 3 + S.season);
       st.pending = { type: 'offer', pid: ace.id, name: ace.name, club: club.id, fee: offerFeeOf(ace), at: Date.now() };
+      st.lastOfferPid = ace.id;        /* v138 — 다음 오퍼에서 이 선수를 되도록 피한다 */
     }
     st.count += 1;
     S.log.push('구단 앞으로 편지 — ' + (st.pending.type === 'national' ? '국가대표 소집 통지서' : '해외 구단 오퍼') + ' (' + ace.name + ')');
@@ -4964,10 +5011,12 @@
       if (!p) { toast('선수를 찾지 못했습니다.'); return; }
       title = DS.NAT_TEAM.name + ' 소집 — 가상 국가대표';
       desc = '대표팀 감독의 서명이 찍힌 소집 통지서가 왔습니다. ' + esc(shortName(p.name)) +
-        '을 A매치 명단에 올렸습니다. 차출되면 구단 명성과 팬이 오르고, 선수는 큰 무대에서 활약한 기록을 들고 돌아옵니다 — 그 활약만큼 세부 능력치가 조금씩 자랍니다(부상·결장 없음).';
+        '을 A매치 명단에 올렸습니다. 차출되면 구단 명성과 팬이 오르고, 선수는 큰 무대에서 활약한 기록을 들고 돌아옵니다 — 그 활약만큼 세부 능력치가 조금씩 자랍니다. 대신 차출 기간에는 구단 경기 1~2경기에 나오지 못합니다.';
       rows = infoRow('선수', esc(p.name) + ' · ' + p.pos + ' · OVR ' + DS.ratingOf(p)) +
         infoRow('차출 효과', '명성 +26 · 팬 +320 · 선수 EXP +1,200') +
         infoRow('선수 폼', '상승 (v +14)') +
+        infoRow('차출 기간', '구단 경기 1~2경기 결장 — 경기 명단에서 빠지고 같은 포지션 후보가 대신 뜁니다') +
+        (natOutLeft(p) ? infoRow('지금 상태', '🎖 대표팀 차출 중 · ' + natOutLeft(p) + '경기 남음') : '') +
         infoRow('돌아오면', (NAT_SUBS[natGroupOf(p.pos)] || []).map(function (x) { return x[1] + ' +1~2'; }).join(' · ') +
           ' · 기본기 성장 잔량');
       acts = '<button class="btn primary wide" data-act="storygo" data-c="yes" data-type="national">대표팀 차출을 승인한다</button>' +
@@ -5015,14 +5064,17 @@
         var natRep = natCallup(p);
         repAdd(26, '국대 차출');
         S.fans += 320;
-        out = { rep: 26, fans: 320, exp: 1200, nat: natRep };
+        /* v138 — 차출된 선수는 1~2경기 구단 경기에 나오지 못한다(라운드가 끝날 때마다 감소) */
+        var natGone = natOutSet(p, Math.random() < 0.5 ? 1 : 2);
+        out = { rep: 26, fans: 320, exp: 1200, nat: natRep, out: natGone ? natGone.left : 0 };
         S.log.push('S' + S.season + ' 국가대표 차출 — ' + p.name + ' · ' + natRep.lines[0] +
-          ' · 명성 +26 · 팬 +320');
+          ' · 명성 +26 · 팬 +320 · 구단 ' + (natGone ? natGone.left : 0) + '경기 결장');
         toast('🎖 ' + p.name + ' 대표팀 복귀 — ' +
           (natRep.gains.length ? natRep.gains.map(function (x) { return x.name + ' +' + x.delta; }).join(' · ') : '폼 +14'));
         natPending = { p: p, rep: natRep };
       } else {
         DS.formShift(p, -6, '대표팀 차출을 사양했다');
+        if (p.natOut) { p.natOut = null; }      /* v138 — 거절하면 결장 없음 */
         S.log.push('S' + S.season + ' 국가대표 차출 사양 — ' + p.name);
         toast(p.name + ' 차출 사양 · 선수가 아쉬움을 감추지 못합니다.');
       }
@@ -5203,8 +5255,12 @@
       '<div class="card tight" style="margin-top:6px">' +
       '<div class="rline"><span>선수 폼</span><b style="margin-left:auto">' + rep.formFrom + ' → ' + rep.formTo + ' (+14)</b></div>' +
       '<div class="rline"><span>경험치</span><b style="margin-left:auto">+1,200 EXP</b></div>' +
-      '<div class="rline"><span>구단</span><b style="margin-left:auto">명성 +26 · 팬 +320</b></div></div>' +
-      '<div class="tiny muted" style="margin:6px 0 0">대표팀에서 돌아온 선수는 세부 능력치가 영구히 오르고(경기 판정 반영), 기본기는 성장 잔량으로 조금씩 자라 OVR이 천천히 오릅니다.</div>' +
+      '<div class="rline"><span>구단</span><b style="margin-left:auto">명성 +26 · 팬 +320</b></div>' +
+      /* v138 — 차출된 선수는 1~2경기 구단 경기에 나오지 못한다 */
+      (natOutLeft(p) ? '<div class="rline nat-out-row"><span>🎖 대표팀 차출</span><b style="margin-left:auto">' +
+        esc(T('구단 {n}경기 결장', { n: natOutLeft(p) })) + '</b></div>' : '') + '</div>' +
+      '<div class="tiny muted" style="margin:6px 0 0">대표팀에서 돌아온 선수는 세부 능력치가 영구히 오르고(경기 판정 반영), 기본기는 성장 잔량으로 조금씩 자라 OVR이 천천히 오릅니다.' +
+      (natOutLeft(p) ? ' <b class="nat-out-hint">차출 기간에는 경기 명단에서 빠지고 같은 포지션 후보가 대신 뜁니다.</b>' : '') + '</div>' +
       '<button class="btn primary wide" style="margin-top:8px" data-act="closemodal">로비로 돌아가기</button></div>';
   }
   function natReportSheet(p, rep) {
@@ -5841,10 +5897,34 @@
       var before = S.condition;
       var gain = teamCond(amount, { tiredBonus: DS.V106.drinkTiredBonus, tiredBelow: 40 });
       out.condition = gain; out.gain = gain - before;
+    } else if (kind === 'scout') {
+      /* v138 — 스카우트 무료 갱신: 금화 차감 없이 매물 8명을 새로 뽑는다 */
+      out.market = freeMarketRefresh();
     }
     save();
     try { renderAll(); } catch (e2) { /* 경기 중이면 화면이 없다 */ }
     return out;
+  }
+  function scoutAdLeft() { return adRewardLeft('scout'); }
+  /* v138 — 이적시장·스카우트 사무소의 [광고 보고 무료 갱신 · N/3] 버튼 */
+  function mktAdBtnHTML(open, wide) {
+    var left = scoutAdLeft(), max = adRewardMax('scout');
+    var dis = (!open || left <= 0);
+    return '<button class="btn ghost sm mkt-adbtn' + (wide ? ' wide' : '') + '" data-act="mktrefreshad"' +
+      (dis ? ' disabled title="' + (open ? '오늘 무료 갱신을 모두 사용했습니다' : '이적시장 마감 — 개장 중에만 쓸 수 있습니다') + '"' :
+        ' title="광고를 끝까지 보면 금화 없이 매물 ' + MKT_SIZE + '명을 새로 뽑습니다"') + '>' +
+      '📺 ' + esc(T('광고 보고 무료 갱신')) + ' · ' + left + '/' + max + '</button>';
+  }
+  function freeMarketRefresh() {
+    /* v138 — 광고 보고 무료 갱신(금화 0). 금화 갱신(mktrefresh)과 같은 결과를 낸다 */
+    if (!mktOpen()) { return { ok: false, error: 'closed' }; }
+    S.transfer.listings = freshMarketListings(MKT_SIZE, (S.season || 1) * 1000 + (S.round || 0) + Math.floor(Math.random() * 9000), { round: S.round });
+    S.transfer.season = S.season; S.transfer.round = S.round;
+    S.transfer.window = mktWindowKey();
+    S.log.push('S' + S.season + ' 스카우트 무료 갱신 — 광고 시청 · 매물 ' + MKT_SIZE + '명');
+    save();
+    try { renderShop(); } catch (eFR) { /* 화면 밖 */ }
+    return { ok: true, n: S.transfer.listings.length, money: S.money };
   }
   function startAdReward(kind) {
     if (!DS.IAP || !DS.IAP.rewardShow) { toast('광고를 불러올 수 없습니다.'); return false; }
@@ -6031,6 +6111,53 @@
     return true;
   }
 
+  /* ═════════ v138 — 순위표 구단별 조직력·전력 칩 ═════════
+     호진님: "순위표 구단 이름 옆에 조직력·전력만 작은 칩으로".
+     · 우리 구단: teamPower() · chemistry() (마이팀 화면과 같은 함수)
+     · AI 구단: 같은 잣대 — 전력 strengthOf()(실제 경기 엔진이 쓰는 값), 조직력은 그 구단의
+       실제 스쿼드(buildAwaySquad)의 적성·팀컬러 시너지로 우리 chemistry() 와 같은 식으로 낸다.
+       buildAwaySquad 는 시드 고정이라 시즌 안에서 값이 흔들리지 않고, 시즌마다 캐시한다. */
+  var aiOrgCache = { key: '', map: {} };
+  function aiOrgOf(teamId) {
+    var ck = 'S' + (S.season || 1);
+    if (aiOrgCache.key !== ck) { aiOrgCache = { key: ck, map: {} }; }
+    if (aiOrgCache.map[teamId] != null) { return aiOrgCache.map[teamId]; }
+    var val = null;
+    try {
+      var t = opponentTeam(teamId), form = oppFormation(t);
+      var sq = buildAwaySquad(t, form), f = DS.FORMATIONS[form] || DS.FORMATIONS['4-4-2'];
+      var sum = 0, n = 0, i, sl, apt;
+      for (i = 0; i < 11 && i < sq.length; i++) {
+        sl = f.slots[i]; if (!sl) { continue; }
+        apt = (sq[i].apt && sq[i].apt[sl.pos]) || 1;
+        sum += apt * 10; n++;
+      }
+      var base = n ? sum / n : 40, bonus = 0;
+      if (DS.lockSynergy && DS.V109) {
+        var syn = DS.lockSynergy(sq.slice(0, 11), DS.V109.mgrLock(oppManager(t)));
+        for (i = 0; i < syn.length; i++) { bonus += syn[i].value; }
+      }
+      val = Math.round(clamp(base * 0.8 + 22 + bonus, 5, 99));
+    } catch (eAO) { val = null; }
+    aiOrgCache.map[teamId] = val;
+    return val;
+  }
+  /* 순위표 한 줄의 조직력·전력 */
+  function rowOrgPow(r) {
+    if (!r) { return null; }
+    if (r.id === 'me') { return { org: chemistry(), pow: teamPower() }; }
+    var pow = null;
+    try { pow = strengthOf(r.id); } catch (eRP) { pow = null; }
+    var org = aiOrgOf(r.id);
+    if (org == null || pow == null) { return null; }
+    return { org: org, pow: pow };
+  }
+  function orgPowChipHTML(r) {
+    var o = rowOrgPow(r);
+    if (!o) { return ''; }
+    return '<span class="tm-og"><i>' + esc(T('조')) + '</i>' + o.org + '<i>' + esc(T('전')) + '</i>' + o.pow + '</span>';
+  }
+
   function renderHome() {
     var box = document.getElementById('screen-home');
     if (!box) { return; }
@@ -6051,7 +6178,7 @@
       /* v133 — 승·무·패 열: 순위표만 보고도 '몇 승으로 여기 있는지' 알 수 있게(경력 표와 같은 i18n 키) */
       rows += '<tr class="' + (isMe ? 'me' : '') + (zone ? ' z-' + zone.key : '') + '"><td class="rk">' +
         (zone ? '<i class="zbar"></i>' : '') + (i + 1) + '</td>' +
-        '<td class="tm">' + esc(isMe ? S.club.name : r.name) + '</td>' +
+        '<td class="tm"><span class="tm-n">' + esc(isMe ? S.club.name : r.name) + '</span>' + orgPowChipHTML(r) + '</td>' +
         '<td>' + r.p + '</td>' +
         '<td class="wd">' + (r.w || 0) + '</td><td class="wd">' + (r.d || 0) + '</td><td class="wd">' + (r.l || 0) + '</td>' +
         '<td>' + (r.gf - r.ga > 0 ? '+' : '') + (r.gf - r.ga) + '</td>' +
@@ -6869,7 +6996,7 @@
   }
 
   /* ═════════════════  v25 — 팀 체력 · 무료 휴식  ═════════════════
-     경기마다 체력이 빠지고(v98 — 승 -5~8 · 무 -9~12 · 패 -13~16), 회복은 라운드당 1회 무료 휴식과 유료 드링크뿐이다.
+     경기마다 체력이 빠지고(v138 — 승 -10~12 · 무 -13~15 · 패 -17~20), 회복은 라운드당 1회 무료 휴식과 유료 드링크뿐이다.
      체력이 게이트 미만이면 킥오프가 막히고, 그때는 조용한 토스트 대신 회복 선택 모달을 연다.
 
      v88 — 체력이 실제 '관리'가 되게 조정(호진님 승인 · 진단 보고서 P1):
@@ -8112,27 +8239,61 @@
     return T('협상 거절 · 상대 요구 {a} · 남은 협상 {n}회', { a: fmt(g.need), n: Math.max(0, g.left) });
   }
 
-  function doNegotiate(id) {
+  /* ═════════ v138 — 협상 1회 무료 + 광고 2회 (매물당 총 3회) ═════════
+     호진님: "협상 1회 후 광고 2회". 기본 무료 협상은 1회, 그 뒤로는 [광고 보고 협상 +1]로
+     매물당 2회까지 더 협상한다(총 3회). 광고는 하루 한도 없는 '시청 확인형'(DS.IAP.adWatch). */
+  var NEGO_FREE = 1, NEGO_AD_MAX = 2;
+  function negoTotal(L) { return ((L && L.negoTries) || 0) + ((L && L.negoAd) || 0); }
+  function negoLabelHTML(L) {
+    if (!L) { return '협상'; }
+    var adLeft = NEGO_AD_MAX - ((L.negoAd) || 0);
+    if (negoTotal(L) < NEGO_FREE) { return T('협상 1회'); }
+    if (adLeft > 0) { return T('광고 보고 협상 +1 (남은 광고 {n}/{m})', { n: adLeft, m: NEGO_AD_MAX }); }
+    return T('협상 소진');
+  }
+  function negoBusyCheck(L) {
+    if (!L) { return false; }
+    /* v138 — 성공해도 광고 협상을 이어 갈 수 있다(호진님: "협상 1회 후 광고 2회") */
+    return negoTotal(L) < NEGO_FREE + NEGO_AD_MAX;
+  }
+  /* 버튼 클릭 — 무료 1회가 남아 있으면 바로, 아니면 광고를 본 뒤 협상 */
+  function negoPress(id) {
+    if (!mktOpen()) { toast('이적시장이 마감됐습니다 · ' + mktNextLabel()); return; }
+    var t = ensureMarket(), i, L = null;
+    for (i = 0; i < t.listings.length; i++) { if (t.listings[i].id === id) { L = t.listings[i]; } }
+    if (!L) { return; }
+    if (negoTotal(L) < NEGO_FREE) { doNegotiate(id, false); return; }
+    var adLeft = NEGO_AD_MAX - ((L.negoAd) || 0);
+    if (adLeft <= 0) { toast('이 매물은 협상 횟수를 모두 썼습니다.'); return; }
+    if (!DS.IAP || !DS.IAP.adWatch) { toast('광고를 불러올 수 없습니다.'); return; }
+    var r = DS.IAP.adWatch(T('협상 +1'), T('광고를 끝까지 보면 이 매물과 협상 1회를 더 할 수 있습니다 (남은 광고 {n}/{m})', { n: adLeft, m: NEGO_AD_MAX }), '📺', function (res) {
+      if (!res || !res.ok) { toast('광고를 끝까지 봐야 협상할 수 있습니다.'); return; }
+      doNegotiate(id, true);
+    });
+    if (r && r.error === 'busy') { toast('광고가 이미 열려 있습니다.'); }
+  }
+
+  function doNegotiate(id, viaAd) {
     if (!mktOpen()) { toast('이적시장이 마감됐습니다 · ' + mktNextLabel()); return; }
     var t = ensureMarket(), i, L = null;
     for (i = 0; i < t.listings.length; i++) { if (t.listings[i].id === id) { L = t.listings[i]; } }
     if (!L) { return; }
     /* v25 — 실패해도 이적료를 올리지 않는다(손해만 보는 구조 제거). 대신 재시도할수록
-       성공 확률이 떨어지고, 최대 3회까지 협상할 수 있다. */
-    var tries = L.negoTries || 0;
-    if (tries >= 3) { toast('이 매물은 협상 3회를 모두 썼습니다.'); return; }
-    L.negoTries = tries + 1;
+       성공 확률이 떨어지고, 매물당 최대 3회(무료 1 + 광고 2)까지 협상할 수 있다. */
+    var tries = negoTotal(L);
+    if (tries >= NEGO_FREE + NEGO_AD_MAX) { toast('이 매물은 협상 횟수를 모두 썼습니다.'); return; }
+    if (viaAd) { L.negoAd = ((L.negoAd) || 0) + 1; } else { L.negoTries = ((L.negoTries) || 0) + 1; }
     var p = 0.68 - tries * 0.16;
     var need0 = L.fee;
     if (chance(p)) {
       var cut = 0.80 + Math.random() * 0.10;
       L.fee = Math.max(280, Math.round(L.fee * cut / 50) * 50);
       L.negotiated = 1;
-      t.negLog = { id: L.id, ok: true, need: need0, got: L.fee, left: 3 - L.negoTries, round: S.round };
+      t.negLog = { id: L.id, ok: true, need: need0, got: L.fee, left: (NEGO_FREE + NEGO_AD_MAX) - negoTotal(L), round: S.round };
       toast('협상 성공! 이적료가 ' + fmt(L.fee) + ' 로 내려갔습니다.');
     } else {
-      t.negLog = { id: L.id, ok: false, need: need0, got: need0, left: 3 - L.negoTries, round: S.round };
-      toast('상대 구단이 거절했습니다. 이적료는 그대로입니다 · 남은 협상 ' + (3 - L.negoTries) + '회');
+      t.negLog = { id: L.id, ok: false, need: need0, got: need0, left: (NEGO_FREE + NEGO_AD_MAX) - negoTotal(L), round: S.round };
+      toast('상대 구단이 거절했습니다. 이적료는 그대로입니다 · 남은 협상 ' + ((NEGO_FREE + NEGO_AD_MAX) - negoTotal(L)) + '회');
     }
     save();
     renderShop();
@@ -8243,7 +8404,7 @@
         (DS.V109 && DS.V109.scoutK(S, L.fromId) ? ' · <b style="color:#7fd7c4">국대 인연 -20%</b>' : '') + '</span></div>' +
         '<div class="row mkt-btns">' +
         '<button class="btn primary sm" data-act="sign" data-id="' + L.id + '" ' + ((!open) ? 'disabled' : '') + '>영입</button>' +
-        '<button class="btn ghost sm" data-act="nego" data-id="' + L.id + '" ' + ((!open || L.negotiated || (L.negoTries || 0) >= 3) ? 'disabled' : '') + '>' + (L.negotiated ? '협상 완료' : ((L.negoTries || 0) >= 3 ? '협상 소진' : '협상 ' + (3 - (L.negoTries || 0)) + '회')) + '</button>' +
+        '<button class="btn ghost sm nego-btn' + (negoTotal(L) >= NEGO_FREE ? ' ad' : '') + '" data-act="nego" data-id="' + L.id + '" ' + ((!open || !negoBusyCheck(L)) ? 'disabled' : '') + '>' + esc(negoLabelHTML(L)) + '</button>' +
         '</div>' +
         /* v113 — 직전 협상 결과를 카드 안에 남긴다(호진님: "거절이 토스트 한 줄로 사라진다") */
         ((t.negLog && t.negLog.id === L.id) ? '<div class="nego-last' + (t.negLog.ok ? ' ok' : '') + '">' + esc(negoLastText(t.negLog)) + '</div>' : '') +
@@ -8305,8 +8466,9 @@
         ? '매물은 <b>이적시장이 열릴 때 ' + MKT_SIZE + '명이 한 번</b> 올라와 <b>' + mktWindow().from + '~' + mktWindow().to + 'R</b> 동안 유지됩니다. 협상으로 이적료를 깎거나, 내 선수를 내놓아 자금을 만들 수 있습니다.'
         : '이적시장이 <b>마감</b>되어 영입·내놓기가 잠깁니다. 선수 즉시 방출과 스쿼드 관리·유소년 훈련은 그대로 할 수 있습니다.') +
       '</div>' +
-      '<div class="row between" style="margin-top:6px"><span class="tiny" style="color:rgba(233,244,221,.55)">선수단 ' + squadCapText() + '</span>' +
-      '<button class="btn ghost sm" data-act="mktrefresh" ' + ((!open || S.money < scoutCost(MKT_REROLL)) ? 'disabled' : '') + '>지금 갱신 · ' + fmt(scoutCost(MKT_REROLL)) + '</button></div>' +
+      '<div class="row between mkt-act" style="margin-top:6px"><span class="tiny" style="color:rgba(233,244,221,.55)">선수단 ' + squadCapText() + '</span>' +
+      '<span class="mkt-btns">' + mktAdBtnHTML(open) +
+      '<button class="btn ghost sm" data-act="mktrefresh" ' + ((!open || S.money < scoutCost(MKT_REROLL)) ? 'disabled' : '') + '>지금 갱신 · ' + fmt(scoutCost(MKT_REROLL)) + '</button></span></div>' +
       '</div>' +
       '<div class="card mkt-card"><div class="card-head"><b>' + (open ? '영입 가능 매물' : '매물 · 영입 마감') + '</b><span class="meta">' + (open ? '이번 창 ' + t.listings.length + '/' + MKT_SIZE + '명' : '마감 — 영입 잠금') + '</span></div>' +
       '<div class="mkt-grid">' + cards + '</div></div>';
@@ -8332,8 +8494,9 @@
       '<div class="kpi"><b>' + (open ? Math.max(1, mktWindow().to - mktCurRound() + 1) : 0) + '</b><span>남은 라운드</span></div>' +
       '<div class="kpi"><b>' + Math.round(scoutDiscount() * 100) + '%</b><span>스카우터 할인</span></div>' +
       '</div>' +
-      '<div class="tiny" style="color:rgba(233,244,221,.62)">매물은 창이 열릴 때 ' + MKT_SIZE + '명이 한 번 올라옵니다. [지금 갱신]은 파견 비용 ' + fmt(scoutCost(MKT_REROLL)) + '을 들여 매물을 새로 뽑습니다.</div>' +
+      '<div class="tiny" style="color:rgba(233,244,221,.62)">매물은 창이 열릴 때 ' + MKT_SIZE + '명이 한 번 올라옵니다. [지금 갱신]은 파견 비용 ' + fmt(scoutCost(MKT_REROLL)) + '을 들이고, [광고 보고 무료 갱신]은 금화 없이 하루 ' + adRewardMax('scout') + '회까지 됩니다.</div>' +
       '<button class="btn primary wide" style="margin-top:7px" data-act="mktrefresh" ' + ((!open || S.money < scoutCost(MKT_REROLL)) ? 'disabled' : '') + '>지금 갱신 · ' + fmt(scoutCost(MKT_REROLL)) + '</button>' +
+      '<button class="btn ghost wide mkt-adbtn" style="margin-top:6px" data-act="mktrefreshad" ' + ((!open || scoutAdLeft() <= 0) ? 'disabled' : '') + '>📺 ' + esc(T('광고 보고 무료 갱신')) + ' · ' + scoutAdLeft() + '/' + adRewardMax('scout') + '</button>' +
       (open ? '' : '<div class="tiny" style="margin-top:6px;color:rgba(233,244,221,.62)">마감 중 — ' + mktNextLabel() + ' 때 새 매물이 올라옵니다.</div>') +
       '</div>' +
       '<div class="card"><div class="card-head"><b>파견 보고</b><span class="meta">특급 ' + spList.length + '명</span></div>' +
@@ -9152,6 +9315,12 @@
     return out.join(' · ');
   }
   /* v38 — 클럽 탭 1군 선수단 명부: 어느 화면에서든 선수를 눌러 상세로 들어갈 수 있게 */
+  /* v138 — 대표팀 차출 중 표시(명단·상세·선발판 공통) */
+  function natChip(p) {
+    var n = natOutLeft(p);
+    if (!n) { return ''; }
+    return '<span class="rs-nat">🎖 ' + esc(T('대표팀 차출 중 · {n}경기 남음', { n: n })) + '</span>';
+  }
   function rosterHTML() {
     var list = S.squad.slice().sort(function (a, b) { return DS.ratingOf(b) - DS.ratingOf(a); });
     var html = '', i, p, L;
@@ -9165,6 +9334,7 @@
         '<span class="rs-sub"><span class="rs-pot">잠재 ' + DS.potOf(p) + (DS.atPotCap(p) ? ' <b class="rs-cap">MAX</b>' : '') + '</span>' +
         '<span class="rs-lk" style="color:' + L.color + '">' + L.name + '</span>' + formChipHTML(p, 'rs-fm') +
         (DS.isVeteran(p) ? '<span class="rs-vet">🎖 코치</span>' : '') +
+        natChip(p) +
         /* v135 — 오픈 레전드(정식 오픈 기념 지급 선수) 표시 */
         (DS.isOpenLegend && DS.isOpenLegend(p) ? '<span class="rs-lk" style="color:#ffd97c">👑 ' + esc(T('오픈 레전드')) + '</span>' : '') + '</span>' +
         '<span class="rs-cond">' + condPipHTML(p, 'cond-rs') + '<em class="' + condClass(condOf(p)) + '">' + condOf(p) + '</em></span>' +
@@ -9279,6 +9449,11 @@
       '<div class="pd-rows"><div><span>성장 곡선</span>' + DS.ageStage(p.age).age + '</div>' +
       '<div><span>잠재</span>' + (p.pot || '—') + '</div><div><span>등번호</span>' + (p.number || '—') + '</div></div>' +
       '</div></div>' +
+
+      /* v138 — 대표팀 차출 중: 이 선수는 N경기 구단 경기에 나오지 못한다 */
+      (inSquad && natOutLeft(p) ? '<div class="pd-natout">🎖 <b>' + esc(T('대표팀 차출 중')) + '</b> — ' +
+        esc(T('{n}경기 남음', { n: natOutLeft(p) })) + ' · ' +
+        esc(T('라운드가 끝날 때마다 하나씩 줄고, 0이 되면 자동 복귀합니다. 그동안 경기 명단에서는 같은 포지션 후보가 대신 뜁니다.')) + '</div>' : '') +
 
       potGaugeHTML(p) +
 
@@ -10048,6 +10223,7 @@
       var rr = sorted[i];
       pts += '<div class="pts-row' + (rr.mvp ? ' mvp' : '') + '"><span class="pt">' + rr.rating.toFixed(1) + '</span>' +
         '<span class="nm">' + esc(rr.name) + (rr.goals ? ' · ' + rr.goals + '골' : '') + '</span>' +
+        (rr.mvp ? '<span class="mom-badge">★ ' + esc(T('MOM')) + '</span>' : '') +
         '<span class="rl">' + rr.role + '</span></div>';
     }
     var rows = S.career.slice();
@@ -10162,7 +10338,7 @@
         '<div class="rline"><span>고유 포메이션</span><b style="margin-left:auto">' + esc(r.manager.formation) + (r.manager.sync ? ' · 시너지 ON' : '') + '</b></div>' +
         '<div class="rline"><span>특기</span><b style="margin-left:auto">' + esc(r.manager.traits) + '</b></div></div>' : '') +
       '<div class="band">경고</div><div class="card tight" style="margin:0 0 8px">' + caut + '</div>' +
-      '<div class="band">선수 평점</div><div class="card tight" style="margin:0 0 8px">' + pts + '</div>' +
+      '<div class="band">선수 평점<span>★ MOM = 이 경기 최우수 선수</span></div><div class="card tight" style="margin:0 0 8px">' + pts + '</div>' +
       (r.formDrama && r.formDrama.length ? formReportHTML(r.formDrama) : '') +
       (r.hof ? hofMatchReport(r.hof) : '') +
       expHTML(r) +
@@ -10682,6 +10858,63 @@
     }
     return lineup;
   }
+  /* ═════════ v138 — 국가대표 차출 결장 (1~2경기) ═════════
+     호진님: "대표팀 차출 수락하면 1~2경기 출전 불가".
+     · 수락 시 p.natOut = { left: 1|2, season, round } — 라운드가 끝날 때마다 1씩 줄고 0이면 자동 복귀.
+     · 경기 명단에서는 자동 제외 — 선발 자리는 같은 포지션 후보(벤치→후보)가 임시로 메운다(S.lineup 은 그대로).
+     · 거절하면 아무것도 붙지 않는다. 기존 부상·징계 시스템은 이 게임에 없어 겹칠 일도 없다. */
+  function natOutLeft(p) {
+    return (p && p.natOut && typeof p.natOut.left === 'number' && p.natOut.left > 0) ? Math.round(p.natOut.left) : 0;
+  }
+  function natOutBusy(p) { return natOutLeft(p) > 0; }
+  function natOutSet(p, n) {
+    if (!p) { return null; }
+    var left = Math.max(1, Math.min(2, Math.round(n || 1)));
+    p.natOut = { left: left, season: S.season || 1, round: S.round || 0 };
+    return p.natOut;
+  }
+  /* 라운드가 하나 지나갔다 — 모든 결장 카운트를 1씩 깎고 0이면 복귀 */
+  function natOutTick() {
+    var i, p, gone = [];
+    for (i = 0; i < (S.squad || []).length; i++) {
+      p = S.squad[i];
+      if (!p || !p.natOut) { continue; }
+      p.natOut.left = Math.max(0, Math.round((p.natOut.left || 0) - 1));
+      if (p.natOut.left <= 0) { p.natOut = null; gone.push(p); }
+    }
+    if (gone.length) {
+      S.log.push('S' + S.season + ' 대표팀 복귀 — ' + gone.map(function (q) { return q.name; }).join(', '));
+    }
+    return gone;
+  }
+  /* 선발 11명 중 차출 중인 선수를 같은 포지션 후보로 바꿔 둔 사본을 만든다(세이브 라인업은 안 바꾼다) */
+  function natFillLineup(list) {
+    var out = list.slice(), used = {}, i, j, p, pickPool = [];
+    for (i = 0; i < out.length; i++) { if (out[i] && out[i].player) { used[out[i].player.id] = 1; } }
+    var pool = benchPlayers().concat(backups());
+    for (i = 0; i < pool.length; i++) {
+      p = pool[i];
+      if (!p || used[p.id] || natOutBusy(p) || p.off) { continue; }
+      pickPool.push(p);
+    }
+    for (i = 0; i < out.length; i++) {
+      if (!out[i] || !natOutBusy(out[i].player)) { continue; }
+      var want = out[i].pos, best = null, bestScore = -1e9;
+      for (j = 0; j < pickPool.length; j++) {
+        p = pickPool[j];
+        if (!p) { continue; }
+        var score = (DS.ratingOf(p)) - Math.abs((p.apt && p.apt[want] ? p.apt[want] : 3) - 6) * 2;
+        if (p.pos === want) { score += 6; }
+        if (want === 'GK' && p.pos !== 'GK') { score -= 40; }
+        if (score > bestScore) { bestScore = score; best = p; }
+      }
+      if (best) {
+        out[i] = { player: best, role: out[i].role, pos: out[i].pos, x: out[i].x, y: out[i].y };
+        pickPool = pickPool.filter(function (q) { return q !== best; });
+      }
+    }
+    return out;
+  }
   /* v39c — 킥오프 설정(cfg)을 한 곳에서 만든다. startMatch 와 QA 훅(qaCfg)이 같은 경로를 쓴다.
      · homePower: 화면에 보이는 우리 팀 전력(teamPower — 적성·포지션·롤·케미·감독 반영)
      · awayPower: v88부터 원정도 **같은 잣대(squadPower — 적성·정포지션·키포지션·롤)**로 계산한다.
@@ -10720,7 +10953,9 @@
     /* v109 — 국가대표팀 월드컵은 내 구단 11명이 아니라 '소집한 대표팀 11명'이 뛴다 */
     var natW = (kind === 'worldcup' && DS.V109 && v107()) ? v107().wc.state : null;
     var natOn = !!(natW && natW.selDone && natW.squad && natW.squad.length >= 11);
-    var benchList = natOn ? DS.V109.natBench(natW) : benchPlayers().map(function (b) {
+    var benchList = natOn ? DS.V109.natBench(natW) : benchPlayers().filter(function (b) {
+      return !natOutBusy(b);            /* v138 — 차출 중인 선수는 벤치에도 앉지 않는다 */
+    }).map(function (b) {
       return { player: b, pos: b.pos, rating: DS.ratingOf(b) };
     });
     var oppTeam = prep.team;
@@ -10856,6 +11091,133 @@
     };
   }
 
+  /* ═════════ v138 — 경기 중 지시는 그 경기에서만 ═════════
+     호진님: "경기 중 비서가 추천해서 넣은 지시는 경기 끝나면 원위치".
+     경기 중에는 비서 제보 [전술 적용](match.js applySecReport → setTouch) · 터치라인 드로어 ·
+     전술 버튼이 S.tactics · S.touch · S.formation 을 실제로 바꾸고 세이브에 남긴다.
+     그래서 한 번 지시를 받아들이면 다음 경기·다음 시즌까지 그 값이 구단 기본값처럼 굳었다.
+     → 경기 시작 직전에 스냅샷(S.preTac)을 뜨고, 경기가 끝나는 순간(finishMatch)에 되돌린다.
+        경기 도중에 앱을 닫은 경우도 load() 에서 같은 스냅샷을 되돌린다(다음에 켜도 원위치). */
+  function preTacTake(kind) {
+    if (!S) { return null; }
+    /* 아직 되돌리지 않은 스냅샷이 있으면(경기를 중간에 나와 새 경기를 시작한 경우) 먼저 원위치 */
+    if (S.preTac) { preTacApply(S); }
+    S.preTac = {
+      tactics: S.tactics || 'balanced',
+      formation: S.formation || '',
+      touch: (S.touch && typeof S.touch === 'object') ? {
+        mentality: S.touch.mentality, pressing: S.touch.pressing, line: S.touch.line, focus: S.touch.focus
+      } : null,
+      season: S.season || 1, round: S.round || 0, kind: kind || '', at: Date.now()
+    };
+    return S.preTac;
+  }
+  function preTacApplySnap(d, p) {
+    if (!d || !p) { return null; }
+    if (p.tactics) { d.tactics = p.tactics; }
+    if (p.formation && DS.FORMATIONS[p.formation]) { d.formation = p.formation; }
+    if (p.touch && typeof p.touch === 'object') {
+      d.touch = { mentality: p.touch.mentality, pressing: p.touch.pressing, line: p.touch.line, focus: p.touch.focus };
+    } else if (p.tactics) {
+      d.touch = null;      /* 성향만 되돌리고 나머지는 touchInit 기본값으로 */
+    }
+    return p;
+  }
+  function preTacApply(d) {
+    if (!d || !d.preTac || typeof d.preTac !== 'object') { return null; }
+    var p = preTacApplySnap(d, d.preTac);
+    d.preTac = null;
+    return p;
+  }
+  function preTacRestore() {
+    var p = S ? S.preTac : null;
+    if (!p) { return null; }
+    preTacApplySnap(S, p);
+    /* 엔진이 아직 살아 있으면 화면 지시 줄·HUD 도 함께 되돌린다 */
+    try {
+      if (DS.Match) {
+        if (DS.Match.setTactics && DS.Match.running) { DS.Match.setTactics(S.tactics); }
+        if (DS.Match.setTouch && S.touch) {
+          DS.Match.setTouch('mentality', S.touch.mentality);
+          DS.Match.setTouch('pressing', S.touch.pressing);
+          DS.Match.setTouch('line', S.touch.line);
+          DS.Match.setTouch('focus', S.touch.focus);
+        }
+      }
+    } catch (ePR) { /* 경기 화면이 아니면 무시 */ }
+    /* 경기 종료 연출·결과서가 엔진의 지시를 세이브로 한 번 더 되돌려 쓰는 경우가 있어
+       한 박자(0.4초) 뒤에 같은 스냅샷을 다시 앉히고 그때 스냅샷을 지운다. */
+    try {
+      global.setTimeout(function () {
+        if (!S || S.preTac !== p) { return; }
+        S.preTac = null;
+        preTacApplySnap(S, p);
+        save();
+        try { renderAll(); } catch (ePR2) { /* 경기 화면이면 무시 */ }
+      }, 400);
+    } catch (ePR3) {
+      S.preTac = null;
+    }
+    return p;
+  }
+  /* ═════════ v138 — 성향 변경권 사용 화면 ═════════
+     상점 [성향 변경권 · 사용하기] → 1군 선수 고르기 → 7종 성향 고르기 → 1장 차감 + 즉시 저장.
+     현재 성향은 '지금' 標 로 표시하고 고를 수는 없다(디른 성향만 선택 가능). */
+  var tkSel = { pid: null };
+  function ticketOpen(kind) {
+    var k = kind || 'personality';
+    if (!DS.IAP || !DS.IAP.ticketCount || DS.IAP.ticketCount(k) <= 0) {
+      toast('사용할 성향 변경권이 없습니다'); return false;
+    }
+    tkSel.pid = null;
+    ticketPickHTML(k);
+    return true;
+  }
+  function ticketPickHTML(k) {
+    var cnt = DS.IAP.ticketCount(k), list = S.squad.slice().sort(function (a, b) { return DS.ratingOf(b) - DS.ratingOf(a); });
+    var rows = '', i, p;
+    for (i = 0; i < list.length; i++) {
+      p = list[i];
+      rows += '<button class="tk-row' + (tkSel.pid === p.id ? ' on' : '') + '" data-act="ticketpick" data-id="' + p.id + '">' +
+        '<span class="tk-ph"><img src="' + DS.Art.headSrc(p) + '" alt=""></span>' +
+        '<span class="tk-nm"><b>' + esc(shortName(p.name)) + '</b><em>' + p.pos + ' · OVR ' + DS.ratingOf(p) + '</em></span>' +
+        lockChip(p) + '</button>';
+    }
+    setSheet('🎭 성향 변경권 — 사용할 선수 고르기',
+      '<div class="tk-wrap"><div class="tk-lead"><b>보유 ' + cnt + '장</b> · 선수 1명의 성향을 7종 중 원하는 것으로 바꿉니다. 지금 성향은 그대로 표시되고, 다른 성향을 고르면 <b>즉시 저장</b>됩니다.</div>' +
+      '<div class="tk-list">' + rows + '</div>' +
+      '<div class="tiny muted" style="margin-top:6px">팀컬러 시너지(같은 성향 3·5·7·9·11명)와 7각 상성도 함께 바뀝니다.</div></div>', 'tk-sheet');
+  }
+  function ticketTraitHTML(k, p) {
+    var O = DS.V109.ORDER, names = DS.V109.NAMES, i, key, L, cur = p.lock, rows = '';
+    for (i = 0; i < O.length; i++) {
+      key = O[i]; L = DS.V109.lockOf(key);
+      rows += '<button class="tk-tr' + (key === cur ? ' cur' : '') + '" style="--lc:' + L.color + '" data-act="ticketset" data-k="' + key + '">' +
+        '<span class="tk-tr-ic">' + DS.V109.iconOf(key) + '</span>' +
+        '<span class="tk-tr-tx"><b>' + esc(names[key]) + '</b><em>' + esc(DS.V109.DESC[key] || '') + '</em></span>' +
+        (key === cur ? '<span class="tk-tr-now">지금</span>' : '<span class="tk-tr-go">변경</span>') + '</button>';
+    }
+    return '<div class="tk-wrap"><div class="tk-lead"><b>' + esc(p.name) + '</b> · ' + p.pos + ' · OVR ' + DS.ratingOf(p) +
+      ' — 바꿔 둘 성향을 고르세요. 1장이 차감되고 바로 저장됩니다.</div>' +
+      '<div class="tk-traits">' + rows + '</div>' +
+      '<button class="btn ghost wide" style="margin-top:7px" data-act="ticketback">선수 다시 고르기</button></div>';
+  }
+  function ticketApply(key) {
+    var p = tkSel.pid ? byId(tkSel.pid) : null;
+    if (!p) { toast('선수를 먼저 고르세요'); return false; }
+    if (!DS.V109 || !DS.V109.NAMES[key]) { return false; }
+    if (p.lock === key) { toast('이미 ' + DS.V109.NAMES[key] + ' 성향입니다 — 다른 성향을 고르세요'); return false; }
+    var use = DS.IAP && DS.IAP.ticketUse ? DS.IAP.ticketUse('personality', 1) : { ok: false };
+    if (!use || !use.ok) { toast('사용할 성향 변경권이 없습니다'); return false; }
+    var from = DS.V109.NAMES[p.lock] || p.lock;
+    p.lock = key;
+    save();
+    renderAll();
+    closeModal();
+    toast('🎭 ' + p.name + ' 성향 ' + from + ' → ' + DS.V109.NAMES[key] + ' 변경 완료 · 남은 변경권 ' + (use.left != null ? use.left : 0) + '장');
+    return true;
+  }
+
   function startMatch(kind, opt) {
     opt = opt || {};
     /* v17 — 경기 시작 클릭(사용자 제스처)에서 오디오 컨텍스트를 연다 */
@@ -10894,6 +11256,8 @@
     }
     var oppTeam = prep.team, oppId = prep.id, venueHome = prep.venueHome;
     var lineup = matchLineup();
+    /* v138 — 대표팀 차출 중인 선수는 이 경기에 나올 수 없다: 같은 포지션 후보로 임시 대체 */
+    if (lineup.length) { lineup = natFillLineup(lineup); }
     /* v109 — 국가대표팀 월드컵: 소집 명단 11명으로 출전 */
     if (kind === 'worldcup' && DS.V109) {
       var natW0 = v107() ? v107().wc.state : null;
@@ -10936,6 +11300,8 @@
     }
     /* v21b ⑥ — 실제로 킥오프까지 간 경기만 가이드 2단계로 기록 */
     if (kind === 'league') { guideMark('kickoff'); }
+    /* v138 — 이 경기에서 바뀔 지시(비서 제보·드로어·전술 버튼)의 '경기 전' 값 */
+    preTacTake(kind);
     save();
     LIVE_KIND = kind;
     setTab('match');
@@ -11003,7 +11369,7 @@
      v105 (B2) — 화면에 쓰는 안내 숫자는 전부 이 표와 condCostText()만 읽는다.
        사탕 리포트(P: "가이드는 -8~-12, 실제 소모는 -12~-16")처럼 가이드와 엔진이
        서로 다른 숫자를 보여 주던 자리를 한 곳으로 모안다. */
-  var COND_COST = { W: [5, 8], D: [9, 12], L: [13, 16] };
+  var COND_COST = { W: [10, 12], D: [13, 15], L: [17, 20] };   /* v138 — 호진님: "경기당 체력 소모량 상향" */
   function condCostOf(result) {
     var r = COND_COST[result === 'W' ? 'W' : (result === 'D' ? 'D' : 'L')];
     return U.irange(r[0], r[1]);
@@ -11024,6 +11390,8 @@
       try { closeMatchOverlays(); } catch (eCo) { /* 무시 */ }
     }
     if (pkSoOpen(res, oppTeam, oppId, kind, venueHome, meta)) { return; }
+    /* v138 — 경기 종료: 경기 중 바뀤 지시를 구단 기본값으로 명확히 되돌린다 */
+    preTacRestore();
     var gf = res.homeScore, ga = res.awayScore;
     var win = gf > ga, draw = gf === ga;
     var base = win ? (580 + gf * 60 + (gf - ga) * 40) : (draw ? 210 : 110 + gf * 30);
@@ -11164,6 +11532,8 @@
     if (kind === 'league') {
       playMatchRows(gf, ga, oppId);
       S.round++;
+      /* v138 — 라운드가 하나 지나갔으니 대표팀 차출 결장 카운트를 깎는다(0이면 자동 복귀) */
+      natOutTick();
       /* v87 — 이적시장: 창이 열려 있으면 내 매물 매각 판정(마감 기간엔 없다) */
       marketRoundTick();
       /* v60 — 특수 룰 시즌: 이 리그 경기가 테마 룰을 지켰는지 센다 */
@@ -16469,6 +16839,12 @@
 
   function swapSlot(fromId, slot) {
     var cur = S.lineup[slot], i;
+    /* v138 — 대표팀 차출 중인 선수는 선발로 세우지 못한다(경기 명단에서도 제외된다) */
+    var fp = byId(fromId);
+    if (fp && natOutBusy(fp)) {
+      toast('🎖 ' + fp.name + ' — 대표팀 차출 중 (' + natOutLeft(fp) + '경기 남음) · 복귀 뒤에 투입할 수 있습니다.');
+      return;
+    }
     var benchIdx = -1, lineIdx = -1;
     for (i = 0; i < S.bench.length; i++) { if (S.bench[i] === fromId) { benchIdx = i; } }
     for (i = 0; i < S.lineup.length; i++) { if (S.lineup[i] === fromId) { lineIdx = i; } }
@@ -17088,7 +17464,7 @@
 
     /* ── v21: 이적시장 ── */
     if (act === 'sign') { negoStart('player', t.getAttribute('data-id')); return; }
-    if (act === 'nego') { doNegotiate(t.getAttribute('data-id')); return; }
+    if (act === 'nego') { negoPress(t.getAttribute('data-id')); return; }   /* v138 — 무료 1회 → 광고 2회 */
     /* v44 — 정원 초과 동선 · 유소년 승격식 */
     if (act === 'releasefor') {
       var pend = t.getAttribute('data-pending') || '', pp = pend ? pend.split(':') : null;
@@ -17110,6 +17486,9 @@
     if (act === 'list') { doListPlayer(t.getAttribute('data-id')); return; }
     if (act === 'unlist') { doUnlistPlayer(t.getAttribute('data-id')); return; }
     if (act === 'sellnow') { doSellNow(t.getAttribute('data-id')); return; }
+    if (act === 'ticketpick') { tkSel.pid = t.getAttribute('data-id'); var tkp = byId(tkSel.pid); if (tkp) { setSheet('🎭 성향 변경권 — ' + esc(shortName(tkp.name)) + ' 성향 고르기', ticketTraitHTML('personality', tkp), 'tk-sheet'); } return; }
+    if (act === 'ticketback') { ticketPickHTML('personality'); return; }
+    if (act === 'ticketset') { ticketApply(t.getAttribute('data-k')); return; }
     if (act === 'mktrefresh') {
       if (!mktOpen()) { toast('이적시장이 마감됐습니다 · ' + mktNextLabel()); return; }
       if (S.money < scoutCost(MKT_REROLL)) { toast('자금이 부족합니다.'); return; }
@@ -17118,6 +17497,22 @@
       S.transfer.season = S.season; S.transfer.round = S.round;
       S.transfer.window = mktWindowKey();
       save(); renderShop(); toast('매물을 새로 불러왔습니다.'); return;
+    }
+    /* v138 — 스카우트 사무소·이적시장 [광고 보고 무료 갱신] — 하루 3회 · 금화 차감 없음 */
+    if (act === 'mktrefreshad') {
+      if (!mktOpen()) { toast('이적시장이 마감됐습니다 · ' + mktNextLabel()); return; }
+      if (scoutAdLeft() <= 0) { toast('오늘 무료 갱신을 모두 사용했습니다 — 내일 0시에 다시 ' + adRewardMax('scout') + '회 충전됩니다.'); return; }
+      if (!DS.IAP || !DS.IAP.rewardShow) { toast('광고를 불러올 수 없습니다.'); return; }
+      var adMax = adRewardMax('scout');
+      DS.IAP.rewardShow('scout', function (res) {
+        if (res && res.ok) {
+          toast('🔭 광고 시청 완료 — 매물 ' + MKT_SIZE + '명을 무료로 새로 뽑았습니다 (오늘 ' + (adMax - scoutAdLeft()) + '/' + adMax + ')');
+        } else if (res && res.error === 'limit') {
+          toast('오늘 무료 갱신을 모두 사용했습니다.');
+        }
+        try { renderShop(); } catch (eRS) { /* 무시 */ }
+      });
+      return;
     }
 
     /* ── v21: 유소년 아카데미 ── */
@@ -19284,6 +19679,14 @@
       },
       secOwnLine: function () { return secOwnHTML(); },
       condCostText: condCostText,
+      nego: function (id) { doNegotiate(id, false); return true; },        /* v138 — 협상 QA(무료 1회) */
+      negoPress: function (id) { negoPress(id); return true; },
+      negoState: function (id) { var t = ensureMarket(), i;
+        for (i = 0; i < t.listings.length; i++) { if (t.listings[i].id === id) { return { tries: t.listings[i].negoTries || 0, ad: t.listings[i].negoAd || 0, neg: !!t.listings[i].negotiated }; } }
+        return null; },
+      negoLabel: function (id) { var t = ensureMarket(), i;
+        for (i = 0; i < t.listings.length; i++) { if (t.listings[i].id === id) { return negoLabelHTML(t.listings[i]); } }
+        return null; },
       /* v105 — 방출·정원 초과 시트 QA(하네스 전용) */
       squadSheet: function (pending) {
         var t = null;
@@ -20392,6 +20795,7 @@
       var g1 = simGoals(teamPower(), sa), g2 = simGoals(sa, teamPower());
       playMatchRows(g1, g2, o.id);
       S.round++;
+      natOutTick();          /* v138 — 시뮬 결산도 대표팀 결장 카운트를 깎는다 */
       marketRoundTick();
       /* QA 시즌 시뮬레이션에서도 2군 라운드를 함께 진행한다 */
       playReserveRound();
@@ -20436,6 +20840,10 @@
       goldNow: iapGoldNow,
       pickSecretary: iapPickSecretary,
       pickSkin: iapPickSkin,
+      ticketOpen: ticketOpen,
+      ticketCount: function (k) { return (DS.IAP && DS.IAP.ticketCount) ? DS.IAP.ticketCount(k || 'personality') : 0; },
+      ticketPick: function (id) { tkSel.pid = id; var p = byId(id); if (p) { setSheet('🎭 성향 변경권 — ' + esc(shortName(p.name)) + ' 성향 고르기', ticketTraitHTML('personality', p), 'tk-sheet'); return true; } return false; },
+      ticketApply: function (k) { return ticketApply(k); },
       skinProduct: skinProduct,
       slots: function () { var o = [], i; for (i = 1; i <= 5; i++) { o.push(iapSlotMeta(i)); } return o; },
       slotMeta: iapSlotMeta,

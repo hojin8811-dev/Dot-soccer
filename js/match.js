@@ -3034,6 +3034,41 @@
     ctx.restore();
   }
 
+  /* ═════════ v138 — 경기 중 배너·팝업·알림 잔재 청소 ═════════
+     호진님: "스킵으로 들어가면 거짓보고" — 이전 경기를 스킵으로 끝내면 골 배너(#m-banner.on,
+     '🔥 극장골!! 강태양 0:0')·전술 상성 띠(matchupFx)·골 팝업(goalPop)·컷인(m-cutin/m-wcut)이
+     DOM/상태에 남아 다음 경기 00' 화면에 그대로 떠 있었다.
+     → 경기 시작(M.start)과 스킵 종료(skipToEnd)·경기 종료(endMatch)에서 한 번에 걷는다. */
+  function v138WipeOverlay() {
+    try {
+      bannerT = 0;
+      var ids = ['m-banner', 'm-cutin', 'm-wcut', 'm-goalcard', 'm-card'];
+      for (var i = 0; i < ids.length; i++) {
+        var el = document.getElementById(ids[i]);
+        if (!el) { continue; }
+        el.classList.remove('on');
+        el.classList.remove('show');
+        el.style.display = '';
+        if (ids[i] === 'm-banner') { el.textContent = ''; }
+      }
+      try { clearBanner(); } catch (eB) { /* 무시 */ }
+      try { hideCutin(); } catch (eC) { /* 무시 */ }
+      try { hideWCut(); } catch (eW) { /* 무시 */ }
+      try { clearGoalShow(); } catch (eG) { /* 무시 */ }
+      goalPop = { t: 0, t0: 0, ours: true, word: '', score: '', name: '', kind: 'normal' };
+      goalVig = { t: 0, t0: 0, ours: true, kind: 'normal' };
+      goalMini = { t: 0, t0: 0, who: null, word: '', kind: 'normal', ours: true };
+      goalFreeze = 0; goalShakeQ.length = 0; goalStage = null; cel = null;
+      matchupFx = { t: 0, t0: 4.4, tag: '', text: '', tone: '', key: '' };
+      touchFx = { t: 0, t0: 2.6, label: '', tone: '' };
+      fadeFx = { t: 0, t0: 0 };
+      flagShow = { t: 0, y: 0, side: null };
+      cutinHold = 0;
+      flash.t = 0;
+    } catch (eWipe) { /* 무시 — 연출 청소가 경기 시작을 막지 않는다 */ }
+  }
+  M.v138WipeOverlay = v138WipeOverlay;
+
   /* v27 — 골 세리머니가 끝나면 곧바로 킥오프로 복귀한다.
      (v17의 3초 골 리플레이/하이라이트 오버레이는 사용자 요청으로 완전히 제거했다) */
   function finishCelebration() {
@@ -4590,6 +4625,7 @@
     v78t = blankV78();
     v80t = blankV80();
     v98t = blankV98();
+    v138t = blankV138();          /* v138 — 세트피스 재개 지점 계측 */
     (function () {
       var i3, q3, ap3;
       for (i3 = 0; i3 < players.length; i3++) {
@@ -4672,6 +4708,7 @@
     deadTime = 0;
     flagShow = { t: 0, y: 0, side: null };
     bannerT = 0;
+    v138WipeOverlay();          /* v138 — 지난 경기의 골 배너·팝업·상성 띠 잔재를 걷는다 */
     possession = { home: 0.001, away: 0.001 };
     halfScore = [[0, 0], [0, 0]];
     halftimeDone = false;
@@ -5964,6 +6001,66 @@
     };
   }
   var v98t = blankV98();
+
+  /* ═════════ v138 — 세트피스 재개 지점 계측 + '반칙 지점에서 시작' 보장 ═════════
+     호진님 제보: "반칙 상황시 이상한데서 시작해 반칙자리가 아닌".
+     실측(90분 3경기) — 프리킥 세트피스 8·10·8회 중 2·3·1회가 spLaunch 기록 자체를 남기지 않았다.
+     markLaunch 를 부르지 않는 분기 = executeSetpiece 의 giveBall(...) 폴백뿐이었고,
+     giveBall 은 공을 '그 선수의 지금 위치'로 넘기므로 반칙 지점과 무관한 곳에서 경기가 다시 시작됐다.
+     (plan 'short' 에 26 안에 동료가 없을 때 · 간접 프리킥에 받을 동료가 없을 때 · 스로인/골킥 폴백)
+     → ⑴ executeSetpiece 진입에서 공을 sp.ox/sp.oy 로 못 박고
+       ⑵ 폴백은 '공은 그 자리에, 선수를 공 앞으로' (v138SpotTake) 로 바꾼다.
+     계측은 sp 하나당 한 줄 — ox/oy · 실제 출발 좌표 · 오차 d · 경로(out). */
+  function blankV138() { return { sp: [], seq: 0, over: 0, assist: 0, assistNo: 0, lastAssist: null, intc: 0, whyNo: {} }; }
+  var v138t = blankV138();
+  function v138r1(v) { return Math.round((v || 0) * 10) / 10; }
+  function v138SpStart(sp) {
+    if (!sp) { return null; }
+    var rec = {
+      i: ++v138t.seq, type: sp.type, side: sp.side, plan: sp.plan || null,
+      ox: v138r1(sp.ox), oy: v138r1(sp.oy), rox: (typeof sp.ox === 'number' ? sp.ox : 0), roy: (typeof sp.oy === 'number' ? sp.oy : 0),
+      taker: sp.taker ? sp.taker.name : '',
+      named: null, out: null, lx: null, ly: null, d: null,
+      min: Math.round(minute())
+    };
+    v138t.sp.push(rec);
+    if (v138t.sp.length > 60) { v138t.sp.shift(); }
+    sp.v138 = rec;
+    return rec;
+  }
+  function v138SpOut(sp, out, x, y) {
+    var rec = sp && sp.v138;
+    if (!rec || rec.out) { return rec; }
+    rec.out = out;
+    rec.lx = v138r1(x); rec.ly = v138r1(y);
+    rec.d = Math.round(Math.hypot(x - rec.rox, y - rec.roy) * 100) / 100;
+    if (rec.d > 1) { v138t.over += 1; }
+    return rec;
+  }
+  /* 공은 세트피스 지점에 그대로 두고, 그 선수를 공 앞으로 데려와 받게 한다.
+     (예전 giveBall 은 공을 선수 발밑으로 옮겨 재개 지점이 반칙 자리에서 벗어났다) */
+  function v138SpotTake(sp, side, p) {
+    var dir = goalDir(side);
+    var sx = (sp && typeof sp.ox === 'number') ? sp.ox : ball.x;
+    var sy = (sp && typeof sp.oy === 'number') ? sp.oy : ball.y;
+    ball.x = sx; ball.y = sy;
+    if (p) {
+      p.x = sx; p.y = clamp(sy - dir * 0.6, 2, WORLD_H - 2);
+      p.tx = p.x; p.ty = p.y; p.vx = 0; p.vy = 0; p.setPos = null;
+      separate();
+      ball.x = sx; ball.y = sy;
+    }
+    giveBall(p);
+    ball.x = sx; ball.y = sy;
+    return v138SpOut(sp, 'take', sx, sy);
+  }
+  var V138 = {
+    on: true,
+    assistWin: 8.0,          /* 패스 → 골 까지 이 시간(초) 안이면 도움 */
+    intR: 3.0,               /* 패스 차단 판정 반경(월드 유닛 ≈ 2.0m) */
+    intK: 2.45,              /* 차단 확률 배율(V50.intK 위에 곱한다) */
+    clearOnSteal: false      /* 상대가 패스를 가져가면 도움 후보를 지울지(실측: 지우면 도움이 너무 적다) */
+  };
   /* ═════════ v86 — 팀컬러별 골킥: 하프라인 롱 골킥 vs 짧은 후방 빌드업 ═════════
      호진님: "골킥으로 한번에 중앙선까지 가는게 없네" / "그것도 팀컬러 아냐?" /
              "티키타카, 점유율, 빌드업 아닌이상?"
@@ -8733,6 +8830,13 @@
     ball.v130pass = null;
     ball.v130good = null; ball.v130by = null;   /* v130 — 패스 플래그는 한 번의 패스에만 산다 */
     var prev = ball.carrier ? ball.carrier.side : ball.from ? ball.from.side : null;
+    /* v138 — 공이 상대 팀으로 건네지면 마지막 패스의 '도움 후보'는 사라진다(패스를 뺏긴 상황).
+       단, 몸에 맞고 흘러나온 루즈볼을 줍는 정도로는 지우지 않는다 — 차단·태클로
+       '패스 자체를 가져간' 경우만 지운다(그러지 않으면 도움이 거의 안 붙는다). */
+    if (ball.assist && (ball.assist.side !== p.side || (prev && prev !== p.side))) {
+      var stolen = (ball.kind === 'pass' || ball.kind === 'contest' || ball.passFlag === true);
+      if (stolen && V138.clearOnSteal) { ball.assist = null; ball.assistT = 0; }
+    }
     if (ball.carrier && ball.carrier !== p) { ball.carrier.stun = Math.max(ball.carrier.stun, 0.15); }
     ball.carrier = p;
     /* v65 계측 — 이 선수가 공을 받은 횟수(볼 터치 분포) */
@@ -9963,6 +10067,7 @@
     if (type === 'cross' || type === 'through') { fxKickSwing(p, 1.1, '#fff2c0'); }
     fxPop(p, 0.22);
     ball.assist = p;
+    ball.assistT = simTime;            /* v138 — 도움 인정 시각 */
     ball.passFlag = true;              /* v18 ④ 계측: 이 공은 '패스'에서 나왔다 */
     stats.passes++;
     if (p.side === 'home') { charge(0.4 + (buffOf('tiki') > 0 ? 0.28 : 0) + (buffOf('build') > 0 ? 0.24 : 0)); }
@@ -11889,6 +11994,7 @@
     ball.bend = range(3.5, 7) * (p.x < 50 ? 1 : -1);
     ball.crossKind = 'air';
     ball.assist = p;
+    ball.assistT = simTime;            /* v138 — 도움 인정 시각 */
     if (V98.on && V98.subOn) { v98t.ab.crossTry[side] += 1; }
     ball.contest = {
       inplay: true, side: side, type: 'cross', x: tx, y: ty, hgt: h,
@@ -12595,11 +12701,35 @@
     var r = ratingOf(scorer);
     if (r) { r.goals++; }
     var assistName = '';
-    var assister = ball.assist && ball.assist !== scorer ? ball.assist : null;
-    if (side === 'home' && assister) {
+    /* v138 — 도움 판정: ⑴ 같은 팀 ⑵ 본인이 아닐 것 ⑶ 마지막 패스 후 assistWin 초 안
+       ⑷ PK 아닐 것 ⑸ 패스를 뺏기지 않았을 것(giveBall 에서 지운다) */
+    var assistWinK = (V138.on) ? V138.assistWin : 9999;
+    var assister = (ball.assist && ball.assist !== scorer && ball.assist.side === side &&
+      !(ball.assist.off) && !(ball.shot && ball.shot.pk) &&
+      (ball.assistT || 0) > 0 && (simTime - ball.assistT) <= assistWinK) ? ball.assist : null;
+    if (assister) {
+      /* v138 — ratings 는 홈 선수만 갖는다. 원정 골의 도움도 이름은 그대로 남기고,
+         평점 기록이 있는 선수(홈)만 assists 를 올린다. (예적엔 ratingOf 가 null 이라
+         원정 골에는 도움이 절대 안 붙었다) */
       var ar = ratingOf(assister);
-      if (ar) { ar.assists++; ar.rating = clamp(ar.rating + 0.55, 3.5, 10); assistName = assister.name; }
+      if (ar) {
+        ar.assists++;
+        ar.rating = clamp(ar.rating + 0.55, 3.5, 10);
+      }
+      assistName = assister.name;
+      v138t.assist += 1;
+      v138t.lastAssist = { by: assister.name, to: scorer.name, side: side, dt: Math.round((simTime - ball.assistT) * 10) / 10 };
+    } else {
+      v138t.assistNo += 1;
+      var wy = 'noPass';
+      if (!ball.assist) { wy = 'cleared'; }
+      else if (ball.assist === scorer) { wy = 'self'; }
+      else if (ball.assist.side !== side) { wy = 'side'; }
+      else if (ball.shot && ball.shot.pk) { wy = 'pk'; }
+      else if (!((ball.assistT || 0) > 0 && (simTime - ball.assistT) <= assistWinK)) { wy = 'late'; }
+      if (V138.on) { v138t.whyNo[wy] = (v138t.whyNo[wy] || 0) + 1; }
     }
+    ball.assist = null; ball.assistT = 0;
     goals.push({ min: mn, half: half, side: side, name: scorer.name, assist: assistName });
     updateScoreboard();
     var isHome = side === 'home';
@@ -13360,6 +13490,8 @@
     ball.offside = null;
     ball.exempt = false;
     ball.contest = null;
+    /* v138 — 세트피스 재개는 새로운 국면: 앞선 패스의 도움 후보를 지운다 */
+    ball.assist = null; ball.assistT = 0;
     actionTimer = hold + 0.2;
     if (v15 && v15.setpiece[type] !== undefined) { v15.setpiece[type] += 1; }
     logEvt('set:' + type, side, ball.x, ball.y);
@@ -13372,6 +13504,7 @@
   function markLaunch(sp, x, y) {
     var ox = (sp && typeof sp.ox === 'number') ? sp.ox : x;
     var oy = (sp && typeof sp.oy === 'number') ? sp.oy : y;
+    v138SpOut(sp, 'kick', x, y);            /* v138 — 재개 지점 대조 계측 */
     v18t.spLaunch.push({
       type: sp ? sp.type : null, side: sp ? sp.side : null,
       x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10,
@@ -13928,6 +14061,10 @@
   }
 
   function executeSetpiece(sp) {
+    /* v138 — 세트피스는 '선언된 지점'에서만 다시 시작한다. 진입에서 공을 못 박아
+       어떤 경로로도 반칙 자리에서 벗어나지 않게 한다. */
+    if (sp && typeof sp.ox === 'number' && typeof sp.oy === 'number') { ball.x = sp.ox; ball.y = sp.oy; }
+    v138SpStart(sp);
     /* v92 — 우리 팀 PK 는 '직접 차기' 무대를 먼저 연다(자동·[자동 슛]이면 종전 자동 처리) */
     if (sp && sp.type === 'pk' && !sp.pkPlan && !sp.pkAuto && pkInteractive(sp.side)) {
       sp.t = 0.20;
@@ -14053,7 +14190,8 @@
           : U.josa(short(passer.name), '의') + ' 스로인 — ' + U.josa(short(target.name), '이/가') + ' 받습니다.', 'normal');
       } else {
         var fallback = target || nearestToBall(side, 999);
-        if (fallback) { giveBall(fallback); }
+        /* v138 — 공은 스로인·골킥 지점에 두고 선수를 그 자리로 (예전엔 공이 선수 발밑으로 갔다) */
+        if (fallback) { v138SpotTake(sp, side, fallback); }
       }
       return;
     }
@@ -14081,7 +14219,8 @@
         markLaunch(sp, iox, ioy);
         bubble(taker, '↔ 간접 프리킥', '#bfe8ff', 1.2);
         say('간접 프리킥 — ' + U.josa(short(taker.name), '이/가') + ' ' + short(opt.name) + '에게 내줍니다.', 'normal');
-      } else if (opt) { giveBall(opt); }
+      } else if (opt) { v138SpotTake(sp, side, opt); }
+      else { v138SpotTake(sp, side, taker || nearestToBall(side, 999)); }
       return;
     }
 
@@ -14121,8 +14260,8 @@
         markLaunch(sp, ball.x, ball.y);
         bubble(taker, '↔ 짧은 재개', '#bfe8ff', 1.2);
         say('프리킥 — ' + U.josa(short(taker.name), '이/가') + ' ' + short(rq.name) + '에게 짧게 내주고 경기를 이어갑니다.', 'normal');
-      } else if (rq) { giveBall(rq); }
-      else { giveBall(taker || nearestToBall(side, 999)); }
+      } else if (rq) { v138SpotTake(sp, side, rq); }
+      else { v138SpotTake(sp, side, taker || nearestToBall(side, 999)); }
       return;
     } else if (sp.type === 'pk') {
       var pkPlan = sp.pkPlan || null;
@@ -15383,8 +15522,10 @@
         if (q.off || (ball.from && q.side === ball.from.side) || q === ball.receiver) { continue; }
         d = Math.hypot(q.x - ball.x, q.y - ball.y);
         /* v86 — 하프라인 롱 골킥은 머리 위로 지나간다. 이 높이 위에서는 발이 닿지 않는다. */
-        if (d < 2.5 && !(ball.v86gk && ball.z > V86.airSkipZ)) {
-          var pInt = clamp(1.0 * dt * (1 + q.player.stats.def / 110) * V50.intK, 0, 0.45);
+        /* v138 — 패스 길목 반경·확률 보정(팀당 경기 5~9회 수준) */
+        var intR = (V138.on ? V138.intR : 2.5);
+        if (d < intR && !(ball.v86gk && ball.z > V86.airSkipZ)) {
+          var pInt = clamp(1.0 * dt * (1 + q.player.stats.def / 110) * V50.intK * (V138.on ? V138.intK : 1), 0, 0.55);
           pInt *= duelK(q.side);
           if (buffOf('press') > 0 && q.side === 'home') { pInt *= 1 + V45.pressInt * cardK(q.side); }
           if (buffOf('counter') > 0 && q.side === 'home') { pInt *= 1 + V45.counterInt * cardK(q.side); }
@@ -15614,6 +15755,7 @@
     M.phase = 'ended';
     M.running = false;
     M.clock = 90;
+    v138WipeOverlay();          /* v138 — 종료 화면 뒤에 골 배너 잔재가 남지 않게 */
     updateScoreboard();
     say('경기 종료! 스코어 ' + M.homeScore + ' : ' + M.awayScore, 'big');
     /* v112 — 종료 휘슬에 붙는 해설위원의 코믹 한 줄(문장만 · 수치·판정은 그대로) */
@@ -19632,6 +19774,7 @@
       skipUI = false;
     }
     PK.qaAuto = qaWas2;
+    v138WipeOverlay();          /* v138 — 스킵으로 끝나도 배너·팝업을 남기지 않는다 */
     if (typeof hideWCut === 'function') { try { hideWCut(); } catch (eS) { /* 무시 */ } }
     if (typeof hideCutin === 'function') { try { hideCutin(); } catch (eC) { /* 무시 */ } }
     return {
@@ -24299,6 +24442,45 @@
     }
     pkSoTurn();
     return true;
+  };
+
+  /* v138 QA — 세트피스 재개 지점 계측.
+     sp: 세트피스별 한 줄 {type, side, plan, ox, oy, taker, out, lx, ly, d}
+         out — kick(차서 재개) · take(선수에게 공을 넘겨 재개) · null(아직 기록 없음)
+     maxD: ｜실제 출발 좌표 − 선언 지점｜ 최대값 · over: 1 초과 건수 */
+  M.v138 = function () {
+    var list = [], i, r, mx = 0, byOut = {};
+    for (i = 0; i < v138t.sp.length; i++) {
+      r = v138t.sp[i];
+      list.push({ i: r.i, type: r.type, side: r.side, plan: r.plan, ox: r.ox, oy: r.oy,
+        taker: r.taker, out: r.out, lx: r.lx, ly: r.ly, d: r.d, min: r.min });
+      if (r.d != null && r.d > mx) { mx = r.d; }
+      byOut[r.out || 'none'] = (byOut[r.out || 'none'] || 0) + 1;
+    }
+    return { n: v138t.sp.length, seq: v138t.seq, maxD: Math.round(mx * 100) / 100, over: v138t.over,
+      out: byOut, sp: list.slice(-30), assist: v138t.assist, assistNo: v138t.assistNo,
+      whyNo: JSON.parse(JSON.stringify(v138t.whyNo)), lastAssist: v138t.lastAssist };
+  };
+
+  /* v138 QA — 도움·가로채기 실측(팀별 합계 + 골별 도움)
+     int: 선수 rt.int 합 · tk: 태클 · pass: 팀 패스 수(통계는 전체만 있어 개인 합으로 대신한다) */
+  M.v138Stats = function () {
+    var out = { home: { int: 0, tk: 0, blk: 0 }, away: { int: 0, tk: 0, blk: 0 },
+      goals: [], assistN: 0, passes: stats.passes, interceptions: stats.interceptions };
+    var i, p, rt;
+    for (i = 0; i < players.length; i++) {
+      p = players[i]; rt = p.rt || {};
+      if (!out[p.side]) { continue; }
+      out[p.side].int += rt.int || 0;
+      out[p.side].tk += rt.tk || 0;
+      out[p.side].blk += rt.blk || 0;
+    }
+    for (i = 0; i < goals.length; i++) {
+      out.goals.push({ side: goals[i].side, name: goals[i].name, assist: goals[i].assist || '' });
+      if (goals[i].assist) { out.assistN += 1; }
+    }
+    out.goalN = goals.length;
+    return out;
   };
 
   DS.Match = M;

@@ -136,7 +136,7 @@
         buffKeys: lines.map(function (x) { return x.k; }),
         art: list[i].art, ico: '👩' });
     }
-    out = out.concat(PASSES, ONCE, slotProducts(), skinList(), goldList());
+    out = out.concat(PASSES, ONCE, slotProducts(), skinList(), goldList(), ticketList());
     return out;
   }
   function productOf(id) {
@@ -150,8 +150,50 @@
     return out;
   }
 
+  /* ═════════ v138 — 성향 변경권 (990원 · 소모성) ═════════
+     호진님: "990원 성향 변경권" — 1군 선수 1명의 성향(7종)을 원하는 것으로 바꾸는 이용권.
+     · 소모성이라 보유 '장수'로 남는다(금화 팩과 같은 방식 — owns 가 아니라 st.tk).
+     · 사는 즉시 장수가 늘고, [사용]을 눌러 선수·성향을 고르면 1장이 빠지며 즉시 세이브에 반영된다.
+     · 상점이 열리지 않는 테스트 기간에도 관리자 상점에서 그대로 쓸 수 있다. */
+  var TICKETS = [
+    { id: 'personality_ticket', kind: 'ticket', tab: 'pass', price: 990, tk: 'personality',
+      name: '성향 변경권', sub: '1군 선수 1명의 성향을 7종 중 원하는 것으로',
+      feats: ['원하는 1군 선수를 고르고 7종 성향(투지·창의·헌신·냉정·기교·화합·패기) 중 하나로 바꿉니다',
+              '지금 성향은 그대로 보여 주고, 다른 성향을 고르면 변경 즉시 저장됩니다',
+              '팀컬러 시너지(같은 성향 3·5·7·9·11명)와 7각 상성도 같이 바뀝니다'],
+      ico: '🎭' }
+  ];
+  var TK_NAME = { personality: '성향 변경권' };
+  function ticketList() { return TICKETS.slice(); }
+  function ticketOf(id) {
+    var i;
+    for (i = 0; i < TICKETS.length; i++) { if (TICKETS[i].id === id) { return TICKETS[i]; } }
+    return null;
+  }
+  function ticketCount(k) {
+    var t = store().tk;
+    return (t && typeof t[k] === 'number') ? t[k] : 0;
+  }
+  function ticketAdd(k, n) {
+    var st = store();
+    st.tk[k] = ticketCount(k) + (typeof n === 'number' ? n : 1);
+    persist();
+    if (UI.open) { render(); }
+    return st.tk[k];
+  }
+  function ticketUse(k, n) {
+    var st = store(), have = ticketCount(k), want = (typeof n === 'number') ? n : 1;
+    if (have < want) { return { ok: false, error: 'empty', have: have }; }
+    st.tk[k] = have - want;
+    st.log.push({ t: Date.now(), id: 'ticket_' + k, k: 'use', src: 'game' });
+    while (st.log.length > 60) { st.log.shift(); }
+    persist();
+    if (UI.open) { render(); }
+    return { ok: true, left: st.tk[k] };
+  }
+
   /* ═════════════════════════ 2. 권한 저장 (세이브와 분리) ═════════════════════════ */
-  function blank() { return { v: 1, owns: {}, ad: { n: 0, shown: 0, last: -1 }, log: [] }; }  var ST = null;
+  function blank() { return { v: 1, owns: {}, ad: { n: 0, shown: 0, last: -1 }, log: [], tk: { personality: 0 } }; }  var ST = null;
   function store() {
     if (ST) { return ST; }
     try {
@@ -163,10 +205,14 @@
       if (typeof d.ad.shown !== 'number') { d.ad.shown = 0; }
       if (typeof d.ad.last !== 'number') { d.ad.last = -1; }
       if (!Array.isArray(d.log)) { d.log = []; }
-      if (!d.rw || typeof d.rw !== 'object') { d.rw = { day: '', gold: 0, cond: 0 }; }
+      if (!d.rw || typeof d.rw !== 'object') { d.rw = { day: '', gold: 0, cond: 0, scout: 0 }; }
+      if (!d.tk || typeof d.tk !== 'object') { d.tk = {}; }
+      if (typeof d.tk.personality !== 'number' || !isFinite(d.tk.personality)) { d.tk.personality = 0; }
+      d.tk.personality = Math.max(0, Math.round(d.tk.personality));
       if (typeof d.rw.day !== 'string') { d.rw.day = ''; }
       if (typeof d.rw.gold !== 'number') { d.rw.gold = 0; }
       if (typeof d.rw.cond !== 'number') { d.rw.cond = 0; }
+      if (typeof d.rw.scout !== 'number') { d.rw.scout = 0; }
       ST = d;
     } catch (e) { ST = blank(); }
     return ST;
@@ -191,6 +237,15 @@
     /* v131 — 금화 충전은 소모성: owns 에 넣지 않고 이력만 남긴다(반복 구매) */
     if (p.kind === 'gold') {
       return grantGold(p, src, token);
+    }
+    /* v138 — 이용권도 소모성: 장수만 늘리고 owns 에는 남기지 않는다 */
+    if (p.kind === 'ticket') {
+      var stT = store();
+      stT.log.push({ t: t, id: id, k: 'ticket', src: src || 'test', n: 1 });
+      while (stT.log.length > 60) { stT.log.shift(); }
+      persist();
+      var cnt = ticketAdd(p.tk, 1);
+      return { ok: true, product: p, consumable: true, ticket: p.tk, count: cnt };
     }
     if (owns(id)) { return { ok: false, error: 'already', product: p }; }
     st.owns[id] = { at: t, src: src || 'test', token: token || '' };
@@ -416,7 +471,11 @@
     /* v126 — 회복량은 팀 드링크와 같은 DS.V106.drinkGain(+10). 버튼 문구·로비 바·광고 보상이 한 값으로 움직인다 */
     cond: { key: 'cond', name: '팀 컨디션 회복', ico: '💚',
       amount: (global.DS && global.DS.V106 && global.DS.V106.drinkGain) || 10, perDay: 3,
-      line: '광고를 끝까지 보면 팀 컨디션 +' + ((global.DS && global.DS.V106 && global.DS.V106.drinkGain) || 10) }
+      line: '광고를 끝까지 보면 팀 컨디션 +' + ((global.DS && global.DS.V106 && global.DS.V106.drinkGain) || 10) },
+    /* v138 — 스카우트 사무소·이적시장 [광고 보고 무료 갱신] — 하루 3회 · 금화 차감 없음.
+       지급은 game.js applyAdReward('scout') 이 매물 8명을 새로 뽑는다(금화 0). */
+    scout: { key: 'scout', name: '스카우트 무료 갱신', ico: '🔭', amount: 0, perDay: 3,
+      line: '광고를 끝까지 보면 이적시장 매물 8명을 무료로 새로 뽑습니다' }
   };
   var RW = { open: false, kind: null, left: 0, timer: null, cb: null, day: '' };
   function todayKey() {
@@ -426,7 +485,8 @@
   }
   function rwState() {
     var st = store(), t = todayKey();
-    if (st.rw.day !== t) { st.rw = { day: t, gold: 0, cond: 0 }; persist(); }
+    if (st.rw.day !== t) { st.rw = { day: t, gold: 0, cond: 0, scout: 0 }; persist(); }
+    if (typeof st.rw.scout !== 'number') { st.rw.scout = 0; }
     return st.rw;
   }
   function rewardDef(kind) { return REWARD_DEFS[kind] || REWARD_DEFS.gold; }
@@ -526,15 +586,16 @@
       if (DS.game && DS.game.applyAdReward) { out.applied = DS.game.applyAdReward(d.key, d.amount); }
     } catch (e) { global.__DS_RW_ERR = String((e && e.message) || e); }
     rewardClose();
-    rwToast(d.ico + ' ' + d.name + ' · ' + (d.key === 'gold' ? num(d.amount) + ' 금화' : '컨디션 +' + d.amount) +
-      ' 지급 — 오늘 ' + out.used + '/' + d.perDay);
+    rwToast(d.ico + ' ' + d.name + ' · ' + (d.key === 'gold' ? num(d.amount) + ' 금화' :
+      (d.key === 'scout' ? '매물 8명 새로 뽑기' : '컨디션 +' + d.amount)) +
+      ' — 오늘 ' + out.used + '/' + d.perDay);
     return out;
   }
   function rewardShow(kind, cb) {
     var d = rewardDef(kind);
     if (RW.open) { return { ok: false, error: 'busy' }; }
     if (rewardLeft(d.key) <= 0) {
-      rwToast('오늘 ' + d.name + ' 보상은 모두 받았습니다 — 내일 0시에 다시 3회 충전됩니다.');
+      rwToast('오늘 ' + d.name + ' 보상은 모두 받았습니다 — 내일 0시에 다시 ' + d.perDay + '회 충전됩니다.');
       return { ok: false, error: 'limit' };
     }
     RW.cb = cb || null;
@@ -781,8 +842,31 @@
     return h;
   }
 
+  /* v138 — 성향 변경권 카드: 가격·보유 장수·[사용하기] */
+  function ticketCardsHTML() {
+    var list = ticketList(), i, p, n, h = '';
+    if (!list.length) { return ''; }
+    h += '<div class="iap-note tk-note"><b>🎭 성향 변경권</b> — ' +
+      tr('1군 선수 1명의 성향을 7종 중 원하는 것으로 바꿉니다. 한 장 쓰면 바로 세이브에 저장되고, 팀컬러 시너지·7각 상성도 함께 바뀝니다.') + '</div>';
+    h += '<div class="iap-grid kpass kticket">';
+    for (i = 0; i < list.length; i++) {
+      p = list[i]; n = ticketCount(p.tk);
+      h += '<div class="ib-card kpass tk' + (n > 0 ? ' have' : '') + '" data-pid="' + p.id + '">' +
+        '<div class="ib-pass-top"><span class="ib-ico">' + p.ico + '</span><div class="ib-tt"><b>' + esc(tr(p.name)) + '</b><span>' + esc(tr(p.sub)) + '</span></div>' +
+        '<span class="ib-ownpin tk">' + esc(tr('보유 {n}장', { n: n })) + '</span></div>' +
+        '<ul class="ib-feats">' + p.feats.map(function (f) { return '<li>' + esc(tr(f)) + '</li>'; }).join('') + '</ul>' +
+        '<div class="ib-row">' +
+        '<button type="button" class="ib-buy' + (UI.busy === p.id ? ' busy' : '') + '" data-iap="buy" data-id="' + p.id + '"' + (UI.busy === p.id ? ' disabled' : '') + '>' + (UI.busy === p.id ? esc(tr('결제 중…')) : won(p.price)) + '</button>' +
+        '<button type="button" class="ib-mini" data-iap="tkuse" data-k="' + p.tk + '"' + (n > 0 ? '' : ' disabled') + '>' + esc(tr('사용하기')) + '</button></div></div>';
+    }
+    h += '</div>';
+    return h;
+  }
+
   function passTabHTML() {
     var list = productsOf('pass'), i, p, h = '';
+    /* v138 — 성향 변경권(소모성 · 장수) — 패스 탭 맨 위에 둔다 */
+    h += ticketCardsHTML();
     h += '<div class="iap-grid kpass">';
     for (i = 0; i < list.length; i++) {
       p = list[i];
@@ -889,6 +973,8 @@
       if (g.ok) {
         if (p.kind === 'gold') {
           toast('✅ 금화 ' + num(g.gold) + ' 충전 완료' + (g.money != null ? ' — 보유 ' + num(g.money) : '') + (Bridge.kind() === 'test' ? ' (테스트 결제)' : ''));
+        } else if (p.kind === 'ticket') {
+          toast('✅ ' + p.name + ' ' + (g.count != null ? g.count : 1) + '장 보유' + (Bridge.kind() === 'test' ? ' (테스트 결제)' : '') + ' — [사용하기]로 선수를 고르세요');
         } else {
           toast('✅ ' + p.name + ' 해금 완료' + (Bridge.kind() === 'test' ? ' (테스트 결제)' : ''));
         }
@@ -945,6 +1031,14 @@
     if (a === 'skinpick') {
       var sid = t.getAttribute('data-id');
       try { if (DS.game && DS.game.iap && DS.game.iap.pickSkin) { DS.game.iap.pickSkin(sid); } } catch (e) { /* 무시 */ }
+      return;
+    }
+    /* v138 — 성향 변경권 사용: 살포를 닫고 game.js 의 선수·성향 고르기 시트를 연다 */
+    if (a === 'tkuse') {
+      var tkk = t.getAttribute('data-k') || 'personality';
+      if (ticketCount(tkk) <= 0) { toast('사용할 성향 변경권이 없습니다'); return render(); }
+      close();
+      try { if (DS.game && DS.game.iap && DS.game.iap.ticketOpen) { DS.game.iap.ticketOpen(tkk); } } catch (e) { /* 무시 */ }
       return;
     }
     if (a === 'slot-save' || a === 'slot-load') {
@@ -1030,6 +1124,11 @@
     adDue: adDue,
     adShow: adShow,
     adClose: adClose,
+    /* v138 — 성향 변경권(소모성 이용권) */
+    ticketList: ticketList,
+    ticketCount: ticketCount,
+    ticketAdd: ticketAdd,
+    ticketUse: ticketUse,
     /* v98 — 보상형 광고(하루 3회 · 금화/컨디션) */
     rewardDefs: function () { return REWARD_DEFS; },
     rewardLeft: rewardLeft,
@@ -1038,8 +1137,8 @@
     rewardGrant: rewardGrant,
     rewardState: function () {
       var r = rwState();
-      return { day: r.day, today: todayKey(), gold: r.gold || 0, cond: r.cond || 0,
-        leftGold: rewardLeft('gold'), leftCond: rewardLeft('cond'), open: RW.open, left: RW.left };
+      return { day: r.day, today: todayKey(), gold: r.gold || 0, cond: r.cond || 0, scout: r.scout || 0,
+        leftGold: rewardLeft('gold'), leftCond: rewardLeft('cond'), leftScout: rewardLeft('scout'), open: RW.open, left: RW.left };
     },
     rewardClose: rewardClose,
     /* v102b — 시청 확인 광고(창단식 감독·선수 리롤) — 보상 카운터 없음 */

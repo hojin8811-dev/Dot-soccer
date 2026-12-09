@@ -1,0 +1,106 @@
+/*! 꼬마일레븐 FC v138 — 성향 변경권 사용 시트 · 스카우트 무료 갱신 버튼 · 대표팀 차출 결장 · MOM 배지 · 순위표 조직력/전력 칩
+   ─────────────────────────────────────────────────────────────────────────────
+   v138 은 '지금 보이는 값'을 손보는 패치라 새 규칙은 이 파일 하나에 모은다.
+   (기존 style.css·v13x.css 규칙은 건드리지 않고 덮어쓰기만 한다) */
+
+/* ── ① 순위표 — 구단 이름 옆 조직력·전력 칩 ───────────────────────── */
+.tbl td.tm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; }
+.tbl td.tm .tm-n { display: inline; }
+.tbl td.tm .tm-og {
+  display: inline-flex; align-items: center; gap: 1px; margin-left: 4px;
+  font-size: 8px; font-weight: 800; letter-spacing: -.1px;
+  color: rgba(233, 244, 221, .62); vertical-align: 1px;
+}
+.tbl td.tm .tm-og i {
+  font-style: normal; font-size: 7px; font-weight: 900;
+  color: rgba(200, 241, 105, .82); margin-right: 1px;
+}
+.tbl td.tm .tm-og i + b { margin-left: 0; }
+.tbl td.tm .tm-og i:nth-of-type(2) { margin-left: 4px; }
+.tbl tr.me td.tm .tm-og { color: #d8f7a2; }
+.tbl tr.me td.tm .tm-og i { color: #a8da4e; }
+.lobby-more .tbl td.tm .tm-og { color: #9fbfae; }
+.lobby-more .tbl td.tm .tm-og i { color: #c8f169; }
+/* 390px 세로 — 이름·칩이 한 줄에 들어가게 더 줄인다 */
+@media (max-width: 430px) {
+  .tbl td.tm .tm-og { font-size: 7px; margin-left: 3px; }
+  .tbl td.tm .tm-og i { font-size: 6.5px; }
+  .tbl td.tm .tm-og i:nth-of-type(2) { margin-left: 2px; }
+}
+
+/* ── ② 결과서 선수 평점 — 금색 MOM 배지 ───────────────────────────── */
+.pts-row .mom-badge {
+  flex: 0 0 auto; display: inline-flex; align-items: center; height: 14px; padding: 0 6px;
+  border-radius: 999px; font-size: 8px; font-weight: 900; letter-spacing: .2px;
+  background: linear-gradient(180deg, #ffe89a 0%, #f4b828 100%);
+  color: #4a3200; border: 1px solid #b98d1f;
+  box-shadow: 0 1px 4px rgba(240, 193, 90, .38);
+}
+.pts-row.mvp .nm { font-weight: 900; }
+
+/* ── ③ 대표팀 차출 중 — 명단·상세 표시 ─────────────────────────────── */
+.rs-nat {
+  display: inline-flex; align-items: center; gap: 2px; height: 14px; padding: 0 5px;
+  border-radius: 999px; font-size: 7px; font-weight: 900; white-space: nowrap;
+  background: rgba(90, 140, 255, .18); color: #bcd4ff; border: 1px solid rgba(120, 170, 255, .38);
+}
+.pd-natout {
+  margin: 0 0 7px; padding: 6px 8px; border-radius: 9px;
+  background: rgba(90, 140, 255, .14); border: 1px solid rgba(120, 170, 255, .34);
+  color: #d7e6ff; font-size: 9.5px; font-weight: 700; line-height: 1.45;
+}
+.pd-natout b { color: #eaf2ff; }
+.nat-out-row b { color: #ffe07a; }
+.nat-out-hint { color: #ffe07a; }
+
+/* ── ④ 이적시장·스카우트 사무소 — 광고 무료 갱신 버튼 ───────────────── */
+.mkt-act { display: flex; align-items: center; gap: 6px; }
+.mkt-act .mkt-btns { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.mkt-adbtn { white-space: nowrap; }
+.mkt-adbtn[disabled] { opacity: .45; }
+
+/* ── ⑤ 성향 변경권 사용 시트 ───────────────────────────────────────── */
+.tk-wrap { display: flex; flex-direction: column; gap: 6px; }
+.tk-lead { font-size: 9.5px; line-height: 1.5; color: #cbe4d7; }
+.tk-lead b { color: #f2fbdf; }
+.tk-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; max-height: 210px; overflow-y: auto; }
+.tk-row {
+  display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 9px;
+  background: rgba(255, 255, 255, .055); border: 1px solid rgba(200, 241, 105, .16);
+  color: #dcefdf; text-align: left; cursor: pointer;
+}
+.tk-row.on { border-color: rgba(200, 241, 105, .62); background: rgba(200, 241, 105, .16); }
+.tk-ph { width: 26px; height: 32px; border-radius: 7px; overflow: hidden; flex: 0 0 auto; background: #123a31; }
+.tk-ph img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; display: block; }
+.tk-nm { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.tk-nm b { font-size: 9.5px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-nm em { font-style: normal; font-size: 7.5px; color: #b8d3c4; }
+.tk-traits { display: flex; flex-direction: column; gap: 4px; }
+.tk-tr {
+  display: flex; align-items: center; gap: 7px; padding: 5px 7px; border-radius: 9px;
+  background: rgba(255, 255, 255, .055); border: 1px solid rgba(200, 241, 105, .14);
+  color: #e6f7d2; text-align: left; cursor: pointer;
+}
+.tk-tr.cur { border-color: rgba(200, 241, 105, .58); background: rgba(200, 241, 105, .12); }
+.tk-tr-ic { width: 20px; text-align: center; font-size: 13px; flex: 0 0 auto; }
+.tk-tr-tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.tk-tr-tx b { font-size: 10px; font-weight: 900; color: var(--lc, #eaf6dd); }
+.tk-tr-tx em { font-style: normal; font-size: 8px; line-height: 1.35; color: #b8d3c4; }
+.tk-tr-now { font-size: 8px; font-weight: 900; color: #c8f169; }
+.tk-tr-go { font-size: 8px; font-weight: 900; color: #9fd8ff; }
+
+/* ── ⑥ 상점 성향 변경권 카드 ───────────────────────────────────────── */
+.ib-ownpin.tk { background: rgba(200, 241, 105, .22); color: #e8ffbe; }
+.iap-grid.kticket { margin-bottom: 7px; }
+.tk-note b { color: #ffe07a; }
+
+/* ── ⑦ 채워진 별은 밝은 금색 · 빈 별은 어둡게(유소년 잠재력) ────────── */
+.stars { color: #ffd84d; text-shadow: 0 0 4px rgba(255, 216, 77, .35); }
+.stars i { color: rgba(255, 255, 255, .18); opacity: 1; }
+
+/* ── ⑧ 마이팀 감독 띠 — 어두운 배경에서 칩 색이 묻히던 것(동 등급 파랑 2.56 · 전술 축 보라 2.42) ── */
+.mgr.strip .mgr-top .chip,
+.mgr.strip .axchips .axchip { filter: brightness(1.55) saturate(1.08); }
+/* 마이팀 감독 띠 — 전술 축 칩(보라)을 밝게(2.42 → 4 이상) */
+#screen-squad .mgr .axchip.strip.k-route { color: #cbb0ff; }
+#screen-squad .mgr .axchip.strip { filter: none; }
