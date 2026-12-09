@@ -440,13 +440,13 @@
   /* ───────────────────────── 제목·메타 ───────────────────────── */
   /* v116 — 긴급 수정(가독성·겹침·이름 표시). 문구는 7개 언어로 손번역. */
   var TITLES = {
-    ko: '꼬마일레븐 FC v139 — 오픈 선물 금카드(OVR 69 · 수비 2·미드 3) · 1부 승격 보너스 5,000 · 2부 AI 전력 상향 · 유료 스킨은 상점으로 · 전술 카드 24종 · 7개 언어 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v139 — opening gift gold card (OVR 69 · 2 defenders · 3 midfielders) · promotion bonus 5,000 · stronger Div.2 AI · paid skins moved to the shop · 24 tactic cards · 7 languages · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v139 — オープン記念ゴールドカード(OVR69・DF2・MF3) · 昇格ボーナス5,000 · 2部AI強化 · 有料スキンはショップへ · 戦術カード24種 · 7言語 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v139 — 開服金卡贈禮(OVR 69 · 後衛2 · 中場3) · 升班獎金 5,000 · 第2級AI強化 · 付費造型移至商店 · 戰術卡24種 · 7種語言 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v139 — quà thẻ vàng khai mở (OVR 69 · 2 hậu vệ · 3 tiền vệ) · thưởng thăng hạng 5.000 · AI hạng 2 mạnh hơn · skin trả phí chuyển vào cửa hàng · 24 thẻ chiến thuật · 7 ngôn ngữ · RPG quản lý CLB',
-    es: 'Little Eleven FC v139 — carta dorada de apertura (OVR 69 · 2 defensas · 3 centrocampistas) · bono de ascenso 5.000 · IA de 2.ª más fuerte · skins de pago en la tienda · 24 cartas tácticas · 7 idiomas · RPG de gestión de club',
-    pt: 'Little Eleven FC v139 — carta dourada de abertura (OVR 69 · 2 defensores · 3 meio-campistas) · bônus de acesso 5.000 · IA da 2ª divisão mais forte · skins pagos na loja · 24 cartas táticas · 7 idiomas · RPG de gestão de clube',
+    ko: '꼬마일레븐 FC v140 — 경량화 패치(사기·전술 연구소·각성 감춤) · 등급별 잠재 고정(동 69·은 79·금 89·레전드 100) · 리그별 AI 실제 전력 통일(2부 70~79 · 1부 80~89) · 7개 언어 · 축구 구단 경영 RPG',
+    en: 'Little Eleven FC v140 — streamlined build (morale, tactics lab and awakening hidden) · fixed potential by grade (Bronze 69, Silver 79, Gold 89, Legend 100) · AI power aligned per division (Div 2 70–79, Div 1 80–89) · 7 languages · Football Club Manager RPG',
+    ja: 'リトルイレブンFC v140 — 軽量化パッチ(士気・戦術研究所・覚醒を非表示) · 階級別の潜在固定(銅 69·銀 79·金 89·レジェンド 100) · リーグ別AI実戦力の統一(2部 70~79·1部 80~89) · 7言語 · サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC v140 — 精簡更新(隱藏士氣・戰術研究所・覺醒) · 依等級固定潛力(銅 69·銀 79·金 89·傳說 100) · 各級聯賽 AI 實戰力統一(二部 70~79·一部 80~89) · 7 種語言 · 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC v140 — bản gọn nhẹ (ẩn tinh thần, phòng chiến thuật, thức tỉnh) · tiềm năng cố định theo cấp (Đồng 69·Bạc 79·Vàng 89·Huyền thoại 100) · đồng bộ sức mạnh AI theo hạng (Hạng 2 70–79·Hạng 1 80–89) · 7 ngôn ngữ · RPG quản lý CLB',
+    es: 'Little Eleven FC v140 — versión simplificada (moral, laboratorio táctico y despertar ocultos) · potencial fijo por categoría (Bronce 69, Plata 79, Oro 89, Leyenda 100) · potencia de la IA unificada por división (2.ª 70–79, 1.ª 80–89) · 7 idiomas · RPG de gestión de club',
+    pt: 'Little Eleven FC v140 — versão enxuta (moral, laboratório tático e despertar ocultos) · potencial fixo por categoria (Bronze 69, Prata 79, Ouro 89, Lenda 100) · força da IA unificada por divisão (2ª 70–79, 1ª 80–89) · 7 idiomas · RPG de gestão de clube'
   };
 
 

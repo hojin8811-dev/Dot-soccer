@@ -56,6 +56,20 @@
   /* 옛 서브탭 이름 → 건물 */
   var ALIAS = { team: 'office', record: 'hof', campus: '' };
 
+  /* v140 — 감춘 시스템의 건물 이름·설명은 화면에서 바꿔 단다.
+     전술 연구소(훈련 교본·전술 조각)를 감추면 그 건물은 '감독실'(감독 스킬트리)로 남는다.
+     베테랑 플레잉 코치를 감추면 훈련장 설명에서 그 이름을 뺀다. */
+  function featOff(k) { return !!(DS.FEATURES && DS.FEATURES[k] === false); }
+  function zoneFix() {
+    var b = (ZONES.club && ZONES.club.b) || {};
+    if (b.tactics) {
+      if (featOff('tacticsLab')) { b.tactics.ico = '📐'; b.tactics.n = '감독실'; b.tactics.d = '감독 스킬트리 · 포메이션 숙련도'; }
+    }
+    if (b.training && featOff('morale')) { b.training.d = '특훈 · 롤 진화 · 2군실'; }
+    if (b.medical && featOff('morale')) { b.medical.d = '선수 컨디션 · 무료 휴식 · 팀 체력'; }
+  }
+  zoneFix();
+
   var cur = null;          /* 지금 열린 건물 {zone, k} */
   var lastSub = null;      /* 클럽 서브탭 이동 감지용 */
 

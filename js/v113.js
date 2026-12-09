@@ -87,8 +87,9 @@
   V.rewardText = function (m) {
     if (!m) { return ''; }
     var out = [];
+    var labOn = !(DS.FEATURES && DS.FEATURES.tacticsLab === false);   /* v140 — 감춘 재료는 표기·지급 모두 뺀다 */
     if (m.money) { out.push('금화 ' + m.money); }
-    if (m.book) { out.push('훈련 교본 ' + m.book); }
+    if (m.book && labOn) { out.push('훈련 교본 ' + m.book); }
     return out.join(' · ');
   };
 

@@ -189,7 +189,9 @@
     p.picLock = 1;       /* 부팅 때 normalizeFaces 가 얼굴을 바꾸지 않게 */
     p.openLegend = 1;    /* ⭐ 오픈 스페셜 배지 · 특별 자리(+1) */
     p.freeWage = 1;      /* 주급 0원 */
-    p.pot = SPEC.pot;    /* 금 등급 구간 84~86 → 85 */
+    /* v140 — 잠재는 등급 고정값. v139 오픈 선물은 금카드이므로 금 고정 잠재 89.
+       (v135 레전드 시절엔 88, v139 는 금 구간 85 를 썼다) */
+    p.pot = (DS.POT_FIXED && DS.POT_FIXED[p.rarity]) || SPEC.pot;
     p.number = 7;
     if (typeof p.stats !== 'object' || !p.stats) { p.stats = null; }
     return p;
@@ -287,7 +289,7 @@
       p.rarity = 'geum';
       p.s = SPEC.s; p.t = SPEC.t; p.p = SPEC.p;
       p.fs = 0; p.ft = 0; p.fp = 0;
-      p.pot = SPEC.pot;
+      p.pot = (DS.POT_FIXED && DS.POT_FIXED.geum) || SPEC.pot;   /* v140 — 금 고정 잠재 89 */
       p.openLegend = 1; p.freeWage = 1;
       n += 1;
     }

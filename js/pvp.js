@@ -302,12 +302,13 @@
   };
 
   /* 전력 — 코드에 실어 보내지 않고 읽는 쪽에서 다시 계산한다(치팅 무효화)
-     v40 — 계산할 때 등급별 잠재 상한(DS.POT_RANGE 상단: 동 78 · 은 84 · 금 88 · 레전드 94)을 썩운다.
+     v40 — 계산할 때 등급별 잠재 상한(DS.POT_RANGE 상단)을 썩운다.
+     v140 — 잠재가 등급 고정값이 되어 상단 = 동 69 · 은 79 · 금 89 · 레전드 100.
      실제 게임의 ratingOf 도 잠재에서 멈추므로, 코드에는 잠재가 실리지 않아도 화면 전력과 같은
      값이 나온다. (v39까지는 pot 이 없어 10/10/10 레전드가 OVR 98 로 계산돼 정상 만렙 구단이
      powerMax 에 걸려 조용이 깎이는 일이 있었다) */
   function pvpPot(p) {
-    var r = (DS.potRangeOf && DS.potRangeOf({ rarity: p && p.rarity })) || [68, 94];
+    var r = (DS.potRangeOf && DS.potRangeOf({ rarity: p && p.rarity })) || [69, 100];
     return r[1];
   }
   function pvpRating(p) {

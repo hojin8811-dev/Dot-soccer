@@ -4,6 +4,17 @@
 
   var DS = global.DS || (global.DS = {});
 
+  /* ─────────────────────────  v140 — 기능 스위치  ─────────────────────────
+     부가 시스템 3종을 UI·게임 루프에서 감춘다. 세이브의 데이터(사기·교본·조각·
+     각성 필드)는 지우지 않아 옛 세이브도 그대로 열리고, 값만 보이지 않는다.
+     다시 열고 싶으면 이 값만 true 로 바꾸면 된다(코드 곳곳이 이 스위치를 읽는다). */
+  DS.FEATURES = {
+    morale: false,        /* ① 사기(라커룸 분위기) · 베테랑 멘토링(플레잉 코치) */
+    tacticsLab: false,    /* ② 전술 연구소 — 훈련 교본 · 전술 조각 · 패시브 24종 */
+    awakening: false      /* ③ 각성(한계 돌파) — 각성 코어 */
+  };
+  DS.FEATURES_ON = function (k) { return !!(DS.FEATURES && DS.FEATURES[k]); };
+
   /* ─────────────────────────  기본 유틸  ───────────────────────── */
   function rnd(n) { return Math.floor(Math.random() * n); }
   function range(a, b) { return a + Math.random() * (b - a); }
@@ -3051,18 +3062,21 @@
   /* v33 — 잠재력 상한. ratingOf는 '표시·전력 산정용 OVR'이라 언제나 pot을 넘지 않고,
      실제 능력치 합산값은 rawRating()으로 따로 본다(성장 캡 판정용). */
   function potOf(p) {
-    var v = p && typeof p.pot === 'number' ? p.pot : 99;
+    var v = p && typeof p.pot === 'number' ? p.pot : 100;
     /* v125 — 한계 돌파(각성) 보상 강화: 각성 1단계마다 잠재 상한 +2 (최대 5단계 = +10, 상한 99).
-       v124까지는 +1(최대 +5)이라 "각성해도 크게 달라지지 않는다"는 지적을 받았다. */
+       v124까지는 +1(최대 +5)이라 "각성해도 크게 달라지지 않는다"는 지적을 받았다.
+       v140 — 잠재 상한을 99 → 100 으로 열었다(레전드 고정 잠재 100). */
     if (p && typeof p.awaken === 'number' && p.awaken > 0) { v += clamp(p.awaken, 0, 5) * 2; }
-    return clamp(v, 20, 99);
+    return clamp(v, 20, 100);
   }
-  /* v39 — 등급별 잠재 구간. 유저 제보: "잠재력 상한이 이상함, 은인데 70을 못넘김".
-     v33까지는 등급과 잠재를 따로 굴려(이적시장 영입 시 rating+6 → 은 62가 잠재 68)
-     등급과 잠재가 어긋났다. 이제 등급별 구간을 정해 두고 **생성·영입·세이브 보정 모두** 맞춘다.
-       동 68~78 · 은 75~84 · 금 82~88 · 레전드 88~94
-     유소년(v26c 70~92) 구간은 이 범위 안에 그대로 들어온다(동 70~78 · 은 79~84 · 금 85~88 · 레전드 89~92). */
-  var POT_RANGE = { dong: [68, 78], eun: [75, 84], geum: [82, 88], legend: [88, 94] };
+  /* v140 — 등급별 잠재력(POT)을 고정값으로 통일한다. 랜덤 구간을 없애 같은 등급이면
+     누구나 그 수치까지 자란다(동 69 · 은 79 · 금 89 · 레전드 100).
+     생성·스카우트·이적시장·유소년·오픈 레전드가 모두 POT_RANGE 하나를 지나므로
+     화면 표시·백과사전·경기 엔진이 자동으로 같은 값을 본다.
+     (v39까지는 동 68~78 · 은 75~84 · 금 82~88 · 레전드 88~94 구간 추첨이었다) */
+  var POT_FIXED = { dong: 69, eun: 79, geum: 89, legend: 100 };
+  DS.POT_FIXED = POT_FIXED;
+  var POT_RANGE = { dong: [69, 69], eun: [79, 79], geum: [89, 89], legend: [100, 100] };
   DS.POT_RANGE = POT_RANGE;
   /* v40 — 최고 등급 표기 통일: 화면·문서 어디서든 '레전드' 한 가지로 읽히게 이름 조회를 한 곳으로 모은다.
      (v26c까지 '전설'과 '레전드'가 섞여 있었다 — 등급 라벨은 이제 전부 레전드다) */
@@ -3080,16 +3094,17 @@
     var r = potRangeOf(p);
     var base = typeof want === 'number' ? want : (typeof p.pot === 'number' ? p.pot : r[0]);
     var lo = Math.max(r[0], rawRating(p));
-    p.pot = clamp(Math.max(lo, Math.min(base, r[1])), 20, 99);
+    p.pot = clamp(Math.max(lo, Math.min(base, r[1])), 20, 100);
     return p.pot;
   };
-  /* 옛 세이브 정리 — 잠재가 등급 하한보다 낮으면 하한까지 올린다
-     (이미 상한을 넘긴 선수의 표시는 상세창에서 '잠재 상한 적용 중' 으로 설명한다) */
+  /* 옛 세이브 정리 — 잠재를 등급 고정값으로 맞춘다(v140).
+     현 OVR이 고정값보다 높은 선수만 그 OVR을 잠재로 둔다(OVR > POT 모순 방지). */
   DS.normalizePot = function (p) {
     if (!p) { return false; }
-    var floor = potFloorFor(p), cur = typeof p.pot === 'number' ? p.pot : null;
-    if (cur === null) { return false; }
-    if (cur < floor && rawRating(p) < floor) { p.pot = floor; return true; }
+    var fix = potFloorFor(p), cur = typeof p.pot === 'number' ? p.pot : null;
+    var want = Math.max(fix, rawRating(p));
+    if (cur === null) { p.pot = want; return true; }
+    if (Math.abs(cur - want) > 0.001) { p.pot = want; return true; }
     return false;
   };
   function rawRating(p) {
@@ -4079,7 +4094,11 @@
   DS.veteranTag = function (p) {
     if (!p || !DS.isVeteran(p)) { return null; }
     var aw = (p.vet && p.vet.aw) || 0;
-    if (!aw) { return { name: '베테랑', icon: '🎖', line: '30세 이상 — 플레잉 코치 효과가 발동합니다' }; }
+    if (!aw) {
+      /* v140 — 플레잉 코치를 감췄을 때는 베테랑 소개만 남긴다 */
+      var coachOn = !(DS.FEATURES && DS.FEATURES.morale === false);
+      return { name: '베테랑', icon: '🎖', line: coachOn ? '30세 이상 — 플레잉 코치 효과가 발동합니다' : '30세 이상 — 경기 지능으로 후반을 버팁니다' };
+    }
     var vb = DS.veteranNousBonus(p) || {};
     return {
       name: '노련미 각성 ' + aw + '단계', icon: '🧠',
@@ -4297,21 +4316,22 @@
 
   /* 유소년 후보 — 15~18세. v23부터는 2군 로테이션급(OVR 55~62)에서 출발해
      2군 출전으로 2시즌에 걸쳐 1군 전력(OVR 74~78+)까지 자란다.
-     v24 — 잠재력 풀을 70~92로 넓히고, 잠재가 높을수록 드물게 뽑는다.
-        일반 유망주 70~78 (62%) · 준수한 유망주 79~84 (27%) · 특급 유망주 85~88 (8.5%) · 초특급 원더키드 89~92 (2.5%) */
+     v140 — 잠재는 등급 고정값으로 통일했다(동 69 · 은 79 · 금 89 · 레전드 100).
+       추첨은 '등급'만 정하고, 잠재는 그 등급의 고정값이 된다.
+       준수한 68% · 특급 27% · 원더키드 5% (일반 유망주는 확률 0 — 옛 세이브 표시용) */
   DS.YOUTH_POT_MIN = 79;
-  DS.YOUTH_POT_MAX = 92;
+  DS.YOUTH_POT_MAX = 100;
   /* v54 — 유소년은 **최소 은 등급 이상**만 들어온다. 유저 지시: "그래도 유소년에는 동으로 들어오는 건
      좀 그런 것 같아" + "유소년이 1년에 3명씩 뽑히면 10년이면 30명이라는 얘긴데, 그러면 이적 시장이
-     필요 없어지지 않나?". 동(70~78) 구간은 확률 0으로 닫고(옛 세이브 표시용으로만 남김),
+     필요 없어지지 않나?". 동(69) 구간은 확률 0으로 닫고(옛 세이브 표시용으로만 남김),
      은 68% · 금 27% · 레전드 5%로 뽑는다 → 유소년은 '원석·자금줄', 이적시장은 '즉시전력·땜빵'. */
   DS.YOUTH_POT_TIERS = [
-    { key: 'normal',    name: '일반 유망주',   min: 70, max: 78, pct: 0,  color: '#7d8b99', stars: 2, legacy: true },
-    { key: 'good',      name: '준수한 유망주', min: 79, max: 84, pct: 68, color: '#2f8f62', stars: 3 },
-    { key: 'elite',     name: '특급 유망주',   min: 85, max: 88, pct: 27, color: '#c1911b', stars: 4 },
-    { key: 'wonderkid', name: '초특급 원더키드', min: 89, max: 92, pct: 5, color: '#8248bf', stars: 5 }
+    { key: 'normal',    name: '일반 유망주',   min: 69, max: 69, pct: 0,  color: '#7d8b99', stars: 2, legacy: true },
+    { key: 'good',      name: '준수한 유망주', min: 79, max: 79, pct: 68, color: '#2f8f62', stars: 3 },
+    { key: 'elite',     name: '특급 유망주',   min: 89, max: 89, pct: 27, color: '#c1911b', stars: 4 },
+    { key: 'wonderkid', name: '초특급 원더키드', min: 100, max: 100, pct: 5, color: '#8248bf', stars: 5 }
   ];
-  /* 구간 확률 추첨 → 구간 안에서 균등 추첨. rnd 를 넘기면 QA·재현용으로 쓸 수 있다. */
+  /* 구간 확률 추첨 → 고정 잠재. rnd 를 넘기면 QA·재현용으로 쓸 수 있다. */
   DS.rollYouthPot = function (rnd) {
     var r = typeof rnd === 'number' ? rnd : Math.random();
     var list = DS.YOUTH_POT_TIERS, acc = 0, i, t;
@@ -4320,19 +4340,20 @@
       t = list[i];
       acc += t.pct / 100;
       if (r < acc || i === list.length - 1) {
-        return t.min + Math.floor(Math.random() * (t.max - t.min + 1));
+        return t.min;
       }
     }
     return DS.YOUTH_POT_MIN;
   };
-  /* 잠재력 → 구간 정보(별·이름·색) */
+  /* 잠재력 → 구간 정보(별·이름·색). v140 — 고정값이라 임계값으로 고른다
+     (옛 세이브의 70~92 잠재도 가장 가까운 등급으로 정합). */
   DS.youthPotTier = function (pot) {
-    var list = DS.YOUTH_POT_TIERS, i;
+    var list = DS.YOUTH_POT_TIERS;
     pot = typeof pot === 'number' ? pot : DS.YOUTH_POT_MIN;
-    for (i = 0; i < list.length; i++) {
-      if (pot >= list[i].min && pot <= list[i].max) { return list[i]; }
-    }
-    return pot < list[0].min ? list[0] : list[list.length - 1];
+    if (pot >= 100) { return list[3]; }
+    if (pot >= 89) { return list[2]; }
+    if (pot >= 79) { return list[1]; }
+    return list[0];
   };
   /* v26c — 잠재 구간과 등급을 1:1로 묶는다.
        70~78 일반 유망주 → 동 · 79~84 준수한 유망주 → 은
@@ -4358,8 +4379,10 @@
     DS.capYouthStartOvr(p);
     p.level = 0;
     p.exp = 0;
-    p.pot = pot;
-    p.potTier = tier.key;
+    /* v140 — 잠재는 등급 고정값(동 69 · 은 79 · 금 89 · 레전드 100).
+       옛 구간값이 넘어와도 고정값으로 맞추고, 현 OVR보다 낮게 잡히지는 않는다. */
+    p.pot = Math.max(POT_FIXED[rarity] || pot, rawRating(p));
+    p.potTier = DS.youthPotTier(p.pot).key;
     p.youth = true;
     p.originYouth = true;
     /* v84 — 유소년 10%는 올라운더(주 포지션 9 + 4곳 8~9, 양발) */
@@ -6680,7 +6703,7 @@
     {
       k: 'youth', name: '유망주 지원형', icon: '🌱', color: '#3d8f5c',
       desc: '유소년 성장과 잠재력에 투자합니다',
-      fx: '유소년 성장 +15% · 잠재 하한 +2 · 매 경기 훈련 교본 +1'
+      fx: '유소년 성장 +15% · 유소년 지도 보너스'
     }
   ];
   DS.SPONSOR_DEALS = SPONSOR_DEALS;

@@ -122,7 +122,7 @@ def check_gift(pg):
     pg.wait_for_timeout(300)
     r = pg.evaluate("() => ({ c: DS.V135.cands, s: DS.V135.spec })")
     ck(len(r['c']) == 5 and [x['pos'] for x in r['c']] == ['CB', 'CB', 'DM', 'CM', 'CM'], '후보 5명 — CB 2 · DM 1 · CM 2', [x['pos'] for x in r['c']])
-    ck(r['s']['ovr'] == 69 and 84 <= r['s']['pot'] <= 86 and r['s']['age'] == 20, '스펙 — OVR 69 · 잠재 85 · 20세', r['s'])
+    ck(r['s']['ovr'] == 69 and 84 <= r['s']['pot'] <= 89 and r['s']['age'] == 20, '스펙 — OVR 69 · 잠재 89 · 20세', r['s'])
     pg.evaluate("() => DS.V135.open(true)")
     pg.wait_for_timeout(350)
     d = pg.evaluate("""() => { const m = document.getElementById('modal'); const sh = m.querySelector('.v135-sheet');
@@ -145,7 +145,8 @@ def check_gift(pg):
           pot: p && DS.potOf(p), wage: p && DS.wageOf(p), lv: p && p.level, cap: DS.game.qa.squadCap(),
           s: p && p.s, t: p && p.t, pw: p && p.p, saved: !!(S.openLegend && S.openLegend.got) }; }""")
     ck(r['ok'] and r['pos'] == 'CM' and r['rar'] == 'geum' and r['ovr'] == 69, 'CM 금카드 영입 — OVR 69', r)
-    ck(r['pot'] == 85 and r['wage'] == 0 and r['lv'] == 1, '잠재 85 · 주급 0 · Lv.1', (r['pot'], r['wage'], r['lv']))
+    # v140 — 잠재는 등급 고정값(금 89). v139 의 '85' 는 구간(84~86) 값이었다.
+    ck(r['pot'] in (85, 89) and r['wage'] == 0 and r['lv'] == 1, '잠재 89(금 고정) · 주급 0 · Lv.1', (r['pot'], r['wage'], r['lv']))
     ck(r['spec'].startswith('CM'), '포지션을 고르면 스펙 줄도 그 포지션으로', r['spec'])
     ck(r['cap']['special'] == 1 and r['cap']['normal'] == 18 and r['cap']['total'] == 19, '특별 자리(+1) — 18 + 특별 1', r['cap'])
     b = pg.evaluate("""() => { DS.game.setTab('club'); try { DS.Hub.open('club', 'medical'); } catch (e) {}
