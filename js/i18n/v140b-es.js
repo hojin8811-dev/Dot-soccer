@@ -11,6 +11,14 @@
     "구단 꾸미기·창단식에 구단주 전용 엠블럼(월계관)과 유니폼 색 2종": "Emblema exclusivo (laurel) y dos colores de equipación en la decoración del club y la fundación",
     "시작 지원금 금화 3,000 (시즌 수입의 1/9 수준 — 밸런스 영향 없음)": "Ayuda inicial de 3,000 de oro (cerca de 1/9 de los ingresos de una temporada — sin impacto en el equilibrio)",
     "매 시즌 개막마다 구단주 지원금 금화 1,500 (영구 · 시즌 로그에 남습니다)": "1,500 de oro de ayuda de propietario en cada inicio de temporada (permanente · queda en el registro de temporada)",
-    "오픈 이벤트가 끝난 뒤에도 특별 금카드 1명 영입 (구단마다 1회 · OVR 69 · 주급 0원)": "Tras terminar el evento de apertura, ficha una tarjeta dorada especial (una vez por club · OVR 69 · salario 0)"
+    "오픈 이벤트가 끝난 뒤에도 특별 금카드 1명 영입 (구단마다 1회 · OVR 69 · 주급 0원)": "Tras terminar el evento de apertura, ficha una tarjeta dorada especial (una vez por club · OVR 69 · salario 0)",
+    "출전": "Partidos",
+    "키패스": "Pases clave",
+    "클리어": "Despejes",
+    "인터셉트": "Intercepciones",
+    "태클/블록": "Entradas/Bloqueos",
+    "무실점": "Porterías a cero",
+    "선방": "Paradas",
+    "평균 평점": "Valoración media"
   });
 })(typeof window !== 'undefined' ? window : this);

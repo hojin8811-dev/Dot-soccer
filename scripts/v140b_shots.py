@@ -24,6 +24,10 @@ def hide_stage(pg):
     pg.evaluate("""() => {
       var o = document.getElementById('m-sec'); if (o) { o.className = ''; o.innerHTML = ''; o.style.display = 'none'; }
       document.body.classList.remove('sec-open');
+      /* 캡처를 가리는 떠 있는 것들(토스트·툴팁·비서 배너) 숨김 */
+      ['#toast', '.toast', '.tip', '.tooltip', '.sec-tip', '#m-sec .sec-panel'].forEach(function (s) {
+        document.querySelectorAll(s).forEach(function (e) { e.style.display = 'none'; });
+      });
     }""")
 
 
@@ -80,5 +84,43 @@ with sync_playwright() as pw:
     pg.wait_for_timeout(300)
     print('gold after =', gold(pg))
     pg.screenshot(path=os.path.join(OUT, 'v140b-4-gold-after-844x390.png'))
+    # ── 기록 표(수비수·미드필더) — 1경기 치른 뒤 선수 상세 ──
+    pg.evaluate("() => { DS.game.admin.set(true); DS.game.admin.skip(); }")
+    for _ in range(40):
+        pg.wait_for_timeout(400)
+        st = pg.evaluate("() => { var S = DS.game.state(); return { run: !!(DS.Match && DS.Match.running), res: !!S.lastReport }; }")
+        if not st['run'] and st['res']:
+            break
+    pg.wait_for_timeout(900)
+    pg.evaluate("() => { try { DS.game.closeModal(); } catch (e) {} }")
+    pg.wait_for_timeout(500)
+    hide_stage(pg)
+    ids = pg.evaluate("""() => {
+      var S = DS.game.state(), out = {};
+      S.squad.forEach(function (p) {
+        var g = DS.posGroup(p.pos);
+        if (g === 'DF' && !out.df) out.df = p.id;
+        if (g === 'MF' && !out.mf) out.mf = p.id;
+      });
+      return out;
+    }""")
+    print('ids =', ids)
+    for tag in ['df', 'mf']:
+        pid = ids.get(tag)
+        if not pid:
+            continue
+        pg.evaluate("() => { var e = document.querySelector('[data-act=\"tab\"][data-tab=\"squad\"]'); if (e) e.click(); }")
+        pg.wait_for_timeout(500)
+        pg.evaluate("(id) => { var e = document.querySelector('[data-act=\"starter\"][data-id=\"' + id + '\"]') || document.querySelector('[data-act=\"player\"][data-id=\"' + id + '\"]'); if (e) e.click(); }", pid)
+        pg.wait_for_timeout(700)
+        hide_stage(pg)
+        pg.evaluate("() => { var b = document.querySelector('#modal .sheet-body'); if (b) { var r = document.querySelector('.pd-rec'); if (r) r.scrollIntoView({ block: 'center' }); } }")
+        pg.wait_for_timeout(400)
+        hide_stage(pg)
+        rec = pg.evaluate("() => { var e = document.querySelector('.pd-rec'); return e ? e.innerText.replace(/\\n/g, ' | ') : ''; }")
+        print(tag, 'record =', rec[:200])
+        pg.screenshot(path=os.path.join(OUT, 'v140b-9-record-%s-844x390.png' % tag))
+        pg.evaluate("() => { try { DS.game.closeModal(); } catch (e) {} }")
+        pg.wait_for_timeout(300)
     print('errs =', errs[:3])
     b.close()

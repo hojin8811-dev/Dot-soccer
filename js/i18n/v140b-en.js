@@ -11,6 +11,14 @@
     "구단 꾸미기·창단식에 구단주 전용 엠블럼(월계관)과 유니폼 색 2종": "Owner-only emblem (laurel) and two kit colours in club decoration and founding",
     "시작 지원금 금화 3,000 (시즌 수입의 1/9 수준 — 밸런스 영향 없음)": "Starting grant of 3,000 gold (about 1/9 of a season income — no balance impact)",
     "매 시즌 개막마다 구단주 지원금 금화 1,500 (영구 · 시즌 로그에 남습니다)": "1,500 gold owner grant at every season kick-off (permanent · recorded in the season log)",
-    "오픈 이벤트가 끝난 뒤에도 특별 금카드 1명 영입 (구단마다 1회 · OVR 69 · 주급 0원)": "After the open event ends, sign one special gold card (once per club · OVR 69 · wage 0)"
+    "오픈 이벤트가 끝난 뒤에도 특별 금카드 1명 영입 (구단마다 1회 · OVR 69 · 주급 0원)": "After the open event ends, sign one special gold card (once per club · OVR 69 · wage 0)",
+    "출전": "Appearances",
+    "키패스": "Key passes",
+    "클리어": "Clearances",
+    "인터셉트": "Interceptions",
+    "태클/블록": "Tackles/Blocks",
+    "무실점": "Clean sheets",
+    "선방": "Saves",
+    "평균 평점": "Avg rating"
   });
 })(typeof window !== 'undefined' ? window : this);

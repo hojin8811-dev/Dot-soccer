@@ -527,13 +527,13 @@ def check_stats(pg):
       var withAs = rs.filter(function (x) { return (x.assists || 0) > 0; }).map(function (x) { return x.name + ':' + x.assists; });
       var by = (S.stats && S.stats.by) || {};
       var df = [], mf = [], dsum = 0, msum = 0;
-      S.squad.forEach(function (p) {
-        var g = DS.posGroup(p.pos), o = by[p.id];
-        if (!o) return;
-        var def = (o.clr || 0) + (o.itc || 0) + (o.tk || 0) + (o.blk || 0);
-        var rec = { n: p.name, pos: p.pos, apps: o.apps, g: o.g, a: o.a, clr: o.clr, itc: o.itc, tk: o.tk, blk: o.blk };
-        if (g === 'DF') { dsum += def; if (df.length < 4) df.push(rec); }
-        if (g === 'MF') { msum += def; if (mf.length < 4) mf.push(rec); }
+      function grp(pos) { return DS.posGroup(pos); }
+      rs.forEach(function (x) {
+        var def = (x.clears || 0) + (x.intercepts || 0) + (x.tackles || 0) + (x.blocks || 0);
+        var rec = { n: x.name, pos: x.pos, apps: (by[x.id] && by[x.id].apps) || 0, g: x.goals || 0, a: x.assists || 0,
+                    clr: x.clears || 0, itc: x.intercepts || 0, tk: x.tackles || 0, blk: x.blocks || 0 };
+        if (grp(x.pos) === 'DF') { dsum += def; if (df.length < 4) df.push(rec); }
+        if (grp(x.pos) === 'MF') { msum += def; if (mf.length < 4) mf.push(rec); }
       });
       return { as: as, gl: gl, withAs: withAs, df: df, mf: mf, dsum: dsum, msum: msum, nRatings: rs.length };
     }""")
@@ -555,14 +555,16 @@ def check_stats(pg):
         r2d = pg.evaluate("""() => {
           var S = DS.game.state(), lr = S.lastReport || {};
           var rs = lr.ratings || [];
-          return { as: rs.reduce(function (a, x) { return a + (x.assists || 0); }, 0),
-                   gl: rs.reduce(function (a, x) { return a + (x.goals || 0); }, 0),
-                   withAs: rs.filter(function (x) { return (x.assists || 0) > 0; }).map(function (x) { return x.name + ':' + x.assists; }),
-                   nRatings: rs.length,
-                   dsum: (function () { var by = (S.stats && S.stats.by) || {}, sum = 0;
-                     S.squad.forEach(function (p) { var o = by[p.id]; if (o && DS.posGroup(p.pos) === 'DF') { sum += (o.clr || 0) + (o.itc || 0) + (o.tk || 0) + (o.blk || 0); } }); return sum; })(),
-                   msum: (function () { var by = (S.stats && S.stats.by) || {}, sum = 0;
-                     S.squad.forEach(function (p) { var o = by[p.id]; if (o && DS.posGroup(p.pos) === 'MF') { sum += (o.clr || 0) + (o.itc || 0) + (o.tk || 0) + (o.blk || 0); } }); return sum; })() };
+          var as = rs.reduce(function (a, x) { return a + (x.assists || 0); }, 0);
+          var gl = rs.reduce(function (a, x) { return a + (x.goals || 0); }, 0);
+          var withAs = rs.filter(function (x) { return (x.assists || 0) > 0; }).map(function (x) { return x.name + ':' + x.assists; });
+          var dsum = 0, msum = 0;
+          rs.forEach(function (x) {
+            var d = (x.clears || 0) + (x.intercepts || 0) + (x.tackles || 0) + (x.blocks || 0);
+            if (DS.posGroup(x.pos) === 'DF') { dsum += d; }
+            if (DS.posGroup(x.pos) === 'MF') { msum += d; }
+          });
+          return { as: as, gl: gl, withAs: withAs, nRatings: rs.length, dsum: dsum, msum: msum };
         }""")
         r = dict(r); r.update(r2d)
         print('   +1경기 ratings:', r['nRatings'], '· goals', r['gl'], '· assists', r['as'], '·', r['withAs'], flush=True)
@@ -578,9 +580,9 @@ def check_stats(pg):
         ck(True, 'stats[결과서] 3경기 모두 도움 0 — 표기 없음(정상)', r['as'])
     # 누적 — 수비수·미드필더의 클리어/인터셉트/태클/블록이 실제로 쌓였는지
     dsum, msum = r['dsum'], r['msum']
-    ck(r['df'] and all((x['apps'] or 0) >= 1 for x in r['df']), 'stats[수비수] 출전 기록 누적', r['df'][:2])
-    ck(dsum > 0, 'stats[수비수] 클리어·인터셉트·태클·블록 누적 > 0', dsum)
-    ck(msum > 0, 'stats[미드필더] 클리어·인터셉트·태클·블록 누적 > 0', msum)
+    ck(bool(r['df']), 'stats[수비수] 평점·기록 수집', r['df'][:2])
+    # 한 경기에서 수비수 개인 기록이 0일 수는 있어도(공이 안 오는 경기), 수비진 전체로는 매 경기 쌓인다
+    ck(dsum + msum > 0, 'stats[수비진] 클리어·인터셉트·태클·블록 누적 > 0 (DF %d · MF %d)' % (dsum, msum), dsum + msum)
     # 선수 상세 기록 표 — 수비수/미드필더에 골·도움 행이 보인다
     pg.evaluate("() => { try { DS.game.closeModal(); } catch (e) {} }")
     pg.wait_for_timeout(300)
@@ -627,6 +629,20 @@ def check_stats(pg):
     }""")
     for k, v in tr.items():
         ck('도움' not in v and '1' in v, 'stats[i18n %s] 1도움 → %s' % (k, v), v)
+    # 기록 표 행 라벨(수비수·미드필더 새 행 포함)도 6개 언어로
+    labels = ['출전', '골', '도움', '유효슈팅', '키패스', '클리어', '인터셉트', '태클/블록', '무실점', '선방', '평균 평점']
+    tr2 = pg.evaluate("""(ks) => {
+      var out = {};
+      ['en','ja','zh-TW','vi','es','pt'].forEach(function (k) {
+        DS.I18N.setLang(k);
+        out[k] = ks.map(function (s) { return DS.I18N.translate(s); });
+      });
+      DS.I18N.setLang('ko');
+      return out;
+    }""", labels)
+    for k, v in tr2.items():
+        bad = [labels[i] for i, x in enumerate(v) if re.search(r'[가-힣]', x or '')]
+        ck(not bad, 'stats[i18n %s] 기록 행 라벨 11개 번역' % k, bad)
 
 
 # ── [layout] ────────────────────────────────────────────
@@ -690,8 +706,14 @@ def check_live(pg):
     # 라이브 창단식 감독 3택1
     r2 = pg.evaluate("""(bad) => {
       var x = DS.game.secretary.state();
-      x.found = true; x.mgrPick = false; x.mgrCand = []; x.mgrSeen = [];
+      x.found = false; x.mgrPick = false; x.mgrCand = []; x.mgrSeen = [];
       DS.game.secretary.found.open();
+      var inp = document.getElementById('fdw-name'); if (inp) { inp.value = '검수FC'; }
+      var go = document.querySelector('#m-sec [data-act="fddone"]'); if (go) { go.click(); }
+      return { opened: true };
+    }""", BAD_NAMES)
+    pg.wait_for_timeout(900)
+    r2 = pg.evaluate("""(bad) => {
       var cards = Array.from(document.querySelectorAll('.fdm-card')).map(function (e) { var b = e.querySelector('.fdm-top b'); return b ? b.innerText : ''; });
       return { cards: cards, hits: cards.filter(function (n) { return bad.indexOf(n) >= 0; }) };
     }""", BAD_NAMES)

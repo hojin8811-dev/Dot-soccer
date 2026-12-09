@@ -11,6 +11,14 @@
     "구단 꾸미기·창단식에 구단주 전용 엠블럼(월계관)과 유니폼 색 2종": "Huy hiệu riêng (vòng nguyệt quế) và 2 màu áo trong trang trí CLB và lễ thành lập",
     "시작 지원금 금화 3,000 (시즌 수입의 1/9 수준 — 밸런스 영향 없음)": "Trợ cấp khởi đầu 3,000 vàng (khoảng 1/9 thu nhập mùa — không ảnh hưởng cân bằng)",
     "매 시즌 개막마다 구단주 지원금 금화 1,500 (영구 · 시즌 로그에 남습니다)": "1,500 vàng trợ cấp chủ CLB mỗi đầu mùa (vĩnh viễn · ghi vào nhật ký mùa)",
-    "오픈 이벤트가 끝난 뒤에도 특별 금카드 1명 영입 (구단마다 1회 · OVR 69 · 주급 0원)": "Sau khi sự kiện open kết thúc vẫn chiêu mộ được 1 thẻ vàng đặc biệt (mỗi CLB một lần · OVR 69 · lương 0)"
+    "오픈 이벤트가 끝난 뒤에도 특별 금카드 1명 영입 (구단마다 1회 · OVR 69 · 주급 0원)": "Sau khi sự kiện open kết thúc vẫn chiêu mộ được 1 thẻ vàng đặc biệt (mỗi CLB một lần · OVR 69 · lương 0)",
+    "출전": "Ra sân",
+    "키패스": "Đường chuyền quyết định",
+    "클리어": "Phá bóng",
+    "인터셉트": "Đánh chặn",
+    "태클/블록": "Tắc bóng/Chặn bóng",
+    "무실점": "Giữ sạch lưới",
+    "선방": "Cứu thua",
+    "평균 평점": "Điểm trung bình"
   });
 })(typeof window !== 'undefined' ? window : this);
