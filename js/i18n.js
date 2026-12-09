@@ -440,13 +440,13 @@
   /* ───────────────────────── 제목·메타 ───────────────────────── */
   /* v116 — 긴급 수정(가독성·겹침·이름 표시). 문구는 7개 언어로 손번역. */
   var TITLES = {
-    ko: '꼬마일레븐 FC v140c — 비서 전신 일러스트 흰 공백·흰 테 전수 제거 · 비서 12명 전신 5포즈(승리·분석 추가 24장) · 등급별 잠재 고정(동 69·은 79·금 89·레전드 100) · 7개 언어 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v140c — all secretary full-body art cleaned of white gaps and white halos · 5 poses per secretary (12 secretaries, 24 new victory/analysis poses) · fixed potential by grade (Bronze 69, Silver 79, Gold 89, Legend 100) · 7 languages · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v140c — 秘書の全身イラストの白い空白・白い縁を全数除去 · 秘書12人の全身5ポーズ(勝利・分析を24枚追加) · 階級別の潜在固定(銅 69·銀 79·金 89·レジェンド 100) · 7言語 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v140c — 秘書全身插畫白底空白與白邊全數清除 · 12位秘書各5種全身姿勢(新增勝利・分析24張) · 依等級固定潛力(銅 69·銀 79·金 89·傳說 100) · 7 種語言 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v140c — xóa toàn bộ khoảng trắng và viền trắng trong ảnh toàn thân thư ký · 5 tư thế mỗi thư ký (12 thư ký, thêm 24 ảnh chiến thắng/phân tích) · tiềm năng cố định theo cấp (Đồng 69·Bạc 79·Vàng 89·Huyền thoại 100) · 7 ngôn ngữ · RPG quản lý CLB',
-    es: 'Little Eleven FC v140c — todo el arte de cuerpo entero de las secretarias sin huecos ni halos blancos · 5 poses por secretaria (12 secretarias, 24 nuevas de victoria/análisis) · potencial fijo por categoría (Bronce 69, Plata 79, Oro 89, Leyenda 100) · 7 idiomas · RPG de gestión de club',
-    pt: 'Little Eleven FC v140c — toda a arte de corpo inteiro das secretárias sem lacunas nem halos brancos · 5 poses por secretária (12 secretárias, 24 novas de vitória/análise) · potencial fixo por categoria (Bronze 69, Prata 79, Ouro 89, Lenda 100) · 7 idiomas · RPG de gestão de clube'
+    ko: '꼬마일레븐 FC v141 — 신규 여성 비서 2종(김다정·차유나 · 각 전신 5컷 · 2,500원 · 공통 경기 수익 +8%) · 8대 장면 일러스트(이적 협상·오피셜 입단·우승·감독 계약·빅매치·월드컵·클럽 월드컵·감독 진급) · 7개 언어 · 축구 구단 경영 RPG',
+    en: 'Little Eleven FC v141 — two new female secretaries (Kim Da-jeong, Cha Yu-na · 5 full-body poses each · ₩2,500 · match income +8%) · 8 story scenes (transfer talks, official signing, title win, manager contract, big match, World Cup, Club World Cup, manager promotion) · 7 languages · Football Club Manager RPG',
+    ja: 'リトルイレブンFC v141 — 新規女性秘書2名（キム・ダジョン・チャ・ユナ · 各全身5ポーズ · 2,500ウォン · 試合収益 +8%） · 8大場面イラスト（移籍交渉・オフィシャル入団・優勝・監督契約・ビッグマッチ・ワールドカップ・クラブワールドカップ・監督昇格） · 7言語 · サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC v141 — 新增 2 位女性秘書（金多情・車由娜 · 各 5 種全身姿勢 · 2,500 韓元 · 比賽收益 +8%） · 8 大場景插畫（轉會協商・官方加盟・冠軍・總教練合約・大賽・世界盃・俱樂部世界盃・總教練晉升） · 7 種語言 · 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC v141 — hai thư ký nữ mới (Kim Da-jeong, Cha Yu-na · 5 tư thế toàn thân mỗi người · 2.500 won · doanh thu trận +8%) · 8 cảnh truyện (đàm phán chuyển nhượng, ký chính thức, vô địch, hợp đồng HLV, trận lớn, World Cup, Club World Cup, nâng hạng HLV) · 7 ngôn ngữ · RPG quản lý CLB',
+    es: 'Little Eleven FC v141 — dos nuevas secretarias (Kim Da-jeong, Cha Yu-na · 5 poses de cuerpo entero cada una · 2.500 wones · ingresos de partido +8%) · 8 escenas (negociación, fichaje oficial, título, contrato de entrenador, partido grande, Mundial, Mundial de Clubes, ascenso de entrenador) · 7 idiomas · RPG de gestión de club',
+    pt: 'Little Eleven FC v141 — duas novas secretárias (Kim Da-jeong, Cha Yu-na · 5 poses de corpo inteiro cada · ₩2.500 · receita de jogo +8%) · 8 cenas (negociação, contratação oficial, título, contrato de técnico, jogo grande, Copa do Mundo, Mundial de Clubes, promoção de técnico) · 7 idiomas · RPG de gestão de clube'
   };
 
 

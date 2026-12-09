@@ -317,23 +317,42 @@
     /* 메디컬 트레이너 — 회복 */
     sec_segyeong: { own: { k: 'recover', v: 1, label: '경기 후 컨디션 회복 +1' } },
     /* 명예·시상 담당 — 기록과 유소년 */
-    sec_chaerin: { own: { k: 'youth', v: 0.05, label: '유소년 성장 +5%' } }
+    sec_chaerin: { own: { k: 'youth', v: 0.05, label: '유소년 성장 +5%' } },
+    /* ═════════ v141 신규 2명 — 2,500원 단품. 공통 경기 수익 +8%(기존 +5%) + 개성 2줄 ═════════
+       common 으로 그 비서만의 공통 줄을 갈아끼울 수 있다(없으면 SEC_COMMON = +5%). */
+    /* 후생·멘탈 매니저 — 회복·훈련(무료 휴식 +2 는 data.js fx.rest 로 restGainNow 가 읽는다) */
+    sp_11: { common: { k: 'income', v: 0.08, label: '경기 수익 +8%' },
+             own: { k: 'recover', v: 2, label: '경기 후 컨디션 회복 +2' },
+             own2: { k: 'train', v: 0.06, label: '훈련 성장 +6%' } },
+    /* 수석 협상 실장 — 이적 협상·팬 */
+    sp_12: { common: { k: 'income', v: 0.08, label: '경기 수익 +8%' },
+             own: { k: 'nego', v: 0.08, label: '이적 영입 할인 8%' },
+             own2: { k: 'fans', v: 0.10, label: '팬 획득 +10%' } }
   };
   V.SEC_COMMON = SEC_COMMON;
   V.SEC = SEC;
-  V.sec = function (id) { return SEC[id] ? { common: SEC_COMMON, own: SEC[id].own } : null; };
-  /* 비서 한 명의 2줄(공통 → 개성). 비서실·상점·결제 확인이 같은 배열을 읽는다. */
-  V.secLines = function (id) { var d = SEC[id]; return d ? [SEC_COMMON, d.own] : []; };
+  /* 공통 줄 — 그 비서가 자기만의 공통 줄(common)을 가지면 그걸, 아니면 SEC_COMMON */
+  V.secCommon = function (id) { var d = SEC[id]; return (d && d.common) ? d.common : SEC_COMMON; };
+  V.sec = function (id) { var d = SEC[id]; return d ? { common: V.secCommon(id), own: d.own, own2: d.own2 || null } : null; };
+  /* 비서 한 명의 줄들(공통 → 개성 → 개성 2). 비서실·상점·결제 확인이 같은 배열을 읽는다. */
+  V.secLines = function (id) {
+    var d = SEC[id];
+    if (!d) { return []; }
+    var out = [V.secCommon(id), d.own];
+    if (d.own2) { out.push(d.own2); }
+    return out;
+  };
   /* 포메이션 가족 비교 — 4-3-3W 같은 변형도 4-3-3 으로 친다 */
   V.formFam = function (f) { return String(f || '').replace(/[DWC]$/, ''); };
   /* v125 — 포메이션 조건 폐지: 하위 호환용으로 남긴다(항상 null). */
   V.secActive = function () { return null; };
-  /* 지금 모신 비서의 키별 실제 계수(공통 + 개성 합산) */
+  /* 지금 모신 비서의 키별 실제 계수(공통 + 개성 + 개성 2 합산) */
   V.secSub = function (id, key) {
     var d = SEC[id], v = 0;
     if (!d) { return 0; }
-    if (SEC_COMMON.k === key) { v += SEC_COMMON.v; }
+    if (V.secCommon(id).k === key) { v += V.secCommon(id).v; }
     if (d.own.k === key) { v += d.own.v; }
+    if (d.own2 && d.own2.k === key) { v += d.own2.v; }
     return v;
   };
 

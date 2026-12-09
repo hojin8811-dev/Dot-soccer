@@ -1,0 +1,78 @@
+/*! 꼬마일레븐 FC v141 — 8대 장면 일러스트 배너 (story-*.webp)
+   호진 님: "8대 장면 일러스트를 실제 화면에 넣어라" — 협상·오피셜 입단·우승·계약·빅매치·월드컵·클럽 월드컵·감독 진급.
+   .story-banner 는 모달 본문·카드 맨 위에 깔리는 3:2 비율 배너다(높이 118px 고정, 아래를 어둡게).
+   모달(#modal .sheet-body) 안에서는 좌우 여백 없이 꽉 차고, 카드 안에서는 모서리를 둥글게 깎는다. */
+
+.story-banner {
+  position: relative;
+  width: 100%;
+  height: 118px;
+  margin: 0 0 9px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0b2b24;
+  box-shadow: inset 0 0 0 1px rgba(240, 214, 140, .18);
+}
+.story-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 42%;
+  display: block;
+}
+.story-banner .sb-fade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(4, 22, 17, 0) 34%, rgba(4, 22, 17, .72) 100%);
+  pointer-events: none;
+}
+.story-banner .sb-tag {
+  position: absolute;
+  left: 9px;
+  top: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .2px;
+  color: #10241c;
+  background: linear-gradient(180deg, #f6e3a8, #d9b660);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
+}
+.story-banner .sb-title {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 7px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #fdf8e8;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, .8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 모달 본문 — 좌우 여백을 넘겨 카드 폭에 꽉 붙인다 */
+#modal .sheet-body > .story-banner { margin: -2px 0 9px; }
+#modal .nego-sheet .sheet-body > .story-banner { margin-bottom: 10px; }
+
+/* 카드·시트 안에서 한 단계 작게 */
+.card > .story-banner,
+.card .story-banner { height: 96px; margin-bottom: 7px; }
+.rv-sec .story-banner { height: 84px; margin: 0 0 6px; }
+.v124promo .story-banner { box-shadow: inset 0 0 0 1px rgba(255, 236, 170, .5); }
+
+/* 시즌 결산 시트는 2단 목록(column-count) — 배너는 양쪽 단을 가로지르게 */
+#modal .sheet.rv-sheet .sheet-body > .story-banner {
+  column-span: all;
+  -webkit-column-span: all;
+}
+
+/* 가로 화면(844×390) — 세로 여백이 좁으므로 배너를 조금 낮춘다 */
+@media (max-height: 430px) {
+  .story-banner { height: 92px; }
+  .card > .story-banner, .card .story-banner { height: 78px; }
+  .rv-sec .story-banner { height: 70px; }
+  .story-banner .sb-title { font-size: 11.5px; bottom: 5px; }
+}

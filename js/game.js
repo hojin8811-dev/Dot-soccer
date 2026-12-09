@@ -2445,8 +2445,8 @@
         ]) +
         bkSec('💼', '비서·구단주 팩·스킨') +
         bkCards([
-          ['기본 비서', '<b>강준호</b> (무료). 스페셜 11명은 상점에서 1,900원~.'],
-          ['스페셜 비서 11명', '공통 <b>경기 수익 +5%</b> + 개성 1줄 — 경기 EXP +6% · 스폰서 +4% · 팬 +10% · 상대 결정력 −2% · 훈련 +5% · 시즌 상금 +3% · 스카우트 +1명 · 카드 코스트 −2 · 이적 4% 할인 · 경기 후 컨디션 +1 · 유소년 +5%. <b>포메이션 조건 없이 상시</b>.'],
+          ['기본 비서', '<b>강준호</b> (무료). 스페셜 13명은 상점에서 1,900원~(v141 신규 2명 2,500원).'],
+          ['스페셜 비서 13명', '공통 <b>경기 수익 +5%</b>(v141 신규 2명 +8%) + 개성 — 경기 EXP +6% · 스폰서 +4% · 팬 +10% · 상대 결정력 −2% · 훈련 +5% · 시즌 상금 +3% · 스카우트 +1명 · 카드 코스트 −2 · 이적 4% 할인 · 경기 후 컨디션 +1 · 유소년 +5%. v141 신규 2명(2,500원)은 개성 2줄 — 회복 +2·훈련 +6% / 이적 8% 할인·팬 +10%. <b>포메이션 조건 없이 상시</b>.'],
           ['비서 보유 누적 보너스 (v134)', '스페셜 비서를 <b>보유한 수만큼</b> 경기 수익 <b>+2%</b> · 경기 EXP <b>+2%</b>가 상시 누적됩니다(1명 +2% / 전지 11명 <b>+22%</b>). <b>장착(모신) 비서의 효과(공통 +5%)와 별개</b>로 더해집니다. 현재 수치는 <b>비서실</b>과 상점 <b>스페셜 비서</b> 탭 상단에서 같은 값으로 볼 수 있습니다.'],
           ['구단주 응원 팩', '<b>1,900원</b> (1회) — 👑 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 <b>3,000</b> + <b>매 시즌 시작 1,500</b>. 오픈 이벤트(2027-01-10)가 끝난 뒤에도 <b>특별 금카드 1명 영입</b>이 함께 들어옵니다(구단마다 1회 · OVR 69 · 주급 0원).'],
           ['폭죽·엠블럼 스킨', 'v128 — 단품 <b>900원</b> 통일(비소모성 · 영구). 골 폭죽 5종 · 엠블럼 5종 중 기본 2종(<b>황금 불꽃</b>·<b>클래식</b>)은 무료. 득점 연출 색·모양과 구단 문장 테두리가 바뀌고, 예전에 금화로 산 스킨도 계속 쓸 수 있습니다.'],
@@ -3810,12 +3810,13 @@
   /* v125 — 스페셜 비서의 '정체성 2줄'
      ① 공통 경기 수익 +5% ② 각자 개성 효과 1줄 — 포메이션 조건 없이 **항상** 켜져 있다.
      비서 시트·로스터·상점 카드·경기 결과서가 같은 배열(V107.secLines)을 읽어 화면과 실제 효과가 어긋나지 않는다. */
+  /* v141 — 줄이 3개인 비서(신규 2명: 공통 +8% · 개성 1 · 개성 2)도 같은 배열로 그린다 */
   function secLinesOf(id) {
     var list = DS.V107 ? DS.V107.secLines(id) : null;
     if (!list || !list.length) { return null; }
     var out = [], i;
     for (i = 0; i < list.length; i++) { out.push({ text: list[i].label, k: list[i].k, v: list[i].v }); }
-    return { common: out[0], own: out[1] || null, always: true };
+    return { common: out[0], own: out[1] || null, own2: out[2] || null, always: true };
   }
   function secLinesHTML(id, compact) {
     var ln = secLinesOf(id);
@@ -3823,6 +3824,7 @@
     return '<div class="sec-lines' + (compact ? ' cp' : '') + '">' +
       '<div class="sl-main"><b>공통</b><span>' + esc(ln.common.text) + '</span><em class="on">상시</em></div>' +
       (ln.own ? '<div class="sl-sub"><b>개성</b><span>' + esc(ln.own.text) + '</span><em class="on">상시</em></div>' : '') +
+      (ln.own2 ? '<div class="sl-sub"><b>개성</b><span>' + esc(ln.own2.text) + '</span><em class="on">상시</em></div>' : '') +
       '</div>';
   }
   function secRosterHTML() {
@@ -3866,8 +3868,8 @@
       '<div class="sec-h4"><b>비서 교체</b><span>기본 ' + secBasicIds().length + '명 무료 · 스페셜 ' + (DS.SECRETARIES.length - secBasicIds().length) + '명' + (iapShopOn() ? '은 상점에서 해금' : '은 준비 중') + '</span></div>' +
       '<div class="sec-roster">' + secRosterHTML() + '</div>' +
       '<div class="tiny muted" style="margin-top:6px">' +
-      esc(T('스페셜 비서는 누구나 경기 수익 +5%가 늘 켜지고, 저마다 개성 효과 1줄이 더 붙습니다. 포메이션과 상관없이 항상 적용됩니다. 보유한 스페셜 비서 수만큼 경기 수익·경기 EXP가 한 명당 +2%씩 더 누적됩니다(장착한 비서와 별개). 기본 비서(강준호)는 무료입니다.')) +
-      (iapShopOn() ? ' 스페셜 비서는 상점에서 한 명씩(1,900원) 해금합니다.' : '') + '</div>',
+      esc(T('스페셜 비서는 누구나 경기 수익 +5%(v141 신규 2명은 +8%)가 늘 켜지고, 저마다 개성 효과가 붙습니다(신규 2명은 2줄). 포메이션과 상관없이 항상 적용됩니다. 보유한 스페셜 비서 수만큼 경기 수익·경기 EXP가 한 명당 +2%씩 더 누적됩니다(장착한 비서와 별개). 기본 비서(강준호)는 무료입니다.')) +
+      (iapShopOn() ? ' 스페셜 비서는 상점에서 한 명씩 해금합니다(1,900원 · v141 신규 2명 2,500원).' : '') + '</div>',
       'sec-sheet');
   }
   function secPick(id) {
@@ -4345,13 +4347,13 @@
     var nx = cupNext(), note = '';
     if (nx && nx.open) {
       note = '<div class="sched-note cup">🏆 FA컵 ' + nx.round + '이 열렸습니다 — 홈의 기본 킥오프가 FA컵으로 바뀝니다.</div>';
-    } else if (nx && !S.seasonOver) {
-      note = '<div class="sched-note">다음 FA컵은 ' + nx.round + ' · 리그 ' + nx.gate + 'R 경기 후 (' + Math.max(0, nx.gate - S.round) + '경기 남음)</div>';
+    } else if (nx && !S.seasonOver) {      note = '<div class="sched-note">다음 FA컵은 ' + nx.round + ' · 리그 ' + nx.gate + 'R 경기 후 (' + Math.max(0, nx.gate - S.round) + '경기 남음)</div>';
     } else if (S.cup && S.cup.champion === 'me') {
       note = '<div class="sched-note cup">🏆 이번 시즌 FA컵 우승 — 다음 시즌 32강부터 다시 시작합니다.</div>';
     }
     return '<div class="card lm-item" id="home-schedule"><div class="card-head"><b>시즌 통합 일정</b>' +
       '<span class="meta">리그 ' + roundLabel() + ' · FA컵 32강~결승</span></div>' +
+      ((nx && nx.open && nx.round === '결승') ? storyBannerHTML('bigmatch', { label: 'FA컵 결승 출정', title: '오늘, 트로피까지 90분' }) : '') +
       cupPathHTML() + '<div class="sched-list">' + html + '</div>' + note + '</div>';
   }
   /* 히어로 아래 '다음 일정' 한 줄 — 지금 뜬 경기 다음에 무엇이 오는지 */
@@ -4919,14 +4921,45 @@
     youthrelease: 'assets/story/story-release.webp',
     national: 'assets/story/story-national.webp',
     offer: 'assets/story/story-offer.webp',
-    retire: 'assets/story/story-retire.webp'   /* v137 — 은퇴식 전용(팬들의 박수·꽃다발) */
+    retire: 'assets/story/story-retire.webp',   /* v137 — 은퇴식 전용(팬들의 박수·꽃다발) */
+    /* ═════════════ v141 8대 장면 — 실제 모달·연출 화면에 배너로 깔린다 ═════════════ */
+    negotiate: 'assets/story/story-negotiate.webp',   /* 이적 협상 — 협상 테이블 밑당 */
+    signed: 'assets/story/story-signed.webp',         /* 이적 확정·오피셜 입단 */
+    champion: 'assets/story/story-champion.webp',     /* 리그 우승·1부 승격 세리모니 */
+    contract: 'assets/story/story-contract.webp',     /* 감독 취임·재계약 서명 */
+    bigmatch: 'assets/story/story-bigmatch.webp',     /* 라이벌·숙적전·컵 결승 출정 */
+    worldcup: 'assets/story/story-worldcup.webp',     /* 국가대표 월드컵 출정 */
+    clubwc: 'assets/story/story-clubwc.webp',         /* 클럽 월드컵 출정 */
+    promote: 'assets/story/story-promote.webp'        /* 감독 진급·승급 시상 */
   };
   var STORY_KIND = {
     youthcallup: { tag: '1군 콜업', ic: '🤝', title: '1군 프로 계약 — 악수의 순간' },
     youthrelease: { tag: '방출', ic: '🎒', title: '라커룸 뒷모습 — 작별' },
     national: { tag: '국가대표', ic: '🎖', title: '국가대표 소집 통지서' },
-    offer: { tag: '빅클럽', ic: '🌍', title: '해외 빅클럽 오퍼' }
+    offer: { tag: '빅클럽', ic: '🌍', title: '해외 빅클럽 오퍼' },
+    negotiate: { tag: '이적 협상', ic: '🤝', title: '협상 테이블 — 밑당의 시간' },
+    signed: { tag: '오피셜', ic: '✍️', title: '영입 확정 — 유니폼을 들고' },
+    champion: { tag: '우승', ic: '🏆', title: '트로피를 들다' },
+    contract: { tag: '계약', ic: '📜', title: '감독 계약서에 서명하다' },
+    bigmatch: { tag: '빅매치', ic: '🔥', title: '터널을 걸어 나가는 시간' },
+    worldcup: { tag: '월드컵', ic: '🌏', title: '태극기 앞에 서다' },
+    clubwc: { tag: '클럽 월드컵', ic: '🌐', title: '세계 무대로 나가다' },
+    promote: { tag: '진급', ic: '🎖', title: '감독 등급 승급 — 사상식' }
   };
+  /* v141 — 장면 배너 한 장. 모달 본문 맨 위에 깔린다(높이 118px, 잘라 보여 주고 아래를 어둡게).
+     STORY_KIND 가 있으면 태국·제목을 배지로 올린다. 없는 모달(결과서 등)은 제목 생략 가능. */
+  function storyBannerHTML(type, opt) {
+    opt = opt || {};
+    var src = STORY_ART[type];
+    if (!src) { return ''; }
+    var k = STORY_KIND[type] || {};
+    return '<div class="story-banner ' + type + (opt.cls ? ' ' + opt.cls : '') + '">' +
+      '<img src="' + src + '" alt="">' +
+      '<div class="sb-fade"></div>' +
+      (opt.label ? '<span class="sb-tag">' + esc(T(opt.label)) + '</span>' : (k.tag ? '<span class="sb-tag">' + esc(T(k.tag)) + '</span>' : '')) +
+      (opt.title ? '<span class="sb-title">' + esc(T(opt.title)) + '</span>' : (k.title ? '<span class="sb-title">' + esc(T(k.title)) + '</span>' : '')) +
+      '</div>';
+  }
   /* v138 — 해외 빅클럽 오퍼 대상. 호진 님: "특별로 받은 건데.. 계속 오네" —
      오픈 기념 특별 레전드(p.openLegend · 주급 0원 명예 계약)는 팔리지 않게 보호한다
      (방출 목록에서 빼 둔 것과 같은 규칙). 국가대표 차출은 별도 경로(natAce)라 그대로 가능. */
@@ -6410,7 +6443,11 @@
       '<b>구단 정보</b><span>순위표 · 컵대회 · 일정 · 시즌 기록</span><i>⌄</i></button>' +
       '<div class="lm-body">' +
       '<div class="lm-item" id="home-secretary">' + secLobbyCardHTML() + '</div>' +
-      (prepH ? '<div class="lm-item" id="home-scout">' + scoutHTML(prepH) + '</div>' : '') +
+      (prepH ? '<div class="lm-item" id="home-scout">' +
+        /* v141 — 빅매치(숙적 더비·리그 최종전·FA컵 결승) 출정 배너 — 스카우팅 리포트 위에 깔린다 */
+        ((cupNx ? (cupNx.round === '결승') : bigMatchInfo('league', prepH).big)
+          ? storyBannerHTML('bigmatch', { label: cupNx ? 'FA컵 결승 출정' : bigMatchInfo('league', prepH).why, title: '오늘, 트로피까지 90분' }) : '') +
+        scoutHTML(prepH) + '</div>' : '') +
       scheduleHTML() +
       eventHTML() + storyCardHTML() +
       '<div class="card lm-item" id="home-table">' +
@@ -8120,6 +8157,30 @@
     save();
     renderAll();
     toast(p.name + ' 영입 완료 · ' + fmt(mktFee) + ' · 주급 ' + fmt(L.wage));
+    /* v141 — 오피셜 입단 장면(유니폼을 든 순간) */
+    openSignScene('player', p, mktFee, L.wage);
+  }
+
+  /* ═════════════ v141 — 오피셜 입단 카드 (이적 확정·감독 선임) ═════════════ */
+  function openSignScene(kind, p, fee, wage) {
+    if (!p) { return; }
+    var isP = kind === 'player', nm = p.name || '';
+    var rows = isP
+      ? '<div class="rline"><span>포지션 · 나이</span><b style="margin-left:auto">' + esc(String(p.pos || '')) + ' · ' + (p.age || '—') + '세</b></div>' +
+        '<div class="rline"><span>OVR · 잠재</span><b style="margin-left:auto">' + DS.ratingOf(p) + ' · ' + (DS.potOf ? DS.potOf(p) : (p.pot || '—')) + '</b></div>' +
+        '<div class="rline"><span>이적료</span><b style="margin-left:auto">' + fmt(fee || 0) + '</b></div>' +
+        (wage ? '<div class="rline"><span>주급</span><b style="margin-left:auto">' + fmt(wage) + '</b></div>' : '')
+      : '<div class="rline"><span>감독</span><b style="margin-left:auto">' + esc(nm) + '</b></div>' +
+        '<div class="rline"><span>계약금</span><b style="margin-left:auto">' + fmt(fee || 0) + '</b></div>' +
+        '<div class="rline"><span>지휘 대형</span><b style="margin-left:auto">' + esc(S.formation) + '</b></div>';
+    setSheet((isP ? '✍️ 오피셜 — ' : '📜 감독 선임 — ') + esc(shortName(nm)) + (isP ? ' 입단' : ' 취임'),
+      '<div class="story-wrap">' + storyBannerHTML(isP ? 'signed' : 'contract', { label: isP ? 'OFFICIAL · ' + S.club.name : '감독 취임' }) +
+      '<div class="story-copy"><div class="story-desc">' +
+      (isP
+        ? esc(shortName(nm)) + '이(가) 새 유니폼을 들고 사진 앞에 섰습니다. 계약서에 서명이 끝났고, 오늘부터 라커룸에 새 이름이 붙습니다.'
+        : esc(shortName(nm)) + ' 감독이 계약서에 서명하고 벤치에 섰습니다. 선수단·전술·이적은 이제 이 사람의 손에 달렸습니다.') +
+      '</div><div class="card tight story-info">' + rows + '</div></div></div>' +
+      '<div class="story-acts"><button class="btn primary wide" data-act="closemodal">확인 — 라커룸으로</button></div>', 'story-sheet');
   }
 
   /* ═══════════════════════  v99 ③ — 영입 협상(밀당)  ═══════════════════════
@@ -8231,7 +8292,7 @@
         '<button class="btn ghost" data-act="negocancel">취소</button></div>';
     }
     setSheet(s.kind === 'player' ? '영입 협상 · 선수' : '영입 협상 · 감독',
-      '<div class="nego" data-stage="' + s.stage + '">' + body + '</div>', 'nego-sheet');
+      storyBannerHTML('negotiate') + '<div class="nego" data-stage="' + s.stage + '">' + body + '</div>', 'nego-sheet');
   }
 
   /* 렌더용 — 지금 세션의 매물 열람 객체를 찾는다(없으면 null) */
@@ -8314,6 +8375,8 @@
       renderAll();
       managerRoom();
       toast(sm.name + ' 감독 영입 · 선임 완료 · ' + fmt(fee) + (mgrMoveF ? ' · ' + S.formation + ' 로 자동 조정' : ''));
+      /* v141 — 감독 취임 장면 */
+      openSignScene('manager', sm, fee, 0);
     } catch (eN) {
       negoBusy = false;
       toast('영입 처리 중 문제가 생겼습니다 — 다시 시도해 주세요.');
@@ -10360,6 +10423,7 @@
       '<div class="band">스코어<span>' + esc(r.competition) + ' · ' + r.roundLabel + '</span></div>' +
       /* v124 — 감독 승급 축하(결과서 맨 위 금색 줄) */
       (r.promo ? '<div class="card tight v124promo">' +
+        storyBannerHTML('promote', { label: '감독 승급', title: (r.promo.fromName || '') + ' → ' + (r.promo.toName || '') }) +
         '<div class="rline"><span>🎖 감독 승급</span><b style="margin-left:auto">' + esc(r.promo.name) + ' ' + esc(r.promo.fromName) + ' → ' + esc(r.promo.toName) + '</b></div>' +
         '<div class="rline"><span>' + esc(r.promo.why || '') + '</span><b style="margin-left:auto">' + (DS.RARITY[r.promo.to] ? DS.RARITY[r.promo.to].name : '') + ' 등급</b></div>' +
         (r.promo.auraName ? '<div class="rline v124aura-line"><span>전용 오라</span><b style="margin-left:auto">' + esc(r.promo.auraIcon) + ' ' + esc(r.promo.auraName) + '</b></div>' +
@@ -12424,11 +12488,17 @@
       '<div class="rv-row"><span>새 시즌 지급 예정</span><b class="lime">+' + fmt(nextIn) + '</b><em>리그 상금 · 보드진 · U-18' + (promoIn ? ' · 승격' : '') + (awardIn ? ' · 시상식' : '') + '</em></div>' +
       '</div></div>';
     var body =
+      /* v141 — 리그 우승·1부 승격 결산에 챔피언 세리머니 배너 */
+      ((rv.rank === 1 || rv.outcome === '승격') ? storyBannerHTML('champion', {
+        label: rv.rank === 1 ? divName(rv.division) + ' 우승' : '1부 승격',
+        title: rv.rank === 1 ? '시즌 챔피언 — 트로피를 들다' : '승격 — 더 높은 무대로'
+      }) : '') +
       '<div class="rv-hero"><span class="rv-out ' + outCls + '">' + rv.outcome + '</span>' +
       '<div><b>' + divName(rv.division) + ' 최종 ' + rv.rank + '위 · 승점 ' + rv.pts + '</b>' +
       '<em>' + (rv.division === 2 ? '2부 우승 ' + esc(rv.champion2) : '1부 우승 ' + esc(rv.champion1)) + (rv.playoffText ? ' · ' + rv.playoffText : '') + '</em></div></div>' +
       /* v124 — 감독 승급(1부 우승 → 동급에서 은급) */
       (rv.promo ? '<div class="rv-sec v124promo"><div class="rv-h">🎖 감독 승급 <span>1부 리그 우승</span></div>' +
+        storyBannerHTML('promote', { label: '감독 승급', title: (rv.promo.fromName || '') + ' → ' + (rv.promo.toName || '') }) +
         '<div class="rv-rows"><div class="rv-row"><span>' + esc(rv.promo.name) + '</span><b class="lime">' + esc(rv.promo.fromName) + ' → ' + esc(rv.promo.toName) + '</b><em>' + esc(rv.promo.why || '') + '</em></div>' +
         (rv.promo.auraName ? '<div class="rv-row"><span>전용 오라</span><b>' + esc(rv.promo.auraIcon) + ' ' + esc(rv.promo.auraName) + '</b><em>월드컵 우승 시 추첨</em></div>' : '') +
         '</div></div>' : '') +
@@ -12469,6 +12539,9 @@
     } else if (next) {
       var opp = opponentTeam(next.id);
       var prep = prepareOpp('league');
+      /* v141 — 빅매치(숙적 더비·리그 최종전) 출정 배너 */
+      var bigNow = bigMatchInfo('league', prep);
+      if (bigNow && bigNow.big) { html += storyBannerHTML('bigmatch', { label: bigNow.why }); }
       html += '<div class="card"><div class="card-head"><b>킥오프 준비</b><span class="meta">' + (S.round + 1) + '라운드</span></div>' +
         '<div class="vs"><div class="vs-team"><canvas data-emblem="' + S.club.emblem + '" data-kit="' + S.club.kit.shirt + '|' + S.club.kit.trim + '" width="38" height="44"></canvas><span class="nm">' + esc(S.club.name) + '</span></div>' +
         '<div class="vs-mid"><b>VS</b><span>' + oppFormation(opp) + ' · ' + DS.tacticStyle(oppManager(opp).tacticStyle).name + '</span></div>' +
@@ -16544,10 +16617,10 @@
         return head + '<div class="tiny" style="color:rgba(238,242,255,.62)">다음 월드컵은 <b>시즌 ' +
           (Math.floor((S.season - 1) / 4 + 1) * 4) + '</b> — 4시즌마다 대표팀 감독 제안이 옵니다.</div>' + lastLine + '</div>';
       }
-      return head + '<div class="tiny" style="color:rgba(238,242,255,.62);margin-bottom:7px">시즌 ' + S.season + ' — 대표팀 감독 제안이 도착했습니다. 리그와 별개로 <b>8강 → 4강 → 결승</b> 3경기를 지휘합니다. 지면 탈락, 우승하면 구단 명성과 큰 상금이 남습니다.</div>' +
+      return head + storyBannerHTML('worldcup', { label: '월드컵 출정', title: '대표팀 감독 제안' }) + '<div class="tiny" style="color:rgba(238,242,255,.62);margin-bottom:7px">시즌 ' + S.season + ' — 대표팀 감독 제안이 도착했습니다. 리그와 별개로 <b>8강 → 4강 → 결승</b> 3경기를 지휘합니다. 지면 탈락, 우승하면 구단 명성과 큰 상금이 남습니다.</div>' +
         '<button class="btn gold wide" data-act="v107wcaccept">대표팀 감독 수락</button>' + lastLine + '</div>';
     }
-    return head + '<div class="wc-row"><span class="wc-chip">' + (DS.V107.WC.rounds[w.round] || '') + '</span>' +
+    return head + storyBannerHTML('worldcup', { label: '월드컵 ' + (DS.V107.WC.rounds[w.round] || '') }) + '<div class="wc-row"><span class="wc-chip">' + (DS.V107.WC.rounds[w.round] || '') + '</span>' +
       '<b class="b" style="color:#eef2ff;font-size:12px">vs ' + esc(nx ? nx.team.short : '') + ' <span class="tiny">전력 ' + (nx ? nx.team.strength : '') + '</span></b>' +
       '<button class="btn gold sm" data-act="v107wc">월드컵 킥오프</button></div>' +
       '<div class="tiny" style="color:rgba(238,242,255,.55);margin-top:4px">지면 탈락 — 무승부는 승부차기입니다. 리그 라운드·S매치 이용권을 쓰지 않습니다.</div></div>';
@@ -19059,7 +19132,8 @@
         '<span class="chip">잠김</span></div></div>';
     }
     html += '<div class="card cwc-card"><div class="card-head"><span class="dot"></span><b>🌍 세계 클럽 월드컵</b>' +
-      '<span class="meta">CLUB WORLD CUP · 8강</span></div>';
+      '<span class="meta">CLUB WORLD CUP · 8강</span></div>' +
+      storyBannerHTML('clubwc', { label: '클럽 월드컵', title: '세계 무대로 나가다' });
     var chips = '', i;
     for (i = 0; i < DS.CWC_ROUNDS.length; i++) {
       var tie = lgCwcUserTie(i), cls = 'cwc-chip', txt = DS.CWC_ROUNDS[i];
@@ -19260,6 +19334,7 @@
         (o.kind === 'renew' ? '재계약 · 3년 더' : '이적 수락 · 새 챕터') + '</button></div>';
     }
     setSheet('감독 계약 만료 — 선택',
+      (list.some(function (o) { return o.kind === 'renew'; }) ? storyBannerHTML('contract', { label: '재계약', title: '계약서에 사인하는 자리' }) : '') +
       '<div class="tiny muted">3년 계약이 끝났습니다. <b>감독 명성·스킬·100시즌 기록실 연대기는 그대로</b> 이어집니다. ' +
       '이적하면 새 구단에서 새 챕터가 시작됩니다(선수단·유산은 유지).</div>' + rows, '', 1);
   }
@@ -19510,7 +19585,7 @@
     var active = !!(w && w.started && w.season === S.season && w.alive && w.round < DS.V109.WC.stages.length);
     if (!active) {
       if (DS.V109.wcDue(S, S.season)) {
-        return head + '<div class="tiny" style="color:rgba(238,242,255,.62);margin-bottom:7px">시즌 ' + S.season + ' — 대표팀 감독 제안이 도착했습니다. <b>1·2부 전 구단</b>에서 18명을 직접 소집해 <b>조별 3경기 → 4강 → 결승</b>을 지휘합니다.</div>' +
+        return head + storyBannerHTML('worldcup', { label: '월드컵 출정', title: '대표팀 감독 제안' }) + '<div class="tiny" style="color:rgba(238,242,255,.62);margin-bottom:7px">시즌 ' + S.season + ' — 대표팀 감독 제안이 도착했습니다. <b>1·2부 전 구단</b>에서 18명을 직접 소집해 <b>조별 3경기 → 4강 → 결승</b>을 지휘합니다.</div>' +
           '<button class="btn gold wide" data-act="v107wcaccept">대표팀 감독 수락 · 선수단 구성</button>' + last + '</div>';
       }
       return head + '<div class="tiny" style="color:rgba(238,242,255,.62)">다음 월드컵은 <b>시즌 ' + (n.nextAt || 0) +
@@ -19520,7 +19595,7 @@
     var tc = (w.squad && w.squad.length) ? DS.V109.teamColor(w.squad.slice(0, 11), mgrLockNow()) : null;
     var group = w.round < DS.V109.WC.groupGames;
     var stageLine = group ? ('조별리그 ' + (w.round + 1) + '/3 · ' + w.wins + '승 — 2승 이상이면 4강') : (DS.V109.WC.stages[w.round] + ' · 지면 탈락');
-    return head +
+    return head + storyBannerHTML('worldcup', { label: '월드컵 ' + DS.V109.WC.stages[w.round] }) +
       '<div class="wc-row"><span class="wc-chip">' + DS.V109.WC.stages[w.round] + '</span>' +
       '<b class="b" style="color:#eef2ff;font-size:12px">vs ' + esc(nx ? nx.team.short : '') + ' <span class="tiny">전력 ' + (nx ? nx.team.strength : '') + '</span></b>' +
       (w.selDone ? '<button class="btn gold sm" data-act="v109wckick">월드컵 킥오프</button>' : '<button class="btn gold sm" data-act="v109natsheet">선수단 구성</button>') +

@@ -2268,10 +2268,12 @@
 
   /* ═════════════ v89 — 구단 비서 (SECRETARIES) ═════════════
      감독(유저) 곁에서 브리핑·보고를 맡는 구단 비서. 처음 시작하면 기본 비서 1명(강준호)이 무료로
-     활성화되고(v122 — 기본은 강준호), 스페셜 비서 11명(한하늘 포함)은 상점에서 하나씩 여는 자리다.
+     활성화되고(v122 — 기본은 강준호), 스페셜 비서 13명(한하늘 포함 · v141 신규 2명)은 상점에서 하나씩 여는 자리다.
+     가격은 인당 1,900원, v141 신규 2명(sp_11·sp_12)만 2,500원이다(공통 경기 수익 +5% → +8%).
      지금은 잠금 표시만 하고, S.secretary.unlocked 에 id 가 들어오면 바로 갈아끼울 수 있게
      데이터·상태 구조만 깔끔하게 잡아 둔다(과금 상품을 붙일 때 이 배열만 늘리면 된다).
        tier : 'basic'(기본 무료) · 'special'(스페셜 · 잠금)
+       price: 스페셜 단품 가격(원) — iap.js 상품표가 이 값을 그대로 쓴다(없으면 1,900원)
        art  : 512² WebP — 비서실 카드·보고 카드·상단 칩 아바타에 같은 파일을 쓴다
        fullArt : v90 — 전신 컷(투명 PNG/WebP). 브리핑·보고 오버레이(#m-sec)의 무대에 세운다.
               전신 컷이 없는 스페셜 비서는 비워 두면 art(초상화)로 대체된다.
@@ -2399,6 +2401,29 @@
       tag: '트로피와 기록을 관리하는 명예 담당',
       hello: '감독님, 트로피는 제가 닦아 두겠습니다. 올해도 하나 더 놓으시죠.',
       line: '감독님, 이번 시즌 기록이 명예의 전당 기준에 닿았습니다.',
+      fx: {} },
+    /* ═════════════ v141 — 신규 스페셜 비서 2종 (호진 님 확정 시안 · 2,500원 · 각 전신 5컷) ═════════════
+       기존 스페셜(1,900원)보다 값이 높은 만큼 공통 경기 수익 +8%(기존 +5%) + 개성 2줄이 붙는다.
+       일러스트는 시안 그대로 — 푸근한 체형(sp_11) · 센 언니(sp_12). 누끼는 마젠타 크로마키(v141_key.py). */
+    { id: 'sp_11', name: '김다정', role: '후생·멘탈 매니저', tier: 'special', premium: true, price: 2500,
+      art: 'assets/secretaries/sp_11.webp',
+      fullArt: 'assets/secretaries/sp_11_full_1.webp',
+      fullArts: ['assets/secretaries/sp_11_full_1.webp', 'assets/secretaries/sp_11_full_2.webp',
+                 'assets/secretaries/sp_11_full_3.webp', 'assets/secretaries/sp_11_full_4.webp',
+                 'assets/secretaries/sp_11_full_5.webp'],
+      tag: '푸근한 웃음으로 선수단 기를 살리는 후생·멘탈 매니저 — 무료 휴식 회복 +2',
+      hello: '감독님, 오늘 선수들 표정부터 봤어요. 다들 괜찮아 보여요!',
+      line: '감독님, 힘들 때는 제가 다독일게요. 오늘 한 번 쉬어 가시죠.',
+      fx: { rest: 2 } },
+    { id: 'sp_12', name: '차유나', role: '수석 협상 실장', tier: 'special', premium: true, price: 2500,
+      art: 'assets/secretaries/sp_12.webp',
+      fullArt: 'assets/secretaries/sp_12_full_1.webp',
+      fullArts: ['assets/secretaries/sp_12_full_1.webp', 'assets/secretaries/sp_12_full_2.webp',
+                 'assets/secretaries/sp_12_full_3.webp', 'assets/secretaries/sp_12_full_4.webp',
+                 'assets/secretaries/sp_12_full_5.webp'],
+      tag: '협상 테이블에서 한 발도 안 물러서는 수석 협상 실장 — 이적료를 먼저 깎고 들어온다',
+      hello: '감독님, 협상은 제가 나갑니다. 값은 제가 깎아 올게요.',
+      line: '감독님, 상대가 먼저 지쳤습니다. 지금 밀면 값이 내려갑니다.',
       fx: {} }
   ];
   DS.SECRETARIES = SECRETARIES;

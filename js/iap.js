@@ -4,7 +4,7 @@
    · 일반 유저에게는 상점이 **전혀 보이지 않는다**. 관리자 모드(구단 로고 5연타 · ?admin=1)에서만
      상점 진입 버튼과 상점 모달이 열린다. 출시할 때는 아래 IAP_PUBLIC = true 한 줄이면 전체 공개.
    · 상품은 **확정 상품만** — 확률형 뽑기/가챠 없음.
-       ① 스페셜 비서 11명 단품 1,900원 (DS.SECRETARIES 의 잠금 슬롯과 1:1 · v122 한하늘 포함)
+       ① 스페셜 비서 13명 단품 1,900원(v141 신규 2명 2,500원) — DS.SECRETARIES 의 잠금 슬롯과 1:1 · v122 한하늘 포함
           v125 — 카드·결제 확인에 2줄 버프(공통 경기 수익 +5% · 개성 1줄)를 함께 보여 준다.
        ② 세이브 슬롯 확장 2~5번 1,900원 / 슬롯 (1번 무료)
        ③ 감독 편의 패스 3,900원 (하위·친선 경기 원터치 시뮬 + 전술 프리셋 슬롯 3칸)
@@ -131,7 +131,7 @@
       /* v125 — 상점 카드·결제 확인이 같은 2줄 버프(공통 + 개성)를 읽는다.
          (호진님: "비서들은 과금할때 능력치 뭐 올라간다 설명해주고") */
       var lines = (DS.V107 && DS.V107.secLines) ? DS.V107.secLines(list[i].id) : [];
-      out.push({ id: list[i].id, kind: 'secretary', tab: 'sec', price: 1900,
+      out.push({ id: list[i].id, kind: 'secretary', tab: 'sec', price: (list[i].price > 0 ? list[i].price : 1900),
         name: list[i].name + ' · ' + list[i].role, sub: list[i].tag,
         buffs: lines.map(function (x) { return x.label; }),
         buffKeys: lines.map(function (x) { return x.k; }),
@@ -818,9 +818,9 @@
   function secTabHTML() {
     var list = productsOf('sec'), i, p, h = '';
     var own = secOwnInfo();
-    h += '<div class="iap-note"><b>' + tr('스페셜 비서 11명') + '</b> — ' +
-      tr('비서실 잠금 슬롯과 그대로 연결됩니다. 사면 그 자리에서 해금되고, 보고·브리핑 대사와 일러스트가 바뀝니다. 누구나 경기 수익 +5%가 늘 켜지고 저마다 개성 효과가 하나씩 더 붙습니다(포메이션 조건 없음). 인당 ') +
-      won(1900) + tr(' · 기본 비서(강준호)는 무료.') + '</div>';
+    h += '<div class="iap-note"><b>' + tr('스페셜 비서 13명') + '</b> — ' +
+      tr('비서실 잠금 슬롯과 그대로 연결됩니다. 사면 그 자리에서 해금되고, 보고·브리핑 대사와 일러스트가 바뀝니다. 누구나 경기 수익 +5%가 늘 켜지고 저마다 개성 효과가 붙습니다(포메이션 조건 없음 · v141 신규 2명은 +8%에 개성 2줄). 인당 ') +
+      won(1900) + tr(' · v141 신규 2명 ') + won(2500) + tr(' · 기본 비서(강준호)는 무료.') + '</div>';
     /* v134 — 보유 누적 보너스 안내(비서실 시트와 같은 문구·같은 실효과) */
     h += '<div class="iap-note sec-own-note" data-sec-own="' + own.n + '"><b>' + tr('보유 누적 보너스') + '</b> — ' +
       tr('{n}/{m}명 · 경기 수익 +{a}% · 경기 EXP +{b}%', { n: own.n, m: own.tot, a: own.pct, b: own.pct }) +
