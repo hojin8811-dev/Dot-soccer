@@ -440,13 +440,13 @@
   /* ───────────────────────── 제목·메타 ───────────────────────── */
   /* v116 — 긴급 수정(가독성·겹침·이름 표시). 문구는 7개 언어로 손번역. */
   var TITLES = {
-    ko: '꼬마일레븐 FC v131 — 금화 충전 4단계 · 감독 성향 라인 버프 · 전술 카드 24종(등급 3·4·5·6회 · 수동 무쿨 · 자동 간격) · 7개 언어 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v131 — gold recharge x4 · manager style line buffs · 24 tactic cards (3/4/5/6 uses by grade · no manual cooldown · auto spacing) · 7 languages · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v131 — 金貨チャージ4段階 · 監督スタイル別ライン強化 · 戦術カード24種(等級で3・4・5・6回・手動クールダウンなし・自動間隔) · 7言語 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v131 — 金幣儲值4段 · 教練風格防線強化 · 戰術卡24種(等級3・4・5・6次・手動無冷卻・自動間隔) · 7 種語言 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v131 — nạp vàng 4 mức · buff tuyến theo phong cách HLV · 24 thẻ chiến thuật (3/4/5/6 lượt theo cấp · không hồi chiêu thủ công · tự động theo khoảng) · 7 ngôn ngữ · RPG quản lý CLB',
-    es: 'Little Eleven FC v131 — recarga de oro x4 · buffs de línea por estilo de entrenador · 24 cartas tácticas (3/4/5/6 usos por grado · sin recarga manual · intervalo automático) · 7 idiomas · RPG de gestión de club',
-    pt: 'Little Eleven FC v131 — recarga de ouro x4 · buffs de linha por estilo de treinador · 24 cartas táticas (3/4/5/6 usos por grau · sem recarga manual · intervalo automático) · 7 idiomas · RPG de gestão de clube'  };
+    ko: '꼬마일레븐 FC v132 — 1시즌 실전 시뮬 점검 패치(빠른 진행 하프타임 정리 · 노쇠 완만화 · 결산 지급 정합) · 전술 카드 24종(등급 3·4·5·6회 · 자동 간격) · 7개 언어 · 축구 구단 경영 RPG',
+    en: 'Little Eleven FC v132 — full-season playtest patch (quick-sim halftime cleanup · gentler veteran decline · settlement payout fix) · 24 tactic cards (3/4/5/6 uses by grade · auto spacing) · 7 languages · Football Club Manager RPG',
+    ja: 'リトルイレブンFC v132 — 1シーズン実戦テスト修正(クイック進行のハーフタイム整理 · ベテラン衰え緩和 · 決算支給の整合) · 戦術カード24種(等級で3・4・5・6回・自動間隔) · 7言語 · サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC v132 — 一賽季實戰測試修正(快速進行中場整理 · 老將衰退緩和 · 結算給付一致) · 戰術卡24種(等級3・4・5・6次・自動間隔) · 7 種語言 · 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC v132 — bản vá sau kiểm thử 1 mùa (dọn màn giữa giờ khi tua nhanh · lão hóa nhẹ hơn · khớp tiền thưởng cuối mùa) · 24 thẻ chiến thuật (3/4/5/6 lượt theo cấp · tự động theo khoảng) · 7 ngôn ngữ · RPG quản lý CLB',
+    es: 'Little Eleven FC v132 — parche tras prueba de una temporada (limpieza del descanso al simular rápido · declive veterano más suave · liquidación de premios coherente) · 24 cartas tácticas (3/4/5/6 usos por grado · intervalo automático) · 7 idiomas · RPG de gestión de club',
+    pt: 'Little Eleven FC v132 — patch após teste de uma temporada (limpeza do intervalo no avanço rápido · declínio veterano mais suave · pagamento de prêmios coerente) · 24 cartas táticas (3/4/5/6 usos por grau · intervalo automático) · 7 idiomas · RPG de gestão de clube'  };
 
 
   function syncChrome() {

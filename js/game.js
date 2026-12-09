@@ -2184,7 +2184,7 @@
         ]) +
         bkSec('🕰', '33세+ 노쇠 · 벤치 · 기록') +
         bkCards([
-          ['노쇠 규칙', '<b>33세부터</b> 경기마다 확률 <b>40%</b>(35세 50% · 37세 60%)로 스피드·파워 위주 <b>0.050~0.075</b>가 빠집니다 — 시즌 <b>−1.1~1.9 OVR</b>. 은퇴식으로 코치·스태프 전직.'],
+          ['노쇠 규칙', '<b>33세부터</b> 경기마다 확률 <b>40%</b>(35세 50% · 37세 60%)로 스피드·파워 위주 <b>0.050~0.075</b>가 빠지고, <b>시즌이 바뀔 때</b> 피지컬이 한 번 더 조금 빠집니다(합계 <b>시즌 −2~3 OVR</b> · 35세+ 조금 더). 은퇴식으로 코치·스태프 전직.'],
           ['미출전 벤치', '경기에 나오지 않은 벤치 7명도 평점 6.0 기준 EXP의 <b>50%</b>를 받습니다. 체력 소모·출전 기록은 없습니다.'],
           ['시즌·통산 기록', '선수 상세창에서 포지션별 기록 — 출전·골·도움·유효슈팅·키패스·클리어·태클·블록·선방·무실점·MOM·평균 평점. 통산은 새 시즌에도 남습니다.']
         ]);
@@ -9882,8 +9882,11 @@
 
     var head, fix;
     if (xg[0] >= xg[1] + 0.4) {
-      head = 'xG ' + xg[0].toFixed(1) + ':' + xg[1].toFixed(1) + ' · 슈팅 ' + sh.home + ':' + sh.away +
-        (gf <= ga ? '로 앞섰지만 ' + gf + '골' : '로 앞서 ' + gf + '골');
+      /* v132 — '슈팅 2:5로 앞섰지만' 처럼 슈팅이 뒤진 경기에도 '앞섰지만'이 붙던 문장 오류.
+         앞선 것은 xG 이므로 문장을 xG 쪽에 붙이고 슈팅은 사실 그대로 뒤에 적는다. */
+      head = 'xG ' + xg[0].toFixed(1) + ':' + xg[1].toFixed(1) +
+        (gf <= ga ? '로 기회는 앞섰지만 ' + gf + '골' : '로 앞서 ' + gf + '골') +
+        ' · 슈팅 ' + sh.home + ':' + sh.away;
       fix = gf <= ga ? '박스 안 마무리가 아쉬웠습니다' : '찬스 질 대로 결과를 냈습니다';
     } else if (xg[1] >= xg[0] + 0.4) {
       head = '상대에 더 좋은 기회를 내줬습니다(xG ' + xg[0].toFixed(1) + ':' + xg[1].toFixed(1) + ') — 슈팅 ' +
@@ -10721,6 +10724,10 @@
         };
       })(),
       onHalftime: function () {
+        /* v132 — 빠른 진행·관리자 스킵 중에는 하프타임 UI 를 띄우지 않는다.
+           예전에는 스킵 도중 팀 토크 시트가 열려 결과서 위에 겹치고,
+           결과서를 닫으면 하프타임 시트가 되살아났다(팀 토크는 '건너뛰기'로 처리). */
+        if (DS.Match && DS.Match.isSkipUI && DS.Match.isSkipUI()) { v113Talk.shown = 1; return; }
         /* v113 — 먼저 하프타임 팀 토크 시트(경기당 1회) → 고르거나 건너뛰면 기존 추천서·교체창으로 */
         if (v113TalkOpen()) { return; }
         v113HalftimeAfter();
@@ -10901,6 +10908,12 @@
 
   function finishMatch(res, oppTeam, oppId, kind, venueHome, meta) {
     meta = meta || {};
+    /* v132 — 빠른 진행(스킵)으로 끝난 경기: 스킵 도중 열렸을 수 있는 하프타임 시트·교체창을
+       결과서보다 먼저 닫는다(결과서를 닫은 뒤 옛 시트가 되살아나는 문제 방지). */
+    if (DS.Match && DS.Match.isSkipUI && DS.Match.isSkipUI()) {
+      try { closeModal(); } catch (eCm) { /* 무시 */ }
+      try { closeMatchOverlays(); } catch (eCo) { /* 무시 */ }
+    }
     if (pkSoOpen(res, oppTeam, oppId, kind, venueHome, meta)) { return; }
     var gf = res.homeScore, ga = res.awayScore;
     var win = gf > ga, draw = gf === ga;
@@ -11757,12 +11770,19 @@
       if (bArr[fi].done && bArr[fi].reward) { nextIn += bArr[fi].reward.money || 0; }
     }
     if (rv.academy && rv.academy.reward) { nextIn += rv.academy.reward.money || 0; }
+    /* v132 — 승격 보너스(cash 50,000)와 시상식 보너스가 새 시즌 시작에 함께 입금되는데
+       '새 시즌 지급 예정'에는 빠져 있었다(승격 시 실제 입금이 표시보다 3.7만 원 많음). */
+    var promoIn = rv.outcome === '승격' ? cash(50000) : 0;
+    var awardIn = (rv.awards && rv.awards.bonus && typeof rv.awards.bonus.money === 'number') ? rv.awards.bonus.money : 0;
+    nextIn += promoIn + awardIn;
     var finHTML = '<div class="rv-sec"><div class="rv-h">재정 결산 <span>결산 화면 · 같은 시점 기준</span></div><div class="rv-rows">' +
       '<div class="rv-row"><span>시즌 종료 잔액</span><b>' + fmt(moneyEnd) + '</b><em>마지막 라운드 주급 차감 뒤</em></div>' +
       '<div class="rv-row"><span>마지막 라운드 순수익</span><b class="' + (lastNet != null && lastNet < 0 ? 'coral' : 'lime') + '">' +
         (lastNet == null ? '—' : ((lastNet >= 0 ? '+' : '-') + fmt(Math.abs(lastNet)))) + '</b><em>경기 수입 − 주급</em></div>' +
       (moneyNow !== moneyEnd ? '<div class="rv-row"><span>현재 잔액</span><b>' + fmt(moneyNow) + '</b><em>이벤트·후원 반영</em></div>' : '') +
-      '<div class="rv-row"><span>새 시즌 지급 예정</span><b class="lime">+' + fmt(nextIn) + '</b><em>리그 상금 · 보드진 · U-18</em></div>' +
+      (promoIn ? '<div class="rv-row rv-bonus"><span>승격 보너스</span><b class="lime">+' + fmt(promoIn) + '</b><em>1부 승격 · 새 시즌 시작에 지급</em></div>' : '') +
+      (awardIn ? '<div class="rv-row rv-bonus"><span>시상식 보너스</span><b class="lime">+' + fmt(awardIn) + '</b><em>수상 · 새 시즌 시작에 지급</em></div>' : '') +
+      '<div class="rv-row"><span>새 시즌 지급 예정</span><b class="lime">+' + fmt(nextIn) + '</b><em>리그 상금 · 보드진 · U-18' + (promoIn ? ' · 승격' : '') + (awardIn ? ' · 시상식' : '') + '</em></div>' +
       '</div></div>';
     var body =
       '<div class="rv-hero"><span class="rv-out ' + outCls + '">' + rv.outcome + '</span>' +
@@ -18953,6 +18973,8 @@
       touchInit: function () { return touchInit(); },
       ctacVal: ctacVal,
       condCost: condCostOf,
+      /* v132 — 수석코치 한 줄 총평을 합성 리포트로 바로 돌려 본다(문구 검수 전용) */
+      coachLine: function (r) { return coachOneLine(r || {}); },
       condCostText: condCostText,
       /* v105 — 방출·정원 초과 시트 QA(하네스 전용) */
       squadSheet: function (pending) {

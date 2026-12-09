@@ -865,10 +865,15 @@
     counter: {
       key: 'counter', name: '질식 역습', short: 'BLOCK', color: '#3f7fb8',
       line: '두 줄 블록으로 내려앉아 탈취 후 한 번에 찌른다',
-      press: -10, line: -10, width: -8, tempo: 2,
-      counterPress: 0, supportGap: 11.5, maxPass: 62,
+      /* v132 — v131까지 press/line -10 · width -8 · fwStay 15 · blockBank 8.2 였는데,
+         실측(같은 스쿼드 8경기): 슛 12:69 · xG 3.1:12.9 · 점유 38% — 뒤 라인이 골문 앞까지
+         내려앉고 최전방과 27단위 벌어져 공을 뺏어도 연결이 없었다(질식이 아니라 죽은 성향).
+         동급 감독(m02)과 은급 감독(m10)이 나란히 최하위권이었다. 블록은 유지하되
+         라인·압박을 올리고 최전방을 내려 간격을 붙인다(역습 성격은 longBallAfterWin 로 유지). */
+      press: -6, line: -6, width: -4, tempo: 2,
+      counterPress: 0, supportGap: 10.2, maxPass: 62,
       shortBias: -0.6, longBias: 0.9, throughBias: 1.9, crossBias: 0.8, shootBias: 1.2,
-      runCount: 2, fwStay: 15, blockBank: 8.2, blockWidth: 0.78, longBallAfterWin: 0.6
+      runCount: 2, fwStay: 8, blockBank: 10.6, blockWidth: 0.86, longBallAfterWin: 0.55
     },
     wingplay: {
       key: 'wingplay', name: '측면 오버래핑', short: 'WING', color: '#c8a83a',
@@ -4048,20 +4053,23 @@
   DS.veteranSeasonAging = function (p) {
     if (!p || (p.age || 0) < VET.age) { return null; }
     var age = p.age || 0;
-    var before = ratingOf(p), s0 = p.s || 1, p0 = p.p || 1;
+    var before = ratingOf(p);
     var st0 = (typeof p.stamina === 'number') ? p.stamina : 6;
     var tg0 = (typeof p.tough === 'number') ? p.tough : 5;
     var lost = [], gained = [];
     var beforeSub = subStats(p);          /* 노화 전 세부 스탯 — 노련미가 이 수준을 지킨다 */
     /* v88 — ① 피지컬: 30~34는 스피드·파워 **각 -1 고정**, 35+만 각 -2.
        v87까지는 32~34에서 스피드가 랜덤 -1~2에 파워까지 확률로 빠져 30대 주전이 두 시즌 만에
-       OVR -10까지 추락했다(문태오 67→57 · 서정우 54→44 · 권하준 68→62). 하락 폭을 고정·축소한다. */
-    var ds = age >= 35 ? 2 : 1;
-    p.s = clamp(s0 - ds, 2, 10);
-    var dp = age >= 35 ? 2 : 1;
-    p.p = clamp(p0 - dp, 2, 10);
-    if (p.s < s0) { lost.push('스피드 -' + (s0 - p.s)); }
-    if (p.p < p0) { lost.push('파워 -' + (p0 - p.p)); }
+       OVR -10까지 추락했다(문태오 67→57 · 서정우 54→44 · 권하준 68→62). 하락 폭을 고정·축소한다.
+       v132 — 그 고정값도 OVR 로는 -3(30~34) ~ -9(35+) 였다(rawRating ×7.2).
+       33세 주전이 한 시즌에 OVR -10~-12(경기당 노쇠 틱 + 시즌 전환)로 사라져
+       문서·v88 의도(시즌 -1~2)와 5~6배 어긋났다. → 소수 누적(declineSoft)으로
+       시즌 전환 피지컬 손실을 -0.8(33~34) / -1.4(35+) OVR 로 맞춘다. */
+    var ds = age >= 35 ? 0.30 : 0.18;
+    DS.declineSoft(p, 's', ds);
+    DS.declineSoft(p, 'p', ds);
+    var dsTxt = (Math.round(ds * 100) / 100).toFixed(2).replace(/0$/, '');
+    lost.push('스피드 -' + dsTxt + ' · 파워 -' + dsTxt);
     /* ② 체력·몸싸움 — "체력도 줄여 피지컬도" (30~34는 확률을 낮춰 OVR 급락을 막는다) */
     if (chance(age >= 35 ? 0.85 : 0.35)) {
       p.stamina = clamp(st0 - 1, 1, 10);
@@ -4094,19 +4102,22 @@
       top[kA] += VET.nousStep;
       top[kB] += VET.nousStep;
     }
-    var bk, any = false;
+    var bk, any = false, addA = 0, addB = 0;
     for (bk in top) {
       if (!top.hasOwnProperty(bk)) { continue; }
       var add = Math.round(top[bk] * 10) / 10;
       if (add > 0) {
         p.vet.b[bk] = Math.min(30, Math.round(((p.vet.b[bk] || 0) + add) * 10) / 10);
         any = true;
+        if (bk === kA) { addA = add; }
+        if (bk === kB) { addB = add; }
       }
     }
+    /* v132 — '이번 시즌 늘어난 값'을 보여 준다. 예전에는 누적치(vet.b)를 그대로 적어
+       "자리선정 +16"처럼 한 시즌에 오른 것처럼 보이는 과장 표기가 됐다. */
     if (any) {
-      var vb = DS.veteranNousBonus(p) || {};
-      if (vb[kA]) { gained.push((isGKv ? '위치선정' : '패스·시야') + ' +' + vb[kA]); }
-      if (vb[kB]) { gained.push((isGKv ? '킥·배급' : '자리선정') + ' +' + vb[kB]); }
+      if (addA) { gained.push((isGKv ? '위치선정' : '패스·시야') + ' +' + addA); }
+      if (addB) { gained.push((isGKv ? '킥·배급' : '자리선정') + ' +' + addB); }
     }
     p.stats = statSheet(p);
     if (!lost.length && !gained.length) { return null; }

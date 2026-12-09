@@ -11086,10 +11086,15 @@
     v39t.act[p.side].drib += 1;
     dribble(p);
   }
-  /* v19 ④ — 슛 카운트·xG 누적을 한 곳으로 (일반 슛·세트피스 헤더·PK 모두) */
-  function countShot(side, xg) {
-    if (side === 'home') { goalStats.homeShots++; homeXg += xg; }
-    else { goalStats.awayShots++; awayXg += xg; }
+  /* v19 ④ — 슛 카운트·xG 누적을 한 곳으로 (일반 슛·세트피스 헤더·PK 모두)
+     v132 — 표시 xG 정규화: v130 은 득점대를 올리려고 xG 자체에 V130.xgK(1.55)를 곱했는데,
+     실제 골 추첨은 상한(0.66)·슈팅 블록·GK 선방을 거치며 그보다 낮게 떨어진다.
+     그래서 화면에 'xG 3.1 : 0.0 · 0골' 같은 값이 반복됐다(1시즌 38경기: 골 = 표시 xG × 0.66~0.71).
+     표시용 누적만 1.55 로 나눠 실측 골과 비슷한 스케일로 돌려놓는다(득점 확률·밸런스는 그대로). */
+  function countShot(side, xg, norm) {
+    var shown = (norm && V130.on && V130.xgK) ? xg / V130.xgK : xg;
+    if (side === 'home') { goalStats.homeShots++; homeXg += shown; }
+    else { goalStats.awayShots++; awayXg += shown; }
   }
   function shoot(p, dist, fin) {
   var distOld = dist / PITCH_K;   /* v97 — 판단 거리는 120월드 기준으로 환산해 기존 문턱값 그대로 */
@@ -11307,9 +11312,9 @@
     xg *= V50.finK;
     /* v130 — 8대 스탯: 결정력이 xG 도 흔든다(90 → +4.4% · 40 → -3.8%) */
     xg *= 1 + (finK - 1) * V130.finXgW;
-    /* v130 — 체력 구간: 지친 선수의 슛 질은 떨어진다(주황 ×0.90 · 빨강 ×0.80) */
-    xg *= stamK(p);
-    /* v130 — 체력 구간: 지친 선수의 슛 질은 떨어진다(주황 ×0.90 · 빨강 ×0.80) */
+    /* v130 — 체력 구간: 지친 선수의 슛 질은 떨어진다(주황 ×0.90 · 빨강 ×0.80)
+       v132 — 같은 계수가 두 줄로 겹쳐 있어 실효 −19%(주황)·−36%(빨강)가 걸렸다.
+       v130 설계값(×0.90 / ×0.80)은 한 번만 곱한다. */
     xg *= stamK(p);
     /* v54 — ⚡ 캐논 감아차기: 결정력·xG 폭증 */
     if (lsk) { xg *= V54.legendShotXg; }
@@ -11376,7 +11381,7 @@
     ball.dur = sdur;
     if (longshot) { ball.vz = V73.passG * (ball.dur * 1.2) / 2; ball.z = 1.0; ball.gz = V73.passG; }
     ball.shot = {
-      by: p, xg: xg, onTarget: onTarget, isGoal: isGoal,
+      by: p, xg: xg, xgShown: (V130.on && V130.xgK) ? xg / V130.xgK : xg, onTarget: onTarget, isGoal: isGoal,
       long: longshot, tx: tx, gy: gy, ox: p.x, oy: p.y, h: hz, post: !!postHit,
       fin: fin ? fin.kind : null, legend: lsk ? lsk.key : null, pk: false
     };
@@ -11385,7 +11390,7 @@
     if (onTarget) { v84t.onT += 1; }
     if (dist < V54.boxD) { v84t.boxShot += 1; if (onTarget) { v84t.boxOnT += 1; } }
     M.phase = 'shot';
-    countShot(p.side, xg);
+    countShot(p.side, xg, true);   /* v132 — 오픈 플레이 슛만 표시 xG 정규화 */
     v39t.shotDist[p.side][bandOf(distOld)] += 1;
     v39t.shotX[p.side][laneOf(p.x)] += 1;
     if (p.side === 'home') { charge(1.8); }
@@ -11522,7 +11527,8 @@
       side: p.side,
       x: Math.round((s.ox != null ? s.ox : p.x) * 10) / 10,
       y: Math.round((s.oy != null ? s.oy : p.y) * 10) / 10,
-      xg: Math.round(s.xg * 1000) / 1000,
+      /* v132 — 슛맵·상세 결과서도 표시 스케일(정규화)을 쓴다(없는 옛 값은 원값). */
+      xg: Math.round((typeof s.xgShown === 'number' ? s.xgShown : s.xg) * 1000) / 1000,
       onTarget: !!s.onTarget, isGoal: !!s.isGoal,
       min: minute(), scorer: p.name,
       set: !!s.second
@@ -19587,11 +19593,19 @@
     var stepDt = 1 / 60;
     var maxSteps = Math.round((opts.maxMin || 112) * PER_MIN / stepDt);
     var n = 0;
-    while (M.phase !== 'ended' && n < maxSteps) {
-      if (cutinHold > 0) { cutinHold = 0; }
-      if (M.paused) { M.paused = false; M.halftime = false; }
-      step(stepDt);
-      n += 1;
+    /* v132 — 빠른 진행·관리자 스킵 중에는 하프타임 UI(팀 토크·교체 추천서)를 띄우지 않는다.
+       예전엔 스킵 도중 onHalftime 이 시트를 열어, 결과서가 그 위에 떴다가
+       결과서를 닫으면 하프타임 시트가 다시 살아났다. */
+    skipUI = true;
+    try {
+      while (M.phase !== 'ended' && n < maxSteps) {
+        if (cutinHold > 0) { cutinHold = 0; }
+        if (M.paused) { M.paused = false; M.halftime = false; }
+        step(stepDt);
+        n += 1;
+      }
+    } finally {
+      skipUI = false;
     }
     PK.qaAuto = qaWas2;
     if (typeof hideWCut === 'function') { try { hideWCut(); } catch (eS) { /* 무시 */ } }
@@ -21787,6 +21801,9 @@
   };
   /* v62 QA — 멈춤 화면에서 연출을 한 프레임씩 끊어 찍기 위한 하네스용 정지(PAUSE 오버레이 숨김) */
   var qaPauseHide = false;
+  /* v132 — 빠른 진행(skipToEnd) 중인가. game.js 가 하프타임 UI 를 건너뛸 때 읽는다. */
+  var skipUI = false;
+  M.isSkipUI = function () { return !!skipUI; };
   /* v97c QA — 슛 결과를 강제해 '골대 밖 슛/골대 강타/선방'에서 GOAL 표시가 뜨지 않는지 본다.
      {onTarget, post, isGoal} 중 지정한 값만 덮어쓴다(하네스 전용, 기본 null). */
   var qaShotForce = null;

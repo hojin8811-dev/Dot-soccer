@@ -1,0 +1,22 @@
+/*! 꼬마일레븐 FC v132 — 시즌 결산 '새 시즌 지급 예정' 정합 · 노화 리포트 표기
+   · 승격 보너스 / 시상식 보너스 줄을 결산 재정 블록 안에서 구분해 보여 준다.
+   · 노화 리포트의 소수(−0.3) 표기가 흔들리지 않게 숫자 폭을 고정한다. */
+
+.rv-row.rv-bonus {
+  background: linear-gradient(90deg, rgba(150, 232, 112, .10), rgba(150, 232, 112, .02));
+  border-radius: 6px;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+.rv-row.rv-bonus b { color: #b6f08a; }
+.rv-row.rv-bonus em { color: #9fce8a; opacity: .9; }
+
+/* 노화 리포트 — '스피드 -0.3' 같은 소수 손실이 줄마다 같은 폭으로 */
+.rl-rows .rl-g { font-variant-numeric: tabular-nums; }
+.rl-rows .rl-rt { font-variant-numeric: tabular-nums; }
+
+/* 결산 재정 블록 — 행 사이 간격이 좁은 화면(740×360)에서도 두 줄 넘침 없이 */
+@media (orientation: landscape) and (max-height: 370px) {
+  .rv-sec .rv-row { font-size: 11px; }
+  .rv-sec .rv-row em { font-size: 9.5px; }
+}
