@@ -1,10 +1,10 @@
 {
   "name": "꼬마일레븐 FC — 감독별 고유 포메이션·감독 성향·월드컵 축구 구단 경영 RPG",
   "short_name": "꼬마일레븐 FC",
-  "description": "꼬마일레븐 FC v125 — 개성(특기) 8종이 경기에서 실제로 작동하고, 한계 돌파마다 잠재 +2·즉시 OVR +1, 벤치 선수도 경험치 50%. 스페셜 비서는 경기 수익 +5%와 개성 효과가 늘 켜집니다. 7개 언어·16개국 리그. 축구 구단 경영 RPG.",
+  "description": "꼬마일레븐 FC v126 — 팀 체력 드링크 600원(+10), 선수 상세창에서 한 명만 60원에 +10. 개성(특기) 8종 실제 효과·벤치 경험치 50%. 7개 언어·16개국 리그. 축구 구단 경영 RPG.",
   "lang": "ko",
   "dir": "ltr",
-  "start_url": "./index.html?v=125&b=140",
+  "start_url": "./index.html?v=126&b=141",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",

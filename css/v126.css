@@ -1,0 +1,31 @@
+/*! 꼬마일레븐 FC v126 — 체력 가격 개편: 팀 드링크 600원(+10) · 선수 상세 개인 체력 회복 60원(+10).
+   선수 상세창(pd-cond) 안에서 그 선수 한 명만 회복하는 버튼의 모양만 담당한다.
+   레이아웃은 한 줄 유지 — 좁은 화면(740×360)에서도 체력 바가 먼저 줄고 버튼은 온전히 남는다. */
+.pd-cond { flex-wrap: nowrap; }
+
+.pd-heal {
+  flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 27px; padding: 0 10px; margin-left: 2px;
+  border-radius: 8px;
+  border: 1px solid rgba(120, 170, 40, .55);
+  background: linear-gradient(180deg, #d6fb8a, #a8da4e);
+  color: #1e3a08;
+  font-size: 10.5px; font-weight: 900; letter-spacing: -.2px;
+  white-space: nowrap; cursor: pointer;
+  box-shadow: 0 2px 7px rgba(168, 218, 78, .28);
+  transition: transform .08s ease, filter .12s ease;
+}
+.pd-heal:active { transform: scale(.97); }
+.pd-heal[disabled] {
+  /* v123 의 비활성 대비 규칙을 따른다 — 반투명 라임 위에 글자가 묻히지 않게 어두운 유리로 */
+  background: rgba(255, 255, 255, .07);
+  border-color: rgba(255, 255, 255, .16);
+  color: #b8cfc1;
+  opacity: 1; pointer-events: none; box-shadow: none;
+}
+
+/* 740×360 처럼 낮은 화면 — 버튼 글자를 한 단계 줄여 체력 바 자리를 남긴다 */
+@media (max-height: 380px) {
+  .pd-heal { height: 24px; padding: 0 8px; font-size: 9.5px; }
+}

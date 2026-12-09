@@ -10,28 +10,29 @@
 </script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>꼬마일레븐 FC v125 — 개성(특기) 8종 실제 효과 · 각성 잠재 +2/즉시 OVR +1 · 벤치 경험치 50% · 스페셜 비서 상시 버프 2줄 · 7개 언어 · 축구 구단 경영 RPG</title>
-<meta name="description" content="꼬마일레븐 FC v125 — 개성(특기) 8종이 경기에서 실제로 작동합니다(승부사·질풍·예술가·투혼·지휘관·냉철·괴짜·성실). 한계 돌파는 단계마다 잠재 +2·즉시 OVR +1, 벤치 선수도 경기 경험치 50%, 스페셜 비서는 포메이션 조건 없이 경기 수익 +5%와 개성 효과가 늘 켜집니다.">
+<title>꼬마일레븐 FC v126 — 체력 드링크 600원(+10) · 선수 상세 개인 체력 회복 60원(+10) · 개성(특기) 8종 실제 효과 · 7개 언어 · 축구 구단 경영 RPG</title>
+<meta name="description" content="꼬마일레븐 FC v126 — 팀 체력 드링크가 600원(+10)으로 가벼워졌고, 선수 상세창에서 그 선수 한 명만 60원에 체력 +10을 회복할 수 있습니다(지친 선수는 드링크로 +13). 개성(특기) 8종은 경기에서 실제로 작동하고, 벤치 선수도 경험치 50%를 받습니다.">
 <meta name="theme-color" content="#145c45">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="꼬마일레븐 FC">
 <meta name="application-name" content="꼬마일레븐 FC">
-<link rel="manifest" href="manifest.webmanifest?v=125&b=140">
-<link rel="icon" href="icons/icon-192.png?v=125&b=140">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=125&b=140">
-<link rel="stylesheet" href="css/style.css?v=125&b=140">
+<link rel="manifest" href="manifest.webmanifest?v=126&b=141">
+<link rel="icon" href="icons/icon-192.png?v=126&b=141">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=126&b=141">
+<link rel="stylesheet" href="css/style.css?v=126&b=141">
 <!-- v114 — 건물 진입형 허브(클럽 · S매치 · 이적시장) 스타일 -->
-<link rel="stylesheet" href="css/v114.css?v=125&b=140">
+<link rel="stylesheet" href="css/v114.css?v=126&b=141">
 <!-- v120 — 에메랄드 데이 톤 업그레이드(색·밝기만) -->
-<link rel="stylesheet" href="css/v120.css?v=125&b=140">
-<link rel="stylesheet" href="css/v121.css?v=125&b=140">
-<link rel="stylesheet" href="css/v122.css?v=125&b=140">
-<link rel="stylesheet" href="css/v123.css?v=125&b=140">
-<link rel="stylesheet" href="css/v124.css?v=125&b=140">
-<link rel="stylesheet" href="css/v125.css?v=125&b=140">
-<link rel="preload" as="image" href="assets/lobby/title-splash.webp?v=125&b=140" fetchpriority="high">
+<link rel="stylesheet" href="css/v120.css?v=126&b=141">
+<link rel="stylesheet" href="css/v121.css?v=126&b=141">
+<link rel="stylesheet" href="css/v122.css?v=126&b=141">
+<link rel="stylesheet" href="css/v123.css?v=126&b=141">
+<link rel="stylesheet" href="css/v124.css?v=126&b=141">
+<link rel="stylesheet" href="css/v125.css?v=126&b=141">
+<link rel="stylesheet" href="css/v126.css?v=126&b=141">
+<link rel="preload" as="image" href="assets/lobby/title-splash.webp?v=126&b=141" fetchpriority="high">
 </head>
 <body>
 <div id="app">
@@ -46,20 +47,20 @@
   </main>
   <nav class="tabbar" id="tabbar">
     <button data-act="tab" data-tab="home" class="on">
-      <img class="tb-ico" src="assets/ui/tab-home.webp?v=125&b=140" alt="" width="40" height="40" draggable="false">
+      <img class="tb-ico" src="assets/ui/tab-home.webp?v=126&b=141" alt="" width="40" height="40" draggable="false">
       <span>공식전</span></button>
     <!-- v114b — 탭 순서: 공식전 → 마이팀 → 클럽 → 이적시장 → S매치 -->
     <button data-act="tab" data-tab="squad">
-      <img class="tb-ico" src="assets/ui/tab-squad.webp?v=125&b=140" alt="" width="40" height="40" draggable="false">
+      <img class="tb-ico" src="assets/ui/tab-squad.webp?v=126&b=141" alt="" width="40" height="40" draggable="false">
       <span>마이팀</span></button>
     <button data-act="tab" data-tab="club">
-      <img class="tb-ico" src="assets/ui/tab-club.webp?v=125&b=140" alt="" width="40" height="40" draggable="false">
+      <img class="tb-ico" src="assets/ui/tab-club.webp?v=126&b=141" alt="" width="40" height="40" draggable="false">
       <span>클럽</span></button>
     <button data-act="tab" data-tab="shop">
-      <img class="tb-ico" src="assets/ui/tab-shop.webp?v=125&b=140" alt="" width="40" height="40" draggable="false">
+      <img class="tb-ico" src="assets/ui/tab-shop.webp?v=126&b=141" alt="" width="40" height="40" draggable="false">
       <span>이적시장</span></button>
     <button data-act="tab" data-tab="smatch">
-      <img class="tb-ico" src="assets/ui/tab-smatch.webp?v=125&b=140" alt="" width="40" height="40" draggable="false">
+      <img class="tb-ico" src="assets/ui/tab-smatch.webp?v=126&b=141" alt="" width="40" height="40" draggable="false">
       <span>S매치</span></button>
   </nav>
   <div id="m-overlay"></div>
@@ -88,7 +89,7 @@
 <!-- v76 — 코믹 타이틀(접속) 화면. 그림 속 금색 '게임 시작' 리본 자리에 투명 버튼만 정확히 겹친다(별도 버튼을 덧대지 않음) -->
 <!-- v77 — 오른쪽 위 어두운 하늘(조명 왼쪽)에 검은망고 공식 추천 배지. 흰 박스를 걷어낸 반투명 배지 -->
 <div id="title-splash" class="title-splash">
-  <img class="ts-art" src="assets/lobby/title-splash.webp?v=125&b=140" alt="꼬마일레븐 FC — 이제 당신이 감독입니다" draggable="false">
+  <img class="ts-art" src="assets/lobby/title-splash.webp?v=126&b=141" alt="꼬마일레븐 FC — 이제 당신이 감독입니다" draggable="false">
   <button type="button" id="title-start" class="ts-start" aria-label="게임 시작"></button>
   <a id="title-badge" class="ts-badge" href="https://www.mangomarket.ai.kr/service/kkoma-eleven-fc?ref=kkoma-eleven-fc&amp;ref_user=I02drrrBBrVokWhbx51zhRRoUei2" target="_blank" rel="noopener" aria-label="검은망고에서 만나보세요 — 꼬마일레븐 FC (새 창)">
     <img src="https://www.mangomarket.ai.kr/assets/badge.svg?v=46" alt="검은망고에서 만나보세요" width="200" height="52" draggable="false">
@@ -99,7 +100,7 @@
      이 게임은 가로 전용이라 그림은 16:9 로 그려 화면을 꽉 채운다(cover). -->
 <div id="opening" class="opening" aria-label="꼬마일레븐 FC · 오프닝" aria-hidden="true">
   <div class="op-stage">
-    <img class="op-art" id="op-art" src="assets/opening/op-1.webp?v=125&b=140" alt="" draggable="false">
+    <img class="op-art" id="op-art" src="assets/opening/op-1.webp?v=126&b=141" alt="" draggable="false">
     <div class="op-head"><b>꼬마일레븐 · 오프닝</b><span class="op-step" id="op-step">1 / 4</span></div>
     <div class="op-cap">
       <span class="op-kick" id="op-kick">CHAPTER 01 · 취임</span>
@@ -115,71 +116,71 @@
   </div>
 </div>
 <script>window.__DS_ERRS=[];window.addEventListener('error',function(e){window.__DS_ERRS.push(String((e&&e.message)||(e&&e.error)||'error'));});</script>
-<script src="js/data.js?v=125&b=140"></script>
-<script src="js/i18n.js?v=125&b=140"></script>
-<script src="js/i18n-dict.js?v=125&b=140"></script>
-<script src="js/i18n/mt-en.js?v=125&b=140"></script>
-<script src="js/i18n/mt-ja.js?v=125&b=140"></script>
-<script src="js/i18n/mt-zhtw.js?v=125&b=140"></script>
-<script src="js/i18n/mt-vi.js?v=125&b=140"></script>
-<script src="js/i18n/mt-es.js?v=125&b=140"></script>
-<script src="js/i18n/mt-pt.js?v=125&b=140"></script>
-<script src="js/i18n/mtx-en.js?v=125&b=140"></script>
-<script src="js/i18n/mtx-ja.js?v=125&b=140"></script>
-<script src="js/i18n/mtx-zhtw.js?v=125&b=140"></script>
-<script src="js/i18n/mtx-vi.js?v=125&b=140"></script>
-<script src="js/i18n/mtx-es.js?v=125&b=140"></script>
-<script src="js/i18n/mtx-pt.js?v=125&b=140"></script>
-<script src="js/i18n/patx-en.js?v=125&b=140"></script>
-<script src="js/i18n/patx-ja.js?v=125&b=140"></script>
-<script src="js/i18n/patx-zhtw.js?v=125&b=140"></script>
-<script src="js/i18n/patx-vi.js?v=125&b=140"></script>
-<script src="js/i18n/patx-es.js?v=125&b=140"></script>
-<script src="js/i18n/patx-pt.js?v=125&b=140"></script>
-<script src="js/i18n/names.js?v=125&b=140"></script>
-<script src="js/i18n/en.js?v=125&b=140"></script>
-<script src="js/i18n/ja.js?v=125&b=140"></script>
-<script src="js/i18n/zhtw.js?v=125&b=140"></script>
-<script src="js/i18n/vi.js?v=125&b=140"></script>
-<script src="js/i18n/es.js?v=125&b=140"></script>
-<script src="js/i18n/pt.js?v=125&b=140"></script>
-<script src="js/i18n/v112-en.js?v=125&b=140"></script>
-<script src="js/i18n/v112-ja.js?v=125&b=140"></script>
-<script src="js/i18n/v112-zhtw.js?v=125&b=140"></script>
-<script src="js/i18n/v112-vi.js?v=125&b=140"></script>
-<script src="js/i18n/v112-es.js?v=125&b=140"></script>
-<script src="js/i18n/v112-pt.js?v=125&b=140"></script>
-<script src="js/i18n/v113-en.js?v=125&b=140"></script>
-<script src="js/i18n/v113-ja.js?v=125&b=140"></script>
-<script src="js/i18n/v113-zhtw.js?v=125&b=140"></script>
-<script src="js/i18n/v113-vi.js?v=125&b=140"></script>
-<script src="js/i18n/v113-es.js?v=125&b=140"></script>
-<script src="js/i18n/v113-pt.js?v=125&b=140"></script>
+<script src="js/data.js?v=126&b=141"></script>
+<script src="js/i18n.js?v=126&b=141"></script>
+<script src="js/i18n-dict.js?v=126&b=141"></script>
+<script src="js/i18n/mt-en.js?v=126&b=141"></script>
+<script src="js/i18n/mt-ja.js?v=126&b=141"></script>
+<script src="js/i18n/mt-zhtw.js?v=126&b=141"></script>
+<script src="js/i18n/mt-vi.js?v=126&b=141"></script>
+<script src="js/i18n/mt-es.js?v=126&b=141"></script>
+<script src="js/i18n/mt-pt.js?v=126&b=141"></script>
+<script src="js/i18n/mtx-en.js?v=126&b=141"></script>
+<script src="js/i18n/mtx-ja.js?v=126&b=141"></script>
+<script src="js/i18n/mtx-zhtw.js?v=126&b=141"></script>
+<script src="js/i18n/mtx-vi.js?v=126&b=141"></script>
+<script src="js/i18n/mtx-es.js?v=126&b=141"></script>
+<script src="js/i18n/mtx-pt.js?v=126&b=141"></script>
+<script src="js/i18n/patx-en.js?v=126&b=141"></script>
+<script src="js/i18n/patx-ja.js?v=126&b=141"></script>
+<script src="js/i18n/patx-zhtw.js?v=126&b=141"></script>
+<script src="js/i18n/patx-vi.js?v=126&b=141"></script>
+<script src="js/i18n/patx-es.js?v=126&b=141"></script>
+<script src="js/i18n/patx-pt.js?v=126&b=141"></script>
+<script src="js/i18n/names.js?v=126&b=141"></script>
+<script src="js/i18n/en.js?v=126&b=141"></script>
+<script src="js/i18n/ja.js?v=126&b=141"></script>
+<script src="js/i18n/zhtw.js?v=126&b=141"></script>
+<script src="js/i18n/vi.js?v=126&b=141"></script>
+<script src="js/i18n/es.js?v=126&b=141"></script>
+<script src="js/i18n/pt.js?v=126&b=141"></script>
+<script src="js/i18n/v112-en.js?v=126&b=141"></script>
+<script src="js/i18n/v112-ja.js?v=126&b=141"></script>
+<script src="js/i18n/v112-zhtw.js?v=126&b=141"></script>
+<script src="js/i18n/v112-vi.js?v=126&b=141"></script>
+<script src="js/i18n/v112-es.js?v=126&b=141"></script>
+<script src="js/i18n/v112-pt.js?v=126&b=141"></script>
+<script src="js/i18n/v113-en.js?v=126&b=141"></script>
+<script src="js/i18n/v113-ja.js?v=126&b=141"></script>
+<script src="js/i18n/v113-zhtw.js?v=126&b=141"></script>
+<script src="js/i18n/v113-vi.js?v=126&b=141"></script>
+<script src="js/i18n/v113-es.js?v=126&b=141"></script>
+<script src="js/i18n/v113-pt.js?v=126&b=141"></script>
 <!-- v114 — 건물 진입형 허브 문구 사전(6개 언어) -->
-<script src="js/i18n/v114-en.js?v=125&b=140"></script>
-<script src="js/i18n/v121-en.js?v=125&b=140"></script>
-<script src="js/i18n/v114-ja.js?v=125&b=140"></script>
-<script src="js/i18n/v114-zhtw.js?v=125&b=140"></script>
-<script src="js/i18n/v114-vi.js?v=125&b=140"></script>
-<script src="js/i18n/v114-es.js?v=125&b=140"></script>
-<script src="js/i18n/v114-pt.js?v=125&b=140"></script>
-<script src="js/pvp.js?v=125&b=140"></script>
-<script src="js/v108.js?v=125&b=140"></script>
-<script src="js/v107.js?v=125&b=140"></script>
-<script src="js/v109.js?v=125&b=140"></script>
-<script src="js/v112.js?v=125&b=140"></script>
-<script src="js/v113.js?v=125&b=140"></script>
-<script src="js/match.js?v=125&b=140"></script>
-<script src="js/bgm.js?v=125&b=140"></script>
-<script src="js/game.js?v=125&b=140"></script>
+<script src="js/i18n/v114-en.js?v=126&b=141"></script>
+<script src="js/i18n/v121-en.js?v=126&b=141"></script>
+<script src="js/i18n/v114-ja.js?v=126&b=141"></script>
+<script src="js/i18n/v114-zhtw.js?v=126&b=141"></script>
+<script src="js/i18n/v114-vi.js?v=126&b=141"></script>
+<script src="js/i18n/v114-es.js?v=126&b=141"></script>
+<script src="js/i18n/v114-pt.js?v=126&b=141"></script>
+<script src="js/pvp.js?v=126&b=141"></script>
+<script src="js/v108.js?v=126&b=141"></script>
+<script src="js/v107.js?v=126&b=141"></script>
+<script src="js/v109.js?v=126&b=141"></script>
+<script src="js/v112.js?v=126&b=141"></script>
+<script src="js/v113.js?v=126&b=141"></script>
+<script src="js/match.js?v=126&b=141"></script>
+<script src="js/bgm.js?v=126&b=141"></script>
+<script src="js/game.js?v=126&b=141"></script>
 <!-- v114 — 건물 진입형 허브(클럽 · S매치 · 이적시장). game.js 뒤에 로드되어 DS.Zone 을 쓴다. -->
-<script src="js/v114.js?v=125&b=140"></script>
-<script src="js/iap.js?v=125&b=140"></script>
+<script src="js/v114.js?v=126&b=141"></script>
+<script src="js/iap.js?v=126&b=141"></script>
 <script>
 (function () {
   if (!('serviceWorker' in navigator)) { return; }
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=125&b=140').then(function (reg) {
+    navigator.serviceWorker.register('sw.js?v=126&b=141').then(function (reg) {
       if (reg && reg.update) { reg.update(); }
     }).catch(function () { /* 오프라인 캐시는 선택 */ });
   });

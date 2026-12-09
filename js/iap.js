@@ -339,8 +339,10 @@
   var REWARD_DEFS = {
     gold: { key: 'gold', name: '금화 지원금', ico: '💰', amount: 1500, perDay: 3,
       line: '광고를 끝까지 보면 금화 1,500을 받습니다' },
-    cond: { key: 'cond', name: '팀 체력 회복', ico: '💚', amount: 20, perDay: 3,
-      line: '광고를 끝까지 보면 팀 체력 +20' }
+    /* v126 — 회복량은 팀 드링크와 같은 DS.V106.drinkGain(+10). 버튼 문구·로비 바·광고 보상이 한 값으로 움직인다 */
+    cond: { key: 'cond', name: '팀 체력 회복', ico: '💚',
+      amount: (global.DS && global.DS.V106 && global.DS.V106.drinkGain) || 10, perDay: 3,
+      line: '광고를 끝까지 보면 팀 체력 +' + ((global.DS && global.DS.V106 && global.DS.V106.drinkGain) || 10) }
   };
   var RW = { open: false, kind: null, left: 0, timer: null, cb: null, day: '' };
   function todayKey() {

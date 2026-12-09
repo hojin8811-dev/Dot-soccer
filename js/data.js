@@ -4179,16 +4179,19 @@
 
   /* ─────────────────────────  v106 시스템 상수  ─────────────────────────
      · staminaMax 100 · benchRecover 16 (벤치에서 쉰 선수는 경기 뒤 +16)
-     · gate 30 (킥오프 게이트 — starters 평균 체력) · drink 1,200원 (+20, 지친 선수 +5 더)
+     · gate 30 (킥오프 게이트 — starters 평균 체력) · drink 600원 (+10, 지친 선수 +3 더)
+     · v126 — 개인 체력 회복 60원 (+10, 선수 1명)
      · div2Boost 2 (2부 AI 전력 소폭 상향 — 초반 독주 완화)
      · bench: 33세+ 노쇠 시작 나이(DS.AGING_START) */
   DS.V106 = {
     staminaMax: 100,
     benchRecover: 16,
     gate: 30,
-    drinkPrice: 1200,
-    drinkGain: 20,
-    drinkTiredBonus: 5,
+    drinkPrice: 600,
+    drinkGain: 10,
+    drinkTiredBonus: 3,
+    healPrice: 60,
+    healGain: 10,
     tiredAt: 45,
     div2Boost: 2,
     agingStart: 33

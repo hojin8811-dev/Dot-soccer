@@ -2138,7 +2138,7 @@
       /* 수치(REST_GAIN · DRINK_PRICE)는 아래쪽에서 정의되므로 카드를 그릴 때 읽는다 */
       b: function () {
         return '경기마다 체력이 빠져요(' + condCostText() + '). 공식전 첫 화면의 <b>💚 체력 회복</b>을 누르면 이번 라운드 <b>무료 회복(+' + REST_GAIN +
-          ')</b>, 이미 썼다면 <b>드링크 ' + fmt(DRINK_PRICE) + '</b>(+20)가 열려요. <b>[킥오프]</b>를 누르면 90분이 시작되고, 화면 위 <b>×1 · ×2 · ×3</b>으로 빨리 감을 수 있어요.';
+          ')</b>, 이미 썼다면 <b>드링크 ' + fmt(DRINK_PRICE) + '</b>(+' + DS.V106.drinkGain + ')가 열려요. 급할 땐 선수 상세창의 <b>💚 체력 회복</b>으로 한 명만 <b>' + fmt(HEAL_PRICE) + '</b>에 +' + HEAL_GAIN + ' 회복할 수도 있어요. <b>[킥오프]</b>를 누르면 90분이 시작되고, 화면 위 <b>×1 · ×2 · ×3</b>으로 빨리 감을 수 있어요.';
       } },
     { k: 'market', t: '③ 이적시장은 창이 열릴 때만, 유소년은 미래의 주전',
       say: '감독님, 급하게 사지 않아도 돼요. 때가 있어요.',
@@ -5462,7 +5462,7 @@
      동작은 클럽 > 구단의 [팀 휴식]·[체력 드링크]와 같은 restTeam()/conddrink 를 쓴다. */
   /* ═════════ v98 ⑩ · ⑪ — 보상형 광고(하루 3회) ═════════
      호진님: "하루３번 광고보고 돈 수급하게" · "체력도 보상형 광고"
-     · 금화 지원금 1,500 · 팀 체력 +20, 각각 하루 3회(iap.js 가 로컬 날짜로 센다).
+     · 금화 지원금 1,500 · 팀 체력 +10(v126 — DS.V106.drinkGain), 각각 하루 3회(iap.js 가 로컬 날짜로 센다).
      · 유저가 직접 누를 때만 열린다 — 자동 전면 광고(AD_ON)와는 별개다. */
   function adRewardLeft(kind) {
     try { return (DS.IAP && DS.IAP.rewardLeft) ? DS.IAP.rewardLeft(kind) : 0; } catch (e) { return 0; }
@@ -5778,7 +5778,7 @@
         (retireAskOf().length ? '<button class="ev" data-act="retireask">👋 은퇴 제안 ' + retireAskOf().length + '</button>' : '') +
         (ensureV78().story.pending ? '<button class="ev story" data-act="storyopen">📨 편지</button>' : '') +
         (S.condition < COND_WARN && restAvailable() ? '<button class="ev" data-act="rest">💚 휴식 +' + restGainNow() + '</button>' : '') +
-        (adRewardLeft('cond') > 0 ? '<button class="ev ad" data-act="adcond">📺 회복 +20 (' + adRewardLeft('cond') + '/3)</button>' : '') +
+        (adRewardLeft('cond') > 0 ? '<button class="ev ad" data-act="adcond">📺 회복 +' + DS.V106.drinkGain + ' (' + adRewardLeft('cond') + '/3)</button>' : '') +
         '</div></div></div></div>';
     } else {
       heroHTML = '<div class="lb-hero"><div class="lb-hero-art"></div><div class="lb-hero-in">' +
@@ -6497,10 +6497,18 @@
      v103 — 호진님 지시 "체력 게이트 완화(비싼 드링크를 안 사고 무료 휴식·광고로 버티는 선택지)":
        게이트 40 → 30. 드링크 가격(1,200)과 효과(+20)는 **그대로** 둔다.
        게이트가 30이면 체력 26~29 에서도 무료 휴식(+4)만으로 문턱을 넘을 수 있어,
-       드링크를 사지 않고 로테이션·광고 회복으로 한두 라운드 더 버티는 선택이 생긴다. */
+       드링크를 사지 않고 로테이션·광고 회복으로 한두 라운드 더 버티는 선택이 생긴다.
+
+     v126 — 호진님 확정 가격 개편(팀 드링크 600원 · 개인 회복 60원):
+       · 팀 드링크 1,200원/+20 → 600원/+10 (지친 선수 보너스 +5 → +3, 비율 유지)
+       · 선수 상세창에 '개인 체력 회복 +10 · 60원' — 그 선수 한 명만 회복(100 상한)
+       드링크는 팀 관리, 개인 회복은 '한 명만 급할 때' 쓰는 좁은 창구로 역할을 나눈다. */
   var COND_GATE = 30;
   var REST_GAIN = 4;
-  var DRINK_PRICE = 1200;       /* 체력 드링크 1회 가격(체력 +20) */
+  /* v126 — 값은 DS.V106 한 곳에서 읽는다(숫자가 두 곳에 적혀 어긋나는 일 방지) */
+  var DRINK_PRICE = (DS.V106 && DS.V106.drinkPrice) || 600;   /* 팀 체력 드링크 1회 가격(전원 +10) */
+  var HEAL_PRICE = (DS.V106 && DS.V106.healPrice) || 60;      /* 개인 체력 회복 1회 가격(1명 +10) */
+  var HEAL_GAIN = (DS.V106 && DS.V106.healGain) || 10;
   var COND_WARN = 55;
   var pendingStart = null;
 
@@ -6508,7 +6516,8 @@
      팀 공용 숫자 하나(S.condition)를 각 선수의 p.cond(0~100)로 나누었다.
        · 경기에 뛴 선발·교체만 체력이 줄고, 벤치에서 쉬운 선수는 경기 뒤 자동 회복(+16)
        · S.condition 은 '선발 11명 평균' — 킥오프 게이트(30)·xG·폼 곡선이 읽는 값은 그대로다
-       · 드링크(1,200원 · +20)와 무료 휴식(+4)은 전원에게 적용되고, 드링크는 지친 선수(40 미만)에게 +5 더
+       · 드링크(600원 · +10)와 무료 휴식(+4)은 전원에게 적용되고, 드링크는 지친 선수(40 미만)에게 +3 더
+       · v126 — 개인 체력 회복(60원 · +10)은 선수 상세창에서 그 선수 한 명에게만
        · 옛 세이브: p.cond 가 없으면 그 세이브의 S.condition 을 그대로 나눠 준다(진행 보존) */
   function condOf(p) {
     if (!p) { return 80; }
@@ -6545,6 +6554,20 @@
   function condClass(v) { return v >= 60 ? 'hi' : (v >= 30 ? 'mid' : 'lo'); }
   function condBarInner(v) {
     return '<i class="' + condClass(v) + '" style="width:' + clamp(Math.round(v), 0, 100) + '%"></i>';
+  }
+  /* v126 — 개인 체력 회복(60원 · +10). 선수 상세창에서 그 선수 한 명만 회복시킨다.
+     팀 드링크(600원 · 전원 +10)와 역할을 나눈다 — "한 명만 급할 때" 쓰는 좁은 창구.
+     이미 100(상한)이거나 금화가 모자라면 요금을 받지 않고 False 를 돌려준다. */
+  function healOnePlayer(p) {
+    if (!p) { return { ok: false, why: 'none' }; }
+    var before = condOf(p);
+    if (before >= (DS.V106.staminaMax || 100)) { return { ok: false, why: 'full', cond: before }; }
+    if (S.money < HEAL_PRICE) { return { ok: false, why: 'poor', cond: before, price: HEAL_PRICE }; }
+    S.money -= HEAL_PRICE;
+    setCond(p, before + HEAL_GAIN);
+    syncTeamCond();                      /* S.condition = 선발 11명 평균 재계산 */
+    save();
+    return { ok: true, id: p.id, name: p.name, before: before, gain: condOf(p) - before, cond: condOf(p), money: S.money, avg: S.condition };
   }
   /* 선수 카드·토큰·명부 공용 — 초록(60+)/노랑(30~59)/빨강(30 미만) */
   function condPipHTML(p, cls) {
@@ -8810,10 +8833,18 @@
 
       potGaugeHTML(p) +
 
-      /* v106 — 개인 체력(초록/노랑/빨강) */
-      (inSquad ? '<div class="pd-cond"><span class="pd-cond-l">체력</span>' +
-        '<span class="cond-bar pd-cond-bar"><i class="' + (condClass(condOf(p)) === 'lo' ? 'low' : '') + '" style="width:' + condOf(p) + '%"></i></span>' +
-        '<b class="' + condClass(condOf(p)) + '">' + condOf(p) + '</b><span class="tiny muted">/100</span></div>' : '') +
+      /* v106 — 개인 체력(초록/노랑/빨강) · v126 — 그 선수만 회복하는 버튼 */
+      (inSquad ? (function () {
+        var cv = condOf(p), full = cv >= (DS.V106.staminaMax || 100), poor = S.money < HEAL_PRICE;
+        return '<div class="pd-cond"><span class="pd-cond-l">체력</span>' +
+          '<span class="cond-bar pd-cond-bar"><i class="' + (condClass(cv) === 'lo' ? 'low' : '') + '" style="width:' + cv + '%"></i></span>' +
+          '<b class="' + condClass(cv) + '">' + cv + '</b><span class="tiny muted">/100</span>' +
+          '<button class="pd-heal" type="button" data-act="condheal" data-id="' + p.id + '"' +
+          (full || poor ? ' disabled aria-disabled="true"' : '') +
+          ' title="' + (full ? '체력이 이미 가득 찾습니다' : (poor ? '금화가 부족합니다 — ' + fmt(HEAL_PRICE) : '그 선수 한 명만 체력을 +' + HEAL_GAIN + ' 회복합니다')) + '">' +
+          '💚 체력 회복 +' + HEAL_GAIN + ' · ' + fmt(HEAL_PRICE) + '원</button>' +
+          '</div>';
+      })() : '') +
 
       /* v80 — 베테랑: 플레잉 코치 배지 · 노련미 각성(후반 조커) */
       veteranInfoHTML(p) +
@@ -16341,6 +16372,19 @@
       return;
     }
     if (act === 'condclub') { closeModal(); setTab('club'); return; }
+    /* v126 — 개인 체력 회복: 선수 상세창에서 그 선수 한 명만 +10 · 60원 */
+    if (act === 'condheal') {
+      var hp = byId(t.getAttribute('data-id'));
+      if (!hp) { return; }
+      var hr = healOnePlayer(hp);
+      if (!hr.ok) {
+        toast(hr.why === 'full' ? '이미 체력이 가득 찾습니다.' : ('금화가 부족합니다 — 개인 회복 ' + fmt(HEAL_PRICE)));
+        return;
+      }
+      playerModal(hp); renderAll();          /* 모달과 메인(체력 바·금화) 동기화 */
+      toast(shortName(hr.name) + ' 체력 +' + hr.gain + ' (현재 ' + hr.cond + ')');
+      return;
+    }
     /* v98 ⑩ · ⑪ — 보상형 광고 */
     if (act === 'adsheet') { adSheet(); return; }
     if (act === 'adgold') { startAdReward('gold'); return; }
@@ -18761,6 +18805,59 @@
       }
     },
     /* ═════════ v125 QA — 개성 실효 · 각성(+2/+1) · 벤치 EXP 50% · 비서 상시 버프 2줄 · 구단주 시즌 지원금 ═════════ */
+    v126: {
+      /* 팀 드링크·개인 회복 가격/수치(코드 상수와 데이터 상수 둘 다) */
+      price: function () {
+        return { drinkPrice: DRINK_PRICE, drinkGain: DS.V106.drinkGain, tiredBonus: DS.V106.drinkTiredBonus,
+          healPrice: HEAL_PRICE, healGain: HEAL_GAIN, dataDrink: DS.V106.drinkPrice, dataHeal: DS.V106.healPrice };
+      },
+      /* 선수 상세창을 실제로 열고 개인 회복 버튼의 말·비활성 상태를 돌려준다 */
+      playerHealBtn: function (id) {
+        var p = byId(id) || (S.squad && S.squad[0]);
+        if (!p) { return null; }
+        playerModal(p);
+        var el = document.getElementById('modal');
+        var b = el ? el.querySelector('[data-act="condheal"]') : null;
+        return { id: p.id, name: p.name, cond: condOf(p), avg: S.condition, money: S.money,
+          has: !!b, label: b ? b.innerText.replace(/\s+/g, ' ').trim() : '', disabled: b ? !!b.disabled : null,
+          title: b ? b.getAttribute('title') : '' };
+      },
+      /* 실제 개인 회복(클릭과 같은 경로) */
+      heal: function (id) {
+        var p = byId(id) || (S.squad && S.squad[0]);
+        if (!p) { return null; }
+        var m0 = S.money, c0 = condOf(p), a0 = S.condition;
+        var r = healOnePlayer(p);
+        return { ok: !!r.ok, why: r.why || '', id: p.id, name: p.name, before: c0, after: condOf(p),
+          gain: condOf(p) - c0, moneyBefore: m0, moneyAfter: S.money, spent: m0 - S.money,
+          avgBefore: a0, avgAfter: S.condition };
+      },
+      /* 실제 팀 드링크(conddrink 와 같은 경로) — 선수별 증감까지 */
+      teamDrink: function () {
+        if (S.money < DRINK_PRICE) { return { ok: false, why: 'poor' }; }
+        var m0 = S.money, a0 = S.condition, before = S.squad.map(function (p) { return condOf(p); });
+        S.money -= DRINK_PRICE;
+        teamCond(DS.V106.drinkGain, { tiredBonus: DS.V106.drinkTiredBonus, tiredBelow: 40 });
+        save();
+        return { ok: true, spent: m0 - S.money, avgBefore: a0, avgAfter: S.condition,
+          rows: S.squad.map(function (p, i) { return { id: p.id, name: p.name, before: before[i], after: condOf(p), d: condOf(p) - before[i] }; }) };
+      },
+      /* 체력 모달(킥오프 앞·메디컬룸) 문구 — 드링크 버튼 값이 새 가격인지 */
+      condPanel: function () {
+        openConditionModal('league', {});
+        var el = document.getElementById('modal');
+        return el ? el.innerText.replace(/\s+/g, ' ').trim() : '';
+      },
+      /* 비서 튜토리얼 ② 체력 카드 본문(옛 1,200원·+20 잔재 확인) */
+      tutText: function () {
+        for (var i = 0; i < SEC_TUT_CACHE.length; i++) {
+          if (SEC_TUT_CACHE[i].k === 'cond') { var c = SEC_TUT_CACHE[i]; return typeof c.b === 'function' ? c.b() : c.b; }
+        }
+        return '';
+      },
+      /* 선수 체력 지정(검수용) */
+      setCond: function (id, v) { var p = byId(id); if (!p) { return false; } setCond(p, v); syncTeamCond(); save(); return condOf(p); }
+    },
     v125: {
       /* 개성 10종 데이터(8종 + 기복·폭군) */
       traits: function () {

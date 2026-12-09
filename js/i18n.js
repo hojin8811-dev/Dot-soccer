@@ -440,13 +440,13 @@
   /* ───────────────────────── 제목·메타 ───────────────────────── */
   /* v116 — 긴급 수정(가독성·겹침·이름 표시). 문구는 7개 언어로 손번역. */
   var TITLES = {
-    ko: '꼬마일레븐 FC v125 — 개성(특기) 8종 실제 효과 · 한계 돌파 잠재 +2/즉시 OVR +1 · 벤치 경험치 50% · 스페셜 비서 상시 버프 2줄 · 7개 언어 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v125 — 8 Traits Now Really Work (Clutch · Gale · Artist · Spirit · Leader · Cool · Odd · Diligent) · Awaken +2 Potential & Instant +1 OVR · Bench EXP 50% · Special Secretaries Always-On Buffs · 7 Languages · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v125 — 個性(特技)8種が実際に機能 · 限界突破で潜在+2/即時OVR+1 · ベンチ経験値50% · スペシャル秘書は常時バフ2行 · 7言語 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v125 — 8種個性(特技)實際生效 · 突破極限潛力+2/立即OVR+1 · 替補經驗值50% · 特別秘書常駐兩行加成 · 7種語言 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v125 — 8 tính cách (đặc kỹ) hoạt động thật · Đột phá giới hạn +2 tiềm năng & OVR +1 ngay · Dự bị nhận 50% EXP · Thư ký đặc biệt buff thường trực 2 dòng · 7 ngôn ngữ · RPG quản lý CLB',
-    es: 'Little Eleven FC v125 — 8 rasgos (especialidades) que funcionan de verdad · Superación de límite +2 de potencial y +1 de OVR inmediato · Suplentes 50% de EXP · Secretarias especiales con bonos permanentes · 7 idiomas · RPG de gestión de club',
-    pt: 'Little Eleven FC v125 — 8 traços (especiais) que funcionam de verdade · Superação de limite +2 de potencial e +1 de OVR imediato · Reservas recebem 50% de EXP · Secretárias especiais com bônus permanentes · 7 idiomas · RPG de gestão de clube'
+    ko: '꼬마일레븐 FC v126 — 팀 체력 드링크 600원(+10) · 선수 상세창 개인 체력 회복 60원(+10) · 개성(특기) 8종 실제 효과 · 7개 언어 · 축구 구단 경영 RPG',
+    en: 'Little Eleven FC v126 — Team Stamina Drink 600 (＋10) · Per-Player Stamina Heal 60 (＋10) in the player sheet · 8 Traits Really Work · 7 Languages · Football Club Manager RPG',
+    ja: 'リトルイレブンFC v126 — チーム体力ドリンク600(+10) · 選手詳細で個人体力回復60(+10) · 個性(特技)8種が実際に機能 · 7言語 · サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC v126 — 全隊體力飲料600(+10) · 選手詳情個人體力回復60(+10) · 8種個性(特技)實際生效 · 7種語言 · 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC v126 — Nước tăng lực đội 600 (+10) · Hồi thể lực riêng 60 (+10) trong hồ sơ cầu thủ · 8 tính cách hoạt động thật · 7 ngôn ngữ · RPG quản lý CLB',
+    es: 'Little Eleven FC v126 — Bebida de resistencia del equipo 600 (+10) · Recuperación individual 60 (+10) en la ficha del jugador · 8 rasgos que funcionan de verdad · 7 idiomas · RPG de gestión de club',
+    pt: 'Little Eleven FC v126 — Bebida de resistência do time 600 (+10) · Recuperação individual 60 (+10) na ficha do jogador · 8 traços que funcionam de verdade · 7 idiomas · RPG de gestão de clube'
   };
 
 
