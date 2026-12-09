@@ -1,0 +1,57 @@
+/* ═════════ v137 — 은퇴식 전용 일러스트 · 고별전 입장 수익/체력 0 ═════════
+   ① 은퇴식 모달: story-retire.webp(900×600)를 story-* 모달 규격 그대로 3:2 로 보여 준다.
+      왼쪽 = 일러스트 + 선수 소개 · 헌정 한 줄 / 오른쪽 = 고별전 · 전직 3종.
+      844×390 가로에서 일러스트가 잘리지 않고, 전직 직책 카드까지 한 화면에 들어오게 압축한다.
+   ② 고별전 결과서의 '컨디션' 줄은 체력 소모가 없다는 문구로 바뀐다(noCost). */
+.retire-grid { display: flex; gap: 10px; align-items: flex-start; }
+.retire-left { flex: 0 0 33%; min-width: 0; }
+.retire-right { flex: 1 1 auto; min-width: 0; }
+
+.retire-art {
+  position: relative; border-radius: 12px; overflow: hidden; background: #0b2b24;
+  aspect-ratio: 3 / 2; box-shadow: var(--shadow2);
+}
+.retire-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; display: block; }
+.retire-fade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(8,35,30,0) 48%, rgba(8,35,30,.62) 100%); }
+.retire-tag {
+  position: absolute; left: 6px; bottom: 5px; height: 16px; padding: 0 6px; border-radius: 999px;
+  display: inline-flex; align-items: center; font-size: 7.5px; font-weight: 900; letter-spacing: -.2px;
+  background: rgba(11,43,36,.72); color: #eaf6dd; border: 1px solid rgba(240,193,90,.5);
+}
+.retire-id { display: flex; flex-direction: column; gap: 0; margin-top: 4px; }
+.retire-who { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+.retire-face { width: 34px; height: 41px; border-radius: 9px; overflow: hidden; flex: 0 0 auto; background: var(--card3); box-shadow: var(--shadow1); }
+.retire-face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; display: block; }
+.retire-id .pd-nick { font-size: 8.5px; line-height: 1.2; }
+.retire-id .pd-name { font-size: 12.5px; letter-spacing: -.4px; line-height: 1.25; }
+.retire-id .pd-name small { font-size: 8.5px; }
+.retire-id .tiny { font-size: 8.5px; line-height: 1.35; }
+.retire-dedi {
+  margin-top: 3px; padding: 3px 6px 3px 7px; border-radius: 8px; border-left: 3px solid #d8a53a;
+  background: linear-gradient(90deg, #fff7e0, rgba(255,247,224,0)); color: #6b4d10;
+  font-size: 9px; font-weight: 800; line-height: 1.4; letter-spacing: -.2px;
+}
+
+/* 오른쪽 열은 세로 여유가 없으므로 이 시트에서만 간격·높이를 줄인다 */
+.retire-right .band { margin: 4px 0 2px; font-size: 10.5px; }
+.retire-right .band:first-child { margin-top: 0; }
+.retire-right .card.tight { padding: 3px 6px; }
+.retire-right .tiny.muted { font-size: 9px; line-height: 1.42; }
+.retire-right .staff-picks { gap: 3px; }
+.retire-right .staff-pick { padding: 3px 6px; }
+.retire-right .sp-ico { width: 24px; height: 24px; font-size: 13px; }
+.retire-right .sp-txt b { font-size: 10px; }
+.retire-right .sp-txt span { font-size: 8px; }
+.retire-acts { display: flex; gap: 5px; margin-top: 4px; }
+.retire-acts .btn { margin-top: 0 !important; height: 32px; padding: 0 10px; font-size: 11px; }
+.retire-acts .btn.primary, .retire-acts .btn.ghost:first-child { flex: 1 1 auto; min-width: 0; }
+.retire-acts .btn.ghost:last-child { flex: 0 0 auto; }
+
+/* 세로·좁은 화면은 지금까지처럼 위아래로 쌓는다 */
+@media (max-width: 700px), (orientation: portrait) {
+  .retire-grid { flex-direction: column; gap: 6px; }
+  .retire-left { flex: 0 0 auto; width: 100%; }
+  .retire-art { max-width: 320px; }
+  .retire-id .tiny { font-size: 10px; }
+  .retire-dedi { font-size: 10px; }
+}
