@@ -2345,6 +2345,7 @@
         bkCards([
           ['기본 비서', '<b>강준호</b> (무료). 스페셜 11명은 상점에서 1,900원~.'],
           ['스페셜 비서 11명', '공통 <b>경기 수익 +5%</b> + 개성 1줄 — 경기 EXP +6% · 스폰서 +4% · 팬 +10% · 상대 결정력 −2% · 훈련 +5% · 시즌 상금 +3% · 스카우트 +1명 · 카드 코스트 −2 · 이적 4% 할인 · 경기 후 컨디션 +1 · 유소년 +5%. <b>포메이션 조건 없이 상시</b>.'],
+          ['비서 보유 누적 보너스 (v134)', '스페셜 비서를 <b>보유한 수만큼</b> 경기 수익 <b>+2%</b> · 경기 EXP <b>+2%</b>가 상시 누적됩니다(1명 +2% / 전지 11명 <b>+22%</b>). <b>장착(모신) 비서의 효과(공통 +5%)와 별개</b>로 더해집니다. 현재 수치는 <b>비서실</b>과 상점 <b>스페셜 비서</b> 탭 상단에서 같은 값으로 볼 수 있습니다.'],
           ['구단주 응원 팩', '<b>1,900원</b> (1회) — 👑 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 <b>3,000</b> + <b>매 시즌 시작 1,500</b>.'],
           ['폭죽·엠블럼 스킨', 'v128 — 단품 <b>900원</b> 통일(비소모성 · 영구). 골 폭죽 5종 · 엠블럼 5종 중 기본 2종(<b>황금 불꽃</b>·<b>클래식</b>)은 무료. 득점 연출 색·모양과 구단 문장 테두리가 바뀌고, 예전에 금화로 산 스킨도 계속 쓸 수 있습니다.'],
           ['금화 충전 (v133)', '구단 상점 <b>금화 충전</b> 탭 — <b>1,200원 10,000 · 3,300원 35,000 · 5,500원 70,000 · 9,900원 150,000</b>. <b>소모성(반복 구매)</b>이고 결제 즉시 <b>현재 열려 있는 구단</b>에 들어가 세이브에 저장됩니다(다른 슬롯 구단에는 가지 않습니다).'],
@@ -3585,6 +3586,8 @@
   }
   function secShowBrief() {
     if (!S.lastReport) { return false; }
+    /* v134 — 시즌이 끝난 뒤에는 포스트매치 보고를 띄우지 않는다(결산 시트가 주인공) */
+    if (S.seasonOver) { return false; }
     var h = secBriefHTML();
     if (!h) { return false; }
     return !!secStageOpen('b', h, true);
@@ -3753,12 +3756,15 @@
       '<div class="sr-tag">' + esc(sec.tag) + '</div></div>' +
       '<div><div class="sr-say">“' + secGreeting() + '”</div>' +
       secLinesHTML(sec.id) +
+      /* v134 — 보유 누적 보너스(장착 효과와 별개) */
+      secOwnHTML() +
       '<div class="sr-acts">' + acts + '</div>' +
       '<div class="sec-h4"><b>보고할 일</b><span>' + (n.length ? n.length + '건' : '없음') + '</span></div>' + rows +
       '</div></div>' +
       '<div class="sec-h4"><b>비서 교체</b><span>기본 ' + secBasicIds().length + '명 무료 · 스페셜 ' + (DS.SECRETARIES.length - secBasicIds().length) + '명' + (iapShopOn() ? '은 상점에서 해금' : '은 준비 중') + '</span></div>' +
       '<div class="sec-roster">' + secRosterHTML() + '</div>' +
-      '<div class="tiny muted" style="margin-top:6px">스페셜 비서는 <b>누구나 경기 수익 +5%</b>가 늘 켜지고, 저마다 <b>개성 효과 1줄</b>이 더 붙습니다. 포메이션과 상관없이 항상 적용됩니다. 기본 비서(강준호)는 무료이고, 한하늘은 스페셜로 상점에서 엽니다.' +
+      '<div class="tiny muted" style="margin-top:6px">' +
+      esc(T('스페셜 비서는 누구나 경기 수익 +5%가 늘 켜지고, 저마다 개성 효과 1줄이 더 붙습니다. 포메이션과 상관없이 항상 적용됩니다. 보유한 스페셜 비서 수만큼 경기 수익·경기 EXP가 한 명당 +2%씩 더 누적됩니다(장착한 비서와 별개). 기본 비서(강준호)는 무료입니다.')) +
       (iapShopOn() ? ' 스페셜 비서는 상점에서 한 명씩(1,900원) 해금합니다.' : '') + '</div>',
       'sec-sheet');
   }
@@ -8362,7 +8368,11 @@
     /* v25c (L7) — 체력 모달을 닫으면 '곧 시작할 경기' 예약도 함께 지운다.
        남겨 두면 클럽 탭 회복 카드에 '킥오프' 버튼이 살아나 경기가 엉뚱하게 시작됐다. */
     pendingStart = null;
-    if (wasReport && currentTab === 'match') { setTab('home'); global.setTimeout(secAfterMatch, 240); }
+    if (wasReport && currentTab === 'match') {
+      /* v134 — 시즌 최종전 결과서면 홈으로 돌아가기 전에 비서 보고 무대를 먼저 내린다 */
+      if (S && S.seasonOver) { try { secClose(); } catch (eSC2) { /* 무시 */ } }
+      setTab('home'); global.setTimeout(secAfterMatch, 240);
+    }
   }
   function setSheet(title, body, cls, cast) {
     var m = document.getElementById('modal');
@@ -11841,6 +11851,14 @@
   function openSeasonReview() {
     var rv = ensureSeasonReview();
     if (!rv) { return; }
+    /* v134 — 결산 시트가 비서 보고에 가리지 않게(z-index: #m-sec > #modal).
+       시즌 최종전 결과서를 닫으면 결산이 열리는데, 그 전 라운드 비서 보고 무대가
+       DOM 에 'on' 으로 남아 있으면(경기 중엔 CSS 로 가려지고 홈으로 돌아오면 다시 보임)
+       결산이 그 아래 깔려 '확인'을 한 번 눌러야 보였다(v132 캡처 37라운드 보고가 결산을 덮음).
+       결산을 여는 순간 비서 보고 무대를 바로 내리고, 이번 라운드 보고는 끝난 것으로 표시한다. */
+    try {
+      if (S.seasonOver) { secBriefMark(); secClose(); }
+    } catch (eSC) { /* 비서 모듈 없음 — 무시 */ }
     var i, poHTML = '', proHTML = '', relHTML = '';
     for (i = 0; i < rv.playoff.length; i++) {
       var L = rv.playoff[i];
@@ -13637,10 +13655,48 @@
   /* ═══════════════ v107 — 감독 트리·시너지·비서·스킨·프레스티지·월드컵·광장 ═══════════════ */
   function v107() { return DS.V107 ? DS.V107.ensure(S) : null; }
   function secSubV(k) {
-    var v = v107();
-    if (!v) { return 0; }
+    var v = v107(), base = 0;
     var id = (S.secretary && S.secretary.id) || '';
-    return DS.V107.secSub(id, k);
+    if (v) { base = DS.V107.secSub(id, k); }
+    return base + secOwnBonus(k);
+  }
+  /* ═════════ v134 — 보유 스페셜 비서 누적 패시브 ═════════
+   호진님: *"유료 비서 보유 1명당 경기 수익 +2% · 경기 EXP +2%가 누적"*.
+   장착(모신) 비서 1명의 기존 효과(공통 경기 수익 +5% + 개성 1줄)는 그대로 두고,
+   **보유한 스페셜 비서 수**만큼 경기 수익·경기 EXP 가 상시 더해진다(11명 전부 = +22% / +22%).
+   실제 지급 경로는 secSubV 하나라 — v42Income(경기 수입)과 awardMatchExp(경기 EXP)가
+   따로 계산하지 않고 이 함수를 그대로 읽는다(화면·설명·실지급이 같은 값을 본다). */
+  var SEC_OWN_PER = 0.02;
+  function secPremiumIds() {
+    var out = [], i, s, arr = DS.SECRETARIES || [];
+    for (i = 0; i < arr.length; i++) {
+      s = arr[i];
+      if (s && s.premium === true) { out.push(s.id); }
+    }
+    return out;
+  }
+  function secOwnIds() {
+    var ids = secPremiumIds(), out = [], i;
+    for (i = 0; i < ids.length; i++) { if (iapOwns(ids[i])) { out.push(ids[i]); } }
+    return out;
+  }
+  function secOwnCount() { return secOwnIds().length; }
+  function secPremiumCount() { return secPremiumIds().length; }
+  function secOwnBonus(k) {
+    if (k !== 'income' && k !== 'exp') { return 0; }
+    return secOwnCount() * SEC_OWN_PER;
+  }
+  /* 비서실·상점이 같이 읽는 한 줄(화면과 실효과가 같은 출처) */
+  function secOwnPctText(n) { return Math.round((n || 0) * 200) / 100; }
+  function secOwnHTML(compact) {
+    var n = secOwnCount(), tot = secPremiumCount(), pct = secOwnPctText(n);
+    return '<div class="sec-lines sec-own' + (compact ? ' cp' : '') + '">' +
+      '<div class="sl-main"><b>' + esc(T('보유')) + '</b><span>' +
+      esc(T('{n}/{m}명 · 경기 수익 +{a}% · 경기 EXP +{b}%', { n: n, m: tot, a: pct, b: pct })) +
+      '</span><em class="on">' + esc(T('상시')) + '</em></div>' +
+      '<div class="sl-sub"><b>' + esc(T('안내')) + '</b><span>' +
+      esc(T('스페셜 비서를 한 명 보유할 때마다 경기 수익 +2% · 경기 EXP +2%가 누적됩니다 — 장착한 비서의 효과와 별개로 항상 적용')) +
+      '</span></div></div>';
   }
   /* v125 — 비서 개성 [훈련 성장 +5%] 배율(없으면 1) */
   function trainSecMult() { return 1 + secSubV('train'); }
@@ -19122,6 +19178,14 @@
       condCost: condCostOf,
       /* v132 — 수석코치 한 줄 총평을 합성 리포트로 바로 돌려 본다(문구 검수 전용) */
       coachLine: function (r) { return coachOneLine(r || {}); },
+      /* v134 — 보유 스페셜 비서 누적 보너스 검수(하네스 전용)
+         보유 수 · 누적 % · 실제로 v42Income/경기 EXP 에 걸리는 계수(secSubV)를 한 번에 본다. */
+      secOwn: function () {
+        return { n: secOwnCount(), tot: secPremiumCount(), ids: secOwnIds(),
+          per: SEC_OWN_PER, pct: secOwnPctText(secOwnCount()),
+          sub: { income: secSubV('income'), exp: secSubV('exp'), sponsor: secSubV('sponsor') } };
+      },
+      secOwnLine: function () { return secOwnHTML(); },
       condCostText: condCostText,
       /* v105 — 방출·정원 초과 시트 QA(하네스 전용) */
       squadSheet: function (pending) {

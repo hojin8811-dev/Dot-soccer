@@ -599,7 +599,9 @@
   };
   /* 가족 지표에서 변형 지표를 만든다 — 수비형은 라인·압박을 낮추고, 공격형은 폭·템포를 올린다 */
   function v60Metrics(base, kind) {
-    var d = kind === 'D' ? { press: -5, line: -4, width: -3, tempo: -3 } : { press: 4, line: 3, width: 4, tempo: 4 };
+    /* v134 — D 변형의 라인 하강 폭을 줄인다(−4 → −2). 수비형 변형이 라인을 너무 내려
+       공격이 자기 진영에서 끊기는 원인이었다(실측: 4-1-4-1D 라인 120 vs 4-2-3-1 103). */
+    var d = kind === 'D' ? { press: -3, line: -2, width: -3, tempo: -3 } : { press: 4, line: 3, width: 4, tempo: 4 };
     return {
       press: clamp(base.press + d.press, 20, 99), line: clamp(base.line + d.line, 20, 99),
       width: clamp(base.width + d.width, 20, 99), tempo: clamp(base.tempo + d.tempo, 20, 99)
@@ -681,9 +683,12 @@
        attFwd    공격에 남기는 인원
      ══════════════════════════════════════════════════════════════════════════ */
   var MU_TRAITS = {
-    '4-2-3-1': { nick: '두 줄 압박',      wing: 1.6, wideFwd: 2, center: 1.2, flankDef: 1.1, centerDef: 2.0, lineH: 1.5, sit: 0.2, siege: 1.4, build: 1.4, twoLine: 1.0, attFwd: 3, backN: 4 },
+    /* v134 — 4-2-3-1 은 wing·space·siege·build 를 모두 갖고 있어 상성 합이 늘 1위였다(실측 16R 38점 · xG +0.9/경기).
+       centerDef 2.0→1.7 · siege 1.4→1.2 · build 1.4→1.2 로 낮춰 '1강'을 없앤다. */
+    '4-2-3-1': { nick: '두 줄 압박',      wing: 1.6, wideFwd: 2, center: 1.2, flankDef: 1.1, centerDef: 1.7, lineH: 1.5, sit: 0.2, siege: 1.2, build: 1.2, twoLine: 1.0, attFwd: 3, backN: 4 },
     '4-3-3':   { nick: '넓은 삼각',        wing: 1.6, wideFwd: 2, center: 1.0, flankDef: 1.1, centerDef: 1.3, lineH: 1.0, sit: 0.2, siege: 1.0, build: 1.2, twoLine: 0.6, attFwd: 3, backN: 4 },
-    '4-1-4-1': { nick: '두 줄 블록',       wing: 1.4, wideFwd: 2, center: 1.4, flankDef: 1.4, centerDef: 1.0, lineH: 0.7, sit: 0.5, siege: 1.1, build: 1.1, twoLine: 1.4, attFwd: 1, backN: 4 },
+    /* v134 — 4-1-4-1 두 줄 블록의 중앙 수비가 1.0(4-2-3-1 의 절반)이라 하프스페이스에 그대로 뚫렸다. 1.0 → 1.3. */
+    '4-1-4-1': { nick: '두 줄 블록',       wing: 1.4, wideFwd: 2, center: 1.4, flankDef: 1.4, centerDef: 1.3, lineH: 0.7, sit: 0.5, siege: 1.1, build: 1.1, twoLine: 1.4, attFwd: 1, backN: 4 },
     '4-4-2':   { nick: '중앙 다이아',      wing: 0.6, wideFwd: 0, center: 1.5, flankDef: 0.4, centerDef: 1.5, lineH: 0.9, sit: 0.6, siege: 1.3, build: 1.1, twoLine: 1.2, attFwd: 2, backN: 4 },
     '4-2-2-2': { nick: '하프스페이스',     wing: 0.8, wideFwd: 0, center: 1.8, flankDef: 0.8, centerDef: 1.7, lineH: 1.3, sit: 0.2, siege: 1.2, build: 1.0, twoLine: 0.8, attFwd: 2, backN: 4 },
     '4-1-3-2': { nick: '전방 다이아',      wing: 0.5, wideFwd: 0, center: 1.7, flankDef: 0.4, centerDef: 1.0, lineH: 1.1, sit: 0.3, siege: 1.0, build: 1.0, twoLine: 0.8, attFwd: 2, backN: 4 },
@@ -691,7 +696,10 @@
     '3-4-2-1': { nick: '윙백·두 10번',     wing: 2.0, wideFwd: 0.5, center: 1.6, flankDef: 1.2, centerDef: 0.8, lineH: 1.1, sit: 0.3, siege: 0.9, build: 0.9, twoLine: 0.6, attFwd: 1, backN: 3 },
     '3-2-4-1': { nick: '박스 미드필더',    wing: 1.8, wideFwd: 0.6, center: 1.8, flankDef: 1.0, centerDef: 1.2, lineH: 1.4, sit: 0.0, siege: 0.9, build: 1.0, twoLine: 0.5, attFwd: 1, backN: 3 },
     '3-4-1-2': { nick: '스리백 더블 볼란테', wing: 1.9, wideFwd: 0.4, center: 1.6, flankDef: 1.1, centerDef: 1.5, lineH: 1.0, sit: 0.4, siege: 0.9, build: 0.9, twoLine: 0.7, attFwd: 2, backN: 3 },
-    '5-3-2':   { nick: '5백 역습',         wing: 1.4, wideFwd: 0.3, center: 1.2, flankDef: 1.9, centerDef: 1.5, lineH: 0.0, sit: 1.5, siege: 0.0, build: 0.6, twoLine: 1.0, attFwd: 2, backN: 5 },
+    /* v134 — 5-3-2 는 lineH 0 · siege 0 이라 상대 지공(siege>=1.2)에 −1.8 을 그대로 맞고
+       자기 공격도 0 에서 출발했다(실측 16R 12점 · xG 9.8:20.5 · 5백인데 상대 xG 최다).
+       lineH 0.5 · siege 0.3 · sit 1.4 로 다듬어 '버티다 한 방'이 실제로 되게 한다. */
+    '5-3-2':   { nick: '5백 역습',         wing: 1.4, wideFwd: 0.3, center: 1.2, flankDef: 1.9, centerDef: 1.5, lineH: 0.5, sit: 1.4, siege: 0.3, build: 0.6, twoLine: 1.0, attFwd: 2, backN: 5 },
     '5-2-2-1': { nick: '5백·두 10번',      wing: 1.4, wideFwd: 0.3, center: 1.4, flankDef: 1.9, centerDef: 1.6, lineH: 0.5, sit: 1.6, siege: 0.1, build: 0.6, twoLine: 1.0, attFwd: 1, backN: 5 },
     '3-3-1-3': { nick: '초공격 3톱',       wing: 1.7, wideFwd: 2, center: 1.3, flankDef: 0.9, centerDef: 1.0, lineH: 1.9, sit: 0.0, siege: 0.6, build: 0.8, twoLine: 0.4, attFwd: 3, backN: 3 },
     '4-2-4':   { nick: '클래식 4톱',       wing: 1.7, wideFwd: 2, center: 0.8, flankDef: 0.7, centerDef: 0.6, lineH: 1.4, sit: 0.0, siege: 0.7, build: 0.8, twoLine: 0.5, attFwd: 4, backN: 4 }
@@ -722,7 +730,24 @@
   DS.MU_SCRIPT = MU_SCRIPT;
   DS.MU_AXIS_KO = MU_AXIS_KO;
   DS.muTraitsOf = function (key) {
-    return MU_TRAITS[DS.familyOf(key)] || MU_TRAITS['4-4-2'];
+    var base = MU_TRAITS[DS.familyOf(key)] || MU_TRAITS['4-4-2'];
+    var f = FORMATIONS[key], out, k;
+    /* v134 — 변형(D/W)이 가족 특성을 그대로 쓰면 '수비형으로 바꿔도 수비가 그대로'였다.
+       실측 16라운드: 4-4-2D · 4-1-4-1D 가 가족 표정 그대로 상대 측면에 뚫렸고,
+       공격형(W) 변형만 wing·wideFwd 이득을 봤다. D 는 측면·중앙 수비·두 줄에 +, W 는 공격에 +. */
+    if (!f || !f.variant) { return base; }
+    out = {};
+    for (k in base) { if (Object.prototype.hasOwnProperty.call(base, k)) { out[k] = base[k]; } }
+    if (f.kind === 'D') {
+      out.flankDef = Math.round((out.flankDef + 0.25) * 100) / 100;
+      out.centerDef = Math.round((out.centerDef + 0.20) * 100) / 100;
+      out.twoLine = Math.round((out.twoLine + 0.20) * 100) / 100;
+      out.lineH = Math.max(0, Math.round((out.lineH - 0.30) * 100) / 100);
+    } else {
+      out.wing = Math.round((out.wing + 0.20) * 100) / 100;
+      out.wideFwd = Math.round((out.wideFwd + 0.20) * 100) / 100;
+    }
+    return out;
   };
   /* 상성 판정 — 규칙 6개. 결과는 -2.0 ~ +2.0 (1.0 ≈ OVR 3점). */
   DS.matchupOf = function (myKey, oppKey) {
@@ -732,18 +757,20 @@
     function add(v, ax) { score += v; axes.push({ ax: ax, v: Math.round(v * 100) / 100 }); }
     if (me !== op) {
       /* ① 측면 과부하 — 상대 측면 수비가 얇으면 2대1로 벌린다 */
-      if (A.wing >= 1.4 && B.flankDef <= 0.5) { add(1.2, 'wing'); }
-      else if (A.wing >= 1.4 && B.flankDef <= 0.85) { add(1.0, 'wing'); }
+      /* v134 — 상성 축·상한 완화(실측 16R: 4-2-3-1 계열 상성 +4.6 vs 4-4-2D −0.55 — 출발 전력 5 OVR 차).
+         wing 1.2→1.0 / space 1.0→0.8 · 0.5→0.4 / counter 1.6→1.2 · 1.2→0.9 / siege −1.8→−1.0. */
+      if (A.wing >= 1.4 && B.flankDef <= 0.5) { add(1.0, 'wing'); }
+      else if (A.wing >= 1.4 && B.flankDef <= 0.85) { add(0.85, 'wing'); }
       else if (A.wing >= 1.4 && B.flankDef >= 1.7) { add(-0.4, 'wingLocked'); }
       /* ② 3백 뒤 공간 — 넓은 전방 3인이 3백 옆·뒤를 노린다 */
-      if (B.backN === 3 && A.wideFwd >= 2) { add(1.0, 'space'); }
-      else if (B.lineH >= 1.0 && A.attFwd >= 2 && A.wideFwd >= 1) { add(0.5, 'space'); }
+      if (B.backN === 3 && A.wideFwd >= 2) { add(0.8, 'space'); }
+      else if (B.lineH >= 1.0 && A.attFwd >= 2 && A.wideFwd >= 1) { add(0.4, 'space'); }
       /* ③ 두 줄 블록 — 상대 후방 빌드업의 길목을 잠근다 */
       if (A.twoLine >= 1.2 && B.build >= 1.1) { add(0.7, 'block'); }
       /* ④ 5백 역습 — 상대 라인이 높고 전진 인원이 많으면 뒷공간이 열린다 */
-      if (A.sit >= 1.2 && B.lineH >= 1.0 && B.attFwd >= 3) { add(1.6, 'counter'); }
-      else if (A.sit >= 1.2 && B.lineH >= 1.0 && B.attFwd >= 2) { add(1.2, 'counter'); }
-      if (A.sit >= 1.2 && B.siege >= 1.2) { add(-1.8, 'siege'); }
+      if (A.sit >= 1.2 && B.lineH >= 1.0 && B.attFwd >= 3) { add(1.2, 'counter'); }
+      else if (A.sit >= 1.2 && B.lineH >= 1.0 && B.attFwd >= 2) { add(0.9, 'counter'); }
+      if (A.sit >= 1.2 && B.siege >= 1.2) { add(-1.0, 'siege'); }
       /* ⑤ 중앙 점유 — 상대 중앙 수비가 얇으면 하프스페이스로 찌른다 */
       if (A.center >= 1.6 && B.centerDef <= 1.0) { add(0.8, 'center'); }
       else if (A.center >= 1.6 && B.centerDef >= 1.8) { add(-0.4, 'centerBlocked'); }
@@ -862,18 +889,22 @@
       shortBias: 1.7, longBias: -1.3, throughBias: 0.7, crossBias: 0.6, shootBias: 0.88,
       runCount: 1, fwStay: 0, blockBank: 12.2, blockWidth: 0.90, longBallAfterWin: 0
     },
-    counter: {
-      key: 'counter', name: '질식 역습', short: 'BLOCK', color: '#3f7fb8',
-      line: '두 줄 블록으로 내려앉아 탈취 후 한 번에 찌른다',
-      /* v132 — v131까지 press/line -10 · width -8 · fwStay 15 · blockBank 8.2 였는데,
+    /* v132 — v131까지 press/line -10 · width -8 · fwStay 15 · blockBank 8.2 였는데,
          실측(같은 스쿼드 8경기): 슛 12:69 · xG 3.1:12.9 · 점유 38% — 뒤 라인이 골문 앞까지
          내려앉고 최전방과 27단위 벌어져 공을 뺏어도 연결이 없었다(질식이 아니라 죽은 성향).
          동급 감독(m02)과 은급 감독(m10)이 나란히 최하위권이었다. 블록은 유지하되
          라인·압박을 올리고 최전방을 내려 간격을 붙인다(역습 성격은 longBallAfterWin 로 유지). */
-      press: -6, line: -6, width: -4, tempo: 2,
-      counterPress: 0, supportGap: 10.2, maxPass: 62,
-      shortBias: -0.6, longBias: 0.9, throughBias: 1.9, crossBias: 0.8, shootBias: 1.2,
-      runCount: 2, fwStay: 8, blockBank: 10.6, blockWidth: 0.86, longBallAfterWin: 0.55
+    /* v134 — 위 v132 완화 뒤에도 실측 16라운드(같은 스쿼드·같은 일정·고정 난수)에서
+       질식 역습 조합이 최하위(4-4-2D 13점 · 5-3-2 8점 / 4-2-3-1 균형 32점)였다.
+       슛 50:88 · 상대 xG 22.7 — 뒤 라인이 여전히 너무 깊고, 탈취 뒤 최전방까지 거리가 남아
+       역습이 박스 앞에서 끊긴다. v134 시험값(colTune1) */
+    counter: {
+      key: 'counter', name: '질식 역습', short: 'BLOCK', color: '#3f7fb8',
+      line: '두 줄 블록으로 내려앉아 탈취 후 한 번에 찌른다',
+      press: 4, line: 6, width: -2, tempo: 4,
+      counterPress: 1, supportGap: 8.8, maxPass: 46,
+      shortBias: 0.5, longBias: 0.1, throughBias: 1.75, crossBias: 1.0, shootBias: 1.05,
+      runCount: 2, fwStay: 2, blockBank: 12.6, blockWidth: 0.92, longBallAfterWin: 0.45
     },
     wingplay: {
       key: 'wingplay', name: '측면 오버래핑', short: 'WING', color: '#c8a83a',

@@ -605,6 +605,20 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  /* v134 — i18n 한 줄(상점도 비서실과 같은 문구를 본다) */
+  function tr(s, vars) {
+    try { return (DS.I18N && DS.I18N.t) ? DS.I18N.t(s, vars) : s; } catch (e) { return s; }
+  }
+  /* v134 — 보유 스페셜 비서 누적 보너스(보유 N/11명 · 경기 수익 +2N% · 경기 EXP +2N%) */
+  function secOwnInfo() {
+    var arr = DS.SECRETARIES || [], tot = 0, n = 0, i;
+    for (i = 0; i < arr.length; i++) {
+      if (!arr[i] || arr[i].premium !== true) { continue; }
+      tot += 1;
+      if (owns(arr[i].id)) { n += 1; }
+    }
+    return { n: n, tot: tot, pct: Math.round(n * 200) / 100 };
+  }
   function admin() {
     try { return !!(DS.game && DS.game.admin && DS.game.admin.on && DS.game.admin.on()); } catch (e) { return false; }
   }
@@ -741,7 +755,15 @@
 
   function secTabHTML() {
     var list = productsOf('sec'), i, p, h = '';
-    h += '<div class="iap-note"><b>스페셜 비서 11명</b> — 비서실 잠금 슬롯과 그대로 연결됩니다. 사면 그 자리에서 해금되고, 보고·브리핑 대사와 일러스트가 바뀝니다. <b>누구나 경기 수익 +5%</b>가 늘 켜지고 저마다 개성 효과가 하나씩 더 붙습니다(포메이션 조건 없음). 인당 ' + won(1900) + ' · 기본 비서(강준호)는 무료.</div>';
+    var own = secOwnInfo();
+    h += '<div class="iap-note"><b>' + tr('스페셜 비서 11명') + '</b> — ' +
+      tr('비서실 잠금 슬롯과 그대로 연결됩니다. 사면 그 자리에서 해금되고, 보고·브리핑 대사와 일러스트가 바뀝니다. 누구나 경기 수익 +5%가 늘 켜지고 저마다 개성 효과가 하나씩 더 붙습니다(포메이션 조건 없음). 인당 ') +
+      won(1900) + tr(' · 기본 비서(강준호)는 무료.') + '</div>';
+    /* v134 — 보유 누적 보너스 안내(비서실 시트와 같은 문구·같은 실효과) */
+    h += '<div class="iap-note sec-own-note" data-sec-own="' + own.n + '"><b>' + tr('보유 누적 보너스') + '</b> — ' +
+      tr('{n}/{m}명 · 경기 수익 +{a}% · 경기 EXP +{b}%', { n: own.n, m: own.tot, a: own.pct, b: own.pct }) +
+      '<br><span class="tiny muted">' +
+      tr('스페셜 비서를 한 명 보유할 때마다 경기 수익 +2% · 경기 EXP +2%가 누적됩니다 — 장착한 비서의 효과와 별개로 항상 적용') + '</span></div>';
     h += '<div class="iap-grid ksec">';
     for (i = 0; i < list.length; i++) {
       p = list[i];

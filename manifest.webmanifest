@@ -1,10 +1,10 @@
 {
   "name": "꼬마일레븐 FC — 감독별 고유 포메이션·감독 성향·월드컵 축구 구단 경영 RPG",
   "short_name": "꼬마일레븐 FC",
-  "description": "꼬마일레븐 FC v132 — 1시즌 실전 시뮬 점검 패치 · 상점 금화 충전 4단계 · 감독 등급 성향 라인 버프 · 전술 카드 24종 · 등급별 사용 한도와 자동 간격. 7개 언어 · 축구 구단 경영 RPG.",
+  "description": "꼬마일레븐 FC v134 — 스페셜 비서 보유 1명당 경기 수익 +2%·경기 EXP +2% 누적 · 포메이션·성향 격차 완화 · 최종전 뒤 결산 시트 우선 · 전술 카드 24종 · 7개 언어 · 축구 구단 경영 RPG.",
   "lang": "ko",
   "dir": "ltr",
-  "start_url": "./index.html?v=133&b=148",
+  "start_url": "./index.html?v=134&b=149",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",

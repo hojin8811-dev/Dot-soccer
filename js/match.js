@@ -730,7 +730,7 @@
      패스 오차·태클·슈팅 빈도·xG 곡선이 그대로 상성 효과를 나눠 받는다(별도 밸런스 불필요).
        edge = score × 3.0 × (0.30 + 0.70×fit)   → score 1 = OVR 3점, score 2 = OVR 6점
      fit 은 사용자의 터치라인 지시 4축(성향·라인·압박·루트)이 그 포메이션 문법에 맞는 비율. */
-  var V74 = { on: 1, K: 5.4, fitFloor: 0.25, bonus: 0.5, aiK: 0.45, aiAxis: 0.55, cap: 13, capDown: 7,
+  var V74 = { on: 1, K: 4.8, fitFloor: 0.25, bonus: 0.5, aiK: 0.45, aiAxis: 0.55, cap: 8.5, capDown: 5,
     wingCross: 0.30, wingErr: 0.14, throughErr: 0.12, counterXg: 0.95, counterWin: 3.6,
     blockErr: 0.10, blockPress: 5, centerXg: 0.08 };
   var muT = { ready: false, home: null, away: null, hitAt: {} };
@@ -1362,11 +1362,23 @@
     return g;
   }
   /* 내려앉는 대형(5백·로우 블록)의 골문 앞 밀도 — 상대 박스 슈팅 xG 를 깎는다 */
+  /* v134 — 대형 특성(sit)에만 걸려 있던 블록을 '성향'에도 연다.
+     실측 원인: 질식 역습(counter) 성향 팀은 같은 스쿼드·같은 일정 16라운드에서 슛 33~43 대 80~102,
+     상대 xG 17~18 으로 **공격 물량과 수비 억제를 둘 다 잃고** 있었다(4-2-3-1 균형 82대 60 · 상대 xG 12.8).
+     sit>=1.2 인 대형(5-3-2·5-2-2-1)만 블록 보정을 받았고, 4-4-2(sit 0.6)·4-1-4-1(0.5)에
+     질식 역습을 얹은 조합은 내려앉아도 아무 이득이 없었다 — 내려앉는 데 값을 치르고 보상이 없는 구조.
+     이제 성향이 counter 면 sit 1.25 로 인정하고, 보정은 fitK(지시 궁합)에 덜 묶는다(0.6 하한). */
+  function styleSitK(side) {
+    var k = styleOf(side).key;
+    return k === 'counter' ? 1.25 : (k === 'direct' ? 0.5 : 0);
+  }
   function muBlockK(side) {
     if (!V74.on || !muT.ready || !muT[side]) { return 0; }
     var T = DS.muTraitsOf(muT[side].my);
-    if (!T || T.sit < 1.2) { return 0; }
-    return Math.min(1, T.sit / 1.6) * (muT[side].fitK >= 1 ? 1 : muT[side].fitK);
+    var sit = Math.max((T && T.sit) || 0, styleSitK(side));
+    if (sit < 1.2) { return 0; }
+    var fk = muT[side].fitK >= 1 ? 1 : Math.max(0.6, muT[side].fitK);
+    return Math.min(1, sit / 1.6) * fk;
   }
   /* 상성 축의 세기(0~1) — fit 이 낮으면 같이 줄어든다. 경기 중 지시를 바꾸면 muBoot 가 다시 계산한다. */
   function muAxis(side, ax) {
@@ -3567,6 +3579,18 @@
        그래야 플레이어가 상성을 맞췄을 때의 보상이 AI 의 우연한 유불리에 묻히지 않는다. */
     muT.away.edge = Math.round(muT.away.edge * V74.aiK * 100) / 100;
     muT.away.fitK *= V74.aiAxis;
+    /* v134 — 성향 자체가 '질식 역사'이면 대형 특성(sit>=1.2)과 관계없이 역습 축을 인정한다.
+       실측: 4-4-2 · 4-1-4-1 은 sit 가 0.5~0.6 이라 역습 축이 0 → 전환 창 연장·스루패스 가산·역습 xG
+       (V74.counterXg · counterWin)가 전부 꺼져 있었다(5-3-2 만 sit 1.5 로 해금).
+       그래서 같은 '질식 역사'인데 대형만 바꾸면 역습 능력이 사라졌다 — 성향에 0.75 를 준다. */
+    function addCounterAxis(sid) {
+      var o = muT[sid], i;
+      if (!o || !o.axes) { return; }
+      if (styleKeyOf(sid) !== 'counter') { return; }
+      for (i = 0; i < o.axes.length; i++) { if (o.axes[i].ax === 'counter') { return; } }
+      o.axes.push({ ax: 'counter', v: 0.75 });
+    }
+    addCounterAxis('home'); addCounterAxis('away');
     muT.ready = true;
     return M.matchupInfo();
   }

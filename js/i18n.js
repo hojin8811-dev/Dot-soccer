@@ -440,13 +440,14 @@
   /* ───────────────────────── 제목·메타 ───────────────────────── */
   /* v116 — 긴급 수정(가독성·겹침·이름 표시). 문구는 7개 언어로 손번역. */
   var TITLES = {
-    ko: '꼬마일레븐 FC v133 — 경제·금화·파산 패치(시즌 흑자 절반 · 금화 충전 팩 2배 · 광고 금화 500 · 1~3시즌 파산 보호/4시즌부터 파산 · 순위표 승·무·패 · U-18 득점 완화) · 전술 카드 24종 · 7개 언어 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v133 — economy & gold patch (half-size season profit · gold packs doubled · 500 gold per ad · bankruptcy protection through season 3 · W-D-L table columns · calmer U-18 scoring) · 24 tactic cards · 7 languages · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v133 — 経済・金貨・破綻パッチ(シーズン黒字を半分に · 金貨チャージ2倍 · 広告金貨500 · 1〜3シーズン破綻保護/4シーズン目から破綻 · 順位表に勝・分・敗 · U-18得点抑制) · 戦術カード24種 · 7言語 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v133 — 經濟・金幣・破產更新(賽季盈餘減半 · 金幣儲值加倍 · 廣告金幣500 · 第1~3賽季破產保護/第4賽季起破產 · 排名表勝和負 · U-18得分抑制) · 戰術卡24種 · 7 種語言 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v133 — bản vá kinh tế · vàng · phá sản (lợi nhuận mùa giảm một nửa · gói vàng x2 · 500 vàng mỗi quảng cáo · bảo vệ phá sản đến mùa 3 · bảng xếp hạng có thắng-hòa-thua · giảm bàn thắng U-18) · 24 thẻ chiến thuật · 7 ngôn ngữ · RPG quản lý CLB',
-    es: 'Little Eleven FC v133 — parche de economía, oro y bancarrota (beneficio de temporada a la mitad · paquetes de oro x2 · 500 de oro por anuncio · protección hasta la temporada 3 · tabla con V-E-D · menos goles en U-18) · 24 cartas tácticas · 7 idiomas · RPG de gestión de club',
-    pt: 'Little Eleven FC v133 — patch de economia, ouro e falência (lucro da temporada pela metade · pacotes de ouro x2 · 500 de ouro por anúncio · proteção até a temporada 3 · tabela com V-E-D · menos gols no U-18) · 24 cartas táticas · 7 idiomas · RPG de gestão de clube'  };
+    ko: '꼬마일레븐 FC v134 — 비서 보유 보너스·포메이션 밸런스·시즌 결산 UI 패치(보유 비서 1명당 경기 수익·경기 EXP +2% 누적 · 포메·성향 격차 완화 · 최종전 뒤 결산 우선) · 전술 카드 24종 · 7개 언어 · 축구 구단 경영 RPG',
+    en: 'Little Eleven FC v134 — owned-secretary bonus & formation balance patch (+2% match income and EXP per special secretary owned · narrower formation/style gaps · season review first after the final match) · 24 tactic cards · 7 languages · Football Club Manager RPG',
+    ja: 'リトルイレブンFC v134 — 保有秘書ボーナス・フォーメーションバランス・決算UIパッチ(保有1名ごとに試合収入・試合EXP +2% · フォーメーション/戦術の格差緩和 · 最終戦後の決算優先) · 戦術カード24種 · 7言語 · サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC v134 — 持有秘書加成・陣型平衡・賽季結算UI更新(每位持有特級秘書比賽收入與EXP +2% · 陣型/戰術差距縮小 · 最終戰後優先顯示結算) · 戰術卡24種 · 7 種語言 · 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC v134 — bản vá thưởng thư ký sở hữu & cân bằng sơ đồ (mỗi thư ký đặc biệt +2% thu nhập và EXP trận · thu hẹp chênh lệch sơ đồ/phong cách · ưu tiên bảng tổng kết sau trận cuối) · 24 thẻ chiến thuật · 7 ngôn ngữ · RPG quản lý CLB',
+    es: 'Little Eleven FC v134 — parche de bono por secretarias y equilibrio de formaciones (+2% de ingresos y EXP por secretaria especial · menos diferencias entre formaciones/estilos · resumen de temporada primero) · 24 cartas tácticas · 7 idiomas · RPG de gestión de club',
+    pt: 'Little Eleven FC v134 — patch de bônus por secretárias e equilíbrio de formações (+2% de receita e EXP por secretária especial · menos diferença entre formações/estilos · resumo da temporada primeiro) · 24 cartas táticas · 7 idiomas · RPG de gestão de clube'
+  };
 
 
   function syncChrome() {
