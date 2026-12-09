@@ -8291,7 +8291,7 @@
         ? '매물은 <b>이적시장이 열릴 때 ' + MKT_SIZE + '명이 한 번</b> 올라와 <b>' + mktWindow().from + '~' + mktWindow().to + 'R</b> 동안 유지됩니다. 협상으로 이적료를 깎거나, 내 선수를 내놓아 자금을 만들 수 있습니다.'
         : '이적시장이 <b>마감</b>되어 영입·내놓기가 잠깁니다. 선수 즉시 방출과 스쿼드 관리·유소년 훈련은 그대로 할 수 있습니다.') +
       '</div>' +
-      '<div class="row between" style="margin-top:6px"><span class="tiny" style="color:rgba(233,244,221,.55)">선수단 ' + S.squad.length + '/' + MAX_SQUAD + '</span>' +
+      '<div class="row between" style="margin-top:6px"><span class="tiny" style="color:rgba(233,244,221,.55)">선수단 ' + S.squad.length + '/' + Math.max(MAX_SQUAD, S.squad.length) + '</span>' +
       '<button class="btn ghost sm" data-act="mktrefresh" ' + ((!open || S.money < scoutCost(MKT_REROLL)) ? 'disabled' : '') + '>지금 갱신 · ' + fmt(scoutCost(MKT_REROLL)) + '</button></div>' +
       '</div>' +
       '<div class="card mkt-card"><div class="card-head"><b>' + (open ? '영입 가능 매물' : '매물 · 영입 마감') + '</b><span class="meta">' + (open ? '이번 창 ' + t.listings.length + '/' + MKT_SIZE + '명' : '마감 — 영입 잠금') + '</span></div>' +
@@ -9150,7 +9150,9 @@
         '<span class="rs-nm">' + tierDot(p) + ' ' + esc(shortName(p.name)) + '<em>' + p.pos + ' · Lv.' + (p.level || 0) + '</em></span>' +
         '<span class="rs-sub"><span class="rs-pot">잠재 ' + DS.potOf(p) + (DS.atPotCap(p) ? ' <b class="rs-cap">MAX</b>' : '') + '</span>' +
         '<span class="rs-lk" style="color:' + L.color + '">' + L.name + '</span>' + formChipHTML(p, 'rs-fm') +
-        (DS.isVeteran(p) ? '<span class="rs-vet">🎖 코치</span>' : '') + '</span>' +
+        (DS.isVeteran(p) ? '<span class="rs-vet">🎖 코치</span>' : '') +
+        /* v135 — 오픈 레전드(정식 오픈 기념 지급 선수) 표시 */
+        (DS.isOpenLegend && DS.isOpenLegend(p) ? '<span class="rs-lk" style="color:#ffd97c">👑 ' + esc(T('오픈 레전드')) + '</span>' : '') + '</span>' +
         '<span class="rs-cond">' + condPipHTML(p, 'cond-rs') + '<em class="' + condClass(condOf(p)) + '">' + condOf(p) + '</em></span>' +
         '</span>' +
         '<span class="rs-ov">' + DS.ratingOf(p) + '</span></div>';
@@ -9246,6 +9248,8 @@
       (p.allRounder ? '<span class="chip utility" title="올라운더 — 5개 포지션 적성 8~9 (페널티 0)">🔄 올라운더</span>' : '') +
       (p.natTitle ? '<span class="chip nat9" title="국가대표 차출 — 대회 활약으로 몸값·OVR이 올랐습니다">🎖 ' + esc(p.natTitle) + (p.natCap > 1 ? ' ' + p.natCap : '') + '</span>' : '') +
       (function () { var ls = DS.legendSkillOf(p); return ls ? '<span class="chip legend">' + ls.icon + ' ' + ls.name + '</span>' : ''; })() +
+      /* v135 — 정식 오픈 기념 '레전드 수비수' 배지 */
+      (DS.isOpenLegend && DS.isOpenLegend(p) ? '<span class="chip ol-chip">👑 ' + esc(T('오픈 레전드')) + '</span>' : '') +
       (p.lv5 ? '<span class="chip mile">Lv.5 특화</span>' : '') +
       (p.lv8 ? '<span class="chip mile">Lv.8 마스터</span>' : '') +
       (function () {
@@ -9256,7 +9260,8 @@
       })() + '</div>' +
       '<div class="row" style="align-items:flex-end;gap:8px"><div class="pd-ov">' + rt + '<small>OVR</small></div>' +
       '<div class="tiny" style="color:rgba(233,244,221,.6);padding-bottom:2px">' + DS.RARITY[p.rarity].name + ' · ' + p.tenure + '기수 · Lv.' + (p.level || 0) + '</div></div>' +
-      '<div class="pd-rows"><div><span>타입</span>' + esc(p.playType) + '</div><div><span>신장</span>' + p.height + 'cm</div></div>' +
+      '<div class="pd-rows"><div><span>타입</span>' + esc(p.playType) + '</div><div><span>신장</span>' + p.height + 'cm</div>' +
+      (DS.isOpenLegend && DS.isOpenLegend(p) ? '<div><span>' + esc(T('주급')) + '</span>' + esc(T('0원 · 명예 계약')) + '</div>' : '') + '</div>' +
       '<div class="pd-rows"><div><span>성장 곡선</span>' + DS.ageStage(p.age).age + '</div>' +
       '<div><span>잠재</span>' + (p.pot || '—') + '</div><div><span>등번호</span>' + (p.number || '—') + '</div></div>' +
       '</div></div>' +
@@ -9503,7 +9508,7 @@
       '<div class="tiny muted">' + cand.pos + ' · OVR ' + DS.ratingOf(cand) + ' · ' + DS.RARITY[cand.rarity].name + ' · ' + DS.lockOf(cand.lock).name + '</div>' +
       '<div class="tiny muted">' + cand.playType + '</div></div>' +
       '<div style="text-align:right"><div class="tiny muted">비용' + (scoutDiscount() ? ' · 스카우터 -' + Math.round(scoutDiscount() * 100) + '%' : '') + '</div><div class="b">' + fmt(scoutCost(CAND_COST)) + '</div></div></div>' +
-      '<div class="tiny muted" style="margin-bottom:5px">방출할 선수를 선택하세요 (선수단 ' + S.squad.length + '/' + MAX_SQUAD + ')</div>' +
+      '<div class="tiny muted" style="margin-bottom:5px">방출할 선수를 선택하세요 (선수단 ' + S.squad.length + '/' + Math.max(MAX_SQUAD, S.squad.length) + ')</div>' +
       outList +
       '<div class="row between" style="margin-top:9px">' +
       '<button class="btn ghost" data-act="closemodal">돌아가기</button>' +
