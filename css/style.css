@@ -2586,7 +2586,14 @@ body.rot { overflow: hidden; }
   padding: 8px 11px 9px; border-radius: 16px;
   background: var(--card); border: 1px solid rgba(200, 241, 105, .28);
   box-shadow: 0 20px 50px rgba(0, 0, 0, .55);
-  overflow-y: auto; overscroll-behavior: contain;
+  /* v133 — 교체 완료 카드가 쌓여도 하단 버튼이 가려지지 않도록 패널을 세로 flex 로 만는다. */
+  display: flex; flex-direction: column;
+  overflow: hidden; overscroll-behavior: contain;
+}
+/* v133 — 스크롤은 본문(.adv-scroll)만. 하단 [그대로 후반 시작] 영역은 항상 패널 아래에 붙어 있다. */
+.adv-scroll {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  margin-right: -3px; padding-right: 3px;
 }
 .adv-head { display: flex; align-items: center; gap: 6px; }
 .adv-head b { font-size: 12.5px; font-weight: 900; letter-spacing: -.3px; }
@@ -2648,7 +2655,7 @@ body.rot { overflow: hidden; }
 .adv-none b { font-size: 10.5px; font-weight: 900; }
 .adv-none span { font-size: 8.5px; font-weight: 700; color: var(--ink2); }
 .adv-warn { margin-top: 4px; font-size: 8.5px; font-weight: 800; color: #98341f; text-align: center; }
-.adv-foot { display: flex; gap: 6px; margin-top: 7px; }
+.adv-foot { display: flex; gap: 6px; margin-top: 7px; flex: 0 0 auto; z-index: 2; }
 .adv-foot .btn { flex: 1 1 0; height: 30px; }
 
 /* 세로(390×844): 한 행을 두 줄로 접고 [원클릭 교체]를 오른쪽에 세로로 세운다 */

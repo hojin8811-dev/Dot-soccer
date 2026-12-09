@@ -1,0 +1,74 @@
+/*! 꼬마일레븐 FC v133 — 경제·금화·파산 패치
+   · 파산 보호(1~3시즌) / 파산(4시즌~) 시트
+   · 리그 순위표 승·무·패 열(모바일 가로 844×390 · 세로 390×844)
+   (하프타임 교체창 하단 고정은 style.css 의 .adv-panel / .adv-scroll 이 맡는다) */
+
+/* ───────── 파산 시트 ───────── */
+.bkr-sheet .sheet-head b { letter-spacing: -.3px; }
+.bkr-sheet .sheet-body { padding-top: 2px; }
+
+.bkr-hero {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 11px; border-radius: 12px;
+  background: linear-gradient(135deg, rgba(200, 241, 105, .14), rgba(200, 241, 105, .03));
+  border: 1px solid rgba(140, 190, 60, .38);
+}
+.bkr-sheet.bad .bkr-hero {
+  background: linear-gradient(135deg, rgba(239, 106, 82, .16), rgba(239, 106, 82, .03));
+  border-color: rgba(200, 60, 40, .42);
+}
+.bkr-ico { font-size: 26px; line-height: 1; flex: 0 0 auto; filter: drop-shadow(0 2px 4px rgba(0,0,0,.35)); }
+.bkr-tx { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.bkr-tx b { font-size: 12.5px; font-weight: 900; letter-spacing: -.3px; }
+.bkr-tx em { font-size: 10px; font-weight: 700; font-style: normal; color: var(--ink2); line-height: 1.42; }
+
+.bkr-rows { margin-top: 8px; display: flex; flex-direction: column; gap: 3px; }
+.bkr-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 5px 9px; border-radius: 8px;
+  background: var(--card2); border: 1px solid var(--line);
+}
+.bkr-row span { font-size: 10px; font-weight: 800; color: var(--ink2); opacity: .85; }
+.bkr-row b { margin-left: auto; font-size: 11px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.bkr-row.good b { color: #b6f08a; }
+.bkr-row.bad b { color: #ff9d88; }
+
+.bkr-note {
+  margin-top: 8px; font-size: 9.5px; font-weight: 700; line-height: 1.45;
+  color: var(--ink2); background: rgba(0, 0, 0, .04);
+  border-left: 3px solid rgba(140, 190, 60, .55); border-radius: 0 8px 8px 0;
+  padding: 6px 9px;
+}
+.bkr-sheet.bad .bkr-note { border-left-color: rgba(200, 60, 40, .6); }
+
+.bkr-btns { display: flex; gap: 6px; margin-top: 9px; }
+.bkr-btns .btn { flex: 1 1 0; height: 38px; font-size: 12px; font-weight: 900; }
+
+/* 다크 경기 오버레이(#m-overlay) 톤은 쓰지 않는다 — 이 시트는 로비 위 모달이다 */
+@media (orientation: landscape) and (max-height: 370px) {
+  .bkr-hero { padding: 7px 9px; }
+  .bkr-ico { font-size: 22px; }
+  .bkr-tx b { font-size: 11.5px; }
+  .bkr-tx em { font-size: 9px; }
+  .bkr-row { padding: 4px 8px; }
+  .bkr-btns .btn { height: 34px; }
+}
+
+/* ───────── 리그 순위표 승·무·패 열 ───────── */
+/* 여덟 열(#, 구단, 경기, 승, 무, 패, 득실, 승점)이 844×390·390×844 에서 넘치지 않게
+   숫자 열은 폭을 고정하고 tabular-nums 로 흔들리지 않게 한다. 구단명만 남는 폭을 가져간다. */
+.tbl.tbl-lg th, .tbl.tbl-lg td { padding-left: 1px; padding-right: 1px; }
+.tbl.tbl-lg th { white-space: nowrap; }
+.tbl.tbl-lg td { font-variant-numeric: tabular-nums; }
+.tbl.tbl-lg td.tm { padding-left: 3px; padding-right: 2px; }
+.tbl.tbl-lg td.wd { color: var(--ink2); font-weight: 700; }
+.tbl.tbl-lg tr.me td.wd { color: inherit; }
+@media (max-width: 420px) {
+  .tbl.tbl-lg th { font-size: 7.5px; letter-spacing: 0; }
+  .tbl.tbl-lg td { font-size: 9.5px; }
+  .tbl.tbl-lg td.rk { width: 16px; }
+}
+@media (orientation: portrait) and (max-width: 700px) {
+  .tbl.tbl-lg th { font-size: 8px; letter-spacing: .1px; }
+  .tbl.tbl-lg td { font-size: 10px; }
+}

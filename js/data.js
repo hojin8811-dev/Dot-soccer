@@ -3887,10 +3887,13 @@
         → 2군(U-18)에서 뛰는 유망주가 1군 주전보다 경험치를 20% 더 받는다(1군 1.0 대비 1.2배).
         유소년 배율(DS.YOUTH_EXP_MULT ×1.38, 21세까지)까지 붙으면 10대 유망주는 2군에서 가장 빨리 큰다. */
   DS.RESERVE_KIND_MULT = 1.20;
+  /* v133 — U-18 2군 득점 폭주 완화(단단 제보: 38경기 득점왕 75골).
+     팀 득점 기대를 1.2~1.5골/경기로 내리고(1.35 → 1.05 · 지수 1.9 → 1.55 · 상한 4.2 → 3.0),
+     한 경기 4골을 넘기지 않는다. 38경기 득점왕이 15~28골대에 들어온다. */
   function reserveGoals(atk, def) {
-    var e = clamp(1.35 * Math.pow(atk / Math.max(35, def), 1.9), 0.25, 4.2), g = 0, i;
+    var e = clamp(1.05 * Math.pow(atk / Math.max(35, def), 1.55), 0.20, 3.0), g = 0, i;
     for (i = 0; i < 7; i++) { if (Math.random() < e / 7) { g++; } }
-    return g;
+    return Math.min(4, g);
   }
   function posWeightForGoal(pos) {
     var grp = (POS[pos] && POS[pos].group) || 'MF';
@@ -3918,7 +3921,12 @@
     out.gf = gf; out.ga = ga;
     var goals = {}, assists = {}, w = [], tot = 0, picker;
     for (i = 0; i < list.length; i++) { w.push(posWeightForGoal(list[i].pos)); tot += w[i]; goals[list[i].id] = 0; assists[list[i].id] = 0; }
+    /* v133 — 득점 배분: 2군에 등록된 유망주가 팀 득점을 전부 가져가지 않는다.
+       등록 인원이 적을수록 '아카데미 잔여 인원'이 득점하는 몫이 커진다(1명 35% · 3명 61% · 6명 이상 72%).
+       이것이 38경기 75골 폭주를 막는 핵심 — 한 명이 팀 득점을 독식하지 않는다. */
+    var mine = clamp(0.22 + 0.13 * list.length, 0.22, 0.72);
     for (j = 0; j < gf; j++) {
+      if (Math.random() > mine) { continue; }
       var r = Math.random() * tot, sc = 0;
       for (i = 0; i < list.length; i++) { r -= w[i]; if (r <= 0) { sc = i; break; } }
       picker = list[sc] || list[0];

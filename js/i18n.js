@@ -440,13 +440,13 @@
   /* ───────────────────────── 제목·메타 ───────────────────────── */
   /* v116 — 긴급 수정(가독성·겹침·이름 표시). 문구는 7개 언어로 손번역. */
   var TITLES = {
-    ko: '꼬마일레븐 FC v132 — 1시즌 실전 시뮬 점검 패치(빠른 진행 하프타임 정리 · 노쇠 완만화 · 결산 지급 정합) · 전술 카드 24종(등급 3·4·5·6회 · 자동 간격) · 7개 언어 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v132 — full-season playtest patch (quick-sim halftime cleanup · gentler veteran decline · settlement payout fix) · 24 tactic cards (3/4/5/6 uses by grade · auto spacing) · 7 languages · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v132 — 1シーズン実戦テスト修正(クイック進行のハーフタイム整理 · ベテラン衰え緩和 · 決算支給の整合) · 戦術カード24種(等級で3・4・5・6回・自動間隔) · 7言語 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v132 — 一賽季實戰測試修正(快速進行中場整理 · 老將衰退緩和 · 結算給付一致) · 戰術卡24種(等級3・4・5・6次・自動間隔) · 7 種語言 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v132 — bản vá sau kiểm thử 1 mùa (dọn màn giữa giờ khi tua nhanh · lão hóa nhẹ hơn · khớp tiền thưởng cuối mùa) · 24 thẻ chiến thuật (3/4/5/6 lượt theo cấp · tự động theo khoảng) · 7 ngôn ngữ · RPG quản lý CLB',
-    es: 'Little Eleven FC v132 — parche tras prueba de una temporada (limpieza del descanso al simular rápido · declive veterano más suave · liquidación de premios coherente) · 24 cartas tácticas (3/4/5/6 usos por grado · intervalo automático) · 7 idiomas · RPG de gestión de club',
-    pt: 'Little Eleven FC v132 — patch após teste de uma temporada (limpeza do intervalo no avanço rápido · declínio veterano mais suave · pagamento de prêmios coerente) · 24 cartas táticas (3/4/5/6 usos por grau · intervalo automático) · 7 idiomas · RPG de gestão de clube'  };
+    ko: '꼬마일레븐 FC v133 — 경제·금화·파산 패치(시즌 흑자 절반 · 금화 충전 팩 2배 · 광고 금화 500 · 1~3시즌 파산 보호/4시즌부터 파산 · 순위표 승·무·패 · U-18 득점 완화) · 전술 카드 24종 · 7개 언어 · 축구 구단 경영 RPG',
+    en: 'Little Eleven FC v133 — economy & gold patch (half-size season profit · gold packs doubled · 500 gold per ad · bankruptcy protection through season 3 · W-D-L table columns · calmer U-18 scoring) · 24 tactic cards · 7 languages · Football Club Manager RPG',
+    ja: 'リトルイレブンFC v133 — 経済・金貨・破綻パッチ(シーズン黒字を半分に · 金貨チャージ2倍 · 広告金貨500 · 1〜3シーズン破綻保護/4シーズン目から破綻 · 順位表に勝・分・敗 · U-18得点抑制) · 戦術カード24種 · 7言語 · サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC v133 — 經濟・金幣・破產更新(賽季盈餘減半 · 金幣儲值加倍 · 廣告金幣500 · 第1~3賽季破產保護/第4賽季起破產 · 排名表勝和負 · U-18得分抑制) · 戰術卡24種 · 7 種語言 · 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC v133 — bản vá kinh tế · vàng · phá sản (lợi nhuận mùa giảm một nửa · gói vàng x2 · 500 vàng mỗi quảng cáo · bảo vệ phá sản đến mùa 3 · bảng xếp hạng có thắng-hòa-thua · giảm bàn thắng U-18) · 24 thẻ chiến thuật · 7 ngôn ngữ · RPG quản lý CLB',
+    es: 'Little Eleven FC v133 — parche de economía, oro y bancarrota (beneficio de temporada a la mitad · paquetes de oro x2 · 500 de oro por anuncio · protección hasta la temporada 3 · tabla con V-E-D · menos goles en U-18) · 24 cartas tácticas · 7 idiomas · RPG de gestión de club',
+    pt: 'Little Eleven FC v133 — patch de economia, ouro e falência (lucro da temporada pela metade · pacotes de ouro x2 · 500 de ouro por anúncio · proteção até a temporada 3 · tabela com V-E-D · menos gols no U-18) · 24 cartas táticas · 7 idiomas · RPG de gestão de clube'  };
 
 
   function syncChrome() {

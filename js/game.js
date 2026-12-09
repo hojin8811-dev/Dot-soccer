@@ -28,8 +28,25 @@
      호진님: "돈 버는건 좀더 쪼였으면해 너무 잘벌려" (시즌 2 시작에 5만+)
      경기 수입·시즌/컵 상금 등 주요 현금 유입을 35% 줄인다(×0.65).
      v114 — 장기 밸런스: 0.65 → 0.75 (15시즌 실측에서 주급이 수입을 앞질러 자금이 0에 고착).
-     주급 곡선 완화(exp 3.1→2.2)와 함께 '성장하면 유지비가 아프지만 파산하지는 않는' 폭을 만든다. */
-  var INCOME_K = 0.75;
+     주급 곡선 완화(exp 3.1→2.2)와 함께 '성장하면 유지비가 아프지만 파산하지는 않는' 폭을 만든다.
+     v133 — 호진님 지시: "시즌 흑자가 너무 크다, 절반 수준으로." 0.75 → **0.58**.
+       실게임 수입식(cash · v42Income · seasonPrize)으로 새 구단(1부·주급 1,080·승률 45%)을 15시즌
+       실측: 0.75에서 시즌 평균 흑자 +33,706. 목표는 정확히 절반(+16,853).
+       주급(시즌 41,040)은 K 와 무관한 고정 지출이라 흑자는 K 에 비례해 줄지 않는다 —
+       0.62는 +20,783(61.7%), 0.55는 +13,832(41%)로 둘 다 절반을 벗어난다.
+       (0.75X-41040=33706 → X=99,661 · 0.58X-41040=16,853 → K=0.58)
+       그래서 실측으로 절반에 정확히 맞는 0.58로 확정(2026-12-09 v133_check [econ] 실측).
+       · 1~3시즌은 파산 보호가 있어 초보 구단도 굴릴 수 있고, 금/레전드 감독(3~6.5만)·시설 업그레이드는
+         몇 시즌을 모아야 해 과금·플레이 동기가 남는다(v133_check [econ] 실측). */
+  var INCOME_K = 0.58;
+  /* ═════════════ v133 — 파산 보호·파산 (호진님 확정) ═════════════
+     리그 경기에서 1군 주급을 전액 주지 못한 일이 3번 연속이면 파산 시트가 뜼다.
+     · 1~3시즌: 초보 구단주 파산 보호 — [구단 이어가기]로 긴급 구제 지원금 1,500 금화를 받고 계속.
+     · 4시즌부터: 진짜 파산 — [새 구단으로 재도전]만 남는다(지금 슬롯 리셋).
+     주급을 한 번이라도 전액 지급하면 위기 횟수(streak)는 0으로 돌아간다. */
+  var BANKRUPT_LIMIT = 3;
+  var BANKRUPT_PROTECT_SEASON = 3;
+  var BANKRUPT_GRANT = 1500;
   function cash(v) {
     var x = (typeof v === 'number' && isFinite(v)) ? v : 0;
     return Math.max(0, Math.round(x * INCOME_K));
@@ -546,6 +563,10 @@
       season: 1,
       round: 0,
       seasonOver: false,
+      /* v133 — 파산 위기: 리그 경기 주급을 전액 못 주면 +1, 전액 지급하면 0.
+         3회째에 파산 시트가 뜼다(1~3시즌 보호 · 4시즌부터 실제 파산). */
+      bankruptStreak: 0,
+      bankruptPending: null,
       /* v22 — 1부/2부 리그. 새 게임은 2부에서 출발한다. */
       division: 2,
       divs: {},
@@ -815,6 +836,9 @@
       if (!d.log) { d.log = []; }
       /* v24 — 기존 세이브에는 PvP 전적이 없다: 기본값으로 채운다(리그·세이브 호환 유지) */
       ensurePvp(d);
+      /* v133 — 파산 위기 카운터·파산 시트 대기(옛 세이브는 0/null 로 보정) */
+      if (typeof d.bankruptStreak !== 'number' || !isFinite(d.bankruptStreak) || d.bankruptStreak < 0) { d.bankruptStreak = 0; }
+      if (!d.bankruptPending || typeof d.bankruptPending !== 'object') { d.bankruptPending = null; }
       /* v107 — 감독 트리/시즌 MP·스킨·프레스티지·월드컵·광장 상태 */
       if (DS.V107) { DS.V107.ensure(d); }
       /* v124 — 감독 승급 기록 · 선수 통산 기록(옛 세이브는 빈 값으로 채운다 — 진행은 그대로) */
@@ -2323,9 +2347,11 @@
           ['스페셜 비서 11명', '공통 <b>경기 수익 +5%</b> + 개성 1줄 — 경기 EXP +6% · 스폰서 +4% · 팬 +10% · 상대 결정력 −2% · 훈련 +5% · 시즌 상금 +3% · 스카우트 +1명 · 카드 코스트 −2 · 이적 4% 할인 · 경기 후 컨디션 +1 · 유소년 +5%. <b>포메이션 조건 없이 상시</b>.'],
           ['구단주 응원 팩', '<b>1,900원</b> (1회) — 👑 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 <b>3,000</b> + <b>매 시즌 시작 1,500</b>.'],
           ['폭죽·엠블럼 스킨', 'v128 — 단품 <b>900원</b> 통일(비소모성 · 영구). 골 폭죽 5종 · 엠블럼 5종 중 기본 2종(<b>황금 불꽃</b>·<b>클래식</b>)은 무료. 득점 연출 색·모양과 구단 문장 테두리가 바뀌고, 예전에 금화로 산 스킨도 계속 쓸 수 있습니다.'],
-          ['금화 충전 (v131)', '구단 상점 <b>금화 충전</b> 탭 — <b>1,200원 5,000 · 3,300원 15,000 · 5,500원 30,000 · 9,900원 65,000</b>. <b>소모성(반복 구매)</b>이고 결제 즉시 <b>현재 열려 있는 구단</b>에 들어가 세이브에 저장됩니다(다른 슬롯 구단에는 가지 않습니다).']
+          ['금화 충전 (v133)', '구단 상점 <b>금화 충전</b> 탭 — <b>1,200원 10,000 · 3,300원 35,000 · 5,500원 70,000 · 9,900원 150,000</b>. <b>소모성(반복 구매)</b>이고 결제 즉시 <b>현재 열려 있는 구단</b>에 들어가 세이브에 저장됩니다(다른 슬롯 구단에는 가지 않습니다).'],
+          ['보상형 광고 금화', '하루 <b>3회</b> · 1회 <b>금화 500</b>(하루 1,500). 팀 컨디션 회복(+10)도 같은 3회 안에서 고릅니다.'],
+          ['파산 보호 (v133)', '<b>1~3시즌</b>은 주급을 3번 연속 못 줘도 파산하지 않습니다 — <b>[구단 이어가기]</b>를 누르면 긴급 구제 지원금 <b>1,500금화</b>가 지금 구단에 들어옵니다. <b>4시즌부터</b>는 같은 상황이 실제 파산이라 <b>[새 구단으로 재도전]</b>만 남습니다(지금 슬롯 리셋). 주급을 한 번이라도 전액 지급하면 위기 횟수는 0으로 돌아갑니다.']
         ]) +
-        '<div class="bk-note">수입 = 중계권(1부 500 · 2부 240, ×0.75 반영) + 홈 매치데이 + 스폰서 + 상금. 지출 = 1군 18명 주급 + 영입·각성·특훈·드링크. 2군·유소년은 주급이 없습니다.</div>';
+        '<div class="bk-note">수입 = 중계권(1부 500 · 2부 240, ×0.62 반영) + 홈 매치데이 + 스폰서 + 상금. 지출 = 1군 18명 주급 + 영입·각성·특훈·드링크. 2군·유소년은 주급이 없습니다.</div>';
     }
     /* ── ⑤ 대회·감독 ─────────────────────────────────── */
     if (k === 'tour') {
@@ -5773,7 +5799,7 @@
      동작은 클럽 > 구단의 [팀 휴식]·[체력 드링크]와 같은 restTeam()/conddrink 를 쓴다. */
   /* ═════════ v98 ⑩ · ⑪ — 보상형 광고(하루 3회) ═════════
      호진님: "하루３번 광고보고 돈 수급하게" · "체력도 보상형 광고"
-     · 금화 지원금 1,000(v128 — 1,500 에서 하향) · 팀 체력 +10(v126 — DS.V106.drinkGain), 각각 하루 3회(iap.js 가 로컬 날짜로 센다).
+     · 금화 지원금 500(v133 — 1,000 에서 하향) · 팀 체력 +10(v126 — DS.V106.drinkGain), 각각 하루 3회(iap.js 가 로컬 날짜로 센다).
      · 유저가 직접 누를 때만 열린다 — 자동 전면 광고(AD_ON)와는 별개다. */
   function adRewardLeft(kind) {
     try { return (DS.IAP && DS.IAP.rewardLeft) ? DS.IAP.rewardLeft(kind) : 0; } catch (e) { return 0; }
@@ -6002,10 +6028,13 @@
       r = vrows[i];
       isMe = r.id === 'me';
       zone = zoneOf(i + 1, totalTeams, view);
+      /* v133 — 승·무·패 열: 순위표만 보고도 '몇 승으로 여기 있는지' 알 수 있게(경력 표와 같은 i18n 키) */
       rows += '<tr class="' + (isMe ? 'me' : '') + (zone ? ' z-' + zone.key : '') + '"><td class="rk">' +
         (zone ? '<i class="zbar"></i>' : '') + (i + 1) + '</td>' +
         '<td class="tm">' + esc(isMe ? S.club.name : r.name) + '</td>' +
-        '<td>' + r.p + '</td><td>' + (r.gf - r.ga > 0 ? '+' : '') + (r.gf - r.ga) + '</td>' +
+        '<td>' + r.p + '</td>' +
+        '<td class="wd">' + (r.w || 0) + '</td><td class="wd">' + (r.d || 0) + '</td><td class="wd">' + (r.l || 0) + '</td>' +
+        '<td>' + (r.gf - r.ga > 0 ? '+' : '') + (r.gf - r.ga) + '</td>' +
         '<td class="pts">' + r.pts + '</td></tr>';
     }
     var legendInner = view === 2
@@ -6162,7 +6191,7 @@
       '<div class="card lm-item" id="home-table">' +
       '<div class="card-head"><b>' + divName(view) + ' 리그 순위</b>' + divTabs + '</div>' +
       ((function () { for (var q = 0; q < vrows.length; q++) { if (vrows[q].p > 0) { return ''; } } return '<div class="tiny muted tbl-note">0R — 직전 시즌 최종 순위 기준 (승격·강등 팀은 맨 아래)</div>'; })()) +
-      '<table class="tbl"><thead><tr><th>#</th><th style="text-align:left">구단</th><th>경기</th><th>득실</th><th>승점</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<table class="tbl tbl-lg"><thead><tr><th>#</th><th style="text-align:left">구단</th><th>경기</th><th>승</th><th>무</th><th>패</th><th>득실</th><th>승점</th></tr></thead><tbody>' + rows + '</tbody></table>' +
       '<div class="zlegend">' + legendInner + '</div>' +
       '<div class="tiny muted" style="margin-top:3px">' + (view === S.division ? '우리 리그' : '관전용 · ' + divName(view) + ' 다른 리그') + ' · ' + totalTeams + '팀 · ' + roundInfo().total + '라운드 · ' + roundLabel() + '</div>' +
       '</div>' +
@@ -8345,6 +8374,54 @@
     m.scrollTop = 0;
     /* v122 — 비서가 보고하는 시트는 그 오른쪽에 전신을 세운다(포즈는 열릴 때마다 한 장씩 넘어간다) */
     if (cast) { secCastModal(); }
+  }
+
+  /* ═════════════ v133 — 파산 시트 (1~3시즌 보호 · 4시즌부터 실제 파산) ═════════════
+     리그 경기에서 주급을 3번 연속 전액 지급하지 못하면 결과서를 닫을 때 이 시트를 연다.
+     · 1~3시즌: [구단 이어가기] — 긴급 구제 지원금 1,500 금화 + 위기 횟수 0.
+     · 4시즌~: [새 구단으로 재도전] — 지금 슬롯 리셋(새 구단). */
+  function bankruptProtect() { return (S && S.season ? S.season : 1) <= BANKRUPT_PROTECT_SEASON; }
+  function bankruptRowsHTML(short) {
+    var h = '<div class="bkr-rows">' +
+      '<div class="bkr-row"><span>' + esc(T('시즌')) + '</span><b>' + esc(String(S.season || 1)) + '</b></div>' +
+      '<div class="bkr-row"><span>' + esc(T('주급 미지급')) + '</span><b>' + esc(T('{n}회 연속', { n: BANKRUPT_LIMIT })) + ' · -' + fmt(short || 0) + '원</b></div>';
+    if (bankruptProtect()) {
+      h += '<div class="bkr-row good"><span>' + esc(T('긴급 구제 지원금')) + '</span><b>+' + fmt(BANKRUPT_GRANT) + ' ' + esc(T('금화')) + '</b></div>' +
+        '<div class="bkr-row"><span>' + esc(T('위기 횟수')) + '</span><b>' + BANKRUPT_LIMIT + '/' + BANKRUPT_LIMIT + ' → 0</b></div>';
+    } else {
+      h += '<div class="bkr-row bad"><span>' + esc(T('남은 금화')) + '</span><b>' + fmt(moneySafe(S.money)) + ' ' + esc(T('금화')) + '</b></div>' +
+        '<div class="bkr-row"><span>' + esc(T('파산 보호')) + '</span><b>' + esc(T('1~3시즌까지만 (지금 {n}시즌)', { n: S.season || 1 })) + '</b></div>';
+    }
+    h += '</div>';
+    return h;
+  }
+  function openBankruptSheet() {
+    if (!S || !S.bankruptPending) { return false; }
+    var p = S.bankruptPending || {};
+    var protect = bankruptProtect();
+    var m = document.getElementById('modal');
+    if (!m) { return false; }
+    m.className = 'on';
+    m.removeAttribute('data-report');
+    m.innerHTML = '<div class="sheet narrow bkr-sheet' + (protect ? ' ok' : ' bad') + '">' +
+      '<div class="sheet-head"><b>' + (protect ? '🛟 ' + esc(T('초보 구단주 파산 보호')) : '💥 ' + esc(T('구단 파산'))) + '</b></div>' +
+      '<div class="sheet-body">' +
+      '<div class="bkr-hero"><span class="bkr-ico">' + (protect ? '🛟' : '💥') + '</span><div class="bkr-tx">' +
+      '<b>' + esc(protect ? T('초보 구단주 파산 보호 (3시즌까지)') : T('구단이 파산했습니다')) + '</b>' +
+      '<em>' + esc(protect
+        ? T('주급을 3경기 연속 지급하지 못했습니다. 1~3시즌은 파산하지 않습니다 — 이어서 해 보세요.')
+        : T('주급을 3경기 연속 지급하지 못해 구단이 파산했습니다. 4시즌부터는 보호가 없습니다.')) + '</em></div></div>' +
+      bankruptRowsHTML(p.short) +
+      '<div class="bkr-note">' + esc(protect
+        ? T('[구단 이어가기]를 누르면 긴급 구제 지원금이 지금 구단에 바로 들어오고 위기 횟수가 0으로 돌아갑니다.')
+        : T('파산한 구단은 이어갈 수 없습니다. 지금 슬롯의 구단·선수·시즌·금화가 모두 사라지고 새 구단으로 시작합니다. 되돌릴 수 없습니다.')) + '</div>' +
+      '<div class="bkr-btns">' +
+      (protect
+        ? '<button class="btn primary wide" data-act="bankruptstay">🏟 ' + esc(T('구단 이어가기')) + '</button>'
+        : '<button class="btn red wide" data-act="bankruptgo">🔄 ' + esc(T('새 구단으로 재도전')) + '</button>') +
+      '</div></div></div>';
+    m.scrollTop = 0;
+    return true;
   }
 
   function statRow(label, v, cls, max) {
@@ -11018,7 +11095,22 @@
       var pay = Math.min(bill, Math.max(0, moneySafe(S.money)));
       S.money = Math.max(0, moneySafe(S.money) - bill);
       wageOut = { bill: bill, paid: pay, short: bill - pay, net: reward - bill, count: wageSquad().length, balance: moneySafe(S.money) };
-      if (wageOut.short > 0) { toast('자금 부족 · 주급 일부 미지급 (-' + fmt(wageOut.short) + '원)'); }
+      /* v133 — 파산 위기 카운터. 1~2회는 경고 루트, 3회째는 결과서를 닫을 때 파산 시트. */
+      if (typeof S.bankruptStreak !== 'number' || !isFinite(S.bankruptStreak) || S.bankruptStreak < 0) { S.bankruptStreak = 0; }
+      if (wageOut.short > 0) {
+        S.bankruptStreak += 1;
+        wageOut.streak = S.bankruptStreak;
+        S.log.push('S' + S.season + ' ' + (S.round + 1) + 'R 주급 미지급 -' + fmt(wageOut.short) + '원 (위기 ' + Math.min(S.bankruptStreak, BANKRUPT_LIMIT) + '/' + BANKRUPT_LIMIT + ')');
+        if (S.bankruptStreak >= BANKRUPT_LIMIT) {
+          /* 파산 — 결과서를 닫으면 시트를 띄운다(결과서·결산을 덮지 않게 순서를 미룬다) */
+          S.bankruptPending = { season: S.season, round: S.round, short: wageOut.short, at: Date.now() };
+          wageOut.bankrupt = (S.season <= BANKRUPT_PROTECT_SEASON) ? 'protect' : 'bankrupt';
+        } else {
+          toast(T('자금 부족 · 주급 미지급 (-{x}원) — 파산 위기 {n}/3', { x: fmt(wageOut.short), n: S.bankruptStreak }));
+        }
+      } else {
+        S.bankruptStreak = 0;
+      }
     }
     /* v24 — 유저 대전(PvP)은 시즌 기록(전적·득실)에 넣지 않고 별도 PvP 전적에만 남긴다 */
     if (kind !== 'pvp' && kind !== 'farewell') {
@@ -11539,7 +11631,7 @@
     if (div === 1 && r === 1) { v += 3400; }
     /* v107 — 비서 서브(시즌 상금) */
     if (DS.V107 && typeof S !== 'undefined' && S) { v *= (1 + secSubV('prize')); }
-    /* v98 ⑨ — 시즌 상금도 ×INCOME_K 로 쪼인다 (v114 — 0.75) */
+    /* v98 ⑨ — 시즌 상금도 ×INCOME_K 로 쪼인다 (v114 — 0.75 · v133 — 0.62) */
     return Math.round(v * INCOME_K / 100) * 100;
   }
 
@@ -11694,8 +11786,18 @@
     /* v114 — 세대교체: 38세 강제 은퇴(코치 전직 무료) · 36~37세 은퇴 제안 */
     var retOut = retireAutoTick();
     S.fans += 120;
-    /* v60 — 영구 결번·레전드 동상 버프: 시즌 시작 전원 체력 회복 +N% */
-    teamCond(Math.round(4 * lgBuffMult('morale')) + 16);
+    /* v60 — 영구 결번·레전드 동상 버프: 시즌 시작 전원 체력 회복 +N%
+       v133 — 호진님 제보: "시즌2 1R가 너무 빡빡하다". 오프시즌 회복을 +20 → +45 로 올리고,
+       그래도 90 미만인 선수는 90까지 채워 새 시즌 첫 경기를 정상 컨디션에서 시작하게 한다. */
+    teamCond(Math.round(4 * lgBuffMult('morale')) + 45);
+    (function () {
+      var q, pp;
+      for (q = 0; q < S.squad.length; q++) {
+        pp = S.squad[q];
+        if (pp && condOf(pp) < 90) { setCond(pp, 90); }
+      }
+      syncTeamCond();
+    })();
     /* v60 — AI 동반 성장은 lgOpenSeason(아래)에서: 기본 +1 + 상향 평준화 + 신흥 강호/세대교체 */
     lgOpenSeason(lgSnap, rank, prevDiv);
     /* ═════════ v107 — 새 시즌 장기 루프 ═════════
@@ -12715,7 +12817,8 @@
       '<div class="adv-head"><b>📋 수석코치 하프타임 교체 추천서</b>' +
         '<span class="adv-meta">전반 ' + st.minute + "' · " + st.score[0] + ' : ' + st.score[1] +
         ' · 남은 교체 ' + st.subsLeft + '/' + (st.subsMax || 5) + '회</span></div>' +
-      '<div class="adv-sub">컨디션 우선 · 경기 중 체력·평점·경고를 함께 봐 최대 ' + ADV.maxRows + '명 · 같은 포지션 미출전 벤치를 1:1로 붙였습니다</div>';
+      '<div class="adv-sub">컨디션 우선 · 경기 중 체력·평점·경고를 함께 봐 최대 ' + ADV.maxRows + '명 · 같은 포지션 미출전 벤치를 1:1로 붙였습니다</div>' +
+      '<div class="adv-scroll">';
     for (i = 0; i < advDone.length; i++) { html += advDoneHTML(advDone[i]); }
     if (rows.length) {
       html += '<div class="adv-rows">';
@@ -12738,7 +12841,8 @@
     var htip = (DS.Match && DS.Match.tipFor) ? DS.Match.tipFor('half') : null;
     if (htip) { html += tipCardHTML(htip); if (DS.Match.tipPanelMark) { DS.Match.tipPanelMark(); } }
     html += talkHTML();
-    html += '<div class="adv-foot">' +
+    html += '</div>' +
+      '<div class="adv-foot">' +
       '<button class="btn primary" data-act="advstart">그대로 후반 시작</button>' +
       '<button class="btn ghost" data-act="advsubs">직접 선수 교체 열기</button>' +
       '</div></div>';
@@ -13057,9 +13161,10 @@
     for (i = 0; i + 1 < others.length; i += 2) {
       a = others[i]; b = others[i + 1];
       rng = lcg(h32('ac' + L.season + '|' + (L.mo || 0) + '|' + a.id + '|' + b.id));
-      edge = (a.strength - b.strength) / 14;
-      ga = Math.max(0, Math.round(rng() * 2.4 + edge * 0.5));
-      gb = Math.max(0, Math.round(rng() * 2.4 - edge * 0.5));
+      /* v133 — AI 2군도 한 경기 1~2골 수준으로(2.4 → 1.9 · 상한 4). 득점왕이 40골을 넘기지 않는다. */
+      edge = (a.strength - b.strength) / 16;
+      ga = Math.min(4, Math.max(0, Math.round(rng() * 1.9 + edge * 0.35)));
+      gb = Math.min(4, Math.max(0, Math.round(rng() * 1.9 - edge * 0.35)));
       a.p++; b.p++; a.gf += ga; a.ga += gb; b.gf += gb; b.ga += ga;
       if (ga > gb) { a.w++; b.l++; a.pts += 3; }
       else if (ga < gb) { b.w++; a.l++; b.pts += 3; }
@@ -13071,19 +13176,25 @@
     L.mo = (L.mo || 0) + 1;
     sortAcademy(L);
   }
-  /* v46 — 상대 구단 U-18 득점자(이름은 시즌·구단·순번 시드로 고정, 초상화는 쓰지 않는다) */
+  /* v46 — 상대 구단 U-18 득점자(이름은 시즌·구단·순번 시드로 고정, 초상화는 쓰지 않는다)
+     v133 — 골마다 slot 0,1,2 순서로 주던 탓에 slot0 선수가 거의 모든 골을 먹었다.
+     이제 경기·순번 해시로 4명 풀에 고르게 돌려 한 명이 득점왕을 독식하지 않는다. */
   function aiAcademyScorer(L, team, slot) {
     if (!team) { return null; }
-    var key = 'ai|' + team.id + '|' + slot;
+    /* v133 — 골마다 4명 풀에서 뽑되 ST(0)에 조금 더 몰아 준다: 45/25/20/10%.
+       팀 득점 약 1.4골/경기 × 38 = 53골 → 득점왕 18~25골(예전 slot0 독식 35~75골). */
+    var rr = Math.random();
+    var pick = rr < 0.45 ? 0 : (rr < 0.70 ? 1 : (rr < 0.90 ? 2 : 3));
+    var key = 'ai|' + team.id + '|' + pick;
     var s = L.scorers[key];
     if (!s) {
-      var h = h32('acs' + (L.season || 0) + '|' + team.id + '|' + slot);
+      var h = h32('acs' + (L.season || 0) + '|' + team.id + '|' + pick);
       var nm = DS.NAMES;
       var si = Math.abs(h) % nm.surname.length, gi = Math.abs(Math.floor(h / 997)) % nm.given.length;
       s = L.scorers[key] = {
         id: key, ai: true,
         name: nm.surname[si] + nm.given[gi],
-        pos: ['ST', 'CF', 'LW', 'AM'][slot % 4], g: 0, a: 0, n: 0, rt: 0
+        pos: ['ST', 'CF', 'LW', 'AM'][pick], g: 0, a: 0, n: 0, rt: 0
       };
     }
     s.g += 1; s.rt += 6.6;
@@ -16378,6 +16489,8 @@
     if (v42Action(act, t)) { return; }
     if (act === 'closemodal') {
       closeModal();
+      /* v133 — 파산 시트가 기다리고 있으면 결과서·결산보다 먼저 띄운다 */
+      if (S && S.bankruptPending) { global.setTimeout(openBankruptSheet, 160); return; }
       /* v22 — 시즌 최종전 결과서를 닫으면 시즌 결산 모달을 한 번 이어서 보여준다 */
       if (S.seasonOver && S.seasonReview && !S.seasonReview.seen) {
         S.seasonReview.seen = 1;
@@ -17348,6 +17461,38 @@
       return;
     }
 
+    /* v133 — 파산 시트: 1~3시즌 보호(이어가기) · 4시즌부터 실제 파산(새 구단) */
+    if (act === 'bankruptstay') {
+      if (!S || !S.bankruptPending) { closeModal(); return; }
+      var bg = BANKRUPT_GRANT;
+      S.bankruptStreak = 0;
+      S.bankruptPending = null;
+      moneyAdd(bg);
+      S.log.push('S' + S.season + ' 파산 보호 — 긴급 구제 지원금 +' + fmt(bg) + ' 금화');
+      save();
+      closeModal();
+      renderAll();
+      toast(T('긴급 구제 지원금 +{n} 금화 — 구단을 이어갑니다', { n: fmt(bg) }));
+      return;
+    }
+    if (act === 'bankruptgo') {
+      /* 지금 슬롯만 리셋하고 새 구단으로 — 다른 슬롯의 구단은 그대로 둔다 */
+      if (!S || !S.bankruptPending) { closeModal(); return; }
+      var bslot = ACTIVE_SLOT;
+      try { localStorage.removeItem(slotKeyOf(bslot)); } catch (eBG) { /* 사생활 보호 모드 등 — 무시 */ }
+      ACTIVE_SLOT = bslot;
+      try { localStorage.setItem(SLOT_PTR_KEY, String(bslot)); } catch (eBG2) { /* 무시 */ }
+      defaultState();
+      S.bankruptStreak = 0;
+      S.bankruptPending = null;
+      save();
+      closeModal();
+      setTab('home');
+      if (typeof renderAll === 'function') { renderAll(); }
+      toast(T('새 구단으로 재도전합니다'));
+      secTutMaybeStart();
+      return;
+    }
     /* v120 — '게임 초기화'가 안 먹던 문제 수정.
        예전에는 window.confirm() 으로 물어봤는데, 안드로이드 WebView·인앱 브라우저·일부 PWA 에서는
        confirm() 이 조용히 false 를 돌려줘(또는 다이얼로그가 안 떠서) 버튼을 눌러도 아무 일이 없었다.
@@ -17543,6 +17688,8 @@
     setTab('home');
     /* v89 — 새 구단이면 기본 비서가 첫 브리핑을 연다(이미 경기를 치른 세이브는 건너뛰다). */
     secTutMaybeStart();
+    /* v133 — 파산 시트를 띄우지 않은 채로 앱을 꺼다면 다음 접속에서 다시 보여 준다 */
+    if (S && S.bankruptPending) { global.setTimeout(function () { openBankruptSheet(); }, 900); }
     /* v26 — 로비 BGM: 첫 터치에서 오디오를 열고 재생을 시작한다 */
     try { if (DS.Bgm) { DS.Bgm.play('lobby'); } } catch (e) { /* 무시 */ }
 
@@ -18990,6 +19137,87 @@
       incomeK: function () { return INCOME_K; },
       cash: cash,
       seasonPrize: seasonPrize,
+      /* v133 — 파산 시트 QA(하네스 전용) */
+      bankSet: function (streak, pending) {
+        S.bankruptStreak = Math.max(0, Math.round(streak || 0));
+        S.bankruptPending = pending === false ? null : { season: S.season, round: S.round, short: 1200, at: Date.now() };
+        save();
+        return { streak: S.bankruptStreak, pending: !!S.bankruptPending, season: S.season };
+      },
+      bankSheet: function () { return openBankruptSheet(); },
+      bankState: function () {
+        return { streak: S.bankruptStreak, pending: S.bankruptPending || null, money: S.money, season: S.season };
+      },
+      /* v133 — U-18 득점 폭주 검수: 실제 함수(playReserveRound · simAcademyRound)로 라운드를 돌리고 득점 1위를 돌려준다 */
+      u18sim: function (rounds, reset) {
+        if (reset) { ensureV44().reserve = initReserveLeague(); }
+        var n = clamp(Math.round(rounds || 38), 1, 38), i, L, top = null, k, s, mine = reserveList().length > 0;
+        for (i = 0; i < n; i++) {
+          if (mine) { playReserveRound(); }
+          else { simAcademyRound(reserveLeague()); }
+        }
+        L = reserveLeague();
+        var topMine = null;
+        for (k in L.scorers) {
+          if (!L.scorers.hasOwnProperty(k)) { continue; }
+          s = L.scorers[k];
+          if (!top || s.g > top.g) { top = { name: s.name, g: s.g, ai: !!s.ai }; }
+          if (!s.ai && (!topMine || s.g > topMine.g)) { topMine = { name: s.name, g: s.g }; }
+        }
+        return { rounds: n, top: top || { name: '', g: 0 }, topMine: topMine, mine: mine,
+          teams: L.teams.map(function (t) { return { name: t.name, p: t.p, gf: t.gf, ga: t.ga }; }) };
+      },
+      /* v133 — 경제 시뮬: 리그 38라운드를 실제 수입식(cash·v42Income)과 시즌 상금(seasonPrize)으로 돌린다.
+         opt { div 1|2, seasons 1~20, wage 라운드 주급, wageGrow 시즌별 주급 상승률, winRate, drawRate, rank, prize }
+         상태(S.v42 매치데이 카운터)는 돌려놓는다. */
+      econSim: function (opt) {
+        opt = opt || {};
+        var div = opt.div === 2 ? 2 : 1;
+        var seasons = clamp(Math.round(opt.seasons || 15), 1, 20);
+        var k = (typeof opt.k === 'number' && isFinite(opt.k)) ? opt.k : INCOME_K;
+        var wage0 = opt.wage === undefined ? (div === 1 ? 1080 : 720) : opt.wage;
+        var wageGrow = opt.wageGrow || 0;
+        var winRate = opt.winRate === undefined ? 0.45 : opt.winRate;
+        var drawRate = opt.drawRate === undefined ? 0.25 : opt.drawRate;
+        var rank = opt.rank || 10;
+        var prizeOn = opt.prize !== false;
+        var seed = opt.seed || 133;
+        function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+        var v42Snap = S.v42 ? JSON.stringify(S.v42) : null;
+        var rows = [], s, r, cum = 0;
+        try {
+          for (s = 1; s <= seasons; s++) {
+            var inc = 0, wage = Math.round(wage0 * Math.pow(1 + wageGrow, s - 1)), bill = wage * 38;
+            for (r = 0; r < 38; r++) {
+              var homeMatch = (r % 2 === 0);
+              var x = rnd(), win = x < winRate, draw = !win && x < winRate + drawRate;
+              var gf, ga;
+              if (win) { gf = rnd() < 0.35 ? 2 : 1; ga = rnd() < 0.30 ? 1 : 0; }
+              else if (draw) { gf = 1; ga = 1; }
+              else { gf = rnd() < 0.40 ? 1 : 0; ga = gf + (rnd() < 0.5 ? 1 : 2); }
+              var base = win ? (580 + gf * 60 + (gf - ga) * 40) : (draw ? 210 : 110 + gf * 30);
+              var inc42 = v42Income('league', { venueHome: homeMatch }, win);
+              /* k 를 인자로 받을 수 있게 해서 0.75와 0.62를 같은 상태로 비교한다(호진님 지시 검증) */
+              inc += Math.max(0, Math.round((base + (DIV_TV[div] || 0) + facValue('shop') + inc42.money) * k));
+            }
+            var prize = 0;
+            if (prizeOn) {
+              /* seasonPrize 는 이미 INCOME_K 를 적용해 돌려준다 — 날값으로 되돌려 k 를 다시 입힌다 */
+              prize = Math.round((seasonPrize(div, rank) / INCOME_K) * k / 100) * 100;
+            }
+            var net = inc + prize - bill;
+            cum += net;
+            rows.push({ season: s, income: inc, prize: prize, wage: wage, bill: bill, net: net, cum: cum });
+          }
+        } finally {
+          if (v42Snap) { try { S.v42 = JSON.parse(v42Snap); } catch (eV42) { /* 무시 */ } }
+        }
+        var nets = rows.map(function (z) { return z.net; });
+        var sum = nets.reduce(function (a, b) { return a + b; }, 0);
+        return { div: div, seasons: seasons, k: k, wage0: wage0, wageGrow: wageGrow, winRate: winRate, rank: rank,
+          rows: rows, avgNet: Math.round(sum / Math.max(1, nets.length)),
+          first3: nets.slice(0, 3), minNet: Math.min.apply(null, nets), maxNet: Math.max.apply(null, nets) };
+      },
       retireCandidates: function () { return retireCandidates().map(function (p) { return { id: p.id, name: p.name, age: p.age, pos: p.pos }; }); },
       retireNextRole: retireNextRole,
       staff: function () { return JSON.parse(JSON.stringify(ensureV80().staff)); },

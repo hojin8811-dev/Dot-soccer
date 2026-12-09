@@ -1,0 +1,25 @@
+/*! 꼬마일레븐 FC v133 — vi từ điển(tự dịch). Bảng phá sản/bảo vệ · cảnh báo lương · quảng cáo thưởng 500 vàng. */
+(function(global){var I=(global.DS||{}).I18N;if(!I)return;I.merge("vi", {
+"금화": "vàng",
+"자금 부족 · 주급 미지급 (-{x}원) — 파산 위기 {n}/3": "Thiếu tiền · chưa trả lương (-{x} won) — nguy cơ phá sản {n}/3",
+"주급 미지급": "Lương chưa trả",
+"{n}회 연속": "{n} lần liên tiếp",
+"긴급 구제 지원금": "Trợ cấp cứu khẩn",
+"위기 횟수": "Số lần nguy cơ",
+"남은 금화": "Vàng còn lại",
+"파산 보호": "Bảo vệ phá sản",
+"1~3시즌까지만 (지금 {n}시즌)": "Chỉ mùa 1-3 (hiện mùa {n})",
+"초보 구단주 파산 보호": "Bảo vệ chủ CLB mới",
+"구단 파산": "CLB phá sản",
+"초보 구단주 파산 보호 (3시즌까지)": "Bảo vệ chủ CLB mới (đến mùa 3)",
+"구단이 파산했습니다": "CLB đã phá sản",
+"주급을 3경기 연속 지급하지 못했습니다. 1~3시즌은 파산하지 않습니다 — 이어서 해 보세요.": "Bạn chưa trả được lương 3 trận liên tiếp. Mùa 1-3 sẽ không phá sản — hãy tiếp tục.",
+"주급을 3경기 연속 지급하지 못해 구단이 파산했습니다. 4시즌부터는 보호가 없습니다.": "Không trả lương 3 trận liên tiếp nên CLB đã phá sản. Từ mùa 4 sẽ không còn bảo vệ.",
+"[구단 이어가기]를 누르면 긴급 구제 지원금이 지금 구단에 바로 들어오고 위기 횟수가 0으로 돌아갑니다.": "Nhấn [Tiếp tục CLB] để nhận trợ cấp cứu khẩn vào CLB này ngay, số lần nguy cơ trở về 0.",
+"파산한 구단은 이어갈 수 없습니다. 지금 슬롯의 구단·선수·시즌·금화가 모두 사라지고 새 구단으로 시작합니다. 되돌릴 수 없습니다.": "CLB phá sản không thể tiếp tục. CLB, cầu thủ, mùa giải và vàng của ô lưu này sẽ mất hết và bạn bắt đầu CLB mới. Không thể hoàn tác.",
+"구단 이어가기": "Tiếp tục CLB",
+"새 구단으로 재도전": "Thử lại với CLB mới",
+"긴급 구제 지원금 +{n} 금화 — 구단을 이어갑니다": "Trợ cấp cứu khẩn +{n} vàng — tiếp tục CLB",
+"새 구단으로 재도전합니다": "Bắt đầu lại với CLB mới",
+"광고를 끝까지 보면 금화 500을 받습니다": "Xem hết quảng cáo để nhận 500 vàng"
+});})(window);

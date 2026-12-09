@@ -1,0 +1,25 @@
+/*! 꼬마일레븐 FC v133 — pt dicionário (tradução manual). Tela de falência/proteção · aviso de salários · anúncio com recompensa de 500 de ouro. */
+(function(global){var I=(global.DS||{}).I18N;if(!I)return;I.merge("pt", {
+"금화": "ouro",
+"자금 부족 · 주급 미지급 (-{x}원) — 파산 위기 {n}/3": "Verba insuficiente · salários não pagos (-{x} won) — risco de falência {n}/3",
+"주급 미지급": "Salários não pagos",
+"{n}회 연속": "{n} seguidos",
+"긴급 구제 지원금": "Auxílio de emergência",
+"위기 횟수": "Vezes em risco",
+"남은 금화": "Ouro restante",
+"파산 보호": "Proteção de falência",
+"1~3시즌까지만 (지금 {n}시즌)": "Somente temporadas 1-3 (agora temporada {n})",
+"초보 구단주 파산 보호": "Proteção do dono novato",
+"구단 파산": "Clube falido",
+"초보 구단주 파산 보호 (3시즌까지)": "Proteção do dono novato (até a temporada 3)",
+"구단이 파산했습니다": "Seu clube faliu",
+"주급을 3경기 연속 지급하지 못했습니다. 1~3시즌은 파산하지 않습니다 — 이어서 해 보세요.": "Você não pagou os salários em 3 jogos de liga seguidos. Até a temporada 3 não há falência — continue.",
+"주급을 3경기 연속 지급하지 못해 구단이 파산했습니다. 4시즌부터는 보호가 없습니다.": "Os salários ficaram sem pagamento por 3 jogos seguidos e o clube faliu. A partir da temporada 4 não há proteção.",
+"[구단 이어가기]를 누르면 긴급 구제 지원금이 지금 구단에 바로 들어오고 위기 횟수가 0으로 돌아갑니다.": "Toque em [Continuar clube]: o auxílio de emergência entra neste clube na hora e o contador de risco volta a 0.",
+"파산한 구단은 이어갈 수 없습니다. 지금 슬롯의 구단·선수·시즌·금화가 모두 사라지고 새 구단으로 시작합니다. 되돌릴 수 없습니다.": "Um clube falido não pode continuar. O clube, os jogadores, a temporada e o ouro deste slot somem e você começa um clube novo. Não dá para desfazer.",
+"구단 이어가기": "Continuar clube",
+"새 구단으로 재도전": "Começar um clube novo",
+"긴급 구제 지원금 +{n} 금화 — 구단을 이어갑니다": "Auxílio de emergência +{n} de ouro — você segue com o clube",
+"새 구단으로 재도전합니다": "Começando um clube novo",
+"광고를 끝까지 보면 금화 500을 받습니다": "Assista ao anúncio até o fim e receba 500 de ouro"
+});})(window);

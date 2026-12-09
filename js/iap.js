@@ -29,13 +29,15 @@
 
   /* ═════════════ v131 — 금화 충전 4단계 (소모성 · 반복 구매) ═════════════
      호진님: "금화 충전 1,200 → 5,000 / 3,300 → 15,000 / 5,500 → 30,000 / 9,900 → 65,000"
+     v133 — 호진님 지시: "현질 팩을 2배 이상으로 올려라." 가격은 그대로 두고 지급 금화만 상향.
+       1,200 → 10,000(×2.00) · 3,300 → 35,000(×2.33) · 5,500 → 70,000(×2.33) · 9,900 → 150,000(×2.31)
      · 소모성이라 owns(보유) 목록에 남기지 않는다(같은 상품을 몇 번이든 다시 산다).
      · 결제 즉시 **현재 열려 있는 구단(S)** 에 금화를 넣고 save() 한다. */
   var GOLD_PACKS = [
-    { id: 'gold_1200', price: 1200, gold: 5000,  tag: '가볍게',  ico: '💰' },
-    { id: 'gold_3300', price: 3300, gold: 15000, tag: '인기',    ico: '💰' },
-    { id: 'gold_5500', price: 5500, gold: 30000, tag: '넉넉히',  ico: '💰' },
-    { id: 'gold_9900', price: 9900, gold: 65000, tag: '최대',    ico: '🏆' }
+    { id: 'gold_1200', price: 1200, gold: 10000,  tag: '가볍게',  ico: '💰' },
+    { id: 'gold_3300', price: 3300, gold: 35000,  tag: '인기',    ico: '💰' },
+    { id: 'gold_5500', price: 5500, gold: 70000,  tag: '넉넉히',  ico: '💰' },
+    { id: 'gold_9900', price: 9900, gold: 150000, tag: '최대',    ico: '🏆' }
   ];
   var GOLD_NOTE = '현재 열려 있는 구단에 즉시 지급됩니다 (소모성 · 반복 구매 가능)';
   function goldList() {
@@ -409,8 +411,8 @@
      · 일반 웹·테스트: 5초 카운트다운 테스트 광고 모달 — 5초 전에 닫으면 미지급,
        5초 뒤 [보상 받기]로 지급한다. AD_ON(자동 전면 광고)과는 완전히 별개다. */
   var REWARD_DEFS = {
-    gold: { key: 'gold', name: '금화 지원금', ico: '💰', amount: 1000, perDay: 3,
-      line: '광고를 끝까지 보면 금화 1,000을 받습니다' },
+    gold: { key: 'gold', name: '금화 지원금', ico: '💰', amount: 500, perDay: 3,
+      line: '광고를 끝까지 보면 금화 500을 받습니다' },
     /* v126 — 회복량은 팀 드링크와 같은 DS.V106.drinkGain(+10). 버튼 문구·로비 바·광고 보상이 한 값으로 움직인다 */
     cond: { key: 'cond', name: '팀 컨디션 회복', ico: '💚',
       amount: (global.DS && global.DS.V106 && global.DS.V106.drinkGain) || 10, perDay: 3,
@@ -724,7 +726,7 @@
       h += '<div class="ib-card kgold' + (i === 2 ? ' pick' : '') + '" data-pid="' + p.id + '">' +
         '<div class="ib-gold-top"><span class="ib-gold-ico">' + p.ico + '</span>' +
         '<div class="ib-tt"><b>' + num(p.gold) + ' 금화</b><span>' + esc(p.tag) + ' · ' + won(p.price) + '</span></div></div>' +
-        '<div class="ib-gold-bar"><i style="width:' + Math.round(p.gold / 65000 * 100) + '%"></i></div>' +
+        '<div class="ib-gold-bar"><i style="width:' + Math.round(p.gold / GOLD_PACKS[GOLD_PACKS.length - 1].gold * 100) + '%"></i></div>' +
         '<div class="ib-gold-per">1원당 <b>' + per.toFixed(2) + '</b> 금화</div>' +
         '<div class="ib-row">' + stateBtn(p) + '<span class="ib-term">소모성 · 반복 구매</span></div></div>';
     }
