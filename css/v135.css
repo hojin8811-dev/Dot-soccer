@@ -22,10 +22,17 @@
 .v135-card:active { transform: scale(.97); }
 .v135-card.on { border-color: #ffd97c; box-shadow: 0 0 0 2px rgba(255,217,124,.35) inset, 0 2px 10px rgba(0,0,0,.35); background: linear-gradient(180deg, rgba(72,104,44,.95), rgba(30,54,32,.96)); }
 .v135-ph {
-  display: block; width: 100%; height: 44px; border-radius: 7px; overflow: hidden;
+  display: block; width: 100%; height: 44px; border-radius: 7px; overflow: hidden; position: relative;
   background: radial-gradient(circle at 50% 42%, #24543f, #10382c 72%);
 }
 .v135-ph img { width: 100%; height: 100%; object-fit: contain; display: block; }
+/* v139 — 후보 카드의 포지션 배지(CB·DM·CM) */
+.v135-pos {
+  position: absolute; left: 3px; bottom: 2px; font-style: normal;
+  font-size: 8px; font-weight: 900; letter-spacing: .2px; line-height: 1;
+  padding: 2px 4px; border-radius: 5px; color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.45);
+  box-shadow: 0 1px 3px rgba(0,0,0,.35);
+}
 .v135-nm { font-size: 9.5px; font-weight: 900; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .v135-card.on .v135-nm { color: #ffe9a8; }
 
@@ -45,6 +52,8 @@
 }
 .v135-sp.gold { color: #ffe6a6; border-color: rgba(240,193,90,.45); background: rgba(240,193,90,.12); }
 .v135-sp.crown { color: #ffd97c; border-color: rgba(255,217,124,.55); background: rgba(255,217,124,.14); }
+/* v139 — 고른 후보의 포지션을 스펙 줄에서 강조 */
+.v135-sp.pos { color: #eaf4ff; border-color: rgba(160,205,255,.55); background: rgba(90,150,220,.20); font-weight: 900; }
 
 .v135-claim { height: 38px; font-size: 14px; }
 .v135-claim.off, .v135-claim[disabled] { opacity: .45; }

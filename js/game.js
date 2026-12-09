@@ -39,6 +39,9 @@
        · 1~3시즌은 파산 보호가 있어 초보 구단도 굴릴 수 있고, 금/레전드 감독(3~6.5만)·시설 업그레이드는
          몇 시즌을 모아야 해 과금·플레이 동기가 남는다(v133_check [econ] 실측). */
   var INCOME_K = 0.58;
+  /* v139 — 1부 승격 보너스(호진님 지시 29,000 → 12,000 → 5,000). INCOME_K 를 걸지 않은 고정액이라
+     결산 화면의 '+5,000' 과 금고 증가가 정확히 같다. */
+  var PROMO_BONUS = 5000;
   /* ═════════════ v133 — 파산 보호·파산 (호진님 확정) ═════════════
      리그 경기에서 1군 주급을 전액 주지 못한 일이 3번 연속이면 파산 시트가 뜼다.
      · 1~3시즌: 초보 구단주 파산 보호 — [구단 이어가기]로 긴급 구제 지원금 1,500 금화를 받고 계속.
@@ -9335,8 +9338,8 @@
         '<span class="rs-lk" style="color:' + L.color + '">' + L.name + '</span>' + formChipHTML(p, 'rs-fm') +
         (DS.isVeteran(p) ? '<span class="rs-vet">🎖 코치</span>' : '') +
         natChip(p) +
-        /* v135 — 오픈 레전드(정식 오픈 기념 지급 선수) 표시 */
-        (DS.isOpenLegend && DS.isOpenLegend(p) ? '<span class="rs-lk" style="color:#ffd97c">👑 ' + esc(T('오픈 레전드')) + '</span>' : '') + '</span>' +
+        /* v135 — 오픈 스페셜(정식 오픈 기념 지급 선수 · v139 금카드) 표시 */
+        (DS.isOpenLegend && DS.isOpenLegend(p) ? '<span class="rs-lk" style="color:#ffd97c">⭐ ' + esc(T('오픈 스페셜')) + '</span>' : '') + '</span>' +
         '<span class="rs-cond">' + condPipHTML(p, 'cond-rs') + '<em class="' + condClass(condOf(p)) + '">' + condOf(p) + '</em></span>' +
         '</span>' +
         '<span class="rs-ov">' + DS.ratingOf(p) + '</span></div>';
@@ -9432,8 +9435,8 @@
       (p.allRounder ? '<span class="chip utility" title="올라운더 — 5개 포지션 적성 8~9 (페널티 0)">🔄 올라운더</span>' : '') +
       (p.natTitle ? '<span class="chip nat9" title="국가대표 차출 — 대회 활약으로 몸값·OVR이 올랐습니다">🎖 ' + esc(p.natTitle) + (p.natCap > 1 ? ' ' + p.natCap : '') + '</span>' : '') +
       (function () { var ls = DS.legendSkillOf(p); return ls ? '<span class="chip legend">' + ls.icon + ' ' + ls.name + '</span>' : ''; })() +
-      /* v135 — 정식 오픈 기념 '레전드 수비수' 배지 */
-      (DS.isOpenLegend && DS.isOpenLegend(p) ? '<span class="chip ol-chip">👑 ' + esc(T('오픈 레전드')) + '</span>' : '') +
+      /* v135 — 정식 오픈 기념 '오픈 스페셜' 금카드 배지 (v139 — 레전드 → 금) */
+      (DS.isOpenLegend && DS.isOpenLegend(p) ? '<span class="chip ol-chip">⭐ ' + esc(T('오픈 스페셜')) + '</span>' : '') +
       (p.lv5 ? '<span class="chip mile">Lv.5 특화</span>' : '') +
       (p.lv8 ? '<span class="chip mile">Lv.8 마스터</span>' : '') +
       (function () {
@@ -12063,7 +12066,9 @@
     var rank = ourRank();
     var prevDiv = S.division;          /* v42 — 직전 시즌 소속 리그(대륙 출전권 판정) */
     var prize = seasonPrize(S.division, rank);
-    var promoBonus = rv && rv.outcome === '승격' ? cash(50000) : 0;   /* v114 — 12,000 → 50,000 (승격 요요 완화) */
+    /* v139 — 호진님 지시: 1부 승격 보너스 29,000 → 12,000 → 5,000 (cash 50,000 × INCOME_K 0.58 = 29,000 이었다).
+       이제 INCOME_K 를 걸지 않고 표시·입금이 같은 5,000원 고정이다. */
+    var promoBonus = rv && rv.outcome === '승격' ? PROMO_BONUS : 0;
     var me = tableRow('me');
     S.career.push({
       season: S.season, division: S.division, rank: rank, outcome: rv ? rv.outcome : '',
@@ -12290,9 +12295,9 @@
       if (bArr[fi].done && bArr[fi].reward) { nextIn += bArr[fi].reward.money || 0; }
     }
     if (rv.academy && rv.academy.reward) { nextIn += rv.academy.reward.money || 0; }
-    /* v132 — 승격 보너스(cash 50,000)와 시상식 보너스가 새 시즌 시작에 함께 입금되는데
-       '새 시즌 지급 예정'에는 빠져 있었다(승격 시 실제 입금이 표시보다 3.7만 원 많음). */
-    var promoIn = rv.outcome === '승격' ? cash(50000) : 0;
+    /* v132 — 승격 보너스와 시상식 보너스가 새 시즌 시작에 함께 입금되는데
+       '새 시즌 지급 예정'에는 빠져 있었다. v139 — 승격 보너스는 PROMO_BONUS(5,000원) 고정. */
+    var promoIn = rv.outcome === '승격' ? PROMO_BONUS : 0;
     var awardIn = (rv.awards && rv.awards.bonus && typeof rv.awards.bonus.money === 'number') ? rv.awards.bonus.money : 0;
     nextIn += promoIn + awardIn;
     var finHTML = '<div class="rv-sec"><div class="rv-h">재정 결산 <span>결산 화면 · 같은 시점 기준</span></div><div class="rv-rows">' +
@@ -16335,42 +16340,53 @@
       (campLeft <= 0 ? '이번 시즌 전지훈련 완료' : '전지훈련 보내기 · ' + fmt(DS.V107.CAMP.cost)) + '</button></div>';
   }
 
-  /* 골 폭죽 · 엠블럼 스킨 상점 (v128 — 인앱 과금 단품 900원 통일 · 기본 2종 0원)
-     호진님: "폭죽 엠블럼 스킨도 과금으로" · "단품 900 통일".
-     · 이미 가진 것(기존 세이브의 골드 구매 목록 v.fire.owned / v.emb.owned 포함)은 그대로 장착만.
-     · 미보유 → 카드를 누르면 구단 상점(iap.js) 스킨 탭의 그 상품으로 바로 간다. */
+  /* 골 폭죽 · 엠블럼 스킨 (v128 — 인앱 과금 단품 900원 · 기본 2종 무료)
+     v139 — 호진님 지적: "구단 사무국에 900원 유료 스킨이 왜 있냐 — 과금 상점으로 가야 한다".
+       · 구단 사무국은 **이미 보유한 스킨(기본 포함)의 장착·해제만** 다룬다(가격·구매 카드 없음).
+       · 유료 스킨 구매는 상점(iap.js)의 [폭죽 · 문장] 탭에서만 한다.
+       · 상점이 아직 공개 전(IAP_PUBLIC=false · 관리자 전용)이면 일반 유저에게는 구매 안내 줄도 띄우지 않는다. */
   function skinOwnedIap(kind, key) {
     try { return !!(DS.IAP && DS.IAP.owns && DS.IAP.owns('skin_' + kind + '_' + key)); } catch (e) { return false; }
   }
+  function skinShopOpen() {
+    try { return !!(DS.IAP && DS.IAP.visible && DS.IAP.visible()); } catch (e) { return false; }
+  }
   function v107SkinHTML() {
-    var v = v107(), i, k, f, e, fire = '', emb = '';
+    var v = v107(), i, k, f, e, fire = '', emb = '', nFire = 0, nEmb = 0;
     if (!v || !DS.V107) { return ''; }
     var keys = ['gold', 'ember', 'lightning', 'aurora', 'galaxy'];
     for (i = 0; i < keys.length; i++) {
       k = keys[i]; f = DS.V107.FIRE[k];
       if (!f) { continue; }
       var own = v.fire.owned.indexOf(k) >= 0 || skinOwnedIap('fire', k), on = v.fire.on === k;
-      var tag = on ? '장착' : (own ? '장착하기' : (f.iap ? f.iap + '원' : '0원'));
-      fire += '<button class="sk-skin' + (on ? ' on' : '') + (own ? '' : ' lock') + '" data-act="v107fire" data-k="' + k + '">' +
+      if (!own) { continue; }                 /* v139 — 미보유 유료 스킨은 사무국에 세우지 않는다 */
+      var tag = on ? '장착 중 · 눌러서 기본으로' : '장착하기';
+      if (k === 'gold') { tag = on ? '장착 중 (기본)' : '기본으로'; }
+      fire += '<button class="sk-skin' + (on ? ' on' : '') + '" data-act="v107fire" data-k="' + k + '">' +
         '<span class="sk-chip fire-' + k + '"></span><b>' + esc(f.name) + '</b>' +
-        '<em>' + tag + '</em></button>';
+        '<em>' + esc(tag) + '</em></button>';
+      nFire += 1;
     }
     var ek = ['classic', 'gold', 'neon', 'emerald', 'holo'];
     for (i = 0; i < ek.length; i++) {
       k = ek[i]; e = DS.V107.EMB[k];
       if (!e) { continue; }
       var eown = v.emb.owned.indexOf(k) >= 0 || skinOwnedIap('emb', k), eon = v.emb.on === k;
-      var etag = eon ? '장착' : (eown ? '장착하기' : (e.iap ? e.iap + '원' : '0원'));
-      emb += '<button class="sk-skin' + (eon ? ' on' : '') + (eown ? '' : ' lock') + '" data-act="v107emb" data-k="' + k + '">' +
+      if (!eown) { continue; }
+      var etag = eon ? '장착 중 · 눌러서 기본으로' : '장착하기';
+      if (k === 'classic') { etag = eon ? '장착 중 (기본)' : '기본으로'; }
+      emb += '<button class="sk-skin' + (eon ? ' on' : '') + '" data-act="v107emb" data-k="' + k + '">' +
         '<span class="sk-chip emb-' + k + '"></span><b>' + esc(e.name) + '</b>' +
-        '<em>' + etag + '</em></button>';
+        '<em>' + esc(etag) + '</em></button>';
+      nEmb += 1;
     }
-    return '<div class="card span2"><div class="card-head"><b>🎆 폭죽 · 엠블럼 스킨</b><span class="meta">단품 900원 · 영구 보유</span></div>' +
+    return '<div class="card span2"><div class="card-head"><b>🎆 폭죽 · 엠블럼 스킨</b><span class="meta">보유 스킨 장착 · 해제</span></div>' +
       '<div class="tiny muted" style="margin-bottom:5px">골 폭죽 — 경기 중 득점 연출의 색·모양이 바뀝니다(장착 즉시 다음 경기부터).</div>' +
       '<div class="sk-grid2">' + fire + '</div>' +
       '<div class="tiny muted" style="margin:7px 0 5px">엠블럼 — 로비·경기 카드의 우리 구단 문장 테두리·광채가 바뀝니다.</div>' +
       '<div class="sk-grid2">' + emb + '</div>' +
-      '<div class="tiny muted" style="margin-top:6px">기본 <b>황금 불꽃 · 클래식</b>은 무료 · 나머지 8종은 <b>단품 900원</b>(구단 상점 → 폭죽·문장 탭). 예전에 금화로 산 스킨도 그대로 쓸 수 있습니다.</div></div>';
+      '<div class="tiny muted" style="margin-top:6px">장착 중인 스킨을 한 번 더 누르면 <b>기본(황금 불꽃 · 클래식)</b>으로 돌아갑니다.' +
+      (skinShopOpen() ? ' 다른 스킨은 <b>구단 상점 → 폭죽 · 문장</b> 탭에서 삽니다.' : '') + '</div></div>';
   }
 
   /* 국가대표팀 임시 감독(월드컵) 카드 — 4시즌마다 제안 */
@@ -16515,14 +16531,20 @@
       var box = isFire ? v.fire : v.emb, def = table[key];
       if (!def) { return true; }
       var pid = DS.V107.skinProductId ? DS.V107.skinProductId(isFire ? 'fire' : 'emb', key) : '';
+      /* v139 — 구단 사무국은 보유 스킨 장착·해제만. 미보유(유료) 스킨은 여기서 팔지 않는다. */
       if (box.owned.indexOf(key) < 0 && !skinOwnedIap(isFire ? 'fire' : 'emb', key)) {
-        /* v128 — 금화 판매 종료. 스킨은 구단 상점 인앱 과금(단품 900원) 단품으로만 산다. */
-        if (!DS.IAP || !DS.IAP.visible || !DS.IAP.visible()) {
-          toast('스킨은 구단 상점에서 삽니다 · 지금은 테스트 기간이라 관리자 모드에서만 열립니다');
-          return true;
-        }
-        DS.IAP.open('skin', pid);
-        DS.IAP.askBuy(pid);
+        toast('보유하지 않은 스킨입니다 · 구매는 상점에서');
+        return true;
+      }
+      var baseKey = isFire ? 'gold' : 'classic';
+      if (box.on === key && key !== baseKey) {
+        /* 장착 중인 스킨을 한 번 더 → 해제(기본으로) */
+        box.on = baseKey;
+        if (box.owned.indexOf(baseKey) < 0) { box.owned.unshift(baseKey); }
+        save();
+        renderClub();
+        renderHeader();
+        toast(def.name + ' 스킨 해제 · 기본으로 돌아갑니다');
         return true;
       }
       box.on = key;
@@ -19504,7 +19526,7 @@
         var mk = ensureMarket(), op = mktOpen();
         return '<span class="cp-chip gold">' + esc(v114T('자금 {v}', { v: fmt(S.money) })) + '</span>' +
           '<span class="cp-chip ' + (op ? 'lime' : '') + '">' + esc(op ? v114T('개장 · 매물 {n}', { n: mk.listings.length }) : v114T('이적시장 마감')) + '</span>' +
-          '<span class="cp-chip">' + esc(v114T('선수단 {n}/18', { n: squadCount() })) + (openLegendN() ? ' 👑' : '') + '</span>';
+          '<span class="cp-chip">' + esc(v114T('선수단 {n}/18', { n: squadCount() })) + (openLegendN() ? ' ⭐' : '') + '</span>';
       }
       return '';
     },

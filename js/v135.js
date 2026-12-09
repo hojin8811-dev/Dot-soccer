@@ -1,10 +1,14 @@
-/*! 꼬마일레븐 FC v135 — 정식 오픈 기념 '레전드 수비수' 선물(1기기 1회 · 2027-01-10 23:59:59까지).
+/*! 꼬마일레븐 FC v135 — 정식 오픈 기념 '금카드 오픈 스페셜' 선물(1기기 1회 · 2027-01-10 23:59:59까지).
  *
  *   · 기간 안에 구단을 창단하고 로비에 들어오면 자동으로 한 번 뜬다(팝업을 닫아도 다음 실행에서 다시 뜬다).
- *   · 후보 5명(p02 · p04 · p09 · p11 · p16) 중 마음에 드는 선수 한 명을 고르고 이름을 직접 적는다.
+ *   · 후보 5명(수비수 CB 2명 + 미드필더 DM·CM 3명) 중 마음에 드는 포지션·외모의 선수 한 명을 고르고 이름을 직접 적는다.
  *   · [영입 확정] → 1군 선수단에 합류. 정원(18명)이 차 있어도 특별 편입으로 막히지 않는다.
  *   · 주급은 0원(명예 계약) — DS.wageOf 가 openLegend 선수를 0으로 돌려준다.
- *   · 스펙은 모두에게 같다: CB · OVR 73 · 20세 · 👑 오픈 레전드.
+ *   · 스펙은 모두에게 같다: 금(geum) 등급 · OVR 69 · 잠재 85 · 20세 · ⭐ 오픈 스페셜.
+ *
+ *   v139 — 호진님 지시로 '레전드(OVR 73)' → '금카드(OVR 69)' 로 낮추고,
+ *          5명 전원 CB 고정이던 후보를 수비수(CB)·미드필더(DM·CM)로 섞었다.
+ *          특별 자리(+1) · 주급 0원 · 방출/해외 오퍼 제외 보호는 그대로다.
  *
  *   왜 별도 파일인가: game.js 는 1.2MB 라 큰 수술을 피하려고, 노출된 DS.game 훅(save · renderAll ·
  *   state · closeModal · toast)만 써서 이 파일 하나로 기능을 붙인다. game.js 안에서 바꾼 곳은
@@ -21,15 +25,18 @@
   var LS_GOT = 'dot-soccer-v135-legend-got';                /* 이 기기에서 이미 받았는지(기기 1회) */
 
   /* ─────────── 후보 5명 ───────────
-     pic 은 assets/portraits/pNN.png 번호 그대로다. 이름은 추천일 뿐이라 유저가 고쳐 쓸 수 있다. */
+     pic 은 assets/portraits/pNN.png 번호 그대로다. 이름은 추천일 뿐이라 유저가 고쳐 쓸 수 있다.
+     v139 — CB 만 5명이면 '금 미들 수비' 선택이 안 되므로 수비수 2 + 미드필더 3 으로 섞었다. */
   var CANDS = [
-    { pic: 2,  name: '강태양' },
-    { pic: 4,  name: '백서준' },
-    { pic: 9,  name: '서리한' },
-    { pic: 11, name: '윤시우' },
-    { pic: 16, name: '도재윤' }
+    { pic: 2,  name: '강태양', pos: 'CB' },
+    { pic: 4,  name: '백서준', pos: 'CB' },
+    { pic: 9,  name: '서리한', pos: 'DM' },
+    { pic: 11, name: '윤시우', pos: 'CM' },
+    { pic: 16, name: '도재윤', pos: 'CM' }
   ];
-  var SPEC = { pos: 'CB', ovr: 73, age: 20, wage: 0 };
+  /* 세 후보 모두 OVR 이 같도록 스탯을 6·6·6 으로 고정한다.
+     금 등급(별 4 = +2.4) · Lv.1(+1.1) · 22 + 6*7.2 + 1.1 + 2.4 = 68.7 → 69 */
+  var SPEC = { ovr: 69, pot: 85, age: 20, wage: 0, s: 6, t: 6, p: 6 };
 
   var picked = 0;         /* 고른 후보 pic (0 = 아직 안 고름) */
   var nameDirty = false;  /* 유저가 이름을 직접 고쳤는지 */
@@ -47,6 +54,14 @@
   function pad(n) { return n < 10 ? '0' + n : String(n); }
   function portraitSrc(pic) { return 'assets/portraits/p' + pad(pic) + '.png'; }
   function headSrc(pic) { return 'assets/portraits/head/p' + pad(pic) + '.png'; }
+  function candOf(pic) {
+    for (var i = 0; i < CANDS.length; i++) { if (CANDS[i].pic === pic) { return CANDS[i]; } }
+    return null;
+  }
+  /* 포지션 배지 색 — data.js POS 색을 그대로 쓴다(GK 없음) */
+  function posColor(pos) {
+    try { return (DS.POS && DS.POS[pos] && DS.POS[pos].color) || '#2f6fbf'; } catch (e) { return '#2f6fbf'; }
+  }
 
   function state() {
     var S = DS.game.state();
@@ -76,30 +91,35 @@
   /* ─────────── 시트 ─────────── */
   function cardHTML(c, i) {
     return '<button class="v135-card' + (picked === c.pic ? ' on' : '') + '" data-act="olpick" data-pic="' + c.pic + '"' +
-      ' aria-label="' + esc(T('후보 {n}', { n: i + 1 })) + '">' +
-      '<span class="v135-ph"><img src="' + headSrc(c.pic) + '" alt="" draggable="false"></span>' +
+      ' aria-label="' + esc(T('후보 {n}', { n: i + 1 }) + ' · ' + c.pos) + '">' +
+      '<span class="v135-ph"><img src="' + headSrc(c.pic) + '" alt="" draggable="false">' +
+      '<em class="v135-pos" style="background:' + posColor(c.pos) + '">' + c.pos + '</em></span>' +
       '<span class="v135-nm">' + esc(T(c.name)) + '</span>' +
       '</button>';
+  }
+  function specHTML() {
+    var c = picked ? candOf(picked) : null;
+    var pos = c ? c.pos : CANDS[0].pos;
+    return '<span class="v135-sp' + (c ? ' pos' : '') + '">' + pos + '</span>' +
+      '<span class="v135-sp">OVR ' + SPEC.ovr + '</span>' +
+      '<span class="v135-sp">' + T('20세') + '</span>' +
+      '<span class="v135-sp gold">' + T('주급 0원 (명예 계약)') + '</span>' +
+      '<span class="v135-sp crown">⭐ ' + T('오픈 스페셜 · 금카드') + '</span>';
   }
   function sheetHTML() {
     var cards = '', i;
     for (i = 0; i < CANDS.length; i++) { cards += cardHTML(CANDS[i], i); }
-    var def = picked ? T((CANDS.filter(function (c) { return c.pic === picked; })[0] || CANDS[0]).name) : T(CANDS[0].name);
-    return '<div class="sheet v135-sheet"><div class="sheet-head"><b>' + T('🎉 정식 오픈 기념 · 레전드 수비수 선물') + '</b>' +
+    var def = picked ? T((candOf(picked) || CANDS[0]).name) : T(CANDS[0].name);
+    return '<div class="sheet v135-sheet"><div class="sheet-head"><b>' + T('🎉 정식 오픈 기념 · 금카드 선물') + '</b>' +
       '<button class="x" data-act="closemodal">' + T('닫기 ✕') + '</button></div>' +
       '<div class="sheet-body v135-body">' +
       '<div class="v135-lead">' + T('2027년 1월 10일까지 · 이 기기에서 한 번만 받을 수 있습니다') + '</div>' +
-      '<div class="v135-sub">' + T('마음에 드는 선수를 고르고 이름을 정해 주세요') + '</div>' +
+      '<div class="v135-sub">' + T('수비수·미드필더 5명 중 마음에 드는 포지션과 얼굴의 선수를 골라 이름을 정해 주세요') + '</div>' +
       '<div class="v135-grid">' + cards + '</div>' +
       '<div class="v135-name"><label for="v135-name">' + T('이름') + '</label>' +
       '<input id="v135-name" type="text" maxlength="10" autocomplete="off" spellcheck="false" value="' + esc(def) + '"' +
       ' placeholder="' + esc(T('이름')) + '"></div>' +
-      '<div class="v135-spec">' +
-      '<span class="v135-sp">CB</span>' +
-      '<span class="v135-sp">OVR ' + SPEC.ovr + '</span>' +
-      '<span class="v135-sp">' + T('20세') + '</span>' +
-      '<span class="v135-sp gold">' + T('주급 0원 (명예 계약)') + '</span>' +
-      '<span class="v135-sp crown">👑 ' + T('오픈 레전드') + '</span></div>' +
+      '<div class="v135-spec" id="v135-spec">' + specHTML() + '</div>' +
       '<button class="btn primary wide v135-claim' + (picked ? '' : ' off') + '" data-act="olclaim"' + (picked ? '' : ' disabled') + '>' +
       T('영입 확정') + '</button>' +
       '<div class="v135-note">' + T('1군 선수단에 바로 합류합니다 · 주급 0원 명예 계약이라 구단 운영비가 늘지 않습니다') + '</div>' +
@@ -140,33 +160,36 @@
 
   /* ─────────── 영입 ─────────── */
   function pick(pic) {
-    var c = null, i;
-    for (i = 0; i < CANDS.length; i++) { if (CANDS[i].pic === pic) { c = CANDS[i]; } }
+    var c = candOf(pic);
     if (!c) { return; }
     picked = pic;
     var inp = document.getElementById('v135-name');
     if (inp && !nameDirty) { inp.value = T(c.name); }
     var cards = document.querySelectorAll('.v135-card');
-    for (i = 0; i < cards.length; i++) {
+    for (var i = 0; i < cards.length; i++) {
       cards[i].className = 'v135-card' + (Number(cards[i].getAttribute('data-pic')) === pic ? ' on' : '');
     }
+    var sp = document.getElementById('v135-spec');
+    if (sp) { sp.innerHTML = specHTML(); }
     var btn = document.querySelector('.v135-claim');
     if (btn) { btn.disabled = false; btn.className = 'btn primary wide v135-claim'; }
   }
 
-  function makeLegend(name, pic) {
-    /* 능력치를 이렇게 잡으면 OVR 이 정확히 73 이 된다.
-         CB 가중 (s .26 · t .26 · p .48) · CB 는 생성 시 p +1 · 레전드 별 5(+3.6) · Lv.1(+1.1)
-         22 + (5*.26 + 5*.26 + 8*.48) * 7.2 + 1.1 + 3.6 = 73.07 → 73 */
+  function makeGift(name, pic, pos) {
+    /* 금 등급(별 4 = +2.4) · Lv.1(+1.1) · 포지션 보정 뒤에도 스탯이 6·6·6 이 되도록 생성 뒤에 다시 앉힌다.
+       22 + 6*7.2 + 1.1 + 2.4 = 68.7 → OVR 69 (포지션 가중치 합이 1이라 CB·DM·CM 모두 같은 69) */
     var p = DS.makePlayer({
-      pos: 'CB', rarity: 'legend', age: SPEC.age, level: 1, tenure: 1,
-      name: name, s: 5, t: 5, p: 7, trait: 'cool'
+      pos: pos, rarity: 'geum', age: SPEC.age, level: 1, tenure: 1,
+      name: name, s: SPEC.s, t: SPEC.t, p: SPEC.p, trait: 'cool'
     });
+    p.pos = pos;
+    p.s = SPEC.s; p.t = SPEC.t; p.p = SPEC.p;
+    p.fs = 0; p.ft = 0; p.fp = 0;      /* 훈련 보정(f스탯)도 0 에서 시작 */
     p.pic = pic;
     p.picLock = 1;       /* 부팅 때 normalizeFaces 가 얼굴을 바꾸지 않게 */
-    p.openLegend = 1;    /* 👑 배지 */
+    p.openLegend = 1;    /* ⭐ 오픈 스페셜 배지 · 특별 자리(+1) */
     p.freeWage = 1;      /* 주급 0원 */
-    p.pot = 88;
+    p.pot = SPEC.pot;    /* 금 등급 구간 84~86 → 85 */
     p.number = 7;
     if (typeof p.stats !== 'object' || !p.stats) { p.stats = null; }
     return p;
@@ -186,13 +209,14 @@
     if (!nm) { toast(T('이름을 입력해 주세요')); return false; }
     var S = DS.game.state();
     if (!S || !Array.isArray(S.squad)) { return false; }
-    var p = makeLegend(nm, picked);
+    var c = candOf(picked) || CANDS[0];
+    var p = makeGift(nm, picked, c.pos);
     /* 정원(18명)이 차 있어도 막지 않는다 — 특별 편입 */
     S.squad.push(p);
     if (Array.isArray(S.bench) && S.bench.length < 7) { S.bench.push(p.id); }
     if (S.dex && S.dex.players) { S.dex.players[p.name] = 1; }
     if (!S.openLegend) { S.openLegend = {}; }
-    S.openLegend = { got: 1, pic: picked, name: nm, at: Date.now(), id: p.id };
+    S.openLegend = { got: 1, pic: picked, name: nm, at: Date.now(), id: p.id, pos: c.pos, rarity: 'geum' };
     lsSet(LS_GOT, '1');
     lsSet(LS_SEEN, '1');
     try { DS.game.save(); } catch (e) { /* 무시 */ }
@@ -221,7 +245,7 @@
 
   /* ─────────── 얼굴 고정 ───────────
      부팅 때 normalizeFaces → assignGlobalUniquePics 가 CB 풀에 없는 pic 을 다른 번호로 바꾼다.
-     오픈 레전드는 '유저가 고른 초상화'가 핵심이라 picLock 을 세운 선수는 건드리지 않는다. */
+     오픈 스페셜은 '유저가 고른 초상화'가 핵심이라 picLock 을 세운 선수는 건드리지 않는다. */
   (function () {
     if (DS.assignGlobalUniquePics && !DS.assignGlobalUniquePics.__v135) {
       var orig = DS.assignGlobalUniquePics;
@@ -247,6 +271,30 @@
       DS.assignGlobalUniquePics = wrapped;
     }
   })();
+
+  /* ─────────── 옛 세이브 정리 (v139) ───────────
+     v135~v138 에서 이미 받은 '레전드 수비수'(OVR 73)는 그대로 두면 금카드 지급과 스펙이 어긋난다.
+     아직 키우지 않은 선수(레벨 1 이하)만 새 금카드 스펙(6·6·6 · 잠재 85 · 금)으로 맞춘다.
+     이름·초상화·번호·특별 자리·주급 0원 보호는 그대로. */
+  function migrateOldGift() {
+    var S = null, i, p, n = 0;
+    try { S = DS.game.state(); } catch (e0) { return 0; }
+    if (!S || !Array.isArray(S.squad)) { return 0; }
+    for (i = 0; i < S.squad.length; i++) {
+      p = S.squad[i];
+      if (!p || !p.openLegend || p.rarity !== 'legend') { continue; }
+      if ((p.level || 0) > 1) { continue; }
+      p.rarity = 'geum';
+      p.s = SPEC.s; p.t = SPEC.t; p.p = SPEC.p;
+      p.fs = 0; p.ft = 0; p.fp = 0;
+      p.pot = SPEC.pot;
+      p.openLegend = 1; p.freeWage = 1;
+      n += 1;
+    }
+    if (n && S.openLegend && typeof S.openLegend === 'object') { S.openLegend.rarity = 'geum'; }
+    if (n) { try { DS.game.save(); } catch (e1) { /* 무시 */ } }
+    return n;
+  }
 
   /* ─────────── 액션 ─────────── */
   document.addEventListener('click', function (e) {
@@ -316,7 +364,8 @@
   DS.V135 = {
     deadline: DEADLINE, cands: CANDS.slice(), spec: SPEC,
     state: state, canShow: canShow, open: function () { return open(true); },
-    pick: pick, claim: claim,
+    pick: pick, claim: claim, makeGift: makeGift, migrate: migrateOldGift,
+    posOf: function (pic) { var c = candOf(pic); return c ? c.pos : null; },
     /* 기기 기록을 지우고 다시 받을 수 있게 되돌린다(검수 전용) */
     reset: function () {
       lsSet(LS_SEEN, ''); lsSet(LS_GOT, '');
@@ -330,4 +379,7 @@
     wageOf: function (p) { return DS.wageOf(p); }
   };
   DS.game.openLegend = DS.V135;
+
+  /* 부팅 때 한 번 — 옛 레전드 지급 선수를 금카드 스펙으로 */
+  try { global.setTimeout(migrateOldGift, 900); } catch (e3) { /* 무시 */ }
 })(typeof window !== 'undefined' ? window : this);

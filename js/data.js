@@ -4477,7 +4477,8 @@
      · staminaMax 100 · benchRecover 16 (벤치에서 쉰 선수는 경기 뒤 +16)
      · gate 30 (킥오프 게이트 — starters 평균 체력) · drink 600원 (+10, 지친 선수 +3 더)
      · v126 — 개인 체력 회복 60원 (+10, 선수 1명)
-     · div2Boost 2 (2부 AI 전력 소폭 상향 — 초반 독주 완화)
+     · div2Boost 5 (v139 — 2부 AI 전력 상향. 오픈 금카드(OVR 69)를 받은 무과금 스킵 구단이
+       1시즌 만에 독주 우승하지 않도록 1시즌 스킵 실측 3회로 맞춘 값 — v106~v138 은 2)
      · bench: 33세+ 노쇠 시작 나이(DS.AGING_START) */
   DS.V106 = {
     staminaMax: 100,
@@ -4489,7 +4490,7 @@
     healPrice: 60,
     healGain: 10,
     tiredAt: 45,
-    div2Boost: 2,
+    div2Boost: 5,
     agingStart: 33
   };
 

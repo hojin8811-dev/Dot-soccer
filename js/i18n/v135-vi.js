@@ -1,16 +1,17 @@
-/*! 꼬마일레븐 FC v135 — vi 사전(손번역). 정식 오픈 기념 '레전드 수비수 선물' 시트 문구. */
+/*! 꼬마일레븐 FC v135 — vi 사전(손번역). 정식 오픈 기념 '금카드 선물' 시트 문구(v139 — 레전드 → 금). */
 (function (global) {
   var I = (global.DS || {}).I18N;
   if (!I) { return; }
   I.merge('vi', {
-    '🎉 정식 오픈 기념 · 레전드 수비수 선물': '🎉 Kỷ niệm khai mở · Quà tặng hậu vệ huyền thoại',
+    '🎉 정식 오픈 기념 · 금카드 선물': '🎉 Kỷ niệm khai mở · Quà thẻ vàng',
     '닫기 ✕': 'Đóng ✕',
     '2027년 1월 10일까지 · 이 기기에서 한 번만 받을 수 있습니다': 'Đến 10/01/2027 · mỗi thiết bị chỉ nhận một lần',
-    '마음에 드는 선수를 고르고 이름을 정해 주세요': 'Hãy chọn cầu thủ bạn thích và đặt tên',
+    '수비수·미드필더 5명 중 마음에 드는 포지션과 얼굴의 선수를 골라 이름을 정해 주세요': 'Chọn 1 trong 5 người (2 hậu vệ, 3 tiền vệ) — chọn vị trí và gương mặt bạn thích rồi đặt tên',
     '이름': 'Tên',
     '20세': '20 tuổi',
     '주급 0원 (명예 계약)': 'Lương 0 (hợp đồng danh dự)',
-    '오픈 레전드': 'Huyền thoại khai mở',
+    '오픈 스페셜 · 금카드': 'Đặc biệt khai mở · Thẻ vàng',
+    '오픈 스페셜': 'Đặc biệt khai mở',
     '영입 확정': 'Chiêu mộ',
     '1군 선수단에 바로 합류합니다 · 주급 0원 명예 계약이라 구단 운영비가 늘지 않습니다': 'Vào ngay đội một · hợp đồng danh dự lương 0 nên chi phí CLB không tăng',
     '선수를 먼저 골라 주세요': 'Hãy chọn cầu thủ trước',

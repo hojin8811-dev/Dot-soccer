@@ -29,7 +29,7 @@
         youth: { ico: '🌱', n: '유소년 아카데미', d: '유망주 육성 · 승격 · 졸업', img: 'bldg_youth' },
         training: { ico: '🏋️', n: '훈련장 · 2군실', d: '특훈 · 롤 진화 · 2군 · 플레잉 코치', img: 'bldg_training' },
         hof: { ico: '🏆', n: '명예의 전당', d: '우승 컵 · 통산 기록 · 레전드', img: 'bldg_hof' },
-        office: { ico: '🏛', n: '구단 사무국', d: '구단 꾸미기 · 스폰서 · 구장 프레스티지 · 스킨 상점', img: '' }
+        office: { ico: '🏛', n: '구단 사무국', d: '구단 꾸미기 · 스폰서 · 구장 프레스티지 · 보유 스킨 장착', img: '' }
       }
     },
     smatch: {

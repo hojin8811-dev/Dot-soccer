@@ -1,16 +1,17 @@
-/*! 꼬마일레븐 FC v135 — en 사전(손번역). 정식 오픈 기념 '레전드 수비수 선물' 시트 문구. */
+/*! 꼬마일레븐 FC v135 — en 사전(손번역). 정식 오픈 기념 '금카드 선물' 시트 문구(v139 — 레전드 → 금). */
 (function (global) {
   var I = (global.DS || {}).I18N;
   if (!I) { return; }
   I.merge('en', {
-    '🎉 정식 오픈 기념 · 레전드 수비수 선물': '🎉 Grand Opening · Legendary Defender Gift',
+    '🎉 정식 오픈 기념 · 금카드 선물': '🎉 Grand Opening · Gold Card Gift',
     '닫기 ✕': 'Close ✕',
     '2027년 1월 10일까지 · 이 기기에서 한 번만 받을 수 있습니다': 'Available until Jan 10, 2027 · one per device',
-    '마음에 드는 선수를 고르고 이름을 정해 주세요': 'Pick the one you like and give him a name',
+    '수비수·미드필더 5명 중 마음에 드는 포지션과 얼굴의 선수를 골라 이름을 정해 주세요': 'Pick one of five — two defenders and three midfielders — choose the position and face you like, and give him a name',
     '이름': 'Name',
     '20세': 'Age 20',
     '주급 0원 (명예 계약)': 'Wage 0 (honor contract)',
-    '오픈 레전드': 'Open Legend',
+    '오픈 스페셜 · 금카드': 'Open Special · Gold',
+    '오픈 스페셜': 'Open Special',
     '영입 확정': 'Sign him',
     '1군 선수단에 바로 합류합니다 · 주급 0원 명예 계약이라 구단 운영비가 늘지 않습니다': 'Joins the first-team squad right away · a wage-free honor contract, so club costs do not rise',
     '선수를 먼저 골라 주세요': 'Choose a player first',
