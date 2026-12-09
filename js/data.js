@@ -1377,62 +1377,85 @@
 
   /* ─────────────────────────  전술 카드  ───────────────────────── */
   /* cost: 모멘텀 소모, dur: 지속 초(경기 내부 시간) */
+  /* ─────────────────────────  전술 카드 24종 (v131 상향)  ─────────────────────────
+     cost: 모멘텀 소모, dur: 지속 초(경기 내부 시간 · 90분 = 168초)
+     v131 — 카드 1장을 켜면 **경기장 안에서 바로 느껴지도록** 지속시간을 +4~6초 올리고
+     코스트를 2~4 낮췄다(득점 밸런스는 엔진 계수로 따로 잡았다). affects = 발밑 오라가 붙는 라인. */
   var CARDS = [
     { key: 'gegen',    name: '게겐프레싱',      en: 'GEGENPRESS',  tag: '압박', icon: 'press',
-      cost: 34, dur: 22, color: '#e2553f',
+      cost: 30, dur: 28, color: '#e2553f', affects: 'ALL',
       desc: '전원이 앞으로 나가 6초 안에 공을 되찾는다. 태클 성공률 · 상대 패스 실패율 급증.', fx: 'press' },
     { key: 'halfspace', name: '하프스페이스 침투', en: 'HALF-SPACE', tag: '공격', icon: 'run',
-      cost: 30, dur: 20, color: '#8a5cd6',
+      cost: 28, dur: 26, color: '#8a5cd6', affects: 'FW',
       desc: '윙어가 안쪽으로 접어 들어가 수비 라인 사이로 침투한다. 슈팅 정확도 상승.', fx: 'atk' },
     { key: 'isolate',  name: '원톱 봉쇄',       en: 'ISOLATE',     tag: '수비', icon: 'shield',
-      cost: 28, dur: 24, color: '#3f7fb8',
+      cost: 26, dur: 30, color: '#3f7fb8', affects: 'DF',
       desc: '상대 최전방을 고립시켜 지원을 끊는다. 상대 공격 전개력 하락.', fx: 'def' },
     { key: 'build',    name: '후방 빌드업',      en: 'BUILD-UP',    tag: '전개', icon: 'boot',
-      cost: 22, dur: 26, color: '#2f8f62',
+      cost: 20, dur: 30, color: '#2f8f62', affects: 'DF',
       desc: '골키퍼가 짧게 시작해 수적 우위를 만든다. 점유율 · 패스 성공률 상승.', fx: 'build' },
     { key: 'joker',    name: '조커 타임',        en: 'JOKER TIME',  tag: '템포', icon: 'zap',
-      cost: 26, dur: 18, color: '#e8a33a',
+      cost: 24, dur: 24, color: '#e8a33a', affects: 'ALL',
       desc: '교체 선수와 함께 템포를 끌어올린다. 전 선수 이동 속도 상승.', fx: 'tempo' },
     { key: 'setpiece', name: '세트피스 트릭',    en: 'SET PIECE',   tag: '세트피스', icon: 'flag',
-      cost: 32, dur: 8,  color: '#b662c9',
+      cost: 28, dur: 10, color: '#b662c9', affects: 'FW',
       desc: '연습한 세트피스 패턴으로 결정적 한 번을 만든다. 즉시 고확률 슈팅.', fx: 'setpiece' },
     { key: 'linebreak', name: '뒷공간 침투',     en: 'LINE BREAK',  tag: '공격', icon: 'arrow',
-      cost: 30, dur: 20, color: '#4aa8e0',
+      cost: 28, dur: 26, color: '#4aa8e0', affects: 'FW',
       desc: '수비 라인 뒤 공간으로 스루패스를 찔러 넣는다. 결정적 패스 확률 상승.', fx: 'through' },
     { key: 'trigger',  name: '선제 압박',        en: 'PRESS TRIGGER', tag: '압박', icon: 'target',
-      cost: 24, dur: 16, color: '#c8c23a',
+      cost: 22, dur: 22, color: '#c8c23a', affects: 'MF',
       desc: '백패스 순간을 신호로 전방 압박을 시작한다. 즉시 태클 2회 보장.', fx: 'trigger' },
     { key: 'tikitaka', name: '티키타카',         en: 'TIKI-TAKA',    tag: '전개', icon: 'pass',
-      cost: 24, dur: 20, color: '#38a86b',
+      cost: 22, dur: 26, color: '#38a86b', affects: 'MF',
       desc: '짧은 원투패스로 상대를 벗겨낸다. 패스 속도·성공률 상승, 모멘텀 회복 증가.', fx: 'tiki' },
     { key: 'offside',  name: '오프사이드 트랩',  en: 'OFFSIDE TRAP', tag: '수비', icon: 'flag',
-      cost: 26, dur: 16, color: '#2f7fb8',
+      cost: 24, dur: 22, color: '#2f7fb8', affects: 'DF',
       desc: '수비 라인이 동시에 전진해 상대 침투를 오프사이드로 잡아낸다.', fx: 'offside' },
     { key: 'longshot', name: '중거리 슛',        en: 'LONG RANGE',  tag: '공격', icon: 'bolt',
-      cost: 30, dur: 18, color: '#d2691e',
+      cost: 28, dur: 24, color: '#d2691e', affects: 'MF',
       desc: '박스 밖에서도 과감하게 때린다. 슈팅 사거리·정확도가 크게 올라간다.', fx: 'longshot' },
     { key: 'roar',     name: '감독의 일갈',      en: 'TEAM TALK',   tag: '템포', icon: 'shout',
-      cost: 20, dur: 12, color: '#c8a83a',
+      cost: 18, dur: 18, color: '#c8a83a', affects: 'ALL',
       desc: '벤치의 일갈로 전 선수가 달아오른다. 즉시 모멘텀 회복 + 전원 스피드 상승.', fx: 'roar' },
     /* ── v39 — 전술 카드 6종 추가 (총 18종) ── */
     { key: 'false9',   name: '폴스 나인',       en: 'FALSE 9',     tag: '공격', icon: 'run',
-      cost: 30, dur: 20, color: '#d1553f',
+      cost: 28, dur: 26, color: '#d1553f', affects: 'FW',
       desc: '최전방이 내려와 연계하고 2선이 그 자리로 침투한다. 슈팅 시도·스루패스 크게 상승.', fx: 'false9' },
     { key: 'invert',   name: '인버티드 풀백',   en: 'INVERTED FB', tag: '전개', icon: 'pass',
-      cost: 24, dur: 24, color: '#2f8f9e',
+      cost: 22, dur: 30, color: '#2f8f9e', affects: 'DF',
       desc: '풀백이 중원으로 접어 들어와 수적 우위를 만든다. 점유율·짧은 패스 연결 상승.', fx: 'invert' },
     { key: 'counter',  name: '압박 후 역습',     en: 'COUNTER',     tag: '압박', icon: 'zap',
-      cost: 32, dur: 18, color: '#e07f2f',
+      cost: 28, dur: 24, color: '#e07f2f', affects: 'ALL',
       desc: '탈취한 순간 곧바로 세로로 찌른다. 되찾은 볼이 최전방 뒤공간으로 빠르게 향한다.', fx: 'counter' },
     { key: 'target',   name: '타겟맨 활용',     en: 'TARGET MAN',  tag: '공격', icon: 'target',
-      cost: 26, dur: 22, color: '#a8762f',
+      cost: 24, dur: 28, color: '#a8762f', affects: 'FW',
       desc: '최전방이 볼을 등지고 지켜 세컨볼을 만든다. 크로스·헤더 결정력 상승.', fx: 'target' },
     { key: 'parkbus',  name: '파이브백 수비',   en: 'PARK THE BUS', tag: '수비', icon: 'shield',
-      cost: 28, dur: 26, color: '#3a6f9e',
+      cost: 26, dur: 32, color: '#3a6f9e', affects: 'DF',
       desc: '수비 라인을 다섯 장으로 내려 박스를 잠근다. 리드 지키기·상대 결정력 하락.', fx: 'parkbus' },
     { key: 'jokersub', name: '슈퍼 조커',       en: 'SUPER SUB',   tag: '템포', icon: 'shout',
-      cost: 22, dur: 20, color: '#b98a2f',
-      desc: '후반 투입된 조커가 체력과 결정력을 끌어올린다. 후반 슈팅 정확도·체력 소모 개선.', fx: 'jokersub' }
+      cost: 20, dur: 26, color: '#b98a2f', affects: 'FW',
+      desc: '후반 투입된 조커가 체력과 결정력을 끌어올린다. 후반 슈팅 정확도·체력 소모 개선.', fx: 'jokersub' },
+    /* ── v131 — 전술 카드 6종 추가 (총 24종) ── */
+    { key: 'sideover', name: '사이드 오버로드', en: 'SIDE OVERLOAD', tag: '공격', icon: 'run',
+      cost: 28, dur: 26, color: '#d9a02f', affects: 'FW',
+      desc: '윙어·풀백이 같은 측면에 겹쳐 서 수적 우위를 만든다. 크로스·컷백이 쏟아진다.', fx: 'sideov' },
+    { key: 'acemark',  name: '에이스 대인 마킹', en: 'ACE MARK',   tag: '수비', icon: 'shield',
+      cost: 26, dur: 30, color: '#c0432f', affects: 'DF',
+      desc: '상대 최고 평점 키플레이어를 전담 수비가 따라붙어 지운다. 공을 못 잡게 만든다.', fx: 'acemark' },
+    { key: 'control',  name: '템포 조절',       en: 'TEMPO CONTROL', tag: '전개', icon: 'pass',
+      cost: 22, dur: 30, color: '#3f9e8f', affects: 'MF',
+      desc: '공을 오래 쥐고 천천히 돌린다. 체력 소모가 크게 줄고 패스가 안정된다.', fx: 'control' },
+    { key: 'sweeper',  name: '스위퍼 키퍼',     en: 'SWEEPER KEEPER', tag: '수비', icon: 'shield',
+      cost: 24, dur: 28, color: '#2f7fb8', affects: 'GK',
+      desc: '골키퍼가 라인 뒤로 나와 뒷공간을 쓸어담고, 잡은 공을 롱킥 역습으로 바로 넘긴다.', fx: 'sweeper' },
+    { key: 'boxcut',   name: '박스 컷백',       en: 'BOX CUTBACK', tag: '공격', icon: 'arrow',
+      cost: 28, dur: 24, color: '#2f8f62', affects: 'FW',
+      desc: '측면을 돌파한 뒤 페널티 스팟 뒤로 잘라 넣는다. 달려드는 마무리 슈팅이 강해진다.', fx: 'boxcut' },
+    { key: 'lastmin',  name: '라스트 미닛',     en: 'LAST MINUTE', tag: '템포', icon: 'zap',
+      cost: 26, dur: 20, color: '#e2553f', affects: 'ALL',
+      desc: '75분 이후·열세일 때 위력이 급증한다. 막판 전원이 올라가 마지막 한 골을 노린다.', fx: 'lastmin' }
   ];
   DS.CARDS = CARDS;
   DS.cardOf = function (key) {
@@ -1441,15 +1464,16 @@
     return null;
   };
   DS.DEFAULT_DECK = ['gegen', 'halfspace', 'isolate', 'build', 'tikitaka', 'longshot'];
-  /* v39 — 덱 편성 모달의 빠른 묶음 (18종을 6개 묶음으로 나눠 한눈에 보여 준다) */
+  /* v39 — 덱 편성 모달의 빠른 묶음 (v131 — 24종을 6개 묶음으로 나눠 한눈에 보여 준다) */
   /* v39 — 덱 목록에서 새 카드에 NEW 배지를 붙인다 */
-  DS.NEW_CARDS = ['false9', 'invert', 'counter', 'target', 'parkbus', 'jokersub'];
+  DS.NEW_CARDS = ['sideover', 'acemark', 'control', 'sweeper', 'boxcut', 'lastmin'];
+  DS.NEW_CARDS_V39 = ['false9', 'invert', 'counter', 'target', 'parkbus', 'jokersub'];
   DS.CARD_GROUPS = [
-    { key: 'attack', name: '공격', keys: ['halfspace', 'linebreak', 'longshot', 'false9', 'target'] },
+    { key: 'attack', name: '공격', keys: ['halfspace', 'linebreak', 'longshot', 'false9', 'target', 'sideover', 'boxcut'] },
     { key: 'press',  name: '압박', keys: ['gegen', 'trigger', 'counter'] },
-    { key: 'defense', name: '수비', keys: ['isolate', 'offside', 'parkbus'] },
-    { key: 'build',  name: '전개', keys: ['build', 'tikitaka', 'invert'] },
-    { key: 'tempo',  name: '템포·세트피스', keys: ['joker', 'roar', 'setpiece', 'jokersub'] }
+    { key: 'defense', name: '수비', keys: ['isolate', 'offside', 'parkbus', 'acemark', 'sweeper'] },
+    { key: 'build',  name: '전개', keys: ['build', 'tikitaka', 'invert', 'control'] },
+    { key: 'tempo',  name: '템포·세트피스', keys: ['joker', 'roar', 'setpiece', 'jokersub', 'lastmin'] }
   ];
 
   /* ─────────────────────────  v22 — 전술 카드 고유 전략 일러스트  ─────────────────────────
@@ -1614,6 +1638,48 @@
         tArrow('jokersub', 84, 60, 66, 40, 2) + tArrow('jokersub', 34, 62, 46, 44, 2) +
         tDot(84, 62, '#e9f4dd', 2.8) + tDot(32, 64, '#e9f4dd', 2.8) +
         '<path d="M14 20h14M14 28h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>';
+    },
+    /* v131 — 사이드 오버로드: 한 측면에 윙어·풀백·미드가 겹쳐 서 수적 우위 */
+    sideover: function () {
+      return tDot(22, 30) + tDot(22, 44) + tDot(24, 58) +
+        '<path d="M30 44h20M34 30h16" stroke="currentColor" stroke-width="1.4" stroke-dasharray="4 3"/>' +
+        tArrow('sideover', 22, 44, 12, 22, 2.2) + tArrow('sideover', 24, 58, 14, 34, 1.6) +
+        tDot(72, 34, '#e9f4dd', 2.6) + tDot(84, 50, '#e9f4dd', 2.6) + tDot(62, 60, '#e9f4dd', 2.6) +
+        '<path d="M60 22v60" stroke="currentColor" stroke-width="1" opacity=".35" stroke-dasharray="3 4"/>';
+    },
+    /* v131 — 에이스 대인 마킹: 상대 에이스에 붙는 전담 수비수 */
+    acemark: function () {
+      return tDot(56, 36, '#ffb0a0', 4.2) + tDot(56, 48, '#9fc4e8', 3.4) +
+        '<circle cx="56" cy="36" r="9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 2"/>' +
+        tArrow('acemark', 76, 60, 62, 46, 2) + tDot(78, 62, '#e9f4dd', 2.6) +
+        '<path d="M40 24l6 6M40 30l6-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>';
+    },
+    /* v131 — 템포 조절: 공을 오래 쥐며 원을 그린다 */
+    control: function () {
+      return '<circle cx="60" cy="42" r="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="5 4" opacity=".85"/>' +
+        tDot(60, 42, '#e9f4dd', 3.2) + tDot(39, 42) + tDot(81, 42) + tDot(60, 21) + tDot(60, 63) +
+        tArrow('control', 45, 30, 34, 22, 1.6) + '<path d="M96 16v20M90 22h12M90 28h12" stroke="currentColor" stroke-width="1.3" opacity=".7"/>';
+    },
+    /* v131 — 스위퍼 키퍼: 라인 뒤로 나와 쓸어담고 롱킥 */
+    sweeper: function () {
+      return '<rect x="6" y="26" width="10" height="28" rx="2" fill="currentColor" opacity=".28"/>' +
+        tDot(20, 40, '#ffd98a', 3.6) + tArrow('sweeper', 26, 40, 44, 40, 2) +
+        tPath('M44 40q14 -12 30 -2', 1.4, '4 3') + tDot(78, 38, '#e9f4dd', 2.4) +
+        tArrow('sweeper', 46, 58, 84, 34, 1.8) + '<path d="M50 56l6 4" stroke="currentColor" stroke-width="1.4"/>';
+    },
+    /* v131 — 박스 컷백: 측면 돌파 후 페널티 스팟 뒤로 잘라 넣는다 */
+    boxcut: function () {
+      return tDot(84, 20) + tPath('M84 20q4 22 -4 34', 2, '4 3') + tArrow('boxcut', 80, 54, 58, 44, 2.2) +
+        tDot(56, 44, '#e9f4dd', 2.8) + tDot(50, 34, '#ffd98a', 2.8) + tDot(50, 54, '#ffd98a', 2.8) +
+        '<rect x="28" y="28" width="30" height="32" rx="3" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".6"/>' +
+        '<path d="M38 44h8M42 40v8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>';
+    },
+    /* v131 — 라스트 미닛: 75분 이후 전원 전진, 마지막 한 골 */
+    lastmin: function () {
+      return '<circle cx="60" cy="40" r="24" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".45"/>' +
+        '<path d="M60 40V22M60 40l14 10M60 40l-16 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".6"/>' +
+        tDot(60, 40, '#e9f4dd', 2.6) + tArrow('lastmin', 44, 60, 44, 42, 2) + tArrow('lastmin', 60, 63, 60, 46, 2) + tArrow('lastmin', 76, 60, 76, 42, 2) +
+        '<text x="92" y="26" font-size="9" font-weight="800" fill="currentColor" text-anchor="middle">90</text>';
     },
     /* 라커룸 일갈 — 벤치의 외침이 전원을 달구다 */
     roar: function () {
@@ -1932,8 +1998,10 @@
      v123까지는 감독마다 growth.expMult/youthMult 가 제각각(1.05~1.30)이라 등급과 값이 어긋났다.
      이제 **등급이 곧 값**이다 — 동 +10%/+5% · 은 +16%/+10% · 금 +23%/+15% · 레전드 +30%/+20%.
      (육성 성향(kind)·능력치 분배(bias)는 감독 개성으로 그대로 남긴다) */
+  /* v131 — 동급 너프: 동 감독의 EXP 보너스를 **유소년 +5% · 선수 +0%** 로 내렸다.
+     (은·금·레전드는 v124 값 그대로 — 등급 차이를 더 벌린다) */
   var MGR_TIER_EXP = {
-    dong:   { youth: 0.10, player: 0.05 },
+    dong:   { youth: 0.05, player: 0.00 },
     eun:    { youth: 0.16, player: 0.10 },
     geum:   { youth: 0.23, player: 0.15 },
     legend: { youth: 0.30, player: 0.20 }
@@ -2094,9 +2162,61 @@
   /* 영입 가격 (동/은/금/레전드)
      v124 — 등급별 값을 전면 상향(동 1,200→3,000 · 은 3,200→6,500 · 금 6,800→14,000 · 레전드 14,000→30,000).
      등급이 오를수록 '한 단계 더' 벌어지게(2.2배 → 2.1배) 잡아 상위 감독의 값을 만들었다. */
-  var MANAGER_PRICE = { dong: 3000, eun: 6500, geum: 14000, legend: 30000 };
+  var MANAGER_PRICE = { dong: 5000, eun: 15000, geum: 30000, legend: 65000 };
   DS.MANAGER_PRICE = MANAGER_PRICE;
-  DS.managerPrice = function (mgr) { return mgr ? (MANAGER_PRICE[mgr.rarity] || 6500) : 0; };
+  DS.managerPrice = function (mgr) { return mgr ? (MANAGER_PRICE[mgr.rarity] || 15000) : 0; };
+
+  /* ═════════════ v131 — 감독 등급 + 성향별 팀 버프 · 전술 카드 등급 한도 ═════════════
+     호진님 지시: "영입가 상향 · 동 감독 너프 · 은/금/레전드 성향별 팀 버프".
+     · 동       — 추가 스탯 버프 없음
+     · 은/금/레전드 — 감독 성향의 **핵심 라인**에 +1 / +2 / +2
+       수비·헌신·냉정(counter)      → DF · GK +N
+       공격·투지·패기(press/direct/wingplay) → FW +N
+       점유·창의·기교(tikitaka/hybrid)       → MF +N
+       균형·화합(balanced)          → 전 포지션 +N (조직력)
+     · 레전드 7명의 개별 전용 오라(LEGEND_AURAS)는 그대로 유지하고 이 라인 버프가 **더해진다**.
+     엔진(match.js abV)이 이 값을 그대로 읽어 패스·수비·슛·GK 판정에 더한다. */
+  var MGR_LINE = {
+    df:  { key: 'df',  line: 'DF/GK', label: '수비·헌신', icon: '🛡', color: '#3f7fb8',
+      desc: '수비수·골키퍼의 판정 능력치가 오릅니다', pos: ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB'] },
+    mf:  { key: 'mf',  line: 'MF', label: '점유·창의', icon: '🎼', color: '#38a86b',
+      desc: '미드필더의 패스·판정 능력치가 오릅니다', pos: ['DM', 'CM', 'AM', 'LM', 'RM'] },
+    fw:  { key: 'fw',  line: 'FW', label: '공격·투지', icon: '⚡', color: '#e2553f',
+      desc: '공격수의 슛·움직임 판정 능력치가 오릅니다', pos: ['LWF', 'RWF', 'ST', 'CF'] },
+    org: { key: 'org', line: '전 포지션', label: '균형·화합', icon: '🧭', color: '#b07d1f',
+      desc: '전 포지션(조직력)의 판정 능력치가 오릅니다', pos: null }
+  };
+  DS.MGR_LINE = MGR_LINE;
+  /* 감독 성향(tacticStyle) → 핵심 라인 */
+  var MGR_LINE_BY_STYLE = {
+    counter: 'df', gegenpress: 'fw', direct: 'fw', wingplay: 'fw',
+    tikitaka: 'mf', hybrid3241: 'mf', balanced: 'org'
+  };
+  var MGR_LINE_AMT = { dong: 0, eun: 1, geum: 2, legend: 2 };
+  DS.MGR_LINE_AMT = MGR_LINE_AMT;
+  /* 이 감독이 경기에서 받는 라인 버프 — { key, line, label, icon, color, amount, text } */
+  DS.mgrLineBuff = function (m) {
+    if (!m) { return null; }
+    var k = MGR_LINE_BY_STYLE[m.tacticStyle] || 'org';
+    var amt = MGR_LINE_AMT[m.rarity];
+    if (typeof amt !== 'number') { amt = 0; }
+    var d = MGR_LINE[k];
+    return { key: k, line: d.line, label: d.label, icon: d.icon, color: d.color,
+      amount: amt, pos: d.pos, desc: d.desc,
+      text: amt > 0 ? (d.line + ' +' + amt) : '추가 스탯 버프 없음' };
+  };
+  /* 전술 카드 경기당 사용 한도 · [자동] 간격(분) — 등급이 정한다 */
+  var CARD_QUOTA = {
+    dong:   { uses: 3, gap: 28 },
+    eun:    { uses: 4, gap: 21 },
+    geum:   { uses: 5, gap: 17 },
+    legend: { uses: 6, gap: 14 }
+  };
+  DS.CARD_QUOTA = CARD_QUOTA;
+  DS.cardQuotaOf = function (m) {
+    var q = (m && CARD_QUOTA[m.rarity]) ? CARD_QUOTA[m.rarity] : CARD_QUOTA.dong;
+    return { uses: q.uses, gap: q.gap, rarity: (m && m.rarity) || 'dong' };
+  };
 
 
   /* ═════════════ v89 — 구단 비서 (SECRETARIES) ═════════════

@@ -1480,6 +1480,16 @@
       esc((DS.RARITY[m.baseRarity] || {}).name || '') + ' → ' + esc(r.name) + (pr.season ? ' · S' + pr.season : '') + '">▲ 승급 ' + esc(r.name) + '</span>';
   }
   /* 전용 오라 한 줄 카드(감독실·마이팀) */
+  /* v131 — 감독 등급 + 성향 라인 버프 한 줄(감독실·마이팀·클럽) */
+  function mgrLineHTML(m, cls) {
+    var b = DS.mgrLineBuff(m);
+    if (!b) { return ''; }
+    var q = DS.cardQuotaOf(m);
+    var extra = b.amount > 0
+      ? (b.icon + ' <b>' + esc(b.text) + '</b> — ' + esc(b.label) + ' 라인 판정 +' + b.amount + ' · 전술 카드 ' + q.uses + '회')
+      : ('추가 스탯 버프 없음 · 전술 카드 ' + q.uses + '회');
+    return '<span class="mgr-line ' + (cls || '') + (b.amount > 0 ? '' : ' none') + '" style="--lc:' + b.color + '" title="' + esc(b.label + ' — ' + b.desc) + '">' + extra + '</span>';
+  }
   function mgrAuraHTML(m, cls) {
     var a = DS.legendAuraOfManager(m);
     if (!a) { return ''; }
@@ -1533,6 +1543,7 @@
       mgrPromoBadgeHTML(m) + '</span>' +
       '<span class="mgr-sub">' + esc(DS.tacticStyle(m.tacticStyle).name) + ' · ' + esc(formTx) + ' · ' + esc(DS.shapeOf(DS.mgrAxes(m).shape).name) + (mgrSync() ? ' <em class="sync">시너지 ON</em>' : '') + '</span>' +
       axisChipsHTML(m, 'strip') +
+      (cls === 'club' ? mgrLineHTML(m, 'club') : mgrLineHTML(m, 'mini')) +
       ((cls === 'club') ? '<span class="mgr-tags">' + tags + '</span>' : '') +
       ((cls === 'club') ? '<span class="mgr-grow">🎯 추천 롤 ' + esc(picks.roles.join('·')) + ' · 카드 ' + esc(picks.cards.join('·')) + '</span>' : '') +
       (cls === 'club' ? '<span class="mgr-grow">🌱 육성: ' + esc(DS.growthLine(m)) + '</span>' : '') +
@@ -1799,6 +1810,22 @@
     if (currentTab === 'club') { renderClub(); }
     return true;
   }
+  /* v131 — 금화 충전(소모성) 지급: 지금 열려 있는 구단(S)에 즉시 더하고 저장한다.
+     상점(iap.js)은 결제·이력만 갖고, 실제 금화는 여기서 넣는다. */
+  function iapGoldCharge(id) {
+    var p = (DS.IAP && DS.IAP.goldPackOf) ? DS.IAP.goldPackOf(id) : null;
+    if (!p) { return { ok: false, error: 'unknown_gold', id: id }; }
+    var before = moneySafe(S.money);
+    var after = moneyAdd(p.gold);
+    if (!S.log) { S.log = []; }
+    S.log.push('💰 금화 충전 — ' + fmt(p.gold) + ' 금화 (현재 구단 · ' + fmt(before) + ' → ' + fmt(after) + ')');
+    save();
+    try { renderHeader(); } catch (e0) { /* 무시 */ }
+    if (currentTab === 'home') { renderHome(); }
+    if (currentTab === 'club') { renderClub(); }
+    return { ok: true, id: id, add: p.gold, before: before, money: after };
+  }
+  function iapGoldNow() { return moneySafe(S.money); }
   /* v128 — 스킨 상품 id(`skin_fire_ember` / `skin_emb_gold`) → { kind, key, name } */
   function skinProduct(id) {
     var m = /^skin_(fire|emb)_([a-z]+)$/.exec(String(id || ''));
@@ -2087,7 +2114,7 @@
   /* ═════════ v47 — 초보 감독 도감 (? 가이드) ═════════
      상단바의 [? 가이드] 한 번으로 어느 탭에서든 열린다. 3개 탭:
        전술·카드 공략 / 스쿼드·체력 관리 / 구단 육성 순서.
-     수치는 모두 지금 빌드의 실제 값에서 가져온다 — 카드 지속 8~26초(주로 16~24초),
+     수치는 모두 지금 빌드의 실제 값에서 가져온다 — 카드 지속 10~32초(수동 쿨타임 없음 · 등급 한도 동3/은4/금5/레6),
      하프타임 추천 기준 체력 62%·후반 예상 55%, 교체 최대 5명, 감독 스킬 4계열. */
   /* ═════════════ v127 — 📖 구단 백과사전 ═════════════
      호진님: "백과사전같은 유저들이 확인할수있게 가이드 안에 집어넣어" +
@@ -2242,7 +2269,7 @@
         bkCards([
           ['교체 5명', '경기당 최대 <b>5명</b>. 하프타임 추천서는 체력 <b>62%</b>·후반 예상 55% 기준으로 같은 포지션 벤치를 1:1로 제안합니다.'],
           ['[자동] · 배속', '[자동]을 켜 두면 다음 경기도 켜진 채 시작합니다. 배속 <b>×1/×2/×3</b> — ×1에서 90분 = 168초, 고배속에서도 슬로모션은 남습니다.'],
-          ['전술 카드', '모멘텀을 쓰는 승부처 카드, 지속 <b>8~26초</b>(주로 16~24초). 경기당 개입 <b>6회</b>, 손패는 덱에서 뽑습니다. 겹치면 강하지만 체력 소모가 빨라집니다.'],
+          ['전술 카드', '모멘텀을 쓰는 승부처 카드 <b>24종</b>, 지속 <b>10~32초</b>. 경기당 개입은 감독 등급이 정합니다 — <b>동 3 · 은 4 · 금 5 · 레전드 6회</b>. 손패는 덱 6장에서 3장, <b>수동은 쿨타임 없음</b>. [자동]은 등급 간격(동 28 · 은 21 · 금 17 · 레 14분)으로 나눠 쏩니다.'],
           ['하프타임 팀 토크', '자동 개입 중이거나 지난 경기에서도 교체창·추천서의 회색 상자를 누르면 열립니다. 고른 한마디는 하프타임 창에 표시.'],
           ['승부처 전술 팁', '하프타임·후반에 한 줄 힌트를 띄웁니다(경기당 최대 2회). 이 백과사전 하단의 토글로 끄고 켭니다.']
         ]) +
@@ -2295,7 +2322,8 @@
           ['기본 비서', '<b>강준호</b> (무료). 스페셜 11명은 상점에서 1,900원~.'],
           ['스페셜 비서 11명', '공통 <b>경기 수익 +5%</b> + 개성 1줄 — 경기 EXP +6% · 스폰서 +4% · 팬 +10% · 상대 결정력 −2% · 훈련 +5% · 시즌 상금 +3% · 스카우트 +1명 · 카드 코스트 −2 · 이적 4% 할인 · 경기 후 컨디션 +1 · 유소년 +5%. <b>포메이션 조건 없이 상시</b>.'],
           ['구단주 응원 팩', '<b>1,900원</b> (1회) — 👑 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 <b>3,000</b> + <b>매 시즌 시작 1,500</b>.'],
-          ['폭죽·엠블럼 스킨', 'v128 — 단품 <b>900원</b> 통일(비소모성 · 영구). 골 폭죽 5종 · 엠블럼 5종 중 기본 2종(<b>황금 불꽃</b>·<b>클래식</b>)은 무료. 득점 연출 색·모양과 구단 문장 테두리가 바뀌고, 예전에 금화로 산 스킨도 계속 쓸 수 있습니다.']
+          ['폭죽·엠블럼 스킨', 'v128 — 단품 <b>900원</b> 통일(비소모성 · 영구). 골 폭죽 5종 · 엠블럼 5종 중 기본 2종(<b>황금 불꽃</b>·<b>클래식</b>)은 무료. 득점 연출 색·모양과 구단 문장 테두리가 바뀌고, 예전에 금화로 산 스킨도 계속 쓸 수 있습니다.'],
+          ['금화 충전 (v131)', '구단 상점 <b>금화 충전</b> 탭 — <b>1,200원 5,000 · 3,300원 15,000 · 5,500원 30,000 · 9,900원 65,000</b>. <b>소모성(반복 구매)</b>이고 결제 즉시 <b>현재 열려 있는 구단</b>에 들어가 세이브에 저장됩니다(다른 슬롯 구단에는 가지 않습니다).']
         ]) +
         '<div class="bk-note">수입 = 중계권(1부 500 · 2부 240, ×0.75 반영) + 홈 매치데이 + 스폰서 + 상금. 지출 = 1군 18명 주급 + 영입·각성·특훈·드링크. 2군·유소년은 주급이 없습니다.</div>';
     }
@@ -2315,12 +2343,21 @@
         '<div class="bk-note">대회 위계 — 클럽 월드컵(실효 전력 <b>90~96</b>) &lt; 국가대표 월드컵(<b>94~101</b>). 클럽 월드컵 출전권은 <b>대륙 챔피언스 우승 또는 결승 진출</b> 시 다음 시즌에 열립니다. 월드컵은 무승부 → 승부차기, 리그 라운드·S매치 이용권을 쓰지 않습니다.</div>' +
         bkSec('🎖', '감독 — 등급이 곧 육성 값') +
         bkRows([
-          ['동 BRONZE', '유소년 <b>+10%</b> · 선수 <b>+5%</b> · 영입가 3,000'],
-          ['은 SILVER', '유소년 <b>+16%</b> · 선수 <b>+10%</b> · 영입가 6,500'],
-          ['금 GOLD', '유소년 <b>+23%</b> · 선수 <b>+15%</b> · 영입가 14,000'],
-          ['레전드 LEGEND', '유소년 <b>+30%</b> · 선수 <b>+20%</b> · 영입가 30,000']
+          ['동 BRONZE', '유소년 <b>+5%</b> · 선수 <b>+0%</b> · 영입가 5,000 · <b>추가 스탯 버프 없음</b>'],
+          ['은 SILVER', '유소년 <b>+16%</b> · 선수 <b>+10%</b> · 영입가 15,000 · 성향 핵심 라인 <b>+1</b>'],
+          ['금 GOLD', '유소년 <b>+23%</b> · 선수 <b>+15%</b> · 영입가 30,000 · 성향 핵심 라인 <b>+2</b>'],
+          ['레전드 LEGEND', '유소년 <b>+30%</b> · 선수 <b>+20%</b> · 영입가 65,000 · 전용 오라 + 성향 핵심 라인 <b>+2</b>']
         ]) +
+        '<div class="bk-note"><b>v131 성향별 팀 버프</b> — 감독의 전술 철학이 <b>핵심 라인</b>을 정합니다. ' +
+        '수비·헌신·냉정(선수비 후역습) → <b>DF/GK</b> · 공격·투지·패기(전방압박·직선롱볼·측면) → <b>FW</b> · ' +
+        '점유·창의·기교(티키타카·변형 점유) → <b>MF</b> · 균형·화합 → <b>전 포지션(조직력)</b>. ' +
+        '그 라인에 선 선수의 <b>패스·수비·슛·GK 판정 능력치</b>가 그대로 +N 되어 경기장 판정에 들어갑니다(감독실·마이팀에 표시).</div>' +
         bkCards([
+          ['전술 카드 24종', '<b>카드 한 장이면 경기장이 바로 달라집니다</b> — 지속 <b>10~32초</b>(경기 내부 시간), 코스트 18~30. 기존 18종 전부 효과 수치·지속시간을 올렸고, <b>사이드 오버로드 · 에이스 대인 마킹 · 템포 조절 · 스위퍼 키퍼 · 박스 컷백 · 라스트 미닛</b> 6종을 더했습니다. 카드가 켜진 동안 영향 라인 발밑에 <b>카드 색 오라</b>가 뜹니다.'],
+          ['카드 사용 한도 (등급)', '<b>동 3 · 은 4 · 금 5 · 레전드 6회</b>. 손패는 덱 6장에서 3장. 한도를 다 쓰면 그 경기에는 더 못 씁니다.'],
+          ['수동 — 쿨타임 없음', '직접 누를 때는 <b>카드별 재장전·손패 쿨타임이 없습니다</b>(예전 9초 삭제). 모멘텀과 등급 한도 안에서 원하는 타이밍에 바로 연속으로 씁니다.'],
+          ['[자동] — 간격 맞춰', '6장 덱에서 등급 한도만큼 <b>무작위로 골라</b> 90분에 고르게 나눠 씁니다 — <b>동 28 · 은 21 · 금 17 · 레전드 14분</b>. 0분에 켜면 동 3장(28·56·84분). <b>30분에 켜면 남은 60분에 동 2장(58·86분)</b> — 몰아 쓰지 않습니다. 자동 카드는 예정된 시각에 나가고 모멘텀은 있는 만큼만 씁니다.'],
+          ['터치라인 지시', '성향·압박·라인·공격 루트 지시는 <b>전 등급 제한 없이</b> 모두 열려 있습니다(차이는 카드 횟수뿐).'],
           ['스킬트리 — MP', '시즌마다 <b>12 + 2×(시즌−1)</b>, 최대 <b>40 MP</b>. 계열 1~4단은 누적 시즌 <b>1·2·3·5</b>, 성향 전용 3노드는 <b>2·4·6</b> 시즌에 열립니다.'],
           ['스킬트리 — 구성', '일반 4계열(공격·수비·유망주·모멘텀) <b>16노드</b> + 감독 성향 전용 <b>3노드</b> = 19노드. 전부 찍으려면 8시즌 이상.'],
           ['스킬트리 — 계열 효과', '<b>공격</b> 슛 정확도·시도·세트피스·박스 xG · <b>수비</b> 태클·압박·상대 결정력·상대 정확도 · <b>유망주</b> 유소년 EXP·잠재 하한·특훈 비용·배율 나이 · <b>모멘텀</b> 시작 컨디션·카드 코스트·휴식 회복·시작 모멘텀.'],
@@ -3727,8 +3764,8 @@
   var TUT_STEPS = [
     { k: 'flow', sel: '#m-pitch', title: '① 경기 흐름과 지시',
       body: '파랑 토큰이 우리 팀입니다. 점수 차에 따라 지시를 바꾸세요 — <b>리드하면 [수비]</b>, <b>비기거나 뒤지면 [총공세]</b>. 오른쪽 [지시 ›]에서 성향·압박·라인·공격 루트를 언제든 바꿀 수 있습니다.' },
-    { k: 'card', sel: '#m-hand', title: '② 카드는 15~24초 승부처용',
-      body: '카드는 켜진 <b>8~26초(주로 16~24초)</b>만 폭발합니다. 그래서 <b>60분 이후 동점·열세</b>처럼 한 방이 필요한 순간에 아끼는 게 이득입니다. 리드 중이면 [파이브백 수비]로 시간을 끄세요.' },
+    { k: 'card', sel: '#m-hand', title: '② 카드는 10~32초 승부처용',
+      body: '카드는 켜진 <b>10~32초</b>만 폭발합니다. <b>수동은 쿨타임이 없어</b> 모멘텀과 등급 한도(동3·은4·금5·레6) 안에서 연달아 쓸 수 있고, [자동]은 등급 간격으로 나눠 씁니다. <b>60분 이후 동점·열세</b>처럼 한 방이 필요한 순간에 아끼는 게 이득입니다. 리드 중이면 [파이브백 수비]로 시간을 끄세요.' },
     { k: 'sub', sel: '.m-acts button[data-act="subs"]', title: '③ 체력 60% 아래면 교체',
       body: '주전 체력이 <b>60% 아래</b>로 떨어지면 교체 후보입니다. 하프타임에는 수석코치 추천서가 체력 62%·후반 예상 55%를 기준으로 1:1 교체를 제안합니다 (최대 5명).' },
     { k: 'speed', sel: '#m-speeds', title: '④ 배속과 화면',
@@ -5710,7 +5747,7 @@
     var dcs = deckCards();
     /* v25c (L8) — 덱을 1~2장만 편성하면 실제 손패도 그만큼만 뽑힌다. 안내문을 실제와 맞춘다. */
     var handNow = Math.min(3, dcs.length);
-    return '<div class="sq-card sq-deck"><div class="card-head"><b>전술 카드 덱</b><span class="meta">' + dcs.length + '장 편성 · 경기 중 손패 ' + handNow + '장</span></div>' +
+    return '<div class="sq-card sq-deck"><div class="card-head"><b>전술 카드 덱</b><span class="meta">' + dcs.length + '장 편성 · 손패 ' + handNow + '장 · ' + DS.cardQuotaOf(mgr()).uses + '회</span></div>' +
       '<div class="deckgrid">' + dcs.map(function (d) {
         return '<div class="deckcard" style="--cc:' + d.color + '">' +
           DS.tacticArtHTML(d.key, 'dc-art') +
@@ -6504,7 +6541,7 @@
       '<button class="btn ghost sm rel" data-act="releaselist" title="1군 선수를 방출합니다(확인 모달)">선수 방출</button>' +
       '<button class="btn ghost sm" data-act="tutreplay" title="첫 공식전 코치마크를 다시 봅니다">조작 가이드</button>' +
       '</div>' +
-      hintBarHTML('squad', '💡', '리드하면 [수비]+버스 / 뒤지면 [총공세]+게겐프레싱 · 카드는 16~24초', true);
+      hintBarHTML('squad', '💡', '리드하면 [수비]+버스 / 뒤지면 [총공세]+게겐프레싱 · 카드는 10~32초 · 수동 무쿨', true);
     var paneTac =
       '<div class="sq-card sq-kpi">' + kpiHTML + '</div>' +
       '<div class="sq-card sq-ctac"><div class="card-head"><b>커스텀 전술 지시</b><span class="meta">경기 엔진 연동</span></div>' + ctacHTML() + '</div>';
@@ -8626,6 +8663,14 @@
       })() +
       '</div></div>' +
       (function () {
+        var b = DS.mgrLineBuff(m), q = DS.cardQuotaOf(m);
+        if (!b) { return ''; }
+        return '<div class="mgrlinebox' + (b.amount > 0 ? '' : ' none') + '" style="--lc:' + b.color + '">' +
+          '<b>' + b.icon + ' ' + esc(b.label) + ' 라인 버프</b>' +
+          '<em>' + (b.amount > 0 ? ('경기 중 <b>' + esc(b.line) + ' +' + b.amount + '</b> — ' + esc(b.desc)) : '동급은 추가 스탯 버프가 없습니다(육성 EXP 너프로 등급 차이를 벌렸습니다)') + '</em>' +
+          '<i>전술 카드 경기당 <b>' + q.uses + '회</b> · [자동] ' + q.gap + '분 간격 · 수동은 쿨타임 없음</i></div>';
+      })() +
+      (function () {
         var ax = DS.mgrAxes(m), ps = DS.pressStyleOf(ax.press), rt = DS.attackRouteOf(ax.route), sh = DS.shapeOf(ax.shape), pick = axisPickText(m);
         return '<div class="axbox">' +
           '<div class="axcard" style="--ax:' + ps.color + '"><span class="axk">② 수비·압박</span><b>' + ps.icon + ' ' + ps.name + '</b><em>' + ps.line + '</em></div>' +
@@ -8633,7 +8678,7 @@
           '<div class="axcard" style="--ax:#6b7f8a"><span class="axk">① 변형 대형 · ' + esc(m.formation) + '</span><b>🧩 ' + sh.name + '</b><em>' + esc(sh.desc) + '</em></div>' +
           '</div>' +
           '<div class="axpick">🎯 추천 롤 <b>' + esc(pick.roles.join(' · ')) + '</b> · 추천 카드 <b>' + esc(pick.cards.join(' · ')) + '</b></div>' +
-          '<div class="axeq">모든 감독의 <b>전술 능력치는 동등</b>합니다 — 등급(동·은·금·레전드)은 <b>육성 EXP</b>(유소년·선수)와 영입가에 반영되고, 전술 차이는 이 3축뿐입니다.</div>';
+          '<div class="axeq">등급(동·은·금·레전드)은 <b>육성 EXP·영입가·성향 라인 버프·전술 카드 횟수</b>에 반영되고, <b>전술 3축</b>은 감독 개성입니다.</div>';
       })() +
       '<div class="mstory">' + esc(m.story) + '</div>' +
       fxHTML +
@@ -10618,6 +10663,9 @@
       condition: natOn ? 92 : S.condition,
       roles: S.roles,
       deck: S.deck.slice(),
+      /* v131 — 감독 등급별 전술 카드 한도(동3/은4/금5/레6) · [자동] 간격 · 성향 라인 버프 */
+      cardQuota: DS.cardQuotaOf(mgr()),
+      mgrLine: DS.mgrLineBuff(mgr()),
       managerFx: DS.managerFx(mgr()),
       managerTune: DS.managerTune(DS.managerFx(mgr())),
       managerName: mgr().name,
@@ -11949,7 +11997,7 @@
 
       '<aside class="m-side">' +
       '<div class="mom">' +
-      '<div class="mom-top"><b>모멘텀</b><span class="uses" id="m-uses">개입 6/6</span>' +
+      '<div class="mom-top"><b>모멘텀</b><span class="uses" id="m-uses">개입 ' + DS.cardQuotaOf(mgr()).uses + '/' + DS.cardQuotaOf(mgr()).uses + '</span>' +
       '<span class="val"><span id="m-mom-val">0</span><small>/100</small></span></div>' +
       /* v21b ⑤ — 손패 카드 발동 기준 눈금 (게이지 위 숫자 · 바 위 틱) */
       '<div class="mom-scale" id="m-mom-scale"></div>' +
@@ -12277,7 +12325,7 @@
     if (hint) {
       var ht, cls = 'mom-hint';
       if (st.usesLeft === 0) { ht = '이번 경기 개입 완료'; cls += ' done'; }
-      else if (next === null) { ht = '카드 재장전 중…'; }
+      else if (next === null) { ht = '모멘텀이 모자랍니다'; }
       else if (st.momentum >= next) { ht = '지금 발동 가능 · 최소 ' + next + 'M'; cls += ' ready'; }
       else { ht = '다음 카드까지 -' + (next - st.momentum) + 'M · ' + next + 'M'; cls += ' next'; }
       if (hint.getAttribute('data-t') !== ht) { hint.textContent = ht; hint.setAttribute('data-t', ht); }
@@ -19973,6 +20021,8 @@
       owns: iapOwns,
       open: function (tab, id) { return DS.IAP ? DS.IAP.open(tab, id) : false; },
       apply: function (id) { return iapApply(id); },
+      goldCharge: iapGoldCharge,
+      goldNow: iapGoldNow,
       pickSecretary: iapPickSecretary,
       pickSkin: iapPickSkin,
       skinProduct: skinProduct,

@@ -39,7 +39,22 @@
   var PER_MIN = MATCH_SECONDS / 90;   /* 경기 1분에 해당하는 시뮬레이션 초 (≈1.87초) */
   var MAX_SUBS = 5;
   var HAND_SIZE = 3;
-  var CARD_LIMIT = 6;          /* 경기당 전술 카드 개입 최대 횟수 */
+  var CARD_LIMIT = 6;          /* 경기당 전술 카드 개입 최대 횟수 — v131 부터 감독 등급이 정한다(동3/은4/금5/레6) */
+  /* ═════════════ v131 — 감독 등급별 전술 카드 한도 · [자동] 간격 · 감독 성향 라인 버프 ═════════════
+     호진님: "전술 카드 사용 한도 동 3 · 은 4 · 금 5 · 레전드 6" · "수동은 쿨타임 없음"
+             · "[자동]은 6장 덱에서 등급 한도만큼 랜덤으로 골라 90분 동안 고르게" (동 28 · 은 21 · 금 17 · 레 14분)
+     · quota  : { uses, gap }  — cfg.cardQuota (game.js DS.cardQuotaOf) 로 들어온다
+     · manual : 손패 재장전 쿨타임 없음(readyAt 0 고정) — 모멘텀과 한도 안에서 바로 쓴다
+     · autoPlan: [자동] 을 켠 순간 남은 시간·마지막 사용 시각·간격으로 **발동 예정 분**을 미리 잡는다.
+                 30분에 동 [자동] → 남은 60분 ÷ 28 = 2장(58·86분) — 몰아 쓰지 않는다. */
+  var cardQuota = { uses: 6, gap: 14, rarity: 'legend' };
+  var mgrLine = null;          /* { key, line, amount, ... } — 홈 팀만 적용 */
+  var autoPlan = { on: false, gap: 14, picks: [], idx: 0, nextMin: 0, nextSec: 0, log: [], startedMin: 0 };
+  var v131t = { aura: 0, autoFire: 0, aceMark: 0, sweep: 0, sideov: 0, boxcut: 0, lastmin: 0, control: 0, cardLog: [] };
+  var v131Ace = null;          /* 에이스 마킹 대상 — { name, pos, t } */
+  function blankV131() {
+    return { aura: 0, autoFire: 0, aceMark: 0, sweep: 0, sideov: 0, boxcut: 0, lastmin: 0, control: 0, cardLog: [] };
+  }
   /* v60 계측 — 3축이 실제 피치 움직임에 걸렸는지 하네스가 센다 */
   var v60t = { roleSyn: { home: 0, away: 0 }, cardSyn: 0, routePass: { home: {}, away: {} } };
   /* v65 계측 — 패스맵(출발·도착 좌표) · 선수별 리시브(볼 터치) · 공격 루트 분기.
@@ -1179,7 +1194,21 @@
     var d = v - 55;
     return clamp(1 + (d >= 0 ? d * 0.0036 : d * 0.0072), 0.74, 1.20);
   }
-  function abV(p, key) { return (p && p.player) ? DS.subVal(p.player, key) : 55; }
+  /* v131 — 감독 성향 라인 버프: 홈 팀에서 그 라인에 서 있는 선수의 **판정 능력치**에 +N.
+     (동 = 0 · 은 = 1 · 금/레전드 = 2 · 균형형은 전 포지션)
+     abV 한 곳에 더해서 패스·수비·슛·GK 판정이 모두 같은 값을 읽게 한다. */
+  function mgrLineBonus(p) {
+    if (!mgrLine || !p || p.side !== 'home' || !(mgrLine.amount > 0)) { return 0; }
+    if (!mgrLine.pos) { return mgrLine.amount; }      /* 균형형 = 전 포지션 */
+    return (mgrLine.pos.indexOf(p.pos) >= 0) ? mgrLine.amount : 0;
+  }
+  function abV(p, key) {
+    var v = (p && p.player) ? DS.subVal(p.player, key) : 55;
+    v += mgrLineBonus(p);
+    /* v131 — 에이스 대인 마킹: 상대 에이스의 판정 능력치를 마킹 동안 −6 */
+    if (p && p.side === 'away' && (p.aceMark || 0) > 0) { v -= 6; }
+    return v;
+  }
   function abKp(p, key) { return abK(abV(p, key)); }
   /* ③ 체력 구간 패널티 — 주황 -10% · 빨강 -20% (기존 체력바 condClass 와 같은 경계) */
   function stamK(p) {
@@ -1299,6 +1328,15 @@
     var c = (def && def.cost) ? def.cost : 0;
     return Math.max(1, c - (v42cfg.cardCost || 0));
   }
+  /* v131 — 카드가 주는 체력 소모 배율(홈 전용). 실제 소모와 QA 계측이 같은 함수를 읽는다. */
+  function cardDrainK(p) {
+    if (!p || p.side !== 'home') { return 1; }
+    var k = 1;
+    if (buffOf('press') > 0) { k *= 1.10; }
+    if (buffOf('jokersub') > 0) { k *= (minute() >= 60 ? 0.84 : 0.92); }
+    if (buffOf('control') > 0) { k *= V45.controlDrain; v131t.control += 1; }
+    return k;
+  }
   var qaTurbo = false;             /* v33 QA — 검증 하네스에서만 참 */
   /* v99 ① — 공 보유자 데드락(제자리 정지·행동 불능) 안전장치 상태.
      호진님 제보: "공 들고 멈춰서 아무것도 안 하는 장면" — 2.6초 이상 같은 자리에 머물면
@@ -1354,33 +1392,56 @@
      아래 값은 전부 buffOf(fx) > 0 일 때만 더해지므로, 카드를 쓰지 않는 경기의
      기본 밸런스(v44)는 숫자 하나 바뀌지 않는다. */
   var V45 = {
-    pressPT: 0.95,      /* 태클 성공률 가산 — v44 0.45 */
-    pressDef: 16,       /* 태클 판정 수비력 가산 — v44 9 */
-    pressRad: 42,       /* 압박 인원·반경 지표 가산 — v44 26 */
-    pressInt: 0.92,     /* 상대 패스 차단 확률 가산 — v44 0.40 */
-    counterPT: 0.60,    /* 역습 카드의 탈취 가산(압박과 별도로 겹친다) */
-    counterInt: 0.55,
-    atkAcc: 0.19,       /* 슈팅 정확도 가산 — v44 0.09 */
-    atkXg: 0.115,       /* xG 가산 — v44 0.05 */
-    longAcc: 0.19,
-    longXg: 0.085,      /* v44 0.035 */
-    atkShot: 0.24,      /* 슈팅 시도 확률 가산 — v44 0.12 */
-    longRange: 18,      /* 중거리 슈팅 사거리 — v44 12 */
-    tikiSpeed: 1.28,    /* 패스 속도 — v44 1.12 */
-    tikiErr: 0.90,      /* 패스 오차 반경 — v44 1.2 */
-    buildErr: 1.30,     /* v44 2.0 */
-    invertErr: 1.50,
-    buildKeep: 0.72,    /* 빌드업 중 캐리어 탈취 저항 — v45 추가 */
-    tikiKeep: 0.60,     /* 티키타카 중 캐리어가 탈취당할 확률 배율 — v44 0.75 */
-    tikiInt: 0.52,      /* 상대 패스 차단 배율 — v44 0.70 */
-    tempoSpd: 1.30,     /* 전원 이동 속도 — v44 1.18 */
-    roarSpd: 1.24,      /* v44 1.10 */
-    defXg: 0.115,       /* 원톱 고립: 상대 xG 감산 — v44 0.045 */
-    busXg: 0.135,       /* 파이브백 잠그기: v44 0.06 */
-    spXg: 0.11          /* 세트피스 xG 가산 — v44 0.05 */
+    pressPT: 1.15,      /* 태클 성공률 가산 — v131 상향(0.95) */
+    pressDef: 19,       /* 태클 판정 수비력 가산 */
+    pressRad: 46,       /* 압박 인원·반경 지표 가산 */
+    pressInt: 1.05,     /* 상대 패스 차단 확률 가산 */
+    counterPT: 0.72,    /* 역습 카드의 탈취 가산(압박과 별도로 겹친다) */
+    counterInt: 0.66,
+    atkAcc: 0.22,       /* 슈팅 정확도 가산 */
+    atkXg: 0.130,       /* xG 가산 */
+    longAcc: 0.22,
+    longXg: 0.100,
+    atkShot: 0.28,      /* 슈팅 시도 확률 가산 */
+    longRange: 19,      /* 중거리 슈팅 사거리 */
+    tikiSpeed: 1.34,    /* 패스 속도 */
+    tikiErr: 0.86,      /* 패스 오차 반경 */
+    buildErr: 1.24,
+    invertErr: 1.44,
+    buildKeep: 0.66,    /* 빌드업 중 캐리어 탈취 저항 */
+    tikiKeep: 0.54,     /* 티키타카 중 캐리어가 탈취당할 확률 배율 */
+    tikiInt: 0.46,      /* 상대 패스 차단 배율 */
+    tempoSpd: 1.36,     /* 전원 이동 속도 */
+    roarSpd: 1.30,
+    defXg: 0.130,       /* 원톱 고립: 상대 xG 감산 */
+    busXg: 0.150,       /* 파이브백 잠그기 */
+    spXg: 0.125,        /* 세트피스 xG 가산 */
+    /* v131 신규 6종 */
+    sideovCross: 0.55,  /* 사이드 오버로드: 크로스 성향 가산 */
+    sideovAcc: 0.10,    /* 사이드 오버로드: 크로스 상황 헤더·마무리 정확도 */
+    aceCut: 6,          /* 에이스 마킹: 상대 에이스 판정 능력치 감산(abV) */
+    controlDrain: 0.55, /* 템포 조절: 체력 소모 배율 */
+    sweepInt: 1.90,     /* 스위퍼 키퍼: 뒷공간 볼 차단 배율 */
+    boxAcc: 0.12, boxXg: 0.060,   /* 박스 컷백: 박스 안 마무리 */
+    lastAcc: 0.12, lastXg: 0.070  /* 라스트 미닛: 75분+ */
   };
   /* v45 계측 — 하네스가 '전술이 실제로 터졌는지'를 센다 */
   var v45t = { calls: 0, pressTackle: 0, counterTackle: 0, tikiKeep: 0, throughOk: 0, longShot: 0, lockSave: 0, apexShot: 0, lastPressCall: -99 };
+  /* ═════════════ v131 — 신규 카드 6종의 위치·판정 값 ═════════════ */
+  var V131 = {
+    sideTouch: 4.2,      /* 사이드 오버로드: 윙어·풀백이 벌어지는 터치라인 폭 */
+    cutTouch: 6.5,       /* 박스 컷백: 돌파수가 내려가는 골라인 근처 */
+    aceMarkDur: 30,      /* 에이스 마킹 기본 지속(초 · 카드 dur 와 같다) */
+    sweepDepth: 5.5,     /* 스위퍼 키퍼: 골키퍼가 라인에서 올라오는 거리 */
+    controlPass: 0.03    /* 템포 조절: 패스 성공률 가산 */
+  };
+  /* 라스트 미닛 — 75분 이후·열세일 때 위력이 급증(카드가 켜진 동안만 부른다) */
+  function lastMinK() {
+    var m = minute();
+    if (m < 75) { return 0.6; }
+    var trail = (M.homeScore < M.awayScore);
+    return trail ? 1.9 : 1.25;
+  }
   /* v45 — 전술 콜아웃(피치 상단에 짧게 뜨는 문구). 같은 문구가 겹치지 않게 0.35초 간격 */
   var tacCallFx = { t: 0, t0: 1.7, text: '', color: '#c8f169' };
   function tacCall(text, color) {
@@ -3522,15 +3583,39 @@
     return side === 'home' ? (cfg.homeAxes || null) : (cfg.awayAxes || null);
   }
   var axStyleCache = { home: null, away: null };
+  var axStyleCache = {};
+  /* v131 — 카드가 켜진 동안의 전술 성향 미세 조정(사이드 오버로드 = 크로스/폭 · 템포 조절 = 짧게/느리게).
+     styleOf() 한 곳에서 돌려주므로 패스 선택·폭·템포가 전부 같은 값을 읽는다. */
+  var cardStyleCache = {};
+  function cardStyleOf(base) {
+    if (!base) { return base; }
+    var s = (buffOf('sideov') > 0 ? 's' : '') + (buffOf('control') > 0 ? 'c' : '');
+    if (!s) { return base; }
+    if (cardStyleCache[s]) { return cardStyleCache[s]; }
+    var out = {}, k;
+    for (k in base) { if (base.hasOwnProperty(k)) { out[k] = base[k]; } }
+    if (s.indexOf('s') >= 0) {
+      out.crossBias = clamp((base.crossBias || 1) + V45.sideovCross, 0.25, 3.4);
+      out.width = (base.width || 0) + 3;
+    }
+    if (s.indexOf('c') >= 0) {
+      out.tempo = (base.tempo || 0) - 4;
+      out.shortBias = clamp((base.shortBias || 1) + 0.30, -1.4, 2.4);
+      out.longBias = clamp((base.longBias || 1) - 0.20, -1.6, 3.0);
+      out.maxPass = clamp((base.maxPass || 50) - 3, 36, 74);
+    }
+    cardStyleCache[s] = out;
+    return out;
+  }
   function styleOf(side) {
     var base = DS.tacticStyle(styleKeyOf(side));
     var ax = axesOf(side);
     if (!ax || !DS.applyAxes) { return base; }
     var hit = axStyleCache[side];
-    if (hit && hit.base === base && hit.ax === ax) { return hit.style; }
+    if (hit && hit.base === base && hit.ax === ax) { return (side === 'home') ? cardStyleOf(hit.style) : hit.style; }
     var merged = DS.applyAxes(base, ax);
     axStyleCache[side] = { base: base, ax: ax, style: merged };
-    return merged;
+    return (side === 'home') ? cardStyleOf(merged) : merged;
   }
   /* ═════════ v86 — 팀컬러 판별: 이 팀의 골킥은 '짧은 빌드업'인가 '하프라인 롱킥'인가 ═════════
      판정 근거는 새로 만든 값이 아니라, 이미 경기 엔진을 움직이고 있는 팀 정체성 그대로다.
@@ -3813,6 +3898,10 @@
       support: null, runTo: null, runT: 0, supportT: 0,
       mark: null, zone: zoneFor(pos, by, side), homeX: bx, homeY: by,
       boxSlot: null, stam: 100, kind: 'keep',
+      /* v131 — 에이스 대인 마킹 지속(초). 0이면 마킹 없음 */
+      aceMark: 0,
+      /* v131 — 발밑 오라 색(카드 지속 중에만 채워진다) */
+      cardAuraC: '',
       /* v130 — 경기 시작 체력(교체 투입 시점 포함). 체력 소모 곡선의 기준값 */
       stam0: 100,
       v130: { pt: 0, po: 0, tt: 0, tw: 0, it: 0, st: 0, son: 0, gl: 0, sv: 0, faced: 0 },
@@ -3931,6 +4020,7 @@
     buffs = {};
     momentum = 0;
     cardUses = 0;
+    /* v131 — 수동 플레이 쿨타임 없음: 손패는 항상 readyAt 0 */
     var list = (deck && deck.length ? deck : DS.DEFAULT_DECK).slice();
     list = U.shuffle(list);
     var i;
@@ -4228,9 +4318,11 @@
 
     momentum = clamp(momentum - cardCostOf(def), 0, 100);
     cardUses++;
+    v131t.lastCardMin = Math.round(simTime / MATCH_SECONDS * 90);
     applyCard(def);
     hand.splice(idx, 1);
-    hand.push({ key: drawQueue.length ? drawQueue.shift() : key, readyAt: 9 });
+    /* v131 — 재장전 쿨타임(9초) 폐지: 다음 카드도 바로 쓸 수 있다 */
+    hand.push({ key: drawQueue.length ? drawQueue.shift() : key, readyAt: 0 });
     drawQueue.push(key);
     hudDirty = true;
     pushHud();
@@ -4276,6 +4368,34 @@
     if (fx === 'target' && ace) { bubble(ace, '💪 등지고 버틴다!', '#e5c07a'); }
     if (fx === 'parkbus' && ace) { bubble(ace, '🧱 파이브백!', '#9fc4e8'); }
     if (fx === 'jokersub' && ace) { bubble(ace, '🃏 조커 투입!', '#ffd98a'); }
+    /* v131 — 신규 6종 연출 + 실제 효과 */
+    if (fx === 'sideov') { bubble(ace || players[0], '↔ 사이드 오버로드!', '#ffd98a', 1.2); }
+    if (fx === 'boxcut') { bubble(ace || players[0], '↩ 박스 컷백!', '#9ff0c4', 1.2); }
+    if (fx === 'control') { bubble(ace || players[0], '⏳ 템포 조절', '#9fe8d0', 1.2); }
+    if (fx === 'sweeper') {
+      var gkH = goalkeeper('home');
+      if (gkH) { bubbleUnique(gkH, '🧤 스위퍼 키퍼!', '#9fe8ff', 1.4); }
+    }
+    if (fx === 'lastmin') {
+      bubble(ace || players[0], lastMinK() >= 1.2 ? '🔥 라스트 미닛!' : '⏱ 마지막 힘을 모은다', '#ff9f8a', 1.3);
+    }
+    if (fx === 'acemark') {
+      /* 상대 필드 플레이어 중 평점·공격력이 가장 높은 선수를 전담 마킹한다 */
+      var bq = null, bv = -1, qi, qq, rr;
+      for (qi = 0; qi < players.length; qi++) {
+        qq = players[qi];
+        if (!qq || qq.side !== 'away' || qq.off || isGK(qq)) { continue; }
+        rr = ratingOf(qq);
+        var sc = (rr ? rr.rating : 6) * 10 + ((qq.player && qq.player.stats && qq.player.stats.atk) || 0) * 0.5;
+        if (sc > bv) { bv = sc; bq = qq; }
+      }
+      if (bq) {
+        bq.aceMark = Math.max(bq.aceMark || 0, synDur);
+        v131Ace = { name: bq.name, pos: bq.pos, t: synDur };
+        bubbleUnique(bq, '🎯 전담 마킹!', '#ffb0a0', 1.4);
+        tacCall('🎯 에이스 마킹 — ' + short(bq.name), '#ffb0a0');
+      }
+    }
 
     if (cfg.onCard) { cfg.onCard(def.key, ace ? ace.name : ''); }
     say('🎴 ' + def.name + ' 발동! ' + def.desc, 'tactic');
@@ -4416,6 +4536,12 @@
        그 경기에는 적용되지 않고 **다음 경기로 새어 나갔다**(리그가 0:1로 시작). */
     v42cfg = (config && config.v42) ? config.v42 : {};
     v44cfg = (config && config.v44) ? config.v44 : {};
+    /* v131 — 감독 등급 → 카드 한도·자동 간격 + 성향 라인 버프 */
+    cardQuota = (config && config.cardQuota) ? config.cardQuota : { uses: 6, gap: 14, rarity: 'legend' };
+    CARD_LIMIT = Math.max(1, Math.min(6, cardQuota.uses || 6));
+    mgrLine = (config && config.mgrLine) ? config.mgrLine : null;
+    autoPlan = { on: false, gap: cardQuota.gap || 14, picks: [], idx: 0, nextMin: 0, nextSec: 0, log: [], startedMin: 0 };
+    v131t = blankV131();
     canvas = document.getElementById('m-pitch');
     if (!canvas) { return; }
     ctx = canvas.getContext('2d');
@@ -4898,31 +5024,168 @@
   var autoCards = false;
   var autoT = 5;
 
-  /* 자동 개입 — 모멘텀이 넉넉할 때 손패에서 가장 싼 카드를 알아서 쓴다 */
-  function tryAutoCard() {
-    if (!M.running || cardUses >= CARD_LIMIT) { return false; }
-    if (cutinHold > 0 || play.phase === 'setpiece' || play.phase === 'goal') { return false; }
-    var best = null, i, def;
-    for (i = 0; i < hand.length; i++) {
-      def = DS.cardOf(hand[i].key);
-      if (!def || hand[i].readyAt > 0 || momentum < cardCostOf(def)) { continue; }
-      if (!best || cardCostOf(def) < cardCostOf(best)) { best = def; }
-    }
-    if (!best) { return false; }
-    return M.playCard(best.key);
+  /* ═════════════ v131 — [자동] 개입: 등급 한도만큼 '랜덤 카드'를 '간격 맞춰'
+     · 켠 시각(now)·남은 시간(90−now)·등급 간격(gap)으로 발동 예정 분을 미리 잡는다.
+       n = min(남은 한도, floor(남은 분 / gap))  → 0분에 동: 3장(28·56·84) · 30분에 동: 2장(58·86)
+     · 6장 덱에서 n장을 무작위로 골라 그 순서대로 발동한다(중복은 덱을 다 쓴 뒤에만).
+     · 자동 카드는 모멘텀이 모자라도 **예정된 시각에** 나간다 — 차감은 있는 만큼만(0 하한).
+       (수동은 종전처럼 모멘텀이 코스트 이상이어야 열린다) */
+  function buildAutoPlan() {
+    var now = minute(), gap = Math.max(6, cardQuota.gap || 14);
+    /* 마지막으로 카드를 쓴 시각(수동 포함)에서 한 간격을 띄운 뒤부터 발동한다. */
+    var lastUse = Math.max(now, v131t.lastCardMin || 0);
+    var first = lastUse + gap;
+    var remain = Math.max(0, 90 - first);
+    var cap = Math.max(0, CARD_LIMIT - cardUses);
+    var n = Math.min(cap, remain >= 0 ? (Math.floor(remain / gap) + 1) : 0);
+    if (first > 90) { n = 0; }
+    var deck = ((cfg && cfg.deck && cfg.deck.length) ? cfg.deck : DS.DEFAULT_DECK).slice();
+    deck = U.shuffle(deck);
+    var picks = [], i;
+    for (i = 0; i < n; i++) { picks.push(deck[i % deck.length]); }
+    autoPlan = { on: n > 0, gap: gap, picks: picks, idx: 0,
+      nextMin: first, nextSec: first / 90 * MATCH_SECONDS, log: [], startedMin: now };
+    autoCards = autoPlan.on;
+    return autoPlan;
   }
+  function fireAutoCard() {
+    if (!autoPlan.on) { return false; }
+    if (cardUses >= CARD_LIMIT || autoPlan.idx >= autoPlan.picks.length) { autoPlan.on = false; autoCards = false; return false; }
+    var key = autoPlan.picks[autoPlan.idx], def = key ? DS.cardOf(key) : null;
+    if (!def) { autoPlan.idx += 1; return false; }
+    /* 연출 중(컷인·세트피스·골)이면 몇 초만 미룬다 — 순서·간격은 그대로 */
+    if (cutinHold > 0 || play.phase === 'setpiece' || play.phase === 'goal') {
+      autoPlan.nextSec += 0.5;
+      return false;
+    }
+    var i, idx = -1;
+    for (i = 0; i < hand.length; i++) { if (hand[i].key === key) { idx = i; break; } }
+    if (idx >= 0) { hand.splice(idx, 1); }
+    else {
+      for (i = 0; i < drawQueue.length; i++) { if (drawQueue[i] === key) { drawQueue.splice(i, 1); break; } }
+    }
+    momentum = clamp(momentum - cardCostOf(def), 0, 100);
+    cardUses++;
+    applyCard(def);
+    while (hand.length < HAND_SIZE && drawQueue.length) { hand.push({ key: drawQueue.shift(), readyAt: 0 }); }
+    drawQueue.push(key);
+    autoPlan.log.push({ min: autoPlan.nextMin, actual: Math.round(simTime / MATCH_SECONDS * 90), key: def.key, name: def.name });
+    v131t.lastCardMin = Math.round(simTime / MATCH_SECONDS * 90);
+    v131t.autoFire += 1;
+    autoPlan.idx += 1;
+    autoPlan.nextMin = autoPlan.nextMin + autoPlan.gap;
+    autoPlan.nextSec = autoPlan.nextMin / 90 * MATCH_SECONDS;
+    if (autoPlan.idx >= autoPlan.picks.length || cardUses >= CARD_LIMIT || autoPlan.nextMin > 90) {
+      autoPlan.on = false; autoCards = false;
+    }
+    hudDirty = true;
+    return true;
+  }
+  /* 수동 QA 훅 등에서 예전 함수를 부를 때를 위한 얇은 래퍼 */
+  function tryAutoCard() { return fireAutoCard(); }
 
   M.setAuto = function (on) {
     autoCards = !!on;
     autoT = 3;
-    say(autoCards ? '자동 개입 ON — 상황에 맞춰 전술 카드를 알아서 씁니다.' : '자동 개입 OFF — 직접 카드를 고르세요.', 'tactic');
+    if (autoCards) {
+      var pl = buildAutoPlan();
+      var rar = (DS.RARITY[cardQuota.rarity] || {}).name || '';
+      say(autoCards ? '자동 개입 ON — ' + rar + ' 감독 · ' + pl.gap + '분 간격으로 ' + pl.picks.length + '장을 자동으로 씁니다.'
+        : '자동 개입 ON — 남은 시간에 맞춰 카드를 나눠 씁니다.', 'tactic');
+    } else {
+      autoPlan.on = false;
+      say('자동 개입 OFF — 직접 카드를 고르세요.', 'tactic');
+    }
     return autoCards;
   };
   /* v124 — 경기 시작 때 저장된 [자동] 상태를 말없이 되살린다(중계 문장 없이) */
-  M.setAutoState = function (on) { autoCards = !!on; autoT = 3; return autoCards; };
+  M.setAutoState = function (on) {
+    if (!on) { autoCards = false; autoPlan.on = false; return false; }
+    var pl = buildAutoPlan();
+    autoCards = pl.on;
+    autoT = 3;
+    return autoCards;
+  };
   M.isAuto = function () { return autoCards; };
 
   M.handState = hudState;
+  /* ═════════════ v131 QA — 등급 한도 · 수동 무쿨 · 자동 간격 · 감독 버프 · 카드 24종 ═════════════ */
+  M.v131 = function () {
+    var i, h, readyMax = 0, arr = [];
+    for (i = 0; i < hand.length; i++) {
+      h = hand[i];
+      if (h.readyAt > readyMax) { readyMax = h.readyAt; }
+      arr.push({ key: h.key, readyAt: Math.round(h.readyAt * 100) / 100 });
+    }
+    var lineK = { amount: 0, key: '', pos: null };
+    if (mgrLine) { lineK = { amount: mgrLine.amount, key: mgrLine.key, line: mgrLine.line, pos: mgrLine.pos }; }
+    var buffList = [], k;
+    for (k in buffs) { if (buffs.hasOwnProperty(k) && buffs[k] > 0) { buffList.push({ k: k, left: Math.round(buffs[k] * 10) / 10 }); } }
+    var auraN = 0;
+    for (i = 0; i < players.length; i++) { if (players[i].cardAuraC) { auraN += 1; } }
+    var aceN = 0, aceName = '';
+    for (i = 0; i < players.length; i++) { if (players[i].side === 'away' && players[i].aceMark > 0) { aceN += 1; aceName = players[i].name; } }
+    /* 라인 버프가 판정 능력치에 실제로 더해졌는지 — 홈 DF/MF/FW/GK 표본의 abV */
+    var ab = {}, stamSum = 0, stamN = 0;
+    for (i = 0; i < players.length; i++) {
+      if (players[i].side === 'home' && !players[i].off) { stamSum += players[i].stam; stamN += 1; }
+    }
+    (function () {
+      var groups = { GK: 'GK', DF: 'DF', MF: 'MF', FW: 'FW' }, gk, j, q2, seen = {};
+      for (j = 0; j < players.length; j++) {
+        q2 = players[j];
+        if (q2.side !== 'home' || q2.off) { continue; }
+        gk = groupOf(q2);
+        if (gk === 'GK') { gk = 'GK'; }
+        if (!gk || seen[gk]) { continue; }
+        seen[gk] = 1;
+        ab[gk] = { pos: q2.pos, name: q2.name, pas: Math.round(abV(q2, 'pas')), fin: Math.round(abV(q2, 'fin')),
+          def: Math.round(abV(q2, 'def')), ref: Math.round(abV(q2, 'ref')), bonus: mgrLineBonus(q2) };
+      }
+    })();
+    return {
+      minute: minute(), quota: { uses: cardQuota.uses, gap: cardQuota.gap, rarity: cardQuota.rarity },
+      limit: CARD_LIMIT, uses: cardUses, usesLeft: Math.max(0, CARD_LIMIT - cardUses),
+      hand: arr, handReadyMax: readyMax,
+      auto: { on: !!autoPlan.on, gap: autoPlan.gap, picks: autoPlan.picks.slice(), idx: autoPlan.idx,
+        nextMin: autoPlan.nextMin, startedMin: autoPlan.startedMin, log: autoPlan.log.slice() },
+      isAuto: !!autoCards,
+      mgrLine: lineK,
+      ab: ab,
+      buffs: buffList,
+      aura: auraN, auraDraw: v131t.auraDraw || 0, auraT: v131t.aura || 0,
+      stamAvg: stamN ? Math.round(stamSum / stamN * 10) / 10 : 0,
+      gkOutMax: (v71t && v71t.gkOutMax) ? v71t.gkOutMax.home : 0,
+      crosses: (v35t && v35t.cross) ? v35t.cross.home : 0,
+      cutbacks: (v19t && v19t.cutback) ? v19t.cutback : 0,
+      style: (function () { var st = styleOf('home'); return { cross: Math.round((st.crossBias || 0) * 100) / 100, width: st.width, tempo: st.tempo, short: Math.round((st.shortBias || 0) * 100) / 100 }; })(),
+      passes: stats.passes,
+      ace: { marked: aceN, name: aceName },
+      counters: { sideov: v131t.sideov, boxcut: v131t.boxcut, lastmin: v131t.lastmin, control: v131t.control,
+        sweep: v131t.sweep, aceMark: v131t.aceMark, autoFire: v131t.autoFire },
+      cards: DS.CARDS.length
+    };
+  };
+  /* QA — 카드를 손패에 강제로 넣고 바로 발동(쿨타임·한도 검사 건너뛴 applyCard) */
+  M.v131Fire = function (key) { var d = DS.cardOf(key); if (!d || !M.running) { return false; } applyCard(d); hudDirty = true; return true; };
+  /* QA — 모멘텀을 채운다(수동 무쿨 연타 검증) */
+  M.v131Mom = function (v) { momentum = clamp(v == null ? 100 : v, 0, 100); hudDirty = true; return momentum; };
+  M.v131Aura = function () {
+    v131AuraT = -1; refreshCardAuras(0.5);
+    var n = 0, cols = [], i;
+    for (i = 0; i < players.length; i++) { if (players[i].cardAuraC) { n += 1; cols.push(players[i].cardAuraC); } }
+    return { n: n, cols: cols.slice(0, 4), cardFx: Object.keys(CARD_BY_FX).length, buffs: Object.keys(buffs) };
+  };
+  /* QA — 카드가 주는 체력 소모 배율(홈 필드 플레이어 평균). 실제 소모와 같은 cardDrainK 를 읽는다. */
+  M.v131Drain = function () {
+    var i, p, sum = 0, n = 0;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (!p || p.side !== 'home' || p.off || isGK(p)) { continue; }
+      sum += cardDrainK(p); n += 1;
+    }
+    return { avgK: n ? Math.round(sum / n * 1000) / 1000 : 1, n: n, controlK: V45.controlDrain };
+  };
   /* 진단용: 경기 상태 스냅샷 (디버깅 · QA리포트) */
   M.diag = function () {
     var c = ball.carrier;
@@ -7214,6 +7477,33 @@
       ty -= z.dir * 5;
       tx = 50 + (tx - 50) * 0.6;
     }
+    /* v131 — 사이드 오버로드: 같은 측면에 윙어·풀백·2선이 겹쳐 서 수적 우위를 만든다 */
+    if (p.side === 'home' && buffOf('sideov') > 0 && st !== 'build') {
+      if (isWingerPos(p) || isWingbackPos(p) || p.pos === 'LB' || p.pos === 'RB') {
+        tx = sideX(p, (p.pos === 'LWF' || p.pos === 'LWB' || p.pos === 'LB') ? V131.sideTouch : (100 - V131.sideTouch));
+        ty += z.dir * (st === 'final' ? 7 : 4);
+      } else if (isMidGroup(p)) {
+        tx += (p.baseX < 50 ? 5 : -5);          /* 2선이 그 측면으로 붙어 숫자를 만든다 */
+        ty += z.dir * 3;
+      }
+      v131t.sideov += 1;
+    }
+    /* v131 — 박스 컷백: 측면 돌파수가 골라인 근처까지 내려가 컷백 각을 만든다 */
+    if (p.side === 'home' && buffOf('boxcut') > 0 && st !== 'build' && st !== 'mid') {
+      if (isWingerPos(p) || isWingbackPos(p)) {
+        tx = sideX(p, (p.pos === 'LWF' || p.pos === 'LWB') ? V131.cutTouch : (100 - V131.cutTouch));
+        ty += z.dir * 6;
+      } else if (isFwdGroup(p)) {
+        ty -= z.dir * 2;
+        tx = 50 + (tx - 50) * 0.55;             /* 페널티 스팟 뒤로 대기 */
+      }
+      v131t.boxcut += 1;
+    }
+    /* v131 — 라스트 미닛: 75분 이후(열세면 더) 전원이 한 발 더 올라간다 */
+    if (p.side === 'home' && buffOf('lastmin') > 0 && st !== 'build') {
+      ty += z.dir * (2.6 * lastMinK());
+      v131t.lastmin += 1;
+    }
 
     /* ── v69 ③ — 포메이션 인 포제션 대형 (2-3-5 · 더블 볼란치+10번 포켓 · 윙백 폭 · 투톱 짝) ── */
     if (V69.on) {
@@ -7853,6 +8143,11 @@
       var up = clamp((oppProg - 0.42) / 0.40, 0, 1);
       depth += V54.gkSweepRole * up * 0.62;
     }
+    /* v131 — 스위퍼 키퍼 카드: 홈 팀 골키퍼가 라인 뒤로 나와 서서 뒷공간을 먼저 쓸어담는다 */
+    if (p.side === 'home' && buffOf('sweeper') > 0) {
+      var oppP2 = progressOf('away', ball.y);
+      depth += V131.sweepDepth * clamp((oppP2 - 0.34) / 0.40, 0, 1);
+    }
     /* v71 — 각도 줄이기(호진님 지적: "골키퍼가 가만히 서 있지 않고 골문 앞을 좁히며 전진").
        공이 박스에 가까울수록 골라인을 떠나 공-골문 사이에 선다. 슛 순간에는 나가지 않는다(로빙 위험).
        ※ v70까지 `gy - dir * depth` 였는데 부호가 반대라 목표가 골라인 밖(126)으로 잡혔고,
@@ -8224,9 +8519,9 @@
       var drain = (V130.drainBase0 + (p.moving ? V130.drainMove : 0)) *
         (1 + (6 - toughS) * V130.stamp * 0.01) * (96 / MATCH_SECONDS) * V130.drainBase * drainKOf(p);
       /* v130 — 골키퍼도 같은 곡선을 탄다(예전엔 0.55배라 혼자 초록으로 남았다) */
-      if (p.side === 'home' && buffOf('press') > 0) { drain *= 1.10; }
-      /* v39 — 슈퍼 조커: 후반 교체 자원의 탄력으로 체력 소모가 줄어든다 */
-      if (p.side === 'home' && buffOf('jokersub') > 0) { drain *= (minute() >= 60 ? 0.84 : 0.92); }
+      /* v131 — 카드가 주는 체력 소모 배율(게겐프레싱 +10% · 슈퍼 조커 −8~16% · 템포 조절 −45%)
+         실제 소모와 QA 계측(M.v131Drain)이 같은 함수를 읽는다. */
+      drain *= cardDrainK(p);
       /* v40 — 전술 다그치기: 후반 45~65분은 발이 더 빠져나간다(체력 소모 소폭 증가) */
       (function () { var e0 = talkEng(); if (p.side === 'home' && e0 && e0.drainK !== 1 && talkWin(e0)) { drain *= e0.drainK; } })();
       /* v38 — 헌신형·시너지는 체력 소모가 적다 */
@@ -9309,11 +9604,20 @@
     var base = V130.passB + v * V130.passA;
     if (dist > 20) { base -= Math.min(0.10, (dist - 20) * 0.0035); }
     if (type === 'through') { base -= 0.055; }
-    else if (type === 'cross' || type === 'cutback') { base -= 0.035; }
+    else if (type === 'cross' || type === 'cutback') {
+      base -= 0.035;
+      /* v131 — 사이드 오버로드·박스 컷백: 측면에서 올리는 공이 정확해진다 */
+      if (p.side === 'home') {
+        if (buffOf('sideov') > 0) { base += V45.sideovAcc * 0.5; }
+        if (buffOf('boxcut') > 0 && type === 'cutback') { base += V45.boxAcc * 0.5; }
+      }
+    }
     else if (type === 'switchLong' || type === 'longkick') { base -= 0.045; }
     var opp = nearestOpponent(p, 6);
     if (opp.player && opp.dist < 3.0) { base -= 0.055; }
     else if (opp.player && opp.dist < 4.4) { base -= 0.025; }
+    /* v131 — 템포 조절: 천천히 도는 패스라 시야가 트인다 */
+    if (p.side === 'home' && buffOf('control') > 0) { base += V131.controlPass; }
     base -= Math.min(0.12, v130LaneBlocked(p, q) * 0.05);
     base *= stamK(p);
     return clamp(base, V130.passMin, V130.passMax);
@@ -10041,6 +10345,18 @@
     var shortT = gkShortTarget(p);
     var longT = gkLongTarget(p);
     var qpb = pbOf(p);
+    /* v131 — 스위퍼 키퍼 카드: 잡은 공을 바로 롱킥 역습으로 넘기고, 역습 창(counterT)을 연다 */
+    if (p.side === 'home' && buffOf('sweeper') > 0 && longT && chance(0.55)) {
+      if (kickPass(p, longT, 'longkick')) {
+        v18t.gkLong += 1;
+        v131t.sweep += 1;
+        play.counterSide = 'home';
+        play.counterT = Math.max(play.counterT || 0, 3.0);
+        bubble(p, '🧤 롱킥 역습!', '#9fe8ff', 1.3);
+        tacCall('🧤 스위퍼 롱킥!', '#9fe8ff');
+        return true;
+      }
+    }
     /* v61 — 역습 시발점·스위퍼 키퍼: 압박이 없어도 전방으로 빠르게 길게 전개한다 */
     if ((qpb.gkDist > 0 || qpb.gkCounter > 0) && longT &&
       chance(clamp(0.30 + qpb.gkDist + qpb.gkCounter * 0.25, 0, 0.85))) {
@@ -11894,7 +12210,7 @@
     var defSide = q.side === 'home' ? 'away' : 'home';
     var gk = goalkeeper(defSide);
     if (!gk || gk.off) { return false; }
-    if (!force && (!v49CoolOk('sweep', defSide) || v49t.sweepTry[defSide] >= V49.sweepMax)) { return false; }
+    if (!force && (!v49CoolOk('sweep', defSide) || v49t.sweepTry[defSide] >= V49.sweepMax + (defSide === 'home' && buffOf('sweeper') > 0 ? 2 : 0))) { return false; }
     /* v61 — 스위퍼 키퍼: 나올 확률이 오르고, 수비 라인이 조금 더 높아도 전진 컷을 시도한다 */
     var swpb = pbOf(gk);
     if (swpb.gkSweep > 0) {
@@ -11905,6 +12221,7 @@
     if (nd.player && nd.dist < 3.4) { return false; }       /* 수비가 붙어 있으면 단독 1:1 이 아니다 */
     if (!force) {
       var swK = swpb.gkSweep > 0 ? clamp(V49.sweepK * (1 + swpb.gkSweep), 0, 0.92) : V49.sweepK;
+      if (defSide === 'home' && buffOf('sweeper') > 0) { swK = Math.max(swK, 0.86); v131t.sweep += 1; }
       if (!chance(swK)) { return false; }
     }
     v49t.sweepTry[defSide] += 1;
@@ -14280,6 +14597,42 @@
     bubbleUnique(c, '⚡ 정지 탈출 · 전진 드리블', '#c8f169', 1.1);
   }
 
+  /* v131 — 카드 지속 중 '발밑 오라': 카드가 영향을 주는 라인의 홈 선수 발밑에 카드 색 링.
+     화면에서 어느 선수가 지금 카드 효과를 받고 있는지 바로 보인다(QA는 v131t.aura 로 센다). */
+  var v131AuraT = 0;
+  function refreshCardAuras(dt) {
+    v131AuraT -= dt;
+    if (v131AuraT > 0) { return; }
+    v131AuraT = 0.25;
+    var i, p;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.cardAuraC) { p.cardAuraC = ''; }
+    }
+    var k, def;
+    for (k in buffs) {
+      if (!buffs.hasOwnProperty(k) || !(buffs[k] > 0)) { continue; }
+      def = CARD_BY_FX[k];
+      if (!def) { continue; }
+      for (i = 0; i < players.length; i++) {
+        p = players[i];
+        if (p.side !== 'home' || p.off) { continue; }
+        if (def.affects === 'ALL' || !def.affects || lineMatch(def.affects, p)) {
+          p.cardAuraC = def.color;
+          v131t.aura += 1;
+        }
+      }
+    }
+  }
+  function lineMatch(aff, p) {
+    if (aff === 'GK') { return p.pos === 'GK'; }
+    if (aff === 'DF') { return isDefGroup(p) || p.pos === 'GK'; }
+    if (aff === 'MF') { return isMidGroup(p); }
+    if (aff === 'FW') { return isFwdGroup(p) || p.pos === 'AM'; }
+    return true;
+  }
+  function refreshCardAurasCallStep(dt) { refreshCardAuras(dt); }
+
   function step(dt) {
     if (M.phase === 'ended') { return; }
     simFrame++;
@@ -14317,12 +14670,14 @@
         if (buffs[k] <= 0) { buffs[k] = 0; hudDirty = true; }
       }
     }
+    /* v131 — 발밑 오라(카드가 영향을 주는 라인) 갱신 */
+    refreshCardAuras(dt);
     /* v25c (B3) — 모멘텀 수급 완화: 시간당 0.42 → 0.34, 패스당 0.5 → 0.4(약 20%).
        후반에 100/100이 계속 차 있어 카드 선택이 무의미해지던 문제를 줄인다. */
     momentum = clamp(momentum + dt * 0.34, 0, 100);
-    if (autoCards) {
-      autoT -= dt;
-      if (autoT <= 0) { autoT = 8; tryAutoCard(); }
+    if (autoCards || autoPlan.on) {
+      /* v131 — 예정된 분(nextSec)에 정확히 발동한다(간격 유지 · 몰아 쓰기 없음) */
+      if (autoPlan.on && simTime >= autoPlan.nextSec - 0.0001) { fireAutoCard(); }
     }
     play.runT -= dt;
     if (play.runT <= 0) {
@@ -14410,6 +14765,12 @@
       if (pp.bubble) { pp.bubble.t -= dt; if (pp.bubble.t <= 0) { pp.bubble = null; } }
       if (pp.skillT > 0) { pp.skillT -= dt; }
       if (pp.glow > 0) { pp.glow -= dt; }
+      /* v131 — 에이스 마킹 타이머 */
+      if (pp.aceMark > 0) {
+        pp.aceMark -= dt;
+        if (pp.aceMark <= 0) { pp.aceMark = 0; }
+        v131t.aceMark += 1;
+      }
       if (pp.diveT > 0) {
         pp.diveT -= dt;
         /* v95 — GK 다이빙이 실제로 잔디를 밀치며 날아간다: 발밑 먼지·잔디가 줄줄이 튄다 */
@@ -14998,6 +15359,15 @@
           if (buffOf('press') > 0 && q.side === 'home') { pInt *= 1 + V45.pressInt * cardK(q.side); }
           if (buffOf('counter') > 0 && q.side === 'home') { pInt *= 1 + V45.counterInt * cardK(q.side); }
           if (buffOf('tiki') > 0 && ball.from && ball.from.side === 'home') { pInt *= V45.tikiInt; }
+          /* v131 — 스위퍼 키퍼: 수비 라인 뒤로 넘어온 공을 골키퍼가 먼저 쓸어담는다 */
+          if (q.side === 'home' && buffOf('sweeper') > 0 && q.pos === 'GK') {
+            var gkGy = ownGoalY('home'), gkD = Math.abs(ball.y - gkGy);
+            if (gkD < 26 * PITCH_K && progressOf('away', ball.y) > 0.55) {
+              pInt *= V45.sweepInt; v131t.sweep += 1;
+            }
+          }
+          /* v131 — 에이스 마킹: 마킹당한 상대는 패스도 더 자주 끊긴다 */
+          if (q.side === 'away' && (q.aceMark || 0) > 0) { pInt *= 1.25; }
           if (q.side === 'home') { pInt *= 1 + mfx('press') * 0.02 + mfx('def') * 0.01; }
           /* v61 — 인터셉트 달인 · 게겐프레싱(차단 확률) */
           (function () {
@@ -17655,6 +18025,25 @@
       ctx.shadowBlur = 6;
       ctx.stroke();
       ctx.restore();
+    }
+    /* v131 — 전술 카드 발밑 오라: 카드가 영향을 주는 라인의 선수에게 카드 색 링 + 지면 발광 */
+    if (p.cardAuraC) {
+      ctx.save();
+      var auRgb = rgbStr(hexRgb(p.cardAuraC) || [200, 241, 105]);
+      var auPulse = 0.5 + 0.5 * Math.sin(t * 4.2 + (p.baseX || 0) * 0.1);
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.86 + 1.2 + auPulse * 1.1, 0, PI2);
+      ctx.strokeStyle = 'rgba(' + auRgb + ',' + (0.42 + 0.26 * auPulse).toFixed(3) + ')';
+      ctx.lineWidth = 1.15 * lk;
+      ctx.shadowColor = 'rgba(' + auRgb + ',0.85)';
+      ctx.shadowBlur = 7;
+      ctx.stroke();
+      var ag = ctx.createRadialGradient(0, r * 0.55, r * 0.2, 0, r * 0.55, r * 1.5);
+      ag.addColorStop(0, 'rgba(' + auRgb + ',0.30)');
+      ag.addColorStop(1, 'rgba(' + auRgb + ',0)');
+      ctx.beginPath(); ctx.ellipse(0, r * 0.6, r * 1.5, r * 0.55, 0, 0, PI2);
+      ctx.fillStyle = ag; ctx.fill();
+      ctx.restore();
+      v131t.auraDraw = (v131t.auraDraw || 0) + 1;
     }
 
     /* ── 팀 톤 바탕 원판 ── */

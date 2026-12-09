@@ -1,0 +1,116 @@
+/*! 꼬마일레븐 FC v131 — 금화 충전 4단계 · 감독 성향 라인 버프 표시
+   ─────────────────────────────────────────────────────────────────────────────
+   호진님(2026-12-09):
+     · 상점에 "금화 충전" 탭 — 1,200 → 5,000 / 3,300 → 15,000 / 5,500 → 30,000 / 9,900 → 65,000
+       "현재 열려 있는 구단에 즉시 지급됩니다 (소모성 · 반복 구매 가능)"
+     · 감독실·마이팀에 "지금 감독의 성향 버프"가 한눈에 (동 없음 · 은 +1 · 금/레 +2)
+   가로 844×390 · 740×360 에서 금화 카드 4장이 한 줄에 들어가고 글자가 잘리지 않게 잡는다.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* ═══════════ ① 상점 — 금화 충전 탭 ═══════════ */
+.iap-grid.kgold { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.ib-card.kgold {
+  position: relative;
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 7px 7px 6px;
+  border: 1px solid rgba(240, 193, 90, 0.34);
+  background: linear-gradient(180deg, rgba(240, 193, 90, 0.10), rgba(240, 193, 90, 0.02));
+}
+.ib-card.kgold.pick {
+  border-color: rgba(255, 214, 112, 0.72);
+  box-shadow: 0 0 0 1px rgba(255, 214, 112, 0.22), 0 3px 12px rgba(140, 96, 10, 0.22);
+}
+.ib-gold-top { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.ib-gold-ico {
+  flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 13px; line-height: 1;
+  background: radial-gradient(circle at 34% 30%, #fff3c4, #e8b63c 62%, #a97a12);
+  color: #5a3f00;
+  border: 1px solid rgba(120, 84, 8, 0.55);
+}
+.ib-card.kgold .ib-tt { display: flex; flex-direction: column; min-width: 0; line-height: 1.12; }
+.ib-card.kgold .ib-tt b { font-size: 11px; letter-spacing: -0.35px; color: #ffe9a8; white-space: nowrap; }
+.ib-card.kgold .ib-tt span { font-size: 8px; color: rgba(233, 244, 221, 0.66); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.ib-gold-bar {
+  height: 5px; border-radius: 999px; overflow: hidden;
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.ib-gold-bar i {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #f3cf6a, #ffe9a8);
+  box-shadow: 0 0 6px rgba(255, 214, 112, 0.45);
+}
+.ib-gold-per { font-size: 7.5px; letter-spacing: -0.2px; color: rgba(233, 244, 221, 0.62); white-space: nowrap; }
+.ib-gold-per b { color: #ffe09a; font-size: 8.5px; }
+.ib-card.kgold .ib-row { margin-top: auto; display: flex; align-items: center; gap: 4px; }
+.ib-card.kgold .ib-term { font-size: 7px; }
+
+/* 금화 버튼 — 다른 상품(라임)과 구분되는 금색 */
+.ib-buy.gold {
+  background: linear-gradient(180deg, #ffe9a8, #e8b63c);
+  color: #4a3200 !important;
+  border-color: rgba(120, 84, 8, 0.55) !important;
+  font-weight: 900;
+}
+
+.iap-note.gold-note { border-color: rgba(240, 193, 90, 0.28); }
+.iap-note.gold-note b { color: #ffe09a; }
+
+/* 결제 확인창 — 소모성 안내 한 줄 */
+.ic-tx .ic-gold {
+  display: block; margin-top: 3px;
+  font-size: 8.5px; font-weight: 800; letter-spacing: -0.2px; line-height: 1.25;
+  color: #ffe6a8;
+}
+
+/* ═══════════ ② 감독 성향 라인 버프 표시 ═══════════ */
+.mgr-line {
+  display: inline-flex; align-items: center; gap: 3px;
+  max-width: 100%;
+  font-size: 8px; font-weight: 800; letter-spacing: -0.2px; line-height: 1.2;
+  padding: 2px 6px; border-radius: 999px;
+  color: #eaf6df;
+  background: color-mix(in srgb, var(--lc, #b07d1f) 24%, transparent);
+  border: 1px solid color-mix(in srgb, var(--lc, #b07d1f) 55%, transparent);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mgr-line.mini { font-size: 7.5px; padding: 1px 5px; margin-top: 2px; }
+.mgr-line.none { color: rgba(233, 244, 221, 0.62); background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.10); }
+.mgr-line b { color: #fff6d6; }
+.mgr-line.none b { color: inherit; }
+
+/* 감독실 — 라인 버프 박스(3축 박스 아래) */
+.mgrlinebox {
+  display: flex; flex-direction: column; gap: 2px;
+  margin-top: 5px; padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--lc, #b07d1f) 50%, transparent);
+  background: color-mix(in srgb, var(--lc, #b07d1f) 14%, transparent);
+}
+.mgrlinebox b { font-size: 10px; letter-spacing: -0.3px; color: #fff6d6; }
+.mgrlinebox em { font-style: normal; font-size: 8.5px; line-height: 1.3; color: rgba(233, 244, 221, 0.86); }
+.mgrlinebox em b { font-size: 9px; color: #ffe9a8; }
+.mgrlinebox i { font-style: normal; font-size: 7.5px; letter-spacing: -0.2px; color: rgba(233, 244, 221, 0.58); }
+.mgrlinebox.none { border-color: rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.04); }
+.mgrlinebox.none b { color: rgba(233, 244, 221, 0.78); }
+
+/* ═══════════ ③ 좁은 가로 화면 ═══════════ */
+@media (max-width: 780px) {
+  .iap-grid.kgold { gap: 5px; }
+  .ib-card.kgold { padding: 5px 5px 4px; gap: 3px; }
+  .ib-card.kgold .ib-tt b { font-size: 9.5px; }
+  .ib-card.kgold .ib-tt span { font-size: 7px; }
+  .ib-gold-ico { width: 18px; height: 18px; font-size: 11px; }
+  .ib-gold-per { font-size: 6.5px; }
+  .ib-gold-per b { font-size: 7.5px; }
+  .ib-card.kgold .ib-term { display: none; }
+}
+@media (max-height: 380px) {
+  .ib-card.kgold { padding: 4px 4px 3px; }
+  .ib-card.kgold .ib-tt b { font-size: 9px; }
+  .ib-gold-bar { height: 4px; }
+}

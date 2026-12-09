@@ -24,8 +24,34 @@
   var IAP_TEST = true;             /* 테스트 기간 — 실제 청구 없는 '테스트 결제' 시뮬레이션 허용 */
   var KEY = 'dot-soccer-iap-v1';
   var WON = '원';
-  var TAB_ORDER = ['sec', 'pass', 'skin', 'club'];
-  var TAB_NAME = { sec: '스페셜 비서', pass: '편의 · 패스', skin: '폭죽 · 문장', club: '구단 · 슬롯' };
+  var TAB_ORDER = ['gold', 'sec', 'pass', 'skin', 'club'];
+  var TAB_NAME = { gold: '금화 충전', sec: '스페셜 비서', pass: '편의 · 패스', skin: '폭죽 · 문장', club: '구단 · 슬롯' };
+
+  /* ═════════════ v131 — 금화 충전 4단계 (소모성 · 반복 구매) ═════════════
+     호진님: "금화 충전 1,200 → 5,000 / 3,300 → 15,000 / 5,500 → 30,000 / 9,900 → 65,000"
+     · 소모성이라 owns(보유) 목록에 남기지 않는다(같은 상품을 몇 번이든 다시 산다).
+     · 결제 즉시 **현재 열려 있는 구단(S)** 에 금화를 넣고 save() 한다. */
+  var GOLD_PACKS = [
+    { id: 'gold_1200', price: 1200, gold: 5000,  tag: '가볍게',  ico: '💰' },
+    { id: 'gold_3300', price: 3300, gold: 15000, tag: '인기',    ico: '💰' },
+    { id: 'gold_5500', price: 5500, gold: 30000, tag: '넉넉히',  ico: '💰' },
+    { id: 'gold_9900', price: 9900, gold: 65000, tag: '최대',    ico: '🏆' }
+  ];
+  var GOLD_NOTE = '현재 열려 있는 구단에 즉시 지급됩니다 (소모성 · 반복 구매 가능)';
+  function goldList() {
+    var out = [], i, g;
+    for (i = 0; i < GOLD_PACKS.length; i++) {
+      g = GOLD_PACKS[i];
+      out.push({ id: g.id, kind: 'gold', tab: 'gold', price: g.price, gold: g.gold, name: '금화 ' + num(g.gold),
+        sub: num(g.gold) + ' 금화 · ' + g.tag, tag: g.tag, ico: g.ico });
+    }
+    return out;
+  }
+  function goldPackOf(id) {
+    var i;
+    for (i = 0; i < GOLD_PACKS.length; i++) { if (GOLD_PACKS[i].id === id) { return GOLD_PACKS[i]; } }
+    return null;
+  }
 
   /* ═════════════════════════ 1. 상품표 (가격·구성은 여기 한 표에서만 바뀐다) ═════════════════════════ */
   /* 스페셜 비서 11명은 DS.SECRETARIES(premium)에서 이름·역할·일러스트를 그대로 당겨 쓴다(1:1 연동).
@@ -108,7 +134,7 @@
         buffKeys: lines.map(function (x) { return x.k; }),
         art: list[i].art, ico: '👩' });
     }
-    out = out.concat(PASSES, ONCE, slotProducts(), skinList());
+    out = out.concat(PASSES, ONCE, slotProducts(), skinList(), goldList());
     return out;
   }
   function productOf(id) {
@@ -160,6 +186,10 @@
   function grant(id, src, token) {
     var p = productOf(id), st = store(), t = Date.now();
     if (!p) { return { ok: false, error: 'unknown_product' }; }
+    /* v131 — 금화 충전은 소모성: owns 에 넣지 않고 이력만 남긴다(반복 구매) */
+    if (p.kind === 'gold') {
+      return grantGold(p, src, token);
+    }
     if (owns(id)) { return { ok: false, error: 'already', product: p }; }
     st.owns[id] = { at: t, src: src || 'test', token: token || '' };
     st.log.push({ t: t, id: id, k: 'grant', src: src || 'test' });
@@ -172,6 +202,27 @@
     delete store().owns[id];
     persist();
     apply(id);
+  }
+  /* v131 — 금화 충전 지급: 지금 열려 있는 구단(S)에 즉시 넣고 저장한다.
+     게임 상태를 아는 쪽은 game.js 라서 DS.game.iap.goldCharge(id) 에 맡기고,
+     여기서는 구매 이력만 남긴다(소모성 · 반복 구매). */
+  function grantGold(p, src, token) {
+    var st = store(), t = Date.now(), out = { ok: true, product: p, consumable: true, gold: p.gold || 0 };
+    st.log.push({ t: t, id: p.id, k: 'gold', src: src || 'test', gold: p.gold || 0 });
+    while (st.log.length > 60) { st.log.shift(); }
+    try {
+      if (DS.game && DS.game.iap && DS.game.iap.goldCharge) {
+        out.applied = DS.game.iap.goldCharge(p.id);
+        if (out.applied && out.applied.money != null) { out.money = out.applied.money; }
+        if (out.applied && out.applied.add != null) { out.gold = out.applied.add; }
+        if (out.applied && out.applied.ok === false) { out.ok = false; out.error = out.applied.error || 'gold_fail'; }
+      } else { out.pending = true; }
+    } catch (e) {
+      out.ok = false; out.error = String((e && e.message) || e);
+    }
+    persist();
+    if (UI.open) { render(); }
+    return out;
   }
   function resetAll() {
     ST = blank();
@@ -618,8 +669,8 @@
     }
     var body = root.querySelector('#iap-body');
     if (body) {
-      body.innerHTML = UI.tab === 'sec' ? secTabHTML() : (UI.tab === 'pass' ? passTabHTML() :
-        (UI.tab === 'skin' ? skinTabHTML() : clubTabHTML()));
+      body.innerHTML = UI.tab === 'gold' ? goldTabHTML() : (UI.tab === 'sec' ? secTabHTML() : (UI.tab === 'pass' ? passTabHTML() :
+        (UI.tab === 'skin' ? skinTabHTML() : clubTabHTML())));
       var f = UI.focus ? body.querySelector('[data-pid="' + UI.focus + '"]') : null;
       if (f) { f.classList.add('focus'); }
     }
@@ -628,6 +679,10 @@
 
   function stateBtn(p) {
     if (UI.busy === p.id) { return '<button type="button" class="ib-buy busy" disabled>결제 중…</button>'; }
+    if (p.kind === 'gold') {
+      /* 소모성 — 보유 개념이 없다. 눌 때마다 다시 산다. */
+      return '<button type="button" class="ib-buy gold" data-iap="buy" data-id="' + p.id + '">' + won(p.price) + '</button>';
+    }
     if (owns(p.id)) {
       if (p.kind === 'secretary') { return '<button type="button" class="ib-buy owned" data-iap="pick" data-id="' + p.id + '">보유 · 이 비서로</button>'; }
       if (p.kind === 'skin') { return '<button type="button" class="ib-buy owned" data-iap="skinpick" data-id="' + p.id + '">보유 · 장착</button>'; }
@@ -654,6 +709,32 @@
     }
     h += '</div>';
     return h;
+  }
+
+  /* v131 — 금화 충전 탭: 4단계 소모성 상품. 지급은 즉시·현재 구단 */
+  function goldTabHTML() {
+    var list = productsOf('gold'), i, p, h = '';
+    h += '<div class="iap-note gold-note"><b>💰 금화 충전</b> — ' + esc(GOLD_NOTE) + '. ' +
+      '결제가 끝나면 <b>지금 열려 있는 구단</b>에 바로 들어가고 세이브에 저장됩니다(세이브 슬롯을 바꾸면 그 구단의 금화만 오갑니다). ' +
+      '큰 단계일수록 1원당 금화가 많습니다.</div>';
+    h += '<div class="iap-grid kgold">';
+    for (i = 0; i < list.length; i++) {
+      p = list[i];
+      var per = Math.round(p.gold / p.price * 1000) / 1000;
+      h += '<div class="ib-card kgold' + (i === 2 ? ' pick' : '') + '" data-pid="' + p.id + '">' +
+        '<div class="ib-gold-top"><span class="ib-gold-ico">' + p.ico + '</span>' +
+        '<div class="ib-tt"><b>' + num(p.gold) + ' 금화</b><span>' + esc(p.tag) + ' · ' + won(p.price) + '</span></div></div>' +
+        '<div class="ib-gold-bar"><i style="width:' + Math.round(p.gold / 65000 * 100) + '%"></i></div>' +
+        '<div class="ib-gold-per">1원당 <b>' + per.toFixed(2) + '</b> 금화</div>' +
+        '<div class="ib-row">' + stateBtn(p) + '<span class="ib-term">소모성 · 반복 구매</span></div></div>';
+    }
+    h += '</div>';
+    h += '<div class="iap-note">현재 보유 금화 <b>' + num(goldNow()) + '</b> — 충전하면 이 구단에 더해집니다.</div>';
+    return h;
+  }
+  function goldNow() {
+    try { if (DS.game && DS.game.iap && DS.game.iap.goldNow) { return DS.game.iap.goldNow(); } } catch (e) { /* 무시 */ }
+    return 0;
   }
 
   function secTabHTML() {
@@ -739,6 +820,7 @@
       '<div class="ic-box"><div class="ic-top"><b>' + esc(p.name) + '</b><span>' + won(p.price) + '</span></div>' +
       '<div class="ic-mid"><div class="ic-art">' + (p.art ? '<i style="background-image:url(\'' + p.art + '?v=94&b=97\')"></i>' : '<b>' + p.ico + '</b>') + '</div>' +
       '<div class="ic-tx"><span>' + esc(p.sub || '') + '</span>' +
+      (p.kind === 'gold' ? '<em class="ic-gold">' + esc(GOLD_NOTE) + '</em>' : '') +
       ((p.buffs && p.buffs.length) ? '<div class="ic-buffs">' +
         p.buffs.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>' : '') +
       (test ? '<em class="ic-test">테스트 결제 · 실제로 청구되지 않습니다</em>' :
@@ -749,6 +831,13 @@
 
   function askBuy(id) {
     if (!visible()) { return false; }
+    var prod = productOf(id);
+    if (prod && prod.kind === 'gold') {
+      /* 소모성 — 보유 검사를 건너뛴다 */
+      UI.confirm = { id: id };
+      renderConfirm();
+      return true;
+    }
     if (owns(id)) { toast('이미 보유한 상품입니다'); return false; }
     UI.confirm = { id: id };
     renderConfirm();
@@ -773,8 +862,15 @@
       }
       var g = grant(id, Bridge.kind(), r.token);
       render();
-      if (g.ok) { toast('✅ ' + p.name + ' 해금 완료' + (Bridge.kind() === 'test' ? ' (테스트 결제)' : '')); }
-      else { toast('이미 보유한 상품입니다'); }
+      if (g.ok) {
+        if (p.kind === 'gold') {
+          toast('✅ 금화 ' + num(g.gold) + ' 충전 완료' + (g.money != null ? ' — 보유 ' + num(g.money) : '') + (Bridge.kind() === 'test' ? ' (테스트 결제)' : ''));
+        } else {
+          toast('✅ ' + p.name + ' 해금 완료' + (Bridge.kind() === 'test' ? ' (테스트 결제)' : ''));
+        }
+      } else if (p.kind === 'gold') {
+        toast('금화 충전에 실패했습니다 · ' + ((g && g.error) || '알 수 없는 오류'));
+      } else { toast('이미 보유한 상품입니다'); }
     });
     return true;
   }
@@ -787,6 +883,9 @@
       for (i = 0; i < list.length; i++) {
         id = list[i] && (list[i].sku || list[i].id || list[i].itemId);
         if (!id || !productOf(id)) { miss += 1; continue; }
+        /* v131 — 금화 충전(소모성)은 스토어 구매 복원 대상이 아니다(다시 지급하면 두 배) */
+        var pd0 = productOf(id);
+        if (pd0 && pd0.kind === 'gold') { continue; }
         if (owns(id)) { continue; }
         if (grant(id, 'restore', list[i].token || '').ok) { n += 1; }
       }
@@ -884,6 +983,9 @@
     productsOf: productsOf,
     productOf: productOf,
     priceOf: function (id) { var p = productOf(id); return p ? p.price : 0; },
+    goldPacks: function () { return GOLD_PACKS.map(function (g) { return { id: g.id, price: g.price, gold: g.gold, tag: g.tag }; }); },
+    goldPackOf: goldPackOf,
+    goldNote: function () { return GOLD_NOTE; },
     owns: owns,
     ownedCount: ownedCount,
     ownsSlot: ownsSlot,
