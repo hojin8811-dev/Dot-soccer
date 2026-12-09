@@ -22,7 +22,7 @@
   "무료 휴식": "Descanso grátis",
   "팀 체력": "Resistência do time",
   "주력·체력·피지컬은 나이만큼 빠지고, 대신 패스·시야·자리선정이 남습니다.": "Velocidade, resistência e físico caem com a idade; ficam passe, visão e posicionamento.",
-  "900원 — 포지션·롤을 지정해 키웁니다. 잠재는 등급 고정값(동 69·은 79·금 89·레전드 100)이라, 유망주는 출전·훈련으로 그 값까지 키웁니다.": "900 de ouro — escolha posição e função e o desenvolve. O potencial é fixo por categoria (Bronze 69, Prata 79, Ouro 89, Lenda 100), então o jovem cresce até lá com jogos e treino.",
+  "500원 — 포지션·롤을 지정해 키웁니다. 잠재는 등급 고정값(동 69·은 79·금 89·레전드 100)이라, 유망주는 출전·훈련으로 그 값까지 키웁니다.": "500 de ouro — escolha posição e função e o desenvolve. O potencial é fixo por categoria (Bronze 69, Prata 79, Ouro 89, Lenda 100), então o jovem cresce até lá com jogos e treino.",
   "유소년 코칭": "Treino de base",
   "스폰서 (시즌 1곳)": "Patrocinador (um por temporada)",
   "특수 룰 시즌": "Temporada de regras especiais",

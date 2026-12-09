@@ -22,7 +22,7 @@
   "무료 휴식": "Nghỉ miễn phí",
   "팀 체력": "Thể lực đội",
   "주력·체력·피지컬은 나이만큼 빠지고, 대신 패스·시야·자리선정이 남습니다.": "Tốc độ, thể lực và sức mạnh giảm theo tuổi; chuyền, nhãn quan và chọn vị trí vẫn còn.",
-  "900원 — 포지션·롤을 지정해 키웁니다. 잠재는 등급 고정값(동 69·은 79·금 89·레전드 100)이라, 유망주는 출전·훈련으로 그 값까지 키웁니다.": "900 vàng — chọn vị trí và vai trò để nuôi dưỡng. Tiềm năng là giá trị cố định theo cấp (Đồng 69·Bạc 79·Vàng 89·Huyền thoại 100), nên tài năng trẻ phát triển tới đó nhờ ra sân và tập luyện.",
+  "500원 — 포지션·롤을 지정해 키웁니다. 잠재는 등급 고정값(동 69·은 79·금 89·레전드 100)이라, 유망주는 출전·훈련으로 그 값까지 키웁니다.": "500 vàng — chọn vị trí và vai trò để nuôi dưỡng. Tiềm năng là giá trị cố định theo cấp (Đồng 69·Bạc 79·Vàng 89·Huyền thoại 100), nên tài năng trẻ phát triển tới đó nhờ ra sân và tập luyện.",
   "유소년 코칭": "Huấn luyện trẻ",
   "스폰서 (시즌 1곳)": "Nhà tài trợ (1 mỗi mùa)",
   "특수 룰 시즌": "Mùa luật đặc biệt",

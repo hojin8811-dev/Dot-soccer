@@ -1,10 +1,20 @@
-/*! 꼬마일레븐 FC v135 — 정식 오픈 기념 '금카드 오픈 스페셜' 선물(1기기 1회 · 2027-01-10 23:59:59까지).
+/*! 꼬마일레븐 FC v135 — 정식 오픈 기념 '금카드 오픈 스페셜' 선물(구단(세이브)마다 1회 · 2027-01-10 23:59:59까지).
  *
  *   · 기간 안에 구단을 창단하고 로비에 들어오면 자동으로 한 번 뜬다(팝업을 닫아도 다음 실행에서 다시 뜬다).
  *   · 후보 5명(수비수 CB 2명 + 미드필더 DM·CM 3명) 중 마음에 드는 포지션·외모의 선수 한 명을 고르고 이름을 직접 적는다.
  *   · [영입 확정] → 1군 선수단에 합류. 정원(18명)이 차 있어도 특별 편입으로 막히지 않는다.
  *   · 주급은 0원(명예 계약) — DS.wageOf 가 openLegend 선수를 0으로 돌려준다.
- *   · 스펙은 모두에게 같다: 금(geum) 등급 · OVR 69 · 잠재 85 · 20세 · ⭐ 오픈 스페셜.
+ *   · 스펙은 모두에게 같다: 금(geum) 등급 · OVR 69 · 잠재 89 · 20세 · ⭐ 오픈 스페셜.
+ *
+ *   v140b — 호진님 지시(2건):
+ *     ① '첫시작 선물 안주는데?' → **세이브(구단)마다 1회**로 바꿨다. 예전에는 localStorage
+ *        'dot-soccer-v135-legend-got' 로 **기기 1회** 제한이라, 한 번 받은 폰에서는 구단을 초기화하고
+ *        새로 창단해도 다시 뜨지 않았다. 이제 받았는지는 세이브의 S.openLegend.got 만 본다
+ *        (LS_GOT 는 옛 세이브 호환용으로 reset 에서만 지운다).
+ *     ② '그리고 나선 구단주 응원 팩에 넣어' → 오픈 기간(2027-01-10)이 끝난 뒤에도
+ *        **구단주 응원 팩(owner_pack) 보유 구단**이면 이 금카드 1명 영입을 열어 준다.
+ *        기간 종료 뒤에 시작한 유저도 상점 1,900원 팩으로 '오픈 스페셜'을 받는 구조다.
+ *        (세이브마다 1회라 이미 무료로 받은 구단은 중복 지급되지 않는다)
  *
  *   v139 — 호진님 지시로 '레전드(OVR 73)' → '금카드(OVR 69)' 로 낮추고,
  *          5명 전원 CB 고정이던 후보를 수비수(CB)·미드필더(DM·CM)로 섞었다.
@@ -21,8 +31,8 @@
 
   /* ─────────── 기간 ─────────── */
   var DEADLINE = Date.parse('2027-01-10T23:59:59+09:00');   /* Asia/Seoul */
-  var LS_SEEN = 'dot-soccer-v135-legend-seen';              /* 이 기기에서 팝업을 한 번 보여 줬는지 */
-  var LS_GOT = 'dot-soccer-v135-legend-got';                /* 이 기기에서 이미 받았는지(기기 1회) */
+  var LS_SEEN = 'dot-soccer-v135-legend-seen';              /* 옛 버전 호환: 이 기기에서 한 번 본 적이 있는지(판정에는 쓰지 않는다) */
+  var LS_GOT = 'dot-soccer-v135-legend-got';                /* 옛 버전 호환: 기기 1회 기록(reset 에서만 지운다 — 판정은 세이브 기준) */
 
   /* ─────────── 후보 5명 ───────────
      pic 은 assets/portraits/pNN.png 번호 그대로다. 이름은 추천일 뿐이라 유저가 고쳐 쓸 수 있다.
@@ -30,7 +40,7 @@
   var CANDS = [
     { pic: 2,  name: '강태양', pos: 'CB' },
     { pic: 4,  name: '백서준', pos: 'CB' },
-    { pic: 9,  name: '서리한', pos: 'DM' },
+    { pic: 9,  name: '서지한', pos: 'DM' },
     { pic: 11, name: '윤시우', pos: 'CM' },
     { pic: 16, name: '도재윤', pos: 'CM' }
   ];
@@ -63,16 +73,29 @@
     try { return (DS.POS && DS.POS[pos] && DS.POS[pos].color) || '#2f6fbf'; } catch (e) { return '#2f6fbf'; }
   }
 
+  /* 구단주 응원 팩(owner_pack) 보유 여부 — 오픈 기간이 끝난 뒤에는 이 팩이 '오픈 스페셜 금카드 1명' 혜택을 겸한다 */
+  function ownsOwnerPack() {
+    try { return !!(DS.IAP && DS.IAP.owns && DS.IAP.owns('owner_pack')); } catch (e) { return false; }
+  }
   function state() {
     var S = DS.game.state();
     var x = (S && S.openLegend) || null;
+    /* v140b — 받았는지·봤는지는 **이 구단(세이브)** 기준이다. 예전엔 localStorage(기기 1회)라
+       구단을 초기화해도 다시 안 떴다("첫시작 선물 안주는데?"). */
     return {
-      seen: !!lsGet(LS_SEEN), got: !!(lsGet(LS_GOT) || (x && x.got)),
+      seen: !!(x && x.seen), got: !!(x && x.got),
       inPeriod: Date.now() <= DEADLINE,
+      ownerPack: ownsOwnerPack(),
       deadline: DEADLINE,
       pick: x && x.pic ? x.pic : 0,
       name: x && x.name ? x.name : ''
     };
+  }
+  /* 지금 이 구단에서 오픈 선물을 받을 수 있는가 — 기간 중이면 무료, 기간 뒤라면 구단주 응원 팩 보유 구단 */
+  function openFor() {
+    var st = state();
+    if (st.got) { return ''; }
+    return st.inPeriod ? 'period' : (st.ownerPack ? 'pack' : '');
   }
   /* 구단을 창단했는가 — 창단식(구단명·감독·드래프트)을 마친 세이브만 대상이다 */
   function founded() {
@@ -84,8 +107,7 @@
     try { return !!(DS.game.secretary && DS.game.secretary.found && DS.game.secretary.found.club()); } catch (e2) { return false; }
   }
   function canShow() {
-    var st = state();
-    return st.inPeriod && !st.got && founded();
+    return !!openFor() && founded();
   }
 
   /* ─────────── 시트 ─────────── */
@@ -113,7 +135,9 @@
     return '<div class="sheet v135-sheet"><div class="sheet-head"><b>' + T('🎉 정식 오픈 기념 · 금카드 선물') + '</b>' +
       '<button class="x" data-act="closemodal">' + T('닫기 ✕') + '</button></div>' +
       '<div class="sheet-body v135-body">' +
-      '<div class="v135-lead">' + T('2027년 1월 10일까지 · 이 기기에서 한 번만 받을 수 있습니다') + '</div>' +
+      '<div class="v135-lead">' + (openFor() === 'pack'
+        ? T('구단주 응원 팩 혜택 · 구단마다 한 번, 금카드 1명을 영입할 수 있습니다')
+        : T('2027년 1월 10일까지 · 구단마다 한 번 받을 수 있습니다')) + '</div>' +
       '<div class="v135-sub">' + T('수비수·미드필더 5명 중 마음에 드는 포지션과 얼굴의 선수를 골라 이름을 정해 주세요') + '</div>' +
       '<div class="v135-grid">' + cards + '</div>' +
       '<div class="v135-name"><label for="v135-name">' + T('이름') + '</label>' +
@@ -147,6 +171,15 @@
     if (!force) {
       if (!canShow()) { return false; }
     }
+    /* 봤다는 표시도 세이브에 남긴다(옛 기기 기록 LS_SEEN 은 더 이상 판정에 쓰지 않는다) */
+    try {
+      var S = DS.game.state();
+      if (S) {
+        if (!S.openLegend || typeof S.openLegend !== 'object') { S.openLegend = {}; }
+        S.openLegend.seen = 1;
+        DS.game.save();
+      }
+    } catch (eSeen) { /* 무시 */ }
     lsSet(LS_SEEN, '1');
     openedShown = true;
     paint();
@@ -206,7 +239,7 @@
 
   function claim() {
     if (!picked) { toast(T('선수를 먼저 골라 주세요')); return false; }
-    if (state().got) { toast(T('이미 받았습니다')); return false; }
+    if (state().got) { toast(T('이미 받았습니다')); return false; }   /* v140b — 세이브 기준(구단마다 1회) */
     var nm = readName();
     if (!nm) { toast(T('이름을 입력해 주세요')); return false; }
     var S = DS.game.state();
@@ -218,8 +251,7 @@
     if (Array.isArray(S.bench) && S.bench.length < 7) { S.bench.push(p.id); }
     if (S.dex && S.dex.players) { S.dex.players[p.name] = 1; }
     if (!S.openLegend) { S.openLegend = {}; }
-    S.openLegend = { got: 1, pic: picked, name: nm, at: Date.now(), id: p.id, pos: c.pos, rarity: 'geum' };
-    lsSet(LS_GOT, '1');
+    S.openLegend = { got: 1, seen: 1, pic: picked, name: nm, at: Date.now(), id: p.id, pos: c.pos, rarity: 'geum' };
     lsSet(LS_SEEN, '1');
     try { DS.game.save(); } catch (e) { /* 무시 */ }
     closeSheet();
@@ -356,6 +388,15 @@
     }
     global.setTimeout(tick, 1400);
   }
+  /* v140b — 상점에서 구단주 응원 팩을 사면(오픈 기간 뒤) 그 구단의 오픈 선물을 바로 연다.
+     game.js iapApply 가 부른다. 다른 창(브리핑·창단식·경기)이 떠 있으면 잠시 뒤 다시 시도한다. */
+  function tryOpenAfterPack(n) {
+    n = n || 0;
+    if (!canShow()) { return false; }
+    /* 다른 창이 떠 있으면 잠깐 기다린다 — 무한 반복하지 않고 15번(약 18초)까지만 */
+    if (busy() && n < 15) { global.setTimeout(function () { tryOpenAfterPack(n + 1); }, 1200); return false; }
+    return open(false);
+  }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', schedule);
   } else {
@@ -365,7 +406,9 @@
   /* ─────────── QA 훅 ─────────── */
   DS.V135 = {
     deadline: DEADLINE, cands: CANDS.slice(), spec: SPEC,
-    state: state, canShow: canShow, open: function () { return open(true); },
+    state: state, canShow: canShow, openFor: openFor, owned: ownsOwnerPack,
+    open: function () { return open(true); },
+    afterPack: tryOpenAfterPack,
     pick: pick, claim: claim, makeGift: makeGift, migrate: migrateOldGift,
     posOf: function (pic) { var c = candOf(pic); return c ? c.pos : null; },
     /* 기기 기록을 지우고 다시 받을 수 있게 되돌린다(검수 전용) */

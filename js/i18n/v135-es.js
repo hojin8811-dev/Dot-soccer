@@ -5,7 +5,8 @@
   I.merge('es', {
     '🎉 정식 오픈 기념 · 금카드 선물': '🎉 Gran apertura · Regalo de carta dorada',
     '닫기 ✕': 'Cerrar ✕',
-    '2027년 1월 10일까지 · 이 기기에서 한 번만 받을 수 있습니다': 'Hasta el 10/01/2027 · solo una vez por dispositivo',
+    '2027년 1월 10일까지 · 구단마다 한 번 받을 수 있습니다': 'Hasta el 10/01/2027 · una vez por club',
+    '구단주 응원 팩 혜택 · 구단마다 한 번, 금카드 1명을 영입할 수 있습니다': 'Ventaja del Pack de Propietario · una vez por club, ficha una tarjeta dorada especial',
     '수비수·미드필더 5명 중 마음에 드는 포지션과 얼굴의 선수를 골라 이름을 정해 주세요': 'Elige entre cinco: dos defensas y tres centrocampistas — escoge la posición y la cara que te gusten y ponle nombre',
     '이름': 'Nombre',
     '20세': '20 años',
@@ -21,7 +22,7 @@
     '후보 {n}': 'Candidato {n}',
     '강태양': 'Taeyang',
     '백서준': 'Seojun',
-    '서리한': 'Rihan',
+    '서지한': 'Jihan',
     '윤시우': 'Siwoo',
     '도재윤': 'Jaeyun',
     '0원 · 명예 계약': '0 · contrato honorífico',

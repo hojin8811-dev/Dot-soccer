@@ -1824,9 +1824,9 @@
       tacticLine: '전방에서부터 물고 늘어진다 — 상대가 지칠 때 그는 아직 워밍업이다',
       style: '산골 압박', story: '산악 마라톤 출신. 체력 훈련만큼은 누구에게도 지지 않는다고 자부하는데, 아직 이의를 제기한 선수는 없다.',
       traits: [{ k: 'press', v: 3 }] },
-    { id: 'm04', name: '서을녀',  age: 44, rarity: 'dong', formation: '4-3-3', alt: '3-2-4-1', tacticStyle: 'tikitaka',
+    { id: 'm04', name: '서재원',  age: 44, rarity: 'dong', formation: '4-3-3', alt: '3-2-4-1', tacticStyle: 'tikitaka',
       tacticLine: '짧은 패스 백 번 — 삼각 간격으로 점유를 조른다',
-      style: '기본기 신봉자', story: '여자 실업 리그에서 잔뼈가 굵었다. 패스 하나를 백 번 다시 시키는 걸로 유명하고, 선수들은 그 백 번을 세다가 축구를 이해한다.',
+      style: '기본기 신봉자', story: '실업 리그에서 잔뼈가 굵었다. 패스 하나를 백 번 다시 시키는 걸로 유명하고, 선수들은 그 백 번을 세다가 축구를 이해한다.',
       traits: [{ k: 'pass', v: 3 }] },
     { id: 'm05', name: '하동철',  age: 55, rarity: 'dong', formation: '5-3-2', alt: '3-4-1-2', tacticStyle: 'direct',
       tacticLine: '공중볼 장인 — 롱볼·크로스로 머리 싸움을 건다',
@@ -1840,7 +1840,7 @@
       tacticLine: '벤치에서 제일 크게 소리친다 — 전원 압박',
       style: '젊은 열정', story: '은퇴 3년 차 초보 감독. 벤치에서 제일 크게 소리치고 선수들과 같이 뛴다. 목이 쉬는 날 팀이 이긴다는 속설이 있다.',
       traits: [{ k: 'speed', v: 3 }] },
-    { id: 'm08', name: '임복순',  age: 49, rarity: 'dong', formation: '4-4-2', alt: '4-2-4', tacticStyle: 'wingplay',
+    { id: 'm08', name: '임재욱',  age: 49, rarity: 'dong', formation: '4-4-2', alt: '4-2-4', tacticStyle: 'wingplay',
       tacticLine: '측면에서 올리고 골문 앞에서 마무리 — 크로스 축구',
       style: '슛 하나만', story: '골문 앞 결정력만 파고든다. 연습장에 골대를 세 개나 세워 놨고, 선수들은 그중 어디로 넣어도 된다고 배운다.',
       traits: [{ k: 'shoot', v: 3 }] },
@@ -1877,7 +1877,7 @@
       tacticLine: '공격 시 3-2-4-1 — 박스 침투 6경로',
       style: '박스 침투 요원', story: '박스로 들어가는 경로를 여섯 가지로 나눠 훈련시킨다. 선수들은 자기 경로만 알면 되고, 골키퍼는 어디로 와도 놀란다.',
       traits: [{ k: 'shoot', v: 4 }, { k: 'atk', v: 3 }] },
-    { id: 'm17', name: '최돌이',  age: 57, rarity: 'eun', formation: '4-2-3-1', alt: '3-3-1-3', tacticStyle: 'gegenpress',
+    { id: 'm17', name: '최동욱',  age: 57, rarity: 'eun', formation: '4-2-3-1', alt: '3-3-1-3', tacticStyle: 'gegenpress',
       tacticLine: '백패스가 나오면 벤치가 먼저 뛰어나온다',
       style: '전방 압박 교본', story: '상대 후방 빌드업을 읽는 눈이 남다르다. 백패스가 나오면 벤치에서 먼저 일어나고, 선수들은 그걸 신호로 안다.',
       traits: [{ k: 'press', v: 4 }, { k: 'speed', v: 3 }] },
@@ -1902,7 +1902,7 @@
       tacticLine: '골문 앞 30미터 사수 — 두 줄 블록 후 롱패스',
       style: '로우 블록 장인', story: '골문 앞 30미터를 절대 내주지 않는 로우 블록의 대가. 강팀이 상대할 때 특히 무섭다는 평을 듣는다.',
       traits: [{ k: 'def', v: 6 }, { k: 'jump', v: 5 }] },
-    { id: 'm23', name: '김세비',  age: 40, rarity: 'geum', formation: '3-4-2-1', alt: '4-2-4', tacticStyle: 'wingplay',
+    { id: 'm23', name: '김세진',  age: 40, rarity: 'geum', formation: '3-4-2-1', alt: '4-2-4', tacticStyle: 'wingplay',
       tacticLine: '윙백을 최전방까지 — 측면 수적 우위',
       style: '윙백 오버래핑', story: '윙백을 최전방까지 밀어 올린다. 측면에서 숫자로 이기면 축구가 쉬워진다는 걸 몸으로 아는 지도자다.',
       traits: [{ k: 'speed', v: 6 }, { k: 'atk', v: 5 }] },
@@ -1952,11 +1952,11 @@
       tacticLine: '내려서 기다리다 한 번에 뒤집는다',
       style: '한 방의 사냥꾼', story: '강팀 상대로 유독 강하다. “먼저 넣지 말고 먼저 버텨라”가 지론이고, 버티는 동안 관중석은 조용히 지친다.',
       traits: [{ k: 'def', v: 3 }] },
-    { id: 'm35', name: '편다인',  age: 38, rarity: 'dong', formation: '3-5-2', alt: '3-3-1-3', tacticStyle: 'gegenpress',
+    { id: 'm35', name: '편도현',  age: 38, rarity: 'dong', formation: '3-5-2', alt: '3-3-1-3', tacticStyle: 'gegenpress',
       tacticLine: '전방에서부터 세 명이 물고 늘어진다',
       style: '물고 늘어지기', story: '선수 시절 압박 하나로 이름을 남겼다. 후반 체력 관리가 영원한 숙제이고, 그는 아직도 그 숙제를 다음 주로 미룬다.',
       traits: [{ k: 'press', v: 3 }] },
-    { id: 'm36', name: '허문자',  age: 57, rarity: 'dong', formation: '4-3-3', alt: '4-1-3-2', tacticStyle: 'tikitaka',
+    { id: 'm36', name: '허문석',  age: 57, rarity: 'dong', formation: '4-3-3', alt: '4-1-3-2', tacticStyle: 'tikitaka',
       tacticLine: '짧게 주고 짧게 받는다 — 점유가 곧 수비',
       style: '점유의 장인', story: '패스 하나를 백 번 반복시킨다. 선수들은 지루해하지만 결과는 늘 따라오고, 그 결과가 지루함을 이긴다.',
       traits: [{ k: 'pass', v: 3 }] },
@@ -2599,7 +2599,11 @@
        → 참조가 아니라 '내용'으로 한국 풀인지 본다(성 40자 풀이 그대로면 한국). */
     var kr = (SR === SURNAME) || (SR.length === SURNAME.length && SR[0] === SURNAME[0] && SR[SR.length - 1] === SURNAME[SURNAME.length - 1]);
     do {
-      n = kr ? (pick(SR) + pick(GV)) : (pick(GV) + ' ' + pick(SR));
+      var sn = pick(SR), gn = pick(GV), g2 = 0;
+      /* v140b — 성과 이름 첫 글자가 겸치면('하하늘'·'이이안'·'정정우'·'서서준') 더듬는 이름이 된다.
+         같은 글자로 시작하는 이름은 다시 뽑는다(한국 풀에서만 — 외국 이름은 '이름 성' 순서라 해당 없음). */
+      while (kr && gn.charAt(0) === sn && g2++ < 40) { gn = pick(GV); }
+      n = kr ? (sn + gn) : (gn + ' ' + sn);
       guard++;
     } while (USED[n] && guard < 80);
     USED[n] = true;

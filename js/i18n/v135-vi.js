@@ -5,7 +5,8 @@
   I.merge('vi', {
     '🎉 정식 오픈 기념 · 금카드 선물': '🎉 Kỷ niệm khai mở · Quà thẻ vàng',
     '닫기 ✕': 'Đóng ✕',
-    '2027년 1월 10일까지 · 이 기기에서 한 번만 받을 수 있습니다': 'Đến 10/01/2027 · mỗi thiết bị chỉ nhận một lần',
+    '2027년 1월 10일까지 · 구단마다 한 번 받을 수 있습니다': 'Đến 10/01/2027 · mỗi CLB nhận một lần',
+    '구단주 응원 팩 혜택 · 구단마다 한 번, 금카드 1명을 영입할 수 있습니다': 'Quyền lợi Gói Chủ CLB · mỗi CLB một lần, chiêu mộ 1 thẻ vàng đặc biệt',
     '수비수·미드필더 5명 중 마음에 드는 포지션과 얼굴의 선수를 골라 이름을 정해 주세요': 'Chọn 1 trong 5 người (2 hậu vệ, 3 tiền vệ) — chọn vị trí và gương mặt bạn thích rồi đặt tên',
     '이름': 'Tên',
     '20세': '20 tuổi',
@@ -21,7 +22,7 @@
     '후보 {n}': 'Ứng viên {n}',
     '강태양': 'Tae-yang',
     '백서준': 'Seo-jun',
-    '서리한': 'Ri-han',
+    '서지한': 'Ji-han',
     '윤시우': 'Si-woo',
     '도재윤': 'Jae-yun',
     '0원 · 명예 계약': '0 đồng · hợp đồng danh dự',

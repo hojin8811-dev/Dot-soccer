@@ -1932,6 +1932,11 @@
         try { toast('👑 구단주 응원 팩 — 지원금 3,000원이 들어왔습니다'); } catch (e0) { /* 무시 */ }
       }
     }
+    /* v140b — 오픈 이벤트 기간이 끝난 뒤 구단주 응원 팩을 사면, 그 구단의 '오픈 스페셜 금카드'
+       1명 영입창을 바로 연다(기간 중이면 이미 무료로 받을 수 있어 팩 구매와 무관하게 뜬다). */
+    if (id === 'owner_pack' && DS.V135 && DS.V135.afterPack) {
+      try { global.setTimeout(function () { DS.V135.afterPack(); }, 600); } catch (eV135) { /* 무시 */ }
+    }
     if (changed) { save(); }
     try { renderHeader(); } catch (e1) { /* 무시 */ }
     if (currentTab === 'home') { renderHome(); }
@@ -2443,7 +2448,7 @@
           ['기본 비서', '<b>강준호</b> (무료). 스페셜 11명은 상점에서 1,900원~.'],
           ['스페셜 비서 11명', '공통 <b>경기 수익 +5%</b> + 개성 1줄 — 경기 EXP +6% · 스폰서 +4% · 팬 +10% · 상대 결정력 −2% · 훈련 +5% · 시즌 상금 +3% · 스카우트 +1명 · 카드 코스트 −2 · 이적 4% 할인 · 경기 후 컨디션 +1 · 유소년 +5%. <b>포메이션 조건 없이 상시</b>.'],
           ['비서 보유 누적 보너스 (v134)', '스페셜 비서를 <b>보유한 수만큼</b> 경기 수익 <b>+2%</b> · 경기 EXP <b>+2%</b>가 상시 누적됩니다(1명 +2% / 전지 11명 <b>+22%</b>). <b>장착(모신) 비서의 효과(공통 +5%)와 별개</b>로 더해집니다. 현재 수치는 <b>비서실</b>과 상점 <b>스페셜 비서</b> 탭 상단에서 같은 값으로 볼 수 있습니다.'],
-          ['구단주 응원 팩', '<b>1,900원</b> (1회) — 👑 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 <b>3,000</b> + <b>매 시즌 시작 1,500</b>.'],
+          ['구단주 응원 팩', '<b>1,900원</b> (1회) — 👑 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 <b>3,000</b> + <b>매 시즌 시작 1,500</b>. 오픈 이벤트(2027-01-10)가 끝난 뒤에도 <b>특별 금카드 1명 영입</b>이 함께 들어옵니다(구단마다 1회 · OVR 69 · 주급 0원).'],
           ['폭죽·엠블럼 스킨', 'v128 — 단품 <b>900원</b> 통일(비소모성 · 영구). 골 폭죽 5종 · 엠블럼 5종 중 기본 2종(<b>황금 불꽃</b>·<b>클래식</b>)은 무료. 득점 연출 색·모양과 구단 문장 테두리가 바뀌고, 예전에 금화로 산 스킨도 계속 쓸 수 있습니다.'],
           ['금화 충전 (v133)', '구단 상점 <b>금화 충전</b> 탭 — <b>1,200원 10,000 · 3,300원 35,000 · 5,500원 70,000 · 9,900원 150,000</b>. <b>소모성(반복 구매)</b>이고 결제 즉시 <b>현재 열려 있는 구단</b>에 들어가 세이브에 저장됩니다(다른 슬롯 구단에는 가지 않습니다).'],
           ['보상형 광고 금화', '하루 <b>3회</b> · 1회 <b>금화 500</b>(하루 1,500). 팀 컨디션 회복(+10)도 같은 3회 안에서 고릅니다.'],
@@ -2498,7 +2503,7 @@
       bkCards([
         ['U-18 2군 리그', '리그 라운드마다 1경기. 1군보다 EXP <b>+20%</b>(×1.20), 21세까지 유소년 배율 <b>×1.38</b>.'],
         ['1군 승격', '한 시즌 <b>최대 1명</b>(MVP 승격식 + 수동 승격 합산). 승격 후에도 21세까지 ×1.38은 유지됩니다.'],
-        ['유소년 코칭', '900원 — 포지션·롤을 지정해 키웁니다. 잠재는 등급 고정값(동 69·은 79·금 89·레전드 100)이라, 유망주는 출전·훈련으로 그 값까지 키웁니다.'],
+        ['유소년 코칭', '500원 — 포지션·롤을 지정해 키웁니다. 잠재는 등급 고정값(동 69·은 79·금 89·레전드 100)이라, 유망주는 출전·훈련으로 그 값까지 키웁니다.'],
         ['전담 코치', '레전드 코치를 포지션에 앉히면 그 그룹 훈련 <b>×1.18~1.20</b>. 슬롯은 명성 [전국구] 2 · [아시아 명문] 3.']
       ]) +
       bkSec('💱', '이적시장 · 계약') +
@@ -7278,6 +7283,8 @@
      v114 — 장기 밸런스로 1명 → 2명으로 늘렸던 것을 **v136에 1명으로 되돌린다**(호진 님 지시).
      백과사전 '1군 승격 — 한 시즌 최대 1명' 문구와 실제 제한이 어긋나 있던 것도 함께 맞춘다. */
   var YOUTH_PROMO_MAX = 1;
+  /* v140b — 유소년 코칭 비용(호진님 지시 900 → 500). 레벨 추가금 없이 전원 같은 값. */
+  var YOUTH_COACH_COST = 500;
   var YOUTH_GRAD_AGE = 21;          /* 이 나이를 넘긴 유소년은 시즌 시작에 자동 매각(졸업) */
   var youthSel = { id: null, pos: null };
 
@@ -7356,8 +7363,9 @@
     return null;
   }
   /* v88 — 유소년 코칭 420 → 900 (경제 긴축 · 유소년 육성에도 값이 붙게).
-     잠재 범위(79~92 · 레전드 5%)는 호진님 지시대로 그대로 둔다. */
-  function youthCost(p) { return 900 + (p ? (p.level || 0) * 90 : 0); }
+     v140b — 호진님 지시: 900 → 500. 레벨 추가금(90/레벨)은 없애고 **모든 유망주 500원 고정**으로 통일한다
+     (화면·백과사전·7개 언어 표기가 모두 '500'으로 일치해야 한다). */
+  function youthCost(p) { return YOUTH_COACH_COST; }
 
   /* ── v54 — 유소년 승격 제한(시즌 1명) · 졸업 자동 매각 ── */
   function youthPromoUsed() {
@@ -7519,6 +7527,7 @@
     youthSel.id = y.intake[0].id;
     youthSel.pos = y.intake[0].pos;
     save();
+    renderHeader();      /* v140b — 유소년 화면에서 돈이 나가는 액션은 상단바 금화까지 즉시 갱신 */
     renderClub();
     toast('새 유소년 후보 ' + n + '명을 불러왔습니다.');
   }
@@ -7554,6 +7563,10 @@
     }
     p.stats = DS.statSheet(p);
     save();
+    /* v140b — 호진님: "코칭했는데 돈 안 빠짐". 실제로는 S.money 가 깎여 저장되고 있었지만
+       상단바 금화 칩은 renderHeader() 가 다시 그려야 바뀌어서, 코칭을 눌러도 900 이 그대로 보였다
+       (새로고침하면 줄어 있음). 코칭·새 후보처럼 돈이 나가는 유소년 액션은 상단바까지 즉시 갱신한다. */
+    renderHeader();
     renderClub();
     toast(p.name + ' 코칭 완료 · 목표 ' + pos + (p.pos === pos ? ' (포지션 전환)' : ''));
   }
@@ -9458,19 +9471,30 @@
     var ca = (inSquad || p.careerStats) ? careerOf(p) : blankCareer(p);
     function v(o, k) { return o ? (o[k] || 0) : 0; }
     var rows = '';
+    /* v140b — 호진님: "왜 수비수엔 골이나 도움이 없어?" · "미드에도 태클이나 클리어 인터셉트 있어야지"
+       → 수비수·미드필더에도 골·도움을 넣고, 미드필더에도 클리어·인터셉트·태클/블록을 보여 준다.
+       공격수도 태클/블록처럼 실제로 쌓이는 수비 기록이 0이 아니면 함께 보여 준다(전부 실제 경기 누적값). */
     if (grp === 'FW') {
       rows += recRowHTML('출전', v(se, 'apps'), v(ca, 'apps'));
       rows += recRowHTML('골', v(se, 'g'), v(ca, 'g'));
       rows += recRowHTML('도움', v(se, 'a'), v(ca, 'a'));
       rows += recRowHTML('유효슈팅', v(se, 'son'), v(ca, 'son'));
+      if (v(se, 'tk') + v(se, 'blk') + v(se, 'itc')) {
+        rows += recRowHTML('태클/블록', v(se, 'tk') + v(se, 'blk'), v(ca, 'tk') + v(ca, 'blk'));
+        rows += recRowHTML('인터셉트', v(se, 'itc'), v(ca, 'itc'));
+      }
     } else if (grp === 'MF') {
       rows += recRowHTML('출전', v(se, 'apps'), v(ca, 'apps'));
       rows += recRowHTML('골', v(se, 'g'), v(ca, 'g'));
       rows += recRowHTML('도움', v(se, 'a'), v(ca, 'a'));
       rows += recRowHTML('키패스', v(se, 'kp'), v(ca, 'kp'));
+      rows += recRowHTML('클리어', v(se, 'clr'), v(ca, 'clr'));
       rows += recRowHTML('인터셉트', v(se, 'itc'), v(ca, 'itc'));
+      rows += recRowHTML('태클/블록', v(se, 'tk') + v(se, 'blk'), v(ca, 'tk') + v(ca, 'blk'));
     } else if (grp === 'DF') {
       rows += recRowHTML('출전', v(se, 'apps'), v(ca, 'apps'));
+      rows += recRowHTML('골', v(se, 'g'), v(ca, 'g'));
+      rows += recRowHTML('도움', v(se, 'a'), v(ca, 'a'));
       rows += recRowHTML('클리어', v(se, 'clr'), v(ca, 'clr'));
       rows += recRowHTML('인터셉트', v(se, 'itc'), v(ca, 'itc'));
       rows += recRowHTML('태클/블록', v(se, 'tk') + v(se, 'blk'), v(ca, 'tk') + v(ca, 'blk'));
@@ -10300,7 +10324,8 @@
     for (i = 0; i < sorted.length; i++) {
       var rr = sorted[i];
       pts += '<div class="pts-row' + (rr.mvp ? ' mvp' : '') + '"><span class="pt">' + rr.rating.toFixed(1) + '</span>' +
-        '<span class="nm">' + esc(rr.name) + (rr.goals ? ' · ' + rr.goals + '골' : '') + '</span>' +
+        /* v140b — 호진님: "여기에 도움까지 넣어주고" — 골 옆에 그 경기 도움 수를 함께 적는다 */
+        '<span class="nm">' + esc(rr.name) + (rr.goals ? ' · ' + rr.goals + '골' : '') + (rr.assists ? ' · ' + rr.assists + '도움' : '') + '</span>' +
         (rr.mvp ? '<span class="mom-badge">★ ' + esc(T('MOM')) + '</span>' : '') +
         '<span class="rl">' + rr.role + '</span></div>';
     }

@@ -440,13 +440,13 @@
   /* ───────────────────────── 제목·메타 ───────────────────────── */
   /* v116 — 긴급 수정(가독성·겹침·이름 표시). 문구는 7개 언어로 손번역. */
   var TITLES = {
-    ko: '꼬마일레븐 FC v140 — 경량화 패치(사기·전술 연구소·각성 감춤) · 등급별 잠재 고정(동 69·은 79·금 89·레전드 100) · 리그별 AI 실제 전력 통일(2부 70~79 · 1부 80~89) · 7개 언어 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v140 — streamlined build (morale, tactics lab and awakening hidden) · fixed potential by grade (Bronze 69, Silver 79, Gold 89, Legend 100) · AI power aligned per division (Div 2 70–79, Div 1 80–89) · 7 languages · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v140 — 軽量化パッチ(士気・戦術研究所・覚醒を非表示) · 階級別の潜在固定(銅 69·銀 79·金 89·レジェンド 100) · リーグ別AI実戦力の統一(2部 70~79·1部 80~89) · 7言語 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v140 — 精簡更新(隱藏士氣・戰術研究所・覺醒) · 依等級固定潛力(銅 69·銀 79·金 89·傳說 100) · 各級聯賽 AI 實戰力統一(二部 70~79·一部 80~89) · 7 種語言 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v140 — bản gọn nhẹ (ẩn tinh thần, phòng chiến thuật, thức tỉnh) · tiềm năng cố định theo cấp (Đồng 69·Bạc 79·Vàng 89·Huyền thoại 100) · đồng bộ sức mạnh AI theo hạng (Hạng 2 70–79·Hạng 1 80–89) · 7 ngôn ngữ · RPG quản lý CLB',
-    es: 'Little Eleven FC v140 — versión simplificada (moral, laboratorio táctico y despertar ocultos) · potencial fijo por categoría (Bronce 69, Plata 79, Oro 89, Leyenda 100) · potencia de la IA unificada por división (2.ª 70–79, 1.ª 80–89) · 7 idiomas · RPG de gestión de club',
-    pt: 'Little Eleven FC v140 — versão enxuta (moral, laboratório tático e despertar ocultos) · potencial fixo por categoria (Bronze 69, Prata 79, Ouro 89, Lenda 100) · força da IA unificada por divisão (2ª 70–79, 1ª 80–89) · 7 idiomas · RPG de gestão de clube'
+    ko: '꼬마일레븐 FC v140b — 이름 풀 정리(어색한 감독·선수 이름 제거) · 유소년 코칭 500원(상단바 금화 즉시 차감) · 등급별 잠재 고정(동 69·은 79·금 89·레전드 100) · 7개 언어 · 축구 구단 경영 RPG',
+    en: 'Little Eleven FC v140b — name pool cleanup (no more odd manager or player names) · youth coaching 500 gold (top-bar gold drops instantly) · fixed potential by grade (Bronze 69, Silver 79, Gold 89, Legend 100) · 7 languages · Football Club Manager RPG',
+    ja: 'リトルイレブンFC v140b — 名前プール整理(不自然な監督・選手名を除去) · ユースコーチング500ウォン(上部の金貨が即時反映) · 階級別の潜在固定(銅 69·銀 79·金 89·レジェンド 100) · 7言語 · サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC v140b — 名稱池整理(移除不自然的監督・球員名) · 青訓指導500元(頂部金幣即時扣減) · 依等級固定潛力(銅 69·銀 79·金 89·傳說 100) · 7 種語言 · 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC v140b — làm sạch tên (bỏ tên HLV/cầu thủ gượng gạo) · huấn luyện trẻ 500 vàng (vàng trên thanh trên giảm ngay) · tiềm năng cố định theo cấp (Đồng 69·Bạc 79·Vàng 89·Huyền thoại 100) · 7 ngôn ngữ · RPG quản lý CLB',
+    es: 'Little Eleven FC v140b — limpieza de nombres (fuera nombres raros de entrenadores y jugadores) · entrenamiento de cantera 500 de oro (el oro de la barra superior baja al instante) · potencial fijo por categoría (Bronce 69, Plata 79, Oro 89, Leyenda 100) · 7 idiomas · RPG de gestión de club',
+    pt: 'Little Eleven FC v140b — limpeza de nomes (sem nomes estranhos de técnicos e jogadores) · treino de base 500 de ouro (o ouro da barra superior cai na hora) · potencial fixo por categoria (Bronze 69, Prata 79, Ouro 89, Lenda 100) · 7 idiomas · RPG de gestão de clube'
   };
 
 

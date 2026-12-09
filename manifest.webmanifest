@@ -1,10 +1,10 @@
 {
   "name": "꼬마일레븐 FC — 감독별 고유 포메이션·감독 성향·월드컵 축구 구단 경영 RPG",
   "short_name": "꼬마일레븐 FC",
-  "description": "꼬마일레븐 FC v140 — 경량화(사기·전술 연구소·각성 감춤) · 등급별 잠재 고정(동 69·은 79·금 89·레전드 100) · 리그별 AI 실제 전력 통일(2부 70~79 · 1부 80~89) · 전술 카드 24종 · 7개 언어 · 축구 구단 경영 RPG.",
+  "description": "꼬마일레븐 FC v140b — 감독·선수 이름 풀 정리 · 유소년 코칭 500원(상단바 금화 즉시 차감) · 등급별 잠재 고정(69/79/89/100) · 전술 카드 24종 · 7개 언어 · 축구 구단 경영 RPG.",
   "lang": "ko",
   "dir": "ltr",
-  "start_url": "./index.html?v=140&b=154",
+  "start_url": "./index.html?v=140&b=155",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",

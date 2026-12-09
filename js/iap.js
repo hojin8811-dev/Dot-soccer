@@ -85,11 +85,12 @@
   ];
   var ONCE = [
     { id: 'owner_pack', kind: 'once', tab: 'club', price: 1900, name: '구단주 응원 팩',
-      sub: '구단주 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 3,000 · 매 시즌 시작 지원금 1,500',
+      sub: '구단주 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 3,000 · 매 시즌 시작 지원금 1,500 · 오픈 금카드 1명',
       feats: ['헤더에 👑 구단주 전용 뱃지',
               '구단 꾸미기·창단식에 구단주 전용 엠블럼(월계관)과 유니폼 색 2종',
               '시작 지원금 금화 3,000 (시즌 수입의 1/9 수준 — 밸런스 영향 없음)',
-              '매 시즌 개막마다 구단주 지원금 금화 1,500 (영구 · 시즌 로그에 남습니다)'],
+              '매 시즌 개막마다 구단주 지원금 금화 1,500 (영구 · 시즌 로그에 남습니다)',
+              '오픈 이벤트가 끝난 뒤에도 특별 금카드 1명 영입 (구단마다 1회 · OVR 69 · 주급 0원)'],
       ico: '👑' }
   ];
 
@@ -870,6 +871,9 @@
     h += '<div class="iap-grid kpass">';
     for (i = 0; i < list.length; i++) {
       p = list[i];
+      /* v140b — 성향 변경권(kind 'ticket')은 위 전용 카드(보유 N장 · 사용하기)에서만 그린다.
+         예전에는 이 루프가 같은 상품을 '영구 · 1회 결제' 카드로 한 번 더 그려 탭에 2개가 떴다. */
+      if (p.kind === 'ticket' || p.tk) { continue; }
       h += '<div class="ib-card kpass' + (owns(p.id) ? ' have' : '') + '" data-pid="' + p.id + '">' +
         '<div class="ib-pass-top"><span class="ib-ico">' + p.ico + '</span><div class="ib-tt"><b>' + esc(p.name) + '</b><span>' + esc(p.sub) + '</span></div>' +
         (owns(p.id) ? '<span class="ib-ownpin">보유</span>' : '') + '</div>' +
