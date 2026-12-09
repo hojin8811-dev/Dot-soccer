@@ -638,6 +638,8 @@ def check_nego(pg):
     chk(r['has'], '협상 거절 한 줄 표시', r)
     chk(r['color'] and 'rgb(255, 185, 174)' == r['color'].replace(' ', ' '), '거절 줄 — 밝은 분홍빨강(가독성)', r['color'])
     if SHOT:
+        pg.evaluate("() => { const el = document.querySelector('#modal .nego-last'); if (el) { el.scrollIntoView({ block: 'center' }); } }")
+        pg.wait_for_timeout(320)
         shot(pg, 'nego-redline-844x390')
 
 
