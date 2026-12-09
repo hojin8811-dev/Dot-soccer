@@ -24,6 +24,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIVE = len(sys.argv) > 1 and sys.argv[1] == 'live'
 PORT = int(os.environ.get('DS_PORT', '9161'))
 SHOTS = os.path.join(REPO, 'preview', 'v130')
+PFX = 'live-' if LIVE else 'local-'
 os.makedirs(SHOTS, exist_ok=True)
 VER = '130&b=145'
 Q = '?v=%s&notitle=1&noopening=1' % VER
@@ -253,7 +254,7 @@ def main():
             pg.evaluate("() => DS.game.qa.startForm('4-4-2', 'league')")
             pg.wait_for_timeout(1100)
             pg.evaluate("() => DS.Match.qaRunTo(60, 400000)")
-            pg.screenshot(path=os.path.join(SHOTS, 'v130-match-844x390.png'))
+            pg.screenshot(path=os.path.join(SHOTS, PFX + 'v130-match-844x390.png'))
             pg.evaluate("() => { try { DS.Match.stop(); } catch(e) {} }")
             ck(not ERRS, '[pass] 콘솔 오류 0', ERRS[:3])
             pg.close()
@@ -325,7 +326,7 @@ def main():
                 txt = pg.evaluate("() => { const p = document.querySelector('.adv-panel'); return p ? p.innerText : ''; }")
             ck('컨디션' in txt, '추천서에 컨디션 태그/수치', txt.replace('\n', ' ')[:120])
             ck('체력' in txt, '추천서에 경기 중 체력', txt.replace('\n', ' ')[:120])
-            pg.screenshot(path=os.path.join(SHOTS, 'v130-advice-844x390.png'))
+            pg.screenshot(path=os.path.join(SHOTS, PFX + 'v130-advice-844x390.png'))
             # 직접 교체 창 — 체/컨 칩
             ss = pg.evaluate("() => DS.Match.subState()")
             ck(ss and all('stam' in x and 'cond' in x for x in ss['onPitch']), '교체 목록 OUT 에 체력·컨디션',
@@ -338,10 +339,10 @@ def main():
                 cg: items.filter(i => i.querySelector('.cg')).length,
                 txt: (items[0] ? items[0].innerText : '') }; }""")
             ck(chips['sg'] >= 11 and chips['cg'] >= 11, '교체 목록에 체/컨 칩', chips)
-            pg.screenshot(path=os.path.join(SHOTS, 'v130-subs-844x390.png'))
+            pg.screenshot(path=os.path.join(SHOTS, PFX + 'v130-subs-844x390.png'))
             pg.evaluate("() => { const it = document.querySelectorAll('.sub-item'); if (it.length) { it[0].click(); } }")
             pg.wait_for_timeout(300)
-            pg.screenshot(path=os.path.join(SHOTS, 'v130-subs-pick-844x390.png'))
+            pg.screenshot(path=os.path.join(SHOTS, PFX + 'v130-subs-pick-844x390.png'))
             # 컨디션 낮은 선수가 추천 1순위인가
             v = pg.evaluate("() => DS.Match.v130()")
             lowc = [r for r in v['players'] if r['side'] == 'home' and not r['off'] and (r['stam0'] or 100) <= 45]
@@ -393,7 +394,7 @@ def main():
             sq = pg.evaluate("() => { const x = document.querySelector('#screen-squad'); return x ? x.innerText : ''; }")
             sq_flat = sq.replace(chr(10), ' ')
             ck('컨디션' in sq_flat, '[ui] 마이팀 · 컨디션 표기', sq_flat[:120])
-            pg.screenshot(path=os.path.join(SHOTS, 'v130-squad-844x390.png'))
+            pg.screenshot(path=os.path.join(SHOTS, PFX + 'v130-squad-844x390.png'))
             pg.close()
             for (w, h, tag) in [(844, 390, '844x390'), (740, 360, '740x360')]:
                 pg = br.new_page(viewport={'width': w, 'height': h}, device_scale_factor=2)
@@ -432,12 +433,12 @@ def main():
                 ck(not geo.get('none'), '[ui] %s 추천서/교체창 렌더' % tag, geo.get('none'))
                 ck(not geo.get('overX'), '[ui] %s 교체 UI 가로 넘침 0' % tag, geo.get('x0'), )
                 ck(geo.get('x1', 0) <= geo.get('vw', 9999) + 1, '[ui] %s 패널이 화면 안' % tag, (geo.get('x1'), geo.get('vw')))
-                pg.screenshot(path=os.path.join(SHOTS, 'v130-subs-%s.png' % tag))
+                pg.screenshot(path=os.path.join(SHOTS, PFX + 'v130-subs-%s.png' % tag))
                 # 경기 화면 캡처(체력바 확인)
                 pg.evaluate("() => { const b = document.querySelector('[data-act=\"advstart\"]'); if (b) { b.click(); } }")
                 pg.wait_for_timeout(1200)
                 pg.evaluate("() => DS.Match.qaRunTo(80, 400000)")
-                pg.screenshot(path=os.path.join(SHOTS, 'v130-match-%s.png' % tag))
+                pg.screenshot(path=os.path.join(SHOTS, PFX + 'v130-match-%s.png' % tag))
                 ck(len(ERRS) == 0, '[ui] %s 콘솔·HTTP 오류 0' % tag, ERRS[:4])
                 pg.close()
 

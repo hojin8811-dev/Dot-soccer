@@ -17,6 +17,13 @@
 > ⑥ **출전 시간 비례 컨디션 차감** — 엔진이 결과에 `minutes`(선발 90 · 교체 아웃 = 그 분까지 · 교체 투입 = 90−투입분)를 싣고, `js/game.js` 가 `-(condCost − medK) × (뛴 분/90)` 만 뺀다. 45분 교체 실측: 풀타임 −2 · 전반만 뛴 선수 −1 · 후반 투입 −1. 미출전 벤치는 기존 +16 회복 그대로.
 > ⑦ **검수 `scripts/v130_check.py` — 70항목** (`[ver]` 17 · `[stam]` 15 · `[pass]` 7 · `[shot]` 4 · `[sub]` 10 · `[cond]` 6 · `[ui]` 11) — 로컬 전부 PASS. 캡처 `preview/v130/`(`v130-match-{844x390,740x360}` · `v130-subs-{844x390,740x360}` · `v130-subs-pick-844x390` · `v130-advice-844x390` · `v130-squad-844x390`).
 > ⑧ **바뀐 파일** — `js/match.js`(V130·abK·stamK·drainKOf·v130PassP·패스 성사 판정·태클/슛/GK 공식·체력 곡선·컨디션 있는 교체 스냅샷·`minutes`·QA 훅 `v130`/`v130K`/`v130Stam`/`v130PassCurve`/`v130MaxSpeed`/`v130SetStam`) · `js/game.js`(컨디션 표기 60여 곳·백과사전 2절·교체 추천/목록·시간 비례 차감) · `js/data.js`·`js/iap.js`·`js/v107.js`·`js/v109.js`·`js/v113.js`·`js/v114.js`·`js/i18n.js`(TITLES v130)·`js/i18n/*`(사전 키) · 신규 `css/v130.css`·`scripts/v130_check.py` · `index.html`·`sw.js`(`?v=130&b=145` · `CACHE='dot-soccer-v130-20261209-1'` · v130.css 프리캐시) · `manifest.webmanifest` · 이 문서.
+> ⑩ **라이브 반영 — 2026-12-09** · 기능 커밋 `e9b5c0d` · Pages **built**
+>   · `https://hojin8811-dev.github.io/Dot-soccer/?v=130&b=145`
+>   · **라이브 md5 8/8 일치** — index · sw · manifest · css/v130 · js/match · js/game · js/data · js/i18n
+>   · **라이브 `scripts/v130_check.py live` 72/72 PASS** — `[ver]` 17 · `[stam]` 15 · `[pass]` 9 · `[shot]` 4 · `[sub]` 10 · `[cond]` 6 · `[ui]` 11 (로컬도 같은 항목 전부 PASS)
+>     · 라이브 실측 — 시작 90 → 빨강 84~89분 · 시작 60 → 61~69분 · 시작 100 → 90분에 주황(36~47) · 이동 속도 17.76 → 15.98(주황) → 14.21(빨강)
+>     · 패스 성공 판정 298개 중 250 연결(83.9%) vs 실패 판정 225개 중 96 연결(42.7%) · 득점 1.75골/경기
+>   · 캡처(`preview/v130/`) — 라이브 `live-v130-{match,subs}-{844x390,740x360}` · `live-v130-subs-pick-844x390` · `live-v130-advice-844x390` · `live-v130-squad-844x390`, 로컬 `local-v130-*` 동일 7장
 > ⑨ **남은 것 / 참고** — ⑴ 세부 능력치 실측 표본은 4~12경기 기준이라 완성률이 ±5%p 흔들린다(90+ = 88~90%, 60미만 = 74~78%). ⑵ 시작 체력 46~56 구간은 하프타임 전후로 빨강이 한 번 스쳤다 돌아올 수 있다(구조상 불가피 · 45분 30 이하 금지 상한 적용). ⑶ 태클은 여전히 경기당 2~4회로 적다(엔진이 패스 중심). ⑷ 득점대는 `V130.xgK` 한 값으로 조절한다.
 
 > **[v129]** 기준 **v129 (`?v=129&b=144`)** — **로비 하단 빈 띠 '완전' 제거(#screen-home 세로 flex) · `📺 회복 +10 (3/3)` 버튼 잘림 0 · `이적시장 · 스카우트` 타일 제목 1줄** (2026-12-09)
