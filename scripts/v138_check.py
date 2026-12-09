@@ -73,6 +73,8 @@ def wait_report(pg, ms=15000):
 def shot(pg, name, w=844, h=390):
     if not SHOT:
         return
+    if LIVE and not name.startswith('live-'):
+        name = 'live-' + name
     pg.set_viewport_size({'width': w, 'height': h})
     pg.wait_for_timeout(260)
     pg.screenshot(path=os.path.join(SHOTDIR, name + '.png'))
