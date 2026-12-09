@@ -906,6 +906,30 @@
     direct: '중원을 건너뛰는 직선 롱볼',
     balanced: '라인과 간격을 지키며 상황에 맞춰 전환한다'
   };
+  /* ── v127 — 스카우팅 리포트: 좌·중·우를 '실제 선수 + 포메이션 + 전술'로 계산 ──
+     호진님: 매번 "중앙 비중 ~% · DM 두 줄"만 반복돼 단조롭다.
+     원인은 슬롯 x 위치와 FW/MF/DF 가중치만 더한 것 — ST·CM 이 중앙에 몰려 중앙이 늘 60~70%였다.
+     이제 ⑴ 슬롯 x 에서 뽑은 좌우 성향 ⑵ 그 선수의 공격력(atk·spd·OVR) ⑶ 성향·개성·주발·롤
+         ⑷ 포메이션의 측면/중앙 힘(MU_TRAITS wing·wideFwd·center) ⑸ 감독 전술(width·crossBias·key)
+     을 곱한다. 윙어가 강한 팀·측면 전술 팀은 실제로 그쪽 비중이 가장 높게 나온다.
+     팁은 최대 3줄 — ⑴ 포메이션 운영 + 주 루트 ⑵ 전술 카운터 ⑶ 경계 선수 저격. */
+  var FORM_OPS = {
+    '4-3-3':   { op: '윙어 1:1 돌파 · 풀백 오버래핑', exec: { left: '왼쪽 윙어↔풀백 2대1 오버랩을 끊고 컷백 길목을 먼저 지워라', right: '오른쪽 윙어↔풀백 2대1 오버랩을 끊고 컷백 길목을 먼저 지워라', center: '폴스나인이 내려오는 중앙 삼각을 DM으로 끊고 2선 침투를 따라가라' } },
+    '4-2-3-1': { op: '10번 플레이메이커 중심 전개 · 2선 침투', exec: { left: '왼쪽 하프스페이스로 들어오는 10번과 윙어 사이 간격을 지워라', right: '오른쪽 하프스페이스로 들어오는 10번과 윙어 사이 간격을 지워라', center: '10번에게 등을 지게 하고, 원투 패스 길목에 DM을 세워라' } },
+    '4-4-2':   { op: '투톱 연계 · 측면 크로스와 세컨볼', exec: { left: '왼쪽 크로스 지점을 겹쳐 막고 투톱의 세컨볼 자리를 선점해라', right: '오른쪽 크로스 지점을 겹쳐 막고 투톱의 세컨볼 자리를 선점해라', center: '투톱의 원투를 CB가 따라 나가지 말고 DM이 사이를 끊어라' } },
+    '4-1-4-1': { op: '한 줄 4미드필더 블록 · 측면 전환 후 크로스', exec: { left: '왼쪽 전환 패스를 가로막고 미드필더 라인을 끌어올려라', right: '오른쪽 전환 패스를 가로막고 미드필더 라인을 끌어올려라', center: '홀딩 미드필더에게 공을 주게 두고 앞선 4명을 고립시켜라' } },
+    '3-5-2':   { op: '윙백 전진 · 투톱 침투', exec: { left: '왼쪽 윙백이 올라간 뒤 공간으로 역습 — 그 뒤를 노려라', right: '오른쪽 윙백이 올라간 뒤 공간으로 역습 — 그 뒤를 노려라', center: '중앙 3미드필더의 삼각을 끊고 투톱에 대한 롱패스를 차단해라' } },
+    '3-4-2-1': { op: '윙백 전진 · 두 10번 하프스페이스', exec: { left: '왼쪽 윙백-10번 라인을 2대1로 막고 안쪽으로 몰아라', right: '오른쪽 윙백-10번 라인을 2대1로 막고 안쪽으로 몰아라', center: '두 10번이 겹치는 하프스페이스를 DM이 먼저 선점해라' } },
+    '3-2-4-1': { op: '박스 미드필더 4명 · 중앙 과부하', exec: { left: '왼쪽 박스 미드필더의 전진을 미드필더가 따라가며 지연해라', right: '오른쪽 박스 미드필더의 전진을 미드필더가 따라가며 지연해라', center: '중앙 4명의 과부하 — 수비 숫자를 맞추고 원터치 패스 길목을 끊어라' } },
+    '5-3-2':   { op: '5백 역습 · 투톱 롱볼', exec: { left: '왼쪽 터치라인으로 몰고 롱볼 세컨볼을 CB가 먼저 걷어내라', right: '오른쪽 터치라인으로 몰고 롱볼 세컨볼을 CB가 먼저 걷어내라', center: '투톱에게 가는 직선 롱볼을 끊고 5백을 끌어내 공간을 만들어라' } },
+    '5-2-2-1': { op: '5백 · 두 10번 역습', exec: { left: '왼쪽 10번의 역습 패스 길을 차단하고 라인을 올려라', right: '오른쪽 10번의 역습 패스 길을 차단하고 라인을 올려라', center: '두 10번에게 공이 가기 전에 압박으로 후방 패스를 유도해라' } },
+    '3-3-1-3': { op: '3톱 초공격 · 풀백 뒤 공간', exec: { left: '왼쪽 3톱의 넓은 간격을 좁히지 말고 풀백 뒤로 역습해라', right: '오른쪽 3톱의 넓은 간격을 좁히지 말고 풀백 뒤로 역습해라', center: '3톱 사이 중앙 갭을 DM이 메우고 전방 압박을 건너뛰어라' } },
+    '4-2-4':   { op: '4톱 · 측면 크로스 폭격', exec: { left: '왼쪽 크로스와 4톱의 박스 침입을 겹쳐 막아라', right: '오른쪽 크로스와 4톱의 박스 침입을 겹쳐 막아라', center: '중앙 4톱의 연계를 CB 라인을 유지한 채 끊어라' } },
+    '4-2-2-2': { op: '하프스페이스 2명 · 투톱 연계', exec: { left: '왼쪽 하프스페이스 침투를 풀백이 안쪽으로 따라가라', right: '오른쪽 하프스페이스 침투를 풀백이 안쪽으로 따라가라', center: '투톱과 두 10번의 다이아몬드 중앙을 DM 두 줄로 닫아라' } },
+    '4-1-3-2': { op: '전방 다이아 · 2선 침투', exec: { left: '왼쪽 2선 침투를 미드필더가 따라가고 크로스를 막아라', right: '오른쪽 2선 침투를 미드필더가 따라가고 크로스를 막아라', center: '전방 다이아의 중앙 원투를 CB가 끊고 2선 침투를 지연해라' } },
+    '3-4-1-2': { op: '스리백 더블 볼란테 · 두 공격수', exec: { left: '왼쪽 윙백 전진 뒤 공간을 역습으로 노려라', right: '오른쪽 윙백 전진 뒤 공간을 역습으로 노려라', center: '더블 볼란테의 중앙 차단을 피해 측면 전환으로 우회해라' } }
+  };
+  DS.FORM_OPS = FORM_OPS;
   DS.scoutReport = function (opt) {
     opt = opt || {};
     var key = opt.formation || '4-4-2';
@@ -913,26 +937,106 @@
     var st = TACTIC_STYLES[opt.style] || TACTIC_STYLES.balanced;
     var players = opt.players || [];
     var slots = f.slots || [];
+    var mu = MU_TRAITS[key] || MU_TRAITS['4-4-2'];
+    var ops = FORM_OPS[key] || FORM_OPS['4-4-2'];
     var lanes = { left: 0, center: 0, right: 0 };
-    var i, s, x, w, g, p, ovr, threat, side, x2;
+    var star = { left: null, center: null, right: null };
+    var WIDE = { LB: 1, RB: 1, LWB: 1, RWB: 1, LWF: 1, RWF: 1, LM: 1, RM: 1 };
+    var MIDP = { DM: 1, CM: 1, AM: 1 };
+    var i, k, s, p, g, ovr, atk, spd, pw, base, sx, side, opp, off, wmain, w, v;
     for (i = 0; i < slots.length; i++) {
       s = slots[i];
-      if (s.pos === 'GK') { continue; }
+      if (!s || s.pos === 'GK') { continue; }
+      /* 센터백은 공격 비중에서 뺀다(측면 수비수는 오버래핑 몫으로 남긴다) */
       g = posGroup(s.pos);
-      w = g === 'FW' ? 3 : (g === 'MF' ? 1.5 : 0.45);
-      x = s.x;
-      if (x < 34) { lanes.left += w; } else if (x > 66) { lanes.right += w; } else { lanes.center += w; }
+      if (g === 'DF' && !WIDE[s.pos]) { continue; }
+      p = players[i] || null;
+      ovr = p ? ratingOf(p) : 72;
+      atk = (p && p.stats && typeof p.stats.atk === 'number') ? p.stats.atk : ovr;
+      spd = (p && p.stats && typeof p.stats.spd === 'number') ? p.stats.spd : ovr;
+      /* 실제 공격 가담 강도 — 공격력·속도, 없으면 OVR */
+      pw = 0.55 + clamp(atk, 20, 99) / 100 * 0.55 + clamp(spd, 20, 99) / 100 * 0.25;
+      base = g === 'FW' ? 2.40 : (g === 'MF' ? 1.35 : 0.75);
+      if (WIDE[s.pos]) { base *= 1.25; }
+      sx = (typeof s.x === 'number') ? s.x : 50;
+      side = sx < 34 ? 'left' : (sx > 66 ? 'right' : 'center');
+      opp = side === 'left' ? 'right' : 'left';
+      off = Math.abs(sx - 50) / 50;                    /* 0 = 중앙, 1 = 터치라인 */
+      wmain = side === 'center' ? 0 : 1;
+      w = { left: 0, center: 0, right: 0 };
+      if (wmain) {
+        w[side] = 1 + off * 1.65;
+        w.center = 0.72 + (1 - off) * 1.05;
+        w[opp] = 0.12 + (1 - off) * 0.35;
+      } else {
+        w.center = 1.25; w.left = 0.42; w.right = 0.42;
+      }
+      if (MIDP[s.pos]) { w.center *= 1.15; }
+      if (s.pos === 'ST' || s.pos === 'CF') { w.center *= 1.20; w.left *= 1.15; w.right *= 1.15; }
+      /* 선수 성향(라커룸 7종) — 창의·기교는 측면, 화합·냉정은 중앙 */
+      var lk = p && p.lock;
+      if (lk === 'crea') { w.left *= 1.16; w.right *= 1.16; }
+      else if (lk === 'tech') { w.left *= 1.12; w.right *= 1.12; }
+      else if (lk === 'tune') { w.center *= 1.18; }
+      else if (lk === 'calm') { w.center *= 1.08; }
+      else if (lk === 'bold') { w[side] = (w[side] || 0) * 1.06; }
+      /* 개성(특기) — 질풍·괴짜는 측면, 예술가·지휘관은 중앙 */
+      var tr = p && p.trait;
+      if (tr === 'gale' || tr === 'odd') { w.left *= 1.10; w.right *= 1.10; }
+      else if (tr === 'artist' || tr === 'leader') { w.center *= 1.10; }
+      /* 주발 — 같은 쪽 발이면 터치라인 유지, 반대발이면 안쪽으로 접는다 */
+      var ft = (p && p.foot) ? String(p.foot).toUpperCase() : '';
+      if (ft && wmain) {
+        var nat = (side === 'left' && ft.indexOf('L') >= 0) || (side === 'right' && ft.indexOf('R') >= 0);
+        if (nat) { w[side] *= 1.12; } else { w.center *= 1.16; }
+      }
+      /* 롤 — 윙백·윙어는 측면, 플레이메이커 계열은 중앙 */
+      var rl = (p && p.role) ? String(p.role) : '';
+      if (/WB|WF|LM|RM/.test(rl)) { w.left *= 1.10; w.right *= 1.10; }
+      if (/AM|CM|DLP|AP|PM/.test(rl)) { w.center *= 1.08; }
+      for (k in w) {
+        if (!w.hasOwnProperty(k)) { continue; }
+        v = w[k] * base * pw;
+        if (!(v > 0)) { continue; }
+        lanes[k] += v;
+        if (!star[k] || v > star[k].v) { star[k] = { name: p ? p.name : s.pos, pos: s.pos, ovr: ovr, v: v }; }
+      }
     }
-    /* 감독 철학 보정 — 측면형은 좌우, 중앙 점유형은 중앙으로 무게가 실린다 */
-    if (st.width > 6) { lanes.left *= 1 + st.width / 90; lanes.right *= 1 + st.width / 90; }
-    if (st.crossBias > 1.5) { lanes.left *= 1.12; lanes.right *= 1.12; }
-    if (st.key === 'tikitaka' || st.key === 'hybrid3241') { lanes.center *= 1.22; }
+    if (!(lanes.left + lanes.center + lanes.right)) { lanes.center = 1; }
+    /* ⑷ 포메이션의 측면(wing·wideFwd)/중앙(center) 힘 */
+    var wingF = 1 + Math.max(0, (mu.wing || 1) - 1) * 0.24 + Math.max(0, mu.wideFwd || 0) * 0.06;
+    var cenF = 1 + Math.max(0, (mu.center || 1) - 1) * 0.30;
+    lanes.left *= wingF; lanes.right *= wingF; lanes.center *= cenF;
+    /* ⑸ 감독 전술 — width·crossBias·전술 key */
+    var sW = (st.width || 0) / 50;
+    if (sW) { lanes.left *= 1 + sW; lanes.right *= 1 + sW; lanes.center *= 1 - sW * 0.55; }
+    if ((st.crossBias || 1) > 1.2) {
+      var cb = (st.crossBias - 1) * 0.22;
+      lanes.left *= 1 + cb; lanes.right *= 1 + cb;
+    }
+    if (st.key === 'tikitaka') { lanes.center *= 1.15; lanes.left *= 0.95; lanes.right *= 0.95; }
+    else if (st.key === 'hybrid3241') { lanes.center *= 1.10; }
+    else if (st.key === 'direct') { lanes.left *= 1.10; lanes.right *= 1.10; lanes.center *= 0.94; }
+    else if (st.key === 'counter') { lanes.center *= 1.06; }
+    /* 같은 포메이션·전술이라도 구단마다 조금 다르게 — 구단·감독 이름 해시로 ±4%(매번 같은 값) */
+    var seed = key + '|' + (st.key || '') + '|' + (opt.teamId || opt.managerName || '') + '|' + ((players[0] && players[0].name) || '');
+    var h = 0, si;
+    for (si = 0; si < seed.length; si++) { h = (h * 31 + seed.charCodeAt(si)) >>> 0; }
+    lanes.left *= 0.96 + ((h % 9) / 100);
+    lanes.center *= 0.96 + (((h >> 4) % 9) / 100);
+    lanes.right *= 0.96 + (((h >> 8) % 9) / 100);
+    lanes.left = Math.max(0.01, lanes.left); lanes.center = Math.max(0.01, lanes.center); lanes.right = Math.max(0.01, lanes.right);
     var total = lanes.left + lanes.center + lanes.right || 1;
     var share = {
       left: Math.round(lanes.left / total * 100),
       center: Math.round(lanes.center / total * 100),
       right: Math.round(lanes.right / total * 100)
     };
+    var diff = 100 - (share.left + share.center + share.right);
+    if (diff) {
+      var big = share.left >= share.center && share.left >= share.right ? 'left' : (share.right >= share.center ? 'right' : 'center');
+      share[big] += diff;
+    }
     var main = 'center';
     if (share.right > share.center && share.right >= share.left) { main = 'right'; }
     else if (share.left > share.center && share.left > share.right) { main = 'left'; }
@@ -942,24 +1046,21 @@
       p = players[i];
       if (!p || p.pos === 'GK') { continue; }
       ovr = ratingOf(p);
-      x2 = i < slots.length ? slots[i].x : 50;
-      side = x2 < 34 ? 'left' : (x2 > 66 ? 'right' : 'center');
+      var x2 = i < slots.length ? slots[i].x : 50;
+      var sd = x2 < 34 ? 'left' : (x2 > 66 ? 'right' : 'center');
       g = posGroup(p.pos);
-      threat = ovr + (g === 'FW' ? 11 : (g === 'MF' ? 6 : 0)) + ((p.stats && p.stats.atk) ? p.stats.atk * 0.14 : 0);
+      var threat = ovr + (g === 'FW' ? 11 : (g === 'MF' ? 6 : 0)) + ((p.stats && p.stats.atk) ? p.stats.atk * 0.14 : 0);
       cand.push({
         name: p.name, pos: p.pos, foot: p.foot || '', role: p.role || '',
-        ovr: ovr, lane: side, laneKo: LANE_KO[side], threat: Math.round(threat * 10) / 10, x: x2
+        ovr: ovr, lane: sd, laneKo: LANE_KO[sd], threat: Math.round(threat * 10) / 10, x: x2
       });
     }
     cand.sort(function (a, b) { return b.threat - a.threat; });
     var danger = cand.slice(0, 2);
-    /* 카운터 팁 — 실제 수치에서만 나온다 */
+    /* 팁 3줄 — ⑴ 포메이션 운영 + 실제 주 루트 ⑵ 전술 카운터 ⑶ 경계 선수 저격 */
     var tips = [];
-    if (main !== 'center') {
-      tips.push('상대 ' + LANE_KO[main] + ' 측면 비중 ' + share[main] + '% · ' + (main === 'left' ? '오른쪽' : '왼쪽') + ' 윙백을 내려 그쪽을 닫아라');
-    } else {
-      tips.push('상대 중앙 비중 ' + share.center + '% · DM 두 줄로 하프스페이스를 먼저 막아라');
-    }
+    var laneKo = LANE_KO[main];
+    tips.push(key + ' ' + ops.op + ' — ' + laneKo + ' ' + share[main] + '%로 전개, ' + ops.exec[main]);
     if (st.counterPress >= 3) { tips.push('상대 ' + st.name + ' · 후방 짧은 패스 대신 GK 롱킥·직선 롤로 1선을 건너뛰어라'); }
     else if (st.key === 'counter') { tips.push('상대 두 줄 블록 · 라인을 올려 조르되 탈취 직후 역습 대비 2명은 남겨라'); }
     else if (st.crossBias >= 1.8) { tips.push('상대 크로스 성향 ' + st.crossBias.toFixed(1) + ' · 겹쳐 오는 풀백과 윙어의 터치라인을 먼저 지워라'); }
@@ -967,18 +1068,24 @@
     else if (st.key === 'direct') { tips.push('상대 직선 롱볼 · 수비 라인을 내리고 세컨볼을 선점해라'); }
     else { tips.push('상대 균형형 · 초반 15분은 라인을 지키며 패턴을 읽어라'); }
     if (danger[0]) {
-      tips.push('경계: ' + danger[0].name + '(' + danger[0].pos + '·' + danger[0].laneKo + '·OVR ' + danger[0].ovr + ') — ' +
-        ((danger[0].pos === 'LWF' || danger[0].pos === 'RWF') ? '풀백 1:1과 안쪽 커버를 겹쳐라' : '볼을 받기 전에 몸을 붙여라'));
+      var d0 = danger[0], how;
+      if (d0.pos === 'LWF' || d0.pos === 'RWF' || d0.pos === 'LWB' || d0.pos === 'RWB') { how = '풀백 1:1과 안쪽 커버를 겹쳐 터치라인으로 몰아라'; }
+      else if (d0.pos === 'ST' || d0.pos === 'CF') { how = '볼을 받기 전에 CB가 몸을 붙이고 최종 라인을 벗어나지 마라'; }
+      else if (d0.pos === 'AM' || d0.pos === 'CM') { how = 'DM을 그림자처럼 붙여 전진 패스를 받기 전에 끊어라'; }
+      else { how = '볼을 받기 전에 몸을 붙여라'; }
+      tips.push('경계: ' + d0.name + '(' + d0.pos + '·' + d0.laneKo + '·OVR ' + d0.ovr + ') — ' + how);
     }
     var press = clamp((f.metrics ? f.metrics.press : 70) + st.press, 20, 99);
     var depth = clamp((f.metrics ? f.metrics.line : 65) + st.line, 15, 99);
     return {
       formation: key, formationTag: f.tag || '', formationDesc: f.desc || '',
+      op: ops.op, opsExec: ops.exec,
       styleKey: st.key, styleName: st.name, styleLine: STYLE_DESC[st.key] || STYLE_DESC.balanced, manager: opt.managerName || '',
-      lanes: share, mainLane: main, mainLaneKo: LANE_KO[main],
+      lanes: share, mainLane: main, mainLaneKo: laneKo,
+      laneStar: star,
       danger: danger, press: press, depth: depth,
       highLine: depth >= 72, lowBlock: depth <= 54,
-      tips: tips.slice(0, 2)
+      tips: tips
     };
   };
 

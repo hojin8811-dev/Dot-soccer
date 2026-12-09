@@ -440,14 +440,13 @@
   /* ───────────────────────── 제목·메타 ───────────────────────── */
   /* v116 — 긴급 수정(가독성·겹침·이름 표시). 문구는 7개 언어로 손번역. */
   var TITLES = {
-    ko: '꼬마일레븐 FC v126 — 팀 체력 드링크 600원(+10) · 선수 상세창 개인 체력 회복 60원(+10) · 개성(특기) 8종 실제 효과 · 7개 언어 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v126 — Team Stamina Drink 600 (＋10) · Per-Player Stamina Heal 60 (＋10) in the player sheet · 8 Traits Really Work · 7 Languages · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v126 — チーム体力ドリンク600(+10) · 選手詳細で個人体力回復60(+10) · 個性(特技)8種が実際に機能 · 7言語 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v126 — 全隊體力飲料600(+10) · 選手詳情個人體力回復60(+10) · 8種個性(特技)實際生效 · 7種語言 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v126 — Nước tăng lực đội 600 (+10) · Hồi thể lực riêng 60 (+10) trong hồ sơ cầu thủ · 8 tính cách hoạt động thật · 7 ngôn ngữ · RPG quản lý CLB',
-    es: 'Little Eleven FC v126 — Bebida de resistencia del equipo 600 (+10) · Recuperación individual 60 (+10) en la ficha del jugador · 8 rasgos que funcionan de verdad · 7 idiomas · RPG de gestión de club',
-    pt: 'Little Eleven FC v126 — Bebida de resistência do time 600 (+10) · Recuperação individual 60 (+10) na ficha do jogador · 8 traços que funcionam de verdade · 7 idiomas · RPG de gestão de clube'
-  };
+    ko: '꼬마일레븐 FC v127 — 📖 구단 백과사전 6탭(성장·성향·전술·체력·대회·유소년) · 첫 브리핑 뒤 자동 열림 · 7개 언어 · 축구 구단 경영 RPG',
+    en: 'Little Eleven FC v127 — Club Encyclopedia in 6 tabs (Growth · Traits · Tactics · Stamina · Tournaments · Youth) · opens right after the first briefing · 7 languages · Football Club Manager RPG',
+    ja: 'リトルイレブンFC v127 — クラブ百科事典6タブ(成長・性格・戦術・体力・大会・ユース) · 初回ブリーフィング後に自動で開く · 7言語 · サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC v127 — 俱樂部百科全書6分頁(成長·性格·戰術·體力·大賽·青年) · 首次簡報後自動開啟 · 7種語言 · 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC v127 — Bách khoa toàn thư CLB 6 tab (Phát triển · Tính cách · Chiến thuật · Thể lực · Giải đấu · Trẻ) · tự mở sau buổi họp đầu tiên · 7 ngôn ngữ · RPG quản lý CLB',
+    es: 'Little Eleven FC v127 — Enciclopedia del club en 6 pestañas (Crecimiento · Rasgos · Táctica · Resistencia · Torneos · Cantera) · se abre tras la primera charla · 7 idiomas · RPG de gestión de club',
+    pt: 'Little Eleven FC v127 — Enciclopédia do clube em 6 abas (Crescimento · Traços · Tática · Resistência · Torneios · Base) · abre após o primeiro briefing · 7 idiomas · RPG de gestão de clube'  };
 
 
   function syncChrome() {

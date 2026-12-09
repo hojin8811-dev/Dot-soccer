@@ -1,0 +1,151 @@
+/*! 꼬마일레븐 FC v127 — 📖 구단 백과사전(6탭) + 로비 하단 빈 띠 제거.
+   · 로비: v123에서 주간 배지가 .lb-toprow 로 나가면서 .lobby 안에는 히어로+타일 한 줄만 남았는데
+     grid-template-rows: auto minmax(0,1fr) 이 남아 둘째 줄이 통째로 빈 띠로 남았다(제보).
+     → 한 줄(minmax(0,1fr))로 바꿔 히어로·4타일이 로비 높이를 끝까지 채우게 한다.
+   · 백과사전: 6탭 · 카드 2열 · 표(라벨/값) · 844×390·740×360 에서 가로 넘침 0.
+   기존 gb-* 스타일(tips 토글)은 style.css 것을 그대로 쓰고, 새 bk-* 만 여기서 정의한다. */
+
+/* ── ① 로비 하단 빈 띠 0 ───────────────────────────────────────── */
+@media (orientation: landscape) and (min-width: 701px) {
+  #screen-home .lobby { grid-template-rows: minmax(0, 1fr); }
+  #screen-home .lobby-more { margin-top: 6px; }
+}
+/* v127 — 한 줄이 된 만큼 로비가 남는 높이를 끝까지 쓴다.
+   740×360 에서는 히어로가 208px 이면 킥오프 줄이 팀컬러 줄(216px)을 5px 덮었다.
+   낮은 가로 화면에서만 8~12px 더 주어 겹침 0 · 아래 빈 공간도 줄인다. */
+@media (orientation: landscape) and (max-height: 430px) and (min-width: 701px) {
+  #screen-home.has-brief .lobby {
+    height: calc(100vh - 128px);
+    height: calc(100dvh - 128px);
+  }
+}
+
+/* ── ② 📖 구단 백과사전 ───────────────────────────────────────── */
+.sheet.bk-sheet { max-width: 760px; }
+.bk-sheet .sheet-body { padding: 8px 12px calc(10px + var(--safe-b)); overflow-x: hidden; }
+
+.bk-tabs {
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px;
+  margin-bottom: 7px; position: sticky; top: -8px; z-index: 3;
+  padding: 2px 0 4px; background: transparent;
+}
+.bk-tab {
+  display: flex; align-items: center; justify-content: center; gap: 3px;
+  height: 27px; min-width: 0; padding: 0 3px; cursor: pointer;
+  border-radius: 9px; border: 1px solid rgba(200, 241, 105, .20);
+  background: rgba(255, 255, 255, .05); color: #cfe3d4;
+  font: inherit; font-size: 9.5px; font-weight: 900; letter-spacing: -.4px; white-space: nowrap;
+}
+.bk-tab i { font-style: normal; font-size: 10px; line-height: 1; }
+.bk-tab span { overflow: hidden; text-overflow: ellipsis; }
+.bk-tab.on {
+  background: linear-gradient(180deg, rgba(200, 241, 105, .26), rgba(200, 241, 105, .14));
+  border-color: rgba(200, 241, 105, .55); color: #eaffb8;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+
+.bk-body { min-width: 0; }
+.bk-lead {
+  font-size: 9.5px; line-height: 1.5; font-weight: 700; color: #cbe3d5;
+  margin: 0 0 6px; padding: 5px 8px; border-radius: 9px;
+  background: rgba(200, 241, 105, .07); border-left: 3px solid rgba(200, 241, 105, .45);
+}
+.bk-lead b { color: #c8f169; }
+
+.bk-sec {
+  display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap;
+  margin: 9px 0 4px; padding-bottom: 3px; border-bottom: 1px solid rgba(200, 241, 105, .14);
+}
+.bk-sec:first-of-type { margin-top: 2px; }
+.bk-sec b { font-size: 10.5px; font-weight: 900; color: #eaf6dd; letter-spacing: -.3px; }
+.bk-sec span { font-size: 8.5px; font-weight: 700; color: #9db8a6; }
+
+.bk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+/* 카드가 홀수(1·3장)면 마지막 카드가 한 줄을 다 쓴다 — 오른쪽 반쪽이 비지 않게 */
+.bk-grid > .bk-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.bk-card {
+  min-width: 0; padding: 6px 8px; border-radius: 9px;
+  background: rgba(255, 255, 255, .045); border: 1px solid rgba(200, 241, 105, .13);
+}
+.bk-card > b { display: block; font-size: 9.5px; font-weight: 900; color: #d8f5a6; margin-bottom: 2px; letter-spacing: -.2px; }
+.bk-card > span { display: block; font-size: 9px; line-height: 1.45; font-weight: 700; color: #cbe3d5; word-break: keep-all; }
+.bk-card > span b, .bk-tbl b { color: #eaffb8; font-weight: 900; }
+
+.bk-tbl { display: flex; flex-direction: column; gap: 2px; }
+.bk-tr {
+  display: grid; grid-template-columns: minmax(92px, 0.30fr) minmax(0, 1fr);
+  gap: 8px; align-items: start; padding: 4px 7px; border-radius: 7px;
+  background: rgba(255, 255, 255, .035);
+}
+.bk-tr:nth-child(even) { background: rgba(255, 255, 255, .02); }
+.bk-tr > span:first-child { font-size: 9px; font-weight: 900; color: #d8f5a6; letter-spacing: -.2px; }
+.bk-tr > span:last-child { font-size: 9px; line-height: 1.45; font-weight: 700; color: #cbe3d5; word-break: keep-all; }
+.bk-tr.hd { background: rgba(200, 241, 105, .12); }
+.bk-tr.hd > span { color: #eaffb8; }
+
+.bk-note {
+  margin-top: 5px; padding: 5px 8px; border-radius: 8px;
+  background: rgba(200, 241, 105, .10); border: 1px solid rgba(200, 241, 105, .16);
+  font-size: 8.8px; line-height: 1.5; font-weight: 700; color: #dcecc0; word-break: keep-all;
+}
+.bk-note b { color: #c8f169; }
+.bk-opt { margin-top: 9px; }
+
+/* 740×360 — 한 줄에 더 많이, 탭 글자는 조금 작게 */
+@media (max-width: 780px) {
+  .bk-tab { height: 25px; font-size: 9px; gap: 2px; padding: 0 2px; letter-spacing: -.6px; }
+  .bk-tab i { font-size: 9px; }
+  .bk-card { padding: 5px 7px; }
+  .bk-card > b { font-size: 9px; }
+  .bk-card > span, .bk-tr > span { font-size: 8.7px; }
+  .bk-sec b { font-size: 10px; }
+  .bk-sec span { font-size: 8.2px; }
+  .bk-lead { font-size: 9px; padding: 4px 7px; }
+  .bk-tr { padding: 3px 6px; grid-template-columns: minmax(84px, 0.30fr) minmax(0, 1fr); gap: 7px; }
+  .bk-note { font-size: 8.5px; padding: 4px 7px; }
+}
+/* 아주 좁은 화면(세로 폰)은 카드 1열 */
+@media (max-width: 560px), (orientation: portrait) {
+  .bk-grid { grid-template-columns: minmax(0, 1fr); }
+  .bk-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 3px; }
+}
+
+/* [? 가이드] 안의 백과사전 진입 단추 — 눈에 띄게 */
+.gd-book.bk-entry, .btn.bk-entry {
+  border-color: rgba(200, 241, 105, .55) !important;
+  box-shadow: 0 0 0 1px rgba(200, 241, 105, .18), 0 3px 10px rgba(0, 0, 0, .28);
+}
+.co-more[data-act="guidebook"] { color: #2f6a12; }
+
+/* ── ③ 스카우팅 리포트 v127 — 운영 한 줄 · 주 루트 강조 · 루트별 주력 선수 ── */
+.sc-ops { display: flex; align-items: baseline; gap: 5px; margin: 2px 0 5px; }
+.sc-ops b {
+  flex: 0 0 auto; font-size: 7.5px; font-weight: 900; color: #1d3b07;
+  background: linear-gradient(180deg, #dcf9a6, #b8e86a); border-radius: 5px; padding: 1px 5px;
+}
+.sc-ops span { min-width: 0; font-size: 8.5px; line-height: 1.4; font-weight: 800; color: #cbe3d5; }
+.sc-lane.on span, .sc-lane.on b { color: #eaffb8; }
+.sc-lane.on i {
+  background: linear-gradient(90deg, #ffe6a8, #c8f169);
+  box-shadow: inset 0 0 0 1px rgba(255, 230, 168, .45), 0 0 6px rgba(200, 241, 105, .35);
+}
+.sc-starline { display: flex; flex-wrap: wrap; gap: 7px; margin: -2px 0 5px; font-size: 8px; font-weight: 700; color: #9db8a6; }
+.sc-starline b { color: #eaffb8; font-weight: 900; }
+.lobby-more .sc-ops span, #screen-club .sc-ops span { color: #cfe6d9; }
+.lobby-more .sc-starline, #screen-club .sc-starline { color: #a9c6b4; }
+.lobby-more .sc-starline b, #screen-club .sc-starline b { color: #eaffb8; }
+
+/* ── ④ 백과사전 글자 한 단계 크게(작은 글씨 제보 대응) ── */
+.bk-card > span, .bk-tr > span:last-child { font-size: 9.5px; }
+.bk-card > b { font-size: 10px; }
+.bk-tr > span:first-child { font-size: 9.5px; }
+.bk-lead { font-size: 10px; }
+.bk-note { font-size: 9.2px; }
+.bk-sec b { font-size: 11px; }
+@media (max-width: 780px) {
+  .bk-card > span, .bk-tr > span:last-child { font-size: 9.2px; }
+  .bk-card > b, .bk-tr > span:first-child { font-size: 9.2px; }
+  .bk-lead { font-size: 9.5px; }
+  .bk-note { font-size: 8.9px; }
+  .bk-sec b { font-size: 10.5px; }
+}
