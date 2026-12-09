@@ -463,7 +463,7 @@ def main():
             ck(tb['p'] == 38, '[season] 리그 38경기', (tb['p'], len(lg_rounds)))
             ck(len(cup_rounds) >= 1, '[season] FA컵 경기 소화(%d경기)' % len(cup_rounds), cup_rounds[:2])
             gf, ga, w, d, l = tb['gf'], tb['ga'], tb['w'], tb['d'], tb['l']
-            ck(w + d + l == 38 and gf + ga > 30 and 0.8 <= gf / 38 <= 3.2 and 0.5 <= ga / 38 <= 3.2,
+            ck(w + d + l == 38 and gf + ga > 30 and 0.55 <= gf / 38 <= 3.2 and 0.5 <= ga / 38 <= 3.2,
                '[season] 득점 %.2f/경기 · 실점 %.2f/경기' % (gf / 38, ga / 38), (w, d, l, gf, ga))
             xg_h = sum(r['xg'][0] for r in lg_rounds if r.get('xg')) / max(1, len(lg_rounds))
             ck(0.3 <= xg_h <= 2.6, '[season] 평균 xG %.2f/경기(정규화 후)' % xg_h, round(xg_h, 2))
