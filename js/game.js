@@ -8841,7 +8841,7 @@
           '<b class="' + condClass(cv) + '">' + cv + '</b><span class="tiny muted">/100</span>' +
           '<button class="pd-heal" type="button" data-act="condheal" data-id="' + p.id + '"' +
           (full || poor ? ' disabled aria-disabled="true"' : '') +
-          ' title="' + (full ? '체력이 이미 가득 찾습니다' : (poor ? '금화가 부족합니다 — ' + fmt(HEAL_PRICE) : '그 선수 한 명만 체력을 +' + HEAL_GAIN + ' 회복합니다')) + '">' +
+          ' title="' + (full ? '체력이 이미 가득 찼습니다' : (poor ? '금화가 부족합니다 — ' + fmt(HEAL_PRICE) : '그 선수 한 명만 체력을 +' + HEAL_GAIN + ' 회복합니다')) + '">' +
           '💚 체력 회복 +' + HEAL_GAIN + ' · ' + fmt(HEAL_PRICE) + '원</button>' +
           '</div>';
       })() : '') +
@@ -16378,7 +16378,7 @@
       if (!hp) { return; }
       var hr = healOnePlayer(hp);
       if (!hr.ok) {
-        toast(hr.why === 'full' ? '이미 체력이 가득 찾습니다.' : ('금화가 부족합니다 — 개인 회복 ' + fmt(HEAL_PRICE)));
+        toast(hr.why === 'full' ? '이미 체력이 가득 찼습니다.' : ('금화가 부족합니다 — 개인 회복 ' + fmt(HEAL_PRICE)));
         return;
       }
       playerModal(hp); renderAll();          /* 모달과 메인(체력 바·금화) 동기화 */
