@@ -1,0 +1,59 @@
+/*! 꼬마일레븐 FC v129 — 로비 하단 빈 띠 '완전' 제거 + 제목·버튼 잘림 정리.
+
+   제보(호진 님 실기기 스샷): 홈(로비) 아래 · '구단 정보' 바 위에 큰 초록 빈 띠가 남고,
+   `📺 회복 +10 (3/3)` 이 `회복 +…` 로 잘리며, `이적시장 · 스카우트` 타일 제목이 `…스카우` / `트` 로 쪼개졌다.
+
+   원인(실측):
+   ① `.lobby` 는 `grid-template-rows: auto minmax(0,1fr)` 두 줄짜리였다. v123 에서 주간 배지가
+      `.lb-toprow` 로 빠져나가 **둘째 줄이 통째로 빈 줄**이 되었는데, v127 은 `min-width: 701px`
+      에서만 1줄로 고쳤다. 폭 700px 이하 가로 폰(실기기 ≈683×318)에서는 style.css 의
+      `@media (orientation:landscape) and (max-width:700px)` 가 다시 두 줄로 되돌려, 히어로·타일 아래
+      **빈 줄(≈40px)** 이 남았다.
+   ② 높이도 `calc(100dvh - 113px)` 처럼 위 `.lb-toprow`(35~40px)를 빼먹은 상수가 남아,
+      로비가 화면을 넘겨 '구단 정보' 바가 화면 아래로 잘렸다(같은 스샷: 바가 반쯤 잘림).
+   ③ `.lb-mini button` 이 `flex: 1 1 0` 이라 글자 길이와 무관하게 5칸을 똑같이 나눠 가져,
+      가장 긴 `📺 회복 +10 (3/3)` 이 반드시 말줄임됐다.
+   ④ `.lb-ttl` 은 `white-space` 지정이 없어 좁은 타일(≈96px)에서 단어 중간(`스카우/트`)에서 접혔고,
+      남은 폭(66px)이 11px 제목(85px)보다 좁아 한 줄로는 애초에 들어갈 수 없었다.
+
+   고친 방식: 상수(calc) 대신 **#screen-home 을 세로 flex 한 칸**으로 잡아
+     `.lb-toprow`(고정) + `.lobby`(flex:1, 1줄 그리드) + `.lobby-more`(고정) 가
+     **화면 높이·배너 유무와 무관하게** 남는 공간을 정확히 나눠 갖게 한다. → 빈 띠 0, 잘림 0.
+   (세로 화면은 기존처럼 내용 높이 + main 스크롤을 그대로 둔다 — 가로 전용 게임.) */
+
+/* ── ① 로비: 남는 높이를 정확히 채운다(빈 띠 0 · '구단 정보' 바까지 한 화면) ── */
+@media (orientation: landscape) {
+  /* main 은 flex 자식이라 높이가 확정된다 → 100% 가 실제 가용 높이(상단 바·패딩 제외) */
+  #screen-home.on {
+    display: flex; flex-direction: column; align-items: stretch;
+    height: 100%; min-height: 0;
+    gap: 0;                /* .screen.on 의 grid gap 7px 이 flex gap 으로 남지 않게 */
+  }
+  #screen-home .lb-toprow { flex: 0 0 auto; }
+  #screen-home .lobby,
+  #screen-home.has-brief .lobby {
+    flex: 1 1 auto;
+    height: auto;          /* style.css 의 calc(100dvh - 113/140/152px) 전부 무효화 */
+    min-height: 0;
+    grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);   /* 두 줄짜리 옛 규칙(빈 줄) 제거 */
+  }
+  #screen-home .lobby-more { flex: 0 0 auto; margin-top: 6px; }
+}
+
+/* ── ② 미니 버튼: 글자 길이만큼 폭을 갖게(📺 회복 +10 (3/3) 말줄임 0) ── */
+#screen-home .lb-mini button { flex: 1 1 auto; }
+/* 낮은 가로 화면은 style.css 가 이미 한 줄 + 가로 스크롤로 잡아 둔다(그대로 사용).
+   폭이 모자라면 그때만 말줄임 → 기본은 글자 폭만큼 다 보인다. */
+
+/* ── ③ 타일 제목: 한 줄 고정 + 좁은 타일에서도 들어가게 여백·자간 조정 ──
+   타일 폭 ≈96px · 제목 '이적시장 · 스카우트' 는 11px 에서 85px 라 남은 폭(기존 66px)에 못 들어갔다.
+   오른쪽 여백(20px, › 화살표 자리)은 제목이 쓰지 않으므로 4px 로 줄이고, 좁은 화면은 10px 로 조인다. */
+#screen-home .lb-tile .lb-ttl {
+  left: 8px; right: 4px; font-size: 10.5px; letter-spacing: -.45px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@media (orientation: landscape) and (max-width: 760px) {
+  #screen-home .lb-tile .lb-ttl { font-size: 9.5px; letter-spacing: -.55px; }
+  #screen-home .lb-tile .lb-sub { font-size: 8px; }
+}
