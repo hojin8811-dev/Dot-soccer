@@ -6923,50 +6923,55 @@
     sqBoardBG(g, w, h);
   }
 
-  /* v141c — 공중(탑다운) 직사각형 전술판 좌표.
-     u = 깊이(0 = 우리 골대 → 1 = 상대 골대) · v = 폭(0 = 왼쪽 → 1 = 오른쪽)
+  /* v141d — 가로(왼쪽 우리 골문 → 오른쪽 상대 골문) 직사각형 전술판.
+     호진님: "포메이션 평면도도 세로가 아닌 가로로 해야지".
+     u = 깊이(0 = 우리 골대 → 1 = 상대 골대) → 화면 x(왼→오른)
+     v = 폭(0 = 왼쪽 윙 → 1 = 오른쪽 윙) → 화면 y(위→아래)  ← 축구 전술판 표준
      토큰 크기는 어디서나 같다(원근 배율 없음). */
-  var SQ_PADX = 0.048, SQ_PADY = 0.062;
+  var SQ_PADX = 0.040, SQ_PADY = 0.052;
   function sqPt(u, v) {
     var padX = pitchBox.w * SQ_PADX, padY = pitchBox.h * SQ_PADY;
-    var w = Math.max(40, pitchBox.w - padX * 2), h = Math.max(30, pitchBox.h - padY * 2);
+    var w = Math.max(60, pitchBox.w - padX * 2), h = Math.max(36, pitchBox.h - padY * 2);
     u = clamp(u, 0, 1); v = clamp(v, 0, 1);
-    return { x: pitchBox.x + padX + v * w, y: pitchBox.y + padY + (1 - u) * h, s: 1 };
+    return { x: pitchBox.x + padX + u * w, y: pitchBox.y + padY + v * h, s: 1 };
   }
-  /* v141c — 탑다운 잔디: 줄무늬·경계·하프라인·센터서클·박스·골대 (위 = 상대 골대) */
+  /* v141d — 가로 전술판 잔디: 세로 줄무늬·경계·하프라인·센터서클·박스·골대 (왼 = 우리 골대) */
   function sqBoardBG(g, W, H) {
     var padX = W * SQ_PADX, padY = H * SQ_PADY;
     var x0 = padX, y0 = padY, x1 = W - padX, y1 = H - padY, w = x1 - x0, h = y1 - y0, i;
     g.clearRect(0, 0, W, H);
-    var bg = g.createLinearGradient(0, 0, 0, H);
+    var bg = g.createLinearGradient(0, 0, W, 0);
     bg.addColorStop(0, '#0a2f26'); bg.addColorStop(0.5, '#104634'); bg.addColorStop(1, '#0a2f26');
     g.fillStyle = bg; g.fillRect(0, 0, W, H);
     /* 줄무늬(깊이 방향 6칸) */
     for (i = 0; i < 6; i++) {
       if (i % 2) { continue; }
       g.fillStyle = 'rgba(255,255,255,0.035)';
-      g.fillRect(x0, y0 + h * i / 6, w, h / 6);
+      g.fillRect(x0 + w * i / 6, y0, w / 6, h);
     }
     g.strokeStyle = 'rgba(228,255,240,0.42)';
     g.lineWidth = Math.max(1, Math.round(W / 420));
     g.strokeRect(x0 + 0.5, y0 + 0.5, w - 1, h - 1);
-    g.beginPath(); g.moveTo(x0, y0 + h / 2); g.lineTo(x1, y0 + h / 2); g.stroke();
+    g.beginPath(); g.moveTo(x0 + w / 2, y0); g.lineTo(x0 + w / 2, y1); g.stroke();
     g.beginPath(); g.arc(x0 + w / 2, y0 + h / 2, Math.min(w, h) * 0.115, 0, Math.PI * 2); g.stroke();
     g.fillStyle = 'rgba(228,255,240,0.7)';
     g.beginPath(); g.arc(x0 + w / 2, y0 + h / 2, 1.6, 0, Math.PI * 2); g.fill();
-    /* 양쪽 박스·6야드·골대 */
-    [[0, -1], [1, 1]].forEach(function (e) {
-      var gy = e[0] ? y1 : y0, d = e[1];
-      var bw = w * 0.62, bh = h * 0.16, b0 = gy;
-      g.strokeRect(x0 + (w - bw) / 2, Math.min(b0, b0 + d * bh), bw, bh);
-      var sw = w * 0.30, sh = h * 0.058;
-      g.strokeRect(x0 + (w - sw) / 2, Math.min(gy, gy + d * sh), sw, sh);
-      g.beginPath(); g.arc(x0 + w / 2, gy + d * h * 0.11, 1.4, 0, Math.PI * 2); g.fill();
+    /* 양쪽 박스·6야드·골대 — 왼쪽이 우리 골대, 오른쪽이 상대 골대 */
+    [[0, 1], [1, -1]].forEach(function (e) {
+      var gx = e[0] ? x1 : x0, d = e[1];
+      var bw = w * 0.16, bh = h * 0.62;
+      g.strokeRect(Math.min(gx, gx + d * bw), y0 + (h - bh) / 2, bw, bh);
+      var sw = w * 0.058, sh = h * 0.30;
+      g.strokeRect(Math.min(gx, gx + d * sw), y0 + (h - sh) / 2, sw, sh);
+      g.beginPath(); g.arc(gx + d * w * 0.11, y0 + h / 2, 1.4, 0, Math.PI * 2); g.fill();
       g.save();
       g.strokeStyle = 'rgba(240,255,250,0.92)';
       g.lineWidth = 2;
-      var gw = w * 0.152;
-      g.beginPath(); g.moveTo(x0 + (w - gw) / 2, gy + d * h * 0.03); g.lineTo(x0 + (w + gw) / 2, gy + d * h * 0.03); g.stroke();
+      var gw = h * 0.17;
+      g.beginPath();
+      g.moveTo(gx + d * w * 0.014, y0 + (h - gw) / 2);
+      g.lineTo(gx + d * w * 0.014, y0 + (h + gw) / 2);
+      g.stroke();
       g.restore();
     });
   }
@@ -7093,34 +7098,34 @@
     return { w: x1 - x0, h: y1 - y0,
       cx: (x0 + x1) / 2 - (tr.left + tr.width / 2), cy: (y0 + y1) / 2 - (tr.top + tr.height / 2) };
   }
-  /* v141b — 줄 맞춤·좌우 대칭 보정 (호진님: "442 인데 CB가 엄청 벌어져 있고 애들이 삐뚤삐뚤해")
-     겹침 해소가 토큰을 좌우로 밀어내면서 같은 줄인 선수끼리 높이(y)가 달라지고,
-     대칭으로 놓인 쌍(예: CB 2명·DM 2명·AM 2명)의 좌우 오프셋이 달라져 대형이 휘어 보였다.
-     완화가 끝난 뒤 ① 같은 줄(제자리 y가 같은 선수)은 y 오프셋을 평균으로 맞추고
-     ② 중앙을 기준으로 대칭인 두 선수는 x 오프셋 크기를 같게(부호만 반대로) 모은다.
-     옮기는 폭은 9px 까지만 — 겹침 해소를 되돌리지 않을 만큼만 다듬는다. */
-  function sqAlignRows(pos, w) {
-    var i, j, rows = [], row, a, b, dy, dx, items, k, LIM = 9, cx = w / 2;
+  /* v141b — 줄 맞춤·좌우 대칭 보정 (호진님: "442 인데 CB가 엄청 벌어져 있고 애들이 삐뚤빼뚤해")
+     겹침 해소가 토큰을 밀어내면서 같은 줄인 선수끼리 높이·좌우가 어긋나 대형이 휘어 보였다.
+     v141d — 가로 전술판에서 한 줄은 **같은 깊이(x)에 서는 선수들**이다(수비 4명·중원 4명).
+     그래서 ① 같은 줄은 x 오프셋을 평균으로 맞추고 ② 가운데 가로선 기준 위/아래 대칭 쌍은
+     y 오프셋 크기를 같게(부호만 반대로) 모은다. 옮기는 폭은 9px 까지만 — 겹침 해소를
+     되돌리지 않을 만큼만 다듬는다. */
+  function sqAlignRows(pos, w, h) {
+    var i, j, rows = [], row, a, b, dx, dy, items, k, LIM = 9;
     for (i = 0; i < pos.length; i++) {
       row = null;
-      for (j = 0; j < rows.length; j++) { if (Math.abs(rows[j].ay - pos[i].ay) <= 1.6) { row = rows[j]; break; } }
-      if (!row) { row = { ay: pos[i].ay, items: [] }; rows.push(row); }
+      for (j = 0; j < rows.length; j++) { if (Math.abs(rows[j].ax - pos[i].ax) <= 1.6) { row = rows[j]; break; } }
+      if (!row) { row = { ax: pos[i].ax, items: [] }; rows.push(row); }
       row.items.push(pos[i]);
     }
     for (j = 0; j < rows.length; j++) {
       row = rows[j]; items = row.items;
       if (items.length < 2) { continue; }
-      dy = 0;
-      for (i = 0; i < items.length; i++) { dy += items[i].y - items[i].ay; }
-      dy = clamp(dy / items.length, -LIM, LIM);
-      for (i = 0; i < items.length; i++) { items[i].y = items[i].ay + dy; }
-      /* 좌우 대칭 쌍은 중심선에서 같은 거리로 */
-      items.sort(function (p, q) { return p.ax - q.ax; });
+      dx = 0;
+      for (i = 0; i < items.length; i++) { dx += items[i].x - items[i].ax; }
+      dx = clamp(dx / items.length, -LIM, LIM);
+      for (i = 0; i < items.length; i++) { items[i].x = items[i].ax + dx; }
+      /* 위/아래 대칭 쌍은 중앙선에서 같은 거리로 */
+      items.sort(function (p, q) { return p.ay - q.ay; });
       for (i = 0, k = items.length - 1; i < k; i++, k--) {
         a = items[i]; b = items[k];
-        dx = clamp(((a.x - a.ax) - (b.x - b.ax)) / 2, -LIM, LIM);
-        if (Math.abs(dx) < 0.3) { continue; }
-        a.x = a.ax + dx; b.x = b.ax - dx;
+        dy = clamp(((a.y - a.ay) - (b.y - b.ay)) / 2, -LIM, LIM);
+        if (Math.abs(dy) < 0.3) { continue; }
+        a.y = a.ay + dy; b.y = b.ay - dy;
       }
     }
     return pos;
@@ -7151,10 +7156,13 @@
       dots[i].style.left = pt.x.toFixed(1) + 'px';
       dots[i].style.top = pt.y.toFixed(1) + 'px';
       dots[i].style.transform = 'translate(-50%,-50%) scale(1)';
-      list.push({ el: dots[i], x: pt.x, y: pt.y, s: 1,
+      list.push({ el: dots[i], x: pt.x, y: pt.y, ax: pt.x, ay: pt.y, s: 1,
         w: SQ_TOK_W, h: SQ_TOK_H, ox: 0, oy: 0 });
     }
     if (!list.length) { return; }
+    /* v141d — ① 먼저 '줄'을 제자리에서 반듯하게 맞춘 뒤(같은 깊이 = 같은 x · 위아래 대칭 쌍은 같은 거리)
+       ② 겹침을 풀어야, 겹침 해소가 만든 삐뚤빼뚤과 이름표 겹침이 다시 생기지 않는다. */
+    sqAlignRows(list, pitchBox.w || 360, pitchBox.h || 240);
     /* ① 제자리에 놓고 ② 실제 보이는 상자(얼굴+이름+배지)를 재서 ③ 겹친 것만 민다 */
     if (pr.width >= 40) {
       for (i = 0; i < list.length; i++) {
@@ -7173,8 +7181,6 @@
       res = sqTokenBoxes(list, pitchBox.w || 360, pitchBox.h || 240, qs[qi]);
       if (!res.left) { break; }
     }
-    /* v141b — 줄 맞춤·좌우 대칭 보정(삐뚤빼뚤 방지) */
-    sqAlignRows(res.pos, pitchBox.w || 360);
     for (i = 0; i < list.length; i++) {
       list[i].el.style.left = res.pos[i].x.toFixed(1) + 'px';
       list[i].el.style.top = res.pos[i].y.toFixed(1) + 'px';

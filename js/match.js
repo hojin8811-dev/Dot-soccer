@@ -2343,6 +2343,24 @@
     var s = ISO.on ? ISO.zpx : (field.h / WORLD_H) * 1.5;
     return z * s * ZPX_K;
   }
+  /* v141d — 터치라인 여유(월드 x 유닛). 토큰 원(반지름 화면 px)이 흰 라인을 밟지 않게 한다.
+     폭축은 원근 때문에 1유닛당 화면 px 이 먼 쪽 1.03 · 가까운 쪽 2.93 으로 3배 차이다.
+     같은 4유닛 여유가 먼 쪽에선 4px, 가까운 쪽에선 12px 이 되어 위쪽은 삐져나오고
+     아래쪽은 지나치게 안쪽에서 논다 — 그래서 위치마다 다시 계산한다. (사선 뷰는 기존 4)
+     · 기본 뷰 한정: 배경 사진의 아래 터치라인이 scr(x=100)보다 6px(≈2유닛) 안쪽이라
+       아래쪽에만 그만큼 더한다 (LaneBotExtra). 결과 상한 ≈ 95.6 · 하한 ≈ 5.0.
+     → 호진님 제보: "일부 선수가 터치라인을 밟고 있다"(2026-12-10 폰 실기 캡처) */
+  var LANE_BOT_EXTRA = 2.1;
+  function lanePadAt(x) {
+    if (ISO.on) { return 4; }
+    var v = clamp(x / WORLD_W, 0, 1);
+    var s = PROJ.s0 + (PROJ.s1 - PROJ.s0) * v;
+    /* 토큰 반지름은 화면 배율(카메라 줌)과 함께 커지고 폭 유닛당 px 도 같이 커지므로
+       둘의 비는 줌과 무관하다. 실제 플레이 화면(방송 뷰) 토큰 배율로 잰다. */
+    var rPx = SPR_H * TOKEN_R * s * TOKEN_SCALE_BROADCAST;
+    var pxPer = Math.max(0.7, (H * (PROJ.nearY - PROJ.farY)) * (0.52 + 0.96 * v) / WORLD_W);
+    return clamp(rPx / pxPer + 1.4, 2.5, 7);
+  }
   /* v61 — 공중볼 고도 연출 계산 한곳: 화면 그리기(draw)와 검증용 M.v61Ball()이 같은 값을 쓴다.
      · 공 반지름: 고도에 비례해 최대 +45%(원근 크기)
      · 바닥 그림자: 높을수록 넓게 퍼지고(spread↑) 옅어지며(alpha↓), 지면에 가까우면 좁고 진해진다
@@ -8654,9 +8672,13 @@
       p.vx = 0; p.vy = 0; p.moving = false; p.frame = 0; p.speed = 0; p.svx = 0; p.svy = 0;
     }
     /* v141b — 호진님 제보(선수가 라인 밖으로 삐져나옴): 로봇 반지름(≈3) 만큼 안쪽으로 자른다.
-       세트피스(코너·스로인) 때 키커는 라인 가까이 서야 하므로 기존 범위를 유지한다. */
+       세트피스(코너·스로인) 때 키커는 라인 가까이 서야 하므로 기존 범위를 유지한다.
+       v141d — 평면(기본) 뷰는 폭 1유닛이 화면에서 1px(먼 쪽)~2.9px(가까운 쪽)로 다르게 보이고,
+       배경 사진의 터치라인이 scr() 의 x=0/100 보다 3~4px 안쪽이라 토큰 원이 라인을 밟았다.
+       그래서 여유를 x 위치마다 계산한다(lanePadAt). */
     if (play.phase === 'play' && !isGK(p)) {
-      p.x = clamp(p.x, 4, WORLD_W - 4);
+      var lpad = lanePadAt(p.x);
+      p.x = clamp(p.x, lpad, WORLD_W - lpad - LANE_BOT_EXTRA);
       p.y = clamp(p.y, 3.5, WORLD_H - 3.5);
     } else {
       p.x = clamp(p.x, 2, WORLD_W - 2);
@@ -8790,7 +8812,9 @@
       for (i = 0; i < players.length; i++) {
         if (players[i].off) { continue; }
         if (play.phase === 'play' && !isGK(players[i])) {
-          players[i].x = clamp(players[i].x, 4, WORLD_W - 4);
+          /* v141d — 겹침 해소가 밀어낸 뒤에도 터치라인 안쪽(토큰 원 포함)으로 되돌린다 */
+          var lpd = lanePadAt(players[i].x);
+          players[i].x = clamp(players[i].x, lpd, WORLD_W - lpd - LANE_BOT_EXTRA);
           players[i].y = clamp(players[i].y, 3.5, WORLD_H - 3.5);
         } else {
           players[i].x = clamp(players[i].x, 2, WORLD_W - 2);
@@ -18671,75 +18695,120 @@
   }
 
   /* v84 — 골대 그물(사선 뷰). 정적 레이어에서는 뺐으므로 매 프레임 여기서 그린다.
-     v141b — 평면(기본) 뷰도 그물 격자를 그리고, 공이 맞으면 같은 리움직임을 화면 좌표로 보여 준다. */
+     v141d — 평면(기본) 뷰는 배경 사진의 골대를 그대로 쓴다. 상시 드로잉 0, 철렁임만. */
+
+  /* ═════════════════ v141d — 평면(기본) 뷰의 골대는 배경 사진의 것을 그대로 쓴다 ═════════════════
+     호진님 폰 실기 캡처 제보: "기본 뷰에서 골대가 2개 겹쳐 보인다".
+     원인 — 기본 뷰 배경인 assets/stadium-pitch.png 에는 이미 좌우 골대·그물이 그려져 있는데,
+     v141b 가 scr() 좌표로 골대 상자를 **또** 매 프레임 그려 사진 골대 뒤에 두 번째 골대가 섰다.
+     (scr() 의 원근 투영과 파노라마 사진의 골대 픽셀이 20~30px 어긋나 두 개가 나란히 보였다)
+     수정 — 평상시 골대 드로잉 0. 골이 들어가는 순간에만 **사진 속 실제 골대 픽셀**에서 그물이
+     철렁이는 연출을 얹는다. 좌표는 960×540 원본에서 직접 잰 값이다.
+       · B = 월드 x 가 작은(화면 위) 기둥 밑동 · A = 월드 x 가 큰(화면 아래) 기둥 밑동
+       · bar = 크로스바 높이(원본 px) · ox·oy = 그물이 뻗는 바깥 방향 · box = 그물 영역(원본 px) */
+  var IMG_GOAL = {
+    w: 960, h: 540,
+    left: { bx: 61, by: 236, ax: 30, ay: 260, bar: 24, ox: -0.66, oy: -0.75, box: [5, 187, 66, 265] },
+    right: { bx: 896, by: 236, ax: 927, ay: 259, bar: 24, ox: 0.66, oy: -0.75, box: [890, 187, 955, 265] }
+  };
+  /* 배경 이미지가 캔버스에 놓인 방식(cover) — buildPitchLayer 와 같은 식. */
+  function imgCover() {
+    var iw = (pitchImg && pitchImg.naturalWidth) || IMG_GOAL.w;
+    var ih = (pitchImg && pitchImg.naturalHeight) || IMG_GOAL.h;
+    var sc = Math.max(W / iw, H / ih);
+    return { sc: sc, dx: (W - iw * sc) / 2, dy: (H - ih * sc) / 2, iw: iw, ih: ih };
+  }
+  /* 골대 하나(사진 px → 화면 px). home 은 월드 y=0 쪽 = 화면 오른쪽 골대. */
+  function flatGoalQuad(side) {
+    var key = (side === 'home') ? 'right' : 'left';
+    var g = IMG_GOAL[key];
+    var cv = imgCover();
+    function P(ix, iy) { return { x: cv.dx + ix * cv.sc, y: cv.dy + iy * cv.sc }; }
+    var b = g.box;
+    return {
+      key: key, g: g, cv: cv,
+      A: P(g.ax, g.ay), B: P(g.bx, g.by),
+      bar: g.bar * cv.sc,
+      ox: g.ox, oy: g.oy,
+      box: { x0: cv.dx + b[0] * cv.sc, y0: cv.dy + b[1] * cv.sc, x1: cv.dx + b[2] * cv.sc, y1: cv.dy + b[3] * cv.sc }
+    };
+  }
+  /* 월드 좌표(그물 타격점) → 사진 골대 위의 화면 좌표. */
+  function flatNetPoint(side, imp) {
+    var Q = flatGoalQuad(side);
+    var u = clamp((imp.x - goalMouthX0()) / (V84.halfW * 2), 0, 1);
+    var gy = attackGoalY(side), dir = goalDir(side);
+    var d = clamp(((imp.y - gy) * dir) / (V84.netD || 1), 0, 1.15);
+    var hz = clamp((imp.z || 0) / (goalBarWorld() || 1), 0, 1);
+    var bx = Q.B.x + (Q.A.x - Q.B.x) * u, by = Q.B.y + (Q.A.y - Q.B.y) * u;
+    var dpx = 21 * Q.cv.sc;
+    return {
+      x: bx + Q.ox * dpx * d,
+      y: by + Q.oy * dpx * d - hz * Q.bar,
+      q: Q
+    };
+  }
   function drawGoalNets() {
     if (ISO.on) {
       isoGoalNet(ctx, true);
       isoGoalNet(ctx, false);
-    } else {
-      flatGoalNet(true);
-      flatGoalNet(false);
+      return;
     }
+    /* v141d — 평면은 상시 드로잉 없음(사진 골대가 곧 골대). 철렁임만. */
+    flatGoalNetFx();
   }
-  /* v141b — 평면 뷰 골망: 골문(0.424~0.576 = 50±V84.halfW)에서 꿶라인 밖으로 뻗는 상자 메쉬.
-     netDispAt() 의 변형량을 화면 y 오프셋으로 옮겨, 맞은 자리에서 바깥으로 불훅 철렁인다. */
-  function flatGoalNet(top) {
-    var gy = top ? 0 : WORLD_H, dir = top ? -1 : 1;
-    var x0 = goalMouthX0(), x1 = goalMouthX1();
-    var barH = goalBarWorld();
-    var backY = gy + dir * V84.netD;
-    var NC = 12, NR = 3, ND = 2, i, j, k, w, z, y, d, pt, fres = netFx.t > 0;
-    var g = ctx;
-    function P(wx, wy, wz) {
-      var p = scr(wx, wy);
-      var off = wz ? depthPx(wz) : 0;
-      return { x: p.x, y: p.y - off };
-    }
+  /* v141d — 평면 골망 철렁임: 사진의 그물 영역을 가로 띠로 잘라, 맞은 자리에서 바깥으로
+     밀렸다 돌아오는 진동을 준다. 사진 픽셀을 그대로 다시 그리는 방식이라 골대가 두 개로
+     보일 여지가 없고, 연출이 끝나면 원래 사진으로 완전히 돌아간다. 위에 섬광·충격 링을 얹는다. */
+  var v141dt = { flatNet: 0 };      /* QA — 평면에서 철렁임을 실제로 그린 프레임 수 */
+  function flatGoalNetFx() {
+    if (netFx.t <= 0) { return; }
+    if (!(pitchImg && pitchImg.naturalWidth)) { return; }
+    v141dt.flatNet += 1;
+    var k = 1 - netFx.t / netFx.t0;                 /* 0 → 1 */
+    var a = (1 - k) * (1 - k);
+    if (a <= 0.02) { return; }
+    var P = flatNetPoint(netFx.side, netFx.imp), Q = P.q, box = Q.box, cv = Q.cv;
+    var bw = box.x1 - box.x0, bh = box.y1 - box.y0;
+    if (bw <= 2 || bh <= 2) { return; }
+    var srcX = (box.x0 - cv.dx) / cv.sc, srcW = bw / cv.sc;
+    var amp = clamp(bw * 0.024, 0.5, 1.1) * a;
+    var spread = Math.max(6, bh * 0.30);
+    var g = ctx, y, y2, d, sy, sh;
     g.save();
-    g.lineCap = 'butt';
-    g.lineWidth = fres ? 1.05 : 0.8;
-    /* 뒷그물 — 세로줄 */
-    g.strokeStyle = fres ? 'rgba(248,255,253,0.75)' : 'rgba(226,246,242,0.32)';
-    for (i = 0; i <= NC; i++) {
-      w = x0 + (x1 - x0) * i / NC;
-      g.beginPath();
-      for (j = 0; j <= NR; j++) {
-        z = barH * (0.02 + 0.98 * j / NR);
-        d = netDispAt(w, backY, z);
-        pt = P(w, backY + dir * d, z);
-        if (j === 0) { g.moveTo(pt.x, pt.y); } else { g.lineTo(pt.x, pt.y); }
-      }
-      g.stroke();
+    g.beginPath();
+    g.rect(box.x0, box.y0, bw, bh);
+    g.clip();
+    for (y = box.y0; y < box.y1; y = y2) {
+      y2 = Math.min(box.y1, y + 1.4);
+      sy = (y - cv.dy) / cv.sc;
+      sh = (y2 - y) / cv.sc;
+      d = Math.exp(-Math.pow((y - P.y) / spread, 2)) * Math.sin((y - P.y) * 0.30 + k * 8.4) * amp;
+      g.drawImage(pitchImg, srcX, sy, srcW, sh, box.x0 + d, y, bw, y2 - y);
     }
-    /* 뒷그물 — 가로줄 */
-    for (j = 1; j <= NR; j++) {
-      z = barH * (0.02 + 0.98 * j / NR);
-      g.beginPath();
-      for (i = 0; i <= NC; i++) {
-        w = x0 + (x1 - x0) * i / NC;
-        d = netDispAt(w, backY, z);
-        pt = P(w, backY + dir * d, z);
-        if (i === 0) { g.moveTo(pt.x, pt.y); } else { g.lineTo(pt.x, pt.y); }
-      }
-      g.stroke();
-    }
-    /* 옆그물 + 지붕 (앞입구 → 뒷면) */
-    g.strokeStyle = fres ? 'rgba(238,255,250,0.55)' : 'rgba(220,244,238,0.22)';
-    for (k = 0; k < 2; k++) {
-      var sx = k ? x1 : x0;
-      for (j = 0; j <= ND; j++) {
-        y = gy + dir * V84.netD * (j / ND);
-        d = netDispAt(sx, y, barH * 0.5);
-        var p0 = P(sx, y + dir * d, 0), p1 = P(sx, y + dir * d, barH);
-        g.beginPath(); g.moveTo(p0.x, p0.y); g.lineTo(p1.x, p1.y); g.stroke();
-      }
-      for (j = 1; j <= ND; j++) {
-        y = gy + dir * V84.netD * (j / ND);
-        d = netDispAt(sx, y, barH);
-        var q0 = P(sx, y + dir * d, barH), q1 = P(k ? x1 : x0, y + dir * d, barH);
-        g.beginPath(); g.moveTo(q0.x, q0.y); g.lineTo(q1.x, q1.y); g.stroke();
-      }
-    }
+    g.restore();
+    /* 맞은 자리 섬광 — 그물 안쪽에만 옅게 번지고 빠르게 사라진다(골대 모양은 사진 그대로). */
+    var mx = (Q.A.x + Q.B.x) / 2, my = (Q.A.y + Q.B.y) / 2;
+    var ang = Math.atan2(Q.B.y - Q.A.y, Q.B.x - Q.A.x);
+    var halfW0 = Math.hypot(Q.A.x - Q.B.x, Q.A.y - Q.B.y) / 2;
+    var halfH0 = Math.max(4, Q.bar * 0.5);
+    var fr = Math.max(4, bw * 0.34);
+    g.save();
+    g.globalAlpha = a;
+    var gr = g.createRadialGradient(P.x, P.y, 1, P.x, P.y, fr);
+    gr.addColorStop(0, 'rgba(255,255,255,' + (0.55 * a).toFixed(3) + ')');
+    gr.addColorStop(0.4, 'rgba(212,255,244,' + (0.18 * a).toFixed(3) + ')');
+    gr.addColorStop(1, 'rgba(180,255,232,0)');
+    g.fillStyle = gr;
+    g.beginPath(); g.arc(P.x, P.y, fr, 0, Math.PI * 2); g.fill();
+    /* 골문 기둥 각도에 맞춘 얇은 링 하나 — '툭' 하고 퍼지는 느낌만 */
+    g.translate(mx, my);
+    g.rotate(ang);
+    g.strokeStyle = 'rgba(236,255,250,' + (0.55 * a).toFixed(3) + ')';
+    g.lineWidth = 1.5 * a + 0.4;
+    g.beginPath();
+    g.ellipse(0, 0, halfW0 * (0.42 + 0.75 * k), halfH0 * (0.42 + 0.9 * k), 0, 0, Math.PI * 2);
+    g.stroke();
     g.restore();
   }
 
@@ -18783,42 +18852,8 @@
       ctx.restore();
       return;
     }
-    var c = goalMouthPt(netFx.side);
-    var dir = netFx.side === 'home' ? 1 : -1;    /* 홈은 화면 오른쪽 골대를 공격 */
-    var hw = Math.min(W * 0.06, H * 0.13), hh = hw * 1.55;
-    var bulge = Math.sin(k * Math.PI) * hw * 0.42 * dir;
-    ctx.save();
-    ctx.translate(c.x, c.y);
-    ctx.globalAlpha = a;
-    ctx.strokeStyle = 'rgba(244,255,250,0.72)';
-    ctx.lineWidth = Math.max(0.8, W / 560);
-    for (i = -3; i <= 3; i++) {
-      var off = (i / 3) * hw * 0.94;
-      var bl = bulge * (1 - Math.abs(i) / 4.2);
-      ctx.beginPath();
-      ctx.moveTo(off, -hh);
-      ctx.quadraticCurveTo(off + bl * 1.7, 0, off, hh);
-      ctx.stroke();
-    }
-    for (j = -2; j <= 2; j++) {
-      var yy = (j / 2) * hh;
-      ctx.beginPath();
-      ctx.moveTo(-hw * 0.94, yy);
-      ctx.quadraticCurveTo(bulge * 1.2, yy + bulge * 0.10, hw * 0.94, yy);
-      ctx.stroke();
-    }
-    /* 충격 링 */
-    ctx.beginPath();
-    ctx.ellipse(0, 0, hw * (0.55 + 1.45 * k), hh * (0.55 + 1.15 * k), 0, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(214,255,244,' + (0.85 * a) + ')';
-    ctx.lineWidth = 2.4 * a + 0.6;
-    ctx.stroke();
-    var gr2 = ctx.createRadialGradient(bulge, 0, 1, bulge, 0, hw * 2.1);
-    gr2.addColorStop(0, 'rgba(255,255,255,' + (0.55 * a) + ')');
-    gr2.addColorStop(1, 'rgba(180,255,230,0)');
-    ctx.fillStyle = gr2;
-    ctx.beginPath(); ctx.arc(bulge, 0, hw * 2.1, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
+    /* v141d — 평면 뷰: 철렁임·섬광은 flatGoalNetFx() 가 사진 속 실제 골대 좌표에 그린다.
+       (예전엔 여기서 scr() 좌표에 메쉬를 또 그려 사진 골대와 두 개로 겹쳐 보였다) */
   }
 
   /* v66 ② — 우측 하단 전체 미니맵(MINIMAP)은 완전히 제거했다.
@@ -19109,6 +19144,15 @@
     /* 볼 — 높이(z)에 따라 지면 그림자와 분리된다. v30 — 그림자가 고도에 비례해
        작아지고 옅어져 포물선 높이를 읽을 수 있고, 세기는 부드러운 그라데이센트로 깨끗하게. */
     var bp = scr(ball.x, ball.y);
+    /* v141d — 기본(평면) 뷰에서 골이 들어간 공은 **사진 속 그물 안**으로 빨려 들어가게 그린다.
+       scr() 의 원근 투영과 파노라마 사진의 골대 픽셀이 20~30px 어긋나 있어, 그대로 두면
+       공이 골대 아래 잔디에 멈춘 것처럼 보인다(골대는 이제 사진 것만 그리므로 더 두드러진다).
+       공의 진행(0.22초)에 맞춰 사진 그물 좌표로 부드럽게 옮긴다. 뷰·판정은 그대로. */
+    if (!ISO.on && ball.net && ball.kind === 'net' && pitchImg && pitchImg.naturalWidth) {
+      var gb = flatNetPoint(ball.net.side, { x: ball.x, y: ball.y, z: ball.z });
+      var wb = clamp((ball.net.t || 0) / 0.22, 0, 1);
+      bp = { x: bp.x + (gb.x - bp.x) * wb, y: bp.y + (gb.y - bp.y) * wb, s: bp.s, v: bp.v };
+    }
     /* v61 — 공중볼 고도 연출: 반지름·그림자 확산·농도·착지 링을 한 계산(ballAirLook)에서 꺼내 쓴다 */
     var air = ballAirLook();
     var zpx = air.zpx;
@@ -22493,6 +22537,51 @@
   };
   /* 그물 변형장 값(월드) — QA: 출렁임이 실제로 선을 밀고 있는지 */
   M.qaNetWarp = function (x, y, z) { return Math.round(netDispAt(x, y, z) * 1000) / 1000; };
+  /* ═════════ v141d — 평면 뷰 골대·터치라인 여유 계측 ═════════
+     qa: 스크린샷과 대조해 '사진 골대 자리에만 그리는지'·'토큰이 라인 안에 있먼지'를 숫자로 남긴다. */
+  M.qaScr = function (wx, wy) { var p = scr(wx, wy); return { x: p.x, y: p.y, s: p.s }; };
+  /* v141d — 주어진 폭 좌표가 인플레이 클램프를 거치면 어디로 앉는지 + 그 자리의 토큰 원 끝이
+     사진 터치라인(원본 px 180 / 466) 안에 들어오는지 */
+  M.qaClampX = function (x) {
+    var pad = lanePadAt(clamp(x, 0, WORLD_W));
+    var cx = clamp(x, pad, WORLD_W - pad - LANE_BOT_EXTRA);
+    var p = scr(cx, 77);
+    var cv = imgCover();
+    var far = 180 * cv.sc + cv.dy, near = 466 * cv.sc + cv.dy;
+    var rTop = SPR_H * TOKEN_R * p.s * TOKEN_SCALE_BROADCAST, rFull = SPR_H * TOKEN_R * p.s * TOKEN_SCALE_FULL;
+    return {
+      x: Math.round(cx * 100) / 100, y: Math.round(p.y * 10) / 10, pad: Math.round(pad * 100) / 100,
+      far: Math.round(far * 10) / 10, near: Math.round(near * 10) / 10,
+      botSlack: Math.round((near - (p.y + rTop)) * 100) / 100,
+      topSlack: Math.round(((p.y - rTop) - far) * 100) / 100,
+      botSlackFull: Math.round((near - (p.y + rFull)) * 100) / 100,
+      topSlackFull: Math.round(((p.y - rFull) - far) * 100) / 100
+    };
+  };
+  M.v141d = function () {
+    var out = { iso: ISO.on, w: W, h: H, flatNetDraws: v141dt.flatNet, pad: { top: Math.round(lanePadAt(0) * 100) / 100,
+      mid: Math.round(lanePadAt(50) * 100) / 100, bot: Math.round(lanePadAt(100) * 100) / 100 },
+      lim: { xMin: Math.round(lanePadAt(50) * 100) / 100, xMax: Math.round((WORLD_W - lanePadAt(100) - LANE_BOT_EXTRA) * 100) / 100 } };
+    if (!ISO.on && pitchImg && pitchImg.naturalWidth) {
+      var cv = imgCover();
+      out.img = { sc: Math.round(cv.sc * 10000) / 10000, dx: Math.round(cv.dx * 10) / 10, dy: Math.round(cv.dy * 10) / 10 };
+      out.goal = {};
+      ['home', 'away'].forEach(function (s) {
+        var Q = flatGoalQuad(s);
+        out.goal[s] = {
+          key: Q.key,
+          A: [Math.round(Q.A.x * 10) / 10, Math.round(Q.A.y * 10) / 10],
+          B: [Math.round(Q.B.x * 10) / 10, Math.round(Q.B.y * 10) / 10],
+          bar: Math.round(Q.bar * 10) / 10,
+          box: [Math.round(Q.box.x0 * 10) / 10, Math.round(Q.box.y0 * 10) / 10,
+            Math.round(Q.box.x1 * 10) / 10, Math.round(Q.box.y1 * 10) / 10],
+          mouthWorld: [Math.round(scr(50, s === 'home' ? 0 : WORLD_H).x * 10) / 10,
+            Math.round(scr(50, s === 'home' ? 0 : WORLD_H).y * 10) / 10]
+        };
+      });
+    }
+    return out;
+  };
   /* ═════════ v86 — 팀컬러별 골킥 계측·재현 ═════════ */
   M.qaV86 = function (on) { V86.on = !(on === 0 || on === false); return V86.on; };
   M.qaV86Tune = function (o) {

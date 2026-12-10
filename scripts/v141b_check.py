@@ -234,23 +234,24 @@ def main():
                 toks = info['toks']
                 cbs = [t for t in toks if t['pos'].startswith('CB')]
                 clip = [t for t in toks if t['bot'] > info['h'] - 1 or t['bot'] < 0]
-                # 가로 피치 — 폭축이 화면 y. CB 두 명의 세로 간격 = CB 간격
-                gap = abs(cbs[0]['cx'] - cbs[-1]['cx']) if len(cbs) >= 2 else 0
-                ck(len(cbs) == 2 and 40 <= gap <= 140, '[squad] %s CB 간격 중앙(40~140px, 38/62)' % f, 'CB %d px · 피치폭 %d' % (gap, info['w']))
+                # v141d — 가로 전술판: 폭축이 화면 y · 깊이축이 화면 x.
+                # CB 두 명은 같은 깊이(x)에서 위/아래로 갈라지므로 **세로 간격**이 CB 간격이다.
+                gap = abs(cbs[0]['cy'] - cbs[-1]['cy']) if len(cbs) >= 2 else 0
+                ck(len(cbs) == 2 and 26 <= gap <= 140, '[squad] %s CB 간격 중앙(26~140px, 38/62)' % f, 'CB %d px · 피치높이 %d' % (gap, info['h']))
                 ck(not clip, '[squad] %s 이름표·배지 잘림 0' % f, [t['nm'] for t in clip])
-                # 같은 줄(같은 화면 x ±2) 선수끼리 화면 x 오차
+                # 같은 줄(같은 깊이 = 같은 화면 x ±2) 선수끼리 화면 y 오차
                 lines = {}
                 for t in toks:
-                    lines.setdefault(str(round(t['cy'] / 3.0)), []).append(t['cy'])
+                    lines.setdefault(str(round(t['cx'] / 3.0)), []).append(t['cx'])
                 worst = max((max(v) - min(v) for v in lines.values() if len(v) > 1), default=0)
-                ck(worst <= 3, '[squad] %s 같은 줄 가로 정렬 오차 ≤3px(줄 맞춤)' % f, 'worst %d' % worst)
-                # 좌우(폭축) 대칭: 같은 줄에서 위·아래 대칭 쌍의 오프셋
+                ck(worst <= 3, '[squad] %s 같은 줄 정렬 오차 ≤3px(줄 맞춤)' % f, 'worst %d' % worst)
+                # 위/아래(폭축) 대칭: 같은 줄에서 대칭 쌍의 y 오프셋
                 pairbad = 0
                 for k, v in lines.items():
-                    cell = sorted([t for t in toks if str(round(t['cy'] / 3.0)) == k], key=lambda t: t['cx'])
+                    cell = sorted([t for t in toks if str(round(t['cx'] / 3.0)) == k], key=lambda t: t['cy'])
                     if len(cell) < 2:
                         continue
-                    os_ = [cell[i]['cx'] for i in range(len(cell))]
+                    os_ = [cell[i]['cy'] for i in range(len(cell))]
                     mids = [(os_[i] + os_[-1 - i]) / 2.0 for i in range(len(cell) // 2)]
                     if len(set(round(x) for x in mids)) > 1:
                         pairbad += 1
