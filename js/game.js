@@ -1891,6 +1891,7 @@
        · 감독 편의 패스          → 하위·친선 경기 [⏭ 빠른 진행] + 전술 프리셋 3칸
      상점은 테스트 기간이라 관리자 모드(로고 5연타 · ?admin=1)에서만 보인다(iap.js 의 IAP_PUBLIC). */
   var LIVE_KIND = 'league';
+  var MATCH_FACE = null;      /* v143 — 진행 중 경기의 상대 표기 고정값(상단 바) */
   var IAP_SLOT_KEYS = ['dot-soccer-v3-save', 'dot-soccer-v3-slot-2', 'dot-soccer-v3-slot-3', 'dot-soccer-v3-slot-4', 'dot-soccer-v3-slot-5'];
   function iapShopOn() { return !!(DS.IAP && DS.IAP.visible && DS.IAP.visible()); }
   function iapOwns(id) { return !!(DS.IAP && DS.IAP.owns && DS.IAP.owns(id)); }
@@ -7014,8 +7015,12 @@
          ox·oy = 그 상자의 중심이 토큰 중심에서 벗어난 정도(배지가 오른쪽 위로 튀어나온다) */
       pos.push({ x: list[i].x, y: list[i].y, ax: list[i].x, ay: list[i].y,
         s: list[i].s * q, sw: list[i].w * q, sh: list[i].h * q,
-        ox: list[i].ox * q, oy: list[i].oy * q });
+        ox: list[i].ox * q, oy: list[i].oy * q, pinY: !!list[i].pinY });
     }
+    /* v143 — 1명짜리 중앙 포지션(GK·중앙 AM/DM/ST)은 **세로(y)를 끌지 않는다**.
+       호진님 실기 캐처: 4-4-2 전술판에서 GK가 골문 정중앙이 아니라 아래 코너로,
+       AM이 위로 밀려나 있었다. 원인은 이 함수가 1명짜리 줄도 세로로 밀어낸 것.
+       pinY 토큰은 y를 제자리(세로 중앙)에 묶고, 겹침은 좌우(x) 간격으로만 푼다. */
     /* 토큰 중심을 잔디(원근 사다리꼴) 안으로 되돌린다.
        v141b — 이름표까지 포함한 **눈에 보이는 상자**(p.sw·p.sh·p.ox·p.oy) 전체가 피치 안에 들어오게
        자른다. 예전엄 중심만 [2, h-2] 로 자르고 이름표가 아래로 튀어나온 만큼은 몰랐다.
@@ -7024,6 +7029,7 @@
       var padX = w * SQ_PADX, padY = h * SQ_PADY, hw = p.sw / 2, hh = p.sh / 2;
       /* v141c — 탑다운 직사각형: 이름표까지 포함한 보이는 상자가 판 안에 들어오게 */
       p.x = clamp(p.x, padX + hw - p.ox, Math.max(padX + hw - p.ox, w - padX - hw - p.ox));
+      if (p.pinY) { p.y = p.ay; return; }
       p.y = clamp(p.y, padY + hh - p.oy, Math.max(padY + hh - p.oy, h - padY - hh - p.oy));
     }
     for (it = 0; it < 160; it++) {
@@ -7036,6 +7042,16 @@
           dx = (b.x + b.ox) - (a.x + a.ox); dy = (b.y + b.oy) - (a.y + a.oy);
           ox = hw - Math.abs(dx); oy = hh - Math.abs(dy);
           if (ox <= 0 || oy <= 0) { continue; }
+          /* v143 — pinY 토큰(중앙 1명 줄)이 낀 쌍은 세로로 밀지 않는다 — 좌우 간격으로만 푼다 */
+          if (a.pinY || b.pinY) {
+            if (dx === 0) { dx = (i % 2 ? 1 : -1) * 0.5; }
+            var dirX = (dx >= 0 ? 1 : -1) * ox;
+            if (a.pinY && b.pinY) { a.x -= dirX / 2; b.x += dirX / 2; }
+            else if (a.pinY) { b.x += dirX; }
+            else { a.x -= dirX; }
+            moved++;
+            continue;
+          }
           if (ox < oy) {
             if (dx === 0) { dx = (i % 2 ? 1 : -1) * 0.5; }     /* 정확히 겹쳤을 때만 임의 방향 */
             var sx = (dx >= 0 ? 1 : -1) * ox * 0.26;
@@ -7079,7 +7095,7 @@
         for (rad = 2.5; rad <= 30; rad += 2.5) {
           for (ang = 0; ang < 16; ang++) {
             pos[i].x = pos[i].ax + Math.cos(ang * Math.PI / 8) * rad;
-            pos[i].y = pos[i].ay + Math.sin(ang * Math.PI / 8) * rad;
+            pos[i].y = pos[i].pinY ? pos[i].ay : pos[i].ay + Math.sin(ang * Math.PI / 8) * rad;
             clampTo(pos[i]);
             area = totalArea();
             if (area < bestArea - 0.5) { bestArea = area; bx2 = pos[i].x; by2 = pos[i].y; }
@@ -7277,6 +7293,20 @@
         w: SQ_TOK_W, h: SQ_TOK_H, ox: 0, oy: 0 });
     }
     if (!list.length) { return; }
+    /* v143 — 1명짜리 중앙 포지션 판정: 줄(깊이)에 혼자이고 세로가 보드 가운데(44.5~55.5%)인 토큰.
+       GK·중앙 AM/DM/ST/CF 가 여기 해당한다. 이 토큰들은 세로로 밀리지 않는다(호진님 4-4-2 제본). */
+    (function () {
+      var rowN = {}, i2, kx2, boardMid = pitchBox.y + pitchBox.h * 0.5;
+      for (i2 = 0; i2 < list.length; i2++) {
+        kx2 = Math.round(list[i2].ax / 2);
+        rowN[kx2] = (rowN[kx2] || 0) + 1;
+      }
+      for (i2 = 0; i2 < list.length; i2++) {
+        kx2 = Math.round(list[i2].ax / 2);
+        var centered = Math.abs(list[i2].ay - boardMid) <= pitchBox.h * 0.058;
+        list[i2].pinY = (rowN[kx2] < 2) && centered;
+      }
+    })();
     /* ① 제자리에 놓고 ② 실제 보이는 상자(얼굴+이름+배지)를 잰다 */
     if (pr.width >= 40) {
       for (i = 0; i < list.length; i++) {
@@ -8143,12 +8173,32 @@
         '<button class="btn primary sm" data-act="ygradopen">졸업 결정하기 · ' + pend.length + '명</button></div>';
     }
 
+    /* v143 — 호진님 제보: "훈련이 6번만에 됐는데 확률이 있나? 옆에 확률을 넣어야 하지 않을까? 버그인줄"
+       doYouthCoach 의 실제 판정(포지션이 다르고 · 목표 적성 7 이상 · 60%)을 화면에 그대로 적는다. */
+    var chanceLine = '';
+    if (sel) {
+      var tgt = youthSel.pos || sel.pos;
+      var tgtApt = (sel.apt && sel.apt[tgt]) ? sel.apt[tgt] : 1;
+      var pill;
+      if (sel.pos === tgt) {
+        pill = '<span class="yc-pill done">' + esc(T('목표 포지션 달성')) + '</span>';
+      } else if (tgtApt < 7) {
+        pill = '<span class="yc-pill zero">' + esc(T('전환 확률 0%')) + '</span>' +
+          '<span class="tiny muted">' + esc(T('적성 7 이상 필요 · 1회 +2~3')) + '</span>';
+      } else {
+        pill = '<span class="yc-pill">' + esc(T('전환 확률 60%')) + '</span>';
+      }
+      chanceLine = '<div class="youth-chance">' + pill +
+        '<span class="yc-fx">' + esc(T('코칭 효과: EXP 100% · 주 능력치 70% · 세트피스 상한 35%')) + '</span></div>';
+    }
+
     return '<div class="card span2">' +
       '<div class="card-head"><b>유소년 아카데미</b><span class="meta">U-18 · ' + y.intake.length + '명 · 시즌 ' + S.season + ' · 승격 ' + pUsed + '/' + YOUTH_PROMO_MAX + '</span></div>' +
       '<div class="youth-grid">' + cards + '</div>' +
       '<div class="tiny muted" style="margin-top:3px">한 시즌 3명 고정 · <b>은 등급 이상</b>만 입단 · 매각·승격한 자리는 다음 시즌 시작에 ' + YOUTH_SIZE + '명까지 보충됩니다.' +
       (y.intake.length < YOUTH_SIZE ? ' (지금 ' + y.intake.length + '명 — 다음 시즌에 ' + (YOUTH_SIZE - y.intake.length) + '명 충원 예정)' : '') + '</div>' +
       '<div class="youth-coach"><span class="tiny muted" style="flex:0 0 auto">포지션 목표</span><div class="pcwrap">' + posChips + '</div></div>' +
+      chanceLine +
       aptLine +
       '<div class="row" style="gap:4px;margin-top:5px;flex-wrap:wrap">' +
       '<button class="btn primary sm" data-act="youthcoach" ' + (!sel || S.money < cost ? 'disabled' : '') + '>코칭 · ' + fmt(cost) + '</button>' +
@@ -11739,6 +11789,11 @@
     preTacTake(kind);
     save();
     LIVE_KIND = kind;
+    /* v143 — 이 경기의 상대 표기를 **킥오프 순간에 고정**한다.
+       체리 리포트: 유저 대전(PvP) 도중 상단 배너에 리그 다음 상대 이름이 잠깐 뜨는 일이 있었다.
+       상단 바는 renderMatchLive(oppTeam, kind) 한 곳에서만 그리지만, 다른 경로가 리그 상대를
+       넣어 다시 그리는 경우를 막을 수 있게 경기 문맥을 따로 둔다. */
+    MATCH_FACE = { kind: kind, short: oppTeam.short, name: oppTeam.name, emblem: oppTeam.emblem, kit: oppTeam.kit };
     setTab('match');
     renderMatchLive(oppTeam, kind);
 
@@ -12917,6 +12972,10 @@
   }
 
   function renderMatchLive(oppTeam, kind) {
+    /* v143 — 진행 중인 경기의 상대는 킥오프 순간 값으로 고정(PvP 도중 리그 상대가 새는 것을 막는다) */
+    if (MATCH_FACE && MATCH_FACE.kind === kind && MATCH_FACE.short) {
+      oppTeam = { short: MATCH_FACE.short, name: MATCH_FACE.name, emblem: MATCH_FACE.emblem, kit: MATCH_FACE.kit };
+    }
     document.body.classList.add('in-match');
     applyAdminClass();
     /* v79 — 어느 대회 경기인지 상단 바에 표시 (FA컵이 일정에서 자동으로 들어온다) */
@@ -17382,6 +17441,19 @@
     autoRoles();
     save();
     renderAll();
+    /* v143 — GK 자리 경고(진행은 그대로 · 안내만) */
+    var sPos = null, f2 = DS.FORMATIONS[S.formation];
+    if (f2 && f2.slots && f2.slots[slot]) { sPos = f2.slots[slot].pos; }
+    if (fp && sPos) {
+      if (sPos !== 'GK' && fp.pos === 'GK') {
+        toast(T('⚠ 골키퍼를 GK가 아닌 자리에 넣었습니다 — 골문이 비어 실점 위험이 큽니다.'));
+        return;
+      }
+      if (sPos === 'GK' && fp.pos !== 'GK') {
+        toast(T('⚠ GK 자리에 필드 선수를 넣었습니다 — 골키퍼 없이 띄는 것과 같은 자리입니다.'));
+        return;
+      }
+    }
     toast('자리를 바꿨습니다.');
   }
 
@@ -18510,8 +18582,26 @@
     }
     if (act === 'subconfirm') {
       if (!subState.inId || !subState.outId) { return; }
+      /* v143 — GK 자리 경고: 벤치 GK를 필드에 / 필드 선수를 GK 자리에 넣으면 진행은 되지만
+         경고를 띄우다(호진님 지시: 진행은 가능하되 경고 표시). */
+      var gkWarn = '';
+      try {
+        var stS = DS.Match && DS.Match.subState ? DS.Match.subState() : null;
+        var outS = null, inS = null, z;
+        for (z = 0; stS && z < stS.onPitch.length; z++) { if (stS.onPitch[z].id === subState.outId) { outS = stS.onPitch[z]; } }
+        for (z = 0; stS && z < stS.bench.length; z++) { if (stS.bench[z].id === subState.inId) { inS = stS.bench[z]; } }
+        if (outS && inS) {
+          if (outS.pos !== 'GK' && inS.pos === 'GK') { gkWarn = 'gkfield'; }
+          else if (outS.pos === 'GK' && inS.pos !== 'GK') { gkWarn = 'gkslot'; }
+        }
+      } catch (eGW) { /* 경고 계산 실패는 교체를 막지 않는다 */ }
       var done = DS.Match ? DS.Match.substitute(subState.inId, subState.outId) : false;
-      if (done) { toast('선수 교체 완료'); subState.inId = null; subState.outId = null; openSubs(subHalf); }
+      if (done) {
+        toast(gkWarn === 'gkfield' ? T('⚠ 골키퍼를 GK가 아닌 자리에 넣었습니다 — 골문이 비어 실점 위험이 큽니다.')
+          : (gkWarn === 'gkslot' ? T('⚠ GK 자리에 필드 선수를 넣었습니다 — 골키퍼 없이 띄는 것과 같은 자리입니다.')
+            : '선수 교체 완료'));
+        subState.inId = null; subState.outId = null; openSubs(subHalf);
+      }
       else { toast('교체할 수 없습니다.'); }
       return;
     }
@@ -18704,14 +18794,26 @@
   }
 
   /* ═════════════════  가로 회전 안내 ═════════════════
-     v30 — 완전 가로 전용 게임. 세로(폭 900px 이하)에서는 플레이 화면을 그리지 않고
-     전체 화면 회전 안내만 띄운다. 가로로 돌리면 즉시 걷힌다. */
+     v30 — 완전 가로 전용 게임. 세로에서는 플레이 화면을 그리지 않고 전체 화면 회전 안내만 띄운다.
+     v143 — 폰(390×844)뿐 아니라 **태블릿 세로(1024×1366 등 height > width 전체)**에서도 막는다.
+       (예전엔 폭 900px 이하만 막아 태블릿 세로가 뚫렸다 — 체리 v142c 검수 리포트)
+       그리고 회전 안내가 떠 있는 동안에는 경기 시계가 뒤에서 흐르지 않도록 자동 일시정지한다. */
+  var rotAutoPaused = false;
   function checkRotate() {
     var w = global.innerWidth || 0, h = global.innerHeight || 0;
-    var portrait = h > w && w > 0 && w <= 900;
+    var portrait = h > w && w > 0;
     if (document.body && document.body.classList) {
       document.body.classList.toggle('rot', portrait);
     }
+    /* v143 — 회전 안내 중 자동 일시정지 / 가로 복귀 시 이어서 */
+    try {
+      if (portrait) {
+        if (!rotAutoPaused && DS.Match && DS.Match.running && DS.Match.rotPause) { rotAutoPaused = DS.Match.rotPause(true) || rotAutoPaused; }
+      } else if (rotAutoPaused) {
+        rotAutoPaused = false;
+        if (DS.Match && DS.Match.rotPause) { DS.Match.rotPause(false); }
+      }
+    } catch (eRot) { /* 일시정지 실패는 안내를 막지 않는다 */ }
     return portrait;
   }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """v142c 검수 — QA 결함 8건(설명 3 · UI·기능 5) 확인.
 
-  ① ver   — index.html v142c 사전 6개 · css/v142c.css · sw 캐시 이름 · HTTP 200 · 오류 0
+  ① ver   — index.html v143 사전 6개 · css/v142c.css · sw 캐시 이름 · HTTP 200 · 오류 0
   ② book  — 백과 「비서 보유 누적 보너스」 = 전지 13명 +26%(11명 0) · 「S매치」 전력 68~96(60~88 0)
   ③ youth — 유소년 배지 ×1.38 (×1.4 0)
   ④ admin — ?admin=1 새 설치(localStorage 비움)에서 admin.on()===true · 🛒 상점 칩 · IAP.visible()
@@ -23,7 +23,7 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = int(os.environ.get('DS_PORT', '9431'))
-VER = os.environ.get('VER', '142&b=164')
+VER = os.environ.get('VER', '143&b=165')
 OUT = os.environ.get('OUT', '/workspace/downloads/v142c')
 LIVE = os.environ.get('DS_LIVE', '') == '1'
 ONLY = [s for s in os.environ.get('DS_ONLY', '').split(',') if s]
@@ -165,14 +165,14 @@ def main():
               out.css = [...document.querySelectorAll('link[rel=stylesheet]')].filter(s => (s.getAttribute('href')||'').indexOf('v142c.css') >= 0).length;
               try { const r = await fetch('sw.js'); const t = await r.text(); out.sw = (t.match(/CACHE = '([^']+)'/) || [])[1] || ''; } catch (e) {}
               for (const f of ['js/i18n/v142c-en.js', 'js/i18n/v142c-zhtw.js', 'js/i18n/v142c-pt.js', 'css/v142c.css']) {
-                try { const r = await fetch(f + '?v=142&b=164'); out.files.push([f, r.status]); } catch (e) { out.files.push([f, 0]); } }
+                try { const r = await fetch(f + '?v=143&b=165'); out.files.push([f, r.status]); } catch (e) { out.files.push([f, 0]); } }
               return out; }""")
-            ck(v['d'] == 6, '[ver] index.html 이 v142c 사전 6개를 부른다', v['d'])
+            ck(v['d'] == 6, '[ver] index.html 이 v143 사전 6개를 부른다', v['d'])
             ck(v['css'] == 1, '[ver] css/v142c.css 가 걸려 있다', v['css'])
-            ck(v['sw'] == 'dot-soccer-v142c-20261210-1', '[ver] sw.js 캐시 이름', v['sw'])
+            ck(v['sw'] == 'dot-soccer-v143-20261210-1', '[ver] sw.js 캐시 이름', v['sw'])
             ck(all(s == 200 for _, s in v['files']), '[ver] v142c 자산 HTTP 200', v['files'])
             html = pg.content()
-            ck(html.count('b=164') >= 100, '[ver] 버전 문자열 ?v=142&b=164', html.count('b=164'))
+            ck(html.count('b=165') >= 100, '[ver] 버전 문자열 ?v=143&b=165', html.count('b=165'))
             pg.close()
 
         ERRS.clear()

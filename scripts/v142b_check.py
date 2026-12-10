@@ -127,7 +127,7 @@ def main():
                 try { const r = await fetch(f + '?v=142&b=163'); out.files.push([f, r.status]); } catch (e) { out.files.push([f, 0]); } }
               return out; }""")
             ck(v['d'] == 6, '[ver] index.html 이 v142b 사전 6개를 부른다', v['d'])
-            ck(v['sw'] == 'dot-soccer-v142c-20261210-1', '[ver] sw.js 캐시 이름', v['sw'])
+            ck(v['sw'] == 'dot-soccer-v143-20261210-1', '[ver] sw.js 캐시 이름', v['sw'])
             ck(all(s == 200 for _, s in v['files']), '[ver] v142b 자산 HTTP 200', v['files'])
             ck(not VERRX.search(v['title']), '[ver] 문서 제목에 버전 코드 0', v['title'])
             ck(not ERRS, '[ver] 콘솔/페이지 오류 0', ERRS[:3])
