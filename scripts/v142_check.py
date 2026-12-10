@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = int(os.environ.get('DS_PORT', '9397'))
-VER = os.environ.get('VER', '142&b=162')
+VER = os.environ.get('VER', '142&b=163')
 OUT = os.environ.get('OUT', '/workspace/downloads/v142')
 LIVE = os.environ.get('DS_LIVE', '') == '1'
 ONLY = [s for s in os.environ.get('DS_ONLY', '').split(',') if s]
@@ -173,12 +173,12 @@ def main():
               out.css = [...document.querySelectorAll('link[rel=stylesheet]')].map(s => s.getAttribute('href') || '').filter(s => s.indexOf('v142.css') >= 0).length;
               try { const r = await fetch('sw.js'); const t = await r.text(); out.sw = (t.match(/CACHE = '([^']+)'/) || [])[1] || ''; } catch (e) {}
               const list = ['css/v142.css', 'js/v142.js', 'js/i18n/v142-en.js', 'js/i18n/v142-zhtw.js'];
-              for (const f of list) { try { const r = await fetch(f + '?v=142&b=162'); out.files.push([f, r.status]); } catch (e) { out.files.push([f, 0]); } }
+              for (const f of list) { try { const r = await fetch(f + '?v=142&b=163'); out.files.push([f, r.status]); } catch (e) { out.files.push([f, 0]); } }
               out.hasMail = !!(window.DS && DS.Mail);
               return out; }""")
-            ck(v['ver'] == 7, '[ver] index.html 이 v142 스크립트 7개(v142.js + i18n 6)를 부른다', v['ver'])
+            ck(v['ver'] == 13, '[ver] index.html 이 v142·v142b 스크립트 13개(v142.js + i18n 6 + v142b 6)를 부른다', v['ver'])
             ck(v['css'] == 1, '[ver] css/v142.css 연결', v['css'])
-            ck(v['sw'] == 'dot-soccer-v142-20261210-1', '[ver] sw.js 캐시 이름', v['sw'])
+            ck(v['sw'] == 'dot-soccer-v142b-20261210-1', '[ver] sw.js 캐시 이름', v['sw'])
             ck(all(s == 200 for _, s in v['files']), '[ver] v142 자산 HTTP 200', v['files'])
             ck(v['hasMail'], '[ver] DS.Mail 로드', v['hasMail'])
             ck(not ERRS, '[ver] 콘솔/페이지 오류 0', ERRS[:3])

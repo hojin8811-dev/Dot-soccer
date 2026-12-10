@@ -439,14 +439,16 @@
 
   /* ───────────────────────── 제목·메타 ───────────────────────── */
   /* v116 — 긴급 수정(가독성·겹침·이름 표시). 문구는 7개 언어로 손번역. */
+  /* v142b — 창(탭)·앱 전환기에 보이는 문서 제목. 예전에는 버전·패치 내역을 늘어놓았는데
+     유저에게는 게임 이름과 장르만 보이면 된다(내부 버전·수정 내역은 화면 밖). */
   var TITLES = {
-    ko: '꼬마일레븐 FC v141 — 신규 여성 비서 2종(김다정·차유나 · 각 전신 5컷 · 2,500원 · 공통 경기 수익 +8%) · 8대 장면 일러스트(이적 협상·오피셜 입단·우승·감독 계약·빅매치·월드컵·클럽 월드컵·감독 진급) · 7개 언어 · 축구 구단 경영 RPG',
-    en: 'Little Eleven FC v141 — two new female secretaries (Kim Da-jeong, Cha Yu-na · 5 full-body poses each · ₩2,500 · match income +8%) · 8 story scenes (transfer talks, official signing, title win, manager contract, big match, World Cup, Club World Cup, manager promotion) · 7 languages · Football Club Manager RPG',
-    ja: 'リトルイレブンFC v141 — 新規女性秘書2名（キム・ダジョン・チャ・ユナ · 各全身5ポーズ · 2,500ウォン · 試合収益 +8%） · 8大場面イラスト（移籍交渉・オフィシャル入団・優勝・監督契約・ビッグマッチ・ワールドカップ・クラブワールドカップ・監督昇格） · 7言語 · サッカークラブ経営RPG',
-    'zh-TW': '小足球十一人 FC v141 — 新增 2 位女性秘書（金多情・車由娜 · 各 5 種全身姿勢 · 2,500 韓元 · 比賽收益 +8%） · 8 大場景插畫（轉會協商・官方加盟・冠軍・總教練合約・大賽・世界盃・俱樂部世界盃・總教練晉升） · 7 種語言 · 足球俱樂部經營RPG',
-    vi: 'Little Eleven FC v141 — hai thư ký nữ mới (Kim Da-jeong, Cha Yu-na · 5 tư thế toàn thân mỗi người · 2.500 won · doanh thu trận +8%) · 8 cảnh truyện (đàm phán chuyển nhượng, ký chính thức, vô địch, hợp đồng HLV, trận lớn, World Cup, Club World Cup, nâng hạng HLV) · 7 ngôn ngữ · RPG quản lý CLB',
-    es: 'Little Eleven FC v141 — dos nuevas secretarias (Kim Da-jeong, Cha Yu-na · 5 poses de cuerpo entero cada una · 2.500 wones · ingresos de partido +8%) · 8 escenas (negociación, fichaje oficial, título, contrato de entrenador, partido grande, Mundial, Mundial de Clubes, ascenso de entrenador) · 7 idiomas · RPG de gestión de club',
-    pt: 'Little Eleven FC v141 — duas novas secretárias (Kim Da-jeong, Cha Yu-na · 5 poses de corpo inteiro cada · ₩2.500 · receita de jogo +8%) · 8 cenas (negociação, contratação oficial, título, contrato de técnico, jogo grande, Copa do Mundo, Mundial de Clubes, promoção de técnico) · 7 idiomas · RPG de gestão de clube'
+    ko: '꼬마일레븐 FC — 축구 구단 경영 RPG',
+    en: 'Little Eleven FC — Football Club Management RPG',
+    ja: 'リトルイレブンFC — サッカークラブ経営RPG',
+    'zh-TW': '小足球十一人 FC — 足球俱樂部經營RPG',
+    vi: 'Little Eleven FC — RPG quản lý câu lạc bộ bóng đá',
+    es: 'Little Eleven FC — RPG de gestión de club de fútbol',
+    pt: 'Little Eleven FC — RPG de gestão de clube de futebol'
   };
 
 

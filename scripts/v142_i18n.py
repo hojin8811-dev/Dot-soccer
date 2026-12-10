@@ -106,7 +106,7 @@ T = {
          'La pestaña Anuncios muestra novedades y eventos. Abre [Anuncios] cuando quieras.',
          'A aba Avisos traz novidades e eventos. Abra [Avisos] quando quiser.'],
     # ── 공지 ① 우편함·공지 신설 ──
-    '📬 우편함 · 공지 탭이 생겼습니다 (v142)': ['📬 Mailbox · Notices tabs added (v142)', '📬 メールボックス・お知らせタブができました (v142)', '📬 新增信箱 · 公告分頁 (v142)', '📬 Đã thêm tab Hộp thư · Thông báo (v142)', '📬 Nuevas pestañas Buzón · Anuncios (v142)', '📬 Novas abas Caixa de entrada · Avisos (v142)'],
+    '📬 우편함과 공지가 열렸습니다': ['📬 Mailbox and notices are open', '📬 メールボックスとお知らせがオープン', '📬 信箱與公告已開放', '📬 Hộp thư và thông báo đã mở', '📬 Buzón y anuncios abiertos', '📬 Caixa de entrada e avisos abertos'],
     '선물과 보상이 이제 우편함으로 도착합니다. 닫기 실수로 놓쳐도 우편함에서 다시 받을 수 있어요.':
         ['Gifts and rewards now arrive in the mailbox. If you close a popup by mistake, claim them here again.',
          'ギフトと報酬はメールボックスに届きます。閉じて逃してもここで受け取れます。',
@@ -151,22 +151,20 @@ T = {
          'Hasta el 10/01/2027 23:59. Después, lo reciben los clubes con el pack de apoyo del propietario.',
          'Até 10/01/2027 23:59. Depois disso, clubes com o pacote de apoio do proprietário recebem o benefício.'],
     # ── 공지 ③ v141e ──
-    '⚽ v141e · 경기장과 전술판을 다듬었습니다': ['⚽ v141e · Pitch and tactics board refined', '⚽ v141e・ピッチと戦術ボードを調整しました', '⚽ v141e · 調整了球場與戰術板', '⚽ v141e · Tinh chỉnh sân và bảng chiến thuật', '⚽ v141e · Campo y pizarra táctica afinados', '⚽ v141e · Campo e prancheta tática ajustados'],
-    '기본(평면) 뷰에서 골키퍼가 배경 사진의 골문 앞에 정확히 섭니다. 골이 들어간 공도 사진 그물 안으로 들어갑니다.':
-        ['In the default (flat) view the keeper now stands exactly in front of the goal in the background photo, and scored balls go into the photo net.',
-         '基本(平面)ビューでGKが背景写真のゴール前に正確に立ち、ゴールしたボールも写真のネットに入ります。',
-         '基本(平面)視圖中，門將準確站在背景照片的球門前，進球也會進入照片中的球網。',
-         'Ở chế độ mặc định (phẳng), thủ môn đứng đúng trước khung thành trong ảnh nền và bóng vào lưới ảnh.',
-         'En la vista básica (plana) el portero se sitúa justo ante la portería de la foto y el balón entra en la red de la imagen.',
-         'Na visão padrão (plana) o goleiro fica exatamente na frente do gol da foto e a bola entra na rede da imagem.'],
-    '창단 첫 감독 모달 문구를 "구단주님, 우리 팀을 이끌 초대 감독을 골라 주세요"로 다듬었습니다.':
-        ['The first-coach dialog now reads "Owner, choose the inaugural head coach to lead our team".',
-         '創設時の監督モーダルを「オーナー、私たちのチームを率いる初代監督を選んでください」に整えました。',
-         '創隊首位教練視窗改為「老闆，請挑選帶領我們球隊的首任總教練」。',
-         'Hộp thoại HLV đầu tiên đổi thành "Chủ tịch, hãy chọn HLV trưởng khai lập dẫn dắt đội."',
-         'El diálogo del primer entrenador ahora dice "Propietario, elige al entrenador inaugural que lidere nuestro equipo".',
-         'O diálogo do primeiro técnico agora diz "Proprietário, escolha o técnico inaugural para liderar nosso time".'],
-    '마이팀 전술판은 가로로 돌아가며 ALL · CAP 배지와 이름표가 흰 선 안에 들어옵니다.':
+    '⚽ 경기장과 전술판을 다듬었습니다': ['⚽ Pitch and tactics board refined', '⚽ ピッチと戦術ボードを調整しました', '⚽ 調整了球場與戰術板', '⚽ Tinh chỉnh sân và bảng chiến thuật', '⚽ Campo y pizarra táctica afinados', '⚽ Campo e prancheta tática ajustados'],
+    '기본(평면) 뷰에서 골키퍼가 골문 앞에 정확히 서고, 골이 들어간 공도 골망 안으로 들어갑니다.':
+        ['In the default (flat) view the keeper stands exactly in front of the goal, and scored balls go into the net.',
+         '基本(平面)ビューでGKがゴール前に正確に立ち、ゴールしたボールもネットに入ります。',
+         '基本(平面)視圖中，門將準確站在球門前，進球也會進入球網。',
+         'Ở chế độ mặc định (phẳng), thủ môn đứng đúng trước khung thành và bóng vào lưới.',
+         'En la vista básica (plana) el portero se sitúa justo ante la portería y el balón entra en la red.',
+         'Na visão padrão (plana) o goleiro fica exatamente na frente do gol e a bola entra na rede.'],    '창단할 때 감독을 고르는 창의 안내를 "구단주님, 우리 팀을 이끌 초대 감독을 골라 주세요"로 다듬었습니다.':
+        ['The manager-picking dialog at founding now reads "Owner, choose the inaugural head coach to lead our team".',
+         '創設時に監督を選ぶ画面の案内を「オーナー、私たちのチームを率いる初代監督を選んでください」に整えました。',
+         '創隊時選擇總教練的視窗改為「老闆，請挑選帶領我們球隊的首任總教練」。',
+         'Hộp thoại chọn HLV khi thành lập CLB nay là "Chủ tịch, hãy chọn HLV trưởng khai lập dẫn dắt đội."',
+         'El diálogo para elegir entrenador al fundar ahora dice "Propietario, elige al entrenador inaugural que lidere nuestro equipo".',
+         'A janela de escolha do técnico na fundação agora diz "Proprietário, escolha o técnico inaugural para liderar nosso time".'],    '마이팀 전술판은 가로로 돌아가며 ALL · CAP 배지와 이름표가 흰 선 안에 들어옵니다.':
         ['The My Team tactics board is now horizontal, and ALL · CAP badges and name tags sit inside the white lines.',
          'マイチームの戦術ボードが横向きになり、ALL・CAPバッジと名前が白線の内側に収まります。',
          '我的球隊戰術板改為橫向，ALL · CAP 徽章與名牌都在白線內。',
@@ -174,7 +172,7 @@ T = {
          'La pizarra de Mi equipo ahora es horizontal y las insignias ALL · CAP y los nombres quedan dentro de las líneas.',
          'A prancheta do Meu time agora é horizontal e os selos ALL · CAP e nomes ficam dentro das linhas brancas.'],
     # ── 공지 ④ v141 비서·장면 ──
-    '👩‍💼 v141 · 새 비서 2명과 8대 장면 일러스트': ['👩‍💼 v141 · Two new secretaries and 8 scene illustrations', '👩‍💼 v141・新秘書2名と8つの場面イラスト', '👩‍💼 v141 · 2位新秘書與8大場景插畫', '👩‍💼 v141 · 2 thư ký mới và 8 minh họa bối cảnh', '👩‍💼 v141 · Dos nuevas secretarias y 8 ilustraciones de escenas', '👩‍💼 v141 · Duas novas secretárias e 8 ilustrações de cenas'],
+    '👩‍💼 새 비서 2명과 8가지 특별 장면': ['👩‍💼 Two new secretaries and 8 special scenes', '👩‍💼 新秘書2名と8つの特別な場面', '👩‍💼 2位新秘書與8大特別場景', '👩‍💼 2 thư ký mới và 8 cảnh đặc biệt', '👩‍💼 Dos nuevas secretarias y 8 escenas especiales', '👩‍💼 Duas novas secretárias e 8 cenas especiais'],
     '후생·멘탈 매니저 김다정, 수석 협상 실장 차유나가 2,500원에 합류했습니다. 각 전신 5컷입니다.':
         ['Welfare & mental coach Kim Da-jeong and chief negotiator Cha Yu-na joined for 2,500 won, with five full-body cuts each.',
          '福利・メンタルマネージャーのキム・ダジョン、首席交渉室長のチャ・ユナが2,500ウォンで加入。それぞれ全身5カットです。',

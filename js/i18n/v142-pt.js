@@ -8,7 +8,7 @@
     "[받기]로 하나씩, [모두 받기]로 한 번에 받을 수 있습니다. 오픈 기념 금카드 선물도 우편함에서 영입합니다.": "Resgate uma a uma com [Resgatar] ou todas com [Resgatar tudo]. O presente de carta ouro também é contratado pela caixa de entrada.",
     "[받기]를 누르면 선수 선택 창이 열립니다. 주급 0원 명예 계약이라 구단 운영비가 늘지 않습니다.": "Toque [Resgatar] para abrir a seleção. O contrato honorário sem salário não aumenta as despesas.",
     "{name} 님 영입 완료 — 주급 0원 명예 계약으로 1군에 있습니다.": "{name} entrou — no time principal com contrato honorário sem salário.",
-    "⚽ v141e · 경기장과 전술판을 다듬었습니다": "⚽ v141e · Campo e prancheta tática ajustados",
+    "⚽ 경기장과 전술판을 다듬었습니다": "⚽ Campo e prancheta tática ajustados",
     "감독님, 창단을 진심으로 축하드립니다. 이제 선물과 보상은 모두 우편함으로 도착합니다.": "Treinador, parabéns por fundar o clube. Presentes e recompensas chegam à caixa de entrada.",
     "공지": "Avisos",
     "공지 탭에는 업데이트 소식과 이벤트 안내를 모아 두었습니다. 상단 바 [우편함] 버튼의 빨간 배지로 새 소식을 알려 드려요.": "A aba Avisos reúne novidades e eventos. O selo vermelho em [Caixa de entrada] avisa o que é novo.",
@@ -19,7 +19,7 @@
     "구단주 응원 팩 혜택 · 기간 제한 없음": "Vantagem do pacote de apoio · sem prazo",
     "금카드 1명": "1 jogador de carta ouro",
     "금화 {n}": "{n} de ouro",
-    "기본(평면) 뷰에서 골키퍼가 배경 사진의 골문 앞에 정확히 섭니다. 골이 들어간 공도 사진 그물 안으로 들어갑니다.": "Na visão padrão (plana) o goleiro fica exatamente na frente do gol da foto e a bola entra na rede da imagem.",
+    "기본(평면) 뷰에서 골키퍼가 골문 앞에 정확히 서고, 골이 들어간 공도 골망 안으로 들어갑니다.": "Na visão padrão (plana) o goleiro fica exatamente na frente do gol e a bola entra na rede.",
     "닫기 실수로 놓친 우편도 여기서 다시 받을 수 있어요. 상단 바 [우편함] 버튼의 빨간 배지는 새 소식입니다.": "Mensagens perdidas ao fechar uma janela podem ser resgatadas aqui. O selo vermelho em [Caixa de entrada] indica novidades.",
     "더 보기": "Ver mais",
     "마이팀 전술판은 가로로 돌아가며 ALL · CAP 배지와 이름표가 흰 선 안에 들어옵니다.": "A prancheta do Meu time agora é horizontal e os selos ALL · CAP e nomes ficam dentro das linhas brancas.",
@@ -53,10 +53,10 @@
     "이적 협상 · 오피셜 입단 · 리그 우승 · 재계약 · 빅매치 · 월드컵 · 클럽 월드컵 · 감독 진급 8개 장면에 일러스트를 넣었습니다.": "Ilustrações adicionadas a 8 cenas: negociação, contratação oficial, título da liga, renovação, jogo grande, Copa do Mundo, Mundial de Clubes e promoção de técnico.",
     "접기": "Recolher",
     "정식 오픈 기념 · 금카드 선물": "Celebração de lançamento · Presente carta ouro",
-    "창단 첫 감독 모달 문구를 \"구단주님, 우리 팀을 이끌 초대 감독을 골라 주세요\"로 다듬었습니다.": "O diálogo do primeiro técnico agora diz \"Proprietário, escolha o técnico inaugural para liderar nosso time\".",
+    "창단할 때 감독을 고르는 창의 안내를 \"구단주님, 우리 팀을 이끌 초대 감독을 골라 주세요\"로 다듬었습니다.": "A janela de escolha do técnico na fundação agora diz \"Proprietário, escolha o técnico inaugural para liderar nosso time\".",
     "축하": "Parabéns",
     "후생·멘탈 매니저 김다정, 수석 협상 실장 차유나가 2,500원에 합류했습니다. 각 전신 5컷입니다.": "Kim Da-jeong (bem-estar e mental) e Cha Yu-na (chefe de negociação) entraram por 2.500 wones, com cinco artes de corpo inteiro cada.",
-    "👩‍💼 v141 · 새 비서 2명과 8대 장면 일러스트": "👩‍💼 v141 · Duas novas secretárias e 8 ilustrações de cenas",
-    "📬 우편함 · 공지 탭이 생겼습니다 (v142)": "📬 Novas abas Caixa de entrada · Avisos (v142)"
+    "👩‍💼 새 비서 2명과 8가지 특별 장면": "👩‍💼 Duas novas secretárias e 8 cenas especiais",
+    "📬 우편함과 공지가 열렸습니다": "📬 Caixa de entrada e avisos abertos"
   });
 })(typeof window !== 'undefined' ? window : this);
