@@ -7,9 +7,9 @@
        ① 스페셜 비서 13명 단품 1,900원(v141 신규 2명 2,500원) — DS.SECRETARIES 의 잠금 슬롯과 1:1 · v122 한하늘 포함
           v125 — 카드·결제 확인에 2줄 버프(공통 경기 수익 +5% · 개성 1줄)를 함께 보여 준다.
        ② 세이브 슬롯 확장 2~5번 1,900원 / 슬롯 (1번 무료)
-       ③ 감독 편의 패스 3,900원 (하위·친선 경기 원터치 시뮬 + 전술 프리셋 슬롯 3칸)
+       ③ 30일 감독 패스 3,900원 (30일 기간제 · 자동 갱신 없음 — 무제한 빠른 진행 · ×4 배속 · 전면 광고 제거 · 전술 프리셋 3칸)
        ④ 구단주 응원 팩 1,900원 (1회 · 구단주 뱃지 + 전용 엠블럼·유니폼 색 + 지원금 3,000)
-       ⑤ 광고 제거 패스 3,900원 (리그 3경기마다 5초 스킵 전면 광고 제거)
+       ⑤ (v144 통합) 예전 영구 패스 2종(감독 편의 패스 · 광고 제거 패스)은 상점에서 내렸다 — 이미 산 세이브만 인정
    · 결제 브리지는 어댑터 한 곳(Bridge)에 모은다 — Android WebView(window.AndroidBilling) ·
      TWA(navigator.getDigitalGoodsService) · 테스트(시뮬레이션). 실제 청구는 브리지가 없으면 없다.
    · 구매(권한)는 세이브와 분리해 localStorage['dot-soccer-iap-v1'] 에 남긴다 — 세이브 슬롯을
@@ -31,13 +31,16 @@
      호진님: "금화 충전 1,200 → 5,000 / 3,300 → 15,000 / 5,500 → 30,000 / 9,900 → 65,000"
      v133 — 호진님 지시: "현질 팩을 2배 이상으로 올려라." 가격은 그대로 두고 지급 금화만 상향.
        1,200 → 10,000(×2.00) · 3,300 → 35,000(×2.33) · 5,500 → 70,000(×2.33) · 9,900 → 150,000(×2.31)
+     v144 — 호진님 확정: 지급량을 **절반**으로. 1,200 → 5,000 · 3,300 → 17,500 · 5,500 → 35,000 · 9,900 → 75,000.
      · 소모성이라 owns(보유) 목록에 남기지 않는다(같은 상품을 몇 번이든 다시 산다).
      · 결제 즉시 **현재 열려 있는 구단(S)** 에 금화를 넣고 save() 한다. */
+  /* v144 — 지급량 절반(호진님 확정 2026-12-11): 1,200 → 5,000 · 3,300 → 17,500 · 5,500 → 35,000 · 9,900 → 75,000.
+     가격은 그대로, 지급 금화만 내려 1원당 금화를 v133의 절반으로 되돌린다. */
   var GOLD_PACKS = [
-    { id: 'gold_1200', price: 1200, gold: 10000,  tag: '가볍게',  ico: '💰' },
-    { id: 'gold_3300', price: 3300, gold: 35000,  tag: '인기',    ico: '💰' },
-    { id: 'gold_5500', price: 5500, gold: 70000,  tag: '넉넉히',  ico: '💰' },
-    { id: 'gold_9900', price: 9900, gold: 150000, tag: '최대',    ico: '🏆' }
+    { id: 'gold_1200', price: 1200, gold: 5000,  tag: '가볍게',  ico: '💰' },
+    { id: 'gold_3300', price: 3300, gold: 17500, tag: '인기',    ico: '💰' },
+    { id: 'gold_5500', price: 5500, gold: 35000, tag: '넉넉히',  ico: '💰' },
+    { id: 'gold_9900', price: 9900, gold: 75000, tag: '최대',    ico: '🏆' }
   ];
   var GOLD_NOTE = '현재 열려 있는 구단에 즉시 지급됩니다 (소모성 · 반복 구매 가능)';
   function goldList() {
@@ -69,25 +72,32 @@
     return out;
   }
 
+  /* ═════════ v144 — 패스 통합: '30일 감독 패스' 하나 ═════════
+     호진님 확정(2026-12-11): 영구 패스 2종(감독 편의 패스 · 광고 제거 패스)을 상점 노출에서 빼고
+     **30일 기간제 3,900원 · 자동 갱신 없음** 한 상품으로 통합한다.
+     혜택 4가지 — ① 30일 무제한 빠른 진행(리그·FA컵 포함 전 경기 · 광고 없음) ② 배속 ×4 해금
+                 ③ 전면 광고 제거 ④ 전술 프리셋 3칸.
+     · 기간제라 구매할 때 owns['pass_30d'].until = now + 30일 을 남기고, owns() 가 만료를 판정한다.
+       만료되면 자동으로 잠기고(다시 ×1·×2 · 프리셋 1칸 · 광고 나옴) 같은 상품을 다시 살 수 있다.
+     · 예전 세이브가 이미 산 pass_coach · pass_noads · pass_speed 는 영구 그대로 인정한다(hidden 상품).
+       상점에는 통합 상품만 보이고, 이 셋은 productOf/grant/restore 경로에서만 쓰인다. */
+  var PASS_DAYS = 30, PASS_MS = 30 * 86400000;
   var PASSES = [
-    /* v143 — BUG-21: ×4 배속 단품(1,900). 감독 편의 패스에도 포함된다. */
-    { id: 'pass_speed', kind: 'pass', tab: 'pass', price: 1900, name: '고속 배속 패스',
-      sub: '경기 배속 ×4 해금 · ×1·×2 는 무료',
-      feats: ['경기 상단 배속에 ×4 가 열립니다(빠른 시즌 진행)', '×1·×2 는 누구나 무료', '감독 편의 패스(3,900) 에도 포함'],
-      ico: '⚡' },
-    { id: 'pass_coach', kind: 'pass', tab: 'pass', price: 3900, name: '감독 편의 패스',
-      sub: '하위·친선 경기 원터치 시뮬 · 전술 프리셋 3칸',
-      feats: ['친선·S매치·챌린지·타워 경기를 [⏭ 빠른 진행]으로 한 번에',
-              '우리보다 전력이 6 이상 낮은 리그 상대도 빠른 진행',
-              '내 전술 프리셋 저장칸 1 → 3칸 (슬롯 2·3 개방)',
-              '경기 배속 ×4 해금(고속 배속 패스 포함)'],
+    { id: 'pass_30d', kind: 'pass', tab: 'pass', price: 3900, days: PASS_DAYS, name: '30일 감독 패스',
+      sub: '30일 기간제 · 자동 갱신 없음 — 혜택 4가지',
+      feats: ['⏭ 빠른 진행 무제한 — 리그·FA컵·친선·S매치·챌린지·타워·유저 대전까지, 광고 없이 30일',
+              '⚡ 배속 ×4 해금 (×1 · ×2 는 누구나 무료)',
+              '🚫 전면 광고 제거 — 리그 3경기마다 나오던 5초 광고가 나오지 않습니다',
+              '💾 전술 프리셋 저장칸 1 → 3칸 (슬롯 2·3 개방)',
+              '30일이 지나면 자동으로 잠기고, 다시 구매할 수 있습니다 (자동 갱신 없음)'],
       ico: '⏭' },
-    { id: 'pass_noads', kind: 'pass', tab: 'pass', price: 3900, name: '광고 제거 패스',
-      sub: '리그 3경기마다 나오는 5초 전면 광고를 영구 제거',
-      feats: ['전면 광고(5초 뒤 건너뛰기)가 다시 나오지 않습니다',
-              '게임을 다시 열어도 광고가 나오지 않습니다',
-              '경기·보상·연출은 그대로 — 화면만 끊기지 않습니다'],
-      ico: '🚫' }
+    /* ── 예전 영구 패스 3종 — 상점 카드에는 그리지 않는다(hidden). 이미 산 세이브만 인정. ── */
+    { id: 'pass_coach', kind: 'pass', tab: 'pass', price: 3900, hidden: true, legacy: true,
+      name: '감독 편의 패스', sub: '예전 영구 패스 · 30일 감독 패스와 같은 혜택', feats: [], ico: '⏭' },
+    { id: 'pass_noads', kind: 'pass', tab: 'pass', price: 3900, hidden: true, legacy: true,
+      name: '광고 제거 패스', sub: '예전 영구 패스 · 전면 광고 제거', feats: [], ico: '🚫' },
+    { id: 'pass_speed', kind: 'pass', tab: 'pass', price: 1900, hidden: true, legacy: true,
+      name: '고속 배속 패스', sub: '예전 영구 패스 · 배속 ×4', feats: [], ico: '⚡' }
   ];
   var ONCE = [
     { id: 'owner_pack', kind: 'once', tab: 'club', price: 1900, name: '구단주 응원 팩',
@@ -229,8 +239,24 @@
     catch (e) { global.__DS_IAP_ERR = String((e && e.message) || e); return false; }
   }
   function owns(id) {
-    var o = store().owns;
-    return !!(o && o[id] && o[id].on !== false);
+    var o = store().owns, e = o && o[id];
+    if (!e || e.on === false) { return false; }
+    /* v144 — 기간제(30일 감독 패스)는 until 이 지나면 미보유로 본다 → 자동 잠금·재구매 가능 */
+    if (e.until && Date.now() >= e.until) { return false; }
+    return true;
+  }
+  /* ── v144 — 30일 감독 패스 혜택 4종 (예전 영구 패스도 같은 혜택으로 인정) ── */
+  function passUntil() { var e = store().owns['pass_30d']; return (e && e.until) ? e.until : 0; }
+  function passDaysLeft() { var u = passUntil(); return u > Date.now() ? Math.ceil((u - Date.now()) / 86400000) : 0; }
+  function passExpired() { var e = store().owns['pass_30d']; return !!(e && e.until && Date.now() >= e.until); }
+  function passActive() { return owns('pass_30d'); }
+  function skipUnlimited() { return owns('pass_30d') || owns('pass_coach'); }       /* ① 무제한 빠른 진행 */
+  function speed4On() { return owns('pass_30d') || owns('pass_coach') || owns('pass_speed'); }  /* ② ×4 배속 */
+  function adFree() { return owns('pass_30d') || owns('pass_noads'); }             /* ③ 전면 광고 제거 */
+  function presetsOn() { return owns('pass_30d') || owns('pass_coach'); }          /* ④ 프리셋 3칸 */
+  function dayText(ms) {
+    var d = new Date(ms); function p2(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
   }
   function ownsSlot(n) { return n === 1 || owns('slot_' + n); }
   function ownedCount() {
@@ -255,7 +281,10 @@
       return { ok: true, product: p, consumable: true, ticket: p.tk, count: cnt };
     }
     if (owns(id)) { return { ok: false, error: 'already', product: p }; }
-    st.owns[id] = { at: t, src: src || 'test', token: token || '' };
+    var ent = { at: t, src: src || 'test', token: token || '' };
+    /* v144 — 30일 감독 패스는 구매 순간부터 30일 (자동 갱신 없음) */
+    if (p.days) { ent.until = t + p.days * 86400000; }
+    st.owns[id] = ent;
     st.log.push({ t: t, id: id, k: 'grant', src: src || 'test' });
     if (st.log.length > 60) { st.log.shift(); }
     persist();
@@ -301,6 +330,7 @@
     } catch (e) { global.__DS_IAP_APPLY_ERR = String((e && e.message) || e); }
     /* 광고 브리지에도 알린다(없으면 무시) */
     if (id === 'pass_noads' && owns('pass_noads')) { bridgeAdsRemoved(); }
+    if (id === 'pass_30d' && adFree()) { bridgeAdsRemoved(); }
     if (UI.open) { render(); }
   }
 
@@ -396,7 +426,7 @@
     var st = store();
     st.ad.n = (st.ad.n || 0) + 1;
     persist();
-    if (owns('pass_noads')) { return false; }
+    if (adFree()) { return false; }
     if (st.ad.n % AD_EVERY !== 0) { return false; }
     st.ad.shown = (st.ad.shown || 0) + 1;
     st.ad.last = st.ad.n;
@@ -458,10 +488,10 @@
         '<div class="iad-top"><span class="iad-tag">AD · 광고</span><span class="iad-test">테스트 광고 — 실제 광고가 아닙니다</span></div>' +
         '<div class="iad-body"><div class="iad-art"><b>⚽</b><span class="iad-count">5초</span></div>' +
         '<div class="iad-txt"><b>리그 3경기마다 나오는 전면 광고 자리입니다</b>' +
-        '<span>5초가 지나면 [건너뛰기]가 열립니다. 광고 제거 패스를 보유하면 이 화면이 다시 나오지 않습니다.</span>' +
+        '<span>5초가 지나면 [건너뛰기]가 열립니다. 30일 감독 패스를 보유하면 이 화면이 나오지 않습니다.</span>' +
         '<div class="iad-bar"><i></i></div></div></div>' +
         '<div class="iad-foot"><button type="button" class="iad-skip" data-iap="ad-skip" disabled>건너뛰기 (5)</button>' +
-        (visible() ? '<button type="button" class="iad-buy" data-iap="ad-buy" data-id="pass_noads">광고 제거 패스 · 3,900원</button>' : '') +
+        (visible() ? '<button type="button" class="iad-buy" data-iap="ad-buy" data-id="pass_30d">30일 감독 패스 · 3,900원</button>' : '') +
         '</div></div>';
   }
 
@@ -473,8 +503,9 @@
      · 일반 웹·테스트: 5초 카운트다운 테스트 광고 모달 — 5초 전에 닫으면 미지급,
        5초 뒤 [보상 받기]로 지급한다. AD_ON(자동 전면 광고)과는 완전히 별개다. */
   var REWARD_DEFS = {
-    gold: { key: 'gold', name: '금화 지원금', ico: '💰', amount: 500, perDay: 3,
-      line: '광고를 끝까지 보면 금화 500을 받습니다' },
+    /* v144 — 하루 3회 유지 · 1회 600 금화(최대 1,800). 호진님 확정: 보상형 광고 금화를 낮춘다. */
+    gold: { key: 'gold', name: '금화 지원금', ico: '💰', amount: 600, perDay: 3,
+      line: '광고를 끝까지 보면 금화 600을 받습니다' },
     /* v126 — 회복량은 팀 드링크와 같은 DS.V106.drinkGain(+10). 버튼 문구·로비 바·광고 보상이 한 값으로 움직인다 */
     cond: { key: 'cond', name: '팀 컨디션 회복', ico: '💚',
       amount: (global.DS && global.DS.V106 && global.DS.V106.drinkGain) || 10, perDay: 3,
@@ -482,7 +513,11 @@
     /* v138 — 스카우트 사무소·이적시장 [광고 보고 무료 갱신] — 하루 3회 · 금화 차감 없음.
        지급은 game.js applyAdReward('scout') 이 매물 8명을 새로 뽑는다(금화 0). */
     scout: { key: 'scout', name: '스카우트 무료 갱신', ico: '🔭', amount: 0, perDay: 3,
-      line: '광고를 끝까지 보면 이적시장 매물 8명을 무료로 새로 뽑습니다' }
+      line: '광고를 끝까지 보면 이적시장 매물 8명을 무료로 새로 뽑습니다' },
+    /* v144 — 무과금 유저의 [⏭ 빠른 진행] 스킵권. 광고 1회 = 스킵권 3장, 하루 3회(=최대 9경기).
+       지급은 game.js applyAdReward('skip') 이 세이브(S.skip)에 3장을 더한다. */
+    skip: { key: 'skip', name: '스킵권 3회', ico: '⏭', amount: 3, perDay: 3,
+      line: '광고를 끝까지 보면 빠른 진행 스킵권 3장을 받습니다 (하루 3회 · 최대 9경기)' }
   };
   var RW = { open: false, kind: null, left: 0, timer: null, cb: null, day: '' };
   function todayKey() {
@@ -492,8 +527,9 @@
   }
   function rwState() {
     var st = store(), t = todayKey();
-    if (st.rw.day !== t) { st.rw = { day: t, gold: 0, cond: 0, scout: 0 }; persist(); }
+    if (st.rw.day !== t) { st.rw = { day: t, gold: 0, cond: 0, scout: 0, skip: 0 }; persist(); }
     if (typeof st.rw.scout !== 'number') { st.rw.scout = 0; }
+    if (typeof st.rw.skip !== 'number') { st.rw.skip = 0; }
     return st.rw;
   }
   function rewardDef(kind) { return REWARD_DEFS[kind] || REWARD_DEFS.gold; }
@@ -594,7 +630,7 @@
     } catch (e) { global.__DS_RW_ERR = String((e && e.message) || e); }
     rewardClose();
     rwToast(d.ico + ' ' + d.name + ' · ' + (d.key === 'gold' ? num(d.amount) + ' 금화' :
-      (d.key === 'scout' ? '매물 8명 새로 뽑기' : '컨디션 +' + d.amount)) +
+      (d.key === 'scout' ? '매물 8명 새로 뽑기' : (d.key === 'skip' ? '스킵권 +3장' : '컨디션 +' + d.amount))) +
       ' — 오늘 ' + out.used + '/' + d.perDay);
     return out;
   }
@@ -770,6 +806,8 @@
     if (owns(p.id)) {
       if (p.kind === 'secretary') { return '<button type="button" class="ib-buy owned" data-iap="pick" data-id="' + p.id + '">보유 · 이 비서로</button>'; }
       if (p.kind === 'skin') { return '<button type="button" class="ib-buy owned" data-iap="skinpick" data-id="' + p.id + '">보유 · 장착</button>'; }
+      /* v144 — 30일 감독 패스: 이용 중에는 남은 일수(D-N)를 단추에 바로 적는다 */
+      if (p.kind === 'pass' && p.days) { return '<button type="button" class="ib-buy owned" disabled>이용 중 · D-' + passDaysLeft() + '</button>'; }
       return '<button type="button" class="ib-buy owned" disabled>보유 중 ✓</button>';
     }
     return '<button type="button" class="ib-buy" data-iap="buy" data-id="' + p.id + '">' + won(p.price) + '</button>';
@@ -871,23 +909,29 @@
   }
 
   function passTabHTML() {
-    var list = productsOf('pass'), i, p, h = '';
+    var list = productsOf('pass'), i, p, h = '', act, left, exp;
     /* v138 — 성향 변경권(소모성 · 장수) — 패스 탭 맨 위에 둔다 */
     h += ticketCardsHTML();
     h += '<div class="iap-grid kpass">';
     for (i = 0; i < list.length; i++) {
       p = list[i];
-      /* v140b — 성향 변경권(kind 'ticket')은 위 전용 카드(보유 N장 · 사용하기)에서만 그린다.
-         예전에는 이 루프가 같은 상품을 '영구 · 1회 결제' 카드로 한 번 더 그려 탭에 2개가 떴다. */
-      if (p.kind === 'ticket' || p.tk) { continue; }
-      h += '<div class="ib-card kpass' + (owns(p.id) ? ' have' : '') + '" data-pid="' + p.id + '">' +
+      /* v140b — 성향 변경권(kind 'ticket')은 위 전용 카드에서만 그린다.
+         v144 — 예전 영구 패스 3종(hidden)은 상점에 그리지 않는다(이미 산 세이브만 인정). */
+      if (p.kind === 'ticket' || p.tk || p.hidden) { continue; }
+      act = owns(p.id); left = passDaysLeft(); exp = passExpired();
+      h += '<div class="ib-card kpass v144pass' + (act ? ' have' : '') + '" data-pid="' + p.id + '">' +
         '<div class="ib-pass-top"><span class="ib-ico">' + p.ico + '</span><div class="ib-tt"><b>' + esc(p.name) + '</b><span>' + esc(p.sub) + '</span></div>' +
-        (owns(p.id) ? '<span class="ib-ownpin">보유</span>' : '') + '</div>' +
+        (act ? '<span class="ib-ownpin v144dday">D-' + left + '</span>' : (exp ? '<span class="ib-ownpin v144exp">만료</span>' : '')) + '</div>' +
         '<ul class="ib-feats">' + p.feats.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>' +
-        '<div class="ib-row">' + stateBtn(p) + '<span class="ib-term">영구 · 1회 결제</span></div></div>';
+        '<div class="ib-row">' + stateBtn(p) + '<span class="ib-term">30일 기간제 · 자동 갱신 없음</span></div>' +
+        (act ? '<div class="tiny v144pass-note">남은 기간 <b>D-' + left + '</b> · ' + dayText(passUntil()) + ' 까지 — 끝나면 자동으로 잠기고, 같은 상품을 다시 살 수 있습니다.</div>' :
+          (exp ? '<div class="tiny v144pass-note">지난번 패스가 끝났습니다 — 다시 구매하면 오늘부터 30일입니다.</div>' :
+            '<div class="tiny v144pass-note">결제일부터 30일 · 자동 갱신 없음 · 끝나면 잠금이 그대로 풀립니다.</div>')) +
+        '</div>';
     }
     h += '</div>';
-    h += '<div class="iap-note">감독 편의 패스의 [⏭ 빠른 진행]은 <b>실제 경기 엔진</b>으로 90분을 끝까지 진행합니다. 골·평점·폼·결과서·승점이 정상 경기와 똑같이 남습니다.</div>';
+    h += '<div class="iap-note">30일 감독 패스의 [⏭ 빠른 진행]은 <b>실제 경기 엔진</b>으로 90분을 끝까지 진행합니다. 골·평점·폼·결과서·승점이 정상 경기와 똑같이 남습니다. ' +
+      '<b>무과금</b>이면 광고 1회로 스킵권 3장(하루 3회 · 최대 9경기)을 받아 같은 [⏭ 빠른 진행]을 씁니다.</div>';
     return h;
   }
 
@@ -939,6 +983,10 @@
       '<div class="ic-mid"><div class="ic-art">' + (p.art ? '<i style="background-image:url(\'' + p.art + '?v=94&b=97\')"></i>' : '<b>' + p.ico + '</b>') + '</div>' +
       '<div class="ic-tx"><span>' + esc(p.sub || '') + '</span>' +
       (p.kind === 'gold' ? '<em class="ic-gold">' + esc(GOLD_NOTE) + '</em>' : '') +
+      /* v144 — 30일 기간제는 결제 확인 시트에도 기간·자동 갱신 없음·만료일을 적는다 */
+      (p.kind === 'pass' && p.days ? '<em class="ic-term">30일 기간제 · 자동 갱신 없음</em>' +
+        '<div class="ic-days">결제일부터 <b>30일</b> · 만료 예정 <b>' + dayText(Date.now() + p.days * 86400000) +
+        '</b> — 끝나면 자동으로 잠기고 다시 구매할 수 있습니다.</div>' : '') +
       ((p.buffs && p.buffs.length) ? '<div class="ic-buffs">' +
         p.buffs.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>' : '') +
       (test ? '<em class="ic-test">테스트 결제 · 실제로 청구되지 않습니다</em>' :
@@ -985,6 +1033,8 @@
           toast('✅ 금화 ' + num(g.gold) + ' 충전 완료' + (g.money != null ? ' — 보유 ' + num(g.money) : '') + (Bridge.kind() === 'test' ? ' (테스트 결제)' : ''));
         } else if (p.kind === 'ticket') {
           toast('✅ ' + p.name + ' ' + (g.count != null ? g.count : 1) + '장 보유' + (Bridge.kind() === 'test' ? ' (테스트 결제)' : '') + ' — [사용하기]로 선수를 고르세요');
+        } else if (p.kind === 'pass' && p.days) {
+          toast('✅ 30일 감독 패스 시작 — D-' + passDaysLeft() + ' · 무제한 빠른 진행 · ×4 배속 · 광고 제거 · 프리셋 3칸' + (Bridge.kind() === 'test' ? ' (테스트 결제)' : ''));
         } else {
           toast('✅ ' + p.name + ' 해금 완료' + (Bridge.kind() === 'test' ? ' (테스트 결제)' : ''));
         }
@@ -1074,10 +1124,10 @@
       return;
     }
     if (a === 'ad-buy') {
-      /* 광고 화면에서 바로 광고 제거 패스를 산다 — 광고를 닫고 상점의 그 상품으로 */
+      /* 광고 화면에서 바로 30일 감독 패스를 산다 — 광고를 닫고 상점의 그 상품으로 */
       adClose(false);
-      open('pass', t.getAttribute('data-id') || 'pass_noads');
-      return askBuy(t.getAttribute('data-id') || 'pass_noads');
+      open('pass', t.getAttribute('data-id') || 'pass_30d');
+      return askBuy(t.getAttribute('data-id') || 'pass_30d');
     }
   }
 
@@ -1098,7 +1148,7 @@
     }
     /* game.js 가 준비됐으면 이미 산 상품을 세이브에 반영한다(비서 해금·지원금) */
     try { if (DS.game && DS.game.iap && DS.game.iap.apply) { DS.game.iap.apply(null); } } catch (e) { /* 무시 */ }
-    try { if (owns('pass_noads')) { bridgeAdsRemoved(); } } catch (e2) { /* 무시 */ }
+    try { if (adFree()) { bridgeAdsRemoved(); } } catch (e2) { /* 무시 */ }
   }
 
   /* ═════════════════════════ 7. 바깥에 내놓는 API (game.js · QA 하네스) ═════════════════════════ */
@@ -1147,24 +1197,34 @@
     rewardGrant: rewardGrant,
     rewardState: function () {
       var r = rwState();
-      return { day: r.day, today: todayKey(), gold: r.gold || 0, cond: r.cond || 0, scout: r.scout || 0,
-        leftGold: rewardLeft('gold'), leftCond: rewardLeft('cond'), leftScout: rewardLeft('scout'), open: RW.open, left: RW.left };
+      return { day: r.day, today: todayKey(), gold: r.gold || 0, cond: r.cond || 0, scout: r.scout || 0, skip: r.skip || 0,
+        leftGold: rewardLeft('gold'), leftCond: rewardLeft('cond'), leftScout: rewardLeft('scout'), leftSkip: rewardLeft('skip'), open: RW.open, left: RW.left };
     },
     rewardClose: rewardClose,
     /* v102b — 시청 확인 광고(창단식 감독·선수 리롤) — 보상 카운터 없음 */
     adWatch: adWatch,
-    adState: function () { return { open: AD.open, left: AD.left, n: store().ad.n, shown: store().ad.shown, adEvery: AD_EVERY, owned: owns('pass_noads') }; },
+    adState: function () { return { open: AD.open, left: AD.left, n: store().ad.n, shown: store().ad.shown, adEvery: AD_EVERY, owned: adFree() }; },
     /* 편의 기능 — game.js 가 판정한다(kind 화이트리스트) */
     quickOK: function (kind) {
-      if (!owns('pass_coach')) { return false; }
+      if (!skipUnlimited()) { return false; }
       return kind === 'smatch' || kind === 'challenge' || kind === 'tower' || kind === 'hof' || kind === 'farewell';
     },
-    presetSlots: function () { return owns('pass_coach') ? 3 : 1; },
+    presetSlots: function () { return presetsOn() ? 3 : 1; },
+    /* v144 — 30일 감독 패스 혜택 4종 (예전 영구 패스도 같은 혜택으로 인정) */
+    pass: {
+      active: passActive, unlimitedSkip: skipUnlimited, speed4: speed4On, adFree: adFree, presets: presetsOn,
+      daysLeft: passDaysLeft, until: passUntil, expired: passExpired,
+      days: PASS_DAYS, price: 3900, id: 'pass_30d',
+      left: function () { return rewardLeft('skip'); }, leftOf: rewardLeft
+    },
     state: function () {
       return {
         visible: visible(), admin: admin(), public: IAP_PUBLIC, bridge: Bridge.kind(),
         owns: Object.keys(store().owns), owned: ownedCount(),
-        ad: store().ad, presetSlots: owns('pass_coach') ? 3 : 1,
+        ad: store().ad, presetSlots: presetsOn() ? 3 : 1,
+        pass: { active: passActive(), daysLeft: passDaysLeft(), until: passUntil(), expired: passExpired(),
+                unlimitedSkip: skipUnlimited(), speed4: speed4On(), adFree: adFree() },
+        skipAdsLeft: rewardLeft('skip'),
         open: UI.open, tab: UI.tab, busy: UI.busy, confirm: UI.confirm && UI.confirm.id
       };
     }

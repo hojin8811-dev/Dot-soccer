@@ -114,6 +114,14 @@
     clearTimeout(TOAST_T);
     TOAST_T = setTimeout(function () { box.classList.remove('on'); }, 1900);
   }
+  /* v144 — 화면을 넘길 때 남아 있던 토스트를 즉시 걷는다.
+     제보: 경기 중 "교체 완료" 토스트가 경기 종료·결과서 위로 따라 올라왔다.
+     화면 전환(탭·경기 시작·경기 종료) 순간에는 다음 화면에 묻은 안내가 더 정확하다. */
+  function toastClear() {
+    var box = document.getElementById('toast');
+    if (TOAST_T) { clearTimeout(TOAST_T); TOAST_T = null; }
+    if (box) { box.classList.remove('on'); box.textContent = ''; }
+  }
   /* v116 — 좁은 자리용 이름. 한국 이름(3글자)은 그대로, 4글자(남궁민수 등)는 첫 글자를 덜어 3글자로.
      '이름 성' 처럼 공백이 든 라틴권 이름은 자르지 않는다(예전 rule 은 'Haruto' → 'aruto' 로 잘랐다).
      v108 이름 버그로 저장된 '태양 윤' 도 이 함수 덕에 '양 윤' 으로 잘려 보였으니, 저장 이름은 v116 에서
@@ -1860,6 +1868,8 @@
   /* 관리자 모드 경기 스킵 — 엔진이 뜨는 순간을 기다렸다가 90분을 즉시 시뮬레이션한다 */
   function closeMatchOverlays() {
     var ov = document.getElementById('m-overlay');
+    /* v144 — 경기 종료·화면 전환 때 묻은 토스트도 같이 걷는다 */
+    toastClear();
     if (!ov) { return; }
     if (ov.classList.contains('on') && (ov.querySelector('.adv-panel') || ov.querySelector('.tut') ||
         ov.querySelector('.sub-panel') || ov.querySelector('.cond-panel'))) {
@@ -1895,7 +1905,7 @@
        · 스페셜 비서 해금        → S.secretary.unlocked
        · 구단주 응원 팩(1회)     → 지원금 3,000 (세이브당 1번) + 헤더 👑 뱃지
        · 세이브 슬롯 2~5         → localStorage 'dot-soccer-v3-slot-N' (1번은 기존 세이브 키 그대로)
-       · 감독 편의 패스          → 하위·친선 경기 [⏭ 빠른 진행] + 전술 프리셋 3칸
+       · 30일 감독 패스(v144 통합) → 전 경기 무제한 [⏭ 빠른 진행] + ×4 배속 + 광고 제거 + 전술 프리셋 3칸
      상점은 테스트 기간이라 관리자 모드(로고 5연타 · ?admin=1)에서만 보인다(iap.js 의 IAP_PUBLIC). */
   var LIVE_KIND = 'league';
   var MATCH_FACE = null;      /* v143 — 진행 중 경기의 상대 표기 고정값(상단 바) */
@@ -1903,10 +1913,52 @@
   function iapShopOn() { return !!(DS.IAP && DS.IAP.visible && DS.IAP.visible()); }
   function iapOwns(id) { return !!(DS.IAP && DS.IAP.owns && DS.IAP.owns(id)); }
   function iapWon(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원'; }
-  /* 하위·친선 경기인가 — 친선·S매치·챌린지·타워는 늘, 리그는 '우리보다 6 이상 약한 상대'만 */
-  function quickSimEligible(kind) {
-    if (!iapOwns('pass_coach')) { return false; }
-    if (DS.IAP.quickOK && DS.IAP.quickOK(kind)) { return true; }
+  /* ═════════════════ v144 — ⏭ 빠른 진행 조건 · 스킵권 ═════════════════
+     호진님 확정(2026-12-11):
+       · 30일 감독 패스(예전 감독 편의 패스 포함) — 리그·FA컵 포함 **모든 경기**에서 광고 없이 무제한.
+         (v143 의 '내 전력 − 상대 전력 ≥ 6' 제한은 패스 보유자에게서 없앤다)
+       · 무과금 — 친선·S매치·챌린지·타워·명전·고별전은 늘, 리그는 '우리보다 6 이상 약한 상대'만.
+         실행할 때 스킵권 1장을 쓰고, 없으면 [광고 보고 스킵권 3장 받기] 시트를 연다.
+         스킵권 광고는 **하루 3회(최대 9경기)**, 자정(0시)에 다시 3회로 충전된다. */
+  var SKIP_KINDS = { smatch: 1, challenge: 1, tower: 1, hof: 1, farewell: 1 };
+  var skipPendingKind = null;
+  function skipPass() { try { return !!(DS.IAP && DS.IAP.pass && DS.IAP.pass.unlimitedSkip()); } catch (e) { return false; } }
+  function skipState() {
+    if (!S) { return { n: 0 }; }
+    if (!S.skip || typeof S.skip !== 'object') { S.skip = { n: 0 }; }
+    if (typeof S.skip.n !== 'number' || !isFinite(S.skip.n)) { S.skip.n = 0; }
+    S.skip.n = Math.max(0, Math.round(S.skip.n));
+    return S.skip;
+  }
+  function skipTickets() { return skipState().n; }
+  function skipAdd(n) {
+    var st = skipState();
+    st.n = Math.max(0, st.n + Math.round(n || 0));
+    if (S) { if (!S.log) { S.log = []; } S.log.push('⏭ 스킵권 +' + Math.round(n || 0) + '장 (보유 ' + st.n + '장)'); }
+    save();
+    return st.n;
+  }
+  function skipSpend(n) {
+    var st = skipState(), want = Math.max(1, Math.round(n || 1));
+    if (st.n < want) { return false; }
+    st.n -= want;
+    if (S) { if (!S.log) { S.log = []; } S.log.push('⏭ 빠른 진행 — 스킵권 ' + want + '장 사용 (남은 ' + st.n + '장)'); }
+    save();
+    return true;
+  }
+  function skipAdsLeft() { return adRewardLeft('skip'); }
+  /* v144 — [⏭ 빠른 진행] 버튼 문구·툴팁 (패스 = 무제한 / 무과금 = 스킵권 장수) */
+  function quickBtnLabel() { return skipPass() ? '⏭ 빠른 진행' : '⏭ 빠른 진행 · 스킵권 ' + skipTickets(); }
+  function quickBtnTitle() {
+    return skipPass()
+      ? '30일 감독 패스 · 리그·FA컵 포함 전 경기 90분을 실제 엔진으로 즉시 진행'
+      : '스킵권 1장으로 90분을 실제 엔진으로 즉시 진행 · 광고 1회 = 3장(하루 3회) · 30일 감독 패스는 무제한';
+  }
+  /* 이 경기가 빠른 진행 대상인가 — 패스 = 전 경기 / 무과금 = 하위·친선 + 리그 6 이상 */
+  function quickSimKindOK(kind) {
+    if (!kind || kind === 'none') { return false; }
+    if (skipPass()) { return true; }
+    if (SKIP_KINDS[kind]) { return true; }
     if (kind === 'league') {
       var o = currentOpponent();
       if (!o) { return false; }
@@ -1914,6 +1966,8 @@
     }
     return false;
   }
+  /* 버튼을 그릴지 — 조건을 만족하면 스킵권이 0장이어도 보여 준다(누르면 광고 안내) */
+  function quickSimEligible(kind) { return !!S && quickSimKindOK(kind); }
   /* 산 상품을 세이브에 반영 — iap.js 가 부팅·구매 때마다 부른다(여러 번 불러도 안전) */
   function iapApply(id) {
     var i, s, changed = false, x = secState();
@@ -2417,7 +2471,7 @@
         bkSec('⏱', '경기 운영', '90분을 어떻게 쓰는가') +
         bkCards([
           ['교체 5명', '경기당 최대 <b>5명</b>. 하프타임 추천서는 체력 <b>62%</b>·후반 예상 55% 기준으로 같은 포지션 벤치를 1:1로 제안합니다.'],
-          ['[자동] · 배속', '[자동]을 켜 두면 다음 경기도 켜진 채 시작합니다. 배속 <b>×1/×2/×3</b> — ×1에서 90분 = 168초, 고배속에서도 슬로모션은 남습니다.'],
+          ['[자동] · 배속', '[자동]을 켜 두면 다음 경기도 켜진 채 시작합니다. 배속 <b>×1/×2/×4</b> — ×1·×2 는 무료, ×4 는 30일 감독 패스에서 열립니다(×1에서 90분 = 168초).'],
           ['전술 카드', '모멘텀을 쓰는 승부처 카드 <b>24종</b>, 지속 <b>10~32초</b>. 경기당 개입은 감독 등급이 정합니다 — <b>동 3 · 은 4 · 금 5 · 레전드 6회</b>. 손패는 덱 6장에서 3장, <b>수동은 쿨타임 없음</b>. [자동]은 등급 간격(동 28 · 은 21 · 금 17 · 레 14분)으로 나눠 쏩니다.'],
           ['하프타임 팀 토크', '자동 개입 중이거나 지난 경기에서도 교체창·추천서의 회색 상자를 누르면 열립니다. 고른 한마디는 하프타임 창에 표시.'],
           ['승부처 전술 팁', '하프타임·후반에 한 줄 힌트를 띄웁니다(경기당 최대 2회). 이 백과사전 하단의 토글로 끄고 켭니다.']
@@ -2458,7 +2512,7 @@
         bkSec('🏛', '구단 — 시설·프레스티지·전지훈련') +
         bkCards([
           ['시설 (고정)', '훈련 Lv.4(특훈 +32%) · 메디컬 Lv.2(회복 +4) · 상점·팬클럽 Lv.4 · 아카데미 Lv.4. 시설은 처음부터 이 수치로 갖춰져 있고 따로 짓지 않습니다.'],
-          ['구장 프레스티지 (8단)', '총 <b>420,000</b> — 매치데이 <b>+19%</b> · 승리 팬 <b>+14%</b> · 시작 컨디션 <b>+5</b> · 스폰서 +3% · 훈련 +5% · 시즌 명성 +3.'],
+          ['구장 프레스티지 (8단)', '총 <b>294,000</b> — 매치데이 <b>+19%</b> · 승리 팬 <b>+14%</b> · 시작 컨디션 <b>+5</b> · 스폰서 +3% · 훈련 +5% · 시즌 명성 +3.'],
           ['특급 해외 전지훈련', '<b>6,500</b> · 시즌 <b>2회</b> · 전 선수 EXP <b>+900</b> · 컨디션 +8 · 팬 +300.'],
           ['스폰서 (시즌 1곳)', '승리 수당형(승리 900+) · 관중 수익형(홈 1,400+) · 유망주 지원형(유소년 육성 +15%). 공짜 기본 스폰서는 없습니다.'],
           ['팬 입장료 보너스', '팬 <b>2,000명</b>당 홈 입장료(매치데이) <b>+1%</b> · 상한 <b>+10%</b>(팬 20,000명). <b>홈 리그·대륙·타워 경기만</b>이고 원정·FA컵은 제외. 예) 팬 1,280명 → +0% · 6,000명 → +3% · 20,000명 이상 → +10%.'],
@@ -2472,8 +2526,8 @@
           ['비서 보유 누적 보너스', '스페셜 비서를 <b>보유한 수만큼</b> 경기 수익 <b>+2%</b> · 경기 EXP <b>+2%</b>가 상시 누적됩니다(1명 +2% / 전지 ' + secPremiumCount() + '명 <b>+' + Math.round(secPremiumCount() * SEC_OWN_PER * 100) + '%</b>). <b>장착(모신) 비서의 효과(공통 +5%)와 별개</b>로 더해집니다. 현재 수치는 <b>비서실</b>과 상점 <b>스페셜 비서</b> 탭 상단에서 같은 값으로 볼 수 있습니다.'],
           ['구단주 응원 팩', '<b>1,900원</b> (1회) — 👑 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 <b>3,000</b> + <b>매 시즌 시작 1,500</b>. 오픈 이벤트(2027-01-10)가 끝난 뒤에도 <b>특별 금카드 1명 영입</b>이 함께 들어옵니다(구단마다 1회 · OVR 69 · 주급 0원).'],
           ['폭죽·엠블럼 스킨', '단품 <b>900원</b> 통일(비소모성 · 영구). 골 폭죽 5종 · 엠블럼 5종 중 기본 2종(<b>황금 불꽃</b>·<b>클래식</b>)은 무료. 득점 연출 색·모양과 구단 문장 테두리가 바뀌고, 이미 보유한 스킨은 그대로 쓸 수 있습니다.'],
-          ['금화 충전', '구단 상점 <b>금화 충전</b> 탭 — <b>1,200원 10,000 · 3,300원 35,000 · 5,500원 70,000 · 9,900원 150,000</b>. <b>소모성(반복 구매)</b>이고 결제 즉시 <b>현재 열려 있는 구단</b>에 들어가 세이브에 저장됩니다(다른 슬롯 구단에는 가지 않습니다).'],
-          ['보상형 광고 금화', '하루 <b>3회</b> · 1회 <b>금화 500</b>(하루 1,500). 팀 컨디션 회복(+10)도 같은 3회 안에서 고릅니다.'],
+          ['금화 충전', '구단 상점 <b>금화 충전</b> 탭 — <b>1,200원 5,000 · 3,300원 17,500 · 5,500원 35,000 · 9,900원 75,000</b>. <b>소모성(반복 구매)</b>이고 결제 즉시 <b>현재 열려 있는 구단</b>에 들어가 세이브에 저장됩니다(다른 슬롯 구단에는 가지 않습니다).'],
+          ['보상형 광고 금화', '하루 <b>3회</b> · 1회 <b>금화 600</b>(하루 최대 1,800). 팀 컨디션 회복(+10)도 같은 3회 안에서 고릅니다.'],
           ['파산 보호', '<b>1~3시즌</b>은 주급을 3번 연속 못 줘도 파산하지 않습니다 — <b>[구단 이어가기]</b>를 누르면 긴급 구제 지원금 <b>1,500금화</b>가 지금 구단에 들어옵니다. <b>4시즌부터</b>는 같은 상황이 실제 파산이라 <b>[새 구단으로 재도전]</b>만 남습니다(지금 슬롯 리셋). 주급을 한 번이라도 전액 지급하면 위기 횟수는 0으로 돌아갑니다.']
         ]) +
         '<div class="bk-note">수입 = 중계권(1부 500 · 2부 240, ×0.62 반영) + 홈 매치데이 + 스폰서 + 상금. 지출 = 1군 18명 주급 + 영입·특훈·드링크. 2군·유소년은 주급이 없습니다.</div>';
@@ -3936,7 +3990,7 @@
     { k: 'sub', sel: '.m-acts button[data-act="subs"]', title: '③ 체력 60% 아래면 교체',
       body: '주전 체력이 <b>60% 아래</b>로 떨어지면 교체 후보입니다. 하프타임에는 수석코치 추천서가 체력 62%·후반 예상 55%를 기준으로 1:1 교체를 제안합니다 (최대 5명).' },
     { k: 'speed', sel: '#m-speeds', title: '④ 배속과 화면',
-      body: '×2·×3로 빠르게 돌리다가 <b>승부처에서 ×1로 내려</b> 지시·카드를 쓰세요. Ⅱ로 멈추고, [📺 중계]를 누르면 전술 전체가 보이는 전체뷰로 바뀝니다.' }
+      body: '×2·×4로 빠르게 돌리다가 <b>승부처에서 ×1로 내려</b> 지시·카드를 쓰세요. Ⅱ로 멈추고, [📺 중계]를 누르면 전술 전체가 보이는 전체뷰로 바뀝니다.' }
   ];
   function tutState() {
     if (!S.tut) { S.tut = { done: false, step: 0, runs: 0 }; }
@@ -6023,7 +6077,7 @@
      동작은 클럽 > 구단의 [팀 휴식]·[체력 드링크]와 같은 restTeam()/conddrink 를 쓴다. */
   /* ═════════ v98 ⑩ · ⑪ — 보상형 광고(하루 3회) ═════════
      호진님: "하루３번 광고보고 돈 수급하게" · "체력도 보상형 광고"
-     · 금화 지원금 500(v133 — 1,000 에서 하향) · 팀 체력 +10(v126 — DS.V106.drinkGain), 각각 하루 3회(iap.js 가 로컬 날짜로 센다).
+     · 금화 지원금 600(v144 — 하루 3회 · 최대 1,800) · 팀 체력 +10(v126 — DS.V106.drinkGain), 각각 하루 3회(iap.js 가 로컬 날짜로 센다).
      · 유저가 직접 누를 때만 열린다 — 자동 전면 광고(AD_ON)와는 별개다. */
   function adRewardLeft(kind) {
     try { return (DS.IAP && DS.IAP.rewardLeft) ? DS.IAP.rewardLeft(kind) : 0; } catch (e) { return 0; }
@@ -6033,7 +6087,7 @@
   }
   /* v128 — 보상형 광고 금화 지원금 액수(iap.js REWARD_DEFS.gold.amount). 문구가 코드와 따로 놀지 않게 한 곳에서 읽는다 */
   function adGoldAmt() {
-    try { return fmt(DS.IAP.rewardDefs().gold.amount); } catch (e) { return '1,000'; }
+    try { return fmt(DS.IAP.rewardDefs().gold.amount); } catch (e) { return '600'; }
   }
   function applyAdReward(kind, amount) {
     var out = { ok: true, kind: kind };
@@ -6048,6 +6102,10 @@
     } else if (kind === 'scout') {
       /* v138 — 스카우트 무료 갱신: 금화 차감 없이 매물 8명을 새로 뽑는다 */
       out.market = freeMarketRefresh();
+    } else if (kind === 'skip') {
+      /* v144 — 무과금 스킵권: 광고 1회 = 3장 (하루 3회 · 최대 9경기) */
+      out.added = Math.round(amount || 3);
+      out.tickets = skipAdd(out.added);
     }
     save();
     try { renderAll(); } catch (e2) { /* 경기 중이면 화면이 없다 */ }
@@ -6074,21 +6132,70 @@
     try { renderShop(); } catch (eFR) { /* 화면 밖 */ }
     return { ok: true, n: S.transfer.listings.length, money: S.money };
   }
-  /* v143 — BUG-21: 고속 배속(×4)은 '고속 배속 패스' 또는 '감독 편의 패스' 보유 시 열린다 */
+  /* v144 — 배속 ×4 는 30일 감독 패스(예전 고속 배속·감독 편의 패스 포함) 보유 시 열린다 */
   function speedPassOn() {
-    try {
-      return !!(DS.IAP && DS.IAP.owns && (DS.IAP.owns('pass_speed') || DS.IAP.owns('pass_coach')));
-    } catch (e) { return false; }
+    try { return !!(DS.IAP && DS.IAP.pass && DS.IAP.pass.speed4()); } catch (e) { return false; }
   }
   function speedLockSheet() {
     var pub = !!(DS.IAP && DS.IAP.state && DS.IAP.state().public);
-    setSheet('⚡ 고속 배속 — ×4',
-      '<div class="tiny" style="line-height:1.6">×1·×2 는 누구나 무료입니다. <b>×4 배속</b>은 <b>고속 배속 패스(1,900원)</b> 또는 ' +
-      '<b>감독 편의 패스(3,900원)</b> 를 보유하면 열립니다.' +
+    setSheet('⚡ 배속 — ×1 · ×2 · ×4',
+      '<div class="tiny" style="line-height:1.6">×1·×2 는 누구나 무료입니다. <b>×4 배속</b>은 <b>30일 감독 패스(3,900원)</b> 를 보유하면 열립니다. ' +
+      '패스는 <b>30일 기간제 · 자동 갱신 없음</b>이고, 무제한 빠른 진행 · 전면 광고 제거 · 전술 프리셋 3칸도 함께 옵니다.' +
       (pub ? '' : '<br><span class="tiny muted">지금은 테스트 기간이라 상점이 관리자 모드에서만 열립니다.</span>') + '</div>' +
       '<div class="row" style="gap:6px;margin-top:8px">' +
-      (pub ? '<button class="btn primary grow" data-act="speedbuy" data-id="pass_speed">고속 배속 패스 · 1,900</button>' : '') +
+      (pub ? '<button class="btn primary grow" data-act="speedbuy" data-id="pass_30d">30일 감독 패스 · 3,900</button>' : '') +
       '<button class="btn ghost grow" data-act="closemodal">닫기</button></div>', 'speed-sheet');
+  }
+  /* v144 — 무과금 [⏭ 빠른 진행] 안내 시트: 스킵권이 없을 때(광고 3장 · 하루 3회) */
+  function skipSheet(kind) {
+    skipPendingKind = kind || null;
+    var left = skipTickets(), ads = skipAdsLeft(), max = adRewardMax('skip');
+    setSheet('⏭ 빠른 진행 — 스킵권',
+      '<div class="tiny" style="line-height:1.6">빠른 진행은 <b>90분을 실제 경기 엔진</b>으로 즉시 돌립니다 — 골·평점·폼·결과서·승점이 정상 경기와 똑같이 남습니다.</div>' +
+      '<div class="card tight" style="margin:8px 0">' +
+      '<div class="rline"><span>⏭ 보유 스킵권</span><b style="margin-left:auto">' + left + '장</b></div>' +
+      '<div class="rline"><span>📺 오늘 스킵권 광고</span><b style="margin-left:auto">' + (max - ads) + '/' + max + ' 사용' + (ads > 0 ? ' · ' + ads + '회 남음' : '') + '</b></div></div>' +
+      (left > 0
+        ? '<button class="btn primary wide" data-act="skipticketuse">스킵권 1장 쓰고 빠른 진행 (' + left + '장)</button>' +
+          (ads > 0
+            ? '<button class="btn dark wide" style="margin-top:5px" data-act="skipad">📺 광고 보고 스킵권 3장 더 받기 (' + ads + '/' + max + ')</button>'
+            : '<div class="tiny" style="margin:5px 0 2px;color:#ffd7a0;line-height:1.5"><b>오늘 스킵권 광고를 모두 사용했습니다</b> (내일 초기화) · 30일 감독 패스로 무제한</div>' +
+              '<button class="btn gold wide" data-act="passbuy">⏭ 30일 감독 패스 · 3,900원</button>')
+        : (ads > 0
+          ? '<button class="btn primary wide" data-act="skipad">📺 광고 보고 스킵권 3장 받기 (' + ads + '/' + max + ')</button>'
+          : '<div class="tiny" style="margin:2px 0 6px;color:#ffd7a0;line-height:1.55"><b>오늘 스킵권 광고를 모두 사용했습니다</b> (내일 0시 초기화) · 30일 감독 패스로 무제한</div>' +
+            '<button class="btn gold wide" data-act="passbuy">⏭ 30일 감독 패스 · 3,900원</button>')) +
+      '<div class="tiny muted" style="margin-top:6px;line-height:1.5">광고 1회 = 스킵권 3장 · 하루 3회(최대 9경기)까지. 30일 감독 패스는 30일 동안 <b>리그·FA컵 포함 모든 경기</b>를 광고 없이 무제한으로 빠르게 진행합니다.</div>' +
+      (left > 0 ? '<button class="btn ghost wide" style="margin-top:6px" data-act="closemodal">닫기</button>' : ''), 'skip-sheet');
+  }
+  /* v144 — 배속 버튼 다시 칠하기.
+     경기 중 다른 툴바 버튼(컷인·시점·음소거·일시정지)을 누르거나 후반이 시작돼도
+     선택한 배속(×2 등)이 화면에서 ×1 로 되돌아가지 않게, 버튼 표시를 **엔진의 M.speed** 에서 다시 읽어 맞춘다.
+     (버튼 다섯 개는 화면이 새로 그려질 때 ×1 이 켜진 채로 만들어지므로 한 번 더 맞춰 준다) */
+  var matchSpeedSel = 1;
+  function paintSpeeds() {
+    var sp = 1;
+    try { sp = (DS.Match && DS.Match.v91) ? (DS.Match.v91().speed || 1) : 1; } catch (eSp) { sp = 1; }
+    var on = speedPassOn();
+    if (sp >= 4 && !on) { sp = 2; try { DS.Match.setSpeed(2); } catch (eSp2) { /* 무시 */ } }
+    if (DS.Match && DS.Match.running && matchSpeedSel && sp !== matchSpeedSel) {
+      /* 경기 중에는 감독이 마지막으로 고른 배속을 그대로 쓴다 */
+      sp = matchSpeedSel;
+      try { DS.Match.setSpeed(sp); } catch (eSp3) { /* 무시 */ }
+    }
+    var btns = document.querySelectorAll('#m-speeds button'), i, v;
+    for (i = 0; i < btns.length; i++) {
+      v = parseInt(btns[i].getAttribute('data-v'), 10) || 1;
+      btns[i].classList.toggle('on', v === sp);
+      if (v >= 4) {
+        btns[i].classList.toggle('locked', !on);
+        btns[i].textContent = '×4' + (on ? '' : '🔒');
+        if (on) { btns[i].removeAttribute('aria-disabled'); btns[i].removeAttribute('title'); }
+        else { btns[i].setAttribute('aria-disabled', 'true'); btns[i].setAttribute('title', '×4 배속 — 30일 감독 패스(3,900원 · 30일)'); }
+      }
+    }
+    global.__DS_SPEED_UI = sp;
+    return sp;
   }
   function startAdReward(kind) {
     if (!DS.IAP || !DS.IAP.rewardShow) { toast('광고를 불러올 수 없습니다.'); return false; }
@@ -6402,7 +6509,7 @@
       heroHTML = '<div class="lb-hero' + (isCup ? ' cup' : '') + '">' +
         '<div class="lb-hero-art"></div><div class="lb-hero-fig"></div>' +
         (adminOn() ? '<button class="lb-adm" data-act="adminskip" title="관리자 모드 · 90분 경기를 즉시 시뮬레이션">⏭ 스킵</button>' : '') +
-        (!adminOn() && quickSimEligible(isCup ? 'cup' : 'league') ? '<button class="lb-adm lb-qs" data-act="quicksim" title="감독 편의 패스 · 90분을 실제 엔진으로 즉시 진행">⏭ 빠른 진행</button>' : '') +
+        (!adminOn() && quickSimEligible(isCup ? 'cup' : 'league') ? '<button class="lb-adm lb-qs" data-act="quicksim" title="' + esc(quickBtnTitle()) + '">' + quickBtnLabel() + '</button>' : '') +
         '<div class="lb-hero-in"><div class="lb-hero-copy">' +
         topHTML +
         '<div class="lb-teams">' +
@@ -6534,6 +6641,9 @@
       '</div></div>';
 
     paintEmblems(box);
+    /* v144 — '구단 정보'를 펼친 동안에는 로비 본문(#screen-home.lm-open)이 flex 로 짜부라지지 않게
+       클래스를 함께 내려 준다(접힘 상태에서는 지금처럼 로비가 화면을 꽉 채운다). */
+    if (box && box.id === 'screen-home') { box.classList.toggle('lm-open', !!lobbyMoreOpen); }
     /* v113 — 주가 바뀌었으면 지난주 정산 시트를 한 번(다른 모달이 열려 있으면 다음 기회에) */
     if (!document.querySelector('#modal.on')) { try { wkSettleMaybe(); } catch (eWK) { /* 정산 실패는 게임 진행을 막지 않는다 */ } }
   }
@@ -9757,7 +9867,7 @@
           '라인 ' + v.line + ' · 압박 ' + v.press + ' · 측면 ' + v.wide : '빈 칸') + '</em></div>';
     }
     if (nSlot < 3) {
-      h += '<div class="ctac-slot lock" title="감독 편의 패스로 3칸까지 늘립니다"><b>2·3</b><span>감독 편의 패스로 3칸</span>' +
+      h += '<div class="ctac-slot lock" title="30일 감독 패스로 3칸까지 늘립니다"><b>2·3</b><span>30일 감독 패스로 3칸</span>' +
         (iapShopOn() ? '<button class="ctac-sv-btn up" data-act="iap" data-tab="pass">🛒</button>' : '') + '</div>';
     }
     return h;
@@ -11835,7 +11945,7 @@
     if (kind === 'smatch' || kind === 'tower') { S.smatchTickets--; }
     if (kind === 'tower') { S.v42.tower.tries = (S.v42.tower.tries || 0); }
 
-    /* v94 — 리그 3경기마다 전면 광고(5초 뒤 건너뛰기) · 광고 제거 패스 보유 시 0회.
+    /* v94 — 리그 3경기마다 전면 광고(5초 뒤 건너뛰기) · 30일 감독 패스(예전 광고 제거 패스) 보유 시 0회.
        광고를 닫은 뒤 같은 경기를 그대로 이어서 시작한다(티켓·체력 판정은 이미 끝난 상태). */
     if (kind === 'league' && !opt.__adPassed && DS.IAP && DS.IAP.adDue('league')) {
       opt.__adPassed = 1;
@@ -11864,10 +11974,13 @@
         DS.Match.start(cfg);
         /* v124 — 저장된 [자동] 상태로 시작 */
         if (DS.Match.setAutoState) { DS.Match.setAutoState(matchAutoSaved()); }
+        /* v144 — 새 경기는 ×1 로 시작하되, 선택값과 버튼 표시를 한 곳에서 맞춘다 */
+        matchSpeedSel = 1;
+        paintSpeeds();
       }
       /* v79 — 관리자 모드 스킵: 엔진이 뜨면 바로 90분을 돌린다 */
       if (opt.adminSkip) { adminSkipWhenReady(0); }
-      /* v94 — 감독 편의 패스 빠른 진행(하위·친선) */
+      /* v94 → v144 — 빠른 진행(패스 = 전 경기 / 무과금 = 스킵권 1장) */
       if (opt.quickSim) { adminSkipWhenReady(0); }
     }, 60);
     /* v38 — 첫 공식전이면 엔진이 뜬 뒤 코치마크를 연다 (경기는 잠시 멈춘다) */
@@ -11933,6 +12046,8 @@
 
   function finishMatch(res, oppTeam, oppId, kind, venueHome, meta) {
     meta = meta || {};
+    /* v144 — 경기 중 떠 있던 토스트(교체 완료 등)가 결과서 화면까지 따라오지 않게 즉시 걷는다 */
+    try { toastClear(); } catch (eTC) { /* 무시 */ }
     /* v132 — 빠른 진행(스킵)으로 끝난 경기: 스킵 도중 열렸을 수 있는 하프타임 시트·교체창을
        결과서보다 먼저 닫는다(결과서를 닫은 뒤 옛 시트가 되살아나는 문제 방지). */
     if (DS.Match && DS.Match.isSkipUI && DS.Match.isSkipUI()) {
@@ -13076,16 +13191,16 @@
       '<div class="seg mini" id="m-speeds">' +
       '<button data-act="speed" data-v="1" class="on">×1</button>' +
       '<button data-act="speed" data-v="2">×2</button>' +
-      /* v143 — BUG-21: ×3 제거 · ×4 는 유료(고속 배속 패스 1,900 / 감독 편의 패스 3,900). 미보유면 🔒 */
+      /* v144 — ×1·×2 무료 · ×4 는 30일 감독 패스 전용(미보유면 🔒 → 누르면 상점 안내) */
       (function () {
         var on = speedPassOn();
         return '<button data-act="speed" data-v="4" class="' + (on ? '' : 'locked') + '"' +
-          (on ? '' : ' title="고속 배속 패스 — ×4 배속 (1,900원)" aria-disabled="true"') + '>×4' + (on ? '' : '🔒') + '</button>';
+          (on ? '' : ' title="×4 배속 — 30일 감독 패스(3,900원 · 30일)" aria-disabled="true"') + '>×4' + (on ? '' : '🔒') + '</button>';
       })() + '</div>' +
       '<button class="tbtn ico" data-act="pause" id="m-pause">Ⅱ</button>' +
       '<button class="tbtn danger m-skip" data-act="adminskip" id="m-skip" title="관리자 모드 — 90분을 실제 엔진으로 즉시 시뮬레이션하고 결과서로 갑니다">⏭ 스킵</button>' +
-      /* v94 — 감독 편의 패스: 이 경기가 빠른 진행 대상이면 언제든 90분 시뮬 */
-      (quickSimEligible(kind) ? '<button class="tbtn danger m-qs" data-act="quicksim" id="m-qs" title="감독 편의 패스 — 90분을 실제 엔진으로 즉시 진행하고 결과서로 갑니다">⏭ 빠른 진행</button>' : '') +
+      /* v94 — 30일 감독 패스: 이 경기가 빠른 진행 대상이면 언제든 90분 시뮬 (무과금은 스킵권) */
+      (quickSimEligible(kind) ? '<button class="tbtn danger m-qs" data-act="quicksim" id="m-qs" title="' + esc(quickBtnTitle()) + '">' + quickBtnLabel() + '</button>' : '') +
       '<button class="tbtn danger" data-act="exitmatch">나가기</button>' +
       '</div></div>' +
 
@@ -16330,7 +16445,7 @@
       cards += '<div class="aud-row">' +
         '<span class="minihead" style="width:34px;height:34px"><img src="' + DS.Art.headSrc(p) + '"></span>' +
         '<div class="aud-id"><b>' + esc(p.name) + ' <i class="chip">' + DS.youthPotTier(p.pot).name + '</i></b>' +
-        '<span>' + p.pos + ' · ' + p.age + '세 · ' + p.foot + '발 · 성향 <b style="color:' + DS.lockOf(p.lock).color + '">' + DS.lockOf(p.lock).name + '</b></span>' +
+        '<span>' + p.pos + ' · ' + p.age + '세 · ' + p.foot + ' · 성향 <b style="color:' + DS.lockOf(p.lock).color + '">' + DS.lockOf(p.lock).name + '</b></span>' +
         '<em>' + p.hintText + '</em></div>' +
         '<button class="btn sm primary" data-act="auditionpick" data-id="' + p.id + '">지명</button></div>';
     }
@@ -17430,6 +17545,7 @@
   function setTab(tab) {
     var sec = document.getElementById('screen-' + tab);
     if (!sec) { return; }
+    toastClear();
     currentTab = tab;
     var i, secs = document.querySelectorAll('.screen'), btns = document.querySelectorAll('.tabbar button');
     for (i = 0; i < secs.length; i++) { secs[i].classList.toggle('on', secs[i].id === 'screen-' + tab); }
@@ -17725,10 +17841,12 @@
     if (act === 'lobbyhome') {
       lobbyMoreOpen = !lobbyMoreOpen;
       var lmW = document.querySelector('#screen-home .lobby-more');
+      var lmSec = document.getElementById('screen-home');
       if (lmW) {
         lmW.classList.toggle('open', lobbyMoreOpen);
         t.setAttribute('aria-expanded', lobbyMoreOpen ? 'true' : 'false');
       }
+      if (lmSec) { lmSec.classList.toggle('lm-open', !!lobbyMoreOpen); }
       return;
     }
     /* v68 — 히어로 보조 버튼: 아래 '구단 정보' 섬의 순위표·스카우팅 카드로 부드럽게 이동 */
@@ -17740,6 +17858,8 @@
       if (scEl && lmBox && !lmBox.classList.contains('open') && lmBox.contains(scEl)) {
         lobbyMoreOpen = true;
         lmBox.classList.add('open');
+        var lmSec2 = document.getElementById('screen-home');
+        if (lmSec2) { lmSec2.classList.add('lm-open'); }
         var lmTg = lmBox.querySelector('.lm-toggle');
         if (lmTg) { lmTg.setAttribute('aria-expanded', 'true'); }
       }
@@ -17944,7 +18064,7 @@
     }
     if (act === 'ctacsave') {
       var cn1 = parseInt(t.getAttribute('data-n'), 10) || 1;
-      if (cn1 > 1 && !(DS.IAP && DS.IAP.presetSlots && DS.IAP.presetSlots() >= cn1)) { toast('슬롯 ' + cn1 + '은 감독 편의 패스가 필요합니다'); return; }
+      if (cn1 > 1 && !(DS.IAP && DS.IAP.presetSlots && DS.IAP.presetSlots() >= cn1)) { toast('슬롯 ' + cn1 + '은 30일 감독 패스가 필요합니다'); return; }
       ctacTouchSync();          /* v123 — 저장 직전에 터치라인 지시도 맞춰 둔다 */
       ctacSlotSet(cn1, { line: ctacVal('line'), press: ctacVal('press'), wide: ctacVal('wide'),
         touch: { line: (S.touch && S.touch.line) || null, pressing: (S.touch && S.touch.pressing) || null,
@@ -18297,21 +18417,54 @@
       DS.IAP.open(t.getAttribute('data-tab') || 'sec', t.getAttribute('data-id') || null);
       return;
     }
-    /* v94 — 감독 편의 패스: 하위·친선 경기 원터치 시뮬(실제 엔진 90분) */
+    /* v144 — ⏭ 빠른 진행: 30일 감독 패스 = 전 경기 무제한 · 무과금 = 스킵권 1장(하루 3광고 = 9경기) */
     if (act === 'quicksim') {
-      if (!iapOwns('pass_coach')) { toast('감독 편의 패스가 필요합니다 · 상점에서 해금'); return; }
-      if (DS.Match && DS.Match.running && DS.Match.skipToEnd) {
-        if (!quickSimEligible(LIVE_KIND)) { toast('이 경기는 빠른 진행 대상이 아닙니다'); return; }
-        DS.Match.skipToEnd();
-        closeMatchOverlays();
-        toast('⏭ 빠른 진행 — 90분을 실제 엔진으로 돌렸습니다');
+      var qLive = !!(DS.Match && DS.Match.running && DS.Match.skipToEnd);
+      var qNext = nextMatchKind();
+      var qKind = qLive ? LIVE_KIND : (qNext === 'cup' ? 'cup' : qNext);
+      if (qNext === 'none' && !qLive) { toast('지금은 치를 경기가 없습니다.'); return; }
+      if (!quickSimKindOK(qKind)) {
+        toast(skipPass() ? '이 경기는 빠른 진행 대상이 아닙니다'
+          : '빠른 진행은 친선·S매치·챌린지·타워·명전·고별전과, 전력 6 이상 앞선 리그 경기에서 됩니다');
         return;
       }
-      var qk = nextMatchKind();
-      if (qk === 'none') { toast('지금은 치를 경기가 없습니다.'); return; }
-      var qn = qk === 'cup' ? 'cup' : 'league';
-      if (!quickSimEligible(qn)) { toast('빠른 진행은 친선·하위 경기에서만 됩니다'); return; }
-      startMatch(qn, { quickSim: true });
+      if (!skipPass()) {
+        if (skipTickets() <= 0) { skipSheet(qKind); return; }
+        if (!skipSpend(1)) { skipSheet(qKind); return; }
+      }
+      if (qLive) {
+        DS.Match.skipToEnd();
+        closeMatchOverlays();
+        toast('⏭ 빠른 진행 — 90분을 실제 엔진으로 돌렸습니다' + (skipPass() ? '' : ' · 스킵권 ' + skipTickets() + '장 남음'));
+        return;
+      }
+      startMatch(qKind === 'cup' ? 'cup' : qKind, { quickSim: true });
+      return;
+    }
+    /* v144 — 스킵권 시트: 1장 쓰고 빠른 진행 / 광고 보고 3장 받기 / 30일 감독 패스 */
+    if (act === 'skipticketuse') {
+      var skLive = !!(DS.Match && DS.Match.running && DS.Match.skipToEnd);
+      var skKind = skipPendingKind || (skLive ? LIVE_KIND : (nextMatchKind() === 'cup' ? 'cup' : nextMatchKind()));
+      if (!skipSpend(1)) { toast('스킵권이 없습니다 — 광고로 3장을 받을 수 있습니다'); skipSheet(skKind); return; }
+      closeModal();
+      if (skLive) { DS.Match.skipToEnd(); closeMatchOverlays(); }
+      else if (skKind && skKind !== 'none') { startMatch(skKind === 'cup' ? 'cup' : skKind, { quickSim: true }); }
+      toast('⏭ 빠른 진행 — 스킵권 1장 사용 · 남은 ' + skipTickets() + '장');
+      return;
+    }
+    if (act === 'skipad') {
+      if (!DS.IAP || !DS.IAP.rewardShow) { toast('광고를 불러올 수 없습니다.'); return; }
+      if (skipAdsLeft() <= 0) { skipSheet(skipPendingKind); return; }
+      DS.IAP.rewardShow('skip', function (res) {
+        try { renderAll(); } catch (eSK) { /* 경기 화면이면 무시 */ }
+        if (res && res.ok) { skipSheet(skipPendingKind); }
+        else if (res && res.error === 'limit') { skipSheet(skipPendingKind); }
+      });
+      return;
+    }
+    if (act === 'passbuy') {
+      closeModal();
+      if (DS.IAP && DS.IAP.open) { DS.IAP.open('pass', 'pass_30d'); } else { toast('상점을 열 수 없습니다.'); }
       return;
     }
     if (act === 'adminskip') {
@@ -18424,12 +18577,12 @@
       if (v >= 4 && !speedPassOn()) { speedLockSheet(); return; }
       if (v >= 4) { t.classList.remove('locked'); t.textContent = '×4'; }   /* 구매 직후에도 🔒 표기를 바로 갱신 */
       if (DS.Match) { DS.Match.setSpeed(v); }
-      var sib = document.querySelectorAll('#m-speeds button');
-      for (j = 0; j < sib.length; j++) { sib[j].classList.toggle('on', sib[j] === t); }
+      matchSpeedSel = v;                     /* v144 — 이 경기의 배속 기억(후반·툴바 조작 뒤에도 유지) */
+      paintSpeeds();
       return;
     }
     if (act === 'speedbuy') {
-      var sid = t.getAttribute('data-id') || 'pass_speed';
+      var sid = t.getAttribute('data-id') || 'pass_30d';
       closeModal();
       if (DS.IAP && DS.IAP.open) { DS.IAP.open('pass', sid); } else { toast('상점을 열 수 없습니다.'); }
       return;
@@ -18442,6 +18595,7 @@
         t.classList.toggle('on', cOn);
       }
       toast(cOn ? '웹툰 컷인 ON — 골·선방·헤더 순간에 카드가 뜹니다.' : '웹툰 컷인 OFF — 경기 화면만 봅니다.');
+      paintSpeeds();                        /* v144 — 다른 툴바 버튼을 눌러도 배속 표시 유지 */
       return;
     }
     if (act === 'touchdrawer') {
@@ -18515,6 +18669,7 @@
     if (act === 'pause') {
       if (!DS.Match || !DS.Match.running) { return; }
       if (DS.Match.paused) { DS.Match.resume(true); } else { DS.Match.pause(); }
+      paintSpeeds();                        /* v144 — 일시정지·재개 뒤에도 배속 유지 */
       var pb = document.getElementById('m-pause');
       if (pb) {
         pb.classList.toggle('on', !!DS.Match.paused);
@@ -18649,7 +18804,7 @@
       if (DS.Match && DS.Match.running) { DS.Match.resume(subHalf ? false : true); }
       subHalf = false; closeSubs(); return;
     }
-    if (act === 'halftime2') { if (DS.Match) { DS.Match.resume(); } subHalf = false; closeSubs(); return; }
+    if (act === 'halftime2') { if (DS.Match) { DS.Match.resume(); } subHalf = false; closeSubs(); paintSpeeds(); return; }
     if (act === 'subpick') {
       var side = t.getAttribute('data-side');
       if (side === 'in') { subState.inId = t.getAttribute('data-id'); }
@@ -21650,6 +21805,14 @@
         return a.on;
       },
       skip: function () { return adminSkipNext(); }
+    },
+    /* v144 — 스킵권 QA 훅(읽기·검수용) */
+    skip: {
+      tickets: function () { return skipTickets(); },
+      adsLeft: function () { return skipAdsLeft(); },
+      hasPass: function () { return skipPass(); },
+      canQuick: function (kind) { return quickSimKindOK(kind); },
+      sheet: function (kind) { skipSheet(kind || null); return true; }
     },
     /* v94 — 테스트 상점(IAP) 훅. 상품·권한은 js/iap.js, 효과는 game.js(스페셜 비서·지원금·슬롯·편의) */
     iap: {

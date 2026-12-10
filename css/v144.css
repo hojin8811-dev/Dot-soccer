@@ -1,0 +1,129 @@
+/*! 꼬마일레븐 FC v144 — 로비 붕괴 수정 · 창단 드래프트 푸터 · 결과서 2단 컬럼 · 30일 감독 패스 · 스킵권
+   ─────────────────────────────────────────────────────────────────────────────
+   ① 로비 붕괴 — [구단 정보 ⌄] 를 펼친 동안 #screen-home 이 flex 열이라 .lobby(flex:1 1 auto ·
+      min-height:0)가 0px 로 짜부라졌다(킥오프 줄 소실·스카우팅 텍스트 겹침).
+      펼친 동안에는 #screen-home 높이를 내용에 맡기고(auto) 로비를 제 높이(뷰포트 기준)로 고정한다.
+   ② 창단 드래프트 푸터 — 안내문이 두 줄로 넘어가면 버튼 줄과 같은 높이에서 겹쳤다.
+      좁은 가로 화면에서는 안내문을 한 줄 전체로 올리고 버튼을 그 아래에 둔다.
+   ③ 경기 결과서 — 두 단(column-count:2)에서 `태그(.band)` 가 단 경계에 홀로 남아
+      제목만 잘린 채 보였다. 태그 뒤에서는 단이 끊기지 않게 한다(break-after: avoid).
+   ④ 30일 감독 패스(D-N 배지 · 기간제 안내)와 ×4 잠금 버튼.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* ── ① 로비: 구단 정보를 펼친 동안 본문이 접히지 않는다 ───────────────── */
+@media (orientation: landscape) {
+  #screen-home.lm-open.on {
+    height: auto;
+    min-height: 100%;
+    flex: 0 0 auto;
+  }
+  #screen-home.lm-open .lobby,
+  #screen-home.lm-open.has-brief .lobby {
+    flex: 0 0 auto;
+    height: calc(100vh - 113px);
+    height: calc(100dvh - 113px);
+    min-height: 190px;
+  }
+  #screen-home.lm-open.has-brief .lobby {
+    height: calc(100vh - 152px);
+    height: calc(100dvh - 152px);
+    min-height: 160px;
+  }
+}
+/* 세로·한 열에서도 펼친 뒤에는 높이를 내용에 맡긴다(이미 auto 지만 명시) */
+@media (max-width: 700px), (orientation: portrait) {
+  #screen-home.lm-open .lobby,
+  #screen-home.lm-open.has-brief .lobby { flex: 0 0 auto; height: auto; min-height: 0; }
+}
+
+/* ── ② 창단 드래프트 푸터: 안내문 두 줄이 버튼과 겹치지 않게 ──────────── */
+@media (orientation: landscape) and (max-height: 430px) {
+  #m-sec .sec--f .st-foot {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    row-gap: 5px;
+  }
+  #m-sec .sec--f .st-foot .st-hint {
+    flex: 1 1 100%;
+    order: 1;
+    line-height: 1.3;
+    min-height: 12px;
+  }
+  #m-sec .sec--f .st-foot .st-btns {
+    order: 2;
+    margin-left: auto;
+  }
+}
+/* 5장을 다 공개한 뒤(버튼이 3개)에도 안내문은 한 줄 전체 — 버튼과 같은 줄에서 말리지 않는다 */
+#m-sec .sec--f .st-foot .st-hint { word-break: keep-all; overflow-wrap: anywhere; }
+
+/* ── ③ 경기 결과서: 섹션 태그가 단 경계에서 홀로 잘리지 않게 ────────────── */
+#modal[data-report="1"] .sheet-body > .band {
+  break-after: avoid;
+  -webkit-column-break-after: avoid;
+  page-break-after: avoid;
+}
+#modal[data-report="1"] .sheet-body > .card,
+#modal[data-report="1"] .sheet-body > .rs,
+#modal[data-report="1"] .sheet-body > .kpis {
+  break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+}
+/* 좌측 열 안에서 좌우 열(라벨/값)이 깔끔히 읽히게 — 라벨 폭 고정 · 값은 남은 폭 전부 */
+#modal[data-report="1"] .sheet-body > .row.between,
+#modal[data-report="1"] .sheet-body > .card > .rline { min-width: 0; }
+#modal[data-report="1"] .cr-row { align-items: flex-start; }
+#modal[data-report="1"] .cr-k { flex: 0 0 auto; }
+#modal[data-report="1"] .cr-v { flex: 1 1 auto; }
+
+/* ── ④ 30일 감독 패스 카드 · D-N · 기간제 안내 ─────────────────────────── */
+.ib-ownpin.v144dday {
+  background: linear-gradient(180deg, #ffe6a8, #e4b352);
+  color: #2a1d02;
+  font-weight: 900;
+  letter-spacing: -.2px;
+  border: 1px solid rgba(255, 226, 160, .8);
+}
+.ib-ownpin.v144exp {
+  background: rgba(255, 140, 110, .22);
+  color: #ffc9ba;
+  border: 1px solid rgba(255, 140, 110, .5);
+}
+.v144pass-note {
+  margin-top: 5px;
+  line-height: 1.45;
+  color: #cfe3d4;
+}
+.v144pass-note b { color: #ffe6a8; }
+.ic-term {
+  display: block;
+  margin-top: 4px;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 900;
+  color: #ffe6a8;
+  letter-spacing: -.2px;
+}
+.ic-days {
+  margin-top: 3px;
+  font-size: 9.5px;
+  line-height: 1.45;
+  color: #dfeee3;
+}
+.ic-days b { color: #fff6d8; }
+
+/* ×4 잠금 버튼 — 눌러도 배속이 바뀌지 않고 상점 안내가 뜬다 */
+#m-speeds button.locked {
+  opacity: .72;
+  color: #ffd9a6 !important;
+  border-color: rgba(255, 200, 120, .45) !important;
+  background: rgba(255, 190, 90, .12) !important;
+}
+#m-speeds button.locked.on { background: rgba(255, 190, 90, .2) !important; }
+
+/* 빠른 진행 버튼의 스킵권 장수가 길어도 로비 히어로·툴바에서 넘치지 않게 */
+.lb-adm.lb-qs { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#m-qs { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* 스킵권 안내 시트 — 버튼 간격 */
+#modal .skip-sheet .btn + .btn { margin-top: 5px; }
