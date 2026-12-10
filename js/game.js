@@ -2795,7 +2795,13 @@
       } else {
         toast('비서 브리핑 완료 · 언제든 [👩 비서]에서 다시 볼 수 있습니다');
       }
+      giftTryOpen();        /* v141b — 창단식·브리핑을 마치고 로비로 나오는 순간 오픈 선물 */
     });
+  }
+  /* v141b — 오픈 선물(v135) 팝업을 바로 시도한다. 창단식이 떠 있으면 v135 가 스스로 미루다가
+     창을 다 닫은 뒤 바로 연다(호진님 제보: "첫시작때 오픈이벤트 안뜸"). */
+  function giftTryOpen() {
+    try { if (DS.V135 && DS.V135.tryOpen) { DS.V135.tryOpen(0); } } catch (eGT) { /* 무시 */ }
   }
   /* v104 — 세이브 정리로 새로 시작한 구단에 한 번만 보이는 안내(확인 버튼 1개).
      390×844(세로 회전 안내 뒤)·844×390 어느 쪽에서도 잘리지 않게 짧은 카드 한 장으로 둔다. */
@@ -3062,6 +3068,7 @@
     foundDraft = null;
     save();
     renderHeader();
+    giftTryOpen();          /* v141b — 창단식 1단계 완료 시점부터 오픈 선물 대기(브리핑·드래프트가 끝나면 바로 뜨다) */
     /* v102 — 같은 무대에서 이어서 C급 감독 택1(2단계)로 넘어간다 */
     global.setTimeout(function () {
       var ov = document.getElementById('m-sec');
@@ -3083,6 +3090,7 @@
     toast('기본 구단으로 시작합니다 · [클럽 → 구단 꾸미기]에서 언제든 바꿀 수 있어요');
     /* v102c — 창단식을 건너뛰어도 구단은 출발했다. 오프닝 4컷은 이 자리에서 */
     opAfterFounding(900, true);
+    giftTryOpen();          /* v141b — '나중에'로 건너뛰어도 오픈 선물은 바로 */
     return true;
   }
 
@@ -3501,6 +3509,7 @@
     /* v102c — 구단 창단 완료(구단명·유니폼 → 감독 → 드래프트) 직후에 오프닝 4컷
        v111 — 새 구단을 마친 자리이므로 force(예전에 오프닝을 본 브라우저라도 한 번은 보게) */
     opAfterFounding(900, true);
+    giftTryOpen();          /* v141b — 드래프트까지 마치면 오픈 선물 */
   }
   function fdDraftDoneHTML() {
     var i, cards = '', p, R;
@@ -6945,20 +6954,26 @@
         ox: list[i].ox * q, oy: list[i].oy * q });
     }
     /* 토큰 중심을 잔디(원근 사다리꼴) 안으로 되돌린다.
-       그냥 상자 안으로만 클램프하면 비켜 선 토큰이 잔디 밖 어두운 테두리로 나가 붕 뜬다.
-       sqPt 의 역변환(v 는 y 의 2차식, u 는 그 높이의 좌우 폭 비율)으로 (u,v) 를 구해 0~1 로 자른다. */
-    function clampTo(p) {
-      var P = DS.Art.PROJ, A = (P.nearY - P.farY) * 0.48, B = (P.nearY - P.farY) * 0.52, C, disc, v, l, r, u;
-      p.x = clamp(p.x, 2, Math.max(2, w - 2));
-      p.y = clamp(p.y, 2, Math.max(2, h - 2));
-      C = P.farY - p.y / h;
+       v141b — 이름표까지 포함한 **눈에 보이는 상자**(p.sw·p.sh·p.ox·p.oy) 전체가 피치 안에 들어오게
+       자른다. 예전엄 중심만 [2, h-2] 로 자르고 이름표가 아래로 튀어나온 만큼은 몰랐다.
+       그래서 4-4-2W 의 RWB·GK 처럼 가장 아래 줄 선수의 이름이 피치 밖으로 잘려 안 보였다. */
+    function vOfY(y) {
+      var P = DS.Art.PROJ, A = (P.nearY - P.farY) * 0.48, B = (P.nearY - P.farY) * 0.52, C, disc, v;
+      C = P.farY - y / h;
       disc = B * B - 4 * A * C;
       v = disc >= 0 ? ((-B + Math.sqrt(disc)) / (2 * A)) : 0;
-      v = clamp(v, 0, 1);
+      return clamp(v, 0, 1);
+    }
+    function clampTo(p) {
+      var P = DS.Art.PROJ, v, l, r, u, hw = p.sw / 2, hh = p.sh / 2;
+      var yLo = 2 + hh - p.oy, yHi = h - 2 - hh - p.oy, vLo, vHi;
+      if (yHi < yLo) { yLo = yHi = h / 2; }
+      vLo = vOfY(yLo); vHi = vOfY(yHi);
+      v = clamp(vOfY(p.y), Math.min(vLo, vHi), Math.max(vLo, vHi));
       l = w * (P.farL + (P.nearL - P.farL) * v);
       r = w * (P.farR + (P.nearR - P.farR) * v);
-      u = r > l ? clamp((p.x - l) / (r - l), 0, 1) : 0.5;
-      p.x = l + u * (r - l);
+      u = r > l ? clamp((p.x - p.ox - l - hw) / Math.max(1, (r - l) - hw * 2), 0, 1) : 0.5;
+      p.x = l + hw + u * Math.max(0, (r - l) - hw * 2) + p.ox;
       p.y = h * (P.farY + (P.nearY - P.farY) * (0.52 * v + 0.48 * v * v));
     }
     for (it = 0; it < 160; it++) {
@@ -7051,6 +7066,43 @@
     return { w: x1 - x0, h: y1 - y0,
       cx: (x0 + x1) / 2 - (tr.left + tr.width / 2), cy: (y0 + y1) / 2 - (tr.top + tr.height / 2) };
   }
+  /* v141b — 줄 맞춤·좌우 대칭 보정 (호진님: "442 인데 CB가 엄청 벌어져 있고 애들이 삐뚤삐뚤해")
+     겹침 해소가 토큰을 좌우로 밀어내면서 같은 줄인 선수끼리 높이(y)가 달라지고,
+     대칭으로 놓인 쌍(예: CB 2명·DM 2명·AM 2명)의 좌우 오프셋이 달라져 대형이 휘어 보였다.
+     완화가 끝난 뒤 ① 같은 줄(제자리 y가 같은 선수)은 y 오프셋을 평균으로 맞추고
+     ② 중앙을 기준으로 대칭인 두 선수는 x 오프셋 크기를 같게(부호만 반대로) 모은다.
+     옮기는 폭은 9px 까지만 — 겹침 해소를 되돌리지 않을 만큼만 다듬는다. */
+  function sqAlignRows(pos, w) {
+    var i, j, lines = [], line, a, b, dx, m, items, k, LIM = 9;
+    /* 마이팀 전술판은 가로 피치라 **줄(depth)** 은 화면 x, **폭** 은 화면 y 로 놓인다.
+       그래서 같은 줄인 선수는 anchor x 가 같다. */
+    for (i = 0; i < pos.length; i++) {
+      line = null;
+      for (j = 0; j < lines.length; j++) { if (Math.abs(lines[j].ax - pos[i].ax) <= 1.6) { line = lines[j]; break; } }
+      if (!line) { line = { ax: pos[i].ax, items: [] }; lines.push(line); }
+      line.items.push(pos[i]);
+    }
+    for (j = 0; j < lines.length; j++) {
+      line = lines[j]; items = line.items;
+      if (items.length < 2) { continue; }
+      /* ① 같은 줄은 화면 x 오프셋을 평균으로 맞춰 한 줄로 세운다 */
+      dx = 0;
+      for (i = 0; i < items.length; i++) { dx += items[i].x - items[i].ax; }
+      dx = clamp(dx / items.length, -LIM, LIM);
+      for (i = 0; i < items.length; i++) { items[i].x = items[i].ax + dx; }
+      /* ② 폭축(위·아래)에서 대칭인 두 선수는 오프셋 크기를 같게 모은다 */
+      items.sort(function (p, q) { return p.ay - q.ay; });
+      for (i = 0, k = items.length - 1; i < k; i++, k--) {
+        a = items[i]; b = items[k];
+        m = clamp(((a.y - a.ay) - (b.y - b.ay)) / 2, -LIM, LIM);
+        if (Math.abs(m) < 0.3) { continue; }
+        a.y = a.ay + m;
+        b.y = b.ay - m;
+      }
+    }
+    return pos;
+  }
+
   function placePitchPlayers() {
     var dots = document.querySelectorAll('#pitch-squad .tok');
     var pitch = document.getElementById('pitch-squad');
@@ -7098,6 +7150,8 @@
       res = sqTokenBoxes(list, pitchBox.w || 360, pitchBox.h || 240, qs[qi]);
       if (!res.left) { break; }
     }
+    /* v141b — 줄 맞춤·좌우 대칭 보정(삐뚤빼뚤 방지) */
+    sqAlignRows(res.pos, pitchBox.w || 360);
     for (i = 0; i < list.length; i++) {
       list[i].el.style.left = res.pos[i].x.toFixed(1) + 'px';
       list[i].el.style.top = res.pos[i].y.toFixed(1) + 'px';
@@ -9333,19 +9387,24 @@
     { k: 'counter', name: '선수비 역습', m: 'defensive', v: { line: 25, press: 25, wide: 50 } },
     { k: 'wing', name: '측면 공세', m: 'attacking', v: { line: 50, press: 50, wide: 100 } }
   ];
-  /* v123 — 마이팀 커스텀 전술(3축) ↔ 경기 중 터치라인 지시(S.touch) 동기화.
-     호진님 제보: "커스텀 전술지시를 저장을 했는데 여긴 그대로야"
-     마이팀에서 바꾼 건 S.ctac(line·press·wide)뿐이고 S.touch 는 그대로여서,
-     경기 중 [터치라인 지시] 드로어는 예전 성향·압박·라인을 계속 보여 줬다.
-       · 라인  ≤25 내리기 / ≤60 표준 / >60 올리기
-       · 압박  ≤25 낮음   / ≤60 보통 / >60 전방 압박
-     저장칸(ctacSaves)에는 touch 도 함께 담고, 옛 저장칸(touch 없음)은 이 매핑으로 되살린다. */
+  /* v141b — 5단계로 통일: 마이팀 커스텀 전술 S.ctac(0/25/50/75/100)과 1:1 로 맞춘다.
+     구버전 세이브의 'low'/'normal'/'high' 3단계 값은 그대로 읽힌다(각 2·3·4단계). */
+  var CTAC_LINE_KEYS = ['very_deep', 'deep', 'standard', 'high', 'very_high'];
+  var CTAC_PRESS_KEYS = ['passive', 'low', 'normal', 'high', 'gegen'];
+  function ctacStepOf(v) {
+    var n = (typeof v === 'number') ? clamp(v, 0, 100) : 50;
+    return n <= 12 ? 0 : (n <= 37 ? 1 : (n <= 62 ? 2 : (n <= 87 ? 3 : 4)));
+  }
   function ctacTouchMap(line, press) {
-    var ln = (typeof line === 'number') ? line : 50, pr = (typeof press === 'number') ? press : 50;
-    return {
-      line: ln <= 25 ? 'deep' : (ln <= 60 ? 'standard' : 'high'),
-      pressing: pr <= 25 ? 'low' : (pr <= 60 ? 'normal' : 'high')
-    };
+    var ln = (typeof line === 'number') ? clamp(line, 0, 100) : 50, pr = (typeof press === 'number') ? clamp(press, 0, 100) : 50;
+    return { line: CTAC_LINE_KEYS[ctacStepOf(ln)], pressing: CTAC_PRESS_KEYS[ctacStepOf(pr)] };
+  }
+  /* 역방향 — 경기 중 드로어에서 고른 5단계를 마이팀 0~100 값으로 되돌린다 */
+  function ctacTouchNum(k, v) {
+    var list = (k === 'line') ? CTAC_LINE_KEYS : (k === 'pressing' ? CTAC_PRESS_KEYS : null), i;
+    if (!list) { return null; }
+    for (i = 0; i < list.length; i++) { if (list[i] === v) { return i * 25; } }
+    return null;
   }
   function ctacTouchSync(slot) {
     if (!S.ctac) { S.ctac = { line: 50, press: 50, wide: 50 }; }
@@ -11261,6 +11320,12 @@
         if (!S.touch) { S.touch = {}; }
         S.touch.mentality = st.mentality; S.touch.pressing = st.pressing;
         S.touch.line = st.line; S.touch.focus = st.focus;
+        /* v141b — 경기 중 5단계 지시를 마이팀 커스텀 전술(0/25/50/75/100)로 되돌려 1:1 유지 */
+        if (S.ctac && typeof S.ctac === 'object') {
+          var rcL = ctacTouchNum('line', st.line), rcP = ctacTouchNum('pressing', st.pressing);
+          if (rcL != null) { S.ctac.line = rcL; }
+          if (rcP != null) { S.ctac.press = rcP; }
+        }
         save();
         try { updateTouchHud(st); } catch (eTH) { /* HUD 없음 — 저장이 우선 */ }
       },
@@ -12562,8 +12627,8 @@
   /* ── v20 ① — 라이브 터치라인 지시 UI (컴팩트 바 + 드로어) ── */
   var TOUCH_GROUPS = [
     { k: 'mentality', label: '공격 성향', opts: [['defensive', '수비적'], ['balanced', '균형'], ['attacking', '공격적'], ['allout', '총공세']] },
-    { k: 'pressing', label: '압박 강도', opts: [['low', '낮음'], ['normal', '보통'], ['high', '전방 압박']] },
-    { k: 'line', label: '수비 라인', opts: [['deep', '내리기'], ['standard', '표준'], ['high', '올리기']] },
+    { k: 'pressing', label: '압박 강도', opts: [['passive', '소극'], ['low', '낮음'], ['normal', '표준'], ['high', '강함'], ['gegen', '전방압박']] },
+    { k: 'line', label: '수비 라인', opts: [['very_deep', '아주 낮게'], ['deep', '낮게'], ['standard', '표준'], ['high', '높게'], ['very_high', '아주 높게']] },
     { k: 'focus', label: '공격 루트', opts: [['balance', '밸런스'], ['left', '좌측'], ['center', '중앙'], ['right', '우측']] }
   ];
   /* v98 ⑥ — 이 화면(드로어·요약 줄)은 지금 엔진에 걸리는 **세이브된 지시**를 보여 줘야 한다.
@@ -12602,9 +12667,10 @@
     var shotK = { defensive: 0.84, balanced: 1, attacking: 1.15, allout: 1.30 }[cur.mentality];
     if (typeof shotK !== 'number') { shotK = 1; }
     var head = shotK === 1 ? '슛 100%' : ('슛×' + shotK.toFixed(2).replace(/0$/, ''));
-    var ch = { low: -8, normal: 0, high: 9 }[cur.pressing] || 0;
+    /* v141b — 압박 5단계의 접근 속도(%) — 엔진 TOUCH_CHASE 와 같은 값 */
+    var ch = { passive: -12, low: -6, normal: 0, high: 5, gegen: 10 }[cur.pressing] || 0;
     if (ch) { head += ' 접근' + (ch > 0 ? '+' : '') + ch + '%'; }
-    var short = { '전방 압박': '전방', '밸런스': '양쪽', '표준': '기본' };
+    var short = { '전방압박': '전방', '아주 낮게': '아주낮게', '밸런스': '양쪽', '표준': '기본' };
     var lab = function (k, v) { var s = touchLabelOf(k, v); return short[s] || s; };
     /* v97b ③ — 4항목은 구분자 좁게(가운데점 공백 없이) 붙여 한 줄에 들어가게 한다 */
     var vals = lab('mentality', cur.mentality) + '·' + lab('pressing', cur.pressing) + '·' +
@@ -12626,7 +12692,7 @@
     html += '<div class="mt-groups">';
     for (i = 0; i < TOUCH_GROUPS.length; i++) {
       g = TOUCH_GROUPS[i];
-      html += '<div class="mt-g"><span class="mt-lbl">' + g.label + '</span><div class="mt-opts">';
+      html += '<div class="mt-g" data-n="' + g.opts.length + '"><span class="mt-lbl">' + g.label + '</span><div class="mt-opts">';
       for (j = 0; j < g.opts.length; j++) {
         html += '<button data-act="touch" data-k="' + g.k + '" data-v="' + g.opts[j][0] + '" class="' + (cur[g.k] === g.opts[j][0] ? 'on' : '') + '">' + g.opts[j][1] + '</button>';
       }
@@ -18297,6 +18363,8 @@
       toast('새 게임을 시작합니다.');
       /* v89 — 새 구단이면 기본 비서가 첫 브리핑(창단식)을 연다 */
       secTutMaybeStart();
+      /* v141b — 초기화 뒤에도 오픈 선물이 다시 뜨게 세션을 비운다(openedShown·폴링 재시작) */
+      try { if (DS.V135 && DS.V135.onReset) { DS.V135.onReset(); } } catch (eVG) { /* 무시 */ }
       return;
     }
   }

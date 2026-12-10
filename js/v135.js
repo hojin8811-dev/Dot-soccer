@@ -397,6 +397,29 @@
     if (busy() && n < 15) { global.setTimeout(function () { tryOpenAfterPack(n + 1); }, 1200); return false; }
     return open(false);
   }
+  /* v141b — 새 세션·새 구단 초기화. 게임 초기화(resetgo)와 창단식 재시작에서 부른다.
+     예전엤 openedShown 이 true 로 남고 schedule() 루프가 끝나 있어, 초기화 뒤 새 구단을 만들면
+     오픈 선물이 **절대** 뜨지 않았다(호진님 제보: "첫시작때 오픈이벤트 안뜸"). */
+  function resetSession() {
+    openedShown = false; picked = 0; nameDirty = false;
+    schedule();
+    return true;
+  }
+  /* v141b — 창단식 직후 바로 띄우기: 200~350ms 기다렸다가 다른 창이 없으면 즉시 open.
+     창단식·브리핑 오버레이·오프닝 4컷·타이틀 스플래시가 떠 있으면 조금씩 미루고,
+     오래 걸리면(약 40초) 5초 폴링으로 넘긴다(둘 다 openedShown 으로 스스로 멈춘다). */
+  function tryOpen(n) {
+    n = n || 0;
+    global.setTimeout(function () {
+      if (openedShown || !canShow()) { return; }
+      if (busy()) {
+        if (n < 240) { tryOpen(n + 1); } else { schedule(); }
+        return;
+      }
+      open(false);
+    }, n === 0 ? 260 : 350);
+    return true;
+  }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', schedule);
   } else {
@@ -409,6 +432,8 @@
     state: state, canShow: canShow, openFor: openFor, owned: ownsOwnerPack,
     open: function () { return open(true); },
     afterPack: tryOpenAfterPack,
+    /* v141b — 창단식 직후 즉시 팝업 · 게임 초기화용 세션 리셋 */
+    tryOpen: tryOpen, onReset: resetSession, resetSession: resetSession,
     pick: pick, claim: claim, makeGift: makeGift, migrate: migrateOldGift,
     posOf: function (pic) { var c = candOf(pic); return c ? c.pos : null; },
     /* 기기 기록을 지우고 다시 받을 수 있게 되돌린다(검수 전용) */
