@@ -6919,16 +6919,56 @@
     if (!g) { return; }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     pitchBox = { x: 0, y: 0, w: w, h: h };
-    DS.Art.drawPitch(g, w, h, { landscape: true, crowd: false, proj: DS.Art.PROJ });
+    /* v141c — 호진님 "포메이션 배치도는 공중에서 보는걸로": 원근 잔디 대신 탑다운 직사각형 전술판 */
+    sqBoardBG(g, w, h);
   }
 
-  /* 전술판 가로 투영 — 경기 피치와 같은 원근을 쓴다 */
+  /* v141c — 공중(탑다운) 직사각형 전술판 좌표.
+     u = 깊이(0 = 우리 골대 → 1 = 상대 골대) · v = 폭(0 = 왼쪽 → 1 = 오른쪽)
+     토큰 크기는 어디서나 같다(원근 배율 없음). */
+  var SQ_PADX = 0.048, SQ_PADY = 0.062;
   function sqPt(u, v) {
-    var P = DS.Art.PROJ;
-    var l = pitchBox.x + pitchBox.w * (P.farL + (P.nearL - P.farL) * v);
-    var r = pitchBox.x + pitchBox.w * (P.farR + (P.nearR - P.farR) * v);
-    var y = pitchBox.y + pitchBox.h * (P.farY + (P.nearY - P.farY) * (0.52 * v + 0.48 * v * v));
-    return { x: l + u * (r - l), y: y, s: P.s0 + (P.s1 - P.s0) * v };
+    var padX = pitchBox.w * SQ_PADX, padY = pitchBox.h * SQ_PADY;
+    var w = Math.max(40, pitchBox.w - padX * 2), h = Math.max(30, pitchBox.h - padY * 2);
+    u = clamp(u, 0, 1); v = clamp(v, 0, 1);
+    return { x: pitchBox.x + padX + v * w, y: pitchBox.y + padY + (1 - u) * h, s: 1 };
+  }
+  /* v141c — 탑다운 잔디: 줄무늬·경계·하프라인·센터서클·박스·골대 (위 = 상대 골대) */
+  function sqBoardBG(g, W, H) {
+    var padX = W * SQ_PADX, padY = H * SQ_PADY;
+    var x0 = padX, y0 = padY, x1 = W - padX, y1 = H - padY, w = x1 - x0, h = y1 - y0, i;
+    g.clearRect(0, 0, W, H);
+    var bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#0a2f26'); bg.addColorStop(0.5, '#104634'); bg.addColorStop(1, '#0a2f26');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    /* 줄무늬(깊이 방향 6칸) */
+    for (i = 0; i < 6; i++) {
+      if (i % 2) { continue; }
+      g.fillStyle = 'rgba(255,255,255,0.035)';
+      g.fillRect(x0, y0 + h * i / 6, w, h / 6);
+    }
+    g.strokeStyle = 'rgba(228,255,240,0.42)';
+    g.lineWidth = Math.max(1, Math.round(W / 420));
+    g.strokeRect(x0 + 0.5, y0 + 0.5, w - 1, h - 1);
+    g.beginPath(); g.moveTo(x0, y0 + h / 2); g.lineTo(x1, y0 + h / 2); g.stroke();
+    g.beginPath(); g.arc(x0 + w / 2, y0 + h / 2, Math.min(w, h) * 0.115, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = 'rgba(228,255,240,0.7)';
+    g.beginPath(); g.arc(x0 + w / 2, y0 + h / 2, 1.6, 0, Math.PI * 2); g.fill();
+    /* 양쪽 박스·6야드·골대 */
+    [[0, -1], [1, 1]].forEach(function (e) {
+      var gy = e[0] ? y1 : y0, d = e[1];
+      var bw = w * 0.62, bh = h * 0.16, b0 = gy;
+      g.strokeRect(x0 + (w - bw) / 2, Math.min(b0, b0 + d * bh), bw, bh);
+      var sw = w * 0.30, sh = h * 0.058;
+      g.strokeRect(x0 + (w - sw) / 2, Math.min(gy, gy + d * sh), sw, sh);
+      g.beginPath(); g.arc(x0 + w / 2, gy + d * h * 0.11, 1.4, 0, Math.PI * 2); g.fill();
+      g.save();
+      g.strokeStyle = 'rgba(240,255,250,0.92)';
+      g.lineWidth = 2;
+      var gw = w * 0.152;
+      g.beginPath(); g.moveTo(x0 + (w - gw) / 2, gy + d * h * 0.03); g.lineTo(x0 + (w + gw) / 2, gy + d * h * 0.03); g.stroke();
+      g.restore();
+    });
   }
 
   /* ═════════ v121 — 전술판 토큰 겹침 해소 (호진님 제보) ═════════
@@ -6957,24 +6997,11 @@
        v141b — 이름표까지 포함한 **눈에 보이는 상자**(p.sw·p.sh·p.ox·p.oy) 전체가 피치 안에 들어오게
        자른다. 예전엄 중심만 [2, h-2] 로 자르고 이름표가 아래로 튀어나온 만큼은 몰랐다.
        그래서 4-4-2W 의 RWB·GK 처럼 가장 아래 줄 선수의 이름이 피치 밖으로 잘려 안 보였다. */
-    function vOfY(y) {
-      var P = DS.Art.PROJ, A = (P.nearY - P.farY) * 0.48, B = (P.nearY - P.farY) * 0.52, C, disc, v;
-      C = P.farY - y / h;
-      disc = B * B - 4 * A * C;
-      v = disc >= 0 ? ((-B + Math.sqrt(disc)) / (2 * A)) : 0;
-      return clamp(v, 0, 1);
-    }
     function clampTo(p) {
-      var P = DS.Art.PROJ, v, l, r, u, hw = p.sw / 2, hh = p.sh / 2;
-      var yLo = 2 + hh - p.oy, yHi = h - 2 - hh - p.oy, vLo, vHi;
-      if (yHi < yLo) { yLo = yHi = h / 2; }
-      vLo = vOfY(yLo); vHi = vOfY(yHi);
-      v = clamp(vOfY(p.y), Math.min(vLo, vHi), Math.max(vLo, vHi));
-      l = w * (P.farL + (P.nearL - P.farL) * v);
-      r = w * (P.farR + (P.nearR - P.farR) * v);
-      u = r > l ? clamp((p.x - p.ox - l - hw) / Math.max(1, (r - l) - hw * 2), 0, 1) : 0.5;
-      p.x = l + hw + u * Math.max(0, (r - l) - hw * 2) + p.ox;
-      p.y = h * (P.farY + (P.nearY - P.farY) * (0.52 * v + 0.48 * v * v));
+      var padX = w * SQ_PADX, padY = h * SQ_PADY, hw = p.sw / 2, hh = p.sh / 2;
+      /* v141c — 탑다운 직사각형: 이름표까지 포함한 보이는 상자가 판 안에 들어오게 */
+      p.x = clamp(p.x, padX + hw - p.ox, Math.max(padX + hw - p.ox, w - padX - hw - p.ox));
+      p.y = clamp(p.y, padY + hh - p.oy, Math.max(padY + hh - p.oy, h - padY - hh - p.oy));
     }
     for (it = 0; it < 160; it++) {
       moved = 0;
@@ -7073,31 +7100,27 @@
      ② 중앙을 기준으로 대칭인 두 선수는 x 오프셋 크기를 같게(부호만 반대로) 모은다.
      옮기는 폭은 9px 까지만 — 겹침 해소를 되돌리지 않을 만큼만 다듬는다. */
   function sqAlignRows(pos, w) {
-    var i, j, lines = [], line, a, b, dx, m, items, k, LIM = 9;
-    /* 마이팀 전술판은 가로 피치라 **줄(depth)** 은 화면 x, **폭** 은 화면 y 로 놓인다.
-       그래서 같은 줄인 선수는 anchor x 가 같다. */
+    var i, j, rows = [], row, a, b, dy, dx, items, k, LIM = 9, cx = w / 2;
     for (i = 0; i < pos.length; i++) {
-      line = null;
-      for (j = 0; j < lines.length; j++) { if (Math.abs(lines[j].ax - pos[i].ax) <= 1.6) { line = lines[j]; break; } }
-      if (!line) { line = { ax: pos[i].ax, items: [] }; lines.push(line); }
-      line.items.push(pos[i]);
+      row = null;
+      for (j = 0; j < rows.length; j++) { if (Math.abs(rows[j].ay - pos[i].ay) <= 1.6) { row = rows[j]; break; } }
+      if (!row) { row = { ay: pos[i].ay, items: [] }; rows.push(row); }
+      row.items.push(pos[i]);
     }
-    for (j = 0; j < lines.length; j++) {
-      line = lines[j]; items = line.items;
+    for (j = 0; j < rows.length; j++) {
+      row = rows[j]; items = row.items;
       if (items.length < 2) { continue; }
-      /* ① 같은 줄은 화면 x 오프셋을 평균으로 맞춰 한 줄로 세운다 */
-      dx = 0;
-      for (i = 0; i < items.length; i++) { dx += items[i].x - items[i].ax; }
-      dx = clamp(dx / items.length, -LIM, LIM);
-      for (i = 0; i < items.length; i++) { items[i].x = items[i].ax + dx; }
-      /* ② 폭축(위·아래)에서 대칭인 두 선수는 오프셋 크기를 같게 모은다 */
-      items.sort(function (p, q) { return p.ay - q.ay; });
+      dy = 0;
+      for (i = 0; i < items.length; i++) { dy += items[i].y - items[i].ay; }
+      dy = clamp(dy / items.length, -LIM, LIM);
+      for (i = 0; i < items.length; i++) { items[i].y = items[i].ay + dy; }
+      /* 좌우 대칭 쌍은 중심선에서 같은 거리로 */
+      items.sort(function (p, q) { return p.ax - q.ax; });
       for (i = 0, k = items.length - 1; i < k; i++, k--) {
         a = items[i]; b = items[k];
-        m = clamp(((a.y - a.ay) - (b.y - b.ay)) / 2, -LIM, LIM);
-        if (Math.abs(m) < 0.3) { continue; }
-        a.y = a.ay + m;
-        b.y = b.ay - m;
+        dx = clamp(((a.x - a.ax) - (b.x - b.ax)) / 2, -LIM, LIM);
+        if (Math.abs(dx) < 0.3) { continue; }
+        a.x = a.ax + dx; b.x = b.ax - dx;
       }
     }
     return pos;
@@ -7127,8 +7150,8 @@
       pt = sqPt(u, v);
       dots[i].style.left = pt.x.toFixed(1) + 'px';
       dots[i].style.top = pt.y.toFixed(1) + 'px';
-      dots[i].style.transform = 'translate(-50%,-50%) scale(' + (0.82 + (pt.s - 0.85) * 0.85).toFixed(2) + ')';
-      list.push({ el: dots[i], x: pt.x, y: pt.y, s: 0.82 + (pt.s - 0.85) * 0.85,
+      dots[i].style.transform = 'translate(-50%,-50%) scale(1)';
+      list.push({ el: dots[i], x: pt.x, y: pt.y, s: 1,
         w: SQ_TOK_W, h: SQ_TOK_H, ox: 0, oy: 0 });
     }
     if (!list.length) { return; }
