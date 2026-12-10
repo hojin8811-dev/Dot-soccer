@@ -18772,7 +18772,7 @@
     var bw = box.x1 - box.x0, bh = box.y1 - box.y0;
     if (bw <= 2 || bh <= 2) { return; }
     var srcX = (box.x0 - cv.dx) / cv.sc, srcW = bw / cv.sc;
-    var amp = clamp(bw * 0.024, 0.5, 1.1) * a;
+    var amp = clamp(bw * 0.055, 1.1, 2.4) * a;
     var spread = Math.max(6, bh * 0.30);
     var g = ctx, y, y2, d, sy, sh;
     g.save();
@@ -18796,7 +18796,7 @@
     g.save();
     g.globalAlpha = a;
     var gr = g.createRadialGradient(P.x, P.y, 1, P.x, P.y, fr);
-    gr.addColorStop(0, 'rgba(255,255,255,' + (0.55 * a).toFixed(3) + ')');
+    gr.addColorStop(0, 'rgba(255,255,255,' + (0.68 * a).toFixed(3) + ')');
     gr.addColorStop(0.4, 'rgba(212,255,244,' + (0.18 * a).toFixed(3) + ')');
     gr.addColorStop(1, 'rgba(180,255,232,0)');
     g.fillStyle = gr;
@@ -18804,8 +18804,8 @@
     /* 골문 기둥 각도에 맞춘 얇은 링 하나 — '툭' 하고 퍼지는 느낌만 */
     g.translate(mx, my);
     g.rotate(ang);
-    g.strokeStyle = 'rgba(236,255,250,' + (0.55 * a).toFixed(3) + ')';
-    g.lineWidth = 1.5 * a + 0.4;
+    g.strokeStyle = 'rgba(240,255,252,' + (0.78 * a).toFixed(3) + ')';
+    g.lineWidth = 1.8 * a + 0.5;
     g.beginPath();
     g.ellipse(0, 0, halfW0 * (0.42 + 0.75 * k), halfH0 * (0.42 + 0.9 * k), 0, 0, Math.PI * 2);
     g.stroke();
