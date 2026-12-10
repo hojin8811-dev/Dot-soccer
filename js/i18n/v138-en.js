@@ -45,6 +45,7 @@
     '구단 경기 1~2경기 결장 — 경기 명단에서 빠지고 같은 포지션 후보가 대신 뜁니다': 'Misses 1-2 club matches — left out of the squad, a same-position backup plays',
     '지금 상태': 'Now',
     '{name} — 대표팀 차출 중 ({n}경기 남음) · 복귀 뒤에 투입할 수 있습니다.': '{name} — on national duty ({n} match(es) left) · available after returning',
+    '🎖{n}경기': '🎖{n}',
     /* 순위표 조직력·전력 */
     '조': 'O',
     '전': 'P',

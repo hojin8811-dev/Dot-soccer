@@ -41,6 +41,7 @@
     "구단 경기 1~2경기 결장 — 경기 명단에서 빠지고 같은 포지션 후보가 대신 뜁니다": "Vắng 1-2 trận CLB — không có tên trong danh sách, dự bị cùng vị trí đá thay",
     "지금 상태": "Tình trạng hiện tại",
     "{name} — 대표팀 차출 중 ({n}경기 남음) · 복귀 뒤에 투입할 수 있습니다.": "{name} — đang tập trung đội tuyển (còn {n} trận) · có thể dùng lại sau khi trở về.",
+    "🎖{n}경기": "🎖{n} trận",
     "조": "TC",
     "전": "TL",
     "★ MOM = 이 경기 최우수 선수": "★ MOM = cầu thủ xuất sắc nhất trận",

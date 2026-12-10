@@ -1381,10 +1381,17 @@
     return out;
   }
   function benchPlayers() {
-    var out = [], i, p;
+    var out = [], i, p, seen = {};
     for (i = 0; i < S.bench.length; i++) {
       p = byId(S.bench[i]);
-      if (p && S.lineup.indexOf(p.id) < 0) { out.push(p); }
+      if (p && S.lineup.indexOf(p.id) < 0) { out.push(p); seen[p.id] = 1; }
+    }
+    /* v143 — BUG-18: 벤치 7석이 꽉 찬 채로 특별 자리(오픈 선물 등)가 들어온 옛 세이브는
+       19번째 선수가 마이팀 화면 어디에도 안 보였다. 명단·교체에 반드시 남도록 뒤에 붙인다. */
+    for (i = 0; i < S.squad.length; i++) {
+      p = S.squad[i];
+      if (!p || seen[p.id] || S.lineup.indexOf(p.id) >= 0) { continue; }
+      out.push(p); seen[p.id] = 1;
     }
     return out;
   }
@@ -3952,6 +3959,12 @@
     var ov = document.getElementById('m-overlay');
     var app = document.getElementById('app');
     if (!ov || !app) { return; }
+    /* v143 — BUG-9: 첫 공식전 코치마크 카드와 '전반 킥오프' 배너가 겹쳐 글자가 서로 가리던 문제.
+       코치마크를 열 때 진행 중인 킥오프 배너를 걷는다(배너는 연출일 뿐이라 정보 손실 없음). */
+    try {
+      var bn = document.getElementById('m-banner');
+      if (bn) { bn.classList.remove('on'); bn.innerHTML = ''; }
+    } catch (eBn) { /* 무시 */ }
     var t = tutState(), n = TUT_STEPS.length, i;
     step = clamp(step, 0, n - 1);
     t.step = step;
@@ -6060,6 +6073,22 @@
     try { renderShop(); } catch (eFR) { /* 화면 밖 */ }
     return { ok: true, n: S.transfer.listings.length, money: S.money };
   }
+  /* v143 — BUG-21: 고속 배속(×4)은 '고속 배속 패스' 또는 '감독 편의 패스' 보유 시 열린다 */
+  function speedPassOn() {
+    try {
+      return !!(DS.IAP && DS.IAP.owns && (DS.IAP.owns('pass_speed') || DS.IAP.owns('pass_coach')));
+    } catch (e) { return false; }
+  }
+  function speedLockSheet() {
+    var pub = !!(DS.IAP && DS.IAP.state && DS.IAP.state().public);
+    setSheet('⚡ 고속 배속 — ×4',
+      '<div class="tiny" style="line-height:1.6">×1·×2 는 누구나 무료입니다. <b>×4 배속</b>은 <b>고속 배속 패스(1,900원)</b> 또는 ' +
+      '<b>감독 편의 패스(3,900원)</b> 를 보유하면 열립니다.' +
+      (pub ? '' : '<br><span class="tiny muted">지금은 테스트 기간이라 상점이 관리자 모드에서만 열립니다.</span>') + '</div>' +
+      '<div class="row" style="gap:6px;margin-top:8px">' +
+      (pub ? '<button class="btn primary grow" data-act="speedbuy" data-id="pass_speed">고속 배속 패스 · 1,900</button>' : '') +
+      '<button class="btn ghost grow" data-act="closemodal">닫기</button></div>', 'speed-sheet');
+  }
   function startAdReward(kind) {
     if (!DS.IAP || !DS.IAP.rewardShow) { toast('광고를 불러올 수 없습니다.'); return false; }
     var r = DS.IAP.rewardShow(kind, function (res) {
@@ -6071,10 +6100,11 @@
   function adSheet() {
     var g = adRewardLeft('gold'), c = adRewardLeft('cond');
     /* 테스트(모의) 광고 문구는 관리자 모드에서만 — 일반 유저에게는 실제 광고 안내만 보인다 */
-    var adNote = adminOn()
-      ? '원할 때 직접 누르는 보상형 광고입니다. 하루 3회까지, 자정(0시)에 다시 충전됩니다. 테스트 기간에는 5초 테스트 광고가 뜨고, 5초를 다 보면 보상이 들어옵니다.'
-      : '원할 때 직접 누르는 보상형 광고입니다. 하루 3회까지, 자정(0시)에 다시 충전됩니다. 광고를 끝까지 보면 보상이 들어옵니다.';
-    setSheet('광고 보고 지원금 · 하루 3회',
+    /* v143 — BUG-4: '하루 3회'가 두 보상에 각각 3회(금화 3 + 컨디션 3 = 6회)라는 걸 문구에 명시한다.
+       BUG-11: 내부·테스트 문구('테스트 기간에는 5초 테스트 광고…')는 관리자 모드에서만 남긴다. */
+    var adNote = '원할 때 직접 누르는 보상형 광고입니다. <b>금화 3회 · 컨디션 3회, 각각 하루 3회</b>까지 쓸 수 있고 자정(0시)에 다시 충전됩니다 — 하루 최대 6회(금화 3 + 컨디션 3)입니다. ' +
+      (adminOn() ? '테스트 기간에는 5초 테스트 광고가 뜨고, 5초를 다 보면 보상이 들어옵니다.' : '광고를 끝까지 보면 보상이 들어옵니다.');
+    setSheet('광고 보상 — 금화 3회 · 컨디션 3회 (하루)',
       '<div class="tiny muted" style="margin-bottom:8px">' + adNote + '</div>' +
       '<div class="card tight" style="margin:0 0 8px">' +
       '<div class="rline"><span>💰 금화 지원금</span><b style="margin-left:auto">' + adGoldAmt() + '</b><em class="tiny muted" style="margin-left:6px">오늘 ' + (3 - g) + '/3 사용</em></div>' +
@@ -6748,11 +6778,15 @@
       /* v53 — 주 포지션이 아닌 자리에 서면 토큰에 적성 경고 배지를 단다 */
       var apTok = p ? DS.aptPenalty(p, slot.pos) : null;
       var apBad = !!(apTok && apTok.tier >= 2);
+      /* v143 — 국대 차출 결장 중인 선발: 마이팀 피치 카드에도 배지 + 흐림으로 보인다.
+         (경기 명단에서는 원래 빠지지만, 세이브 라인업은 그대로라 화면엔 안 쉬는 것처럼 보였다) */
+      var tokNat = p ? natOutLeft(p) : 0;
       /* 가로 전술판: 길이(y) → 화면 x(왼→오른), 폭(x) → 화면 y(먼→가까운)
          v21 — 정규화 좌표를 data-u/data-v 로 들고 다닌다. 리사이즈 때 px로 바뀐
          left/top 을 다시 %로 읽어 토큰이 피치 밖으로 날아가던 버그의 원인 제거. */
       toks += '<button class="tok ' + (p ? 'r-' + p.rarity : 'empty') + (selId === (p && p.id) ? ' sel' : '') +
-        (apBad ? (apTok.tier >= 3 ? ' apt-bad' : ' apt-near') : '') + '" ' +
+        (apBad ? (apTok.tier >= 3 ? ' apt-bad' : ' apt-near') : '') + (tokNat ? ' nat-out' : '') + '" ' +
+        (tokNat ? 'title="' + esc(T('대표팀 차출 중 · {n}경기 남음', { n: tokNat })) + '" ' : '') +
         (apBad ? 'title="' + slot.pos + ' 적성 ' + apTok.apt + '/10 · ' + apTok.label + ' (패스 오차 ×' + apTok.err.toFixed(2) + ')" ' : '') +
         'style="left:' + (100 - slot.y).toFixed(1) + '%;top:' + slot.x.toFixed(1) + '%" ' +
         'data-u="' + ((100 - slot.y) / 100).toFixed(4) + '" data-v="' + (slot.x / 100).toFixed(4) + '" ' +
@@ -6760,6 +6794,7 @@
         (p && p.allRounder ? '<span class="tbadge ar" title="올라운더 — 5개 포지션 적성 8~9 · 교체 투입 시 이 경기 +5%">ALL</span>' : '') +
         (tokRole.cap ? '<span class="tbadge cap" title="주장 — 경기 집중력 · 통솔">CAP</span>' : '') +
         (tokRole.kick ? '<span class="tbadge kicks">' + tokRole.kick + '</span>' : '') +
+        (tokNat ? '<span class="tbadge nat">' + esc(T('🎖{n}경기', { n: tokNat })) + '</span>' : '') +
         '<span class="rl' + (master ? ' role' : '') + '">' + tokBadge + (apBad ? '<i class="apt-w">' + (apTok.tier >= 3 ? '!' : '△') + '</i>' : '') + '</span>' +
         (p && DS.isVeteran(p) ? '<i class="tok-vet" title="플레이잉 코치">★</i>' : '') +
         '<span class="ring">' + (p ? '<img src="' + DS.Art.headSrc(p) + '" alt="">' : '') + '</span>' +
@@ -6772,7 +6807,8 @@
     for (i = 0; i < BENCH_SIZE; i++) {
       var b = bench[i];
       if (b) {
-        benchHTML += '<div class="pcard-wrap"><button class="pcard ' + (selId === b.id ? 'sel' : '') + (DS.isYouthOrigin(b) ? ' yth' : '') + '" data-act="bench" data-id="' + b.id + '">' +
+        /* v143 — BUG-23: 벤치 카드에도 선발과 같은 등급(동·은·금·레전드) 원 테두리 색을 준다 */
+        benchHTML += '<div class="pcard-wrap"><button class="pcard r-' + (b.rarity || 'dong') + ' ' + (selId === b.id ? 'sel' : '') + (DS.isYouthOrigin(b) ? ' yth' : '') + '" data-act="bench" data-id="' + b.id + '">' +
           '<span class="ph"><img src="' + DS.Art.headSrc(b) + '" alt=""></span>' +
           '<span class="pn">' + esc(shortName(b.name)) + '</span>' +
           '<span class="stambar pc-stam ' + condClass(condOf(b)) + '" title="컨디션 ' + condOf(b) + '"><i style="width:' + condOf(b) + '%"></i></span>' +
@@ -7596,6 +7632,23 @@
         S.reserve.ids = S.reserve.ids.filter(function (id) { return keep.some(function (q) { return q.id === id; }); });
       }
       if (grads.length) { youthGraduateAsk(y, grads); }   /* v56 — 자동 매각 대신 유저가 결정 */
+      /* v143 — 졸업 결정을 미룬 채 시즌만 넘어가면 아카데미가 0명으로 고착됐다(호진님 제보: S5 이후 0명).
+         지난 시즌에 결정하지 않은 졸업 대상은 자동 방출로 정리하고, 바로 아래 보충에서 3명을 다시 채운다. */
+      if (Array.isArray(y.gradAsk) && y.gradAsk.length) {
+        var staleGrad = [], stayAsk = [], gi, gq;
+        for (gi = 0; gi < y.gradAsk.length; gi++) {
+          gq = y.gradAsk[gi];
+          if (!gq) { continue; }
+          if ((gq.gradAskSeason || 0) < S.season) { staleGrad.push(gq); } else { stayAsk.push(gq); }
+        }
+        if (staleGrad.length) {
+          y.gradAsk = stayAsk;
+          youthGraduate(staleGrad, true);
+          if (!S.log) { S.log = []; }
+          S.log.push('S' + S.season + ' 미결정 유소년 ' + staleGrad.length + '명 자동 졸업 방출 — 아카데미 3명 보충');
+          toast('🎓 지난 시즌 미결정 유소년 ' + staleGrad.length + '명 자동 방출 · 아카데미 3명 보충');
+        }
+      }
       /* v46 — 새로 채워지는 유망주는 곧바로 U-18 2군 출전 등록(다음 라운드부터 출전).
          남아 있던 유망주(keep)는 손대지 않으므로 유저가 '대기'로 돌린 선택은 유지된다.
          v56 — 졸업 결정 대기 중이면 3명 보충을 미룬다(잔류/매각을 정한 뒤 그 자리를 채운다). */
@@ -8386,7 +8439,9 @@
     if (!L) { toast('이미 마감된 매물입니다.'); return; }
     /* v44 — 거절 토스트만 띄우지 않고, 바로 방출할 선수를 고르는 화면을 열어 영입까지 잇는다 */
     if (squadFull()) { openSquadFullSheet({ kind: 'sign', id: id }); return; }
-    var mktFee = marketFee(L.fee, L.fromId);
+    /* v143 — 협상으로 확정된 금액이 있으면 그 값을 그대로 쓴다(합의 시트·토스트·오피셜 표·차감 동일) */
+    var mktFee = (typeof L.feeFinal === 'number') ? L.feeFinal : marketFee(L.fee, L.fromId);
+    if (typeof L.feeFinal === 'number') { delete L.feeFinal; }
     if (S.money < mktFee) { toast('이적료가 부족합니다 (' + fmt(mktFee) + ')'); return; }
     var p = listingPlayer(L);
     S.money -= mktFee;
@@ -8422,7 +8477,7 @@
       '<div class="story-wrap">' + storyBannerHTML(isP ? 'signed' : 'contract', { label: isP ? 'OFFICIAL · ' + S.club.name : '감독 취임' }) +
       '<div class="story-copy"><div class="story-desc">' +
       (isP
-        ? esc(shortName(nm)) + '이(가) 새 유니폼을 들고 사진 앞에 섰습니다. 계약서에 서명이 끝났고, 오늘부터 라커룸에 새 이름이 붙습니다.'
+        ? esc(DS.util.josa(shortName(nm), '이/가')) + ' 새 유니폼을 들고 사진 앞에 섰습니다. 계약서에 서명이 끝났고, 오늘부터 라커룸에 새 이름이 붙습니다.'
         : esc(shortName(nm)) + ' 감독이 계약서에 서명하고 벤치에 섰습니다. 선수단·전술·이적은 이제 이 사람의 손에 달렸습니다.') +
       '</div><div class="card tight story-info">' + rows + '</div></div></div>' +
       '<div class="story-acts"><button class="btn primary wide" data-act="closemodal">확인 — 라커룸으로</button></div>', 'story-sheet');
@@ -8478,7 +8533,11 @@
       if (squadFull()) { openSquadFullSheet({ kind: 'sign', id: id }); return; }
       var p = listingPlayer(L);
       if (!p) { toast('매물 정보를 찾을 수 없습니다.'); return; }
-      negoSess = { kind: 'player', id: id, stage: 'offer', base: L.fee, fee: L.fee, bump: 0,
+      /* v143 — BUG-1: 합의 시트 금액과 실제 차감액이 달라지던 문제. 시트가 쓰는 계산과
+         결제가 쓰는 계산이 서로 달랐다(시트는 fromId 를 몰라 구단별 할인을 빼먹었다).
+         이제 세션에 fromId 를 들고 다니고, 도장 순간의 금액을 feeFinal 로 못 박아
+         표시·토스트·오피셜 표·차감이 모두 이 한 값을 쓴다. */
+      negoSess = { kind: 'player', id: id, stage: 'offer', base: L.fee, fee: L.fee, bump: 0, fromId: L.fromId,
         bounces: negoBouncesOf(p.rarity, DS.ratingOf(p)), wage: L.wage || 0,
         name: p.name, pos: p.pos, age: p.age, ovr: DS.ratingOf(p), rarity: p.rarity, why: '',
         pic: DS.Art.portraitSrc(p) };
@@ -8595,8 +8654,9 @@
         if (!L) { toast('이미 마감된 매물입니다.'); negoSess = null; negoBusy = false; closeModal(); renderShop(); return; }
         if (squadFull()) { toast('선수단 정원이 가득했습니다 — 선수를 방출한 뒤 다시 시도하세요.'); negoBusy = false; return; }
         if (S.money < fee) { toast('이적료가 부족합니다 (' + fmt(fee) + ')'); negoBusy = false; negoRender(); return; }
-        /* 확정 이적료를 매물에 반영해 두고 기존 영입 경로로 넘긴다(저장 데이터 호환) */
-        L.fee = s.fee; L.negotiated = 1;
+        /* 확정 이적료를 매물에 반영해 두고 기존 영입 경로로 넘긴다(저장 데이터 호환).
+           v143 — 화면에 보여 준 최종 금액(feeFinal)을 그대로 결제 금액으로 넘긴다. */
+        L.fee = s.fee; L.negotiated = 1; L.feeFinal = fee;
         negoSess = null;
         closeModal();
         doSignListing(s.id);
@@ -12957,7 +13017,12 @@
       '<div class="seg mini" id="m-speeds">' +
       '<button data-act="speed" data-v="1" class="on">×1</button>' +
       '<button data-act="speed" data-v="2">×2</button>' +
-      '<button data-act="speed" data-v="3">×3</button></div>' +
+      /* v143 — BUG-21: ×3 제거 · ×4 는 유료(고속 배속 패스 1,900 / 감독 편의 패스 3,900). 미보유면 🔒 */
+      (function () {
+        var on = speedPassOn();
+        return '<button data-act="speed" data-v="4" class="' + (on ? '' : 'locked') + '"' +
+          (on ? '' : ' title="고속 배속 패스 — ×4 배속 (1,900원)" aria-disabled="true"') + '>×4' + (on ? '' : '🔒') + '</button>';
+      })() + '</div>' +
       '<button class="tbtn ico" data-act="pause" id="m-pause">Ⅱ</button>' +
       '<button class="tbtn danger m-skip" data-act="adminskip" id="m-skip" title="관리자 모드 — 90분을 실제 엔진으로 즉시 시뮬레이션하고 결과서로 갑니다">⏭ 스킵</button>' +
       /* v94 — 감독 편의 패스: 이 경기가 빠른 진행 대상이면 언제든 90분 시뮬 */
@@ -14373,7 +14438,7 @@
     setSheet('선수단 정원 18/18',
       squadFullTargetHTML(pending) +
       '<div class="tiny sf-note">1군 정원(선발 11 + 벤치 7 = 18명)이 가득 찼습니다. 아래에서 방출할 선수를 고르면 ' +
-      (pending ? (pending.kind === 'sign' ? '영입' : '승격') + '까지 한 번에 처리합니다.' : '다시 영입/승격할 수 있습니다.') + '</div>' +
+      (pending ? (pending.kind === 'sign' ? '영입' : (pending.kind === 'gift' ? '오픈 선물 수령' : '승격')) + '까지 한 번에 처리합니다.' : '다시 영입/승격할 수 있습니다.') + '</div>' +
       '<div class="tiny muted sf-note2">가장 약한 선수부터 보여 줍니다 · 방출 시 이적료의 92% 회수</div>' +
       '<div class="sf-list">' + rows + '</div>' +
       '<div class="sf-foot"><span class="tiny muted">선수단 <b>' + squadCapText() + '</b></span>' +
@@ -14393,6 +14458,7 @@
     closeModal();
     toast(p.name + ' 방출 · ' + fmt(fee) + ' 회수');
     if (pending && pending.kind === 'sign') { negoStart('player', pending.id); }
+    else if (pending && pending.kind === 'gift') { if (DS.V135 && DS.V135.afterRelease) { DS.V135.afterRelease(); } else { renderAll(); } }
     else if (pending && pending.kind === 'youth') { doYouthPromote(pending.id); }
     else { renderAll(); }
   }
@@ -17001,7 +17067,8 @@
       v.prestige += 1;
       DS.V107.log(v, '구장 프레스티지 Lv.' + v.prestige + ' — ' + nx.name);
       save();
-      renderClub();
+      /* v143 — 상단 바 금화 칩이 옛 값을 들고 있던 문제(전지훈련 '2회차 무료'로 보임) */
+      renderAll(); renderClub();
       toast('🏟 ' + nx.name + ' 완성 — ' + nx.desc);
       return true;
     }
@@ -17018,10 +17085,11 @@
       }
       syncTeamCond();
       S.fans += DS.V107.CAMP.fans;
-      DS.V107.log(v, '특급 해외 전지훈련 — 전 선수 EXP +' + DS.V107.CAMP.exp + (lvUp ? ' · 레벨업 ' + lvUp + '회' : ''));
+      DS.V107.log(v, '특급 해외 전지훈련 — 전 선수 EXP +' + DS.V107.CAMP.exp + (lvUp ? ' · 레벨업 ' + lvUp + '회' : '') + ' · 금화 −' + fmt(DS.V107.CAMP.cost));
       save();
-      renderClub();
-      toast('✈️ 전지훈련 완료 — 전 선수 EXP +' + fmt(DS.V107.CAMP.exp) + (lvUp ? ' · 레벨업 ' + lvUp : ''));
+      /* v143 — 회차와 무관하게 금화·팬·컨디션이 같은 지점에서 처리되고, 상단 바 금화 칩도 즉시 갱신된다 */
+      renderAll(); renderClub();
+      toast('✈️ 전지훈련 완료 — 전 선수 EXP +' + fmt(DS.V107.CAMP.exp) + (lvUp ? ' · 레벨업 ' + lvUp : '') + ' · 금화 −' + fmt(DS.V107.CAMP.cost) + ' · 팬 +' + DS.V107.CAMP.fans);
       return true;
     }
     if (act === 'v107fire' || act === 'v107emb') {
@@ -18281,9 +18349,17 @@
     }
     if (act === 'speed') {
       v = parseInt(t.getAttribute('data-v'), 10);
+      if (v >= 4 && !speedPassOn()) { speedLockSheet(); return; }
+      if (v >= 4) { t.classList.remove('locked'); t.textContent = '×4'; }   /* 구매 직후에도 🔒 표기를 바로 갱신 */
       if (DS.Match) { DS.Match.setSpeed(v); }
       var sib = document.querySelectorAll('#m-speeds button');
       for (j = 0; j < sib.length; j++) { sib[j].classList.toggle('on', sib[j] === t); }
+      return;
+    }
+    if (act === 'speedbuy') {
+      var sid = t.getAttribute('data-id') || 'pass_speed';
+      closeModal();
+      if (DS.IAP && DS.IAP.open) { DS.IAP.open('pass', sid); } else { toast('상점을 열 수 없습니다.'); }
       return;
     }
     if (act === 'cutintoggle') {
@@ -18706,12 +18782,24 @@
   /* ═════════════════  가로 회전 안내 ═════════════════
      v30 — 완전 가로 전용 게임. 세로(폭 900px 이하)에서는 플레이 화면을 그리지 않고
      전체 화면 회전 안내만 띄운다. 가로로 돌리면 즉시 걷힌다. */
+  /* v143 — BUG-15: ① 세로 게이트가 떠 있는 동안 경기가 계속 흘러갔다(회전 30초 = 전·후반 15분).
+     ② 태블릿 세로(1024×1366)는 폭 900 초과라 게이트가 아예 없었다.
+     → 세로 판정을 폭과 무관하게(h > w) 하고, 세로면 경기를 일시정지, 가로로 돌아오면 재개한다. */
+  var rotPaused = false;
   function checkRotate() {
     var w = global.innerWidth || 0, h = global.innerHeight || 0;
-    var portrait = h > w && w > 0 && w <= 900;
+    var portrait = h > w && w > 0;
     if (document.body && document.body.classList) {
       document.body.classList.toggle('rot', portrait);
     }
+    try {
+      var M = DS.Match;
+      if (M && M.running) {
+        if (portrait && !M.paused && M.pause) { M.pause(); rotPaused = true; }
+        else if (!portrait && rotPaused && M.paused && !M.halftime && M.resume) { M.resume(true); rotPaused = false; }
+      }
+      if (!portrait) { rotPaused = false; }
+    } catch (eRot) { /* 무시 */ }
     return portrait;
   }
 
@@ -20122,6 +20210,8 @@
       }
     },
     save: save,
+    /* v143 — 오픈 선물 정원 만석 처리(v135 가 사용) */
+    squadFullSheet: openSquadFullSheet,
     /* v98 — 보상형 광고 보상 적용(iap.js 가 부른다) */
     applyAdReward: function (kind, amount) { return applyAdReward(kind, amount); },
     /* v90 — 방어 코드 QA 훅(검수 하네스 전용) */

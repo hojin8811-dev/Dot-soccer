@@ -41,6 +41,7 @@
     "구단 경기 1~2경기 결장 — 경기 명단에서 빠지고 같은 포지션 후보가 대신 뜁니다": "Perde 1-2 jogos do clube — fora da lista, um reserva da posição joga",
     "지금 상태": "Estado atual",
     "{name} — 대표팀 차출 중 ({n}경기 남음) · 복귀 뒤에 투입할 수 있습니다.": "{name} — convocado pela seleção (faltam {n} jogos) · disponível ao voltar.",
+    "🎖{n}경기": "🎖{n} J",
     "조": "Org",
     "전": "Pot",
     "★ MOM = 이 경기 최우수 선수": "★ MOM = melhor jogador da partida",

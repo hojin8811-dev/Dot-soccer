@@ -6,3 +6,8 @@
 
 /* v112 — 비서 경기 중 제보(상대 측면이 지쳤다) */
 (function(global){var I=(global.DS||{}).I18N;if(!I)return;I.PATT["en"]=(I.PATT["en"]||[]).concat([["^감독님, 상대 (왼쪽|오른쪽) (풀백|측면)이 이제 걸어다닙니다! (왼쪽|오른쪽) 측면 돌파로 바꿀까요\\?$", "Coach, their {0} {1} is walking now! Switch to a {2}-side breakthrough?"]]);})(window);
+
+/* v143 — 로마자 폴백('2Boo 14Wi') 제거: 부·위·통산 N경기 조합 패턴 */
+(function(global){var I=(global.DS||{}).I18N;if(!I)return;I.PATT["en"]=(I.PATT["en"]||[]).concat([["^(\\d+)부 (\\d+)위$", "Div {0} · #{1}"], ["^(\\d+)부$", "Div {0}"], ["^통산 (\\d+)경기$", "{0} games played"]]);})(window);
+/* v143 — '2부 3위 이내' 같은 목표 문장도 로마자로 떨어지지 않게 */
+(function(global){var I=(global.DS||{}).I18N;if(!I)return;I.PATT["en"]=(I.PATT["en"]||[]).concat([["^(\\d+)부 (\\d+)위 이내$", "Top {1} in Div {0}"], ["^(\\d+)부 (\\d+)위 (?:이내|안)$", "Top {1} in Div {0}"]]);})(window);

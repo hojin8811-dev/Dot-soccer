@@ -886,7 +886,11 @@
      중계 프레임을 10% 더 넓혀(2.30 → 2.07) 긴 구장의 종횡비와 중원 간격이 화면에서도 읽히게 한다. */
   var V96_CAM_K = 0.885 * 0.90;
   var CAM_Z0 = 2.60 * V96_CAM_K;                            /* 중계뷰 기본 프레임 (v69 1.42 → v96 2.30) */
-  var CAM_Z_FULL = 1.0;                                     /* 전체뷰 — 피치 전체 */
+  var CAM_Z_FULL = 1.0;                                     /* 전체뷰 — 피치 전체(사선) */
+  /* v143 — BUG-13: 중계(평면) 전체뷰는 사진 배경 투영이 사선보다 넓어 1.0배에서 양쪽 골대가
+     화면 밖으로 나갔다(985px vs 캔버스 641px · 양끝 172px 잘림). 평면 전체뷰만 0.65배로 당긴다. */
+  var CAM_Z_FULL_FLAT = 0.65;
+  function camFullZ() { return ISO.on ? CAM_Z_FULL : CAM_Z_FULL_FLAT; }
   var CAM_Z_CHANCE = 2.80 * V96_CAM_K;                      /* 페널티 박스 25m 이내·슈팅 찬스 */
   /* 상황별 줌도 기본 프레임과 같은 계수로 함께 넓힌다(v96: 2.70~2.90 → 2.39~2.57) */
   var CAM_Z_GOAL = 2.90 * V96_CAM_K;                        /* 골 세리머니 */
@@ -2555,7 +2559,7 @@
     return scr(50, side === 'home' ? 3.5 : WORLD_H - 3.5);
   }
   function camClampToView() {
-    if (!(cam.z >= CAM_Z_FULL)) { cam.z = CAM_Z_FULL; }
+    if (!(cam.z >= camFullZ())) { cam.z = camFullZ(); }
     var hw = W / (2 * cam.z), hh = H / (2 * cam.z);
     /* v70 — 사선 뷰 초대형 피치: 카메라는 피치 다이아몬드(관중석으로 둘러싸인 잔디)를
        벗어나지 않는다. CAM_PAN(0.62) 만큼만 다이아몬드 중심에서 벗어나므로 ⑴ 화면
@@ -2565,7 +2569,7 @@
       /* v84 — 골인 장면: 골문·그물 상자가 화면 안에 확실히 들어오도록만 클램프한다.
          (v70의 마름모 클램프는 '관중석만 보이는 헛공간'을 막으려고 골 코너로의 팬을 막아,
           정작 공이 골망에 꽂히는 순간 골대가 화면 위 끝에 걸쳤다. 골 연출 동안만 푼다) */
-      if (ball.net && ball.kind === 'net' && ball.net.t <= 0.95 && cam.z > CAM_Z_FULL + 0.001) {
+      if (ball.net && ball.kind === 'net' && ball.net.t <= 0.95 && cam.z > camFullZ() + 0.001) {
         var gTop = isoScreen(50, ball.net.side === 'home' ? -V84.netD : WORLD_H + V84.netD);
         var gBot = isoScreen(50, ball.net.side === 'home' ? 0 : WORLD_H);
         var barPx2 = goalBarWorld() * depthPx(1);
@@ -2608,7 +2612,7 @@
     /* v52 — 중계 뷰(기본). 세로(피치 폭)는 '잔디 구간' 안에서만 움직인다.
        1.42배로 당기면 화면 높이가 잔디보다 조금 큰 정도라, 공을 따라 위아래로 움직이면
        관중석이 화면 위쪽 절반을 덮어 버렸다. 잔디가 화면에 꽈 차도록 잠그고 가로로만 팬한다. */
-    if (cam.z > CAM_Z_FULL + 0.001) {
+    if (cam.z > camFullZ() + 0.001) {
       cam.x = clamp(cam.x, hw, W - hw);
       var band = { t: scr(0, 0).y - H * 0.03, b: scr(WORLD_W, 0).y + H * 0.03 };
       var lo = band.t + hh, hi = band.b - hh;
@@ -2632,7 +2636,7 @@
     /* 전체뷰 — 피치 전체를 고정 프레임으로 (전술 배치 확인용) */
     if (camMode === 'full') {
       var kf = 1 - Math.exp(-Math.max(0, dt) * 6.0);
-      cam.z += (CAM_Z_FULL - cam.z) * kf;
+      cam.z += (camFullZ() - cam.z) * kf;
       cam.x += (W / 2 - cam.x) * kf;
       cam.y += (H / 2 - cam.y) * kf;
       camClampToView();
@@ -2704,7 +2708,7 @@
     camClampToView();
   }
   function resetCamera() {
-    cam.z = camMode === 'full' ? CAM_Z_FULL : CAM_Z0;
+    cam.z = camMode === 'full' ? camFullZ() : CAM_Z0;
     cam.x = W / 2; cam.y = H / 2;
     camLead.x = 0; camLead.y = 0;
     camClampToView();
@@ -4340,6 +4344,9 @@
   }
 
   function playCutin(def, ace) {
+    /* v143 — BUG-14: '컷인 OFF' 인데 전술 카드 컷인이 뜨고 1.7초 시뮬이 멈추던 문제.
+       OFF 면 전체화면 컷인·정지 없이 발동 파동(cardBurst)·말풍선만 남긴다. */
+    if (!v62t.on) { cutinHold = 0; hideCutin(); return; }
     cutinHold = 1.7;
     var mySeq = ++cutinSeq;
     try { if (DS.Bgm) { DS.Bgm.duck(1900); } } catch (e) { /* 무시 */ }
@@ -5013,7 +5020,8 @@
     rafId = requestAnimationFrame(loop);
   };
 
-  M.setSpeed = function (n) { M.speed = clamp(n, 1, 3); };
+  /* v143 — BUG-21: 배속 ×1·×2 무료 · ×4 유료(고속 배속 패스) — 엔진은 4까지 받는다 */
+  M.setSpeed = function (n) { M.speed = clamp(n, 1, 4); };
   /* v30 — 중계뷰 / 전체뷰 토글. 전체뷰는 줌 1.0으로 피치 전체와 전술 배치를 한눈에. */
   M.setView = function (mode) {
     var prevT = ISO.t;
@@ -5025,8 +5033,8 @@
        구워 둔 정적 레이어라 예전 눌림 그대로 남아 있었다 → 선수가 라인 밖(트랙·관중석)에 서 보였다.
        눌림이 달라졌으면 레이어를 다시 굽는다(같은 값이면 그대로 — 불필요한 재작성 없음). */
     if (ISO.on && Math.abs(ISO.t - prevT) > 1e-6) { buildPitchLayer(); }
-    if (camMode === 'full') { cam.z = CAM_Z_FULL; cam.x = W / 2; cam.y = H / 2; }
-    else if (!(cam.z > CAM_Z_FULL + 0.0005)) { cam.z = CAM_Z0; }
+    if (camMode === 'full') { cam.z = camFullZ(); cam.x = W / 2; cam.y = H / 2; }
+    else if (!(cam.z > camFullZ() + 0.0005)) { cam.z = CAM_Z0; }
     camClampToView();
     if (cfg && cfg.onView) { cfg.onView(M.viewState()); }
     return camMode;
@@ -5066,7 +5074,7 @@
   };
   M.viewState = function () {
     return {
-      mode: camMode, zoom: Math.round(cam.z * 1000) / 1000, zoomBase: CAM_Z0, zoomFull: CAM_Z_FULL,
+      mode: camMode, zoom: Math.round(cam.z * 1000) / 1000, zoomBase: CAM_Z0, zoomFull: camFullZ(),
       zoomChance: CAM_Z_CHANCE, panK: CAM_PAN,
       camX: Math.round(cam.x * 10) / 10, camY: Math.round(cam.y * 10) / 10,
       tokenScale: tokenScale(), viewW: W / cam.z, viewH: H / cam.z,
@@ -5740,6 +5748,8 @@
   function subCutin(info) {
     var host = document.getElementById('m-cutin');
     if (!host) { return; }
+    /* v143 — BUG-14: 컷인 OFF 면 교체 컷인·정지도 끈다(교체 안내는 subAnnounce 배너가 계속 맡는다) */
+    if (!v62t.on) { cutinHold = 0; return; }
     var mySeq = ++cutinSeq;
     cutinHold = 1.25;
     host.innerHTML =
@@ -8052,6 +8062,17 @@
     p.tx = clamp(tx, z.xMin, z.xMax);
     p.ty = clamp(ty, a.y - z.fwd - 8, a.y + z.back + 8);
     p.ty = clamp(p.ty, 3, WORLD_H - 3);
+    /* v143 — BUG-20: 공이 중원에 있는데도 공격수가 상대 최후방 라인 밖(오프사이드)에 미리 서 있던 문제.
+       돌파·스루패스 수신·공 소유·세트피스가 아닌 비소유 공격수는 수비 라인 안쪽(온사이드)으로 내린다. */
+    if (p !== carrierV && !isGK(p) && play.phase !== 'setpiece') {
+      var chaseNow = (p.runT > 0) || (ball.kind === 'pass' && ball.receiver === p) || (p.meetT > 0) || (p.sweepT > 0);
+      if (!chaseNow && progressOf(p.side, p.y) > 0.5) {
+        var dd2 = goalDir(p.side);
+        var dLine = offsideLineY(p.side === 'home' ? 'away' : 'home');
+        if (dd2 < 0) { if (p.ty < dLine + 1.2) { p.ty = Math.min(WORLD_H - 3, dLine + 1.2); } }
+        else { if (p.ty > dLine - 1.2) { p.ty = Math.max(3, dLine - 1.2); } }
+      }
+    }
     /* v16 — 비소유 공격수는 6야드 박스 안으로 빨려 들어가지 않는다 */
     if (p !== carrierV && !isDefGroup(p)) {
       var deepLim2 = attackGoalY(p.side) - z.dir * 9.5;
@@ -8370,13 +8391,16 @@
     /* v141b — 호진님 제보(골키퍼가 골대와 너무 동떨어짐): 각도 줄이기·스위퍼 롤를 다 더해도
        골라인에서 5유닛(약 3.2m)을 넘지 않게 상한을 둔다(6야드 박스 안). */
     depth = clamp(depth, 1.2, 6.0);
-    var tx = clamp(50 + (ball.x - 50) * (0.55 + nearK * 0.16), 38, 62);
+    /* v143 — BUG-12: 목표 x 를 골문 폭(±7.6) 밖 3m 까지 허용해 GK가 포스트 바깥에 서던 문제.
+       이제 골대 폭 ±0.6유닛 안에서만 움직인다(각도 줄이기는 depth 로). */
+    var tx = clamp(50 + (ball.x - 50) * (0.55 + nearK * 0.16), goalMouthX0() - 0.2, goalMouthX1() + 0.2);
     var ty = gy + dir * depth;
     /* v49 ② — 스위퍼 키퍼: 1:1 뒷공간 찬스에서는 존을 벗어나 박스 경계까지 나와 각도를 좁힌다 */
     if (p.sweepT > 0) {
       /* 공과 골문 사이로 나온다 — 최대 페널티박스 경계(19)까지, 공에는 2단위까지 붙는다 */
       var rush = clamp(Math.abs(ball.y - gy) - 2, 8, 19);
-      p.tx = clamp(50 + (ball.x - 50) * 0.55, 34, 66);
+      /* v143 — BUG-12: 스위퍼 키퍼가 나와도 좌우로는 골문 밴드를 벗어나지 않는다 */
+      p.tx = clamp(50 + (ball.x - 50) * 0.55, goalMouthX0() - 0.2, goalMouthX1() + 0.2);
       p.ty = clamp(gy + dir * rush, 4, WORLD_H - 4);
       p.kind = 'gk';
       p.gkRush = true;
@@ -8385,7 +8409,7 @@
     p.gkRush = false;
     /* v141b — GK 존은 포메이션 슬롯(y≈94)에서 파생돼 골라인에서 8~10유닛 앞에서 막혔다.
        GK 만은 골라인 기준으로 직접 잡는다(골문 바로 앞 1.2~5유닛). */
-    p.tx = clamp(tx, 40, 60);
+    p.tx = clamp(tx, goalMouthX0() - 0.2, goalMouthX1() + 0.2);
     p.ty = gy + dir * clamp(depth, 1.2, 6.0);
     p.kind = 'gk';
     /* v71 계측 — 골라인에서 얼마나 나와 각도를 줄였는가 */
@@ -8813,8 +8837,11 @@
   function separate() {
     var i, j, a, b, dx, dy, rt, sx, sy, dpx, minPx, push, ux, uy, sa, sb, pass, m;
     sepMove = 0;
-    var guardOn = play.phase !== 'setpiece';
+    /* v143 — BUG-12: 세트피스에서 GK 보호를 껐더니 코너·프리킥에서 GK가 골문 밖으로 밀렸다.
+       세트피스에서도 절반 반경으로는 지킨다(문전 혼전은 허용하면서 골키퍼 자리는 남긴다). */
+    var guardOn = true;
     var gkNeed = 1.6 * 2 * SPR_H * TOKEN_R;
+    var gkNeedSet = gkNeed * 0.5;
     for (pass = 0; pass < 4; pass++) {
       /* v16 — GK 보호 반경(위치 강제): 공을 몬 1명 말고는 상대 GK 코앞에 서지 못한다 */
       if (guardOn) {
@@ -8827,10 +8854,11 @@
             if (a.off || a.side === og.side || isGK(a) || a === ball.carrier) { continue; }
             var gdx = a.x - og.x, gdy = a.y - og.y;
             var gd = Math.hypot(gdy * grt.ky, gdx * grt.kx);
-            if (gd < gkNeed) {
+            var needNow = (play.phase === 'setpiece') ? gkNeedSet : gkNeed;
+            if (gd < needNow) {
               if (gd < 0.01) { gdx = 0; gdy = 1; gd = 1; }
-              a.x = clamp(og.x + gdx * gkNeed / gd, 2, WORLD_W - 2);
-              a.y = clamp(og.y + gdy * gkNeed / gd, 2, WORLD_H - 2);
+              a.x = clamp(og.x + gdx * needNow / gd, 2, WORLD_W - 2);
+              a.y = clamp(og.y + gdy * needNow / gd, 2, WORLD_H - 2);
             }
           }
         }
@@ -8882,6 +8910,19 @@
         } else {
           players[i].x = clamp(players[i].x, 2, WORLD_W - 2);
           players[i].y = clamp(players[i].y, 2, WORLD_H - 2);
+        }
+      }
+      /* v143 — BUG-12: 분리(separate)가 GK까지 밀어내 골문이 비던 문제.
+         GK 는 매 패스가 끝날 때 골문 밴드(골대 폭 ±0.6유닛 · 골라인에서 최대 7유닛)로 되돌린다.
+         스위퍼 키퍼가 나와 있는 동안(gkRush)은 종전처럼 박스 경계까지 허용한다. */
+      if (play.phase !== 'setpiece') {
+        for (j = 0; j < 2; j++) {
+          var gk2 = goalkeeper(j === 0 ? 'home' : 'away');
+          if (!gk2) { continue; }
+          var gyy = ownGoalY(gk2.side), gdir = goalDir(gk2.side);
+          var band = gk2.gkRush ? 19 : 7.0;
+          gk2.x = clamp(gk2.x, goalMouthX0() - 0.2, goalMouthX1() + 0.2);
+          gk2.y = clamp(gk2.y, gdir > 0 ? gyy + 0.8 : gyy - band, gdir > 0 ? gyy + band : gyy - 0.8);
         }
       }
     }
@@ -21278,6 +21319,22 @@
   };
 
   /* v49 QA — 하네스 전용: step()을 n프레임 돌리고 상태를 돌려준다(연출 재현용) */
+  /* v143 — QA 훅: 양 GK 의 좌표(골문 밖 이탈 검증용). BUG-12 회귀 측정에 쓴다. */
+  M.qaGk = function () {
+    var out = {}, i, p;
+    for (i = 0; i < 2; i++) {
+      p = goalkeeper(i === 0 ? 'home' : 'away');
+      if (!p) { continue; }
+      out[i === 0 ? 'home' : 'away'] = {
+        x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100,
+        tx: Math.round((p.tx == null ? -1 : p.tx) * 100) / 100, ty: Math.round((p.ty == null ? -1 : p.ty) * 100) / 100,
+        kind: p.kind || '', zone: p.zone ? { xl: p.zone.xl, xr: p.zone.xr } : null,
+        rush: !!p.gkRush, phase: play.phase,
+        mouth: [Math.round(goalMouthX0() * 100) / 100, Math.round(goalMouthX1() * 100) / 100]
+      };
+    }
+    return out;
+  };
   M.qaStep = function (n) {
     var i;
     for (i = 0; i < (n || 1); i++) { if (M.phase !== 'ended') { step(1 / 60); } }

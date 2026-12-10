@@ -6,3 +6,6 @@
 
 /* v112 — 비서 경기 중 제보(상대 측면이 지쳤다) */
 (function(global){var I=(global.DS||{}).I18N;if(!I)return;I.PATT["vi"]=(I.PATT["vi"]||[]).concat([["^감독님, 상대 (왼쪽|오른쪽) (풀백|측면)이 이제 걸어다닙니다! (왼쪽|오른쪽) 측면 돌파로 바꿀까요\\?$", "Huấn luyện viên, {1} {0} của đối thủ đã đi bộ rồi! Chuyển sang đánh cánh {2} chứ?"]]);})(window);
+
+/* v143 — 로마자 폴백('2Boo 14Wi') 제거: 부·위·통산 N경기 조합 패턴 */
+(function(global){var I=(global.DS||{}).I18N;if(!I)return;I.PATT["vi"]=(I.PATT["vi"]||[]).concat([["^(\\d+)부 (\\d+)위$", "Hạng {0} · #{1}"], ["^(\\d+)부$", "Hạng {0}"], ["^통산 (\\d+)경기$", "{0} trận"]]);})(window);

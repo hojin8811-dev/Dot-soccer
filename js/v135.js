@@ -245,6 +245,19 @@
     if (!nm) { toast(T('이름을 입력해 주세요')); return false; }
     var S = DS.game.state();
     if (!S || !Array.isArray(S.squad)) { return false; }
+    /* v143 — 정원(18명)이 가득 차면 19번째로 우겨넣지 않는다(벤치 7석이 차 19번째가 화면에서 사라졌다).
+       이적 영입과 같은 '만석' 흐름: 안내 + 방출 선택 시트 → 1명 방출 뒤 18명 안으로 입단. */
+    var normalN = 0, qi;
+    for (qi = 0; qi < S.squad.length; qi++) { if (!(S.squad[qi] && S.squad[qi].openLegend)) { normalN += 1; } }
+    if (normalN >= 18) {
+      pendingClaim = { nm: nm, pic: pic };
+      if (DS.game && DS.game.squadFullSheet) {
+        DS.game.squadFullSheet({ kind: 'gift' });
+      } else {
+        toast(T('1군 정원 18명이 가득 찼습니다 — 먼저 1명을 방출하고 받으세요'));
+      }
+      return true;
+    }
     var c = candOf(pic) || CANDS[0];
     var p = makeGift(nm, pic, c.pos);
     /* 정원(18명)이 차 있어도 막지 않는다 — 특별 편입 */
@@ -270,6 +283,7 @@
        · 이름을 안 적었으면 시트에 기본으로 보이는 그 이름으로 지급한다.
        · 중복 지급은 state().got 과 autoGranting 플래그로 이중으로 막는다. */
   var autoGranting = false;
+  var pendingClaim = null;     /* v143 — 정원이 가득 차 방출을 기다리는 선물 수령 */
   function sheetOpen() {
     var m = document.getElementById('modal');
     return !!(m && m.getAttribute && m.getAttribute('data-v135') === '1');
@@ -361,10 +375,12 @@
     while (t && t !== document && !(t.getAttribute && t.getAttribute('data-act'))) { t = t.parentNode; }
     if (!t || t === document || !t.getAttribute) { return; }
     var act = t.getAttribute('data-act');
-    /* v141e — 이 시트를 닫는 동작은 '지급'이다. 받기 버튼을 안 눌렀어도 선물이 사라지지 않게 */
+    /* v143 — 닫기(×)는 '닫기'다. v141e 는 닫으면 랜덤 포지션으로 자동 지급했는데,
+       호진님 제보: "포지션을 고르려고 닫았는데 선수가 들어와 버린다".
+       이제 닫아도 지급하지 않고, 선물은 우편함(📬)에 그대로 남아 다시 열어 포지션을 골라 받는다. */
     if (act === 'closemodal' && sheetOpen() && !state().got) {
       e.preventDefault(); e.stopPropagation();
-      grantOnClose();
+      closeSheet();
       return;
     }
     if (act === 'olpick') {
@@ -382,13 +398,13 @@
       open(true);
     }
   }, true);
-  /* v141e — 백드롭(#modal 바깥쪽)을 눌러도 같은 원칙: 닫히면서 자동 수령 */
+  /* v143 — 백드롭을 눌러도 같은 원칙: 그냥 닫기(자동 지급 없음). 선물은 우편함에 남는다. */
   document.addEventListener('click', function (e) {
     if (!sheetOpen() || state().got) { return; }
     var m = document.getElementById('modal');
     if (!m || e.target !== m) { return; }
     e.preventDefault(); e.stopPropagation();
-    grantOnClose();
+    closeSheet();
   }, true);
 
   /* 시트를 닫는 순간(data-v135) 은 closeModal 이 #modal 을 비우므로 따로 할 일이 없다 */
@@ -474,6 +490,13 @@
     /* v141b — 창단식 직후 즉시 팝업 · 게임 초기화용 세션 리셋 */
     tryOpen: tryOpen, onReset: resetSession, resetSession: resetSession,
     pick: pick, claim: claim, makeGift: makeGift, migrate: migrateOldGift,
+    /* v143 — 방출 시트에서 1명을 내보낸 뒤 선물 수령을 이어간다(game.js releaseFor 가 부른다) */
+    afterRelease: function () {
+      if (!pendingClaim) { return false; }
+      var c = pendingClaim; pendingClaim = null;
+      return claim(c.nm, c.pic, false);
+    },
+    hasPendingClaim: function () { return !!pendingClaim; },
     /* v141e — 닫기 자동 수령(검수용) */ grantOnClose: grantOnClose, sheetOpen: sheetOpen,
     posOf: function (pic) { var c = candOf(pic); return c ? c.pos : null; },
     /* 기기 기록을 지우고 다시 받을 수 있게 되돌린다(검수 전용) */
