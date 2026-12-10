@@ -1,0 +1,51 @@
+/*! 꼬마일레븐 FC v142c — QA 결함 다듬기
+    ① 상단 토스트가 상단 바 칩(금화·팬·우편함)을 덮지 않도록 바(54px) 아래로 내린다.
+    ② 감독실 [주력 포메이션] 이 이미 적용 중(disabled)일 때 흐림 + '적용 중' 표기.
+    ③ MP 부족으로 잠긴 감독 포인트 교환 버튼에 'MP 부족' 꼬리표.
+    ④ 경기 「나가기」 인앱 확인 시트(#m-overlay .m-exit) — 브라우저 confirm() 대체. */
+
+/* ① 토스트 위치 — v121 은 40px(칩 높이 26px + 여백)라 칩 아래쪽을 덮었다 */
+#toast { top: calc(62px + env(safe-area-inset-top, 0px)); }
+body.in-match #toast { top: calc(54px + env(safe-area-inset-top, 0px)); }
+
+/* ② 주력 포메이션 · 적용 중 — 시트 안 disabled 규칙(#modal .sheet .btn[disabled]:not(.primary), opacity 1)보다
+   세게 걸어야 '누를 수 있는 버튼'처럼 보이지 않는다. */
+#modal .sheet .btn.applied,
+#modal .sheet .btn[disabled].applied,
+.btn.applied, .btn[disabled].applied {
+  opacity: .62; cursor: default; filter: saturate(.72);
+  background: rgba(200, 241, 105, .10); background-image: none;
+  border: 1px solid rgba(200, 241, 105, .30); color: #cddfbf;
+  box-shadow: none;
+}
+.mgr-applied-note { margin-top: 5px; line-height: 1.45; }
+
+/* ③ MP 부족 꼬리표 */
+.mp-short { font-size: 8.5px; font-weight: 800; color: #ffb4a2; margin-left: 4px; letter-spacing: -.2px; }
+
+/* ④ 경기 나가기 확인 시트 — 경기 HUD(#m-overlay, z 55) 위에 따로 뜨는 상자.
+   #m-overlay 안에 그리면 하프타임·교체 패널이 다시 그릴 때 지워질 수 있어 별도 요소를 쓴다. */
+#m-exit {
+  position: fixed; inset: 0; z-index: 80; display: none;
+  align-items: center; justify-content: center;
+  background: rgba(3, 16, 13, .72); backdrop-filter: blur(3px);
+}
+#m-exit.on { display: flex; }
+#m-exit .m-exit-panel {
+  width: min(430px, 92%); padding: 13px 15px 14px; border-radius: 16px;
+  background: #10261f; border: 1px solid rgba(200, 241, 105, .28);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, .55);
+}
+#m-exit .m-exit-head b { font-size: 13px; font-weight: 900; color: #f3fbdf; letter-spacing: -.3px; }
+#m-exit .m-exit-sub { margin: 5px 0 10px; font-size: 10px; font-weight: 700; line-height: 1.5; color: #cfe0c4; }
+#m-exit .m-exit-row { display: flex; gap: 8px; }
+#m-exit .m-exit-row .btn { flex: 1 1 0; justify-content: center; }
+
+/* ⑤ v123 이 CSS content 로 박아 둔 '승점 ' 라벨 — 다른 언어에서는 그 언어로.
+      (DOM 텍스트가 아니라 ::before 라 i18n 검사에도 안 잡히고 화면에만 한글로 남았다) */
+body.lang-en #screen-home .lb-toprow > .wk-badge b.wk-b-n:nth-of-type(2)::before { content: 'Pts '; }
+body.lang-ja #screen-home .lb-toprow > .wk-badge b.wk-b-n:nth-of-type(2)::before { content: '勝点 '; }
+body.lang-zh-tw #screen-home .lb-toprow > .wk-badge b.wk-b-n:nth-of-type(2)::before { content: '積分 '; }
+body.lang-vi #screen-home .lb-toprow > .wk-badge b.wk-b-n:nth-of-type(2)::before { content: 'Điểm '; }
+body.lang-es #screen-home .lb-toprow > .wk-badge b.wk-b-n:nth-of-type(2)::before { content: 'Pts '; }
+body.lang-pt #screen-home .lb-toprow > .wk-badge b.wk-b-n:nth-of-type(2)::before { content: 'Pts '; }

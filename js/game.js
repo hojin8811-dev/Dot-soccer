@@ -1800,8 +1800,9 @@
     for (i = 0; i < list.length; i++) {
       list[i].innerHTML = off ? '🔇' : '🔊';
       list[i].classList.toggle('off', off);
-      list[i].setAttribute('aria-label', off ? '소리 켜기' : '소리 끄기');
-      list[i].setAttribute('title', off ? '소리 켜기' : '소리 끄기');
+      /* v142c — 속성도 사전을 거치게 한다(다른 언어에서 title 에 한글이 남던 문제) */
+      list[i].setAttribute('aria-label', T(off ? '소리 켜기' : '소리 끄기'));
+      list[i].setAttribute('title', T(off ? '소리 켜기' : '소리 끄기'));
     }
   }
 
@@ -1812,10 +1813,15 @@
      · 스킵은 가짜 점수가 아니라 실제 엔진(js/match.js)을 90분 끝까지 돌린다 — 골·평점·폼·
        결과서·승점·FA컵 진출이 정상 경기와 꼭같이 처리된다. */
   var ADMIN_TAP_NEED = 5, ADMIN_TAP_WINDOW = 2600;
+  /* v142c — ?admin=1 은 세이브가 새로 만들어져도(창단 첫 진입) 계속 켜져 있어야 한다.
+     예전에는 ensureAdmin() 이 기본값 {on:false} 를 만들고 부팅 때 한 번만 true 로 바꿔서,
+     창단이 새 세이브를 만들면 플래그가 사라지고 body.admin-on 클래스만 남았다(상점 진입 불가). */
+  var ADMIN_URL = /(?:^|[?&])admin=1(?:&|$)/.test((global.location && global.location.search) || '');
   function ensureAdmin() {
     if (!S.admin || typeof S.admin !== 'object') { S.admin = { on: false, taps: 0, at: 0 }; }
     if (typeof S.admin.on !== 'boolean') { S.admin.on = false; }
     if (typeof S.admin.taps !== 'number') { S.admin.taps = 0; }
+    if (ADMIN_URL) { S.admin.on = true; }
     return S.admin;
   }
   function adminOn() { return !!ensureAdmin().on; }
@@ -1840,7 +1846,8 @@
       toast(a.on ? '🔧 관리자 모드 ON — 경기 스킵이 열렸습니다' : '관리자 모드 OFF');
       return a.on;
     }
-    if (a.taps >= 3) { toast('관리자 모드까지 ' + (ADMIN_TAP_NEED - a.taps) + '번'); }
+    /* v142c — 관리자 모드가 켜져 있으면 같은 연타가 '일반 모드로 돌아가는' 동작이므로 문구도 바꾼다 */
+    if (a.taps >= 3) { toast((a.on ? '일반 모드까지 ' : '관리자 모드까지 ') + (ADMIN_TAP_NEED - a.taps) + '번'); }
     return a.on;
   }
   /* 관리자 모드 경기 스킵 — 엔진이 뜨는 순간을 기다렸다가 90분을 즉시 시뮬레이션한다 */
@@ -2127,7 +2134,7 @@
       '<span class="tb-face" style="' + secFaceBg(secCur()) + '"></span><em>비서</em>' +
       '<i class="tb-gb' + (secNoticeCount() ? '' : ' hide') + '">' + secNoticeCount() + '</i></button>' +
       /* v26 — 로비에서도 BGM·소리를 바로 끄고 켜는 토글 */
-      '<button class="tb-chip tb-snd" data-act="snd" aria-label="소리 끄기" title="소리 끄기"></button>' +
+      '<button class="tb-chip tb-snd" data-act="snd" aria-label="' + esc(T('소리 끄기')) + '" title="' + esc(T('소리 끄기')) + '"></button>' +
       /* v108 — 언어 바꾸기(7개국). 어느 화면에서든 상단바에서 연다 */
       '<button class="tb-chip tb-lang" data-iabtn="1" aria-label="' + DS.I18N.t('언어 바꾸기') + '" title="' + DS.I18N.t('언어 바꾸기') + '">🌐<em>' + DS.I18N.lang + '</em></button>' +
       '</div>';
@@ -2454,7 +2461,7 @@
         bkCards([
           ['기본 비서', '<b>강준호</b> (무료). 스페셜 13명은 상점에서 1,900원~(신규 2명 2,500원).'],
           ['스페셜 비서 13명', '공통 <b>경기 수익 +5%</b>(신규 2명 +8%) + 개성 — 경기 EXP +6% · 스폰서 +4% · 팬 +10% · 상대 결정력 −2% · 훈련 +5% · 시즌 상금 +3% · 스카우트 +1명 · 카드 코스트 −2 · 이적 4% 할인 · 경기 후 컨디션 +1 · 유소년 +5%. 신규 2명(2,500원)은 개성 2줄 — 회복 +2·훈련 +6% / 이적 8% 할인·팬 +10%. <b>포메이션 조건 없이 상시</b>.'],
-          ['비서 보유 누적 보너스', '스페셜 비서를 <b>보유한 수만큼</b> 경기 수익 <b>+2%</b> · 경기 EXP <b>+2%</b>가 상시 누적됩니다(1명 +2% / 전지 11명 <b>+22%</b>). <b>장착(모신) 비서의 효과(공통 +5%)와 별개</b>로 더해집니다. 현재 수치는 <b>비서실</b>과 상점 <b>스페셜 비서</b> 탭 상단에서 같은 값으로 볼 수 있습니다.'],
+          ['비서 보유 누적 보너스', '스페셜 비서를 <b>보유한 수만큼</b> 경기 수익 <b>+2%</b> · 경기 EXP <b>+2%</b>가 상시 누적됩니다(1명 +2% / 전지 ' + secPremiumCount() + '명 <b>+' + Math.round(secPremiumCount() * SEC_OWN_PER * 100) + '%</b>). <b>장착(모신) 비서의 효과(공통 +5%)와 별개</b>로 더해집니다. 현재 수치는 <b>비서실</b>과 상점 <b>스페셜 비서</b> 탭 상단에서 같은 값으로 볼 수 있습니다.'],
           ['구단주 응원 팩', '<b>1,900원</b> (1회) — 👑 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 <b>3,000</b> + <b>매 시즌 시작 1,500</b>. 오픈 이벤트(2027-01-10)가 끝난 뒤에도 <b>특별 금카드 1명 영입</b>이 함께 들어옵니다(구단마다 1회 · OVR 69 · 주급 0원).'],
           ['폭죽·엠블럼 스킨', '단품 <b>900원</b> 통일(비소모성 · 영구). 골 폭죽 5종 · 엠블럼 5종 중 기본 2종(<b>황금 불꽃</b>·<b>클래식</b>)은 무료. 득점 연출 색·모양과 구단 문장 테두리가 바뀌고, 이미 보유한 스킨은 그대로 쓸 수 있습니다.'],
           ['금화 충전', '구단 상점 <b>금화 충전</b> 탭 — <b>1,200원 10,000 · 3,300원 35,000 · 5,500원 70,000 · 9,900원 150,000</b>. <b>소모성(반복 구매)</b>이고 결제 즉시 <b>현재 열려 있는 구단</b>에 들어가 세이브에 저장됩니다(다른 슬롯 구단에는 가지 않습니다).'],
@@ -2474,7 +2481,7 @@
           ['대륙 챔피언스', '16강→결승 · 게이트 7/14/21/28R · 우승 상금 <b>20,000</b> + 명성 70'],
           ['클럽 월드컵', '8팀 8강→결승 · 게이트 12/20/30R · 우승 <b>48,000</b> + 명성 110'],
           ['국가대표 월드컵', '<b>4시즌마다</b> — <b>1부 우승 시즌</b>에 첫 제안, 그 뒤 4시즌 간격 · <b>조별 3경기</b>(2승 이상 → 4강) → 4강 → 결승 = 최대 <b>5경기</b> · 무승부는 승부차기'],
-          ['S매치', '이용권 <b>3장</b> · 친선 · 챌린지(보상 2배) · 테마 4팀(전력 60~88) · 유저 대전']
+          ['S매치', '이용권 <b>3장</b> · 친선 · 챌린지(보상 2배) · 테마 4팀(전력 68~96) · 유저 대전']
         ]) +
         '<div class="bk-note">대회 위계 — 클럽 월드컵(실효 전력 <b>90~96</b>) &lt; 국가대표 월드컵(<b>94~101</b>). 클럽 월드컵 출전권은 <b>대륙 챔피언스 우승 또는 결승 진출</b> 시 다음 시즌에 열립니다. 월드컵은 무승부 → 승부차기, 리그 라운드·S매치 이용권을 쓰지 않습니다.</div>' +
         bkSec('🎖', '감독 — 등급이 곧 육성 값') +
@@ -6771,7 +6778,7 @@
           '<span class="stambar pc-stam ' + condClass(condOf(b)) + '" title="컨디션 ' + condOf(b) + '"><i style="width:' + condOf(b) + '%"></i></span>' +
           '<span class="pm">' + posBadge(b.pos, master ? b.pos : DS.posGroup(b.pos)) + '<span class="ov">' + DS.ratingOf(b) + '</span>' +
           roleTagsOf(b).chips + '</span>' +
-          (DS.isYouthOrigin(b) ? '<em class="pc-yt">유망주 ×' + DS.YOUTH_EXP_MULT.toFixed(1) + '</em>' : '') +
+          (DS.isYouthOrigin(b) ? '<em class="pc-yt">유망주 ×' + DS.YOUTH_EXP_MULT.toFixed(2) + '</em>' : '') +
           (DS.isVeteran(b) ? '<em class="pc-vet">🎖 코치</em>' : '') +
           /* v128 — 올라운더 표식을 오른쪽(i 버튼 옆)에서 **왼쪽 위**로 옴기고 글자를 `ALL` 로 */
           (b.allRounder ? '<em class="pc-ar" title="올라운더 — 5개 포지션 적성 8~9 · 교체 투입 시 이 경기 +5%">ALL</em>' : '') +
@@ -8109,7 +8116,7 @@
         ((DS.rolesFor(sel.pos).length) ? DS.rolesFor(sel.pos)[0].name : '—') + ' · OVR ' + DS.ratingOf(sel) + ' / 잠재 ' + (sel.pot || 0) +
         (DS.youthPotTier ? ' (' + DS.youthPotTier(sel.pot || 70).name + ')' : '') + '</div>' +
         '<div class="tiny" style="margin-top:2px"><span class="age-badge" style="color:' + stage.color + ';border-color:' + stage.color + '55">' + stage.name + '</span>' +
-        '<span class="age-badge youth">유망주 ×' + DS.YOUTH_EXP_MULT.toFixed(1) + '</span>' +
+        '<span class="age-badge youth">유망주 ×' + DS.YOUTH_EXP_MULT.toFixed(2) + '</span>' +
         '<span class="age-badge mat" style="color:#2a6b97;border-color:#2a6b9755">' + DS.matureText(sel) + '</span>' +
         '<span class="tiny muted">2군 1경기 +' + Math.round((DS.RESERVE_EXP_BASE + 30) * 1.15 * DS.RESERVE_KIND_MULT * DS.YOUTH_EXP_MULT * stage.expMult * (DS.growthOf(mgr()).youthMult || 1)) + ' 내외 · 유소년 배율은 21세까지</span></div>';
     }
@@ -9847,7 +9854,7 @@
       (function () {
         var st = DS.ageStage(p.age);
         return '<span class="age-badge" style="color:' + st.color + ';border-color:' + st.color + '66">' + st.name + ' ×' + st.expMult + '</span>' +
-          (DS.isYouthOrigin(p) ? '<span class="age-badge youth">유망주 ×' + DS.YOUTH_EXP_MULT.toFixed(1) + '</span>' : '') +
+          (DS.isYouthOrigin(p) ? '<span class="age-badge youth">유망주 ×' + DS.YOUTH_EXP_MULT.toFixed(2) + '</span>' : '') +
           '<span class="age-badge mat" style="color:#2a6b97;border-color:#2a6b9755">' + DS.matureText(p) + '</span>';
       })() + '</div>' +
       '<div class="row" style="align-items:flex-end;gap:8px"><div class="pd-ov">' + rt + '<small>OVR</small></div>' +
@@ -14595,12 +14602,25 @@
     if (k === 'core') { return featOn('awakening'); }
     return true;
   }
+  /* v142c — 감독실 [주력 포메이션] 이 이미 적용 중일 때 '먹통 버튼'처럼 보이던 문제.
+     disabled 인 이유를 버튼 문구(✓ 주력 포메이션 · 적용 중)와 아래 한 줄로 알린다. */
+  function mgrFormBtnHTML() {
+    var on = mgrOnPrimary();
+    return '<button class="btn sm grow ' + (on ? 'applied' : 'primary') + '" data-act="mgrform" ' +
+      (on ? 'disabled aria-disabled="true"' : '') + '>' +
+      (on ? '✓ 주력 포메이션 · 적용 중' : '고유 포메이션') + '</button>';
+  }
+  function mgrFormNoteHTML() {
+    if (!mgrOnPrimary()) { return ''; }
+    return '<div class="tiny muted mgr-applied-note">지금 감독의 고유 포메이션 3개가 이미 주력으로 적용되어 있습니다. 다른 대형으로 바꾸려면 [포메이션] 탭에서 고르세요.</div>';
+  }
   function mpExchangeHTML() {    var i, rows = '';
     for (i = 0; i < MP_EX.length; i++) {
       var r = MP_EX[i], can = mpNow() >= r.cost;
       if (!mpExOn(r.k)) { continue; }
       rows += '<button class="btn sm wide' + (can ? ' primary' : ' ghost') + '" style="margin-top:4px" data-act="mpex" data-k="' + r.k + '"' +
-        (can ? '' : ' disabled') + '>' + r.name + ' · MP ' + r.cost + '</button>';
+        (can ? '' : ' disabled title="MP가 부족합니다 — 필요 MP ' + r.cost + ' / 지금 MP ' + mpNow() + '"') + '>' + r.name + ' · MP ' + r.cost +
+        (can ? '' : ' <span class="mp-short">MP 부족</span>') + '</button>';
     }
     return rows;
   }
@@ -15411,9 +15431,29 @@
   function wageBadgeTag() {
     var r = wageRatioNow(), pct = Math.round(r * 100);
     if (r < WAGE_WARN) { return ''; }
-    return '<span class="wk-b-wage' + (r >= 1 ? ' over' : '') + '">💸 ' + T('주급') + ' ' + pct + '%</span>';
+    var why = T('주급 비율은 이번 시즌 리그 한 라운드 수입(중계권·매치데이·스폰서) 대비 1군 주급 총액입니다. 70%부터 표시되고 100%를 넘으면 적자입니다.');
+    return '<span class="wk-b-wage' + (r >= 1 ? ' over' : '') + '" data-act="wageinfo" title="' + why +
+      '" aria-label="' + why + '">💸 ' + T('주급') + ' ' + pct + '%</span>';
   }
 
+  /* v142c — 💸 주급 % 칩: 숫자만으로는 뜻을 알 수 없어(주급 총액 ÷ 리그 평균 라운드 수입)
+     누르면 계산 근거를 앱 안 시트로 보여 준다. */
+  function wageInfoSheet() {
+    var mm = document.getElementById('modal');
+    if (!mm) { return; }
+    var r = wageRatioNow(), inc = leagueRoundIncomeEst(S.division), bill = wageBill(), pct = Math.round(r * 100);
+    mm.className = 'on';
+    mm.removeAttribute('data-report');
+    mm.innerHTML = '<div class="sheet narrow"><div class="sheet-head"><b>💸 ' + esc(T('주급 비율')) + '</b>' +
+      '<button class="x" data-act="closemodal">' + esc(T('닫기')) + ' ✕</button></div>' +
+      '<div class="sheet-body">' +
+      '<div class="card"><b style="font-size:12px">' + esc(T('주급 비율')) + ' ' + pct + '%</b>' +
+      '<div class="tiny" style="margin-top:4px;line-height:1.5">' + esc(T('이번 시즌 리그 한 라운드 수입(중계권 + 홈 매치데이 + 스폰서) 대비 1군 주급 총액의 비율입니다. 70%부터 상단 바에 표시되고, 100%를 넘으면 라운드마다 적자입니다.')) + '</div>' +
+      '<div class="tiny muted" style="margin-top:6px;line-height:1.5">' + esc(T('한 라운드 수입 약')) + ' <b>' + fmt(inc) + '</b> · ' + esc(T('1군 주급')) + ' <b>' + fmt(bill) + '</b></div>' +
+      '<div class="tiny muted" style="margin-top:4px;line-height:1.5">' + esc(T('주급은 선수의 OVR로 정해지고 2군·유소년은 받지 않습니다. 주급이 부담되면 방출·이적으로 1군 정원을 줄이세요.')) + '</div></div>' +
+      '<button class="btn wide" data-act="closemodal" style="margin-top:8px">' + esc(T('닫기')) + '</button>' +
+      '</div></div>';
+  }
   function coachListHTML() {
     var cs = coachesNow(), slots = coachSlotsNow(), i, rows = '';
     if (!cs.length) {
@@ -16544,8 +16584,8 @@
         '<button class="btn sm" data-act="mgrmodal">감독 교체</button></div>' +
         '<div class="row" style="margin-top:5px;gap:5px">' +
         '<button class="btn sm primary grow" data-act="skilltree">감독 스킬트리</button>' +
-        '<button class="btn sm grow ' + (mgrOnPrimary() ? 'ghost' : 'primary') + '" data-act="mgrform" ' + (mgrOnPrimary() ? 'disabled' : '') + '>' +
-        (mgrOnPrimary() ? '주력 포메이션' : '고유 포메이션') + '</button></div>' +
+        mgrFormBtnHTML() + '</div>' +
+        mgrFormNoteHTML() +
         '<div class="tiny muted" style="margin-top:6px">감독 포인트 교환 — 스킬트리를 다 찍은 뒤 남는 MP를 재료로</div>' +
         mpExchangeHTML() + '</div>' +
         dealHTML() +
@@ -16609,8 +16649,8 @@
         '<button class="btn sm" data-act="mgrmodal">감독 교체</button></div>' +
         '<div class="row" style="margin-top:5px;gap:5px">' +
         '<button class="btn sm primary grow" data-act="skilltree">감독 스킬트리</button>' +
-        '<button class="btn sm grow ' + (mgrOnPrimary() ? 'ghost' : 'primary') + '" data-act="mgrform" ' + (mgrOnPrimary() ? 'disabled' : '') + '>' +
-        (mgrOnPrimary() ? '주력 포메이션' : '고유 포메이션') + '</button></div>' +
+        mgrFormBtnHTML() + '</div>' +
+        mgrFormNoteHTML() +
         '<div class="tiny muted" style="margin-top:6px">감독 포인트 교환 — 스킬트리를 다 찍은 뒤 남는 MP를 재료로</div>' +
         mpExchangeHTML() + '</div>' +
         researchHTML();
@@ -18335,9 +18375,13 @@
       return;
     }
     if (act === 'exitmatch') {
-      if (global.confirm('경기를 중단하고 나가시겠어요?')) { leaveMatchNow(); }
+      /* v142c — 브라우저 기본 confirm() 대신 앱 안 확인 시트(안드로이드 WebView·TWA 호환) */
+      matchExitConfirm();
       return;
     }
+    if (act === 'wageinfo') { wageInfoSheet(); return; }
+    if (act === 'mexitstay') { matchExitStay(); return; }
+    if (act === 'mexitgo') { mExitWasRunning = false; leaveMatchNow(); return; }
     if (act === 'rotgo') {
       /* v30 — 완전 가로 전용: 세로에서는 플레이 화면을 열지 않는다.
          가로 잠금을 시도하고, 회전되면 checkRotate()가 안내를 걷힌다. */
@@ -18577,7 +18621,43 @@
   function armGuard() {
     try { history.pushState({ ds: 'guard' }, ''); backGuard.armed = true; } catch (e) { /* noop */ }
   }
+  /* v142c — 경기 「나가기」 확인 시트(#m-overlay 안). 예전 window.confirm() 은 일부 WebView 에서
+     조용히 false 를 돌려줘 버튼이 먹통이 되고, 경기 UI 와도 따로 놀았다. */
+  var mExitWasRunning = false;
+  function mExitBox() {
+    var box = document.getElementById('m-exit');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'm-exit';
+      box.className = '';
+      document.body.appendChild(box);
+    }
+    return box;
+  }
+  function matchExitConfirm() {
+    var box = mExitBox();
+    mExitWasRunning = !!(DS.Match && DS.Match.running && !DS.Match.paused);
+    if (mExitWasRunning && DS.Match.pause) { try { DS.Match.pause(); } catch (ePz) { /* 무시 */ } }
+    box.className = 'on';
+    box.innerHTML = '<div class="m-exit-panel" role="dialog" aria-label="' + esc(T('경기 나가기 확인')) + '">' +
+      '<div class="m-exit-head"><b>⚽ ' + esc(T('경기를 중단할까요?')) + '</b></div>' +
+      '<div class="m-exit-sub">' + esc(T('지금 나가면 이 경기는 기록되지 않습니다. 계속하려면 [계속하기]를 누르세요.')) + '</div>' +
+      '<div class="m-exit-row">' +
+      '<button class="btn" data-act="mexitstay">' + esc(T('계속하기')) + '</button>' +
+      '<button class="btn red" data-act="mexitgo">' + esc(T('나가기')) + '</button></div></div>';
+    return true;
+  }
+  function matchExitStay() {
+    var box = document.getElementById('m-exit');
+    if (box) { box.className = ''; box.innerHTML = ''; }
+    if (mExitWasRunning && DS.Match && DS.Match.resume) { try { DS.Match.resume(true); } catch (eRv) { /* 무시 */ } }
+    mExitWasRunning = false;
+  }
   function leaveMatchNow() {
+    var mxb = document.getElementById('m-exit');
+    if (mxb) { mxb.className = ''; mxb.innerHTML = ''; }
+    var ovx = document.getElementById('m-overlay');
+    if (ovx) { ovx.classList.remove('on'); ovx.innerHTML = ''; }
     if (DS.Match && DS.Match.running) { DS.Match.stop(); }
     if (DS.Match && DS.Match.resume) { try { DS.Match.resume(true); } catch (e) { /* noop */ } }
     closeSubs();
@@ -18595,7 +18675,7 @@
       if (backGuard.leaving) { return; }
       /* 1) 경기 진행 중 — 확인 후 중단 */
       if (DS.Match && DS.Match.running && !DS.Match.paused) {
-        if (global.confirm('경기를 중단하고 나가시겠어요?')) { leaveMatchNow(); }
+        matchExitConfirm();
         armGuard();
         return;
       }

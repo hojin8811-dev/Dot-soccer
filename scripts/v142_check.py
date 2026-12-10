@@ -176,9 +176,9 @@ def main():
               for (const f of list) { try { const r = await fetch(f + '?v=142&b=163'); out.files.push([f, r.status]); } catch (e) { out.files.push([f, 0]); } }
               out.hasMail = !!(window.DS && DS.Mail);
               return out; }""")
-            ck(v['ver'] == 13, '[ver] index.html 이 v142·v142b 스크립트 13개(v142.js + i18n 6 + v142b 6)를 부른다', v['ver'])
+            ck(v['ver'] == 19, '[ver] index.html 이 v142·v142b·v142c 스크립트 19개(v142.js + i18n 6 + v142b 6 + v142c 6)를 부른다', v['ver'])
             ck(v['css'] == 1, '[ver] css/v142.css 연결', v['css'])
-            ck(v['sw'] == 'dot-soccer-v142b-20261210-1', '[ver] sw.js 캐시 이름', v['sw'])
+            ck(v['sw'] == 'dot-soccer-v142c-20261210-1', '[ver] sw.js 캐시 이름', v['sw'])
             ck(all(s == 200 for _, s in v['files']), '[ver] v142 자산 HTTP 200', v['files'])
             ck(v['hasMail'], '[ver] DS.Mail 로드', v['hasMail'])
             ck(not ERRS, '[ver] 콘솔/페이지 오류 0', ERRS[:3])

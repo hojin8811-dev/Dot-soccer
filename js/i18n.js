@@ -178,8 +178,15 @@
           re.__flex = 1;
           arr[j][0] = re;
         }
-        /* 치환문이 자리표시자뿐인 패턴(^(.+)$ → {0})은 모든 문장을 삼킨다 — 건너뛴다 */
-        if (arr[j][1] && arr[j][1].replace(/\{\d+\}/g, '').replace(/[\s.·:!?…\-]/g, '') === '') { continue; }
+        /* 치환문이 자리표시자뿐인 패턴(^(.+)$ → {0})은 모든 문장을 삼킨다 — 건너뛴다.
+           v142c — 다만 정규식 자체에 한글·낱말이 남아 있는 패턴(^(\d+)위$ → {0}, ^(\d+)명$ → {0})은
+           '아무 문장이나 삼키는' 패턴이 아니므로 살린다. 그동안 이 가드 때문에 '1위'·'3명' 같은
+           숫자 표기가 사전·패턴을 다 지나쳐 로마자(1Wi · 3Myeong)로 떨어졌다. */
+        if (arr[j][1] && arr[j][1].replace(/\{\d+\}/g, '').replace(/[\s.·:!?…\-]/g, '') === '') {
+          var bare = String(arr[j][0].source == null ? arr[j][0] : arr[j][0].source)
+            .replace(/\^|\$/g, '').replace(/\\./g, '').replace(/\[[^\]]*\]/g, '');
+          if (!/[가-힣A-Za-z]/.test(bare)) { continue; }
+        }
         m = arr[j][0].exec(s);
         if (m) {
           var rep = arr[j][1], k;
@@ -221,6 +228,17 @@
     }
     var pat = applyPatterns(s, depth);
     if (pat != null) { return pat + arrow; }
+    /* v142c — 붙여 쓴 가운뎃점('타겟맨·폴스 나인·메짤라')도 조각으로 나눈다.
+       추천 롤·지시·카드처럼 조합이 매번 달라지는 목록이 로마자로 떨어지던 문제. */
+    if (s.indexOf('·') >= 0) {
+      var sp = s.split(/\s*·\s*/), so = [], any = false, j;
+      for (j = 0; j < sp.length; j++) {
+        if (!sp[j]) { continue; }
+        if (HANGUL.test(sp[j])) { any = true; so.push(IA.translate(sp[j], depth + 1)); }
+        else { so.push(sp[j]); }
+      }
+      if (any && so.length) { return so.join(' · ') + arrow; }
+    }
     return IA.romanizeText(s) + arrow;
   };
 
