@@ -86,3 +86,79 @@ body.lang-pt #screen-squad .sq-form .fcard.on::after { content: 'ATIVO'; font-si
   box-shadow: 0 1px 2px rgba(0, 0, 0, .45);
 }
 .sq-pitch .tok.nat-out { z-index: 5; }
+
+/*! 꼬마일레븐 FC v143 — 전술판 세트피스 배지(PK·FK·CK) 겹침/잘림 정리 · 유소년 전환 확률 줄
+   ─────────────────────────────────────────────────────────────────────────────
+   호진님 제보(2026-12-10):
+     · "전술판에서 한 선수에 PK·FK·CK 세 개가 붙으면 오른쪽 끝이 잘리거나 옆 선수와 겹친다"
+     · 유소년 아카데미 "훈련이 6번만에 됐는데 확률이 있나? 옆에 확률을 넣어야 하지 않을까?"
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* ═══════════ ① 전술판 세트피스 배지 — 3개가 붙어도 토큰 오른쪽 위 안에 ═══════════ */
+.sq-pitch .tbadge.kicks {
+  right: -5px;
+  top: -6px;
+  gap: 0;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.sq-pitch .tbadge.kicks .kb {
+  display: block;
+  min-width: 12px;
+  height: 8px;
+  padding: 0 1.5px;
+  font-size: 5.5px;
+  font-weight: 900;
+  line-height: 8px;
+  text-align: center;
+  letter-spacing: -.2px;
+  border-radius: 3px;
+  box-shadow: 0 1px 1.5px rgba(0, 0, 0, .5);
+}
+.sq-pitch .tbadge.kicks .kb + .kb { margin-top: 1px; }
+/* 3개가 모두 붙는 선수는 세로로 27px — 링(32px) 안쪽에 머물도록 조금 더 조인다 */
+.sq-pitch .tbadge.kicks .kb:nth-child(n+3) { font-size: 5px; min-width: 11px; }
+
+/* ═══════════ ② 유소년 아카데미 — 목표 포지션 전환 확률·코칭 효과 한 줄 ═══════════ */
+.youth-chance {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: 9px;
+  font-weight: 800;
+  color: rgba(233, 244, 221, .92);
+  letter-spacing: -.1px;
+}
+.youth-chance .yc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(200, 241, 105, .42);
+  background: rgba(200, 241, 105, .14);
+  color: #eaffc0;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.youth-chance .yc-pill.zero {
+  border-color: rgba(255, 150, 130, .5);
+  background: rgba(255, 120, 100, .16);
+  color: #ffc4b6;
+}
+.youth-chance .yc-pill.done {
+  border-color: rgba(130, 200, 255, .5);
+  background: rgba(120, 190, 255, .16);
+  color: #cbe9ff;
+}
+.youth-chance .yc-fx {
+  color: rgba(233, 244, 221, .68);
+  font-weight: 700;
+  font-size: 8.5px;
+}
+@media (max-width: 780px) {
+  .youth-chance { font-size: 8.5px; gap: 4px; }
+  .youth-chance .yc-fx { font-size: 8px; }
+}

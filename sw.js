@@ -1,4 +1,4 @@
-/*! 꼬마일레븐 FC v142b — 유저용 문구 정리(버전·테스트·내부 어휘 분리) · v142 — 📬 우편함 · 공지 탭(오픈 선물·점검·이벤트 보상을 한 곳에서 · DS.Mail 구조). 이전: v141e — 기본(평면) 뷰 투영·골키퍼 위치 정합 · 초대 감독 문구 · 오픈 선물 닫기 자동 지급. 이전: v141 — 신규 비서 2종 · 8대 장면 일러스트. 이전: v141b — 표시 xG · 오픈 선물 즉시 표시 · 터치라인 5단계. 축구 구단 경영 RPG 서비스워커(오프라인 캐시, 네트워크 우선) */
+/*! 꼬마일레븐 FC v143 — 경기장 움직임·전술판 GK/AM·유소년 확률. 이전: v142b — 유저용 문구 정리(버전·테스트·내부 어휘 분리) · v142 — 📬 우편함 · 공지 탭(오픈 선물·점검·이벤트 보상을 한 곳에서 · DS.Mail 구조). 이전: v141e — 기본(평면) 뷰 투영·골키퍼 위치 정합 · 초대 감독 문구 · 오픈 선물 닫기 자동 지급. 이전: v141 — 신규 비서 2종 · 8대 장면 일러스트. 이전: v141b — 표시 xG · 오픈 선물 즉시 표시 · 터치라인 5단계. 축구 구단 경영 RPG 서비스워커(오프라인 캐시, 네트워크 우선) */
 var CACHE = 'dot-soccer-v143-20261211-1';
 self.addEventListener('install', function (e) {
   e.waitUntil(
@@ -22,7 +22,9 @@ self.addEventListener('install', function (e) {
         './js/i18n/v133-vi.js?v=143&b=165', './js/i18n/v133-es.js?v=143&b=165', './js/i18n/v133-pt.js?v=143&b=165',
         './js/v135.js?v=143&b=165', './css/v141b.css?v=143&b=165', './js/i18n/v141b-en.js?v=143&b=165', './js/i18n/v141b-ja.js?v=143&b=165', './js/i18n/v141b-zhtw.js?v=143&b=165', './js/i18n/v141b-vi.js?v=143&b=165', './js/i18n/v141b-es.js?v=143&b=165', './js/i18n/v141b-pt.js?v=143&b=165', './js/i18n/v141e-en.js?v=143&b=165', './js/i18n/v141e-ja.js?v=143&b=165', './js/i18n/v141e-zhtw.js?v=143&b=165', './js/i18n/v141e-vi.js?v=143&b=165', './js/i18n/v141e-es.js?v=143&b=165', './js/i18n/v141e-pt.js?v=143&b=165',
         './js/i18n/v142b-en.js?v=143&b=165', './js/i18n/v142b-ja.js?v=143&b=165', './js/i18n/v142b-zhtw.js?v=143&b=165',
-        './js/i18n/v142b-vi.js?v=143&b=165', './js/i18n/v142b-es.js?v=143&b=165', './js/i18n/v142b-pt.js?v=143&b=165', './css/v135.css?v=143&b=165', './css/v137.css?v=143&b=165', './css/v138.css?v=143&b=165', './assets/story/story-retire.webp',
+        './js/i18n/v142b-vi.js?v=143&b=165', './js/i18n/v142b-es.js?v=143&b=165', './js/i18n/v142b-pt.js?v=143&b=165',
+        './js/i18n/v143-en.js?v=143&b=165', './js/i18n/v143-ja.js?v=143&b=165', './js/i18n/v143-zhtw.js?v=143&b=165',
+        './js/i18n/v143-vi.js?v=143&b=165', './js/i18n/v143-es.js?v=143&b=165', './js/i18n/v143-pt.js?v=143&b=165', './css/v143.css?v=143&b=165', './css/v135.css?v=143&b=165', './css/v137.css?v=143&b=165', './css/v138.css?v=143&b=165', './assets/story/story-retire.webp',
         './js/i18n/v138-en.js?v=143&b=165', './js/i18n/v138-ja.js?v=143&b=165', './js/i18n/v138-zhtw.js?v=143&b=165',
         './js/i18n/v138-vi.js?v=143&b=165', './js/i18n/v138-es.js?v=143&b=165', './js/i18n/v138-pt.js?v=143&b=165', './js/i18n/v140-en.js?v=143&b=165', './js/i18n/v140-ja.js?v=143&b=165', './js/i18n/v140-zhtw.js?v=143&b=165', './js/i18n/v140-vi.js?v=143&b=165', './js/i18n/v140-es.js?v=143&b=165', './js/i18n/v140-pt.js?v=143&b=165', './js/i18n/v140b-en.js?v=143&b=165', './js/i18n/v140b-ja.js?v=143&b=165', './js/i18n/v140b-zhtw.js?v=143&b=165', './js/i18n/v140b-vi.js?v=143&b=165', './js/i18n/v140b-es.js?v=143&b=165', './js/i18n/v140b-pt.js?v=143&b=165',
         './js/i18n/v135-en.js?v=143&b=165', './js/i18n/v135-ja.js?v=143&b=165', './js/i18n/v135-zhtw.js?v=143&b=165',
@@ -62,7 +64,7 @@ self.addEventListener('install', function (e) {
         './assets/story/story-bigmatch.webp', './assets/story/story-worldcup.webp',
         './assets/story/story-clubwc.webp', './assets/story/story-promote.webp',
         './css/v141.css?v=143&b=165',
-        './css/v142.css?v=143&b=165', './css/v142c.css?v=143&b=165', './css/v143.css?v=143&b=165', './js/v142.js?v=143&b=165',
+        './css/v142.css?v=143&b=165', './css/v142c.css?v=143&b=165', './js/v142.js?v=143&b=165',
         './js/i18n/v142c-en.js?v=143&b=165', './js/i18n/v142c-ja.js?v=143&b=165', './js/i18n/v142c-zhtw.js?v=143&b=165',
         './js/i18n/v142c-vi.js?v=143&b=165', './js/i18n/v142c-es.js?v=143&b=165', './js/i18n/v142c-pt.js?v=143&b=165',
         './js/i18n/v142-en.js?v=143&b=165', './js/i18n/v142-ja.js?v=143&b=165', './js/i18n/v142-zhtw.js?v=143&b=165',
