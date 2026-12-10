@@ -11,6 +11,7 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = int(os.environ.get('DS_PORT', '9399'))
 VER = os.environ.get('VER', '141&b=161')
+LIVE = os.environ.get('DS_LIVE', '') == '1'
 
 
 class H(http.server.SimpleHTTPRequestHandler):
@@ -18,9 +19,12 @@ class H(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-socketserver.TCPServer.allow_reuse_address = True
-srv = socketserver.TCPServer(('127.0.0.1', PORT), functools.partial(H, directory=REPO))
-threading.Thread(target=srv.serve_forever, daemon=True).start()
+BASE = 'https://hojin8811-dev.github.io/Dot-soccer/'
+if not LIVE:
+    socketserver.TCPServer.allow_reuse_address = True
+    srv = socketserver.TCPServer(('127.0.0.1', PORT), functools.partial(H, directory=REPO))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    BASE = 'http://127.0.0.1:%d/' % PORT
 
 K1 = '선물은 자동으로 지급되었습니다 · {name} 님이 1군에 합류했습니다'
 K2 = '구단주님, 우리 팀을 이끌 초대 감독을 골라 주세요'
@@ -32,7 +36,7 @@ with sync_playwright() as pw:
     pg = br.new_page(viewport={'width': 844, 'height': 390})
     errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
-    pg.goto('http://127.0.0.1:%d/index.html?v=%s&notitle=1&noopening=1' % (PORT, VER))
+    pg.goto(BASE + 'index.html?v=%s&notitle=1&noopening=1' % VER)
     pg.wait_for_timeout(2600)
     for lang in ('en', 'ja', 'zh-TW', 'vi', 'es', 'pt', 'ko'):
         pg.evaluate("(l) => DS.I18N.setLang(l)", lang)

@@ -16,6 +16,7 @@ VER = os.environ.get('VER', '141&b=161')
 FORMS = os.environ.get('FORMS', '4-2-2-2W,4-4-2W,4-4-2D,4-3-3W,3-5-2W,4-2-3-1W').split(',')
 W, H = int(os.environ.get('VW', '844')), int(os.environ.get('VH', '390'))
 OUT = '/workspace/downloads/v141e'
+LIVE = os.environ.get('DS_LIVE', '') == '1'
 
 
 class Hd(http.server.SimpleHTTPRequestHandler):
@@ -26,7 +27,7 @@ class Hd(http.server.SimpleHTTPRequestHandler):
 socketserver.TCPServer.allow_reuse_address = True
 srv = socketserver.TCPServer(('127.0.0.1', PORT), functools.partial(Hd, directory=REPO))
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-BASE = 'http://127.0.0.1:%d/' % PORT
+BASE = 'https://hojin8811-dev.github.io/Dot-soccer/' if LIVE else 'http://127.0.0.1:%d/' % PORT
 
 BOOT = open(os.path.join(REPO, 'scripts', 'v141e_check.py'), encoding='utf-8').read().split('BOOT = """')[1].split('"""')[0]
 
