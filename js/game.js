@@ -3235,7 +3235,7 @@
     return '<div class="fdw-wrap"><div class="st-head"><div class="st-who"><span class="st-face" style="' + secFaceBg(secCur()) + '"></span>' +
         '<b class="st-nm">' + esc(secCur().name) + '</b><span class="st-role">' + esc(secCur().role) + '</span></div>' +
         '<div class="st-step"><i class="on"></i><i></i><i></i><em>2 / 3</em></div></div>' +
-      '<h1 class="st-title">감독님을 모실 <b>수석급 감독</b>을 골라 주세요</h1>' +
+      '<h1 class="st-title">구단주님, 우리 팀을 이끌 <b>초대 감독</b>을 골라 주세요</h1>' +
       '<div class="st-say">“세 분 모두 동급이라 몸값은 같습니다. 전술 색만 다르니, 마음에 드는 색으로 고르세요.”</div>' +
       '<div class="st-say tc-tut">“감독님과 같은 성향 선수를 3·5·7·9·11명 모으면 팀컬러 시너지(×1.5)가 붙습니다! 성향끼리 물고 물리는 상성도 있으니, 상대 색깔은 경기 전에 확인하세요 — 이기고 나서 확인하면 늦습니다.”</div>' +
       '<div class="fdm-grid">' + cards + '</div>' +
@@ -7083,10 +7083,12 @@
     }
     return { pos: pos, left: left };
   }
-  /* 토큰의 '보이는 상자' — 얼굴 원 · 이름표 · 포지션 배지를 모두 감싼 합집합.
-     중심은 토큰 중심에서의 오프셋(cx·cy)으로 돌려준다(배지가 오른쪽 위로 튀어나온다). */
+  /* 토큰의 '보이는 상자' — 얼굴 원 · 이름표 · 포지션 배지 + **ALL/CAP/★/컨디션 바**까지 모두 감싼 합집합.
+     v141e — 예전엔 .ring·.nm·.rl 만 쟀기 때문에 토큰 밖으로 튀어나온 ALL·CAP·★ 배지가
+     전술판 흰 테두리를 넘어가는 것을 클램프가 몰랐다(호진님 폰 캡처: LWB 의 ALL 이 위 라인 밖,
+     GK 의 CAP 이 왼쪽 골라인 밖). 이제 토큰의 모든 자식 요소를 잰다. */
   function sqVisibleBox(el, pr) {
-    var kids = el.querySelectorAll('.ring, .nm, .rl'), i, r, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, tr;
+    var kids = el.children, i, r, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, tr;
     for (i = 0; i < kids.length; i++) {
       r = kids[i].getBoundingClientRect();
       if (!r.width || !r.height) { continue; }

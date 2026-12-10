@@ -176,6 +176,6 @@
 "풀백": "hậu vệ biên",
 "측면": "cánh",
 "감독님, 우리 구단을 창단합니다": "Huấn luyện viên, mình thành lập câu lạc bộ",
-"감독님을 모실 수석급 감독을 골라 주세요": "Chọn huấn luyện viên cấp cao đồng hành cùng bạn",
+"구단주님, 우리 팀을 이끌 초대 감독을 골라 주세요": "Hãy chọn huấn luyện viên trưởng đầu tiên dẫn dắt đội bóng của chúng ta",
 "창단 드래프트 — 카드 다섯 장을 뒤집으세요": "Tuyển chọn khai sinh — hãy lật năm lá bài"
 });})(window);

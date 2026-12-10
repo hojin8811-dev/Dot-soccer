@@ -4825,6 +4825,7 @@
     var P = opt.proj || Art.PROJ;
     var i, a, b;
     function pt(u, v) {
+      if (opt.pt) { return opt.pt(u, v); }        /* v141e — match.js 가 넘기는 사진 실측 투영 */
       var l = W * (P.farL + (P.nearL - P.farL) * v);
       var r = W * (P.farR + (P.nearR - P.farR) * v);
       var y = H * (P.farY + (P.nearY - P.farY) * (0.52 * v + 0.48 * v * v));

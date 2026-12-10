@@ -2220,7 +2220,62 @@
      시뮬레이션 좌표: y = 공격축(0 = 상대 골문, WORLD_H = 우리 골문), x = 폭(0 = 왼 터치라인).
      v7 화면은 가로 16:9 피치라서, 공격축을 화면 x(왼→오른쪽), 폭을 화면 y(먼쪽→가까운쪽)로 투영한다.
      → 홈팀은 화면 왼쪽 골대에서 오른쪽 골대로, 원정팀은 오른쪽에서 왼쪽으로 공격한다. */
-  var PROJ = DS.Art.PROJ;  /* 먼 쪽 0.85배 ~ 가까운 쪽 1.12배 원근 스케일 포함 */
+  var PROJ = DS.Art.PROJ;  /* 먼 쪽 0.85배 ~ 가까운 쪽 1.12배 원근 스케일 포함(토큰 크기용)
+                              v141e — 좌표 투영은 더 이상 이 사다리꼴 상수가 아니라 아래 FLAT_P 를 쓴다. */
+  /* ═════════════ v141e — 기본(평면) 뷰 투영 = 배경 사진 실측 정합 ═════════════
+     호진님 제보: "골키퍼위치는 아직도 이상한데?" — v141d 라이브 캡처에서 좌우 GK 가 사진 속
+     골문 앞이 아니라 골대 밑동보다 25~30px 아래 잔디에 서 있었다. 원인은 배경 사진
+     (assets/stadium-pitch.png, 960×540)의 실제 사다리꼴과 예전 PROJ 사다리꼴이 어긋난 것.
+     → 사진의 흰 선을 픽셀 단위로 재서(scripts/v141e_photo.py) 투영을 사진에 맞춘다.
+       · 먼 터치라인 y=174 · 가까운 터치라인 y=466 (원본 px)
+       · 왼쪽 골라인  y = -0.7089 x + 283.0   →  x = (y − 283.0) / (−0.7089)
+       · 오른쪽 골라인 y =  0.7076 x − 395.18 →  x = (y + 395.18) / 0.7076
+       · 센터서클 중심 (480, 262.5) · 센터라인 x=479.5 · 페널티 스팟 (133.5, 257)/(824.5, 257.5)
+     · y 는 폭(v)만의 함수 Y(v) — 먼 · 가운데 · 가까운 세 점(174 · 248 · 466)을 지나는 유리식.
+       가운데 248 은 사진 좌우 골문 밑동 중앙 높이(골키퍼가 서는 자리)다.
+     · 사진은 파노라마라 가운데(u=0.5)가 골라인보다 내려앉아 있다(센터서클 262.5 > 골문 248).
+       그래서 y 에 u·(1−u)·v·(1−v) 로 0 이 되는 '처짐(sag)' 항을 더한다 — 골라인·터치라인에서는
+       0 이라 골대·라인 정합이 깨지지 않고, 센터서클·페널티 스팟이 함께 맞는다(실측 오차 ≤2.7px).
+     · x 는 두 골라인 사이를 u 로 선형 보간 — 골라인 자체가 사진의 사선 그대로라 좌우 골대가 일치.
+     · 화면 px = imgCover() 로 그려지는 사진 사각형에 그대로 얹는다(브라우저 해상도·비율 무관). */
+  var FLAT_P = {
+    imgW: 960, imgH: 540,
+    farY: 174, midY: 248, nearY: 466,      /* 원본 px — 먼 터치라인 · 골문 밑동 중앙 · 가까운 터치라인 */
+    glL: { k: -0.7089, b: 283.00 },        /* 왼쪽 골라인 y = k·x + b */
+    glR: { k: 0.7076, b: -395.18 },        /* 오른쪽 골라인 */
+    sag: 16.7                              /* 가운데가 내려앉은 px(센터서클·페널티 스팟 실측) */
+  };
+  var FLAT_A, FLAT_C;                      /* Y(v) = (A·v + farY) / (C·v + 1) */
+  (function () {
+    var f = FLAT_P.farY, m = FLAT_P.midY, n = FLAT_P.nearY;
+    FLAT_C = (n + f - 2 * m) / (m - n);
+    FLAT_A = n * FLAT_C + n - f;
+  })();
+  function flatYbase(v) { return (FLAT_A * v + FLAT_P.farY) / (FLAT_C * v + 1); }
+  /* 사진 원본 px 좌표 — u=깊이(0 상대 골라인 → 1 우리 골라인) · v=폭(0 먼 터치라인 → 1 가까운) */
+  function flatImgX(u, v) {
+    var yb = flatYbase(v);
+    var xl = (yb - FLAT_P.glL.b) / FLAT_P.glL.k;
+    var xr = (yb - FLAT_P.glR.b) / FLAT_P.glR.k;
+    return xl + u * (xr - xl);
+  }
+  function flatImgY(u, v) {
+    var y = flatYbase(v);
+    if (u > 0 && u < 1 && v > 0 && v < 1) { y += FLAT_P.sag * 4 * v * (1 - v) * 4 * u * (1 - u); }
+    return y;
+  }
+  /* 사진 px → 캔버스 px (buildPitchLayer 의 imgCover 와 같은 식) */
+  function flatToCanvas(ix, iy) {
+    var cv = imgCover();
+    return { x: cv.dx + ix * cv.sc, y: cv.dy + iy * cv.sc };
+  }
+  /* 월드 폭 1유닛당 화면 px(캔버스 기준) — 토큰 여유·겹침 판정이 쓴다 */
+  function flatPxPerUnit(v) {
+    var d = FLAT_C * v + 1;
+    return Math.max(0.001, (FLAT_A - FLAT_C * FLAT_P.farY) / (d * d * WORLD_W) * imgCover().sc);
+  }
+  /* 폴백 피치(사진 로드 실패 시 Art.drawPitchLandscape)도 같은 투영을 쓰게 넘겨준다 */
+  function flatPitchPt(u, v) { return flatToCanvas(flatImgX(u, v), flatImgY(u, v)); }
   var pitchImg = null;
   /* v10 — 몸통 제거, 원형 초상화 토큰 + 파랑/빨강 팀 링
      v14 — 원을 한 단계 더 축소(0.55 → 0.43): 잔디 공간·패스 레인이 넓게 보인다 */
@@ -2330,10 +2385,8 @@
     if (ISO.on) { return isoScreen(wx, wy); }
     var u = clamp((WORLD_H - wy) / WORLD_H, -0.03, 1.03);
     var v = clamp(wx / WORLD_W, 0, 1);
-    var l = field.x + field.w * (PROJ.farL + (PROJ.nearL - PROJ.farL) * v);
-    var r = field.x + field.w * (PROJ.farR + (PROJ.nearR - PROJ.farR) * v);
-    var yy = field.y + field.h * (PROJ.farY + (PROJ.nearY - PROJ.farY) * (0.52 * v + 0.48 * v * v));
-    return { x: l + u * (r - l), y: yy, v: v, s: PROJ.s0 + (PROJ.s1 - PROJ.s0) * v };
+    var p = flatToCanvas(flatImgX(u, v), flatImgY(u, v));     /* v141e — 배경 사진 실측 투영 */
+    return { x: p.x, y: p.y, v: v, s: PROJ.s0 + (PROJ.s1 - PROJ.s0) * v };
   }
   /* v83 — 고도 화면 배율. 포켓리그 스토리2처럼 **낮고 경쾌한 포물선**을 위해 기존 대비 0.62로 낮춘다
      (롱패스·크로스가 화면 위로 과하게 붕 뜨지 않는다). 공·그림자·잔상·조준이 모두 이 한 곳을 쓰므로
@@ -2344,13 +2397,12 @@
     return z * s * ZPX_K;
   }
   /* v141d — 터치라인 여유(월드 x 유닛). 토큰 원(반지름 화면 px)이 흰 라인을 밟지 않게 한다.
-     폭축은 원근 때문에 1유닛당 화면 px 이 먼 쪽 1.03 · 가까운 쪽 2.93 으로 3배 차이다.
-     같은 4유닛 여유가 먼 쪽에선 4px, 가까운 쪽에선 12px 이 되어 위쪽은 삐져나오고
-     아래쪽은 지나치게 안쪽에서 논다 — 그래서 위치마다 다시 계산한다. (사선 뷰는 기존 4)
-     · 기본 뷰 한정: 배경 사진의 아래 터치라인이 scr(x=100)보다 6px(≈2유닛) 안쪽이라
-       아래쪽에만 그만큼 더한다 (LaneBotExtra). 결과 상한 ≈ 95.6 · 하한 ≈ 5.0.
+     폭축은 원근 때문에 1유닛당 화면 px 이 먼 쪽·가까운 쪽에서 크게 다르다 — 같은 여유값이
+     위/아래에서 다르게 보이므로 위치마다 다시 계산한다. (사선 뷰는 기존 4)
+     v141e — 투영이 사진에 정확히 맞아 아래 터치라인도 scr(x=100) 그대로다. 그래서 v141d 의
+     보정값(LANE_BOT_EXTRA 2.1)은 0 으로 두고, 유닛당 px 도 새 투영의 기울기(flatPxPerUnit)로 잰다.
      → 호진님 제보: "일부 선수가 터치라인을 밟고 있다"(2026-12-10 폰 실기 캡처) */
-  var LANE_BOT_EXTRA = 2.1;
+  var LANE_BOT_EXTRA = 0;
   function lanePadAt(x) {
     if (ISO.on) { return 4; }
     var v = clamp(x / WORLD_W, 0, 1);
@@ -2358,8 +2410,7 @@
     /* 토큰 반지름은 화면 배율(카메라 줌)과 함께 커지고 폭 유닛당 px 도 같이 커지므로
        둘의 비는 줌과 무관하다. 실제 플레이 화면(방송 뷰) 토큰 배율로 잰다. */
     var rPx = SPR_H * TOKEN_R * s * TOKEN_SCALE_BROADCAST;
-    var pxPer = Math.max(0.7, (H * (PROJ.nearY - PROJ.farY)) * (0.52 + 0.96 * v) / WORLD_W);
-    return clamp(rPx / pxPer + 1.4, 2.5, 7);
+    return clamp(rPx / flatPxPerUnit(v) + 1.2, 1.6, 8);
   }
   /* v61 — 공중볼 고도 연출 계산 한곳: 화면 그리기(draw)와 검증용 M.v61Ball()이 같은 값을 쓴다.
      · 공 반지름: 고도에 비례해 최대 +45%(원근 크기)
@@ -2559,7 +2610,7 @@
        관중석이 화면 위쪽 절반을 덮어 버렸다. 잔디가 화면에 꽈 차도록 잠그고 가로로만 팬한다. */
     if (cam.z > CAM_Z_FULL + 0.001) {
       cam.x = clamp(cam.x, hw, W - hw);
-      var band = { t: field.y + field.h * PROJ.farY - H * 0.03, b: field.y + field.h * PROJ.nearY + H * 0.03 };
+      var band = { t: scr(0, 0).y - H * 0.03, b: scr(WORLD_W, 0).y + H * 0.03 };
       var lo = band.t + hh, hi = band.b - hh;
       cam.y = lo > hi ? (lo + hi) / 2 : clamp(cam.y, lo, hi);
     }
@@ -6616,7 +6667,8 @@
       g.fillStyle = vg;
       g.fillRect(0, 0, W, H);
     } else {
-      DS.Art.drawPitch(g, W, H, { landscape: true, crowd: true });
+      /* v141e — 사진이 없을 때의 폴백 피치도 같은 실측 투영으로(선수·공과 어긋나지 않게) */
+      DS.Art.drawPitch(g, W, H, { landscape: true, crowd: true, pt: flatPitchPt });
     }
   }
 
@@ -8719,11 +8771,22 @@
   /* 화면 픽셀 → 월드 단위 환산비 (원근 투영 때문에 월드 단위 간격은 화면에서 왜곡된다)
      v = 폭(x) 비율 — 화면 x는 공격축(y), 화면 y는 폭(x)에 대응한다. */
   function sepRates(v) {
-    var l = field.x + field.w * (PROJ.farL + (PROJ.nearL - PROJ.farL) * v);
-    var r = field.x + field.w * (PROJ.farR + (PROJ.nearR - PROJ.farR) * v);
+    if (ISO.on) {
+      /* 사선 뷰는 기존 식 그대로(화면상 두 축 배율이 같다) */
+      var l0 = field.x + field.w * (PROJ.farL + (PROJ.nearL - PROJ.farL) * v);
+      var r0 = field.x + field.w * (PROJ.farR + (PROJ.nearR - PROJ.farR) * v);
+      return {
+        ky: Math.max(0.5, (r0 - l0) / WORLD_H),
+        kx: Math.max(0.2, field.h * (PROJ.nearY - PROJ.farY) * (0.52 + 0.96 * v) / WORLD_W)
+      };
+    }
+    /* v141e — 기본 뷰: 두 골라인 사이 폭은 u 로, 폭축 배율은 새 투영의 기울기로 */
+    var yb = flatYbase(v);
+    var xl = (yb - FLAT_P.glL.b) / FLAT_P.glL.k;
+    var xr = (yb - FLAT_P.glR.b) / FLAT_P.glR.k;
     return {
-      ky: Math.max(0.5, (r - l) / WORLD_H),
-      kx: Math.max(0.2, field.h * (PROJ.nearY - PROJ.farY) * (0.52 + 0.96 * v) / WORLD_W)
+      ky: Math.max(0.5, (xr - xl) * imgCover().sc / WORLD_H),
+      kx: Math.max(0.2, flatPxPerUnit(v))
     };
   }
   /* 두 지점의 '화면 픽셀' 거리 — 토큰 크기와 같은 기준으로 겹침을 잰다 */
@@ -19064,7 +19127,7 @@
     ctx.fillStyle = '#071a13';
     ctx.fillRect(cam.x - W / (2 * cam.z) - 4, cam.y - H / (2 * cam.z) - 4, W / cam.z + 8, H / cam.z + 8);
     if (pitchLayer) { ctx.drawImage(pitchLayer, 0, 0, W, H); }
-    else { DS.Art.drawPitch(ctx, W, H, { landscape: true, crowd: true }); }
+    else { DS.Art.drawPitch(ctx, W, H, { landscape: true, crowd: true, pt: flatPitchPt }); }
 
     drawCardOverlays();
     drawKickoffMark();
@@ -22547,7 +22610,7 @@
     var cx = clamp(x, pad, WORLD_W - pad - LANE_BOT_EXTRA);
     var p = scr(cx, 77);
     var cv = imgCover();
-    var far = 180 * cv.sc + cv.dy, near = 466 * cv.sc + cv.dy;
+    var far = FLAT_P.farY * cv.sc + cv.dy, near = FLAT_P.nearY * cv.sc + cv.dy;
     var rTop = SPR_H * TOKEN_R * p.s * TOKEN_SCALE_BROADCAST, rFull = SPR_H * TOKEN_R * p.s * TOKEN_SCALE_FULL;
     return {
       x: Math.round(cx * 100) / 100, y: Math.round(p.y * 10) / 10, pad: Math.round(pad * 100) / 100,

@@ -176,6 +176,6 @@
 "풀백": "lateral",
 "측면": "banda",
 "감독님, 우리 구단을 창단합니다": "Entrenador, vamos a fundar nuestro club",
-"감독님을 모실 수석급 감독을 골라 주세요": "Elige al entrenador sénior con quien trabajar",
+"구단주님, 우리 팀을 이끌 초대 감독을 골라 주세요": "Elige al primer entrenador que dirigirá nuestro club",
 "창단 드래프트 — 카드 다섯 장을 뒤집으세요": "Draft de fundación — voltea las cinco cartas"
 });})(window);

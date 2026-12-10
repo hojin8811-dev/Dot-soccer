@@ -176,6 +176,6 @@
 "풀백": "full-back",
 "측면": "flank",
 "감독님, 우리 구단을 창단합니다": "Coach, let us found our club",
-"감독님을 모실 수석급 감독을 골라 주세요": "Pick the senior coach you will work with",
+"구단주님, 우리 팀을 이끌 초대 감독을 골라 주세요": "Choose the first head coach to lead our club",
 "창단 드래프트 — 카드 다섯 장을 뒤집으세요": "Founding draft — turn over the five cards"
 });})(window);

@@ -237,27 +237,52 @@
     return v;
   }
 
-  function claim() {
-    if (!picked) { toast(T('선수를 먼저 골라 주세요')); return false; }
+  function claim(nmArg, picArg, auto) {
+    var pic = picArg || picked;
+    if (!pic) { toast(T('선수를 먼저 골라 주세요')); return false; }
     if (state().got) { toast(T('이미 받았습니다')); return false; }   /* v140b — 세이브 기준(구단마다 1회) */
-    var nm = readName();
+    var nm = nmArg || readName();
     if (!nm) { toast(T('이름을 입력해 주세요')); return false; }
     var S = DS.game.state();
     if (!S || !Array.isArray(S.squad)) { return false; }
-    var c = candOf(picked) || CANDS[0];
-    var p = makeGift(nm, picked, c.pos);
+    var c = candOf(pic) || CANDS[0];
+    var p = makeGift(nm, pic, c.pos);
     /* 정원(18명)이 차 있어도 막지 않는다 — 특별 편입 */
     S.squad.push(p);
     if (Array.isArray(S.bench) && S.bench.length < 7) { S.bench.push(p.id); }
     if (S.dex && S.dex.players) { S.dex.players[p.name] = 1; }
     if (!S.openLegend) { S.openLegend = {}; }
-    S.openLegend = { got: 1, seen: 1, pic: picked, name: nm, at: Date.now(), id: p.id, pos: c.pos, rarity: 'geum' };
+    if (!picked) { picked = pic; }
+    S.openLegend = { got: 1, seen: 1, pic: pic, name: nm, at: Date.now(), id: p.id, pos: c.pos, rarity: 'geum' };
     lsSet(LS_SEEN, '1');
     try { DS.game.save(); } catch (e) { /* 무시 */ }
     closeSheet();
-    toast(T('{name} 님이 1군에 합류했습니다', { name: p.name }));
+    toast(auto ? T('선물은 자동으로 지급되었습니다 · {name} 님이 1군에 합류했습니다', { name: p.name })
+               : T('{name} 님이 1군에 합류했습니다', { name: p.name }));
     try { DS.game.renderAll(); } catch (e2) { /* 무시 */ }
     return true;
+  }
+
+  /* ─────────── v141e — 닫기만 눌러도 선물은 사라지지 않는다 ───────────
+     호진님 제보: “받기 버튼을 누르지 않고 닫기(×)를 누르면 선물을 못 받는다”.
+     시트를 닫는 동작(× · 백드롭 클릭)에서 아직 미수령이면 **그 자리에서 자동 수령**한다.
+       · 고른 후보가 없으면 첫 후보(CB 강태양) — 화면에 이미 기본 이름이 찍혀 있는 그 카드다.
+       · 이름을 안 적었으면 시트에 기본으로 보이는 그 이름으로 지급한다.
+       · 중복 지급은 state().got 과 autoGranting 플래그로 이중으로 막는다. */
+  var autoGranting = false;
+  function sheetOpen() {
+    var m = document.getElementById('modal');
+    return !!(m && m.getAttribute && m.getAttribute('data-v135') === '1');
+  }
+  function grantOnClose() {
+    if (autoGranting || state().got) { return false; }
+    autoGranting = true;
+    var pic = picked || CANDS[0].pic;
+    var nm = readName() || T((candOf(pic) || CANDS[0]).name);
+    var ok = false;
+    try { ok = claim(nm, pic, true); } finally { autoGranting = false; }
+    if (!ok) { closeSheet(); }     /* 지급이 안 돼도 '닫기' 요청은 지킨다(시트가 붙잡히지 않게) */
+    return ok;
   }
 
   /* game.js 가 부르는 이름 그대로의 별칭(선수 카드 배지에서 쓴다) */
@@ -336,6 +361,12 @@
     while (t && t !== document && !(t.getAttribute && t.getAttribute('data-act'))) { t = t.parentNode; }
     if (!t || t === document || !t.getAttribute) { return; }
     var act = t.getAttribute('data-act');
+    /* v141e — 이 시트를 닫는 동작은 '지급'이다. 받기 버튼을 안 눌렀어도 선물이 사라지지 않게 */
+    if (act === 'closemodal' && sheetOpen() && !state().got) {
+      e.preventDefault(); e.stopPropagation();
+      grantOnClose();
+      return;
+    }
     if (act === 'olpick') {
       e.preventDefault(); e.stopPropagation();
       pick(Number(t.getAttribute('data-pic')));
@@ -350,6 +381,14 @@
       e.preventDefault(); e.stopPropagation();
       open(true);
     }
+  }, true);
+  /* v141e — 백드롭(#modal 바깥쪽)을 눌러도 같은 원칙: 닫히면서 자동 수령 */
+  document.addEventListener('click', function (e) {
+    if (!sheetOpen() || state().got) { return; }
+    var m = document.getElementById('modal');
+    if (!m || e.target !== m) { return; }
+    e.preventDefault(); e.stopPropagation();
+    grantOnClose();
   }, true);
 
   /* 시트를 닫는 순간(data-v135) 은 closeModal 이 #modal 을 비우므로 따로 할 일이 없다 */
@@ -435,6 +474,7 @@
     /* v141b — 창단식 직후 즉시 팝업 · 게임 초기화용 세션 리셋 */
     tryOpen: tryOpen, onReset: resetSession, resetSession: resetSession,
     pick: pick, claim: claim, makeGift: makeGift, migrate: migrateOldGift,
+    /* v141e — 닫기 자동 수령(검수용) */ grantOnClose: grantOnClose, sheetOpen: sheetOpen,
     posOf: function (pic) { var c = candOf(pic); return c ? c.pos : null; },
     /* 기기 기록을 지우고 다시 받을 수 있게 되돌린다(검수 전용) */
     reset: function () {
