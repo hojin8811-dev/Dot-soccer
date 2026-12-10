@@ -1,0 +1,152 @@
+/*! 꼬마일레븐 FC v142 — 📬 우편함 · 공지 탭.
+   에메랄드 + 골드 톤(2.5D 독·금색 테두리와 같은 결). 844×390 · 740×360 에서 넘침·겹침 없이. */
+
+/* ───────── 상단 바 [우편함] 칩 + 빨간 배지 ───────── */
+.tb-chip.tb-mail {
+  position: relative; padding: 0 8px; gap: 4px;
+  border-color: rgba(242, 201, 106, .34);
+  background: linear-gradient(180deg, rgba(242, 201, 106, .10), rgba(242, 201, 106, .04));
+}
+.tb-chip.tb-mail svg { stroke: var(--gd); }
+.tb-chip.tb-mail.on { background: rgba(242, 201, 106, .2); }
+.tb-mail .tb-gb {
+  position: absolute; right: -4px; top: -6px;
+  min-width: 14px; height: 14px; padding: 0 3px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 8px; background: #e4573f; color: #fff;
+  font-style: normal; font-size: 8.5px; font-weight: 900; line-height: 1; letter-spacing: -.2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .28), 0 1px 3px rgba(0, 0, 0, .35);
+}
+.tb-mail .tb-gb.hide { display: none; }
+.tb-mail.new .tb-gb { animation: mbPop .5s ease-out 3; }
+@keyframes mbPop {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.22); }
+}
+
+/* ───────── 모달 ───────── */
+.mb-sheet { max-width: 720px; }
+.mb-head { padding: 7px 9px 7px 10px; gap: 8px; }
+.mb-tabs { display: flex; gap: 5px; flex: 1 1 auto; min-width: 0; }
+.mb-tab {
+  display: flex; align-items: center; gap: 5px;
+  height: 30px; padding: 0 12px; border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  background: rgba(255, 255, 255, .05);
+  color: #cfe3d4; font-size: 12px; font-weight: 900; letter-spacing: -.2px;
+}
+.mb-tab i { font-style: normal; font-size: 13px; line-height: 1; }
+.mb-tab.on {
+  color: #ffe9b4;
+  border-color: rgba(242, 201, 106, .58);
+  background: linear-gradient(180deg, rgba(242, 201, 106, .24), rgba(242, 201, 106, .08));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 2px 8px rgba(0, 0, 0, .22);
+}
+.mb-tab .mb-n {
+  min-width: 15px; height: 15px; padding: 0 4px; margin-left: 1px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 8px; background: linear-gradient(180deg, #ffe0a0, #d9a441);
+  color: #241802; font-size: 8.5px; font-weight: 900; font-style: normal;
+}
+.mb-tab .mb-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: #e4573f;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .25); margin-left: 1px;
+}
+.mb-body { padding: 8px 10px 12px; }
+
+/* 우편함 탭 — 요약 줄 + 모두 받기 */
+.mb-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+.mb-sum { font-size: 11px; font-weight: 800; color: #cfe3d4; letter-spacing: -.2px; }
+.mb-all { margin-left: auto; height: 27px; padding: 0 11px; font-size: 11px; }
+.mb-all[disabled] { opacity: .45; }
+
+.mb-list { display: flex; flex-direction: column; gap: 6px; }
+.mb-row {
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 8px 9px; border-radius: 12px;
+  background: linear-gradient(160deg, rgba(20, 60, 50, .92), rgba(9, 32, 27, .94));
+  border: 1px solid rgba(200, 241, 105, .14);
+  cursor: pointer;
+}
+.mb-row.claimable {
+  border-color: rgba(242, 201, 106, .52);
+  box-shadow: 0 0 0 1px rgba(242, 201, 106, .10), 0 3px 10px rgba(0, 0, 0, .22);
+}
+.mb-row.open { background: linear-gradient(160deg, rgba(26, 74, 61, .96), rgba(11, 38, 32, .96)); }
+.mb-ic {
+  flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; line-height: 1;
+  background: radial-gradient(circle at 34% 28%, rgba(214, 251, 138, .30), rgba(12, 46, 38, .92) 72%);
+  border: 1px solid rgba(242, 201, 106, .42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+.mb-main { flex: 1 1 auto; min-width: 0; }
+.mb-ttl { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.mb-ttl b {
+  font-size: 12px; font-weight: 900; color: #f3fbdf; letter-spacing: -.2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mb-tag {
+  flex: 0 0 auto; font-style: normal; font-size: 8.5px; font-weight: 900; color: #241802;
+  padding: 1px 6px; border-radius: 7px;
+  background: linear-gradient(180deg, #ffe0a0, #d9a441);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+}
+.mb-meta {
+  display: flex; align-items: center; gap: 4px; margin: 2px 0 3px;
+  font-size: 9px; font-weight: 700; color: rgba(226, 240, 214, .62);
+}
+.mb-meta i { font-style: normal; opacity: .6; }
+.mb-line { margin: 0; font-size: 10.5px; line-height: 1.45; color: #d6e6cf; }
+.mb-row:not(.open) .mb-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mb-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 5px; }
+.mb-rw {
+  font-size: 9.5px; font-weight: 900; color: #ffe9b4;
+  padding: 1px 7px; border-radius: 7px;
+  background: rgba(242, 201, 106, .13); border: 1px solid rgba(242, 201, 106, .32);
+}
+.mb-exp { font-size: 9px; font-weight: 700; color: rgba(226, 240, 214, .55); }
+.mb-right { flex: 0 0 auto; display: flex; align-items: center; padding-top: 2px; }
+.mb-claim { height: 28px; min-width: 54px; padding: 0 10px; font-size: 11px; }
+.mb-done {
+  font-size: 10px; font-weight: 900; color: #b6e76a; white-space: nowrap;
+  padding: 3px 8px; border-radius: 8px;
+  background: rgba(200, 241, 105, .10); border: 1px solid rgba(200, 241, 105, .26);
+}
+
+/* 공지 탭 */
+.mb-list.docs { gap: 6px; }
+.mb-doc {
+  padding: 8px 10px; border-radius: 12px; cursor: pointer;
+  background: linear-gradient(160deg, rgba(18, 55, 46, .92), rgba(8, 29, 25, .94));
+  border: 1px solid rgba(200, 241, 105, .14);
+}
+.mb-doc.open { border-color: rgba(200, 241, 105, .32); background: linear-gradient(160deg, rgba(24, 68, 56, .96), rgba(10, 35, 30, .96)); }
+.mb-doc-head { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.mb-doc-head b {
+  flex: 1 1 auto; min-width: 0; font-size: 12px; font-weight: 900; color: #f3fbdf;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mb-date { flex: 0 0 auto; font-size: 9px; font-weight: 700; color: rgba(226, 240, 214, .55); }
+.mb-doc-body p { margin: 4px 0 0; font-size: 10.5px; line-height: 1.5; color: #d6e6cf; }
+.mb-doc:not(.open) .mb-doc-body p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mb-more { display: inline-block; margin-top: 4px; font-size: 9px; font-weight: 900; color: #c8f169; }
+.mb-empty { padding: 18px 0; text-align: center; font-size: 11px; color: rgba(226, 240, 214, .6); }
+
+/* 낮은 가로 화면(844×390 · 740×360) — 한 화면에 우편 4통 이상 */
+@media (max-height: 400px) {
+  .mb-head { padding: 5px 8px 5px 9px; }
+  .mb-tab { height: 27px; padding: 0 10px; font-size: 11.5px; }
+  .mb-body { padding: 6px 8px 9px; }
+  .mb-row { padding: 6px 8px; gap: 7px; }
+  .mb-ic { width: 26px; height: 26px; font-size: 13px; }
+  .mb-ttl b { font-size: 11.5px; }
+  .mb-line { font-size: 10px; line-height: 1.4; }
+  .mb-bar { margin-bottom: 5px; }
+  .mb-doc { padding: 6px 8px; }
+}
+@media (max-width: 760px) {
+  .tb-chip.tb-mail em { display: none; }
+  .tb-chip.tb-mail { padding: 0 7px; }
+}

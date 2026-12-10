@@ -2,7 +2,7 @@
 (function (global) {
   var I = (global.DS || {}).I18N;
   if (!I) { return; }
-  I.merge("zhtw", {
+  I.merge("zh-TW", {
  "소극": "消極",
  "낮음": "低",
  "표준": "標準",

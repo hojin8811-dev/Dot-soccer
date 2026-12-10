@@ -2097,6 +2097,9 @@
   function renderHeader() {
     var h = document.getElementById('topbar');
     if (!h) { return; }
+    /* v142 — 우편함 · 공지 배지(받지 않은 우편 + 새 소식). v142.js 가 없으면 0 */
+    var mbN = 0;
+    try { mbN = (DS.Mail && DS.Mail.badge) ? DS.Mail.badge() : 0; } catch (eMb) { mbN = 0; }
     h.innerHTML =
       '<div class="tb-club" data-act="admintap" role="button" title="구단 로고·이름을 5번 연속 터치하면 관리자 모드">' +
       '<canvas class="tb-emblem" data-emblem="' + S.club.emblem + '" data-kit="' + S.club.kit.shirt + '|' + S.club.kit.trim + '" width="30" height="34"></canvas>' +
@@ -2111,6 +2114,10 @@
       '<button class="tb-chip gold" data-act="adsheet" title="보유 금화 · 광고 보고 지원금 (하루 3회)" aria-label="금화 — 광고 보고 지원금"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10h5M9.5 14h5"/></svg><em>금화</em>' + fmt(S.money) +
       '<i class="tb-ad' + (adRewardLeft('gold') > 0 ? '' : ' hide') + '">📺</i></button>' +
       '<span class="tb-chip" title="팬 수"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 7a3 3 0 0 1 0 6M18 20c0-2.4-1-4.5-2.6-5.6"/></svg><em>팬</em>' + fmt(S.fans) + '</span>' +
+      /* v142 — 📬 우편함 · 공지: 오픈 선물·운영 보상·공지 소식을 한 곳에서. 새 소식은 빨간 배지 */
+      '<button class="tb-chip tb-mail" data-act="mailbox" aria-label="우편함 · 공지 열기" title="우편함 · 공지">' +
+      '<svg viewBox="0 0 24 24"><rect x="3" y="6.2" width="18" height="12.6" rx="2.4"/><path d="M3.8 7.6 12 13.2l8.2-5.6"/></svg><em>우편함</em>' +
+      '<i class="tb-gb' + (mbN ? '' : ' hide') + '">' + (mbN > 99 ? '99+' : mbN) + '</i></button>' +
       /* v47 — 어느 탭에서든 한 번에 여는 초보 감독 도감 */
       /* v68 — 4단계 진행 배지(n/4)를 버튼 안에 접어 두고, 누르면 4단계 가이드 모달이 열린다 */
       '<button class="tb-chip tb-guide" data-act="guidesheet" aria-label="초보자 가이드 4단계 열기" title="처음 오셨나요? 4단계 가이드"><b>?</b><em>가이드</em>' +
@@ -7088,7 +7095,9 @@
      전술판 흰 테두리를 넘어가는 것을 클램프가 몰랐다(호진님 폰 캡처: LWB 의 ALL 이 위 라인 밖,
      GK 의 CAP 이 왼쪽 골라인 밖). 이제 토큰의 모든 자식 요소를 잰다. */
   function sqVisibleBox(el, pr) {
-    var kids = el.children, i, r, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, tr;
+    /* v142 — 직접 자식만 재면 자식 안에서 더 튀어나온 ALL/CAP/★ 배지(절대 배치)를 놓쳤다.
+       검수 스크립트(querySelectorAll('*'))와 같은 기준으로 **모든 하위 요소**를 잰다. */
+    var kids = el.querySelectorAll('*'), i, r, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, tr;
     for (i = 0; i < kids.length; i++) {
       r = kids[i].getBoundingClientRect();
       if (!r.width || !r.height) { continue; }
@@ -7100,43 +7109,138 @@
     return { w: x1 - x0, h: y1 - y0,
       cx: (x0 + x1) / 2 - (tr.left + tr.width / 2), cy: (y0 + y1) / 2 - (tr.top + tr.height / 2) };
   }
-  /* v141b — 줄 맞춤·좌우 대칭 보정 (호진님: "442 인데 CB가 엄청 벌어져 있고 애들이 삐뚤빼뚤해")
-     겹침 해소가 토큰을 밀어내면서 같은 줄인 선수끼리 높이·좌우가 어긋나 대형이 휘어 보였다.
-     v141d — 가로 전술판에서 한 줄은 **같은 깊이(x)에 서는 선수들**이다(수비 4명·중원 4명).
-     그래서 ① 같은 줄은 x 오프셋을 평균으로 맞추고 ② 가운데 가로선 기준 위/아래 대칭 쌍은
-     y 오프셋 크기를 같게(부호만 반대로) 모은다. 옮기는 폭은 9px 까지만 — 겹침 해소를
-     되돌리지 않을 만큼만 다듬는다. */
+  /* v141b · v142 — 줄 맞춤·좌우 대칭 보정 (호진님: "442 인데 CB가 엄청 벌어져 있고 애들이 삐뚤빼뚤해",
+     v142 "4-2-2-2W 에서 같은 줄 DM 2명·AM 2명·ST/CF 가 좌우로 어긋나 있다").
+     v141d 는 이 함수를 겹침 해소(sqTokenBoxes) **앞**에 돌려 x===ax 인 상태에서 아무 일도 하지 않았고,
+     뒤이은 겹침 해소가 ALL/CAP/★ 배지 크기 차이만큼 같은 줄 선수를 따로 밀어 x 를 어긋나게 했다.
+     v142 — 이제 **겹침 해소 뒤**에 줄 단위로 다시 맞춘다(placePitchPlayers 가 배율마다 호출).
+       ① 같은 깊이(앵커 x 차 ≤ 2px) = 같은 줄 → x 를 하나로(줄 전체가 판 안에 들어오는 공통 범위로 자름)
+       ② 줄 안의 겹침은 **세로(y)로만** 풀고, 가운데 선 기준 위/아래 대칭 거리를 같게 유지
+       ③ 줄끼리 겹치면 호출한 쪽이 토큰 배율을 줄여 다시 시도한다(qs) */
   function sqAlignRows(pos, w, h) {
-    var i, j, rows = [], row, a, b, dx, dy, items, k, LIM = 9;
+    var rows = [], i, j, guard, p, row, items, a, b, sum, lo, hi, cx, mid, moved, padX, padY, need, d, push, k, hw, hh, mn, mx;
+    padX = w * SQ_PADX; padY = h * SQ_PADY;
     for (i = 0; i < pos.length; i++) {
-      row = null;
-      for (j = 0; j < rows.length; j++) { if (Math.abs(rows[j].ax - pos[i].ax) <= 1.6) { row = rows[j]; break; } }
-      if (!row) { row = { ax: pos[i].ax, items: [] }; rows.push(row); }
-      row.items.push(pos[i]);
+      p = pos[i]; row = null;
+      for (j = 0; j < rows.length; j++) { if (Math.abs(rows[j].ax - p.ax) <= 2) { row = rows[j]; break; } }
+      if (!row) { row = { ax: p.ax, items: [] }; rows.push(row); }
+      row.items.push(p);
     }
     for (j = 0; j < rows.length; j++) {
-      row = rows[j]; items = row.items;
+      items = rows[j].items;
       if (items.length < 2) { continue; }
-      dx = 0;
-      for (i = 0; i < items.length; i++) { dx += items[i].x - items[i].ax; }
-      dx = clamp(dx / items.length, -LIM, LIM);
-      for (i = 0; i < items.length; i++) { items[i].x = items[i].ax + dx; }
-      /* 위/아래 대칭 쌍은 중앙선에서 같은 거리로 */
-      items.sort(function (p, q) { return p.ay - q.ay; });
-      for (i = 0, k = items.length - 1; i < k; i++, k--) {
-        a = items[i]; b = items[k];
-        dy = clamp(((a.y - a.ay) - (b.y - b.ay)) / 2, -LIM, LIM);
-        if (Math.abs(dy) < 0.3) { continue; }
-        a.y = a.ay + dy; b.y = b.ay - dy;
+      /* ① 공통 x — 줄 전체가 동시에 만족하는 범위 안에서 평균으로 모은다 */
+      sum = 0; lo = -1e9; hi = 1e9;
+      for (i = 0; i < items.length; i++) {
+        p = items[i]; sum += p.x;
+        hw = p.sw / 2;
+        mn = padX + hw - p.ox;
+        mx = Math.max(mn, w - padX - hw - p.ox);
+        if (mn > lo) { lo = mn; }
+        if (mx < hi) { hi = mx; }
+      }
+      if (lo > hi) { lo = hi = (lo + hi) / 2; }
+      cx = clamp(sum / items.length, lo, hi);
+      for (i = 0; i < items.length; i++) { items[i].x = cx; }
+      /* ② y — 같은 줄 안에서만 벌리고(세로), 가운데 선 기준 위/아래 거리는 같게 */
+      items.sort(function (p1, p2) { return p1.ay - p2.ay; });
+      mid = (items[0].ay + items[items.length - 1].ay) / 2;
+      for (guard = 0; guard < 60; guard++) {
+        moved = 0;
+        for (i = 0; i + 1 < items.length; i++) {
+          a = items[i]; b = items[i + 1];
+          need = (a.sh + b.sh) / 2 + 2.5;
+          d = (b.y + b.oy) - (a.y + a.oy);
+          if (d < need - 0.05) {
+            push = (need - d) / 2;
+            a.y -= push; b.y += push; moved = 1;
+          }
+        }
+        for (i = 0, k = items.length - 1; i < k; i++, k--) {
+          a = items[i]; b = items[k];
+          /* 대칭은 '선수가 서 있는 자리'(토큰 중심) 기준 — 배지가 붙은 쪽만 보이는 상자가 커서
+             보이는 상자 중심으로 맞추면 얼굴이 중앙선에서 어긋나 보인다. */
+          d = ((mid - a.y) + (b.y - mid)) / 2;
+          if (Math.abs(d) < 0.05) { continue; }
+          var ay2 = mid - d, by2 = mid + d;
+          if (Math.abs(ay2 - a.y) > 0.01 || Math.abs(by2 - b.y) > 0.01) { a.y = ay2; b.y = by2; moved = 1; }
+        }
+        for (i = 0; i < items.length; i++) {
+          p = items[i];
+          hh = p.sh / 2;
+          mn = padY + hh - p.oy;
+          mx = Math.max(mn, h - padY - hh - p.oy);
+          var ny = clamp(p.y, mn, mx);
+          if (Math.abs(ny - p.y) > 0.01) { p.y = ny; moved = 1; }
+        }
+        if (!moved) { break; }
       }
     }
     return pos;
+  }
+  /* v142 — 줄을 맞춘 뒤 줄끼리 부딪히면 **줄 전체를 좌우로** 살짝 민다(±12px).
+     같은 줄의 x 는 끝까지 갈라지지 않고, 줄과 줄 사이만 벌어져 GK·수비줄이 이름표으로 겹치는 것을 푼다. */
+  function sqNudgeRows(pos, w, h) {
+    var rows = [], i, j, p, row, pass, off, best, bestScore, cur, gap = 2.5, padX = w * SQ_PADX;
+    for (i = 0; i < pos.length; i++) {
+      p = pos[i]; row = null;
+      for (j = 0; j < rows.length; j++) { if (Math.abs(rows[j].ax - p.ax) <= 2) { row = rows[j]; break; } }
+      if (!row) { row = { ax: p.ax, items: [] }; rows.push(row); }
+      row.items.push(p);
+    }
+    function score() {
+      var s = 0, m, n2, a, b, ox, oy;
+      for (m = 0; m < pos.length; m++) {
+        for (n2 = m + 1; n2 < pos.length; n2++) {
+          a = pos[m]; b = pos[n2];
+          ox = (a.sw + b.sw) / 2 + gap - Math.abs((b.x + b.ox) - (a.x + a.ox));
+          oy = (a.sh + b.sh) / 2 + gap - Math.abs((b.y + b.oy) - (a.y + a.oy));
+          if (ox > 0 && oy > 0) { s += ox * oy; }
+        }
+      }
+      return s;
+    }
+    for (pass = 0; pass < 3; pass++) {
+      for (i = 0; i < rows.length; i++) {
+        row = rows[i];
+        best = null; bestScore = score();
+        if (!bestScore) { return pos; }
+        for (off = -12; off <= 12; off += 2) {
+          if (!off) { continue; }
+          var ok = true, hw;
+          for (j = 0; j < row.items.length; j++) {
+            p = row.items[j]; hw = p.sw / 2;
+            if (p.x + off < padX + hw - p.ox || p.x + off > w - padX - hw - p.ox) { ok = false; break; }
+          }
+          if (!ok) { continue; }
+          for (j = 0; j < row.items.length; j++) { row.items[j].x += off; }
+          cur = score();
+          if (cur < bestScore - 0.5) { bestScore = cur; best = off; }
+          for (j = 0; j < row.items.length; j++) { row.items[j].x -= off; }
+        }
+        if (best) { for (j = 0; j < row.items.length; j++) { row.items[j].x += best; } }
+      }
+    }
+    return pos;
+  }
+  /* v142 — 줄을 맞춘 뒤 남은 겹침 수(호출한 쪽이 배율을 줄일지 판단) */
+  function sqOverlapCount(pos) {
+    var i, j, a, b, n = 0, gap = 2.5;
+    for (i = 0; i < pos.length; i++) {
+      for (j = i + 1; j < pos.length; j++) {
+        a = pos[i]; b = pos[j];
+        if (Math.abs((b.x + b.ox) - (a.x + a.ox)) < (a.sw + b.sw) / 2 + gap - 1 &&
+            Math.abs((b.y + b.oy) - (a.y + a.oy)) < (a.sh + b.sh) / 2 + gap - 1) { n++; }
+      }
+    }
+    return n;
   }
 
   function placePitchPlayers() {
     var dots = document.querySelectorAll('#pitch-squad .tok');
     var pitch = document.getElementById('pitch-squad');
-    var i, u, v, pt, du, dv, list = [], res, qs = [1, 0.95, 0.9, 0.86, 0.82], qi, rr, pr;
+    var i, u, v, pt, du, dv, list = [], res, best = null, bestLeft = 1e9, cand,
+      qs = [1, 0.95, 0.9, 0.86, 0.82, 0.78, 0.74, 0.7], qi, rr, pr;
     if (!pitch) { return; }
     pr = pitch.getBoundingClientRect();
     for (i = 0; i < dots.length; i++) {
@@ -7162,10 +7266,7 @@
         w: SQ_TOK_W, h: SQ_TOK_H, ox: 0, oy: 0 });
     }
     if (!list.length) { return; }
-    /* v141d — ① 먼저 '줄'을 제자리에서 반듯하게 맞춘 뒤(같은 깊이 = 같은 x · 위아래 대칭 쌍은 같은 거리)
-       ② 겹침을 풀어야, 겹침 해소가 만든 삐뚤빼뚤과 이름표 겹침이 다시 생기지 않는다. */
-    sqAlignRows(list, pitchBox.w || 360, pitchBox.h || 240);
-    /* ① 제자리에 놓고 ② 실제 보이는 상자(얼굴+이름+배지)를 재서 ③ 겹친 것만 민다 */
+    /* ① 제자리에 놓고 ② 실제 보이는 상자(얼굴+이름+배지)를 잰다 */
     if (pr.width >= 40) {
       for (i = 0; i < list.length; i++) {
         rr = sqVisibleBox(list[i].el, pr);
@@ -7178,16 +7279,64 @@
         }
       }
     }
-    res = null;
+    /* ③ 겹침 해소 → ④ 같은 줄 x 일자 재정렬 → ⑤ **화면에 실제로 놓고** 겹침을 다시 재서,
+       남아 있으면 배율을 한 단계 줄여 반복.
+       v142 — 예전엔 줄 맞춤을 겹침 해소 앞에서 해 아무 효과가 없었고(호진님 4-2-2-2W 제보),
+       겹침 해소가 같은 줄을 좌우로 밀어 줄이 깨졌다. 이제 배율마다 '풀고 → 줄 맞추고 → 실제 DOM 으로 재검증'. */
+    function applyPos(arr) {
+      var m;
+      for (m = 0; m < list.length; m++) {
+        list[m].el.style.left = arr[m].x.toFixed(1) + 'px';
+        list[m].el.style.top = arr[m].y.toFixed(1) + 'px';
+        list[m].el.style.transform = 'translate(-50%,-50%) scale(' + arr[m].s.toFixed(2) + ')';
+      }
+    }
+    /* 지금 화면에 놓인 토큰들의 '보이는 상자'로 겹침 수를 센다(측정 스크립트와 같은 기준) */
+    function domOverlap(arr) {
+      var bs = [], m, n2, r2, bx, by, cnt = 0;
+      for (m = 0; m < list.length; m++) {
+        r2 = sqVisibleBox(list[m].el, pr);
+        bs.push(r2 ? { x: arr[m].x + r2.cx, y: arr[m].y + r2.cy, w: r2.w, h: r2.h } : null);
+      }
+      for (m = 0; m < bs.length; m++) {
+        if (!bs[m]) { continue; }
+        for (n2 = m + 1; n2 < bs.length; n2++) {
+          if (!bs[n2]) { continue; }
+          bx = Math.min(bs[m].x + bs[m].w / 2, bs[n2].x + bs[n2].w / 2) - Math.max(bs[m].x - bs[m].w / 2, bs[n2].x - bs[n2].w / 2);
+          by = Math.min(bs[m].y + bs[m].h / 2, bs[n2].y + bs[n2].h / 2) - Math.max(bs[m].y - bs[m].h / 2, bs[n2].y - bs[n2].h / 2);
+          if (bx > 1.2 && by > 1.2 && bx * by > 6) { cnt++; }
+        }
+      }
+      return cnt;
+    }
     for (qi = 0; qi < qs.length; qi++) {
-      res = sqTokenBoxes(list, pitchBox.w || 360, pitchBox.h || 240, qs[qi]);
-      if (!res.left) { break; }
+      cand = sqTokenBoxes(list, pitchBox.w || 360, pitchBox.h || 240, qs[qi]);
+      sqAlignRows(cand.pos, pitchBox.w || 360, pitchBox.h || 240);
+      sqNudgeRows(cand.pos, pitchBox.w || 360, pitchBox.h || 240);
+      applyPos(cand.pos);
+      cand.left = domOverlap(cand.pos);
+      if (cand.left < bestLeft) { best = cand; bestLeft = cand.left; }
+      if (!cand.left) { break; }
     }
-    for (i = 0; i < list.length; i++) {
-      list[i].el.style.left = res.pos[i].x.toFixed(1) + 'px';
-      list[i].el.style.top = res.pos[i].y.toFixed(1) + 'px';
-      list[i].el.style.transform = 'translate(-50%,-50%) scale(' + res.pos[i].s.toFixed(2) + ')';
-    }
+    res = best || cand;
+    if (!res || !res.pos) { return; }
+    applyPos(res.pos);
+    /* 검수용 — 마지막 배치 결과(같은 줄 x 편차·겹침)를 남긴다 */
+    try {
+      var worst = 0, rows = [];
+      for (i = 0; i < res.pos.length; i++) {
+        var rp = res.pos[i], hit = null;
+        for (var rj = 0; rj < rows.length; rj++) { if (Math.abs(rows[rj].ax - rp.ax) <= 2) { hit = rows[rj]; break; } }
+        if (!hit) { hit = { ax: rp.ax, xs: [] }; rows.push(hit); }
+        hit.xs.push(rp.x);
+      }
+      for (i = 0; i < rows.length; i++) {
+        if (rows[i].xs.length < 2) { continue; }
+        var mnx = Math.min.apply(null, rows[i].xs), mxx = Math.max.apply(null, rows[i].xs);
+        if (mxx - mnx > worst) { worst = mxx - mnx; }
+      }
+      DS.game.v142squad = { q: res.pos[0] ? res.pos[0].s : 1, rowDev: Math.round(worst * 10) / 10, overlaps: res.left || 0, rows: rows.length };
+    } catch (eSq) { /* 무시 */ }
   }
 
   /* ═════════════════  클럽 ═════════════════ */
