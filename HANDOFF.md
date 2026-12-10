@@ -10,8 +10,8 @@
 >   · **회귀** — `scripts/v142_check.py` **55/55 PASS**(스크립트 13개·`dot-soccer-v142b-20261210-1` 기대값만 갱신) · `v141e_check.py` 50/51(유일한 FAIL 은 `?v=141&b=161` 버전 문자열) · `v141b_check.py` 28/28.
 >   · 캡처 `downloads/v142b/` — `v142b-notice-{844x390,en,zhtw}` · `v142b-mail-844x390` · `v142b-book-club-844x390` · `v142b-secretary-844x390` · `v142b-plaza-{user,admin}-844x390` · `v142b-shop-sec-admin-844x390` · `v142b-admin-header-844x390`.
 > ⑥ **바뀐 파일** — `js/game.js`(백과·비서실·광장·광고 시트·WIP·토스트·로그) · `js/v142.js`(공지 3건) · `js/iap.js`(패스 혜택·상점 안내·스킨 안내) · `js/i18n.js`(TITLES 7개 언어) · `index.html`(`?v=142&b=163`·사전 6개 추가) · `js/i18n/v142-*.js` 6(재생성) · 신규 `js/i18n/v142b-*.js` 6 · `manifest.webmanifest` · `sw.js`(`dot-soccer-v142b-20261210-1`) · 신규 `scripts/v142b_{scan,audit,crawl,check,i18n,push}.py` · `scripts/v142_check.py`(기대값) · 이 문서. **세이브 형식·경기 판정·밸런스 변화 없음(문구·노출 조건만).**
-> ⑦ **라이브 반영 — 2026-12-10** · 커밋 **`d64ce23`** · Pages **built**
->   · `https://hojin8811-dev.github.io/Dot-soccer/?v=142&b=163` · `sw.js CACHE='dot-soccer-v142b-20261210-1'` · 라이브 index.html md5 = 로컬 일치(`738f4e39`)
+> ⑦ **라이브 반영 — 2026-12-10** · 커밋 **`d64ce23`**(본체) + **`92f5b67`**(백과 상수·변수 문구) · Pages **built**
+>   · `https://hojin8811-dev.github.io/Dot-soccer/?v=142&b=163` · `sw.js CACHE='dot-soccer-v142b-20261210-1'` · 라이브 index.html md5 = 로컬 일치(`738f4e39`) · 라이브 `js/game.js` md5 = 로컬 일치(`3b11173a`)
 >   · **라이브 `DS_LIVE=1 scripts/v142b_check.py` 32/32 PASS** · **`DS_LIVE=1 scripts/v142_check.py` 55/55 PASS** · 콘솔/페이지 오류 0
 >   · 캡처 `downloads/v142b/` — `v142b-notice-{844x390,en,zhtw}-live` · `v142b-mail-844x390-live` · `v142b-book-club-844x390-live` · `v142b-secretary-844x390-live` · `v142b-plaza-{user,admin}-844x390-live` · `v142b-shop-sec-admin-844x390-live` · `v142b-admin-header-844x390-live`
 >
