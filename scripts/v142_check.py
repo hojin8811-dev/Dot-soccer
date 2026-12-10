@@ -424,6 +424,47 @@ def main():
             ck(not ERRS, '[ops] 콘솔/페이지 오류 0', ERRS[:3])
             pg.close()
 
+        # ═══ [reset] 게임 초기화(resetgo) 뒤 우편함·배지가 새 구단 기준으로 돌아간다 ═══
+        if want('reset'):
+            ERRS.clear()
+            ctx = br.new_context(viewport={'width': 844, 'height': 390})
+            pg = ctx.new_page()
+            hook(pg)
+            pg.goto(BASE + 'index.html' + Q)
+            pg.wait_for_timeout(800)
+            pg.evaluate("""async () => { try { localStorage.clear();
+              const rs = await navigator.serviceWorker.getRegistrations(); for (const r of rs) { await r.unregister(); }
+              const ks = await caches.keys(); for (const k of ks) { await caches.delete(k); } } catch (e) {} }""")
+            pg.goto(BASE + 'index.html' + Q)
+            pg.wait_for_timeout(1700)
+            founding(pg)
+            pg.wait_for_timeout(800)
+            wait_gift(pg, 8)
+            pg.evaluate("() => { const b = document.querySelector('[data-act=\"olpick\"]'); if (b) { b.click(); } }")
+            pg.wait_for_timeout(200)
+            pg.evaluate("() => { const b = document.querySelector('[data-act=\"olclaim\"]'); if (b) { b.click(); } }")
+            pg.wait_for_timeout(500)
+            before = pg.evaluate(STATE)
+            # 초기화 → 재창단
+            pg.evaluate("() => { const b = document.createElement('button'); b.setAttribute('data-act', 'reset'); document.body.appendChild(b); b.click(); b.remove(); }")
+            pg.wait_for_timeout(500)
+            pg.evaluate("() => { const b = document.querySelector('[data-act=\"resetgo\"]'); if (b) { b.click(); } }")
+            pg.wait_for_timeout(900)
+            founding(pg)
+            pg.wait_for_timeout(900)
+            pg.evaluate("() => { try { DS.game.closeModal(); } catch (e) {} }")
+            pg.wait_for_timeout(300)
+            after = pg.evaluate(STATE)
+            pg.evaluate("() => { try { DS.Mail.open('mail'); } catch (e) {} }")
+            pg.wait_for_timeout(350)
+            mb = pg.evaluate(MAILBOX)
+            g2 = [r for r in mb['rows'] if r['id'] == 'open-gift']
+            ck(before['got'] and not after['got'], '[reset] 초기화 뒤 새 구단은 오픈 선물을 다시 받을 수 있다', '%s → %s' % (before['got'], after['got']))
+            ck(bool(g2) and g2[0]['claim'], '[reset] 새 구단 우편함에 오픈 선물이 [받기] 상태로 도착', g2)
+            ck(pg.evaluate("() => DS.Mail.badge()") >= 1, '[reset] 배지도 새 구단 기준으로 다시 계산', pg.evaluate("() => DS.Mail.badge()"))
+            ck(not ERRS, '[reset] 콘솔/페이지 오류 0', ERRS[:3])
+            ctx.close()
+
         br.close()
     pass_n = sum(1 for _, ok, _ in RES if ok)
     print('\n== v142 검수 %d/%d PASS · 오류 %d ==' % (pass_n, len(RES), len(ERRS)))
