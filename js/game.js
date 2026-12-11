@@ -4245,7 +4245,7 @@
   }
   function cupSimTie(t) {
     var sa = cupStrength(t.h) + 2, sb = cupStrength(t.a);
-    var ga = simGoals(sa, sb), gb = simGoals(sb, sa);
+    var ga = simGoals(sa, sb, t.h, t.a), gb = simGoals(sb, sa, t.a, t.h);
     t.hs = ga; t.as = gb; t.pk = null;
     if (ga === gb) {
       var p = pkPair(0.72, 0.72);
@@ -12611,7 +12611,7 @@
       a = pairs[i][0]; b = pairs[i][1];
       if (a === 'me' || b === 'me') { continue; }
       sa = strengthOf(a); sb = strengthOf(b);
-      g1 = simGoals(sa, sb); g2 = simGoals(sb, sa);
+      g1 = simGoals(sa, sb, a, b); g2 = simGoals(sb, sa, b, a);
       applyScoreTo(S.table, a, g1, g2);
       applyScoreTo(S.table, b, g2, g1);
     }
@@ -12623,18 +12623,78 @@
     for (i = 0; i < oPairs.length; i++) {
       a = oPairs[i][0]; b = oPairs[i][1];
       sa = strengthOf(a); sb = strengthOf(b);
-      g1 = simGoals(sa, sb); g2 = simGoals(sb, sa);
+      g1 = simGoals(sa, sb, a, b); g2 = simGoals(sb, sa, b, a);
       applyScoreTo(S.otherTable, a, g1, g2);
       applyScoreTo(S.otherTable, b, g2, g1);
     }
     if (S.otherTable) { sortRows(S.otherTable); }
   }
-  function simGoals(atk, def) {
+  /* ═════════ v146 ④ — 시즌 AI-vs-AI 경기 공식에 포메이션·전술 성향 반영 ═════════
+     호진 님 지시서: `simGoals(전력, 전력)` 가 팀 OVR 두 개만 받아, 리그 90%(1·2부 합산 95%)와
+     컵·PO AI 대진에서 포메이션·전술 성향 차이가 전혀 반영되지 않았다.
+     이제 각 팀의 **포메이션 특성(DS.MU_TRAITS) + 전술 철학(DS.TACTIC_STYLES)** 으로
+     득점 페이스(atkK)·실점 페이스(conK)를 만들어 골 기대값에 곱한다.
+       · 공격형(4-3-3·게겐프레싱·전방 3~4명) : 득점↑·실점↑
+       · 수비형(5백·질식역습·sit↑)          : 득점↓·실점↓
+       · 점유형(티키타카)                    : 득점 약간↓·실점↓
+       · 측면형(측면 오버래핑·윙백 대형)      : 득점↑·실점 약간↑
+     두 계수 모두 1 근처(0.78~1.22)라 리그 전체 득점 수준은 그대로 두고 **팀 색깔만** 순위표에 드러난다. */
+  var SIM_PACE_CACHE = {};
+  function simTeamOf(id) {
+    if (id === 'me') {
+      return { form: S.formation, style: (mgr() && mgr().tacticStyle) || 'balanced' };
+    }
+    var t = null, i;
+    for (i = 0; i < DS.TEAMS.length; i++) { if (DS.TEAMS[i].id === id) { t = DS.TEAMS[i]; break; } }
+    if (!t && typeof contAnyTeam === 'function') { try { t = contAnyTeam(id); } catch (e) { t = null; } }
+    if (!t && typeof lgCwcTeam === 'function') { try { t = lgCwcTeam(id); } catch (e2) { t = null; } }
+    if (!t) { return null; }
+    var form = (t.formation && DS.FORMATIONS[t.formation]) ? t.formation : oppFormation(t);
+    var m = oppManager(t);
+    return { form: form, style: (m && m.tacticStyle) || 'balanced' };
+  }
+  function simPaceOf(team) {
+    if (!team) { return { atk: 1, con: 1 }; }
+    var key = team.form + '|' + team.style;
+    if (SIM_PACE_CACHE[key]) { return SIM_PACE_CACHE[key]; }
+    var T = DS.muTraitsOf ? DS.muTraitsOf(team.form) : null;
+    var st = DS.tacticStyle ? DS.tacticStyle(team.style) : null;
+    var atk = 1, con = 1;
+    if (T) {
+      atk += ((T.attFwd || 2) - 2) * 0.045 + (T.wideFwd || 0) * 0.012 +
+        ((T.siege || 1) - 1) * 0.05 + ((T.center || 1.3) - 1.3) * 0.04 - (T.sit || 0) * 0.06;
+      con -= ((T.flankDef || 1) - 1) * 0.05 + ((T.centerDef || 1.3) - 1.3) * 0.05 +
+        ((T.backN || 4) - 4) * 0.045 + (T.sit || 0) * 0.05;
+      con += ((T.lineH || 1) - 1) * 0.055;
+    }
+    if (st) {
+      var k = st.key;
+      if (k === 'gegenpress') { atk += 0.06; con += 0.06; }
+      else if (k === 'tikitaka') { atk -= 0.03; con -= 0.05; }
+      else if (k === 'counter') { atk -= 0.05; con -= 0.08; }
+      else if (k === 'wingplay') { atk += 0.05; con += 0.02; }
+      else if (k === 'direct') { atk += 0.03; con += 0.03; }
+      if (st.shootBias >= 1.06) { atk += 0.02; }
+    }
+    var out = { atk: clamp(Math.round(atk * 1000) / 1000, 0.78, 1.22),
+      con: clamp(Math.round(con * 1000) / 1000, 0.78, 1.22) };
+    SIM_PACE_CACHE[key] = out;
+    return out;
+  }
+  function simGoalsPaced(atk, def, pa, pd) {
     var exp = 1.35 * Math.pow(atk / Math.max(35, def), 1.9);
+    if (pa) { exp *= pa.atk; }
+    if (pd) { exp *= pd.con; }
     exp = clamp(exp, 0.25, 4.2);
     var g = 0, i;
     for (i = 0; i < 7; i++) { if (Math.random() < exp / 7) { g++; } }
     return g;
+  }
+  /* aId = 득점하는 팀, dId = 실점하는 팀. id 가 없으면 종전과 똑같이 전력만 쓴다. */
+  function simGoals(atk, def, aId, dId) {
+    var pa = aId ? simPaceOf(simTeamOf(aId)) : null;
+    var pd = dId ? simPaceOf(simTeamOf(dId)) : null;
+    return simGoalsPaced(atk, def, pa, pd);
   }
   function applyScore(id, gf, ga) {
     applyScoreTo(S.table, id, gf, ga);
@@ -12647,7 +12707,7 @@
   function rowName(r) { return r.id === 'me' ? S.club.name : r.name; }
   function simH2H(aRow, bRow) {
     var sa = simStrength(aRow.id) + 2, sb = simStrength(bRow.id);
-    var ga = simGoals(sa, sb), gb = simGoals(sb, sa), winner, pk = false;
+    var ga = simGoals(sa, sb, aRow.id, bRow.id), gb = simGoals(sb, sa, bRow.id, aRow.id), winner, pk = false;
     if (ga > gb) { winner = aRow; }
     else if (gb > ga) { winner = bRow; }
     else {
@@ -16105,7 +16165,7 @@
   }
   function contSimTie(t) {
     var sa = contStrength(t.h) + 2, sb = contStrength(t.a);
-    var ga = simGoals(sa, sb), gb = simGoals(sb, sa);
+    var ga = simGoals(sa, sb, t.h, t.a), gb = simGoals(sb, sa, t.a, t.h);
     t.hs = ga; t.as = gb; t.pk = null;
     if (ga === gb) {
       var p = pkPair(0.72, 0.72);
@@ -19842,7 +19902,7 @@
   }
   function lgCwcSimTie(t) {
     var sa = lgCwcStr(t.h) + 2, sb = lgCwcStr(t.a);
-    var ga = simGoals(sa, sb), gb = simGoals(sb, sa);
+    var ga = simGoals(sa, sb, t.h, t.a), gb = simGoals(sb, sa, t.a, t.h);
     t.hs = ga; t.as = gb; t.pk = null;
     if (ga === gb) {
       var p = pkPair(0.72, 0.72);
@@ -20761,6 +20821,40 @@
         if (f) { S.formation = f; save(); }
         startMatch(kind || 'league');
         return { formation: S.formation, running: !!(DS.Match && DS.Match.running) };
+      },
+      /* v146 ④ — 시즌 AI-vs-AI 성향 계수 확인(검수 하네스 전용) */
+      simPace: function (id) {
+        var t = simTeamOf(id), p = simPaceOf(t);
+        return { id: id, form: t && t.form, style: t && t.style, atk: p.atk, con: p.con };
+      },
+      simPaces: function () {
+        var out = [], i;
+        for (i = 0; i < DS.TEAMS.length; i++) {
+          var t = simTeamOf(DS.TEAMS[i].id), p = simPaceOf(t);
+          out.push({ id: DS.TEAMS[i].id, form: t.form, style: t.style, atk: p.atk, con: p.con,
+            atkG: Math.round(p.atk * 100) / 100, conG: Math.round(p.con * 100) / 100 });
+        }
+        return out;
+      },
+      /* v146 ④ — 전력 73:73 고정에서 성향만 바꿨을 때 경기당 기대 득점(실측 평균) */
+      simGoalMean: function (aForm, aStyle, dForm, dStyle, n) {
+        var pa = simPaceOf({ form: aForm, style: aStyle });
+        var pd = simPaceOf({ form: dForm, style: dStyle });
+        var tot = 0, N = n || 2000, i;
+        for (i = 0; i < N; i++) { tot += simGoalsPaced(73, 73, pa, pd); }
+        return { atk: pa.atk, con: pd.con, mean: Math.round(tot / N * 1000) / 1000, n: N };
+      },
+      squadsPace: function (n) {
+        /* 포메이션·성향별 기대 득점(전력이 같을 때) — 표 검증용 */
+        var forms = ['4-4-2', '4-3-3', '5-3-2', '4-2-3-1', '3-5-2'], out = [], i, k;
+        var styles = ['balanced', 'gegenpress', 'counter', 'tikitaka', 'wingplay'];
+        for (i = 0; i < forms.length; i++) {
+          for (k = 0; k < styles.length; k++) {
+            var pa = simPaceOf({ form: forms[i], style: styles[k] });
+            out.push({ form: forms[i], style: styles[k], atk: pa.atk, con: pa.con });
+          }
+        }
+        return out;
       },
       v128: function () {
         var list = [], k, f, cnt, out = {}, i, s;
@@ -22145,7 +22239,7 @@
       var o = currentOpponent();
       if (!o) { return null; }
       var sa = strengthOf(o.id);
-      var g1 = simGoals(teamPower(), sa), g2 = simGoals(sa, teamPower());
+      var g1 = simGoals(teamPower(), sa, 'me', o.id), g2 = simGoals(sa, teamPower(), o.id, 'me');
       playMatchRows(g1, g2, o.id);
       S.round++;
       natOutTick();          /* v138 — 시뮬 결산도 대표팀 결장 카운트를 깎는다 */
@@ -22235,7 +22329,7 @@
       if (!nx) { return null; }
       if (!nx.open) { return { open: false, round: nx.round, gate: nx.gate }; }
       var sa = strengthOf(nx.opp);
-      var g1 = simGoals(teamPower(), sa), g2 = simGoals(sa, teamPower());
+      var g1 = simGoals(teamPower(), sa, 'me', o.id), g2 = simGoals(sa, teamPower(), o.id, 'me');
       var out = cupApply(g1, g2);
       save();
       return { open: true, gf: g1, ga: g2, out: out };
@@ -22275,7 +22369,7 @@
       if (!nx) { return null; }
       if (!nx.open) { return { open: false, round: nx.round, gate: nx.gate }; }
       var sa = contStrength(nx.opp);
-      var g1 = simGoals(teamPower(), sa), g2 = simGoals(sa, teamPower());
+      var g1 = simGoals(teamPower(), sa, 'me', o.id), g2 = simGoals(sa, teamPower(), o.id, 'me');
       var out = contApply(g1, g2);
       save();
       return { open: true, gf: g1, ga: g2, out: out };
@@ -22364,7 +22458,7 @@
       if (!nx) { return null; }
       if (!nx.open) { return { open: false, round: nx.round, gate: nx.gate }; }
       var sa = lgCwcStr(nx.opp);
-      var g1 = simGoals(teamPower(), sa), g2 = simGoals(sa, teamPower());
+      var g1 = simGoals(teamPower(), sa, 'me', o.id), g2 = simGoals(sa, teamPower(), o.id, 'me');
       var out = lgCwcApply(g1, g2);
       save();
       return { open: true, gf: g1, ga: g2, out: out };
