@@ -1,0 +1,90 @@
+/*! 꼬마일레븐 FC v145 — 감독 승급 사다리(2부 우승 → 은 · 1부 우승 → 금) · 최초 2부 우승 금카드 1명 ·
+    MP 사용처(승부처 1경기 부스트) · 이적 창 갱신 때 협상 시트 유지
+    ─────────────────────────────────────────────────────────────────────────────
+    ① 승부처 부스트 카드(.mpb-*) — 감독실·전술 연구소의 MP 교환 아래 한 칸.
+    ② 금카드 영입 카드(.gift-*) — 시즌 결산 · 홈 [🎁 금카드 영입] 버튼.
+    ③ 협상 시트 안내(.nego-stale-box) — 매물 갱신/창 마감 때 시트를 닫지 않고 이유를 보여 준다.
+    ───────────────────────────────────────────────────────────────────────────── */
+
+/* ── ① 승부처 부스트 ─────────────────────────────────────────────── */
+.mpb-card {
+  margin-top: 7px;
+  padding: 8px 9px 7px;
+  border-radius: 11px;
+  border: 1px solid var(--line, #2a3540);
+  background: linear-gradient(180deg, rgba(240, 193, 90, .07), rgba(240, 193, 90, .02));
+}
+.mpb-card.on {
+  border-color: rgba(240, 193, 90, .75);
+  box-shadow: 0 0 0 1px rgba(240, 193, 90, .28) inset;
+  background: linear-gradient(180deg, rgba(240, 193, 90, .16), rgba(240, 193, 90, .05));
+}
+.mpb-head { display: flex; align-items: center; gap: 6px; }
+.mpb-head b { font-size: 11.5px; font-weight: 800; letter-spacing: -.01em; }
+.mpb-tag {
+  margin-left: auto;
+  font-size: 9px; font-weight: 800; letter-spacing: .02em;
+  color: var(--gold, #f0c15a);
+  border: 1px solid rgba(240, 193, 90, .5);
+  border-radius: 999px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+.mpb-card.on .mpb-tag { background: rgba(240, 193, 90, .18); }
+.mpb-desc {
+  margin-top: 4px;
+  font-size: 9.5px; line-height: 1.45;
+  color: var(--muted, #9aa7b4);
+  word-break: keep-all;
+}
+.mpb-foot { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.mpb-foot .btn { min-width: 0; }
+/* 경기 준비 카드의 한 줄 */
+.mpb-line {
+  margin: 0 0 7px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  font-size: 10px; font-weight: 800;
+  color: #2b2100;
+  background: linear-gradient(90deg, #f0c15a, #f6d98d);
+}
+
+/* ── ② 금카드 영입 카드 ─────────────────────────────────────────── */
+.v145gold { column-span: all; break-inside: avoid; }
+.v145gold .rv-h span { color: var(--gold, #f0c15a); }
+.gift-card {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 8px;
+  border-radius: 11px;
+  border: 1px solid rgba(240, 193, 90, .55);
+  background: linear-gradient(180deg, rgba(240, 193, 90, .14), rgba(240, 193, 90, .04));
+}
+.gift-face {
+  flex: 0 0 auto; width: 38px; height: 38px; border-radius: 9px; overflow: hidden;
+  background: rgba(255, 255, 255, .06);
+  display: flex; align-items: center; justify-content: center;
+}
+.gift-face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+.gift-id { flex: 1 1 auto; min-width: 0; }
+.gift-id b { display: block; font-size: 12px; font-weight: 800; }
+.gift-id em { display: block; font-style: normal; font-size: 9.5px; color: var(--muted, #9aa7b4); }
+.gift-id em b { display: inline; font-size: 9.5px; color: var(--lime, #c8f169); }
+/* 홈 시즌 종료 히어로의 작은 버튼 */
+.lb-mini .lb-gift { color: var(--gold, #f0c15a); }
+
+/* ── ③ 협상 시트 안내(시트 유지) ───────────────────────────────── */
+.nego[data-stage="stale"] .nego-stale-box {
+  margin: 0 0 7px;
+  padding: 9px 10px;
+  border-radius: 11px;
+  border: 1px dashed rgba(240, 193, 90, .6);
+  background: rgba(240, 193, 90, .08);
+}
+.nego-stale-box b { display: block; font-size: 11.5px; font-weight: 800; color: var(--gold, #f0c15a); }
+.nego-stale-box span { display: block; margin-top: 4px; font-size: 10px; line-height: 1.45; color: var(--muted, #9aa7b4); word-break: keep-all; }
+.nego[data-stage="stale"] .nego-btns { margin-top: 8px; }
+
+/* 844×390 에서 감독실 카드가 넘치지 않게 */
+@media (orientation: landscape) and (max-height: 430px) {
+  .mpb-desc { font-size: 9px; }
+}

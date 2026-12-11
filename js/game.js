@@ -678,6 +678,10 @@
       v42: defaultV42(),
       /* v60 — 100시즌 장기 순환(계약·연대기·결번·클럽 월드컵·특수 룰) */
       long: null,
+      /* v145 — 최초 2부 우승 금카드(1회 한정) · 다음 1경기 MP 부스트 */
+      goldGiftDone: 0,
+      goldGiftPlayer: null,
+      mpBoost: { armed: 0 },
       log: []
     };
     S = st;
@@ -971,6 +975,12 @@
       if (typeof d.smatchTickets !== 'number') { d.smatchTickets = 3; }
       if (!d.transfer || !d.transfer.listings) { d.transfer = { round: -1, listings: [], myListings: [], sold: 0, bought: 0 }; }
       if (!d.transfer.myListings) { d.transfer.myListings = []; }
+      /* v145 — 최초 2부 우승 금카드(1회) · 다음 1경기 MP 부스트(옛 세이브는 빈 값으로 채운다 — 진행은 그대로) */
+      if (typeof d.goldGiftDone !== 'number') { d.goldGiftDone = 0; }
+      if (!d.goldGiftPlayer || typeof d.goldGiftPlayer !== 'object' || !d.goldGiftPlayer.id) { d.goldGiftPlayer = null; }
+      if (d.goldGiftPlayer) { EXTRA[d.goldGiftPlayer.id] = d.goldGiftPlayer; }
+      if (!d.mpBoost || typeof d.mpBoost !== 'object') { d.mpBoost = { armed: 0 }; }
+      if (typeof d.mpBoost.armed !== 'number' || !isFinite(d.mpBoost.armed)) { d.mpBoost.armed = 0; }
       /* v23 — 기존 세이브의 매물도 롤이 비어 있으면 포지션·등급에 맞춰 보정 */
       var mk0;
       for (i2 = 0; i2 < d.transfer.listings.length; i2++) {
@@ -1481,8 +1491,9 @@
 
   /* ═════════════════  감독 (Manager) ═════════════════ */
   /* ═════════ v124 — 감독 승급 사다리(effective tier) ═════════
-     1부 리그 우승(동→은) · 클럽 월드컵 우승(은→금) · 국가대표 월드컵 우승(금→레전드)으로
-     지금 선임 감독의 등급이 오른다. 승급은 세이브(S.mgrPromo)에 남고, 옛 세이브는 normalize 가 채운다.
+     v145 사다리: 2부 리그 우승(동→은) · 1부 리그 우승(은→금) · 국가대표 월드컵 우승(금→레전드)
+     으로 지금 선임 감독의 등급이 오른다(예전의 '1부 우승 → 은 · 클럽 월드컵 우승 → 금' 은 폐지).
+     승급은 세이브(S.mgrPromo)에 남고, 옛 세이브는 normalize 가 채운다.
         S.mgrPromo[mgrId] = { rarity: 'eun'|'geum'|'legend', auraKey: '그 오라 키'(레전드만), season }
      화면·EXP·카드 배지는 모두 이 함수 하나를 통한다. */
   var MGR_LADDER = { dong: 'eun', eun: 'geum', geum: 'legend', legend: null };
@@ -1522,18 +1533,29 @@
   function mgrAura() { return DS.legendAuraOfManager(mgr()); }
   function mgrFx() { return DS.managerFx(mgr()); }
 
-  /* ── v124 — 승급 실행 · 축하 알림 ──
-     사다리: 1부 리그 우승(동→은) · 클럽 월드컵 우승(은→금) · 국가대표 월드컵 우승(금→레전드 + 오라 추첨)
-     현재 감독의 (승급 반영) 등급이 출발 등급과 같을 때만 오른다 — 이미 윗 등급이면 아무 일도 없다. */
+  /* ── v124 — 승급 실행 · 축하 알림 (v145 — 사다리 개편: 2부 우승 → 은 · 1부 우승 → 금 · 월드컵 우승 → 레전드)
+     현재 감독의 (승급 반영) 등급이 목표보다 낮을 때만 오른다 — 이미 윗 등급이면 아무 일도 없다. */
   function rollLegendAuraKey() {
     var list = DS.LEGEND_AURAS || [];
     if (!list.length) { return ''; }
     return list[Math.floor(Math.random() * list.length) % list.length].key;
   }
   function tryPromoteMgr(fromTier, toTier, why, forceAura) {
+    return applyPromo(fromTier, toTier, why, forceAura, true);
+  }
+  /* v145 — 목표 등급까지 올린다. 2부·1부를 건너뛰고 승격한 구단도 사다리에 걸리지 않게
+     '지금보다 낮은 목표 등급' 이면 그 등급으로 바로 올린다(레전드 오라 추첨은 그대로). */
+  function promoteMgrTo(targetTier, why, forceAura) {
+    if (!S || !S.manager || !DS.RARITY[targetTier]) { return null; }
+    var cur = mgrTierOf(S.manager);
+    if ((MGR_TIER_ORDER[cur] || 0) >= (MGR_TIER_ORDER[targetTier] || 0)) { return null; }
+    return applyPromo(cur, targetTier, why, forceAura, false);
+  }
+  function applyPromo(fromTier, toTier, why, forceAura, strict) {
     if (!S || !S.manager) { return null; }
     var cur = mgrTierOf(S.manager);
-    if (cur !== fromTier || MGR_LADDER[cur] !== toTier) { return null; }
+    if (cur !== fromTier) { return null; }
+    if (strict && MGR_LADDER[cur] !== toTier) { return null; }
     var id = S.manager, m = DS.managerOf(id);
     var auraKey = '';
     if (toTier === 'legend') {
@@ -1553,11 +1575,16 @@
     toast('🎖 감독 승급 — ' + info.name + ' ' + fromName + ' → ' + toName + (aura ? ' · 「' + aura.name + '」' : ''));
     return info;
   }
-  /* 대회 우승 → 승급 사다리 한 칸. finishMatch(경기 결과)와 QA 가 같은 함수를 쓴다. */
-  function mgrAfterTitleWin(kind, forceAura) {
-    if (kind === 'league') { return tryPromoteMgr('dong', 'eun', '1부 리그 우승'); }
-    if (kind === 'cwc') { return tryPromoteMgr('eun', 'geum', '클럽 월드컵 우승'); }
-    if (kind === 'wc') { return tryPromoteMgr('geum', 'legend', '국가대표 월드컵 우승', forceAura); }
+  /* 대회 우승 → 승급 사다리. finishMatch(경기 결과)·시즌 결산과 QA 가 같은 함수를 쓴다.
+     v145 — 사다리 개편(호진 님): **2부 우승 → 은 · 1부 우승 → 금 · 국가대표 월드컵 우승 → 레전드**.
+       예전의 '1부 우승 → 은 · 클럽 월드컵 우승 → 금' 은 폐지 — 클럽 월드컵은 승급과 무관해졌다. */
+  function mgrAfterTitleWin(kind, forceAura, division) {
+    if (kind === 'league') {
+      var div = (division === 1 || division === 2) ? division : (S.division || 1);
+      if (div === 2) { return promoteMgrTo('eun', '2부 리그 우승', forceAura); }
+      return promoteMgrTo('geum', '1부 리그 우승', forceAura);
+    }
+    if (kind === 'wc') { return promoteMgrTo('legend', '국가대표 월드컵 우승', forceAura); }
     return null;
   }
   /* 승급 감독의 카드에 붙는 배지(감독실·마이팀) — 승급이 없으면 빈 문자열 */
@@ -2527,7 +2554,7 @@
           ['구단주 응원 팩', '<b>1,900원</b> (1회) — 👑 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 <b>3,000</b> + <b>매 시즌 시작 1,500</b>. 오픈 이벤트(2027-01-10)가 끝난 뒤에도 <b>특별 금카드 1명 영입</b>이 함께 들어옵니다(구단마다 1회 · OVR 69 · 주급 0원).'],
           ['폭죽·엠블럼 스킨', '단품 <b>900원</b> 통일(비소모성 · 영구). 골 폭죽 5종 · 엠블럼 5종 중 기본 2종(<b>황금 불꽃</b>·<b>클래식</b>)은 무료. 득점 연출 색·모양과 구단 문장 테두리가 바뀌고, 이미 보유한 스킨은 그대로 쓸 수 있습니다.'],
           ['금화 충전', '구단 상점 <b>금화 충전</b> 탭 — <b>1,200원 5,000 · 3,300원 17,500 · 5,500원 35,000 · 9,900원 75,000</b>. <b>소모성(반복 구매)</b>이고 결제 즉시 <b>현재 열려 있는 구단</b>에 들어가 세이브에 저장됩니다(다른 슬롯 구단에는 가지 않습니다).'],
-          ['보상형 광고 금화', '하루 <b>3회</b> · 1회 <b>금화 600</b>(하루 최대 1,800). 팀 컨디션 회복(+10)도 같은 3회 안에서 고릅니다.'],
+          ['보상형 광고 금화', '하루 <b>3회</b> · 1회 <b>금화 500</b>(하루 최대 1,500). 팀 컨디션 회복(+10)도 같은 3회 안에서 고릅니다.'],
           ['파산 보호', '<b>1~3시즌</b>은 주급을 3번 연속 못 줘도 파산하지 않습니다 — <b>[구단 이어가기]</b>를 누르면 긴급 구제 지원금 <b>1,500금화</b>가 지금 구단에 들어옵니다. <b>4시즌부터</b>는 같은 상황이 실제 파산이라 <b>[새 구단으로 재도전]</b>만 남습니다(지금 슬롯 리셋). 주급을 한 번이라도 전액 지급하면 위기 횟수는 0으로 돌아갑니다.']
         ]) +
         '<div class="bk-note">수입 = 중계권(1부 500 · 2부 240, ×0.62 반영) + 홈 매치데이 + 스폰서 + 상금. 지출 = 1군 18명 주급 + 영입·특훈·드링크. 2군·유소년은 주급이 없습니다.</div>';
@@ -2563,11 +2590,11 @@
           ['수동 — 쿨타임 없음', '직접 누를 때는 <b>카드별 재장전·손패 쿨타임이 없습니다</b>. 모멘텀과 등급 한도 안에서 원하는 타이밍에 바로 연속으로 씁니다.'],
           ['[자동] — 간격 맞춰', '6장 덱에서 등급 한도만큼 <b>무작위로 골라</b> 90분에 고르게 나눠 씁니다 — <b>동 28 · 은 21 · 금 17 · 레전드 14분</b>. 0분에 켜면 동 3장(28·56·84분). <b>30분에 켜면 남은 60분에 동 2장(58·86분)</b> — 몰아 쓰지 않습니다. 자동 카드는 예정된 시각에 나가고 모멘텀은 있는 만큼만 씁니다.'],
           ['터치라인 지시', '성향·압박·라인·공격 루트 지시는 <b>전 등급 제한 없이</b> 모두 열려 있습니다(차이는 카드 횟수뿐).'],
-          ['스킬트리 — MP', '시즌마다 <b>12 + 2×(시즌−1)</b>, 최대 <b>40 MP</b>. 계열 1~4단은 누적 시즌 <b>1·2·3·5</b>, 성향 전용 3노드는 <b>2·4·6</b> 시즌에 열립니다.'],
+          ['스킬트리 — MP', '시즌마다 <b>8 + 1×(시즌−1)</b>, 최대 <b>20 MP</b>. 계열 1~4단은 누적 시즌 <b>1·2·3·5</b>, 성향 전용 3노드는 <b>2·4·6</b> 시즌에 열립니다. 남는 MP 는 <b>승부처 1경기 부스트</b>(MP 12 — 다음 1경기 모멘텀 +15 · 카드 코스트 −5)나 교환소에서 씁니다.'],
           ['스킬트리 — 구성', '일반 4계열(공격·수비·유망주·모멘텀) <b>16노드</b> + 감독 성향 전용 <b>3노드</b> = 19노드. 전부 찍으려면 8시즌 이상.'],
           ['스킬트리 — 계열 효과', '<b>공격</b> 슛 정확도·시도·세트피스·박스 xG · <b>수비</b> 태클·압박·상대 결정력·상대 정확도 · <b>유망주</b> 유소년 EXP·잠재 하한·특훈 비용·배율 나이 · <b>모멘텀</b> 시작 컨디션·카드 코스트·휴식 회복·시작 모멘텀.'],
           ['레전드 전용 오라 7종', '조영광 패스의 그물(패스 오차 −10%·정확도 +2%p) · 하태봉 철벽 요새(상대 xG −0.045·수비 +3) · 유일한 냉정한 결정력(정확도 +3.5%p·박스 xG +0.018) · 문세진 폭풍 윙백(압박 +2.5·모멘텀 +6) · 배영달 무패의 균형(상대 정확도 −3%p·카드 −1) · 명재현 하프스페이스 창의(패스 오차 −6%·모멘텀 +4) · 백서진 6초 압박(압박 +3·상대 xG −0.02)'],
-          ['승급 사다리', '<b>1부 우승</b> → 동→은 (클럽 월드컵·월드컵 해금) · <b>클럽 월드컵 우승</b> → 은→금 · <b>국가대표 월드컵 우승</b> → 금→레전드 + <b>전용 오라 7종 무작위</b>. 승급은 그대로 남고 등급 EXP·카드·경기 능력치가 함께 오릅니다.'],
+          ['승급 사다리', '<b>2부 우승</b> → 동→은 · <b>1부 우승</b> → 은→금 (국가대표팀 감독 제안) · <b>국가대표 월드컵 우승</b> → 금→레전드 + <b>전용 오라 7종 무작위</b>. 승급은 그대로 남고 등급 EXP·카드 한도(동3/은4/금5/레6)·경기 능력치가 함께 오릅니다.'],
           ['감독 계약', '3년 계약 — 만료 시 재계약/이적 오퍼. 감독 교체는 이적시장에서.'],
           ['특수 룰 시즌', '<b>5시즌마다</b> 룰 2개 중 1택(U-21 3명 선발 · 베테랑 2명 · 유소년 출신 2명 등). 지키면 그 시즌 결산에 특별 보상(금화 16,000~18,000·명성 26~30).'],
           ['국민 여론 (월드컵)', '0~100 — <b>열광 80 · 기대 65 · 무난 50 · 회의 35 · 분노</b>. 선발 명단(2부 유망주·한 성향 몰빵·평균 OVR)과 경기 결과·팀컬러로 오르내리고, 대회 변수 선택(신예 발탁 +3 · 강행 −6)에 따라 달라집니다.']
@@ -6490,6 +6517,8 @@
         '승점 ' + tableRow('me').pts + (rv && rv.playoffText ? ' · ' + rv.playoffText : '') + ' · 시즌 ' + S.season + '</span></div>' +
         '</div><div class="lb-cta"><button class="lb-kickbtn" data-act="newseason">새 시즌 시작 <i>›</i></button>' +
         '<div class="lb-mini"><button data-act="seasonreview">결산 보기</button>' +
+        /* v145 — 최초 2부 우승 금카드를 아직 안 받았으면 여기서도 바로 연다 */
+        (S.goldGiftPlayer ? '<button data-act="goldgift" class="lb-gift">🎁 금카드 영입</button>' : '') +
         (youthCeremonyReady() ? '<button data-act="youthceremony">유소년 MVP 승격식</button>' : '') +
         '<button data-act="scrollto" data-to="home-table">리그 순위표</button></div></div>' +
         '</div></div>';
@@ -6524,6 +6553,8 @@
         '<span class="b-lime">조직력 <b>' + chem + '</b></span>' +
         '<span>' + S.formation + '</span>' +
         '<span class="' + (S.condition < COND_WARN ? 'b-coral' : '') + '">컨디션 <b>' + S.condition + '</b></span>' +
+        /* v145 — 승부처 부스트를 켜 두었으면 다음 경기 카드에 배지로 알린다 */
+        (mpBoostArmed() ? '<span class="b-gold lb-boost">🔥 ' + esc(T('부스트')) + '</span>' : '') +
         '</div>' +
         '<div class="lb-scout">' + (isCup ? 'FA컵 단판 · ' : '상대 ') +
         esc(oppFormation(opp)) + (scH ? ' · ' + esc(scH.styleName) + ' · 압박 ' + scH.press + ' · 주 루트 ' + esc(scH.mainLaneKo) : ' · 전력 ' + effPowOf(opp)) +
@@ -8536,6 +8567,8 @@
       t.season = S.season;
       t.round = S.round;
       applySpecialListing(t);
+      /* v145 — 매물이 통째로 갈아끼워졌다: 그 매물을 협상 중이었으면 시트를 닫지 않고 안내로 바꾼다 */
+      negoRefreshIfStale();
     }
     return t;
   }
@@ -8717,6 +8750,9 @@
   function negoRender() {
     var s = negoSess;
     if (!s) { return; }
+    /* v145 — 협상 중 매물 갱신/창 마감: 시트를 닫지 않고 이유와 다음 행동을 같은 시트에 보여 준다 */
+    var stale = negoStaleCode(s);
+    if (stale) { s.stale = stale; }
     var feeNow = negoFeeOf(s), short = S.money < feeNow, lack = feeNow - S.money;
     var rc = (DS.RARITY[s.rarity] || { name: '은', color: '#2f6f9e' });
     var head = '<div class="nego-hero">' +
@@ -8729,6 +8765,19 @@
       (s.kind === 'player' && s.wage ? '<div class="nego-kv"><span>주급</span><b>' + fmt(s.wage) + '</b></div>' : '') +
       '<div class="nego-kv"><span>보유 자금</span><b class="' + (short ? 'red' : '') + '">' + fmt(S.money) + '</b></div>';
     var body, cls = '';
+    if (s.stale) {
+      /* v145 — 매물이 사라졌거나 창이 닫혔다: 협상 단계 대신 안내 + [이적시장으로] */
+      cls = 'nego-stale';
+      body = '<div class="nego-stale-box"><b>⚠ ' + esc(negoStaleText(s.stale)) + '</b>' +
+        '<span>' + esc(s.stale === 'closed'
+          ? T('창이 닫혀 이 협상은 마무리할 수 없습니다. 다음 이적시장이 열리면 새 매물에서 다시 협상해 주세요.')
+          : T('화면에 보이던 조건은 그대로 남아 있지만, 매물이 바뀌어 이 협상은 마무리할 수 없습니다. 새 매물에서 다시 협상해 주세요.')) + '</span></div>' +
+        head + kv +
+        '<div class="nego-btns"><button class="btn primary grow" data-act="negocancel">' + esc(T('이적시장으로')) + '</button></div>';
+      setSheet(s.kind === 'player' ? '영입 협상 · 선수' : '영입 협상 · 감독',
+        storyBannerHTML('negotiate') + '<div class="nego" data-stage="stale">' + body + '</div>', 'nego-sheet');
+      return;
+    }
     if (s.stage === 'offer') {
       body = head + kv +
         '<div class="nego-note">상대와 접촉합니다. 등급·OVR에 따라 <b>' + s.bounces + '번</b>의 역제안이 올 수 있습니다 ' +
@@ -8766,10 +8815,44 @@
     for (i = 0; i < t.listings.length; i++) { if (t.listings[i].id === id) { return t.listings[i]; } }
     return null;
   }
+  /* ═════════ v145 — 이적 창 마감/갱신 때 열려 있던 협상 시트가 끊기는 버그 수정 ═════════
+     v143 20시즌 보고 ③: "시즌 창 마지막 라운드에서 매물이 갱신되면 직전 협상 세션이 사라져 시트가 닫힌다".
+     예전에는 도장/제안 순간 매물을 못 찾으면 negoSess=null + closeModal() 로 창을 통째로 닫았다.
+     이제는 세션·화면을 그대로 두고 **이유(창 마감 / 매물 갱신)와 [이적시장으로]** 를 같은 시트에 보여 준다. */
+  function negoStaleCode(s) {
+    if (!s || s.kind !== 'player') { return ''; }
+    if (!mktOpen()) { return 'closed'; }
+    if (!ensureMarketListing(s.id)) { return 'gone'; }
+    return '';
+  }
+  function negoStaleText(code) {
+    if (code === 'closed') { return T('이적시장이 마감되었습니다 — 이 협상은 더 진행할 수 없습니다.'); }
+    if (code === 'gone') { return T('이적시장 매물이 새로 올라와 이 매물은 목록에서 내려갔습니다.'); }
+    return '';
+  }
+  /* 지금 열려 있는 시트가 협상 시트인가 */
+  function negoSheetOpen() {
+    var m = global.document ? global.document.getElementById('modal') : null;
+    if (!m || String(m.className || '').indexOf('on') < 0) { return false; }
+    var sh = m.querySelector ? m.querySelector('.nego-sheet') : null;
+    return !!sh;
+  }
+  /* 매물이 바뀌었는데 협상 시트가 열려 있으면 그 자리에서 안내로 바꾼다(닫지 않는다) */
+  function negoRefreshIfStale() {
+    var s = negoSess;
+    if (!s || !s.kind || s.kind !== 'player') { return false; }
+    var why = negoStaleCode(s);
+    if (!why) { return false; }
+    s.stale = why;
+    if (negoSheetOpen()) { try { negoRender(); } catch (e) { /* 화면이 없으면 다음 열 때 반영된다 */ } }
+    return true;
+  }
 
   function negoOffer() {
     var s = negoSess;
     if (!s || s.stage !== 'offer') { return; }
+    var why = negoStaleCode(s);
+    if (why) { s.stale = why; negoRender(); toast('⚠ ' + negoStaleText(why)); return; }
     s.prev = s.fee;
     s.why = negoWhy(s.kind, 0);
     s.bump = 1;
@@ -8781,6 +8864,8 @@
   function negoCounter() {
     var s = negoSess;
     if (!s || s.stage !== 'counter') { return; }
+    var whyC = negoStaleCode(s);
+    if (whyC) { s.stale = whyC; negoRender(); toast('⚠ ' + negoStaleText(whyC)); return; }
     if (s.bump < s.bounces) {
       s.prev = s.fee;
       s.bump += 1;
@@ -8805,13 +8890,15 @@
   function negoStamp() {
     var s = negoSess;
     if (!s || s.stage !== 'stamp' || negoBusy) { return; }
+    var whyS = negoStaleCode(s);
+    if (whyS) { s.stale = whyS; negoRender(); toast('⚠ ' + negoStaleText(whyS)); return; }
     negoBusy = true;
     try {
       var fee = negoFeeOf(s);
       if (s.kind === 'player') {
         var t = ensureMarket(), i, L = null;
         for (i = 0; i < t.listings.length; i++) { if (t.listings[i].id === s.id) { L = t.listings[i]; } }
-        if (!L) { toast('이미 마감된 매물입니다.'); negoSess = null; negoBusy = false; closeModal(); renderShop(); return; }
+        if (!L) { negoBusy = false; s.stale = 'gone'; negoRender(); toast('⚠ ' + negoStaleText('gone')); return; }
         if (squadFull()) { toast('선수단 정원이 가득했습니다 — 선수를 방출한 뒤 다시 시도하세요.'); negoBusy = false; return; }
         if (S.money < fee) { toast('이적료가 부족합니다 (' + fmt(fee) + ')'); negoBusy = false; negoRender(); return; }
         /* 확정 이적료를 매물에 반영해 두고 기존 영입 경로로 넘긴다(저장 데이터 호환).
@@ -11969,6 +12056,8 @@
 
     pendingOpp = null;                       /* 이 상대는 소모됐다 — 다음 경기는 새로 뽑는다 */
     var cfg = buildMatchCfg(prep, kind, lineup);
+    /* v145 — 이 경기에 실린 승부처 부스트는 여기서 1회 소모한다(다음 경기에는 안 남는다) */
+    if (cfg && cfg.v42 && cfg.v42.mpBoost) { mpBoostConsume(); }
     global.setTimeout(function () {
       if (DS.Match) {
         DS.Match.start(cfg);
@@ -12248,8 +12337,7 @@
       cwcOut = lgCwcApply(gf, ga, res.pkSo);
       if (cwcOut && cwcOut.champion) {
         teamForm(5, '클럽 월드컵 우승');
-        /* v124 — 감독 승급 사다리: 클럽 월드컵 우승 → 은급 감독을 금급으로 */
-        promoOut = mgrAfterTitleWin('cwc');
+        /* v145 — 클럽 월드컵 우승은 감독 승급 사다리에서 뺐다(2부 우승 → 은 · 1부 우승 → 금 · 월드컵 우승 → 레전드). */
       }
     } else if (kind === 'tower') {
       /* v42 — 챌린지 타워: 리그 라운드를 소모하지 않는다 */
@@ -12581,6 +12669,108 @@
     rows.sort(function (a, b) { return cmpRows(a, b, false); });
     return rows;
   }
+
+  /* ═════════════ v145 — 최초 2부 우승 1회 한정 금카드 무료 영입 ═════════════
+     호진 님: "2부 우승하면 금카드 한 명 공짜로".
+     · **세이브당 1번**(S.goldGiftDone) — 2부를 반복 우승해도 파밍되지 않는다.
+     · 우승 결산 순간에 카드를 만들어 S.goldGiftPlayer 에 담아 두고, 결산 화면의 [금카드 영입] 버튼으로 받는다.
+       (새로고침·앱 종료 뒤에도 남는다 — 결산을 닫아도 홈의 [결산 보기]·[🎁 금카드 영입] 에서 이어진다)
+     · 정원이 18/18 이면 1명을 방출한 뒤 영입한다(19명 초과 불가) — 기존 openSquadFullSheet 흐름을 그대로 쓴다. */
+  function goldGiftPosPick() {
+    /* 가장 얇은 포지션(같은 그룹 최고 OVR 이 가장 낮은 곳)부터 채운다. */
+    var groups = [['GK', ['GK']], ['수비', ['CB', 'LB', 'RB', 'LWB', 'RWB']], ['중원', ['DM', 'CM', 'AM']], ['공격', ['LWF', 'RWF', 'CF', 'ST']]];
+    var best = -1, pickGrp = groups[3];
+    for (var g = 0; g < groups.length; g++) {
+      var top = -1, i, p;
+      for (i = 0; i < S.squad.length; i++) {
+        p = S.squad[i];
+        if (groups[g][1].indexOf(p.pos) < 0) { continue; }
+        if (DS.ratingOf(p) > top) { top = DS.ratingOf(p); }
+      }
+      if (best < 0 || top < best) { best = top; pickGrp = groups[g]; }
+    }
+    var pool = pickGrp[1];
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  function makeGoldGiftPlayer() {
+    var pos = goldGiftPosPick();
+    var p = DS.makePlayer({ pos: pos, rarity: 'geum', age: 21 + Math.floor(Math.random() * 4), tenure: 1 });
+    /* 잠재 88 · OVR 은 우리 구단 최고보다 3 높게(상한 80) — 바로 쓸 수 있는 금카드, 초반 밸런스는 넘지 않게 */
+    DS.fitPot(p, 88);
+    var top = 0, i;
+    for (i = 0; i < S.squad.length; i++) { top = Math.max(top, DS.ratingOf(S.squad[i])); }
+    var want = Math.max(70, Math.min(80, top + 3)), guard = 0;
+    var keys = ['s', 't', 'p'];
+    while (DS.ratingOf(p) < want && guard < 90) {
+      if (!DS.growAttr(p, keys[guard % 3], 1)) { break; }
+      guard++;
+    }
+    /* 상한 80 을 넘지 않게 마지막으로 다듬는다(금카드 기본 생성값이 80을 넘는 경우가 있다) */
+    var trim = 0;
+    while (DS.ratingOf(p) > 80 && trim < 60) {
+      var tk = keys[trim % 3];
+      if (p[tk] <= 4) { break; }
+      p[tk] -= 1;
+      trim += 1;
+    }
+    p.exp = 0;
+    p.stats = DS.statSheet(p);
+    DS.fitPot(p, 88);
+    return p;
+  }
+  function awardGoldGift(div, rank) {
+    if (!S || div !== 2 || rank !== 1) { return null; }
+    if (S.goldGiftDone) { return null; }
+    S.goldGiftDone = 1;
+    var p = makeGoldGiftPlayer();
+    S.goldGiftPlayer = p;
+    EXTRA[p.id] = p;
+    S.log.push('S' + (S.season || 1) + ' 2부 우승 보상 — 금카드 ' + p.name + ' (' + p.pos + ' · OVR ' + DS.ratingOf(p) + ') 무료 영입 대기');
+    save();
+    return p;
+  }
+  function goldGiftOpen() {
+    var p = S.goldGiftPlayer;
+    if (!p) { toast('받을 금카드가 없습니다.'); return; }
+    if (squadFull()) { openSquadFullSheet({ kind: 'goldgift', id: p.id }); return; }
+    claimGoldGift();
+  }
+  function claimGoldGift() {
+    var p = S.goldGiftPlayer;
+    if (!p) { toast('받을 금카드가 없습니다.'); return; }
+    if (squadFull()) { openSquadFullSheet({ kind: 'goldgift', id: p.id }); return; }
+    S.goldGiftPlayer = null;
+    p.exp = p.exp || 0;
+    p.pot = DS.fitPot(p, p.pot || 88);
+    S.squad.push(p);
+    EXTRA[p.id] = p;
+    S.dex.players[p.name] = 1;
+    S.bench = autoBench(S.squad, S.lineup);
+    var hi, hole = false;
+    for (hi = 0; hi < S.lineup.length; hi++) { if (!S.lineup[hi]) { hole = true; } }
+    if (hole) { S.lineup = fillHoleLineup(S.lineup, S.squad, S.formation); }
+    S.log.push('S' + (S.season || 1) + ' 금카드 영입 — ' + p.name + ' (' + p.pos + ' · OVR ' + DS.ratingOf(p) + ') · 2부 우승 보상');
+    save();
+    renderAll();
+    toast('🎁 금카드 영입 — ' + p.name + ' (' + p.pos + ' · OVR ' + DS.ratingOf(p) + ')');
+    openSignScene('player', p, 0, 0);
+    return p;
+  }
+  /* 결산·홈에 쓰는 한 줄 카드 — 받을 카드가 있을 때만 */
+  function goldGiftHTML() {
+    var p = S.goldGiftPlayer;
+    if (!p) { return ''; }
+    return '<div class="rv-sec v145gold"><div class="rv-h">' + esc(T('🎁 2부 우승 보상')) + ' <span>' + esc(T('최초 1회 · 금카드 1명')) + '</span></div>' +
+      '<div class="gift-card"><span class="gift-face">' + (DS.Art && DS.Art.portraitSrc ? '<img src="' + DS.Art.portraitSrc(p) + '" alt="">' : '') + '</span>' +
+      '<div class="gift-id"><b>' + tierDot(p) + ' ' + esc(p.name) + '</b>' +
+      '<em>' + esc(T('{p} · {a}세 · OVR {o} · 잠재 {t}', { p: String(p.pos || ''), a: (p.age || '—'), o: DS.ratingOf(p), t: (DS.potOf ? DS.potOf(p) : (p.pot || '—')) })) + '</em></div>' +
+      '<span class="chip lime">' + esc(T('무료 영입')) + '</span></div>' +
+      '<div class="tiny muted" style="margin:4px 0 6px">' +
+      (squadFull() ? esc(T('1군 정원이 18/18 입니다 — 1명을 방출하면 그 자리로 바로 영입합니다.')) : esc(T('선수단에 바로 합류합니다.'))) +
+      '</div>' +
+      '<button class="btn primary wide" data-act="goldgift">' + (squadFull() ? esc(T('1명 방출하고 금카드 영입')) : esc(T('금카드 영입하기'))) + '</button></div>';
+  }
+
   function ensureSeasonReview() {
     if (!S.seasonOver) { return null; }
     if (S.seasonReview) { return S.seasonReview; }
@@ -12636,11 +12826,14 @@
       var natOf = DS.V109.offer(S, S.season);
       if (natOf) { global.setTimeout(function () { toast('🌍 1부 우승 — 국가대표팀 감독 제안이 도착했습니다 (S매치)'); }, 1500); }
     }
-    /* v124 — 감독 승급 사다리: 1부 리그 우승 → 동급 감독을 은급으로 */
-    if (S.division === 1 && myRank === 1) {
-      var promo1 = mgrAfterTitleWin('league');
+    /* v145 — 감독 승급 사다리(개편): 2부 우승 → 동→은 · 1부 우승 → 은→금.
+       우승한 리그(div)를 그대로 넘겨 두 사다리가 같은 함수를 쓴다. */
+    if (myRank === 1) {
+      var promo1 = mgrAfterTitleWin('league', null, S.division);
       if (promo1) { S.seasonReview.promo = promo1; }
     }
+    /* v145 — 최초 2부 우승 1회 한정: 금카드 1명 무료 영입(세이브당 1번 — 반복 우승 파밍 방지) */
+    awardGoldGift(S.division, myRank);
     /* v41 — FA컵 결산 · 결산 시상식 · 보드진 목표 결과 */
     cupFinishSeason();
     S.seasonReview.cup = {
@@ -12979,11 +13172,13 @@
         label: rv.rank === 1 ? divName(rv.division) + ' 우승' : '1부 승격',
         title: rv.rank === 1 ? '시즌 챔피언 — 트로피를 들다' : '승격 — 더 높은 무대로'
       }) : '') +
+      /* v145 — 최초 2부 우승 금카드 무료 영입(받을 카드가 남아 있을 때만) — 2단 위 전폭 */
+      goldGiftHTML() +
       '<div class="rv-hero"><span class="rv-out ' + outCls + '">' + rv.outcome + '</span>' +
       '<div><b>' + divName(rv.division) + ' 최종 ' + rv.rank + '위 · 승점 ' + rv.pts + '</b>' +
       '<em>' + (rv.division === 2 ? '2부 우승 ' + esc(rv.champion2) : '1부 우승 ' + esc(rv.champion1)) + (rv.playoffText ? ' · ' + rv.playoffText : '') + '</em></div></div>' +
-      /* v124 — 감독 승급(1부 우승 → 동급에서 은급) */
-      (rv.promo ? '<div class="rv-sec v124promo"><div class="rv-h">🎖 감독 승급 <span>1부 리그 우승</span></div>' +
+      /* v124 — 감독 승급(사다리는 mgrAfterTitleWin 이 정한다 — v145: 2부 우승 → 은 · 1부 우승 → 금) */
+      (rv.promo ? '<div class="rv-sec v124promo"><div class="rv-h">🎖 감독 승급 <span>' + esc(rv.promo.why || '') + '</span></div>' +
         storyBannerHTML('promote', { label: '감독 승급', title: (rv.promo.fromName || '') + ' → ' + (rv.promo.toName || '') }) +
         '<div class="rv-rows"><div class="rv-row"><span>' + esc(rv.promo.name) + '</span><b class="lime">' + esc(rv.promo.fromName) + ' → ' + esc(rv.promo.toName) + '</b><em>' + esc(rv.promo.why || '') + '</em></div>' +
         (rv.promo.auraName ? '<div class="rv-row"><span>전용 오라</span><b>' + esc(rv.promo.auraIcon) + ' ' + esc(rv.promo.auraName) + '</b><em>월드컵 우승 시 추첨</em></div>' : '') +
@@ -13034,6 +13229,7 @@
         '<div class="vs-team"><canvas data-emblem="' + opp.emblem + '" data-kit="' + opp.kit.shirt + '|' + opp.kit.trim + '" width="38" height="44"></canvas><span class="nm">' + esc(opp.short) + '</span></div></div>' +
         '<div class="kpis" style="margin-bottom:8px"><div class="kpi"><b class="lime">' + xgEstimate(opp.strength).toFixed(1) + '</b><span>xG</span></div>' +
         '<div class="kpi"><b>' + pressLevel() + '</b><span>압박</span></div><div class="kpi"><b class="coral">-' + staminaCost() + '%</b><span>컨디션</span></div></div>' +
+        (mpBoostArmed() ? '<div class="mpb-line">🔥 승부처 부스트 — 이 경기에 모멘텀 +' + MP_BOOST.mom + ' · 카드 코스트 −' + MP_BOOST.cardCost + ' 발동</div>' : '') +
         '<button class="btn primary wide" data-act="kickoff">킥오프</button></div>';
       html += scoutHTML(prep);
     }
@@ -14562,6 +14758,13 @@
        하단 바는 .sf-foot 로 분리해 sticky 로 바닥에 고정한다(목록만 스크롤). */
   function squadFullTarget(pending) {
     if (!pending || !pending.id) { return null; }
+    if (pending.kind === 'goldgift') {
+      /* v145 — 2부 우승 보상 금카드(값 없음) */
+      var gp = S.goldGiftPlayer;
+      if (!gp) { return null; }
+      return { kind: 'gift', name: gp.name, pos: gp.pos, ovr: DS.ratingOf(gp), age: gp.age,
+        price: 0, feeNote: '2부 우승 보상 · 무료 영입' };
+    }
     if (pending.kind === 'youth') {
       var y = null;
       try { y = youthById(pending.id); } catch (e) { y = null; }
@@ -14588,7 +14791,7 @@
     var after = money - (t.price || 0);
     var short = after < 0;
     return '<div class="sf-target">' +
-      '<div class="sf-t-top"><span class="sf-t-tag">' + (t.kind === 'youth' ? '🎓 1군 승격 대상' : '🛒 영입 대상') + '</span>' +
+      '<div class="sf-t-top"><span class="sf-t-tag">' + (t.kind === 'youth' ? '🎓 1군 승격 대상' : (t.kind === 'gift' ? '🎁 금카드 영입 대상' : '🛒 영입 대상')) + '</span>' +
       '<b class="sf-t-name">' + esc(t.name) + '</b><span class="sf-t-meta">' + t.pos + ' · OVR <b>' + t.ovr + '</b> · ' + t.age + '세</span></div>' +
       '<div class="sf-t-money"><span>' + t.feeNote + '</span><b>' + (t.price ? fmt(t.price) : '0원') + '</b>' +
       '<i>→</i><span>보유</span><b>' + fmt(money) + '</b><i>→</i><span>잔액</span>' +
@@ -14612,7 +14815,7 @@
     setSheet('선수단 정원 18/18',
       squadFullTargetHTML(pending) +
       '<div class="tiny sf-note">1군 정원(선발 11 + 벤치 7 = 18명)이 가득 찼습니다. 아래에서 방출할 선수를 고르면 ' +
-      (pending ? (pending.kind === 'sign' ? '영입' : (pending.kind === 'gift' ? '오픈 선물 수령' : '승격')) + '까지 한 번에 처리합니다.' : '다시 영입/승격할 수 있습니다.') + '</div>' +
+      (pending ? (pending.kind === 'sign' ? '영입' : (pending.kind === 'gift' ? '오픈 선물 수령' : (pending.kind === 'goldgift' ? '금카드 영입' : '승격'))) + '까지 한 번에 처리합니다.' : '다시 영입/승격할 수 있습니다.') + '</div>' +
       '<div class="tiny muted sf-note2">가장 약한 선수부터 보여 줍니다 · 방출 시 이적료의 92% 회수</div>' +
       '<div class="sf-list">' + rows + '</div>' +
       '<div class="sf-foot"><span class="tiny muted">선수단 <b>' + squadCapText() + '</b></span>' +
@@ -14632,6 +14835,7 @@
     closeModal();
     toast(p.name + ' 방출 · ' + fmt(fee) + ' 회수');
     if (pending && pending.kind === 'sign') { negoStart('player', pending.id); }
+    else if (pending && pending.kind === 'goldgift') { claimGoldGift(); }
     else if (pending && pending.kind === 'gift') { if (DS.V135 && DS.V135.afterRelease) { DS.V135.afterRelease(); } else { renderAll(); } }
     else if (pending && pending.kind === 'youth') { doYouthPromote(pending.id); }
     else { renderAll(); }
@@ -14841,6 +15045,68 @@
     if (k === 'book' || k === 'shard') { return featOn('tacticsLab'); }
     if (k === 'core') { return featOn('awakening'); }
     return true;
+  }
+  /* ═════════════ v145 — MP 사용처: 승부처 1경기 부스트 ═════════════
+     호진 님: "남는 MP 로 다음 1경기 부스트를 켜게 해 줘" — 1안(승부처 1경기).
+     · MP 12 → **다음 1경기** 시작 모멘텀 +15 · 전술 카드 코스트 −5. 경기를 시작하면 1회 발동 후 사라진다.
+     · 켠 뒤 발동 전에 해제하면 MP 를 그대로 돌려준다(실수 방지).
+     · 경기 페이로드(v42MatchPayload)가 같은 값을 쓰므로 화면 설명과 실제 판정이 한 곳에서 움직인다. */
+  var MP_BOOST = { cost: 12, mom: 15, cardCost: 5 };
+  function mpBoostState() {
+    if (!S.mpBoost || typeof S.mpBoost !== 'object') { S.mpBoost = { armed: 0 }; }
+    if (typeof S.mpBoost.armed !== 'number' || !isFinite(S.mpBoost.armed)) { S.mpBoost.armed = 0; }
+    return S.mpBoost;
+  }
+  function mpBoostArmed() { return mpBoostState().armed ? true : false; }
+  function mpBoostOn() {
+    var st = mpBoostState(), v = ensureV42();
+    if (st.armed) { return true; }
+    if (!v || mpNow() < MP_BOOST.cost) {
+      toast('MP가 부족합니다 — 부스트에 MP ' + MP_BOOST.cost + ' 이 필요합니다 (지금 MP ' + mpNow() + ')');
+      return false;
+    }
+    v.mp -= MP_BOOST.cost;
+    st.armed = 1;
+    S.log.push('S' + S.season + ' MP ' + MP_BOOST.cost + ' → 다음 1경기 부스트 (모멘텀 +' + MP_BOOST.mom + ' · 카드 코스트 −' + MP_BOOST.cardCost + ')');
+    save();
+    renderClub();
+    renderHome();
+    toast('🔥 승부처 부스트 켜짐 — 다음 1경기 모멘텀 +' + MP_BOOST.mom + ' · 카드 코스트 −' + MP_BOOST.cardCost);
+    return true;
+  }
+  function mpBoostOff(refund) {
+    var st = mpBoostState(), v = ensureV42();
+    if (!st.armed) { return; }
+    st.armed = 0;
+    if (refund && v) {
+      v.mp += MP_BOOST.cost;
+      S.log.push('S' + S.season + ' 승부처 부스트 해제 — MP ' + MP_BOOST.cost + ' 반환');
+    }
+    save();
+    renderClub();
+    renderHome();
+    toast(refund ? ('부스트 해제 — MP ' + MP_BOOST.cost + '를 돌려받았습니다') : '부스트를 사용했습니다');
+  }
+  function mpBoostToggle() { if (mpBoostArmed()) { mpBoostOff(true); } else { mpBoostOn(); } }
+  function mpBoostConsume() {
+    var st = mpBoostState();
+    if (!st.armed) { return false; }
+    st.armed = 0;
+    S.log.push('S' + S.season + ' 승부처 부스트 발동 — 모멘텀 +' + MP_BOOST.mom + ' · 카드 코스트 −' + MP_BOOST.cardCost);
+    save();
+    return true;
+  }
+  function mpBoostHTML() {
+    var on = mpBoostArmed(), can = mpNow() >= MP_BOOST.cost;
+    return '<div class="mpb-card' + (on ? ' on' : '') + '">' +
+      '<div class="mpb-head"><b>' + esc(T('승부처 부스트')) + '</b><span class="mpb-tag">' + (on ? esc(T('켜짐 · 다음 1경기')) : esc(T('1경기'))) + '</span></div>' +
+      '<div class="mpb-desc">' + esc(T('남는 MP를 다음 1경기에 씁니다 — 시작 모멘텀 +{a} · 전술 카드 코스트 −{b}. 경기를 시작하면 1회 발동 후 사라집니다.', { a: MP_BOOST.mom, b: MP_BOOST.cardCost })) + '</div>' +
+      '<div class="mpb-foot"><span class="chip gold">MP ' + mpNow() + '</span>' +
+      '<button class="btn sm ' + (on ? 'ghost' : (can ? 'primary' : 'ghost')) + ' grow" data-act="mpboost"' +
+      (!on && !can ? ' disabled title="' + esc(T('MP {n} 필요 · 지금 MP {m}', { n: MP_BOOST.cost, m: mpNow() })) + '"' : '') + '>' +
+      (on ? esc(T('켜짐 — 해제하고 MP {n} 돌려받기', { n: MP_BOOST.cost }))
+        : (can ? esc(T('MP {n} 로 다음 1경기 켜기', { n: MP_BOOST.cost })) : esc(T('MP 부족 · {n} 필요', { n: MP_BOOST.cost })))) +
+      '</button></div></div>';
   }
   /* v142c — 감독실 [주력 포메이션] 이 이미 적용 중일 때 '먹통 버튼'처럼 보이던 문제.
      disabled 인 이유를 버튼 문구(✓ 주력 포메이션 · 적용 중)와 아래 한 줄로 알린다. */
@@ -16570,6 +16836,13 @@
       }
       out.auraKey = auraNow.key;
     }
+    /* v145 — 승부처 부스트(MP 12 로 켠 다음 1경기): 시작 모멘텀 +15 · 카드 코스트 −5.
+       실제 발동(해제)은 startMatch 가 페이로드를 만든 직후 mpBoostConsume 이 한다. */
+    if (mpBoostArmed()) {
+      out.momStart += MP_BOOST.mom;
+      out.cardCost += MP_BOOST.cardCost;
+      out.mpBoost = 1;
+    }
     if (kind === 'tower' && prep && prep.towerFloor) {
       var fl = DS.towerOf(prep.towerFloor);
       if (fl) {
@@ -16827,7 +17100,7 @@
         mgrFormBtnHTML() + '</div>' +
         mgrFormNoteHTML() +
         '<div class="tiny muted" style="margin-top:6px">감독 포인트 교환 — 스킬트리를 다 찍은 뒤 남는 MP를 재료로</div>' +
-        mpExchangeHTML() + '</div>' +
+        mpExchangeHTML() + mpBoostHTML() + '</div>' +
         dealHTML() +
         researchHTML();
       /* v107 — 구장 프레스티지 · 전지훈련(후반 금화 소비처) */
@@ -16892,7 +17165,7 @@
         mgrFormBtnHTML() + '</div>' +
         mgrFormNoteHTML() +
         '<div class="tiny muted" style="margin-top:6px">감독 포인트 교환 — 스킬트리를 다 찍은 뒤 남는 MP를 재료로</div>' +
-        mpExchangeHTML() + '</div>' +
+        mpExchangeHTML() + mpBoostHTML() + '</div>' +
         researchHTML();
     } else if (cs === 'medical') {
       /* v114 — 🏥 메디컬 센터: 라커룸 성향 + 팀/개인 체력 + 무료 휴식·광고 회복 + 처방 아이템 */
@@ -17496,6 +17769,10 @@
     }
     if (act === 'skilltree') { skillTreeHTML(); return true; }
     if (act === 'mpex') { mpExchange(t.getAttribute('data-k')); return true; }
+    /* v145 — 승부처 1경기 부스트(MP 12) 켜기/끄기(해제하면 MP 반환) */
+    if (act === 'mpboost') { mpBoostToggle(); return true; }
+    /* v145 — 최초 2부 우승 금카드 영입 */
+    if (act === 'goldgift') { goldGiftOpen(); return true; }
     if (act === 'skillbuy') { buySkill(t.getAttribute('data-k')); return true; }
     if (act === 'retire') { retireModal(byId(t.getAttribute('data-id'))); return true; }
     if (act === 'retireask') { retireAskSheet(); return true; }
@@ -21332,7 +21609,7 @@
       /* 승급 시험 — 지정 감독을 세우고 사다리를 한 칸 올린다(검수용) */
       setManager: function (id) { if (DS.managerOf(id)) { S.manager = id; save(); } return S.manager; },
       tryPromote: function (from, to, why, aura) { var o = tryPromoteMgr(from, to, why, aura); save(); return o; },
-      titleWin: function (kind, aura) { var o = mgrAfterTitleWin(kind, aura); save(); return o; },
+      titleWin: function (kind, aura, div) { var o = mgrAfterTitleWin(kind, aura, div); save(); return o; },
       /* 1부 우승 시즌 결산을 실제 경로로 돌린다(표를 1위로 만들어 둔다) */
       leagueTitle: function () {
         S.division = 1;
@@ -21421,6 +21698,106 @@
         a.allRounder = true; b.allRounder = false;
         var va = DS.marketValue(a), vb = DS.marketValue(b);
         return { allRound: va, plain: vb, k: Math.round(va / Math.max(1, vb) * 1000) / 1000 };
+      },
+    },
+    /* ═════════ v145 QA — 감독 승급 사다리(2부→은 · 1부→금) · 금카드 · MP 부스트 · 협상 시트 ═════════ */
+    v145: {
+      /* MP 상한·적립 현황(백과사전·스킬트리 문구와 같은 출처) */
+      mp: function () {
+        var ms = DS.V107 ? DS.V107.mpState(S) : { earned: 0, cap: 0, total: 0 };
+        return { now: mpNow(), earned: ms.earned, cap: ms.cap, total: ms.total || 0,
+          caps: [1, 2, 5, 10, 13, 20].map(function (x) { return DS.V107.mpCap(x); }) };
+      },
+      /* 부스트 상태·페이로드 반영값 */
+      boost: function () {
+        var p = v42MatchPayload('league', null);
+        return { armed: mpBoostArmed(), cost: MP_BOOST.cost, mom: MP_BOOST.mom, cardCost: MP_BOOST.cardCost,
+          payloadMom: p.momStart || 0, payloadCard: p.cardCost || 0, flag: p.mpBoost || 0, mp: mpNow(),
+          html: mpBoostHTML().length };
+      },
+      boostOn: function () { return mpBoostOn(); },
+      boostOff: function () { mpBoostOff(true); return { armed: mpBoostArmed(), mp: mpNow() }; },
+      /* 금카드 상태 */
+      goldGift: function () {
+        var p = S.goldGiftPlayer;
+        return { done: S.goldGiftDone || 0, pending: p ? { id: p.id, name: p.name, pos: p.pos, age: p.age,
+          rarity: p.rarity, ovr: DS.ratingOf(p), pot: DS.potOf ? DS.potOf(p) : p.pot, inSquad: S.squad.indexOf(p) >= 0 } : null,
+          squad: S.squad.length, full: squadFull(), html: goldGiftHTML().length };
+      },
+      claimGold: function () { var p = claimGoldGift(); save(); return p ? { id: p.id, name: p.name, ovr: DS.ratingOf(p), squad: S.squad.length } : null; },
+      /* 승급 사다리 시험 — 지정 리그(1/2부)를 1위로 만든 뒤 실제 결산 경로(ensureSeasonReview)를 돌린다 */
+      leagueTitle: function (div) {
+        var d = (div === 2) ? 2 : 1;
+        S.division = d;
+        S.table = makeTable(d, true);
+        S.otherTable = makeTable(3 - d, false);
+        S.fixtures = makeFixtures(d, true);
+        S.otherFixtures = makeFixtures(3 - d, false);
+        S.round = (S.fixtures && S.fixtures.length) ? S.fixtures.length : 38;
+        var row = null, i;
+        for (i = 0; i < S.table.length; i++) { if (S.table[i].id === 'me') { row = S.table[i]; } }
+        if (row) { row.pts = 300; row.p = 38; row.w = 34; row.d = 3; row.l = 1; row.gf = 118; row.ga = 22; row.gd = 96; }
+        var others = S.table.filter(function (x) { return x.id !== 'me'; });
+        others.forEach(function (x, k) { x.pts = 80 - k * 2; x.p = 38; });
+        S.seasonOver = true;
+        S.seasonReview = null;
+        var rv = ensureSeasonReview();
+        save();
+        return rv ? { div: d, rank: rv.rank, outcome: rv.outcome, promo: rv.promo || null,
+            gift: S.goldGiftPlayer ? { name: S.goldGiftPlayer.name, pos: S.goldGiftPlayer.pos, ovr: DS.ratingOf(S.goldGiftPlayer) } : null,
+            giftDone: S.goldGiftDone || 0 } : null;
+      },
+      /* 승급 초기화(연속 시험용) */
+      resetPromo: function () { S.mgrPromo = {}; S.seasonOver = false; S.seasonReview = null; save(); return mgrTierOf(S.manager); },
+      /* 승급 등급을 직접 지정(검수용) */
+      setPromo: function (tier) {
+        if (!DS.RARITY[tier]) { return mgrTierOf(S.manager); }
+        mgrPromoMap()[S.manager] = { rarity: tier, auraKey: '', season: S.season || 1 };
+        save();
+        return mgrTierOf(S.manager);
+      },
+      /* MP 적립 상한 실측 — addMp(40) 가 실제로 몇 MP 를 넣는지 */
+      earn: function (n) {
+        var s = DS.V107.ensure(S);
+        s.mp = { season: S.season || 1, earned: 0, total: 0 };
+        var before = mpNow(), got = addMp(n, 'QA');
+        return { asked: n, got: got, before: before, after: mpNow() };
+      },
+      /* 시즌 상태 초기화 — 라운드·종료 플래그만 되돌린다(표·대진표는 손대지 않는다 — 섹션 간 상태 되돌리기용) */
+      resetSeason: function () {
+        S.round = 0; S.seasonOver = false; S.seasonReview = null;
+        save();
+        return { div: S.division, round: S.round, seasonOver: S.seasonOver };
+      },
+      resetGift: function () { S.goldGiftDone = 0; S.goldGiftPlayer = null; save(); return true; },
+      /* 선수 1명 방출(검수용) — 실제 방출 경로(removeFromSquad)를 그대로 쓴다 */
+      dropPlayer: function () {
+        var p = S.squad[S.squad.length - 1];
+        if (!p) { return null; }
+        removeFromSquad(p);
+        save();
+        renderAll();
+        return { id: p.id, name: p.name, squad: S.squad.length };
+      },
+      /* 협상 시트 상태 */
+      nego: function () {
+        var s = negoSess;
+        return { open: negoSheetOpen(), stage: s ? s.stage : '', stale: s ? (s.stale || '') : '',
+          name: s ? s.name : '', id: s ? s.id : '', mkt: mktOpen(),
+          text: (function () { var b = document.querySelector('#modal .nego-sheet .sheet-body'); return b ? b.textContent.slice(0, 200) : ''; })() };
+      },
+      /* 매물 갱신을 강제로 일으킨다(창 키를 옛 값으로 돌린 뒤 ensureMarket) — 시트가 살아 있는지 본다 */
+      marketRefresh: function () {
+        if (!S.transfer) { S.transfer = { listings: [], myListings: [], sold: 0, bought: 0 }; }
+        S.transfer.window = 'force_old_' + Date.now();
+        ensureMarket();
+        return { key: mktWindowKey(), listings: (S.transfer.listings || []).length, nego: (negoSess ? negoSess.stage : ''), stale: (negoSess ? (negoSess.stale || '') : '') };
+      },
+      /* 창을 닫힌 상태로 만든다(마지막 라운드 통과 재현) */
+      marketClose: function () {
+        S.round = 5;
+        S.seasonOver = false;
+        return { open: mktOpen(), key: mktWindowKey() };
       },
     },
     setTab: setTab,
