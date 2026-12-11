@@ -365,19 +365,21 @@ def main():
               const vis = {};
               Array.from(document.querySelectorAll('[data-id]')).forEach(function (b) { vis[b.getAttribute('data-id')] = 1; });
               const list = (S.squad || []).filter(function (p) { return vis[p.id] && p.career && (p.career.mvp || p.career.scorer || p.career.assist || p.career.best11); });
-              return list.length ? list[0].id : ''; }""")
+              return list.length ? { id: list[0].id, name: list[0].name } : null; }""")
             diag = pg.evaluate("""(id) => {
               const els = Array.from(document.querySelectorAll('[data-act="player"]')).filter(b => b.getClientRects().length);
               return { n: els.length, ids: els.slice(0, 14).map(b => b.getAttribute('data-id')), want: id }; }""", winid)
             print('  squad rows:', saf(json.dumps(diag, ensure_ascii=False))[:400], flush=True)
-            pcard = pg.evaluate("""(id) => {
-              const all = Array.from(document.querySelectorAll('[data-id]')).filter(b => b.getClientRects().length);
-              let e = id ? all.find(b => b.getAttribute('data-id') === id) : null;
-              let t = e ? (e.closest('[data-act]') || e) : null;
-              if (!t) {
-                const els = Array.from(document.querySelectorAll('[data-act="player"]')).filter(b => b.getClientRects().length);
-                t = els[0] || null;
+            pcard = pg.evaluate("""(w) => {
+              const acts = Array.from(document.querySelectorAll('[data-act]')).filter(b => b.getClientRects().length);
+              let t = null;
+              if (w && w.name) { t = acts.find(b => (b.innerText || '').indexOf(w.name) >= 0); }
+              if (!t && w && w.id) {
+                const e = Array.from(document.querySelectorAll('[data-id]')).filter(b => b.getClientRects().length)
+                  .find(b => b.getAttribute('data-id') === w.id);
+                t = e ? (e.closest('[data-act]') || e) : null;
               }
+              if (!t) { t = acts.find(b => b.getAttribute('data-act') === 'player') || null; }
               if (!t) { return false; }
               t.click(); return true; }""", winid)
             pg.wait_for_timeout(900)
