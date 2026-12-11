@@ -3321,7 +3321,12 @@
      모바일 자동재생 정책 때문에 AudioContext는 첫 사용자 터치(킥오프)에서 열린다. */
   var SND = (function () {
     var A = null, master = null, ready = false, muted = false;
+    var lim = null, out = null;            /* v150 — 출력 리미터·최종 게인 */
+    var MASTER_GAIN = 1.0;                 /* v150 — 0.85 → 1.0 (모바일 스피커에서도 또렷하게) */
     var ambSrc = null, ambGain = null, amb2Src = null;
+    var voices = [];                       /* v150 — 동시 발음 상한(배속에서 겹침·찢어짐 방지) */
+    var VOICE_MAX = 16;
+    var v150t = { voDrop: 0, ui: 0, glove: 0, post: 0, whistle: 0, shot: 0, pass: 0 };
     var matchOn = false;                     /* v26 — 경기 중에만 관중 앰비언스 */
     /* v26 BGM — 컷인·휘슬·골 순간에 배경음만 잠깐 낮춘다(효과음이 또렷하게) */
     function bgm(fn, a) {
@@ -3349,8 +3354,15 @@
       if (!AC) { return null; }
       try { A = new AC(); } catch (e1) { A = null; return null; }
       master = A.createGain();
-      master.gain.value = muted ? 0 : 0.85;
-      master.connect(A.destination);
+      master.gain.value = muted ? 0 : MASTER_GAIN;
+      /* v150 — 출력 게인을 키우고 **리미터(컴프레서)** 를 건다.
+         배속(×2·×4)에서 슛·휘슬·함성이 겹쳐도 0dB 위로 치솟지 않아 찢어지지 않는다.
+         BGM(bgm.js)도 이 master 로 들어와 같은 리미터를 지난다. */
+      lim = A.createDynamicsCompressor();
+      lim.threshold.value = -8; lim.knee.value = 6; lim.ratio.value = 8;
+      lim.attack.value = 0.003; lim.release.value = 0.12;
+      out = A.createGain(); out.gain.value = 1.0;
+      master.connect(lim); lim.connect(out); out.connect(A.destination);
       ready = true;
       resume();
       return A;
@@ -3379,87 +3391,233 @@
         if (ambGain) { ambGain.disconnect(); ambGain = null; }
       } catch (e) { /* 무시 */ }
     }
-    function g2(dest) { var n = A.createGain(); n.connect(dest || master); return n; }
+    function g2(dest) {
+      /* v150 — 동시 발음 상한. 배속에서 소리가 수십 겹으로 쌓이면 위상이 겹쳐 '지지직' 거리므로
+         상한을 넘는 새 소리는 무음 게인으로 받쳐 노드만 흘려보낸다(오류 없이 자연스럽게). */
+      var now = A.currentTime, dead = null;
+      if (voices.length > 24) {
+        voices = voices.filter(function (v) { return v > now; });
+      }
+      if (voices.length >= VOICE_MAX) {
+        dead = A.createGain(); dead.gain.value = 0; dead.connect(dest || master);
+        v150t.voDrop += 1;
+        return dead;
+      }
+      var n = A.createGain(); n.connect(dest || master);
+      voices.push(now + 0.30);
+      return n;
+    }
 
-    /* 주심 휘슬 — 두 사인 + 비브라토 + 노이즈 퍼프 */
+    /* 주심 휘슬 — 피리(pea whistle)의 배음 3개 + 34Hz 트릴 + 숨소리.
+       v150 — 기존 두 사인 휘슬보다 배음·트릴이 또렷해 경기장에서도 '삐이익'이 갈린다. */
     function whistle(kind) {
-      if (!ready || muted) { return; }
+      if (!ready || muted || !A) { return; }
       var now = A.currentTime;
+      var vol = (typeof kind === 'number') ? clamp(kind, 0.2, 1) : 1;
+      var long = (kind === 'long');
       if (now - lastWhistle < 0.18) { return; }
       lastWhistle = now;
-      bgm('duck', kind === 'long' ? 1700 : 750);
-      var blasts = kind === 'long' ? 3 : 1;
-      var dur = kind === 'long' ? 0.24 : 0.34;
+      v150t.whistle += 1;
+      bgm('duck', long ? 1700 : 750);
+      var blasts = long ? 3 : 1;
+      var dur = long ? 0.22 : 0.34;
       for (var n = 0; n < blasts; n++) {
-        var t = now + n * (dur + 0.10);
-        var out = g2(), bp = A.createBiquadFilter();
-        bp.type = 'bandpass'; bp.frequency.value = 2500; bp.Q.value = 1.1;
-        bp.connect(out);
-        var o1 = A.createOscillator(), o2 = A.createOscillator();
-        o1.type = 'sine'; o1.frequency.value = 2080;
-        o2.type = 'triangle'; o2.frequency.value = 2860;
+        var t = now + n * (dur + 0.075);
+        var g = g2(), bp = A.createBiquadFilter();
+        bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 1.25;
+        bp.connect(g);
         var lfo = A.createOscillator(), lg = A.createGain();
-        lfo.type = 'sine'; lfo.frequency.value = 27; lg.gain.value = 105;
-        lfo.connect(lg); lg.connect(o1.frequency); lg.connect(o2.frequency);
+        lfo.type = 'sine'; lfo.frequency.value = 34; lg.gain.value = 165;   /* 초당 34회 트릴 */
+        lfo.connect(lg);
+        var parts = [[2180, 1], [3260, 0.33], [4360, 0.15]], k;
+        for (k = 0; k < parts.length; k++) {
+          var o = A.createOscillator(), og = A.createGain();
+          o.type = 'sine'; o.frequency.value = parts[k][0]; og.gain.value = parts[k][1];
+          o.connect(og); og.connect(bp);
+          lg.connect(o.detune);
+          o.start(t); o.stop(t + dur + 0.03);
+        }
+        lfo.start(t); lfo.stop(t + dur + 0.03);
+        /* 호루라기 숨소리(공기) */
         var ns = A.createBufferSource(); ns.buffer = noiseBuf();
-        var nf = A.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 3000; nf.Q.value = 0.8;
-        var ng = A.createGain(); ng.gain.value = 0.10;
-        ns.connect(nf); nf.connect(ng); ng.connect(out);
-        out.gain.setValueAtTime(0.0001, t);
-        out.gain.exponentialRampToValueAtTime(0.20, t + 0.02);
-        out.gain.setValueAtTime(0.20, t + dur * 0.72);
-        out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        o1.connect(bp); o2.connect(bp);
-        o1.start(t); o2.start(t); lfo.start(t); ns.start(t);
-        o1.stop(t + dur + 0.02); o2.stop(t + dur + 0.02); lfo.stop(t + dur + 0.02); ns.stop(t + dur + 0.02);
+        var nf = A.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 3100; nf.Q.value = 0.9;
+        var ng = A.createGain(); ng.gain.value = 0.075;
+        ns.connect(nf); nf.connect(ng); ng.connect(g);
+        var pk = 0.24 * vol;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(pk, t + 0.012);
+        g.gain.setValueAtTime(pk, t + dur * 0.60);
+        g.gain.linearRampToValueAtTime(pk * 0.84, t + dur * 0.72);
+        g.gain.setValueAtTime(pk * 0.98, t + dur * 0.84);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        ns.start(t, Math.random() * 1.2); ns.stop(t + dur + 0.02);
       }
     }
-    /* 공 차기 — 낮은 몸통음 + 필터드 노이즈 (강도별) */
-    function kick(strength) {
+    /* 공 차기 — v150: ① 가죽 몸통 저음 ② 가죽 '짝' 밴드 노이즈 ③ 강슛은 바람 가르는 휘슬
+       강도(strength)와 종류(kind='shot')로 강슛·일반 킥의 강약을 확실히 가른다. */
+    function kick(strength, kind) {
       if (!ready || muted) { return; }
       var now = A.currentTime;
       var s = clamp(strength === undefined ? 0.6 : strength, 0, 1.2);
-      if (now - lastKick < 0.05) { return; }
+      var shot = (kind === 'shot') || s >= 0.75;
+      if (now - lastKick < (shot ? 0.045 : 0.055)) { return; }
       lastKick = now;
+      if (shot) { v150t.shot += 1; }
+      /* ⓐ 묵직한 몸통 — 짧은 저음 펀치 */
       var o = A.createOscillator(), g = g2();
       o.type = 'sine';
-      o.frequency.setValueAtTime(118 - s * 34, now);
-      o.frequency.exponentialRampToValueAtTime(58, now + 0.13);
+      o.frequency.setValueAtTime(132 - s * 40, now);
+      o.frequency.exponentialRampToValueAtTime(shot ? 52 : 66, now + (shot ? 0.11 : 0.085));
       g.gain.setValueAtTime(0.0001, now);
-      g.gain.exponentialRampToValueAtTime(0.34 + s * 0.30, now + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16 + s * 0.10);
-      o.connect(g); o.start(now); o.stop(now + 0.42);
+      g.gain.exponentialRampToValueAtTime(0.34 + s * 0.34, now + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14 + s * 0.10);
+      o.connect(g); o.start(now); o.stop(now + 0.40);
+      /* ⓑ 가죽 타격 — 1.6~2.9kHz 밴드 노이즈 20ms */
       var ns = A.createBufferSource(); ns.buffer = noiseBuf();
-      var nf = A.createBiquadFilter(); nf.type = 'bandpass';
-      nf.frequency.value = 1150 + s * 950; nf.Q.value = 0.9;
+      var bp = A.createBiquadFilter(); bp.type = 'bandpass';
+      bp.frequency.value = 1500 + s * 1400; bp.Q.value = 1.2;
       var ng = g2();
       ng.gain.setValueAtTime(0.0001, now);
-      ng.gain.exponentialRampToValueAtTime(0.12 + s * 0.22, now + 0.004);
-      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
-      ns.connect(nf); nf.connect(ng);
-      ns.start(now); ns.stop(now + 0.13);
+      ng.gain.exponentialRampToValueAtTime(0.13 + s * 0.26, now + 0.003);
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+      ns.connect(bp); bp.connect(ng); ns.start(now, Math.random() * 1.4); ns.stop(now + 0.06);
+      /* ⓒ 강슛 — 바람을 가르는 휘슬(90ms 상승 대역) */
+      if (shot) {
+        var ws = A.createBufferSource(); ws.buffer = noiseBuf();
+        var wbp = A.createBiquadFilter(); wbp.type = 'bandpass'; wbp.Q.value = 1.6;
+        wbp.frequency.setValueAtTime(430, now + 0.012);
+        wbp.frequency.exponentialRampToValueAtTime(2100 + s * 900, now + 0.17);
+        var wg = A.createGain();
+        wg.gain.setValueAtTime(0.0001, now + 0.012);
+        wg.gain.exponentialRampToValueAtTime(0.045 + s * 0.10, now + 0.055);
+        wg.gain.exponentialRampToValueAtTime(0.0001, now + 0.21);
+        ws.connect(wbp); wbp.connect(wg); wg.connect(master);
+        ws.start(now + 0.012, Math.random() * 1.1); ws.stop(now + 0.22);
+      }
     }
+    /* 패스 — 강슛과 확실히 구분되는 '가볍게 톡' : 짧은 밝은 타격 + 작은 몸통 */
     function pass() {
       if (!ready || muted || !A) { return; }
       var now = A.currentTime;
-      if (now - lastPass < 0.10) { return; }
+      if (now - lastPass < 0.09) { return; }
       lastPass = now;
-      kick(0.22);
+      v150t.pass += 1;
+      var o = A.createOscillator(), g = g2();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(215, now);
+      o.frequency.exponentialRampToValueAtTime(122, now + 0.05);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.20, now + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
+      o.connect(g); o.start(now); o.stop(now + 0.09);
+      var ns = A.createBufferSource(); ns.buffer = noiseBuf();
+      var bp = A.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 1.0;
+      var ng = g2();
+      ng.gain.setValueAtTime(0.0001, now);
+      ng.gain.exponentialRampToValueAtTime(0.075, now + 0.002);
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.032);
+      ns.connect(bp); bp.connect(ng); ns.start(now, Math.random() * 1.3); ns.stop(now + 0.045);
     }
-    /* 골포스트·크로스바 팅 */
+    /* 골포스트·크로스바 '팅' — v150: 금속 비배음 5개 + 어택 클릭으로 쇠 울림 */
     function post() {
-      if (!ready || muted) { return; }
-      var now = A.currentTime, i, fr = [1046, 1568, 2093];
+      if (!ready || muted || !A) { return; }
+      var now = A.currentTime, i;
+      v150t.post += 1;
+      var fr = [980, 1487, 2083, 2710, 3460], amp = [0.20, 0.15, 0.11, 0.075, 0.05];
       for (i = 0; i < fr.length; i++) {
         var o = A.createOscillator(), g = g2();
-        o.type = 'sine'; o.frequency.value = fr[i];
+        o.type = 'sine';
+        o.frequency.value = fr[i] * (1 + (i % 2 ? 0.004 : -0.003));   /* 살짝 비배음 — 맑은 종소리가 아니라 쇠 소리 */
         g.gain.setValueAtTime(0.0001, now);
-        g.gain.exponentialRampToValueAtTime(0.16 / (i + 1), now + 0.005);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.55 - i * 0.12);
-        o.connect(g); o.start(now); o.stop(now + 0.6);
+        g.gain.exponentialRampToValueAtTime(amp[i], now + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.85 - i * 0.11);
+        o.connect(g); o.start(now); o.stop(now + 0.90);
       }
+      var ns = A.createBufferSource(); ns.buffer = noiseBuf();
+      var bp = A.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 0.8;
+      var ng = g2();
+      ng.gain.setValueAtTime(0.0001, now);
+      ng.gain.exponentialRampToValueAtTime(0.16, now + 0.002);
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+      ns.connect(bp); bp.connect(ng); ns.start(now, Math.random() * 1.3); ns.stop(now + 0.07);
     }
-    /* 관중 함성 — 대역 필터를 위로 쓸어 올리는 노이즈 */
+    /* v150 — 골키퍼 글러브 팅(선방·펀칭): 가죽 '퍽' + 낮은 몸통 */
+    function glove(strength) {
+      if (!ready || muted || !A) { return; }
+      var now = A.currentTime, s = clamp(strength === undefined ? 0.8 : strength, 0, 1.2);
+      v150t.glove += 1;
+      var o = A.createOscillator(), g = g2();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(185, now);
+      o.frequency.exponentialRampToValueAtTime(70, now + 0.10);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.24 + s * 0.26, now + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+      o.connect(g); o.start(now); o.stop(now + 0.20);
+      var ns = A.createBufferSource(); ns.buffer = noiseBuf();
+      var bp = A.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1900; bp.Q.value = 0.85;
+      var ng = g2();
+      ng.gain.setValueAtTime(0.0001, now);
+      ng.gain.exponentialRampToValueAtTime(0.14 + s * 0.16, now + 0.003);
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+      ns.connect(bp); bp.connect(ng); ns.start(now, Math.random() * 1.4); ns.stop(now + 0.06);
+    }
+    /* v150 — 버튼음: 경쾌하고 깔끔한 스포츠 UI 클릭음(전역). 두 종류(기본·soft) */
+    var lastUi = 0;
+    function ui(kind) {
+      if (!ready || muted || !A) { return; }
+      var now = A.currentTime;
+      if (now - lastUi < 0.035) { return; }
+      lastUi = now;
+      v150t.ui += 1;
+      var soft = (kind === 'soft');
+      var o = A.createOscillator(), g = g2();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(soft ? 780 : 1180, now);
+      o.frequency.exponentialRampToValueAtTime(soft ? 520 : 1740, now + 0.045);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(soft ? 0.09 : 0.16, now + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+      o.connect(g); o.start(now); o.stop(now + 0.09);
+      var ns = A.createBufferSource(); ns.buffer = noiseBuf();
+      var hp = A.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3600;
+      var ng = A.createGain();
+      ng.gain.setValueAtTime(0.0001, now);
+      ng.gain.exponentialRampToValueAtTime(soft ? 0.030 : 0.065, now + 0.002);
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
+      ns.connect(hp); hp.connect(ng); ng.connect(master);
+      ns.start(now, Math.random() * 1.2); ns.stop(now + 0.04);
+    }
+    /* v150 — 전역 버튼음: 게임 안 모든 버튼·탭·카드 클릭에 경쾌한 스포츠 UI 클릭음 */
+    (function bindUi() {
+      var doc = global.document;
+      if (!doc || !doc.addEventListener) { return; }
+      var lastEl = null, lastT = 0;
+      function pick(t) {
+        var el = t, hops = 0;
+        while (el && el.nodeType === 1 && el !== doc && hops++ < 8) {
+          var tag = el.tagName;
+          if (tag === 'BUTTON' || tag === 'A' || el.getAttribute('data-act') || el.getAttribute('data-iabtn') ||
+              el.getAttribute('role') === 'button' ||
+              (el.classList && (el.classList.contains('tb-chip') || el.classList.contains('tab') ||
+                el.classList.contains('btn') || el.classList.contains('card')))) { return el; }
+          el = el.parentNode;
+        }
+        return null;
+      }
+      /* 'click' — 모바일 터치에서도 지연 없이(뷰포트 설정) 오고, 앱 내부의 programmatic 클릭에도 울린다 */
+      doc.addEventListener('click', function (e) {
+        try {
+          if (e && typeof e.button === 'number' && e.button > 0) { return; }
+          var el = pick(e.target);
+          if (!el || el.disabled) { return; }
+          var now = Date.now();
+          if (el === lastEl && now - lastT < 40) { return; }   /* 터치 뒤 따라오는 중복 이벤트 억제 */
+          lastEl = el; lastT = now;
+          ui('');
+        } catch (e2) { /* 무시 */ }
+      }, true);
+    })();
     function cheer(level, dur) {
       if (!ready || muted) { return; }
       var now = A.currentTime;
@@ -3477,6 +3635,21 @@
       g.gain.exponentialRampToValueAtTime(0.0001, now + d);
       ns.connect(bp); bp.connect(g);
       ns.start(now); ns.stop(now + d + 0.05);
+      /* v150 — 골·대형 장면(s≥0.85)엔 스타디움 박수 층을 더한다(짧은 노이즈 버스트 7개) */
+      if (s >= 0.85) {
+        for (var ci = 0; ci < 7; ci++) {
+          var ct = now + 0.06 + ci * 0.105 + Math.random() * 0.02;
+          var cs = A.createBufferSource(); cs.buffer = noiseBuf();
+          var cbp = A.createBiquadFilter(); cbp.type = 'bandpass';
+          cbp.frequency.value = 1150 + Math.random() * 700; cbp.Q.value = 1.0;
+          var cg = A.createGain();
+          cg.gain.setValueAtTime(0.0001, ct);
+          cg.gain.exponentialRampToValueAtTime(0.05 + s * 0.05, ct + 0.004);
+          cg.gain.exponentialRampToValueAtTime(0.0001, ct + 0.09);
+          cs.connect(cbp); cbp.connect(cg); cg.connect(master);
+          cs.start(ct, Math.random() * 1.2); cs.stop(ct + 0.1);
+        }
+      }
       /* 낮은 웅장한 층 */
       var ns2 = A.createBufferSource(); ns2.buffer = noiseBuf();
       var lp = A.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
@@ -3515,7 +3688,7 @@
     function setMuted(v) {
       muted = !!v;
       try { global.localStorage.setItem('dot-soccer-mute', muted ? '1' : '0'); } catch (e) { /* 무시 */ }
-      if (master) { master.gain.value = muted ? 0 : 0.85; }
+      if (master) { master.gain.value = muted ? 0 : MASTER_GAIN; }
       /* v26 — 음소거 해제 시 로비에서 관중 소리가 터지지 않게, 경기 중일 때만 앰비언스를 켠다 */
       if (!muted) { init(); if (matchOn) { ambientOn(); } }
       bgm('refreshMute');
@@ -3529,6 +3702,23 @@
       var s = clamp(vol === undefined ? 1 : vol, 0, 1.2);
       var notes = big ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
         : [523.25, 659.25, 783.99, 1046.5];
+      /* v150 — 팡파레 앞에 심벌 크래시 + 팀파니 한 방(골 순간의 '쾅') */
+      var cr = A.createBufferSource(); cr.buffer = noiseBuf(); cr.loop = true;
+      var chp = A.createBiquadFilter(); chp.type = 'highpass'; chp.frequency.value = 3800;
+      var cg0 = A.createGain();
+      cg0.gain.setValueAtTime(0.0001, now - 0.06);
+      cg0.gain.exponentialRampToValueAtTime(0.09 * s, now - 0.04);
+      cg0.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
+      cr.connect(chp); chp.connect(cg0); cg0.connect(master);
+      cr.start(now - 0.06, Math.random() * 0.8); cr.stop(now + 1.2);
+      var tp = A.createOscillator(), tg = g2();
+      tp.type = 'sine';
+      tp.frequency.setValueAtTime(84, now - 0.04);
+      tp.frequency.exponentialRampToValueAtTime(58, now + 0.26);
+      tg.gain.setValueAtTime(0.0001, now - 0.04);
+      tg.gain.exponentialRampToValueAtTime(0.22 * s, now - 0.02);
+      tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+      tp.connect(tg); tp.start(now - 0.04); tp.stop(now + 0.6);
       for (var i = 0; i < notes.length; i++) {
         var t = now + i * (big ? 0.11 : 0.085);
         var o1 = A.createOscillator(), o2 = A.createOscillator();
@@ -3572,6 +3762,18 @@
       init: init, resume: resume, ambientOn: ambientOn, ambientOff: ambientOff,
       whistle: whistle, kick: kick, pass: pass, post: post, cheer: cheer, groan: groan,
       tackle: tackle, setMuted: setMuted, fanfare: fanfare, netThump: netThump,
+      ui: ui, glove: glove,
+      /* v150 — 효과음 계층 계측(동시 발음 상한·리미터·종류별 발음 수·마스터 게인) */
+      v150: function () {
+        return {
+          ready: ready, muted: muted, gain: master ? Math.round(master.gain.value * 100) / 100 : 0,
+          limiter: lim ? Math.round(lim.reduction * 10) / 10 : null,
+          threshold: lim ? lim.threshold.value : null, ratio: lim ? lim.ratio.value : null,
+          voiceMax: VOICE_MAX, voices: voices.length, drop: v150t.voDrop,
+          counted: { ui: v150t.ui, shot: v150t.shot, pass: v150t.pass, whistle: v150t.whistle, post: v150t.post, glove: v150t.glove },
+          ctx: A ? A.state : 'none', dest: (out ? 'master>limiter>out' : 'none')
+        };
+      },
       /* v56 — 검증용 오디오 상태(상시 앰비언스 0 확인) */
       audio: function () {
         return {
@@ -6067,14 +6269,20 @@
   /* v26 — BGM(bgm.js)이 같은 AudioContext·마스터 게인을 빌려 쓴다(중복 컨텍스트 없음) */
   M.audioBus = function () { return SND.bus(); };
   M.audioState = function () { return SND.audio(); };   /* v56 — 앰비언스 0 · BGM 상태 확인용 */
+  /* v150 — 효과음 계층 계측(리미터·동시 발음 상한·종류별 발음 수) */
+  M.snd150 = function () { return SND.v150(); };
   /* v56 — 검증용 순간 효과음 트리거 (관중 함성·휘슬·킥만 남겼는지 확인) */
   M.sfx = function (name, a, b) {
     switch (name) {
       case 'cheer': SND.cheer(a, b); return true;
       case 'whistle': SND.whistle(a); return true;
-      case 'kick': SND.kick(a); return true;
+      case 'kick': SND.kick(a, b); return true;
       case 'pass': SND.pass(); return true;
       case 'groan': SND.groan(); return true;
+      case 'post': SND.post(); return true;
+      case 'ui': SND.ui(a); return true;
+      case 'glove': SND.glove(a); return true;
+      case 'fanfare': SND.fanfare(a, b); return true;
       default: return false;
     }
   };
@@ -12735,7 +12943,7 @@
     fxDivot(p.x, p.y, longshot ? 2.1 : 1.4);
     kickCam(longshot ? 1.9 : 1.4, 0.18);
     fxPop(p, 0.34);
-    SND.kick(1);
+    SND.kick(1, 'shot');
     SND.cheer(0.30, 0.85);
     crowdUp(0.34);
     bubble(p, fin && fin.bubble ? fin.bubble : (longshot ? '🔥 중거리 슛!' : '🎯 슛!'),
@@ -13135,7 +13343,7 @@
       say('💥 ' + U.josa(short(atkBest.name), '이/가') + ' 박스 안에서 헤더로 돌려 놓습니다!', 'shot');
       fxRing(atkBest, '#ffe28a', 0.95);
       kickCam(1.3, 0.16);
-      SND.kick(0.9);
+      SND.kick(0.9, 'shot');
       setPose(atkBest, 'kick', 0.34);
       var gk0 = goalkeeper(defSide);
       if (gk0) { gk0.diveT = 0.55; gk0.diveDir = (ball.shot.tx - gk0.x) >= 0 ? 1 : -1; }
@@ -13410,6 +13618,8 @@
     fxGrass(gk, 4);
     kickCam(2.4, 0.28);
     fxPop(gk, 0.42);
+    /* v150 — 글러브 팅(펀칭·선방)을 먼저, 그 뒤 관중 탄식·함성 */
+    SND.glove(parry ? 1.0 : 0.85);
     SND.groan();
     SND.cheer(0.34, 1.0);
     crowdUp(0.42);
@@ -14003,8 +14213,8 @@
        v84 — 출렁임은 공이 그물에 실제로 닿는 순간(netHit)에 시작한다. */
     crowdUp(1);
     for (i = 0; i < 26; i++) { spawnFlash(); }
-    SND.cheer(1, 2.6);
-    SND.kick(0.85);
+    SND.cheer(1, 3.0);
+    SND.kick(0.85, 'shot');
     if (isHome) {
       /* v30 — 컷인은 loop()가 goalCutinPend 만료 시 띄운다 (골망·슬로모션을 먼저 보여 준다) */
     }

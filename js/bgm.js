@@ -1013,14 +1013,202 @@
     tick();
   }
 
+  /* ═════════════════ v150 — 실제 MP3 BGM 레이어 ═════════════════
+     assets/bgm/lobby.mp3 → 로비 · 이적 · 훈련 · 유소년 · 시상식
+     assets/bgm/match.mp3 → 경기 중 · 승부차기(빅매치도 같은 경기 트랙)
+     · HTMLAudioElement 두 개(루프)를 미리 만들어 두고 **크로스페이드**한다(뚝 끊김 0).
+     · 모바일 자동재생 정책 — 첫 제스처 전에는 play() 를 부르지 않고 예약만 하고,
+       NotAllowedError 는 '대기'로 두었다가 다음 제스처에서 다시 시도한다(콘솔 에러 0).
+     · 음원 로드·디코드 실패에서만 기존 합성 BGM(begin)으로 폴백한다.
+     · 음소거(OFF)·화면 숨김은 el.volume 으로 즉시 반영(즉시 정지).
+     · 볼륨 0.35~0.45(효과음을 덮지 않는 선) · 효과음 순간 duck(0.34배). */
+  var MP3 = {
+    lobby: { url: 'assets/bgm/lobby.mp3', vol: 0.42 },
+    match: { url: 'assets/bgm/match.mp3', vol: 0.40 },
+    bigmatch: { url: 'assets/bgm/match.mp3', vol: 0.40 }
+  };
+  var mp3 = { els: {}, want: '', cur: '', fails: {}, err: '', duckU: 0, duckF: 1, tick: null, blocked: 0, tries: 0 };
+
+  function mp3Ok(name) { return !!MP3[name] && !mp3.fails[name]; }
+  function mp3VolOf(name) { return (MP3[name] || MP3.match).vol * (half ? 0.82 : 1); }
+  function mp3AnyPlaying() {
+    var ks = Object.keys(mp3.els), i, r;
+    for (i = 0; i < ks.length; i++) {
+      r = mp3.els[ks[i]];
+      if (r && !r.el.paused && r.el.volume > 0.01) { return true; }
+    }
+    return false;
+  }
+  function ensureAudioEl() {
+    if (global.Audio) { return global.Audio; }
+    if (global.document && global.document.createElement) {
+      return function () { return global.document.createElement('audio'); };
+    }
+    return null;
+  }
+  function mp3El(name) {
+    var cfg = MP3[name];
+    if (!cfg) { return null; }
+    if (mp3.els[cfg.url]) { return mp3.els[cfg.url]; }
+    var ACtor = ensureAudioEl();
+    if (!ACtor) { return null; }
+    var el = null;
+    try { el = new ACtor(); } catch (e0) { el = null; }
+    if (!el) { return null; }
+    var rec = { el: el, theme: name, goal: 0, vol: 0, url: cfg.url };
+    try {
+      el.src = cfg.url;
+      el.loop = true;
+      el.preload = 'auto';
+      el.volume = 0;
+      el.setAttribute('playsinline', '');
+      el.setAttribute('webkit-playsinline', '');
+    } catch (e1) { /* 무시 */ }
+    el.addEventListener('error', function () {
+      /* 404 · 디코드 실패 · 미지원 = 이 테마는 합성 BGM 으로 폴백(같은 파일로 재시도하지 않는다) */
+      var code = (el.error && el.error.code) || 0;
+      var keys = Object.keys(MP3), i;
+      for (i = 0; i < keys.length; i++) {
+        if (MP3[keys[i]].url === cfg.url) { mp3.fails[keys[i]] = true; }
+      }
+      mp3.err = 'load:' + cfg.url + ':' + code;
+      if (mp3.want && !mp3Ok(mp3.want)) { synthResume(mp3.want); }
+    });
+    mp3.els[cfg.url] = rec;
+    return rec;
+  }
+  /* 재생 잠금(자동재생 정책)은 '대기' — 다음 제스처에서 다시 시도한다. 그 밖의 오류는 폴백. */
+  function mp3PlayFail(name, err) {
+    var nm = String((err && err.name) || (err && err.message) || err || '');
+    if (nm === 'NotAllowedError' || nm === 'AbortError') {
+      mp3.blocked++;
+      mp3.err = nm;
+      return;
+    }
+    mp3.fails[name] = true;
+    mp3.err = nm || 'play';
+    if (mp3.want && !mp3Ok(mp3.want)) { synthResume(mp3.want); }
+  }
+  function mp3Start() {
+    if (mp3.tick) { return; }
+    mp3.tick = setInterval(mp3Tick, 60);
+  }
+  function mp3Tick() {
+    var now = Date.now();
+    var du = mp3.duckU > now;
+    var dTarget = du ? 0.34 : 1;
+    mp3.duckF = mp3.duckF + (dTarget - mp3.duckF) * (du ? 0.34 : 0.18);
+    if (Math.abs(dTarget - mp3.duckF) < 0.01) { mp3.duckF = dTarget; }
+    var keys = Object.keys(mp3.els), i, busy = false;
+    for (i = 0; i < keys.length; i++) {
+      var rec = mp3.els[keys[i]];
+      if (!rec || !rec.el) { continue; }
+      var g = rec.goal;
+      if (rec.theme === mp3.cur && mp3.duckF < 0.999) { g = g * mp3.duckF; }
+      var v = rec.vol, step = 0.40 * 0.06 / 0.55;          /* 약 0.55초에 0 → 0.40 */
+      if (v < g) { v = Math.min(g, v + step); } else if (v > g) { v = Math.max(g, v - step); }
+      rec.vol = v;
+      try { rec.el.volume = Math.max(0, Math.min(1, v)); } catch (e1) { /* 무시 */ }
+      if (rec.goal <= 0.0001 && rec.vol <= 0.0012 && !rec.el.paused) {
+        try { rec.el.pause(); } catch (e2) { /* 무시 */ }
+        busy = false;
+      }
+      if (Math.abs(rec.vol - rec.goal) > 0.0006) { busy = true; }
+    }
+    if (!busy && mp3.duckF === dTarget) {
+      clearInterval(mp3.tick);
+      mp3.tick = null;
+    }
+  }
+  /* MP3 레이어 재생/전환 — 이전 트랙은 같은 시간에 페이드아웃(크로스페이드) */
+  function mp3Set(name, fadeSec) {
+    if (!MP3[name]) { name = 'match'; }
+    if (!mp3Ok(name)) { synthResume(name); return false; }
+    var rec = mp3El(name);
+    if (!rec) { mp3.fails[name] = true; synthResume(name); return false; }
+    rec.theme = name;
+    mp3.want = name;
+    if (!unlocked) { return true; }               /* 첫 제스처 전: 예약만 */
+    if (hidden) { return true; }
+    if (DS.Match && DS.Match.isMuted && DS.Match.isMuted()) { rec.goal = 0; return true; }
+    var keys = Object.keys(mp3.els), i;
+    for (i = 0; i < keys.length; i++) {
+      if (mp3.els[keys[i]] !== rec) { mp3.els[keys[i]].goal = 0; }
+    }
+    if (rec.el.paused) {
+      mp3.tries++;
+      var pr = null;
+      try { pr = rec.el.play(); } catch (e1) { pr = null; }
+      if (pr && pr['catch']) {
+        pr['catch'](function (err) { mp3PlayFail(name, err); });
+      } else if (!pr) {
+        mp3PlayFail(name, 'no-promise');
+      }
+    }
+    rec.goal = mp3VolOf(name);
+    mp3.cur = name;
+    mp3Start();
+    return true;
+  }
+  function mp3Halt(fadeSec) {
+    var keys = Object.keys(mp3.els), i;
+    for (i = 0; i < keys.length; i++) {
+      mp3.els[keys[i]].goal = 0;
+    }
+    mp3.cur = '';
+    mp3Start();
+  }
+  function mp3Silence() {
+    var keys = Object.keys(mp3.els), i;
+    for (i = 0; i < keys.length; i++) {
+      var rec = mp3.els[keys[i]];
+      rec.goal = 0; rec.vol = 0;
+      try { rec.el.volume = 0; rec.el.pause(); } catch (e1) { /* 무시 */ }
+    }
+    mp3.cur = '';
+  }
+  /* 합성 BGM 정지(MP3 레이어는 건드리지 않는다) */
+  function synthHalt(fadeOut) {
+    gen++;
+    stopTimer();
+    playing = false;
+    if (A && bgN) {
+      var now = A.currentTime, f = Math.max(0.05, (fadeOut || 0.4) / 3);
+      try {
+        bgN.gain.cancelScheduledValues(now);
+        bgN.gain.setTargetAtTime(0.0001, now, f);
+      } catch (e1) { /* 무시 */ }
+    }
+  }
+  /* 폴백 — MP3 를 못 쓰는 테마만 기존 합성 BGM 으로 */
+  function synthResume(name) {
+    if (!THEMES[name]) { name = 'match'; }
+    want = name;
+    if (DS.Match && DS.Match.isMuted && DS.Match.isMuted()) { return; }
+    if (want === name && playing && !hidden) { return; }
+    if (!unlocked && !A) { playing = false; return; }
+    gen++;
+    begin(name, 0.6);
+  }
+
   /* ── 공개 API ── */
   function play(name, fadeOut) {
     if (!name) { return; }
     if (!THEMES[name]) { name = 'match'; }
-    if (want === name && playing && !hidden) { return; }
+    var prev = want;
+    want = name;
+    /* v150 — 실제 음원(MP3)이 주. 같은 테마가 이미 흐르고 있으면 아무것도 하지 않는다. */
+    if (mp3Ok(name)) {
+      if (playing) { synthHalt(fadeOut || 0.5); }
+      if (mp3.want === name && mp3.cur === name && mp3AnyPlaying()) { return; }
+      mp3Set(name, 0.8);
+      return;
+    }
+    /* ── 폴백: 기존 합성 BGM (음원 로드 실패 시에만) ── */
+    mp3.want = name;
+    if (prev === name && playing && !hidden) { return; }
     /* 아직 사용자 제스처가 없으면 컨텍스트를 만들지 않고 예약만 해 둔다 */
     if (!unlocked && !A) {
-      want = name;
       playing = false;
       return;
     }
@@ -1037,7 +1225,6 @@
         if (my !== gen) { return; }
         begin(name, 0.55);
       }, Math.round(fadeOut * 1000));
-      want = name;
       return;
     }
     gen++;
@@ -1045,22 +1232,18 @@
   }
   function stop(fadeOut) {
     want = '';
-    gen++;
-    stopTimer();
-    playing = false;
-    if (A && bgN) {
-      var now = A.currentTime, f = Math.max(0.05, (fadeOut || 0.3) / 3);
-      try {
-        bgN.gain.cancelScheduledValues(now);
-        bgN.gain.setTargetAtTime(0.0001, now, f);
-      } catch (e) { /* 무시 */ }
-    }
+    mp3.want = '';
+    mp3Halt(fadeOut || 0.4);
+    synthHalt(fadeOut || 0.4);
   }
   /* 하프타임 — 부드러운 필터 다운(고역을 걷어내고 편성을 얇게) */
   function setHalf(v) {
     var h = !!v;
     if (h === half) { return; }
     half = h;
+    /* v150 — MP3 레이어는 필터를 걷어낼 수 없으니 하프타임엔 볼륨만 살짝 낮춘다 */
+    var mrec = mp3.cur ? mp3.els[(MP3[mp3.cur] || MP3.match).url] : null;
+    if (mrec) { mrec.goal = mp3VolOf(mp3.cur); mp3Start(); }
     if (!A || !tone) { return; }
     var now = A.currentTime, T = themeOf(want), hi = Math.max(5200, T.tone - 300);
     try {
@@ -1088,6 +1271,12 @@
     return inten;
   }
   function duck(ms) {
+    /* v150 — MP3 레이어도 같은 시간 동안 볼륨을 낮춘다(효과음이 또렷하게) */
+    var holdMs = Math.max(180, (ms || 600));
+    if (mp3.cur) {
+      mp3.duckU = Math.max(mp3.duckU, Date.now() + holdMs);
+      mp3Start();
+    }
     if (!playing || !A || !duckN) { return; }
     var now = A.currentTime, hold = Math.max(0.18, (ms || 600) / 1000);
     try {
@@ -1101,13 +1290,27 @@
   }
   function refreshMute() {
     var muted = !!(DS.Match && DS.Match.isMuted && DS.Match.isMuted());
-    if (muted) { stopTimer(); playing = false; }
-    else if (want && !hidden) { begin(want, 0.6); }
+    if (muted) {
+      /* OFF — 즉시 정지(MP3·합성 모두) */
+      stopTimer();
+      playing = false;
+      mp3Silence();
+      return;
+    }
+    /* ON — 지금 화면(모드)에 맞는 BGM 을 이어서 */
+    if (mp3.want && mp3Ok(mp3.want)) {
+      mp3.cur = '';
+      mp3Set(mp3.want, 0.6);
+      return;
+    }
+    if (want && !hidden) { begin(want, 0.6); }
   }
   function onHide() {
     if (hidden) { return; }
     hidden = true;
     stopTimer();
+    /* v150 — MP3 도 함께 멈춘다(백그라운드에서 계속 흐르지 않게) */
+    if (mp3.cur) { mp3Halt(0.12); }
     if (!A) { return; }
     try {
       var now = A.currentTime;
@@ -1124,6 +1327,7 @@
   function onShow() {
     if (!hidden) { return; }
     hidden = false;
+    if (mp3.want && mp3Ok(mp3.want)) { mp3Set(mp3.want, 0.5); }
     if (!A) { return; }
     if (A.state === 'suspended') {
       try { var pr = A.resume(); if (pr && pr['catch']) { pr['catch'](function () {}); } } catch (e) { /* 무시 */ }
@@ -1137,13 +1341,23 @@
       if (DS.Match.audioUnlock) { try { DS.Match.audioUnlock(); } catch (e) { /* 무시 */ } }
       return;
     }
+    /* MP3 는 AudioContext 없이도 재생된다 — 컨텍스트 생성 실패와 무관하게 먼저 시도 */
+    if (mp3.want && mp3Ok(mp3.want)) { mp3Set(mp3.want, 0.8); }
     if (!ensure()) { return; }
-    if (want) { begin(want, 0.8); }
+    if (!mp3.want && want) { begin(want, 0.8); }
   }
   function state() {
     var muted = !!(DS.Match && DS.Match.isMuted && DS.Match.isMuted());
     var T = themeOf(want);
+    var keys0 = Object.keys(mp3.els), mi = 0, mEl = null;
+    for (mi = 0; mi < keys0.length; mi++) {
+      if (mp3.cur && keys0[mi] === (MP3[mp3.cur] || MP3.match).url) { mEl = mp3.els[keys0[mi]]; }
+    }
     return {
+      layer: (mp3.cur && mp3AnyPlaying()) ? 'mp3' : (playing ? 'synth' : 'none'),
+      mp3: mEl ? { url: mEl.url, paused: mEl.el.paused, vol: Math.round(mEl.vol * 1000) / 1000,
+        t: Math.round((mEl.el.currentTime || 0) * 10) / 10, dur: Math.round((mEl.el.duration || 0) * 10) / 10,
+        ready: mEl.el.readyState, loop: !!mEl.el.loop } : null,
       theme: want, playing: !!playing, half: !!half, muted: muted, intensity: inten ? 'climax' : 'normal',
       ctx: A ? A.state : 'none', gain: bgN ? Math.round(bgN.gain.value * 100) / 100 : 0,
       duck: duckN ? Math.round(duckN.gain.value * 100) / 100 : 0,
@@ -1185,6 +1399,27 @@
   DS.Bgm = {
     play: play, stop: stop, setHalf: setHalf, setIntensity: setIntensity, duck: duck, refreshMute: refreshMute,
     unlock: unlock, onHide: onHide, onShow: onShow, state: state, meter: meter, score: score,
+    /* v150 QA — 실제 MP3 레이어 상태(엘리먼트별 재생·볼륨·준비상태·오류) */
+    v150: function () {
+      var keys = Object.keys(mp3.els), out = [], i;
+      for (i = 0; i < keys.length; i++) {
+        var r = mp3.els[keys[i]];
+        out.push({
+          url: r.url, theme: r.theme, vol: Math.round(r.vol * 1000) / 1000, goal: Math.round(r.goal * 1000) / 1000,
+          paused: !!r.el.paused, t: Math.round((r.el.currentTime || 0) * 10) / 10,
+          dur: Math.round((r.el.duration || 0) * 10) / 10, ready: r.el.readyState, loop: !!r.el.loop,
+          err: (r.el.error && r.el.error.code) || 0, network: (r.el.networkState === undefined ? -1 : r.el.networkState)
+        });
+      }
+      return {
+        layer: (mp3.cur && mp3AnyPlaying()) ? 'mp3' : (playing ? 'synth' : 'none'),
+        cur: mp3.cur, want: mp3.want, theme: want, synth: !!playing,
+        unlocked: unlocked, hidden: hidden, blocked: mp3.blocked, tries: mp3.tries,
+        fails: mp3.fails, err: mp3.err, duck: Math.round(mp3.duckF * 100) / 100,
+        muted: !!(DS.Match && DS.Match.isMuted && DS.Match.isMuted()),
+        half: !!half, els: out
+      };
+    },
     /* v100 QA — 출력 체인 실물 계측(게인·필터·출력 레벨). 노드는 넘기지 않고 숫자만 */
     qaChain: function () {
       if (!A || !net) { return null; }
@@ -1267,6 +1502,13 @@
     offGesture();
     unlock();
   }
+  /* v150 — 자동재생이 거절됐던 경우(blocked), 다음 터치에서 조용히 다시 시도한다 */
+  function onGestureRetry() {
+    if (!unlocked || hidden) { return; }
+    if (!mp3.want || mp3AnyPlaying()) { return; }
+    if (DS.Match && DS.Match.isMuted && DS.Match.isMuted()) { return; }
+    mp3Set(mp3.want, 0.5);
+  }
   var GEST = ['pointerdown', 'touchstart', 'mousedown', 'click', 'keydown'];
   function offGesture() {
     var i;
@@ -1279,6 +1521,7 @@
     for (i = 0; i < GEST.length; i++) {
       try { global.addEventListener(GEST[i], onFirst, true); } catch (e) { /* 무시 */ }
     }
+    try { global.addEventListener('click', onGestureRetry, true); } catch (e3) { /* 무시 */ }
     if (global.document && global.document.addEventListener) {
       global.document.addEventListener('visibilitychange', function () {
         if (global.document.visibilityState === 'hidden') { onHide(); } else { onShow(); }
