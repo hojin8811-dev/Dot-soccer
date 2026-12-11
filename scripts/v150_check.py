@@ -165,7 +165,7 @@ def main():
             ck(el.get('loop') is True, 'S · 루프 재생', el.get('loop'))
             ck((el.get('dur') or 0) > 30, 'S · 음원 길이 정상(디코드 성공)', el.get('dur'))
             ck(not st['err'], 'S · 재생 오류 없음(자동재생 거절도 에러 아님)', st['err'])
-            ck(any(s == 200 and n == 'lobby.mp3' for s, n in bg), 'S · lobby.mp3 HTTP 200', bg[:4])
+            ck(any(s in (200, 206) and n == 'lobby.mp3' for s, n in bg), 'S · lobby.mp3 HTTP 200/206', bg[:4])
             # 3초 흐르는지(실제 재생) — currentTime 증가
             t0 = pg.evaluate("() => DS.Bgm.v150().els[0].t")
             pg.wait_for_timeout(2600)
@@ -345,7 +345,7 @@ def main():
             ck(bool(kel) and kel[0].get('paused') is False, '① match.mp3 재생 중', kel[0] if kel else None)
             ck(bool(kel) and 0.35 <= (kel[0].get('vol') or 0) <= 0.45, '① match 볼륨 0.35~0.45', kel[0].get('vol') if kel else None)
             ck(not lel or lel[0].get('vol', 0) < 0.02 or lel[0].get('paused'), '① lobby 는 페이드아웃(크로스페이드)', lel[0] if lel else None)
-            ck(any(s == 200 and n == 'match.mp3' for s, n in bgmreq), '① match.mp3 HTTP 200', bgmreq[:4])
+            ck(any(s in (200, 206) and n == 'match.mp3' for s, n in bgmreq), '① match.mp3 HTTP 200/206', bgmreq[:4])
             shot(pg, 'v150-03-match-bgm-844x390')
 
             marks = [int(x) for x in os.environ.get('MARKS', '3,6,10,14,20,28,36,44,50,58,66,74,82,85').split(',') if x.strip()]
