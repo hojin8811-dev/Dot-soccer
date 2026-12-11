@@ -600,6 +600,12 @@
     if (!v49t.reb) {
       v49t.reb = { t: 1.4, atk: atkSide, gkSide: defSide, min: minute(), x: ball.x, y: ball.y, tag: 'block' };
     }
+    /* v147 ④ — 막힌 슛이 수비 몸에 맞고 골라인 밖으로 나가는 경우 = 현실적인 코너킥 경로.
+       (코너가 선방·직접 아웃에서만 나와 전반 코너 미션이 거의 달성되지 않았다) */
+    if (V147.on && chance(V147.cornerBlockP)) {
+      doCorner(atkSide, 'block');
+      return true;
+    }
     v82t.rebScramble += 1;
     return true;
   }
@@ -638,7 +644,16 @@
         if (players[j].player && players[j].player.id === s2.id) { p = players[j]; break; }
       }
       if (!p || p.off) { continue; }
-      p.x = s2.x; p.y = s2.y; p.tx = s2.x; p.ty = s2.y;
+      /* v147 ① — 못 온 선수를 60유닛 순간이동시키지 않는다. 이미 도착한 선수만 정밀 정렬하고,
+         아직 달려오는 선수는 목표만 주고 그 자리에서 계속 뛰게 둔다(대기 6초가 먼저 끝난 경우). */
+      var dSnap147 = Math.hypot(p.x - s2.x, p.y - s2.y);
+      p.tx = s2.x; p.ty = s2.y;
+      if (V147.on && dSnap147 > V147.snapTol) {
+        v147t.snapSkip += 1;
+        dbgSlot.push(s2.role + ':skip' + Math.round(dSnap147));
+        continue;
+      }
+      p.x = s2.x; p.y = s2.y;
       list.push(p);
       dbgSlot.push(s2.role + ':' + Math.round(s2.x) + ',' + Math.round(s2.y));
     }
@@ -1326,7 +1341,8 @@
   var mission = null;            /* {key,label,hint,target,done,doneMin,reward} */
   var missionT = { cornerFirst: 0, switch: 0 };
   var MISSION_POOL = [
-    { key: 'corner3', label: '전반 코너 3개', hint: '전반 안에 코너킥 3개를 얻으세요', target: 3, reward: { book: 1 } },
+    /* v147 ④ — 전반 한정 미션은 half1:true. 45분이 지나면 실패로 닫는다(후반까지 0/3 이 남지 않게). */
+    { key: 'corner3', label: '전반 코너 1개', hint: '전반 안에 코너킥 1개를 얻으세요', target: 1, reward: { book: 1 }, half1: true },
     { key: 'clean60', label: '60분까지 무실점', hint: '60분까지 상대 득점을 막으세요', target: 1, reward: { book: 1 } },
     { key: 'switch6', label: '사이드 전환 6회', hint: '반대편 폭으로 전환 패스를 6번 성공하세요', target: 6, reward: { shard: 1 } },
     { key: 'sot4', label: '유효슈팅 4회', hint: '골문으로 향하는 슈팅 4개를 만드세요', target: 4, reward: { shard: 1 } }
@@ -3798,6 +3814,133 @@
     if (v146Low(p.side === 'home' ? 'away' : 'home')) { return base * V146.lowArcK; }
     return base;
   }
+  /* ───────────────── v147 — 세트피스 대형·벽 태그·미션·과속 이동 상한 ─────────────────
+     호진님 [경기 움직임·세트피스·미션 버그 수정 지시서] 6건 + 세트피스 CB 공중볼 가중 하향.
+     ① 대형: 자기 진영에서 뛰어오다 킥 순간 60유닛 순간이동 → 근접 후보 우선 + 전 슬롯 도착 대기(최대 6초)
+     ② 벽 태그: 계획 좌표가 아니라 실제 선수 위치에, 벽에 못 온 선수는 생략
+     ③ 세트피스가 끝난 뒤 이전 링·점선이 남지 않게(대형 타입 일치 검사)
+     ④ 전반 코너 미션은 45분에 종료(실패) + 코너 발생 빈도 상향
+     ⑤ 인플레이·세트피스 이동은 프레임당 상한(≈0.6유닛)으로 자연스럽게 뛴다
+     ⑥ '고립' 오버레이는 카드 효과임을 이름으로 표기, 저배율 전체뷰는 핵심 라벨만 */
+  var V147 = {
+    on: true,
+    /* ① 후보 선정 · 도착 대기 */
+    spThird: 0.62,        /* 이 진행도보다 뒤(자기 진영)에 있으면 니어/파포스트 후보에서 감점 */
+    spThirdK: 120,        /* 감점 계수(진행도 1 차이당) */
+    spBallW: 0.5,         /* 볼에서 40유닛 넘게 멀면 유닛당 감점 */
+    spArrive: 5.0,        /* 핵심 슬롯(박스·벽) 도착 판정(±유닛) — separate()가 벌리는 간격 포함 */
+    spKickMin: 1.2,       /* 너무 빨리 차지 않게 하는 최소 대기(초) */
+    spMaxWait: 6.0,       /* 최대 대기(초) — 2.7초 고정 대기 폐지 */
+    snapTol: 4.0,         /* 킥 순간 정밀 정렬 허용 거리 — 이보다 멀면 그 자리에서 계속 뛴다 */
+    /* ② 수비벽 */
+    wallGap: 7.5,         /* 벽 간격(5.2 → 7.5) */
+    wallTagMax: 4.0,      /* 계획 위치에서 이만큼 벗어나면 '벽' 태그 생략 */
+    spSepK: 0.5,          /* 세트피스 setPos 쌍은 최소 간격만 유지 */
+    /* ⑤ 이동 상한 */
+    stepCap: 36,          /* 초당 이동 상한 → 60fps 0.6유닛 */
+    sepCap: 0.45,         /* separate() 프레임 보정 누적 상한(유닛) */
+    sepPairCap: 0.28,     /* separate() 쌍 1회 보정 상한(유닛) */
+    /* ⑦ 공중볼 후보 가중치 — CB 26 → 12 · 공격수 16 → 20 */
+    aerialCb: 12,
+    aerialFwd: 20,
+    /* ④ 코너 */
+    cornerSaveP: 0.75,    /* 선방 뒤 코너 확률(0.30 → 0.75) */
+    cornerGodP: 0.75,
+    cornerBlockP: 0.60,   /* 슈팅 블록 뒤 코너 확률 */
+    cornerParryP: 0.40,   /* GK 쳐내기 뒤 코너 확률 */
+    cornerClaimP: 0.32,   /* GK 펀칭 뒤 코너 확률 */
+    cornerClearP: 0.25,   /* 크로스 걷어내기가 자기 골라인 뒤로 나가는 비율 */
+    cornerOffP: 0.45,     /* 벗어난 슛이 수비수 몸에 맞고 코너로 가는 비율 */
+    cornerTackleP: 0.60,  /* 골라인 근처 태클·발끝 수비가 코너로 나가는 비율 */
+    /* ⑥ 라벨 */
+    labelZoomMin: 2.35    /* 이보다 작은 배율(전체 뷰)에서는 세트피스 세부 라벨을 숨긴다 */
+  };
+  var v147t = {
+    frames: 0, jumps: 0, jumpsScripted: 0, jumpList: [], snapSkip: 0, spKicks: 0, spArriveN: 0,
+    spWaitSum: 0, spWaitMax: 0, spWaitN: 0, wallTagSkip: 0, wallTagDraw: 0, stepCapHits: 0,
+    sepCapHits: 0, missionFail: 0, corners: { home: 0, away: 0 }, cornerFirstH: 0, takerSkip: 0,
+    src: {}, resetAt: -99
+  };
+  /* ① 세트피스 전 슬롯 도착 판정 — 박스·벽 등 핵심 슬롯이 ±spArrive 안이면 찰 수 있다 */
+  var V147_ARRIVE_ROLE = { near: 1, far: 1, spot: 1, six: 1, second: 1, short: 1, arc: 1, wall: 1 };
+  function v147SlotsArrived() {
+    if (!spLayout || !spLayout.slots) { return true; }
+    var i, j, s2, p, n = 0;
+    for (i = 0; i < spLayout.slots.length; i++) {
+      s2 = spLayout.slots[i];
+      if (!V147_ARRIVE_ROLE[s2.role]) { continue; }
+      p = null;
+      for (j = 0; j < players.length; j++) {
+        if (players[j].player && players[j].player.id === s2.id) { p = players[j]; break; }
+      }
+      if (!p || p.off) { continue; }
+      n += 1;
+      if (Math.hypot(p.x - s2.x, p.y - s2.y) > V147.spArrive) { return false; }
+    }
+    return n > 0;
+  }
+  function v147PlayerById(id) {
+    for (var i = 0; i < players.length; i++) {
+      if (players[i].player && players[i].player.id === id) { return players[i]; }
+    }
+    return null;
+  }
+  /* ⑤ 키커를 공 자리로 '순간이동'시키지 않는다 — 가까우면 정렬, 멀면 목표만 주고 찬다.
+     (스로인·골킥·간접 프리킥에서 키커가 30~50유닛 튀던 원인) */
+  function v147PlaceTaker(p, x, y) {
+    if (!p) { return; }
+    if (!V147.on) { p.x = x; p.y = y; return; }
+    if (Math.hypot(p.x - x, p.y - y) <= V147.snapTol) { p.x = x; p.y = y; v147t.lastTag = 'placeTaker'; return; }
+    p.tx = x; p.ty = y;
+    v147t.takerSkip += 1;
+    v147t.lastTag = 'takerRun';
+  }
+  /* ⑤ 엔진 최종 클램프 — 한 스텝에서 코드가 어디서든 선수를 옮겼더라도, 화면에 보이는
+     이동은 프레임당 stepCap*dt 이하로 제한한다(역습 전환·분리 보정·기타 보정 누적의 안전망).
+     킥오프·재개 지점 스냅처럼 코드가 일부러 세우는 연출(resetAt ±0.4초)은 예외. */
+  function v147ClampFrame(dt) {
+    if (!V147.on || !dt) { return; }
+    if (play.phase !== 'play' && play.phase !== 'setpiece') { return; }
+    if ((simTime - (v147t.resetAt || -99)) <= 0.4) { return; }
+    var cap = V147.stepCap * dt, i, p, dx, dy, d;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.off || p.px == null) { continue; }
+      dx = p.x - p.px; dy = p.y - p.py;
+      d = Math.hypot(dx, dy);
+      if (d > cap) {
+        p.x = p.px + dx / d * cap;
+        p.y = p.py + dy / d * cap;
+        v147t.clampHits = (v147t.clampHits || 0) + 1;
+      }
+    }
+  }
+  /* ⑤ 프레임당 선수 이동 계측 — 인플레이에서 5유닛 넘는 점프를 센다(검증용) */
+  function v147FrameWatch() {
+    var i, p, d;
+    v147t.frames += 1;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.off) { p.w147x = p.x; p.w147y = p.y; continue; }
+      if (p.w147x == null) { p.w147x = p.x; p.w147y = p.y; p.w147ph = play.phase; continue; }
+      d = Math.hypot(p.x - p.w147x, p.y - p.w147y);
+      /* 이 이동이 '일어난' 프레임의 단계로 판정한다(골·킥오프 재배치 프레임은 세지 않는다) */
+      var phHad = p.w147ph || play.phase;
+      if (d > 5 && (simTime - (v147t.resetAt || -99)) <= 0.4) {
+        v147t.jumpsScripted += 1;
+      } else if (d > 5 && (phHad === 'play' || phHad === 'setpiece')) {
+        v147t.jumps += 1;
+        if (v147t.jumpList.length < 40) {
+          v147t.jumpList.push({ min: minute(), ph: play.phase, side: p.side, name: p.name, pos: p.pos,
+            d: Math.round(d * 100) / 100, sp: play.setpiece ? play.setpiece.type : null,
+            tx: Math.round((p.tx || 0) * 10) / 10, ty: Math.round((p.ty || 0) * 10) / 10,
+            set: p.setPos ? 1 : 0, stun: Math.round((p.stun || 0) * 100) / 100,
+            tag: v147t.lastTag || '', min2: Math.round(simTime * 10) / 10 });
+        }
+      }
+      p.w147x = p.x; p.w147y = p.y; p.w147ph = play.phase;
+    }
+  }
   /* 측면 오버래핑 성향의 세기(0~1) — 측면 전술이 0.75, 측면 과부하 대형이 0.25 */
   function v146Wing(side) {
     if (!V146.on || !side) { return 0; }
@@ -4586,6 +4729,12 @@
         if (goals[i3].side !== 'home' && goals[i3].min <= 60) { failed = true; }
       }
     }
+    /* v147 ④ — '전반 코너 3개' 같은 전반 한정 미션은 45분에 끝난다.
+       예전엔 87분에도 '전반 코너 3개 0/3' 이 그대로 남아 무엇을 해야 하는지 알 수 없었다. */
+    if (mission.half1 && !mission.done && minute() >= 45) {
+      if (!mission.half1Closed) { mission.half1Closed = true; v147t.missionFail += 1; }
+      failed = true;
+    }
     if (!mission.done && v >= mission.target) {
       mission.done = true;
       mission.doneMin = Math.min(90, Math.floor(simTime / MATCH_SECONDS * 90));
@@ -5211,6 +5360,11 @@
     touchCount = 0;
     /* v29 — 약측 폭·전환 패스·세트피스·전술 상성 계측기 */
     v29t = blankV29();
+    /* v147 — 이 경기의 계측기(프레임 점프·세트피스 대기·벽 태그·코너)도 같이 초기화 */
+    v147t = { frames: 0, jumps: 0, jumpsScripted: 0, jumpList: [], snapSkip: 0, spKicks: 0, spArriveN: 0,
+      spWaitSum: 0, spWaitMax: 0, spWaitN: 0, wallTagSkip: 0, wallTagDraw: 0, stepCapHits: 0,
+      sepCapHits: 0, missionFail: 0, corners: { home: 0, away: 0 }, cornerFirstH: 0, takerSkip: 0, src: {}, resetAt: -99 };
+    spLayout = null;
     v35t = blankV35();
     v39t = blankV39();
     /* v40 — 하프타임 팀 토크 · 빠른 역습 계측 초기화 (새 경기는 중립에서 출발) */
@@ -5343,7 +5497,7 @@
     v106SecReset();
     if (v44cfg.mission !== false) {
       var mp = MISSION_POOL[Math.floor(Math.random() * MISSION_POOL.length)];
-      mission = { key: mp.key, label: mp.label, hint: mp.hint, target: mp.target, done: false, doneMin: 0, reward: mp.reward };
+      mission = { key: mp.key, label: mp.label, hint: mp.hint, target: mp.target, done: false, doneMin: 0, reward: mp.reward, half1: !!mp.half1 };
     }
     cutinHold = 0;
     play = {
@@ -6544,6 +6698,8 @@
     var sy = (sp && typeof sp.oy === 'number') ? sp.oy : ball.y;
     ball.x = sx; ball.y = sy;
     if (p) {
+      /* v147 ⑤ — 재개 지점에 키커를 세우는 코드 연출(계측에서 '과속 이동'으로 세지 않음) */
+      if (V147.on) { v147t.resetAt = simTime; v147t.lastTag = 'spotTake'; }
       p.x = sx; p.y = clamp(sy - dir * 0.6, 2, WORLD_H - 2);
       p.tx = p.x; p.ty = p.y; p.vx = 0; p.vy = 0; p.setPos = null;
       separate();
@@ -8959,6 +9115,41 @@
   };
   M.qaV146 = function (on) { V146.on = !(on === 0 || on === false); return V146.on; };
   M.qaV146Tune = function (o) { var k; for (k in (o || {})) { if (V146[k] != null) { V146[k] = o[k]; } } return V146; };
+  /* v147 QA — 세트피스 도착 대기·벽 태그·벽 이탈·프레임 점프·미션 종료 계측(검수 하네스 전용) */
+  M.v147 = function () {
+    var i, p, wall = [], sp = play.setpiece;
+    if (spLayout && spLayout.slots) {
+      for (i = 0; i < spLayout.slots.length; i++) {
+        var s2 = spLayout.slots[i];
+        if (s2.role !== 'wall') { continue; }
+        p = v147PlayerById(s2.id);
+        wall.push({ id: s2.id, has: !!p,
+          dx: p ? Math.round((p.x - s2.x) * 10) / 10 : null,
+          dy: p ? Math.round((p.y - s2.y) * 10) / 10 : null,
+          d: p ? Math.round(Math.hypot(p.x - s2.x, p.y - s2.y) * 10) / 10 : null,
+          px: s2.x, py: s2.y, ax: p ? Math.round(p.x * 10) / 10 : null, ay: p ? Math.round(p.y * 10) / 10 : null });
+      }
+    }
+    var arrived = null;
+    if (spLayout && spLayout.slots && sp) { arrived = v147SlotsArrived(); }
+    return {
+      cfg: V147,
+      frames: v147t.frames,
+      jumps: v147t.jumps, jumpsScripted: v147t.jumpsScripted, jumpList: v147t.jumpList,
+      stepCapHits: v147t.stepCapHits, sepCapHits: v147t.sepCapHits,
+      snapSkip: v147t.snapSkip, spArriveN: v147t.spArriveN,
+      spWait: { n: v147t.spWaitN, avg: v147t.spWaitN ? Math.round(v147t.spWaitSum / v147t.spWaitN * 100) / 100 : null, max: v147t.spWaitMax },
+      wallTagSkip: v147t.wallTagSkip, wallTagDraw: v147t.wallTagDraw,
+      corners: { home: v147t.corners.home, away: v147t.corners.away },
+      cornerFirstH: v147t.cornerFirstH, takerSkip: v147t.takerSkip, src: v147t.src,
+      missionFail: v147t.missionFail,
+      mission: missionState(null),
+      setpiece: sp ? { type: sp.type, side: sp.side, t: Math.round(sp.t * 100) / 100, el: Math.round((sp.el || 0) * 100) / 100,
+        slots: spLayout ? spLayout.slots.length : 0, arrived: arrived, wall: wall } : null,
+      layout: spLayout ? { type: spLayout.type, side: spLayout.side, near: spLayout.near ? spLayout.near.name : null,
+        far: spLayout.far ? spLayout.far.name : null, wall: spLayout.wall } : null
+    };
+  };
 
   M.v143 = function () {
     function avg(a, b) { return b ? Math.round(a / b * 100) / 100 : 0; }
@@ -8998,7 +9189,7 @@
 
   M.v143Reset = v143Reset;
 
-  function v75SealLines() {
+  function v75SealLines(dt) {
     if (!V75.on || play.phase !== 'play') { return; }
     var s, i, p, side, gkP, gy0, dr0, dGk, dBall;
     for (s = 0; s < 2; s++) {
@@ -9015,7 +9206,13 @@
         p = players[i];
         if (p.side !== side || p.off || isGK(p) || groupOf(p) !== 'DF') { continue; }
         if ((p.y - gy0) * dr0 < dGk + V75.sealGap) {
-          p.y = keep;
+          /* v147 ⑤ — 수비 라인 보정도 프레임당 상한 안에서만(한 번에 수십 유닛 밀기 금지) */
+          var keepN = keep;
+          if (V147.on && dt) {
+            var dyMax = V147.stepCap * dt;
+            if (Math.abs(keep - p.y) > dyMax) { keepN = p.y + (keep > p.y ? dyMax : -dyMax); }
+          }
+          p.y = keepN;
           if (p.svy && (p.svy * dr0) < 0) { p.svy = 0; }
         }
       }
@@ -9295,6 +9492,12 @@
     if (d < 0.30 && vm < 0.55) { p.svx = 0; p.svy = 0; vm = 0; }
     if (vm > 0.45) {
       var step = Math.min(Math.max(d, p.chaseD || 0), vm * dt);
+      /* v147 ⑤ — 프레임당 이동 상한(≈0.6유닛 = 초당 36유닛). 역습 전환·세트피스 4배속에서
+         15~20유닛씩 순간 점프하던 것이 사라지고, 대신 실제로 뛰어서 도착한다. */
+      if (V147.on) {
+        var cap147 = V147.stepCap * dt;
+        if (step > cap147) { step = cap147; v147t.stepCapHits += 1; }
+      }
       if (step > 0.0001) { p.x += (p.svx / vm) * step; p.y += (p.svy / vm) * step; }
       p.vx = p.svx;
       p.vy = p.svy;
@@ -9421,6 +9624,10 @@
     var guardOn = true;
     var gkNeed = 1.6 * 2 * SPR_H * TOKEN_R;
     var gkNeedSet = gkNeed * 0.5;
+    /* v147 ⑤ — separate() 전체 보정의 프레임당 누적 상한용 시작 좌표 */
+    if (V147.on) {
+      for (i = 0; i < players.length; i++) { players[i].s147x = players[i].x; players[i].s147y = players[i].y; }
+    }
     for (pass = 0; pass < 4; pass++) {
       /* v16 — GK 보호 반경(위치 강제): 공을 몬 1명 말고는 상대 GK 코앞에 서지 못한다 */
       if (guardOn) {
@@ -9459,6 +9666,9 @@
              붙어 압박·태클을 할 수 있고(공 소유자에게 닿는 거리 유지), 나머지 쌍은
              넓게 벌려 22명이 몰려 보이지 않는다. */
           var sepNow = (a === ball.carrier || b === ball.carrier) ? V67.carrierSepK : SEP_K;
+          /* v147 ① — 세트피스 대형(둘 다 setPos)은 설계된 간격을 지키는 것이 목적이다.
+             예전엔 separate() 가 벽 3명을 15~40유닛씩 밀어내 대형이 젖어들었다 → 최소 간격만 유지. */
+          if (V147.on && play.phase === 'setpiece' && a.setPos && b.setPos) { sepNow *= V147.spSepK; }
           minPx = 2 * SPR_H * TOKEN_R * (sa + sb) / 2 * sepNow;
           /* v65 — 박스 안에서는 좁게 서는 것이 축구다: 두 선수 모두 공격 방향 박스 근처면
              분리 하한을 조금 풀어, 스페이싱을 넓히면서도 박스 안 공격 숫자가 줄지 않게 한다 */
@@ -9469,6 +9679,8 @@
           }
           if (dpx < minPx) {
             push = (minPx - dpx) * 0.5;    /* 두 선수가 반씩 나눠 밀린다 */
+            /* v147 ⑤ — separate() 보정도 프레임당 상한을 둔다(한 프레임에 15~20유닛 밀어내기 금지) */
+            if (V147.on) { push = Math.min(push, V147.sepPairCap * Math.min(rt.kx, rt.ky)); }
             ux = sx / dpx; uy = sy / dpx;
             /* v143 — GK는 밀리지 않는다. 호진님·체리 실기 제보: GK가 필드 플레이어(상대 공격수·
                아군 수비수)에게 밀려 골문 밖으로 밀려나거나 옆으로 흘러나갔다(경기 시간 34~52%).
@@ -9511,6 +9723,21 @@
           gk3.x = clamp(gk3.x, 50 - V84.halfW - 1.0, 50 + V84.halfW + 1.0);
           var d3 = (gk3.y - gy3) * dr3;
           if (d3 < 0.8 || d3 > 7.2) { gk3.y = gy3 + dr3 * clamp(d3, 0.8, 7.2); }
+        }
+      }
+    }
+    /* v147 ⑤ — 4패스 누적으로 밀린 총량을 프레임당 sepCap 으로 제한한다.
+       (좁은 박스에서 19명이 서면 separate() 만으로도 선수가 튀어 보였다) */
+    if (V147.on) {
+      for (i = 0; i < players.length; i++) {
+        var q147 = players[i];
+        if (q147.off) { continue; }
+        var ddx147 = q147.x - q147.s147x, ddy147 = q147.y - q147.s147y;
+        var dm147 = Math.hypot(ddx147, ddy147);
+        if (dm147 > V147.sepCap) {
+          q147.x = q147.s147x + ddx147 / dm147 * V147.sepCap;
+          q147.y = q147.s147y + ddy147 / dm147 * V147.sepCap;
+          v147t.sepCapHits += 1;
         }
       }
     }
@@ -12402,7 +12629,7 @@
         v54t.godSave[gk.side] += 1;
         save(gk, true);
         addRating(p, -0.02);
-        if (chance(0.5)) { doCorner(p.side); } else { goalKick(defSide); }
+        if (chance(V147.on ? V147.cornerGodP : 0.5)) { doCorner(p.side, 'god'); } else { goalKick(defSide); }
         return;
       }
       if (s.fin) { v48t.finishGoal += 1; }
@@ -12448,6 +12675,12 @@
         '조금 힘이 들어갔습니다. 살짝 감아 칠 필요가 있었습니다.',
         '발뿐 아니라 시선까지 골대를 향해야 합니다. 아쉬워요.'
       ]));
+      /* v147 ④ — 벗어난 슛이 수비수 몸에 맞고 골라인 뒤로 → 코너킥(현실의 주요 코너 경로) */
+      if (V147.on && chance(V147.cornerOffP)) {
+        say('수비수 몸에 맞고 굴절된 공이 골라인 뒤로 나갑니다 — 코너킥!', 'shot');
+        doCorner(p.side, 'off');
+        return;
+      }
       goalKick(defSide);
       return;
     }
@@ -12471,7 +12704,8 @@
     addRating(p, -0.02);
     /* v19 ③ — 세트피스 헤더가 막혔어도 세컨볼이 살아 있으면 후속 슛 기회를 만든다 */
     if (s.second && chance(0.62)) { secondBall(s); return; }
-    if (chance(0.3)) { doCorner(p.side); } else { goalKick(defSide); }
+    /* v147 ④ — 선방·쳐내기 뒤 코너 비율 상향(0.30 → 0.55). 전반 코너 3개 미션이 달성 가능해진다. */
+    if (chance(V147.on ? V147.cornerSaveP : 0.3)) { doCorner(p.side, 'save'); } else { goalKick(defSide); }
   }
 
   /* v19 ④ — 슈팅 로그 한 줄 (xG 맵 원본) */
@@ -12635,6 +12869,14 @@
       return true;
     }
     v58t.aerPunch[defSide] += 1;
+    /* v147 ④ — 주먹으로 쳐낸 공이 골라인 뒤로 나가는 경우 = 코너킥 */
+    if (V147.on && chance(V147.cornerClaimP)) {
+      tacCall('\ud83e\uddf2 \ud380\uce6d!', '#9fe8ff');
+      say('\ud83e\uddf2 ' + U.josa(short(gkA.name), '\uc774/\uac00') + ' \uacf5\uc744 \uc8fc\uba39\uc73c\ub85c \uccd0\ub0c8\uc2b5\ub2c8\ub2e4! \uace8\ub77c\uc778 \ub4a4\ub85c — \ucf54\ub108\ud0a5.', 'save');
+      crowdUp(0.28);
+      doCorner(side, 'claim');
+      return true;
+    }
     v49LiveRebound(side, defSide, clamp(ball.x, 30, 70), clamp(ball.y - goalDir(defSide) * 4, 8, WORLD_H - 8), 'punch');
     bubbleUnique(gkA, '🧤 펀칭!', '#9fe8ff', 1.5);
     tacCall('🧤 펀칭!', '#9fe8ff');
@@ -12912,6 +13154,14 @@
     if (!chance(aWin)) {
       /* 수비 승리 — 헤더 클리어런스: 공이 필드로 살아 나가 세컨볼·역습이 된다 */
       if (!defBest) { var np2 = nearestToBall(defSide, 999); if (np2) { giveBall(np2); } return; }
+      /* v147 ④ — 걷어낸 공이 자기 골라인 뒤로 나가는 경우 = 코너킥. */
+      if (V147.on && chance(V147.cornerClearP)) {
+        if (defBest.rt) { defBest.rt.clr += 1; defBest.rt.dw += 1; }
+        bubble(defBest, '\ud83e\uddf1 \uac77\uc5b4\ub0c4!', '#bfe8ff', 1.2);
+        say('\ud83e\uddf1 \uc218\ube44\uac00 \uacf5\uc744 \uac77\uc5b4\ub0b4\uc9c0\ub9cc \uace8\ub77c\uc778 \ub4a4\ub85c \ud750\ub985\ub2c8\ub2e4 — \ucf54\ub108\ud0a5!', 'tackle');
+        doCorner(side, 'clear');
+        return;
+      }
       var dirD = goalDir(defSide);
       var tx2 = clamp(50 + range(-24, 24), 10, WORLD_W - 10);
       var ty2 = clamp(ball.y + dirD * range(24, 42), 8, WORLD_H - 8);
@@ -13093,6 +13343,14 @@
     var atkSide = gk.side === 'home' ? 'away' : 'home';
     var gy = attackGoalY(atkSide);            /* 키퍼가 지키는 골문 */
     var dir = goalDir(atkSide);
+    /* v147 ④ — 쳐낸 공이 골라인 뒤로 나가면 코너킥(손길이 미끄러지는 장면) */
+    if (V147.on && chance(V147.cornerParryP)) {
+      v49t.parry[gk.side] += 1;
+      bubbleUnique(gk, '\u270b \ubc14\uae65 \ubc16\uc73c\ub85c!', '#9fe8ff', 1.4);
+      say('\ud83e\uddf2 ' + U.josa(short(gk.name), '\uc774/\uac00') + ' \uccd0\ub0b8 \uacf5\uc774 \uace8\ub77c\uc778 \ub4a4\ub85c \ud750\ub985\ub2c8\ub2e4 — \ucf54\ub108\ud0a5!', 'save');
+      doCorner(atkSide, 'parry');
+      return;
+    }
     var right = !(s && s.tx < 50);
     var rx = right ? range(60, 74) : range(26, 40);
     var ry = gy - dir * range(6, 12);
@@ -13360,6 +13618,8 @@
     /* 세트피스 대형처럼 바로 박스 안에 자리를 잡는다 — 골문에서 100단위를 달려올 시간이 없다
        (실제로도 골키퍼가 코너 때 전력으로 뛰어오는 장면을 한 번에 보여 주는 연출) */
     gk.x = gx; gk.y = gyy;
+    /* v147 — 골키퍼의 코너 가담은 코드가 연출하는 스테이징(계측에서 '순간이동'으로 세지 않음) */
+    if (V147.on) { v147t.resetAt = simTime; }
     gk.tx = gx; gk.ty = gyy;
     fxRing(gk, '#ffe98a', 1.3);
     fxDust(gk, 4, 1.3);
@@ -13833,7 +14093,7 @@
     /* v18 ④ — 코너도 공이 골라인을 건넌 교차점 x를 그대로 쓴다 (좌/우 코너 결정) */
     if (spot) { ball.x = clamp(spot.x, 1, WORLD_W - 1); ball.y = spot.y; }
     if (last === atk) { doGoalKick(defending); }
-    else { doCorner(atk); }
+    else { doCorner(atk, 'out'); }
   }
 
   function settleBall() {
@@ -14105,6 +14365,16 @@
     v25t.tackle++;
     /* v18 ④ — 태클·경합에서 발끝에 맞은 공이 터치라인 밖으로 흘러 스로인이 된다 */
     if (chance(0.30)) {
+      /* v147 ④ — 상대 골라인 근처(깊은 공격 3분의 1)에서 발끝에 맞은 공은 코너로 나간다 */
+      var gyT = attackGoalY(carrier.side);
+      if (V147.on && progressOf(carrier.side, carrier.y) > 0.86 && Math.abs(carrier.y - gyT) < 17 &&
+          chance(V147.cornerTackleP)) {
+        bubble(defender, '💥 튕겨 나간다!', '#ffd98a', 1.1);
+        say('💥 ' + U.josa(short(defender.name), '의') + ' 태클에 맞은 공이 골라인 뒤로 흘러 코너킥입니다!', 'tackle');
+        SND.tackle();
+        doCorner(carrier.side, 'tackle');
+        return;
+      }
       bubble(defender, '💥 튕겨 나간다!', '#ffd98a', 1.1);
       knockLoose(defender, carrier);
       if (defender.side === 'home') { charge(1.2); }
@@ -14315,6 +14585,16 @@
     play.phase = 'setpiece';
     play.setpiece = { type: type, side: side, t: hold, ox: null, oy: null, taker: taker || null,
       plan: plan || null, reason: null };
+    /* v147 ③ — 이전 세트피스의 대형(링·점선)은 새 세트피스가 같은 종류·같은 팀일 때만 남긴다.
+       골킥·스로인·짧은 재개 뒤에도 코너 링이 남아 있던 문제. */
+    if (V147.on && !(spLayout && spLayout.type === type && spLayout.side === side)) { spLayout = null; }
+    /* v147 ① — 고정 2.7초 대기를 '전 슬롯 도착(±3) 또는 최대 6초'로 바꾼다.
+       대기 중에 선수들이 자기 슬롯으로 뛰어가고, 도착하면 그때 찬다(킥 순간 순간이동 없음). */
+    if (V147.on && spLayout && (type === 'corner' || type === 'fk')) {
+      play.setpiece.hold = hold;
+      play.setpiece.el = 0;
+      play.setpiece.t = Math.max(hold, V147.spMaxWait);
+    }
     play.setpiece.ox = ball.x; play.setpiece.oy = ball.y;
     play.atkSide = side;
     ball.carrier = null;
@@ -14596,8 +14876,11 @@
 
   function aerialScore(p) {
     var pl = p.player || {}, stt = pl.stats || {}, sst = pl.set || {};
+    /* v147 ⑦ — 수비수 공중볼 가중 26 → 12, 공격수 16 → 20. S3 CB 가 세트피스에서
+       15골(팀 득점 1위 · DF 33%)을 넣은 원인이 이 가중치였다. */
+    var cbK = V147.on ? V147.aerialCb : 26, fwK = V147.on ? V147.aerialFwd : 16;
     return (pl.height || 175) * 0.62 + (stt.def || 40) * 0.5 + (stt.atk || 40) * 0.3 +
-      (sst.cap || 5) * 1.7 + (p.pos === 'CB' ? 26 : (isFwdGroup(p) ? 16 : 0));
+      (sst.cap || 5) * 1.7 + (p.pos === 'CB' ? cbK : (isFwdGroup(p) ? fwK : 0));
   }
 
   /* ───────────────── v29 ② — 세트피스 전용 대형 ─────────────────
@@ -14621,7 +14904,18 @@
       if (p.side === atk) { if (p !== o.taker) { cand.push(p); } }
       else { ment.push(p); }
     }
-    cand.sort(function (a, b) { return aerialScore(b) - aerialScore(a); });
+    /* v147 ① — 공중볼 능력만으로 줄 세우면 자기 진영(최대 95유닛)에 있던 장신 CB 가
+       니어/파포스트를 맡아 킥 순간 60유닛을 순간이동했다. 공격 3분의 1(또는 볼 근처)에
+       이미 있는 선수를 먼저 세운다(능력은 그대로 반영, 근접 가중만 엶는다). */
+    function v147CandScore(q) {
+      var sc = aerialScore(q);
+      if (!V147.on) { return sc; }
+      var pr = progressOf(atk, q.y);
+      if (pr < V147.spThird) { sc -= (V147.spThird - pr) * V147.spThirdK; }
+      sc -= Math.max(0, Math.hypot(q.x - ball.x, q.y - ball.y) - 40) * V147.spBallW;
+      return sc;
+    }
+    cand.sort(function (a, b) { return v147CandScore(b) - v147CandScore(a); });
     var nearP = cand[0] || null, farP = cand[1] || null;
     var spotP = cand[2] || null, arcP = cand[3] || null, shortP = cand[4] || null;
     var extras = cand.slice(5);
@@ -14685,7 +14979,7 @@
       var sortW = ment.slice();
       sortW.sort(function (a, b) { return Math.abs(a.y - o.wallSpot.y) + Math.abs(a.x - o.wallSpot.x) - (Math.abs(b.y - o.wallSpot.y) + Math.abs(b.x - o.wallSpot.x)); });
       for (i = 0; i < sortW.length && i < 3; i++) {
-        var off2 = (i - 1) * 5.2;
+        var off2 = (i - 1) * (V147.on ? V147.wallGap : 5.2);
         put(sortW[i], 'wall', o.wallSpot.x + o.wallSpot.px * off2, o.wallSpot.y + o.wallSpot.py * off2, null);
         wallList.push(sortW[i]);
       }
@@ -14742,11 +15036,12 @@
     return spLayout;
   }
 
-  function doCorner(side) {
+  function doCorner(side, src) {
     var dir = goalDir(side);
     var gy = attackGoalY(side);
     var left = ball.x < 50;
     clearSetPos();
+    if (V147.on && src) { v147t.src[src] = (v147t.src[src] || 0) + 1; }
     /* v49b — 코너는 정확히 코너 플래그 모서리에서 올라온다(2.4/2.2는 스로인 자리처럼 안쪽이었다). */
     ball.x = left ? 0.6 : WORLD_W - 0.6;
     ball.y = side === 'home' ? 0.6 : WORLD_H - 0.6;
@@ -14757,6 +15052,7 @@
     /* v49 ④ — 후반 88분 이후 1점 차로 뒤진 팀의 코너: 골키퍼가 골문을 비우고 박스로 올라온다 */
     if (v49GkUpOn(side)) { v49GkUp(side, left); }
     v29t.sp.corner += 1;
+    if (V147.on) { v147t.corners[side] += 1; if (side === 'home' && minute() < 45) { v147t.cornerFirstH += 1; } }
     if (side === 'home' && minute() < 45) { missionT.cornerFirst += 1; }
     beginSetpiece('corner', side, 2.9);
     play.stage = 'final';
@@ -14908,6 +15204,8 @@
   }
 
   function executeSetpiece(sp) {
+    /* v147 ⑤ — 재개(킥) 순간의 키커 자리 정렬은 코드가 세우는 연출이다(과속 이동 계측에서 제외) */
+    if (V147.on) { v147t.resetAt = simTime; }
     /* v138 — 세트피스는 '선언된 지점'에서만 다시 시작한다. 진입에서 공을 못 박아
        어떤 경로로도 반칙 자리에서 벗어나지 않게 한다. */
     if (sp && typeof sp.ox === 'number' && typeof sp.oy === 'number') { ball.x = sp.ox; ball.y = sp.oy; }
@@ -14950,7 +15248,7 @@
         if (plan && plan.target && passer) {
           var lox = ball.x, loy = ball.y;
           ball.exempt = true;
-          passer.x = lox; passer.y = loy - dir * 0.5;
+          v147PlaceTaker(passer, lox, loy - dir * 0.5);   /* 롱 골킥 */
           separate();
           /* v86b — 낙하 지점은 '경합'이다: 리시버에게 자동으로 붙지 않고 루즈볼로 떨어져
              양 팀이 달려든다(골킥으로 점유를 100% 가져가지 않게). */
@@ -15022,11 +15320,10 @@
            한가운데에서 올라갔다. 이제 공은 그대로 두고 선수를 공 자리로 스냅한다. */
         var sox = ball.x, soy = ball.y;
         if (sp.type === 'throw') {
-          passer.x = sox <= 50 ? 1.2 : WORLD_W - 1.2;   /* 터치라인 바로 안쪽 */
-          passer.y = soy;
+          /* v147 ⑤ — 예전엔 passer.x = 터치라인으로 '순간이동'시켰다(최대 50유닛) */
+          v147PlaceTaker(passer, sox <= 50 ? 1.2 : WORLD_W - 1.2, soy);   /* 터치라인 바로 안쪽 */
         } else {
-          passer.x = sox;                                 /* 골킥: 공 뒤에 선다 */
-          passer.y = soy - dir * 0.5;
+          v147PlaceTaker(passer, sox, soy - dir * 0.5);                   /* 골킥: 공 뒤에 선다 */
         }
         separate();
         kickPass(passer, target, 'progressive', { x: sox, y: soy });
@@ -15060,7 +15357,7 @@
         ball.exempt = false;
         /* v19b 버그 수정 — 간접 프리킥도 파울 지점에서 시작한다 (예전엔 공이 키커 발밑으로 텔레포트) */
         var iox = ball.x, ioy = ball.y;
-        taker.x = iox; taker.y = ioy - dir * 0.5;
+        v147PlaceTaker(taker, iox, ioy - dir * 0.5);
         separate();
         kickPass(taker, opt, 'progressive', { x: iox, y: ioy });
         markLaunch(sp, iox, ioy);
@@ -15077,8 +15374,7 @@
     if (V82.on && (sp.type === 'corner' || sp.type === 'fk')) { v82SnapSetpiece(sp.type); }
 
     if (sp.type === 'corner') {
-      /* v49b — 킥 순간 박스가 휑하면 안 된다: 세트피스 슬롯에 선수를 정확히 정렬한다. */
-      if (!V82.on || !V82.spSnap) { v49SnapCornerBox(); }
+      /* v49b — 킥 순간 박스가 휑하면 안 된다: 세트피스 슬롯에 선수를 정확히 정렬한다. */      if (!V82.on || !V82.spSnap) { v49SnapCornerBox(); }
       launchContest(sp, side);
       return;
     } else if (sp.type === 'fk' && sp.plan === 'cross' && V98.on && V98.fkOn) {
@@ -15101,7 +15397,7 @@
         if (op3 - dd3 * 0.35 > rv3) { rv3 = op3 - dd3 * 0.35; rq = qq3; }
       }
       if (rq && taker) {
-        taker.x = ball.x; taker.y = ball.y - dir * 0.5;
+        v147PlaceTaker(taker, ball.x, ball.y - dir * 0.5);
         separate();
         kickPass(taker, rq, 'short', { x: ball.x, y: ball.y });
         markLaunch(sp, ball.x, ball.y);
@@ -15338,6 +15634,8 @@
       side: kickSide, t: 0, t0: dur || 1.0, label: label || '킥오프', sub: sub || '',
       k1: pair.k1, k2: pair.k2, acc: 0, rings: 0
     };
+    /* v147 ⑤ — 킥오프 대형은 코드가 일부러 세우는 배치다(계측에서 '순간이동'으로 세지 않는다) */
+    if (V147.on) { v147t.resetAt = simTime; players.forEach(function (q) { q.w147x = q.x; q.w147y = q.y; }); }
     v25t.kickoff++;
     setSit('kickoff', label + ' · ' + teamShort(kickSide), true);
     banner(label, sub, 'kick');
@@ -15666,6 +15964,8 @@
     var pi;
     for (pi = 0; pi < players.length; pi++) { players[pi].px = players[pi].x; players[pi].py = players[pi].y; }
     ball.px = ball.x; ball.py = ball.y; ball.pz = ball.z;
+    /* v147 ⑤ — 프레임당 선수 이동 계측(인플레이 >5유닛 점프 0건 검증) */
+    if (V147.on) { v147FrameWatch(); }
 
     /* v25 ③ — 킥오프 세리머니: 이 동안은 경기 시계도 선수도 멈춰 있다.
        휘슬과 함께 키커가 첫 패스를 하면 그때 경기가 열린다. */
@@ -15934,10 +16234,23 @@
       updateTargets(dt);
       for (i = 0; i < players.length; i++) { movePlayer(players[i], dt); }
       separate();
+      v147ClampFrame(dt);             /* v147 ⑤ — 세트피스 중에도 프레임당 이동 상한 */
       updateCamera(dt);
       crowdTick(dt);
       if (sp) {
         sp.t -= dt;
+        /* v147 ① — 세트피스 대기: 전 슬롯이 ±3유닛 안에 도착하면 바로 차고, 못 오면 최대 6초. */
+        if (V147.on && sp.t > 0 && !PK.on && (sp.type === 'corner' || sp.type === 'fk') &&
+            spLayout && spLayout.type === sp.type) {
+          sp.el = (sp.el || 0) + dt;
+          if (sp.el >= V147.spKickMin && v147SlotsArrived()) {
+            sp.t = 0;
+            v147t.spArriveN += 1;
+            v147t.spWaitN += 1;
+            v147t.spWaitSum += sp.el;
+            if (sp.el > v147t.spWaitMax) { v147t.spWaitMax = Math.round(sp.el * 100) / 100; }
+          }
+        }
         /* v92 — 직접 차기 무대가 떠 있는 동안은 세트피스 시계를 세워 둔다 */
         if (sp.t <= 0 && !PK.on) { executeSetpiece(sp); }
         /* v99 ① — 세트피스 시계가 다 지났는데도 차지 않는 상태(행동 불능)면 한 번 더 밀어 준다.
@@ -15977,7 +16290,7 @@
     updateTargets(dt);
     for (i = 0; i < players.length; i++) { movePlayer(players[i], dt); }
     separate();
-    v75SealLines();                 /* v75 — 수비수가 GK 뒤로 내려가지 않게 물리 보정 */
+    v75SealLines(dt);                 /* v75 — 수비수가 GK 뒤로 내려가지 않게 물리 보정 */
     v75Collect();                   /* v75 — 수비수↔GK 전후 질서 계측 */
     v143Collect();                  /* v143 — 골문 이탈·백4 폭·박스 침투·ST/CF 순서 계측 */
     v81Collect();                   /* v81 — 수비 블록 복귀·3줄 압축 계측 */
@@ -16015,6 +16328,7 @@
     tickLanes();
     /* v49 — 세컨드볼 쇄도 · 스위퍼 키퍼 경합 · 시간 끌기 판단 */
     v49Tick(dt);
+    v147ClampFrame(dt);             /* v147 ⑤ — 프레임당 이동 상한(안전망) */
     updateCamera(dt);
 
     fillerTimer -= dt;
@@ -17367,9 +17681,12 @@
     var gy = sp ? attackGoalY(sp.side) : (lastSpPass && lastSpPass.side === 'home' ? 0 : WORLD_H);
     var s = w2px();
     var bx = ball.x, by = ball.y;
+    /* v147 ③ — 지금 세트피스와 종류·팀이 맞는 대형일 때만 링·점선을 그린다.
+       (골킥·스로인·짧은 재개에 이전 코너의 링과 궤적이 남아 있었다) */
+    var layoutOK = !V147.on || (!!spLayout && !!sp && spLayout.type === sp.type && spLayout.side === sp.side);
     ctx.save();
     /* 니어/파포스트 타깃 링 */
-    if (play.phase === 'setpiece') {
+    if (play.phase === 'setpiece' && layoutOK) {
       var nearY2 = gy - dir * 9.6, farY2 = gy - dir * 12.6;
       var posts = [{ x: nearX, y: nearY2, c: '#ffd98a', label: '니어' },
                    { x: farX, y: farY2, c: '#ffb066', label: '파' }];
@@ -17401,11 +17718,13 @@
       ctx.setLineDash([]);
       /* 수비벽 표시 */
       if (spLayout && spLayout.wall > 0) {
-        var wi, wp, wg;
+        var wi, wp, wg, wq;
         for (wi = 0; wi < spLayout.slots.length; wi++) {
           wp = spLayout.slots[wi];
           if (wp.role !== 'wall') { continue; }
-          wg = scr(wp.x, wp.y);
+          wq = V147.on ? v147PlayerById(wp.id) : null;
+          if (V147.on && (!wq || wq.off)) { continue; }
+          wg = V147.on ? scr(wq.x, wq.y) : scr(wp.x, wp.y);
           ctx.globalAlpha = 0.55;
           ctx.strokeStyle = 'rgba(160,214,255,0.9)';
           ctx.lineWidth = 1.2;
@@ -17424,7 +17743,9 @@
         ctx.beginPath(); ctx.ellipse(sg.x, sg.y, s.x * 3.2, s.y * 3.2 * 0.45, 0, 0, TAU); ctx.stroke();
         ctx.setLineDash([]);
       }
-    } else if (lastSpPass) {
+    } else if (lastSpPass && ball.kind === 'contest') {
+      /* v147 ③ — 낙하 궤적·타깃 라벨은 공이 실제로 그 크로스를 향해 날아가는 동안만 그린다.
+         예전엔 조건이 else-if 라, 골킥·스로인에서도 직전 코너의 궤적과 '타깃' 라벨이 남았다. */
       /* 실제 곡선 궤적 + 낙하 예정 지점 */
       var lsp = lastSpPass;
       v29t.drawArc = (v29t.drawArc || 0) + 1;
@@ -17481,8 +17802,13 @@
   /* v29 ② — 세트피스 타깃 라벨: 선수 토큰 위에 그려야 가려지지 않는다 */
   function drawSetpieceLabels() {
     if (play.phase !== 'setpiece' || !spLayout) { return; }
+    /* v147 ③ — 이전 세트피스 대형이면 그리지 않는다(골킥·스로인 때 코너 라벨 잔재 금지) */
+    if (V147.on && play.setpiece && (spLayout.type !== play.setpiece.type || spLayout.side !== play.setpiece.side)) { return; }
     var gy = attackGoalY(spLayout.side), dir = goalDir(spLayout.side);
     var s = w2px();
+    /* v147 ⑥ — 전체 뷰처럼 화면 축척이 작을 때는 세부 라벨(니어·파·벽)을 숭긴다.
+       화면이 작아지면 라벨만 서로 겹쳐 경기를 가린다. */
+    var lowZoom = V147.on && s.x < V147.labelZoomMin;
     var items = [
       { x: spLayout.nearX, y: gy - dir * (spLayout.type === 'fk' ? 10.2 : 9.6), c: '#ffd98a', label: '니어' },
       { x: spLayout.farX, y: gy - dir * (spLayout.type === 'fk' ? 13.4 : 12.6), c: '#ffb066', label: '파' }
@@ -17493,7 +17819,7 @@
     ctx.font = '900 ' + (9.5 * uk).toFixed(1) + 'px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    for (i = 0; i < items.length; i++) {
+    for (i = 0; i < items.length && !lowZoom; i++) {
       it = items[i];
       g = scr(it.x, it.y);
       var ty = g.y - s.y * 2.9;
@@ -17510,14 +17836,24 @@
       ctx.fillStyle = it.c;
       ctx.fillText(it.label, g.x, ty + 0.5);
     }
-    /* 수비벽 — 벽을 세운 3명에 '벽' 태그 (프리킥에서만) */
-    if (spLayout.wall > 0) {
-      var wi, wp, wg, wty;
+    /* 수비벽 — 벽을 세운 선수의 **실제 머리 위**에만 '벽' 태그를 그린다(프리킥에서만).
+       v147 ② — 예전엔 계획 좌표(spLayout.slots)에 그려, 벽에 못 온 선수 자리(번 잔디)에
+       '벽벽벽'이 세로로 겹쳤다. 계획에서 4유닛 이상 벗어난 선수는 생략·인접 태그는 교차 배치. */
+    if (spLayout.wall > 0 && !lowZoom) {
+      var wi, wp, wg, wty, wq, wIdx = 0;
       for (wi = 0; wi < spLayout.slots.length; wi++) {
         wp = spLayout.slots[wi];
         if (wp.role !== 'wall') { continue; }
-        wg = scr(wp.x, wp.y);
-        wty = wg.y - s.y * 2.7;
+        if (V147.on) {
+          wq = v147PlayerById(wp.id);
+          if (!wq || wq.off) { v147t.wallTagSkip += 1; continue; }
+          if (Math.hypot(wq.x - wp.x, wq.y - wp.y) > V147.wallTagMax) { v147t.wallTagSkip += 1; continue; }
+          wg = scr(wq.x, wq.y);
+        } else {
+          wg = scr(wp.x, wp.y);
+        }
+        /* 교차 배치 — 이웃한 벽은 태그가 붙지 않게 위아래로 번갈아 음린다 */
+        wty = wg.y - s.y * 2.7 - (wIdx % 2 ? 7.5 * uk : 0);
         wpx = ctx.measureText('벽').width + 8 * uk;
         ctx.globalAlpha = 0.9;
         ctx.fillStyle = 'rgba(6,24,34,0.92)';
@@ -17529,6 +17865,8 @@
         ctx.stroke();
         ctx.fillStyle = '#bfe8ff';
         ctx.fillText('벽', wg.x, wty + 0.5);
+        wIdx += 1;
+        v147t.wallTagDraw += 1;
       }
     }
     ctx.restore();
@@ -17817,7 +18155,9 @@
     ctx.fillStyle = hexA(col, 0.9);
     ctx.font = '900 ' + (7 * uiK()).toFixed(1) + 'px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('고립', g.x, g.y - s.y * 10.5);
+    /* v147 ⑥ — '고립'만 적으면 선수가 서 있는 버그로 오해된다. 이건 원톱 봉쇄 카드의 효과다. */
+    var lab147 = V147.on ? ('\ubd09\uc1c4 \ub300\uc0c1 ' + short(tgt.name)) : '\uace0\ub9bd';
+    ctx.fillText(lab147, g.x, g.y - s.y * 10.5);
     ctx.textAlign = 'left';
     ctx.restore();
   }
