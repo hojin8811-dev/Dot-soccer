@@ -689,6 +689,9 @@
       goldGiftDone: 0,
       goldGiftPlayer: null,
       mpBoost: { armed: 0 },
+      /* v151 — 쿠폰 사용 기록(대문자 코드) · 드링크 보유 장수(쿠폰 지급분) */
+      usedCoupons: [],
+      drinks: 0,
       log: []
     };
     S = st;
@@ -871,6 +874,10 @@
       /* v90 [B-10] — 금화가 NaN/음수로 굳은 세이브는 기본값으로 되살린다 */
       if (typeof d.money !== 'number' || !isFinite(d.money)) { d.money = 7200; }
       d.money = Math.max(0, Math.round(d.money));
+      /* v151 — 쿠폰 사용 기록 · 드링크 보유(옛 세이브는 빈 배열/0 으로 보정 · 진행은 그대로) */
+      if (!Array.isArray(d.usedCoupons)) { d.usedCoupons = []; }
+      if (typeof d.drinks !== 'number' || !isFinite(d.drinks) || d.drinks < 0) { d.drinks = 0; }
+      d.drinks = Math.max(0, Math.round(d.drinks));
       /* v26 — 게임 이름 변경(도트싸커 → 꼬마일레븐 FC). 구단명을 직접 바꾼 세이브는 그대로 두고,
          손대지 않은 옛 기본값 '도트 유나이티드'만 새 기본값으로 옮긴다(세이브 키·진행은 그대로). */
       if (d.club.name === '도트 유나이티드') { d.club.name = '꼬마일레븐 FC'; }
@@ -2221,6 +2228,10 @@
       '<button class="tb-chip tb-mail" data-act="mailbox" aria-label="우편함 · 공지 열기" title="우편함 · 공지">' +
       '<svg viewBox="0 0 24 24"><rect x="3" y="6.2" width="18" height="12.6" rx="2.4"/><path d="M3.8 7.6 12 13.2l8.2-5.6"/></svg><em>우편함</em>' +
       '<i class="tb-gb' + (mbN ? '' : ' hide') + '">' + (mbN > 99 ? '99+' : mbN) + '</i></button>' +
+      /* v151 — 🎟 쿠폰: 오픈 기념 쿠폰 코드 입력 창구(어느 탭에서든 상단바에서 연다 · 남은 쿠폰 수 배지) */
+      '<button class="tb-chip tb-coupon" data-act="couponsheet" aria-label="' + esc(T('쿠폰')) + '" title="' + esc(T('쿠폰 등록')) + '">' +
+      '<b>🎟</b><em>' + esc(T('쿠폰')) + '</em>' +
+      '<i class="tb-gb cpn' + (couponUsedList().length >= COUPON_CODES.length ? ' hide' : '') + '">' + (COUPON_CODES.length - couponUsedList().length) + '</i></button>' +
       /* v47 — 어느 탭에서든 한 번에 여는 초보 감독 도감 */
       /* v68 — 4단계 진행 배지(n/4)를 버튼 안에 접어 두고, 누르면 4단계 가이드 모달이 열린다 */
       '<button class="tb-chip tb-guide" data-act="guidesheet" aria-label="초보자 가이드 4단계 열기" title="처음 오셨나요? 4단계 가이드"><b>?</b><em>가이드</em>' +
@@ -5114,8 +5125,7 @@
     if (run.length) {
       body += '<div class="awc-run">' + run.map(function (s) { return '🥈 ' + esc(s); }).join('<br>') + '</div>';
     }
-    body += '<div class="awc-btns"><button class="btn primary wide" data-act="awtoreview">' + esc(T('구단 결산 보기 →')) + '</button>' +
-      '<div class="tiny muted" style="text-align:center;margin-top:3px">' + esc(T('상금 · 승격/강등 · 보드진 결과는 다음 화면에서')) + '</div></div>';
+    /* v151 — [구단 결산 보기 →]는 시트 하단 고정 액션 바로 옮겼다(844×390 에서 버튼 아래가 잘렸다) */
     return body;
   }
   function openAwardCeremony() {
@@ -5124,7 +5134,9 @@
     try {
       if (S.seasonOver) { secBriefMark(); secClose(); }
     } catch (eSC) { /* 비서 모듈 없음 — 무시 */ }
-    setSheet('S' + rv.season + ' ' + T('시즌 시상식'), awardCeremonyHTML(), 'awc-sheet', 0);
+    setSheet('S' + rv.season + ' ' + T('시즌 시상식'), awardCeremonyHTML(), 'awc-sheet', 0,
+      '<button class="btn primary aw-f-go" data-act="awtoreview">' + esc(T('구단 결산 보기 →')) + '</button>' +
+      '<span class="aw-f-note">' + esc(T('상금 · 승격/강등 · 보드진 결과는 다음 화면에서')) + '</span>');
     /* 우승 팡파르 — 사용자가 아직 오디오를 열지 않았으면 조용히 넘어간다 */
     try {
       var hasTitle = seasonTitlesOf(rv).length > 0;
@@ -6605,12 +6617,17 @@
     if (full) {
       cls += ' off';
       main = '컨디션 ' + S.condition + ' · 최상';
-      sub = '가득 참 · 회복할 필요 없음';
+      sub = '가득 참 · 회복할 필요 없음' + (drinksHeld() > 0 ? ' · 드링크 ' + drinksHeld() + '장 보유' : '');
       attrs = ' type="button" disabled aria-disabled="true"';
     } else if (avail) {
       main = '회복 +' + restGainNow();
       sub = '평균 컨디션 ' + S.condition + ' · 무료 회복 1/1';
       attrs = ' type="button" data-act="condrest"';
+    } else if (drinksHeld() > 0) {
+      /* v151 — 쿠폰으로 받은 드링크가 있으면 금화 없이 바로 쓴다 */
+      main = '드링크 +' + DS.V106.drinkGain;
+      sub = '보유 ' + drinksHeld() + '장 · 금화 없이 사용';
+      attrs = ' type="button" data-act="conddrink"';
     } else {
       main = '드링크 +' + DS.V106.drinkGain + ' · ' + fmt(DRINK_PRICE);
       sub = '평균 컨디션 ' + S.condition + ' · 무료 회복 사용함';
@@ -9601,16 +9618,151 @@
       setTab('home'); global.setTimeout(secAfterMatch, 240);
     }
   }
-  function setSheet(title, body, cls, cast) {
+  function setSheet(title, body, cls, cast, foot) {
     var m = document.getElementById('modal');
     if (!m) { return; }
     m.className = 'on';
     m.innerHTML = '<div class="sheet ' + (cls || '') + '"><div class="sheet-head"><b>' + title + '</b>' +
       '<button class="x" data-act="closemodal">닫기 ✕</button></div>' +
-      '<div class="sheet-body">' + body + '</div></div>';
+      '<div class="sheet-body">' + body + '</div>' +
+      /* v151 — 본문이 길어도 하단 버튼이 스크롤 밑으로 숨지 않게 '고정 액션 바'를 둔다(시즌 결산). */
+      (foot ? '<div class="sheet-foot">' + foot + '</div>' : '') +
+      '</div>';
     m.scrollTop = 0;
     /* v122 — 비서가 보고하는 시트는 그 오른쪽에 전신을 세운다(포즈는 열릴 때마다 한 장씩 넘어간다) */
     if (cast) { secCastModal(); }
+  }
+
+  /* ═════════════════ v151 — 쿠폰 코드 (오픈 기념 4종) ═════════════════
+     호진님 지시서 [쿠폰 입력창 및 오픈 기념 쿠폰 4종].
+       · COUPON_CODES 배열 하나로 코드·보상을 등록한다 — 줄을 더하면 화면·지급·번역이 함께 따라온다.
+       · 보상 종류는 이 게임에 실제로 있는 것만 쓴다(없는 키를 지어내지 않는다):
+           money  → S.money (금화 · 상단바 금화 칩과 같은 값)
+           drink  → S.drinks (드링크 보유 장수 · 컨디션 드링크 버튼이 보유분을 먼저 쓴다)
+           ticket → DS.IAP.ticketCount('personality') (성향 변경권 · v138 상점 990원 상품과 같은 장부)
+       · 사용 기록은 세이브(S.usedCoupons)에 남긴다 — 같은 구단에서 같은 코드를 두 번 받을 수 없다.
+       · 대소문자·앞뒤 공백은 무시한다(trim().toUpperCase()). */
+  var COUPON_CODES = [
+    { code: 'ELEVENOPEN', tag: '오픈 기념', rewards: [{ k: 'drink', n: 3 }, { k: 'money', n: 1000 }] },
+    { code: 'COACHSTYLE', tag: '감독 스타일', rewards: [{ k: 'ticket', key: 'personality', n: 1 }, { k: 'drink', n: 1 }] },
+    { code: 'MANGOCLUB',  tag: '망고 클럽',  rewards: [{ k: 'drink', n: 2 }, { k: 'money', n: 800 }] },
+    { code: 'WELCOMEFAN', tag: '웰컴 팬',   rewards: [{ k: 'money', n: 1200 }] }
+  ];
+  function couponNorm(raw) { return String(raw == null ? '' : raw).replace(/\s+/g, '').toUpperCase(); }
+  function couponUsedList() {
+    if (!S) { return []; }
+    if (!Array.isArray(S.usedCoupons)) { S.usedCoupons = []; }
+    return S.usedCoupons;
+  }
+  function couponUsed(code) { return couponUsedList().indexOf(couponNorm(code)) >= 0; }
+  function couponOf(code) {
+    var key = couponNorm(code), i;
+    for (i = 0; i < COUPON_CODES.length; i++) { if (COUPON_CODES[i].code === key) { return COUPON_CODES[i]; } }
+    return null;
+  }
+  function drinksHeld() {
+    if (!S || typeof S.drinks !== 'number' || !isFinite(S.drinks)) { return 0; }
+    return Math.max(0, Math.round(S.drinks));
+  }
+  /* 보상 한 줄 문구 — 화면 칩·지급 토스트가 같은 문구를 쓴다 */
+  function couponRewardText(rw) {
+    var out = [], i, r;
+    for (i = 0; i < rw.length; i++) {
+      r = rw[i];
+      if (r.k === 'money') { out.push(T('금화 {n}', { n: fmt(r.n) })); }
+      else if (r.k === 'drink') { out.push(T('드링크 {n}장', { n: r.n })); }
+      else if (r.k === 'ticket') { out.push(T('성향 변경권 {n}장', { n: r.n })); }
+    }
+    return out.join(' + ');
+  }
+  /* 실제 지급 — 받은 것과 실제로 늘어난 값을 함께 돌려준다 */
+  function couponGrant(c) {
+    var got = { money: 0, drinks: 0, tickets: 0 }, i, r, add;
+    for (i = 0; i < c.rewards.length; i++) {
+      r = c.rewards[i];
+      if (r.k === 'money') { S.money = moneySafe(S.money) + r.n; got.money += r.n; }
+      else if (r.k === 'drink') { S.drinks = drinksHeld() + r.n; got.drinks += r.n; }
+      else if (r.k === 'ticket') {
+        try {
+          add = (DS.IAP && DS.IAP.ticketAdd) ? DS.IAP.ticketAdd(r.key || 'personality', r.n) : 0;
+          got.tickets += r.n;
+          got.ticketLeft = add;
+        } catch (eTk) { /* 상점 장부를 못 읽어도 금화·드링크는 지급한다 */ }
+      }
+    }
+    return got;
+  }
+  function couponChipHTML(c) {
+    var done = couponUsed(c.code);
+    return '<button type="button" class="cpn-card' + (done ? ' done' : '') + '" data-act="couponfill" data-code="' + c.code + '"' +
+      (done ? ' aria-disabled="true"' : '') + '>' +
+      '<span class="cpn-code">' + c.code + '</span>' +
+      '<span class="cpn-tag">' + esc(T(c.tag)) + '</span>' +
+      '<span class="cpn-rw">' + esc(couponRewardText(c.rewards)) + '</span>' +
+      '<em class="cpn-st">' + (done ? esc(T('사용 완료')) : '›') + '</em></button>';
+  }
+  function couponSheetHTML(msg, tone) {
+    var i, cards = '', used = couponUsedList().length;
+    for (i = 0; i < COUPON_CODES.length; i++) { cards += couponChipHTML(COUPON_CODES[i]); }
+    return '<div class="cpn-lead">' + esc(T('오픈 기념 쿠폰 4종 — 코드를 눌러 넣거나 직접 입력하세요(대소문자 구분 없음)')) + '</div>' +
+      '<div class="cpn-form">' +
+      '<input id="cp-input" class="cpn-input" type="text" maxlength="20" autocomplete="off" autocapitalize="characters"' +
+      ' spellcheck="false" enterkeyhint="done" placeholder="' + esc(T('쿠폰 코드 입력')) + '" aria-label="' + esc(T('쿠폰 코드 입력')) + '">' +
+      '<button type="button" class="btn primary cpn-go" data-act="couponuse">' + esc(T('사용')) + '</button></div>' +
+      (msg ? '<div class="cpn-msg ' + (tone || 'ok') + '">' + msg + '</div>' : '') +
+      '<div class="cpn-list">' + cards + '</div>' +
+      '<div class="cpn-foot">' + esc(T('사용한 쿠폰 {u}/{n}', { u: used, n: COUPON_CODES.length })) +
+      ' · ' + esc(T('쿠폰은 구단마다 한 번씩 쓸 수 있습니다')) + '</div>';
+  }
+  function openCouponSheet(msg, tone) {
+    setSheet('🎟 ' + esc(T('쿠폰 등록')), couponSheetHTML(msg, tone), 'cpn-sheet');
+    var inp = document.getElementById('cp-input');
+    if (inp) {
+      inp.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') { ev.preventDefault(); couponApply(inp.value); }
+      });
+      try { inp.focus({ preventScroll: true }); } catch (eF) { /* 자동 포커스가 막히면 그냥 둔다 */ }
+    }
+  }
+  /* 입력 → 검증 → 지급 → 즉시 갱신. 화면(시트)은 결과 문구로 다시 그린다. */
+  function couponApply(raw) {
+    if (!S) { return { ok: false, error: 'nostate' }; }
+    var code = couponNorm(raw);
+    if (!code) { toast(T('쿠폰 코드를 입력해 주세요')); return { ok: false, error: 'empty' }; }
+    var c = couponOf(code);
+    if (!c) {
+      toast(T('쿠폰 코드를 확인해 주세요'));
+      openCouponSheet('<b>' + esc(T('쿠폰 코드를 확인해 주세요')) + '</b> · ' + esc(code), 'bad');
+      return { ok: false, error: 'unknown', code: code };
+    }
+    if (couponUsed(code)) {
+      toast(T('이미 사용한 쿠폰입니다'));
+      openCouponSheet('<b>' + esc(T('이미 사용한 쿠폰입니다')) + '</b> · ' + esc(code), 'bad');
+      return { ok: false, error: 'used', code: code };
+    }
+    var got = couponGrant(c);
+    couponUsedList().push(code);
+    save();
+    renderAll();
+    var sum = couponRewardText(c.rewards);
+    toast('🎟 ' + T('쿠폰 사용 완료') + ' · ' + sum);
+    openCouponSheet('<b>🎟 ' + esc(code) + '</b> · ' + esc(sum) + ' ' + esc(T('지급 완료')), 'ok');
+    return { ok: true, code: code, got: got, money: moneySafe(S.money), drinks: drinksHeld() };
+  }
+  /* 드링크 한 장 쓰기 — 보유분이 있으면 금화를 받지 않는다(쿠폰 지급분 우선 소모) */
+  function drinkUse() {
+    var have = drinksHeld(), cg = DS.V106.drinkGain;
+    if (have > 0) {
+      S.drinks = have - 1;
+      teamCond(cg, { tiredBonus: DS.V106.drinkTiredBonus, tiredBelow: 40 });
+      save();
+      return { ok: true, paid: 0, left: S.drinks, gain: cg, avg: S.condition };
+    }
+    if (moneySafe(S.money) < DRINK_PRICE) { return { ok: false, error: 'poor' }; }
+    S.money = moneySafe(S.money) - DRINK_PRICE;
+    teamCond(cg, { tiredBonus: DS.V106.drinkTiredBonus, tiredBelow: 40 });
+    save();
+    return { ok: true, paid: DRINK_PRICE, left: 0, gain: cg, avg: S.condition };
   }
 
   /* ═════════════ v133 — 파산 시트 (1~3시즌 보호 · 4시즌부터 실제 파산) ═════════════
@@ -13614,7 +13766,8 @@
       '<div class="rv-sec rv-awlink"><div class="rv-h">시즌 시상식 <span>MVP · 득점왕 · 도움왕 · 베스트 11 · 트로피</span></div>' +
       '<div class="rv-rows"><div class="rv-row"><span>수상자 · 트로피</span><b class="lime">' +
       ((rv.awards && rv.awards.ourWins) ? rv.awards.ourWins.length + '관왕' : '—') + '</b><em>' + esc(T('1단계 시상식 화면에서 다시 볼 수 있습니다')) + '</em></div></div>' +
-      '<button class="btn ghost sm wide" style="margin-top:4px" data-act="awopen">' + esc(T('시즌 시상식 다시 보기')) + '</button></div>' +
+      /* v151 — [시즌 시상식 다시 보기] 버튼은 시트 하단 고정 액션 바로 옮겼다(본문 스크롤에 숨지 않게) */
+      '</div>' +
       '<div class="rv-sec"><div class="rv-h">FA컵 <span>1·2부 32강 · 단판</span></div>' +
       '<div class="rv-rows"><div class="rv-row"><span>우리 구단</span><b class="' + (rv.cup && rv.cup.mine ? 'lime' : '') + '">' + esc(cupBody) + '</b><em>' + esc(cupChamp) + '</em></div></div></div>' +
       '<div class="rv-sec"><div class="rv-h">U-18 아카데미 리그 <span>2군 · 시즌 순위 보상</span></div>' + academyReviewHTML(rv.academy) + '</div>' +
@@ -13626,9 +13779,12 @@
       ((rv.cup && rv.cup.runner) ? '<div class="rv-row rv-bonus"><span>FA컵 준우승</span><b class="lime">+' + fmt(rv.cup.runnerPrize || CUP_RUNNER) + '</b><em>결승 패배 · 이미 입금</em></div>' : '') +
       '<div class="rv-row"><span>중계권</span><b>' + fmt(rv.tvFrom) + ' → ' + fmt(rv.tvTo) + '</b><em>경기당</em></div>' +
       '<div class="rv-row"><span>리그</span><b>' + divName(rv.division) + ' → ' + divName(rv.nextDivision) + '</b><em>20팀 · 38라운드</em></div>' +
-      '</div></div>' + finHTML +
-      '<button class="btn primary wide" style="margin-top:8px" data-act="newseason">새 시즌 시작</button>';
-    setSheet('시즌 ' + rv.season + ' 결산 · ' + divName(rv.division), body, 'rv-sheet', 1);
+      '</div></div>' + finHTML;
+    /* v151 — 미미 v148 지적: 결산 본문이 길어 [새 시즌 시작]·[시상식 다시 보기]가 스크롤 밑으로 숨었다.
+       두 버튼을 시트의 하단 고정 액션 바(.sheet-foot)로 옮겨 844×390 에서 스크롤 없이 바로 누를 수 있게 했다. */
+    var rvFoot = '<button class="btn ghost sm rv-f-aw" data-act="awopen">' + esc(T('시즌 시상식 다시 보기')) + '</button>' +
+      '<button class="btn primary rv-f-go" data-act="newseason">' + esc(T('새 시즌 시작')) + '</button>';
+    setSheet('시즌 ' + rv.season + ' 결산 · ' + divName(rv.division), body, 'rv-sheet', 1, rvFoot);
   }
 
   function renderMatchIdle() {
@@ -17604,8 +17760,10 @@
         '<div class="card span2"><div class="card-head"><span class="dot"></span><b>팀 컨디션 · 회복</b><span class="meta">개인 컨디션 · 휴식</span></div>' +
         conditionModalHTML(true) + '</div>' +
         '<div class="card tight"><div class="card-head"><b>처방 아이템</b><span class="meta">드링크 · 회복 파티</span></div>' +
-        '<div class="row between" style="margin-bottom:5px"><span class="tiny muted">체력 드링크 · 체력 +' + DS.V106.drinkGain + '</span>' +
-        '<button class="btn sm" data-act="item" data-k="drink" ' + (S.money < DRINK_PRICE ? 'disabled' : '') + '>' + fmt(DRINK_PRICE) + '</button></div>' +
+        '<div class="row between" style="margin-bottom:5px"><span class="tiny muted">체력 드링크 · 체력 +' + DS.V106.drinkGain +
+        (drinksHeld() > 0 ? ' · <b style="color:#c8f169">보유 ' + drinksHeld() + '장</b>' : '') + '</span>' +
+        '<button class="btn sm" data-act="item" data-k="drink" ' + ((drinksHeld() > 0 || S.money >= DRINK_PRICE) ? '' : 'disabled') + '>' +
+        (drinksHeld() > 0 ? '사용' : fmt(DRINK_PRICE)) + '</button></div>' +
         '<div class="row between"><span class="tiny muted">회복 파티 · 전원 컨디션 +12</span>' +
         '<button class="btn sm" data-act="item" data-k="party" ' + (S.money < 900 ? 'disabled' : '') + '>900</button></div></div>' +
         formDramaHTML() + rosterHTML();
@@ -18478,6 +18636,20 @@
   function onAction(act, t) {
     var id, v, j;
     if (!act) { return; }
+    /* v151 — 🎟 쿠폰(오픈 기념 4종): 입력창 열기 · 코드 칩으로 채우기 · 사용 */
+    if (act === 'couponsheet') { openCouponSheet(); return; }
+    if (act === 'couponfill') {
+      var cpk = t.getAttribute('data-code') || '';
+      if (couponUsed(cpk)) { toast(T('이미 사용한 쿠폰입니다')); return; }
+      var cpi = document.getElementById('cp-input');
+      if (cpi) { cpi.value = cpk; try { cpi.focus({ preventScroll: true }); } catch (eCp) { /* 무시 */ } }
+      return;
+    }
+    if (act === 'couponuse') {
+      var cpv = document.getElementById('cp-input');
+      couponApply(cpv ? cpv.value : '');
+      return;
+    }
     /* v60 — 100시즌 장기 순환(클럽 월드컵·특수 룰·기록실·계약 오퍼) */
     if (v60Action(act, t)) { return; }
     /* v78 — 폼·서사 편지·올스타 11 */
@@ -18918,14 +19090,15 @@
       return;
     }
     if (act === 'conddrink') {
-      if (S.money < DRINK_PRICE) { toast('금화가 부족합니다.'); return; }
-      S.money -= DRINK_PRICE;
+      /* v151 — 보유 드링크(쿠폰 지급분)가 있으면 그것을 먼저 쓰고, 없을 때만 금화를 낸다 */
+      var du = drinkUse();
+      if (!du.ok) { toast('금화가 부족합니다.'); return; }
       var cg = DS.V106.drinkGain;
-      teamCond(cg, { tiredBonus: DS.V106.drinkTiredBonus, tiredBelow: 40 });
-      save();
       if (pendingStart) { openConditionModal(pendingStart.kind, pendingStart.opt); }
       else { renderAll(); }
-      toast('컨디션 드링크 · 전원 컨디션 +' + cg + ' (지친 선수 +' + (cg + DS.V106.drinkTiredBonus) + ') · 평균 ' + S.condition);
+      toast(du.paid
+        ? '컨디션 드링크 · 전원 컨디션 +' + cg + ' (지친 선수 +' + (cg + DS.V106.drinkTiredBonus) + ') · 평균 ' + S.condition
+        : '드링크 1장 사용 · 전원 컨디션 +' + cg + ' · 남은 드링크 ' + du.left + '장 · 평균 ' + S.condition);
       return;
     }
     if (act === 'condclub') { closeModal(); setTab('club'); return; }
@@ -19107,7 +19280,13 @@
     if (act === 'normalScout') { doScoutNormal(); return; }
     if (act === 'item') {
       var kk = t.getAttribute('data-k');
-      if (kk === 'drink') { if (S.money < DRINK_PRICE) { toast('금화가 부족합니다.'); return; } S.money -= DRINK_PRICE; teamCond(DS.V106.drinkGain, { tiredBonus: DS.V106.drinkTiredBonus, tiredBelow: 40 }); save(); renderAll(); toast('컨디션 드링크 · 전원 컨디션 +' + DS.V106.drinkGain + ' · 평균 ' + S.condition); }
+      if (kk === 'drink') {
+        var di = drinkUse();
+        if (!di.ok) { toast('금화가 부족합니다.'); return; }
+        renderAll();
+        toast(di.paid ? '컨디션 드링크 · 전원 컨디션 +' + DS.V106.drinkGain + ' · 평균 ' + S.condition
+                      : '드링크 1장 사용 · 전원 컨디션 +' + DS.V106.drinkGain + ' · 남은 드링크 ' + di.left + '장 · 평균 ' + S.condition);
+      }
       else { if (S.money < 900) { toast('금화가 부족합니다.'); return; } S.money -= 900; teamCond(12); save(); renderAll(); toast('회복 파티 · 전원 컨디션 +12'); }
       return;
     }
@@ -22697,6 +22876,18 @@
       presetSet: ctacSlotSet,
       owner: function () { return iapOwns('owner_pack'); },
       adState: function () { return DS.IAP ? DS.IAP.adState() : null; }
+    },
+    /* v151 — 🎟 쿠폰(오픈 기념 4종) QA 훅 */
+    coupons: {
+      codes: function () {
+        return COUPON_CODES.map(function (c) { return { code: c.code, tag: c.tag, reward: couponRewardText(c.rewards) }; });
+      },
+      used: function () { return couponUsedList().slice(); },
+      sheet: function () { openCouponSheet(); return true; },
+      use: function (code) { return couponApply(code); },
+      drinks: drinksHeld,
+      drinkUse: drinkUse,
+      reset: function () { if (S) { S.usedCoupons = []; save(); renderAll(); } return true; }
     },
     nat: {
       group: function (id) { var p = byId(id); return p ? natGroupOf(p.pos) : null; },

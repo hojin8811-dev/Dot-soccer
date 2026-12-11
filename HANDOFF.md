@@ -1,5 +1,28 @@
 # 인수인계 — 《꼬마일레븐 FC》 (`Dot-soccer`)
 
+> **[v151]** 기준 **v151 (`?v=151&b=175`)** — **🎟 쿠폰 입력창 + 오픈 기념 쿠폰 4종 · 시즌 결산(시상식·결산) 하단 고정 액션 바 · 오픈 금카드 시트 겹침 방지** (2026-12-11)
+> 호진 님 **[쿠폰 입력창 및 오픈 기념 쿠폰 4종 지시서]** + **[미미 v148 UI 소소한 2건]**. 라이브 90분 풀매치 재실행은 호진 님 지시("라이브는 다른애가 돌릴테니 넌 업그레이드만해")로 생략 — **844×390 실제 클릭 검수 + 커밋·푸시·Pages built·md5 일치**로 확인.
+> ① **쿠폰 입력 UI (`js/game.js` COUPON_CODES·openCouponSheet·couponApply)** — 상단바 🎟 **쿠폰** 칩(어느 탭에서든, 남은 쿠폰 수 배지 · 다 쓰면 배지 숨김) → 시트가 열리면 **입력창 자동 포커스**, [사용] 버튼과 Enter 둘 다 동작. 대소문자·앞뒤 공백은 `trim().toUpperCase()` 로 무시(`  elevenopen  ` 테스트 통과). 아래 **코드 카드 4장**을 누르면 입력창이 그 코드로 채워진다(모바일에서 타이핑 없이 사용).
+> ② **오픈 기념 쿠폰 4종 — 실제 게임 키에 맞춘 보상** (지시서가 전제한 `S.drinks`·`S.items` 는 이 게임에 없어 **실제 있는 키로 매칭**했다)
+>
+> | 코드 | 이름 | 보상 | 실제 지급 |
+> | --- | --- | --- | --- |
+> | `ELEVENOPEN` | 오픈 기념 | 드링크 3개 + 금화 1,000 | `S.drinks` +3 · `S.money` +1,000 |
+> | `COACHSTYLE` | 감독 스타일 | 성향 변경권 1장 + 드링크 1개 | `DS.IAP.ticketAdd('personality')` +1 (v138 상점 990원 상품과 같은 장부) · `S.drinks` +1 |
+> | `MANGOCLUB` | 망고 클럽 | 드링크 2개 + 금화 800 | `S.drinks` +2 · `S.money` +800 |
+> | `WELCOMEFAN` | 웰컴 팬 | 금화 1,200 | `S.money` +1,200 (스카우트 갱신권은 인벤토리 키가 없어 지시서의 대안대로 금화) |
+>
+> · **드링크는 보유 장수(`S.drinks`)로 신설** — 컨디션 드링크 버튼(`conddrink`)·상점 드링크(`item drink`)가 **보유분을 먼저 쓰고**, 없을 때만 금화 600을 받는다. 로비 컨디션 바에 `보유 N장 · 금화 없이 사용`, 컨디션 만땅일 때도 `· 드링크 N장 보유` 로 남는다(받은 선물이 사라지지 않는다).
+> ③ **중복·오류 안내** — 사용 기록은 **세이브 `S.usedCoupons`**(코드 대문자 배열)에 남아 같은 구단에서 두 번 받을 수 없다(재입력 → "이미 사용한 쿠폰입니다" 토스트 + 시트 안내, 금화 불변). 모르는 코드는 "쿠폰 코드를 확인해 주세요"(지급 0). 성공하면 `save()` → `renderAll()` 로 **상단바 금화·컨디션·컨디션 바가 즉시 갱신**되고 지급 내역 토스트가 뜬다.
+> ④ **시즌 결산 하단 고정 액션 바 (`setSheet(…, foot)` · `.sheet-foot` · `css/style.css`)** — 미미 v148 지적. 844×390 에서 결산 본문이 스크롤되는 상태(실측 본문 366px / 보이는 254px)에서도 **[새 시즌 시작]**(우측 전폭) · **[시즌 시상식 다시 보기]**(좌측)가 시트 하단에 고정돼 스크롤 없이 눌린다(실측 버튼 bottom 369 ≤ 390 · elementFromPoint 가 버튼 자신). 본문을 끝까지 내려도 자리가 그대로다. **1단계 시상식 시트도 같은 바**로 [구단 결산 보기 →] 를 올려, 이전에 화면 아래가 잘리던 버튼이 온전히 보인다.
+> ⑤ **오픈 금카드 시트 겹침 방지 (`js/v135.js` busyWhy·autoOpen·open·watchMatchStart)** — 원인 두 가지를 고쳤다. ⓐ 경기 중 표식은 `#app` 이 아니라 **`document.body` 의 `.in-match`** 인데 예전 코드는 엉뚱한 요소를 봤다 → 경기 중에도 자동 팝업이 떠서 첫 클릭을 먹었다. ⓑ 시즌 최종전 결과서를 닫으면 **200ms 뒤** 시상식/결산이 열리는데 그 틈에 5초 폴링이 시트를 띄워 결산을 덮었다 → `autoOpen` 은 900ms 뒤 한 번 더 확인한 뒤에 연다. 이제 '바쁨'은 `modal · m-sec · opening · splash · body.in-match · DS.Match.running · body.sec-open · 로비가 아닌 탭 · 아직 안 본 결산(S.seasonOver && !seasonReview.seen)` 이고, `open(force)` 도 경기·다른 탭·결산 흐름 위에서는 물러난다(우편함 [받기] 같은 강제 열기는 그대로 동작). 마지막 그물로 **경기 시작(`.in-match`) 순간 시트가 떠 있으면 바로 내린다**. 실측 — **결산 14초 겹침 0건 · 경기 14초 `.v135-sheet` 등장 0건**, 결산을 닫고 **새 시즌으로 돌아오면 그때 로비에서 뜬다**(대기 → 로비 복귀 뒤 표시).
+> ⑥ **7개 언어** — `js/i18n/v151-{en,ja,zhtw,vi,es,pt}.js` 22키(쿠폰·쿠폰 등록·코드 입력·사용·사용 완료·사용한 쿠폰 u/n·중복/오류 안내·드링크 n장·성향 변경권 n장·금화 n·4종 이름·새 시즌 시작·시상식 다시 보기). 코드는 번역하지 않는다(ko/en/ja 실측).
+> ⑦ **검증 `scripts/v151_check.py` — 로컬 84/84 PASS** (ver 15 · coupon 42 · review 12 · overlap 8 · mail 4 · compat 3) — 844×390 실제 버튼 클릭. 새 설치 → 타이틀 [게임 시작] → 창단식 → 비서 브리핑/드래프트 → 로비. 실측 요약 — 상단바 넘침 0(844/844) · 쿠폰 칩 실제 클릭 ok · 입력창 포커스 `cp-input` · 시트 가로 넘침 0 · [사용] 40px 높이·가림 없음 · **금화 7,200→8,200 · 드링크 0→3** · 재사용 차단 · 오류 토스트 · 나머지 3종(성향권 0→1 · 드링크 +3 · 금화 +2,000) · 새로고침 뒤 기록 유지 · 구세이브(usedCoupons/drinks 없음) 오류 0. 콘솔/페이지 오류 **0**.
+> ⑧ **실기 캡처 `downloads/v151/`** — `v151-00-title` · **`v151-01-lobby-coupon-chip`** · **`v151-02-coupon-sheet`** · `v151-03-coupon-typed` · **`v151-04-coupon-success`** · **`v151-04b-condbar-drinks`**(컨디션 바 · 드링크 3장 보유) · **`v151-04c-condbar-use-drink`**(드링크 +10 · 보유 5장 · 금화 없이 사용) · `v151-05-coupon-dup` · `v151-06-coupon-bad` · **`v151-07-coupon-all-used`** · `v151-08-coupon-{en,ja}` · **`v151-11-awards`**(하단 바) · **`v151-12-review-footer`**(결산 하단 고정 바) · `v151-13-review-scrolled` · `v151-20-review-no-popup` · **`v151-21-popup-in-lobby`** · `v151-22-in-match` · `v151-30-mail-gift-sheet`.
+> ⑨ **바뀐 파일** — `js/game.js`(COUPON_CODES·couponNorm/UsedList/Used/Of/RewardText/Grant/ChipHTML/SheetHTML/openCouponSheet/couponApply · drinkUse · drinksHeld · defaultState(usedCoupons·drinks) · load 보정 · setSheet(foot) · condBarHTML(보유 드링크) · conddrink·item drink → drinkUse · 상단바 🎟 쿠폰 칩 · onAction(couponsheet·couponfill·couponuse) · 결산 rvFoot · 시상식 aw-f-go · DS.game.coupons QA 훅) · `js/v135.js`(busyWhy/busy·autoOpen 900ms 재확인·open 게이트·watchMatchStart·busy/busyWhy 훅) · `css/style.css`(v151 섹션 — tb-coupon · .sheet-foot · .cpn-* · 844×390 2단 그리드) · 신규 `js/i18n/v151-*.js` 6종 · `index.html`(`?v=151&b=175`·v151 사전 6줄) · `sw.js`(`dot-soccer-v151-20261211-1`·프리캐시 b=175·v151 사전) · `manifest.webmanifest` · 신규 `scripts/v151_check.py` · 이 문서. **세이브 형식은 추가만**(`S.usedCoupons` · `S.drinks` — 없으면 빈 배열/0).
+> ⑩ **알려진 한계** — ⓐ 드링크는 즉시 적용 아이템이 아니라 **보유 장수**다(쓰는 순간 전원 컨디션 +10). ⓑ `COACHSTYLE` 성향 변경권은 `js/iap.js` 의 **기기 localStorage 장부**라 구단 슬롯(.v3-save)과 따로 산다(기존 990원 상품과 동일한 동작). ⓒ `?admin=1`·로고 5연타 관리자 진입은 이번에도 그대로다(출시 전 잠금 여부는 호진 님 판단).
+
+
 > **[v150]** 기준 **v150 (`?v=150&b=174`)** — **실제 MP3 BGM 연결(lobby·match 크로스페이드·자동재생 대응·합성 폴백) · 버튼음·축구 경기 효과음 강화(리미터·동시발음 상한)** (2026-12-11)
 > 호진 님 **[실제 BGM 음원 연결 및 버튼·축구 경기 효과음 강화 지시서]**. 라이브 90분 풀매치 재실행은 생략(호진 님 "라이브는 다른애가 돌릴테니 넌 업그레이드만해") — **844×390 실제 클릭 검수 + 커밋·푸시·Pages built·md5 일치**로 확인.
 > ① **실제 MP3 BGM 레이어 (`js/bgm.js` MP3·mp3Set·mp3Tick·mp3Silence·synthResume)** — `assets/bgm/lobby.mp3`(로비·이적·훈련·유소년·시상식) · `assets/bgm/match.mp3`(경기·승부차기·빅매치). `HTMLAudioElement` 두 개를 루프 재생하며 화면 전환 때 **크로스페이드**(이전 트랙 페이드아웃 + 새 트랙 페이드인, 약 0.55초 램프) — 뚝 끊기지 않는다. 볼륨은 지시서대로 **로비 0.42 · 경기 0.40**(효과음을 덮지 않는 선). 하프타임엔 ×0.82. 효과음(휘슬·함성·골) 순간 `duck()` 이 **BGM 볼륨을 0.34배로 내렸다 0.35초에 복귀**(실측 0.42 → 0.166 → 0.416).

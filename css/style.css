@@ -8010,3 +8010,101 @@ body:not(.lang-ko) .wk-badge .wk-b-wage { font-size: 9px; }
 #modal .sheet .hn-chip.ttdiv2 { background: rgba(206, 220, 232, .16); border-color: rgba(206, 220, 232, .34); color: #e3edf5; }
 #modal .sheet .hn-empty { color: rgba(233, 244, 221, .62); }
 #modal .sheet .hof-row .hof-cr .hn-chip { color: #dcefe2; }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   v151 — 🎟 쿠폰 등록 시트 · 시즌 결산 하단 고정 액션 바 · 오픈 쿠폰 코드 카드
+   호진님 지시서 [쿠폰 입력창 및 오픈 기념 쿠폰 4종] + 미미 v148 UI 2건
+   (결산 하단 버튼 접근성 · 오픈 금카드 시트 겹침 방지 — 겹침은 js/v135.js 에서 막는다)
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── 상단바 🎟 쿠폰 칩(금화 칩과 같은 금색 계열 · 남은 쿠폰 수 배지) ── */
+.tb-chip.tb-coupon {
+  position: relative;
+  border-color: rgba(242, 201, 106, .42);
+  background: rgba(242, 201, 106, .10);
+  color: #ffe9b4;
+}
+.tb-chip.tb-coupon b { font-size: 12px; line-height: 1; font-weight: 400; }
+.tb-chip.tb-coupon:active { transform: scale(.94); }
+.tb-chip.tb-coupon .tb-gb.cpn {
+  font-style: normal; font-size: 8px; font-weight: 900; line-height: 1;
+  padding: 2px 4px; border-radius: 7px;
+  background: linear-gradient(180deg, #ffe0a0, #d9a441); color: #241802;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .18);
+}
+.tb-chip.tb-coupon .tb-gb.cpn.hide { display: none; }
+
+/* ── 시트 하단 고정 액션 바 — 본문이 길어도 버튼이 스크롤 밑으로 숨지 않는다 ── */
+.sheet-foot {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 6px;
+  padding: 7px 12px calc(8px + var(--safe-b));
+  margin-top: auto;
+  border-top: 1px solid rgba(200, 241, 105, .20);
+  background: linear-gradient(180deg, rgba(10, 38, 32, .55), rgba(7, 28, 23, .96));
+  border-radius: 0 0 16px 16px;
+}
+.sheet-foot .btn { min-height: 34px; }
+.sheet-foot .rv-f-aw { flex: 0 0 auto; font-size: 10.5px; padding: 0 10px; }
+.sheet-foot .rv-f-go { flex: 1 1 auto; font-size: 12px; font-weight: 900; }
+/* 결산 시트는 하단 바가 버튼을 들고 있으므로 본문 아래 여백을 줄인다 */
+.sheet.rv-sheet .sheet-body { padding-bottom: 8px; }
+
+/* ── 🎟 쿠폰 등록 시트 ── */
+.sheet.cpn-sheet { max-width: 680px; }
+.cpn-lead { font-size: 10px; font-weight: 700; color: #bfe0d0; margin-bottom: 7px; line-height: 1.5; }
+.cpn-form { display: flex; gap: 6px; align-items: stretch; }
+.cpn-input {
+  flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 12px;
+  border-radius: 11px; border: 1px solid rgba(200, 241, 105, .38);
+  background: rgba(255, 255, 255, .07); color: #f2ffe0;
+  font-size: 16px; font-weight: 900; letter-spacing: 1.6px; text-transform: uppercase;
+  -webkit-appearance: none; appearance: none;
+}
+.cpn-input::placeholder { letter-spacing: 0; font-size: 12px; font-weight: 600; color: #8fb3a4; text-transform: none; }
+.cpn-input:focus { outline: none; border-color: #c8f169; box-shadow: 0 0 0 2px rgba(200, 241, 105, .20); }
+.cpn-go { flex: 0 0 auto; min-width: 68px; height: 40px; font-size: 12px; font-weight: 900; }
+.cpn-msg {
+  margin-top: 6px; font-size: 10.5px; font-weight: 800; line-height: 1.45;
+  padding: 6px 9px; border-radius: 9px;
+}
+.cpn-msg.ok { background: rgba(200, 241, 105, .13); border: 1px solid rgba(200, 241, 105, .38); color: #e4ffb8; }
+.cpn-msg.bad { background: rgba(255, 120, 100, .13); border: 1px solid rgba(255, 120, 100, .42); color: #ffcdc4; }
+.cpn-list { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 8px; }
+.cpn-card {
+  /* 코드 · 상태(사용 완료/›)를 한 줄에 나눠 앉혀 상태 배지가 코드를 덮지 않게 한다(v151 검수) */
+  position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 6px;
+  padding: 6px 9px 7px; border-radius: 11px; text-align: left;
+  border: 1px solid rgba(242, 201, 106, .34);
+  background: linear-gradient(160deg, rgba(242, 201, 106, .11), rgba(255, 255, 255, .03));
+  color: #f4ffe2; min-height: 46px;
+}
+/* 코드는 제 줄을 다 쓰고, 상태는 태그와 같은 줄 오른쪽 — 긴 코드도 잘리지 않는다 */
+.cpn-card .cpn-code { grid-column: 1 / -1; grid-row: 1; white-space: nowrap; }
+.cpn-card .cpn-tag { grid-column: 1; grid-row: 2; }
+.cpn-card .cpn-rw { grid-column: 1 / -1; grid-row: 3; }
+.cpn-card:active { transform: scale(.985); }
+.cpn-card .cpn-code { font-size: 12px; font-weight: 900; letter-spacing: 1.2px; color: #ffe9b4; }
+.cpn-card .cpn-tag { font-size: 8px; font-weight: 800; color: #9fc3b2; }
+.cpn-card .cpn-rw { font-size: 9px; font-weight: 700; color: #dbedd2; }
+.cpn-card .cpn-st { grid-column: 2; grid-row: 2; justify-self: end; align-self: center; font-style: normal; font-size: 11px; font-weight: 900; color: #c8f169; }
+.cpn-card.done { opacity: .5; border-color: rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .04); }
+.cpn-card.done .cpn-code { color: #cfe0d6; }
+.cpn-card.done .cpn-st { font-size: 8.5px; color: #b9cfc2; letter-spacing: -.2px; }
+.cpn-foot { margin-top: 7px; font-size: 9px; font-weight: 700; color: #9fc3b2; }
+
+/* 844×390 가로 — 입력칸·결과 문구는 왼쪽, 쿠폰 카드 4장은 오른쪽 2×2 로 접어 한 화면에 담는다 */
+@media (max-height: 560px) and (orientation: landscape) {
+  .sheet.cpn-sheet .sheet-body {
+    display: grid; grid-template-columns: 1fr 1.25fr; gap: 6px 10px; align-content: start;
+  }
+  .cpn-lead { grid-column: 1; margin-bottom: 0; }
+  .cpn-form { grid-column: 1; }
+  .cpn-msg { grid-column: 1; }
+  .cpn-list { grid-column: 2; grid-row: 1 / span 3; margin-top: 0; }
+  .cpn-foot { grid-column: 1 / -1; margin-top: 2px; }
+  .cpn-card { min-height: 42px; }
+}
+
+/* v151 — 시상식 시트 하단 바: [구단 결산 보기 →] + 한 줄 안내를 나란히 */
+.sheet-foot .aw-f-go { flex: 1 1 auto; font-size: 12px; font-weight: 900; }
+.sheet-foot .aw-f-note { flex: 0 0 auto; font-size: 8.5px; font-weight: 700; color: #9fc3b2; max-width: 42%; line-height: 1.35; }

@@ -170,6 +170,13 @@
     var st = state();
     if (!force) {
       if (!canShow()) { return false; }
+      /* v151 — 다른 창·경기·결산 중이면 **뜨지 않고 물러난다**(부르는 쪽이 로비에서 다시 시도한다).
+         예전엔 open() 이 무조건 #modal 을 덮어써서 결산 시트를 가리거나 첫 클릭을 먹었다. */
+      if (busy()) { return false; }
+    } else {
+      /* 강제(우편함·상점 팩)는 지금 시트를 일부러 바꾸는 경우만 — 경기·다른 탭·결산 흐름 위에는 안 된다. */
+      var whyF = busyWhy();
+      if (whyF === 'match' || whyF === 'tab' || whyF === 'season') { return false; }
     }
     /* 봤다는 표시도 세이브에 남긴다(옛 기기 기록 LS_SEEN 은 더 이상 판정에 쓰지 않는다) */
     try {
@@ -409,27 +416,62 @@
 
   /* 시트를 닫는 순간(data-v135) 은 closeModal 이 #modal 을 비우므로 따로 할 일이 없다 */
 
-  /* ─────────── 로비 진입 시 1회 자동 팝업 ───────────
-     boot() 가 끝난 뒤 한 번만 시도한다. 창단식·브리핑·오프닝이 떠 있으면 물러난다. */
-  function busy() {
-    var m = document.getElementById('modal');
-    if (m && String(m.className).indexOf('on') >= 0) { return true; }
-    var sec = document.getElementById('m-sec');
-    if (sec && String(sec.className).indexOf('on') >= 0) { return true; }
-    var op = document.getElementById('m-op');
-    if (op && String(op.className).indexOf('on') >= 0) { return true; }
-    var opening = document.getElementById('opening');
-    if (opening && String(opening.className).indexOf('on') >= 0) { return true; }
-    var splash = document.getElementById('title-splash');
-    if (splash && String(splash.className).indexOf('ts-gone') < 0) { return true; }
-    var app = document.getElementById('app');
-    if (app && String(app.className).indexOf('in-match') >= 0) { return true; }
-    return false;
+  /* v151 — 경기 시작(.in-match) 순간 금카드 시트가 떠 있으면 바로 내린다.
+     어떤 틈으로 그려졌더라도 경기 화면 위에 남아 첫 클릭을 먹지 않게 하는 마지막 그물. */
+  function watchMatchStart() {
+    if (!document.body || !global.MutationObserver) { return; }
+    try {
+      new global.MutationObserver(function () {
+        if (!sheetOpen()) { return; }
+        if (String(document.body.className || '').indexOf('in-match') >= 0) { closeSheet(); }
+      }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    } catch (eW) { /* 무시 */ }
   }
+
+  /* ─────────── 로비 진입 시 1회 자동 팝업 ───────────
+     boot() 가 끝난 뒤 한 번만 시도한다. 창단식·브리핑·오프닝이 떠 있으면 물러난다.
+     v151 — 미미 v148 UI 지적(오픈 금카드 시트가 결산 모달·경기 화면 위에 겹쳐 첫 클릭을 가로챔)을 고쳤다:
+       ⓐ 경기 중 표식은 #app 이 아니라 **document.body** 의 .in-match 였다(예전 코드는 엉뚱한 요소를 봤다).
+       ⓑ 시즌 최종전 결과서를 닫으면 200ms 뒤에 시상식/결산 시트가 열린다 — 그 **틈**에 5초 폴링이
+          시트를 띄우면 결산이 덮인다. 이제 autoOpen 은 900ms 뒤 한 번 더 확인한 뒤에 연다.
+       ⓒ 비서 보고 무대(body.sec-open) · 로비가 아닌 탭 · 아직 안 본 결산/시상식도 '바쁨'으로 본다. */
+  function busyWhy() {
+    var m = document.getElementById('modal');
+    if (m && String(m.className).indexOf('on') >= 0) { return 'modal'; }
+    var sec = document.getElementById('m-sec');
+    if (sec && String(sec.className).indexOf('on') >= 0) { return 'sec'; }
+    var op = document.getElementById('m-op');
+    if (op && String(op.className).indexOf('on') >= 0) { return 'opening'; }
+    var opening = document.getElementById('opening');
+    if (opening && String(opening.className).indexOf('on') >= 0) { return 'opening'; }
+    var splash = document.getElementById('title-splash');
+    if (splash && String(splash.className).indexOf('ts-gone') < 0) { return 'splash'; }
+    var bc = String((document.body && document.body.className) || '');
+    if (bc.indexOf('in-match') >= 0) { return 'match'; }
+    if (bc.indexOf('sec-open') >= 0) { return 'sec'; }
+    var app = document.getElementById('app');
+    if (app && String(app.className).indexOf('in-match') >= 0) { return 'match'; }
+    try { if (DS.Match && DS.Match.running) { return 'match'; } } catch (eM) { /* 엔진 미로딩 — 무시 */ }
+    var home = document.getElementById('screen-home');
+    if (home && String(home.className).indexOf('on') < 0) { return 'tab'; }
+    try {
+      var S = DS.game.state();
+      if (S && S.seasonOver && S.seasonReview && !S.seasonReview.seen) { return 'season'; }
+    } catch (eS) { /* 무시 */ }
+    return '';
+  }
+  function busy() { return !!busyWhy(); }
+  var autoT = null;
   function autoOpen() {
     if (openedShown) { return; }        /* 이번 실행에서는 한 번만 */
     if (!canShow() || busy()) { return; }
-    open(false);
+    /* 결산 시트가 열리기 직전(200ms) 틈을 피해 한 박자(900ms) 뒤에 한 번 더 확인한다 */
+    if (autoT) { return; }
+    autoT = global.setTimeout(function () {
+      autoT = null;
+      if (openedShown || !canShow() || busy()) { return; }
+      open(false);
+    }, 900);
   }
   /* 창단식·브리핑을 마치고 로비로 나오는 시점을 놓치지 않게 5초마다 5분간 살펴본다.
      뜨고 나면(openedShown) 스스로 멈춘다. */
@@ -480,6 +522,8 @@
   } else {
     schedule();
   }
+  /* v151 — 경기 시작 감시(겹침 방지 마지막 그물) */
+  watchMatchStart();
 
   /* ─────────── QA 훅 ─────────── */
   DS.V135 = {
@@ -498,6 +542,8 @@
     },
     hasPendingClaim: function () { return !!pendingClaim; },
     /* v141e — 닫기 자동 수령(검수용) */ grantOnClose: grantOnClose, sheetOpen: sheetOpen,
+    /* v151 — 겹침 방지 검수용: 지금 '바쁨'의 이유(modal · sec · opening · splash · match · tab · season) */
+    busy: busy, busyWhy: busyWhy,
     posOf: function (pic) { var c = candOf(pic); return c ? c.pos : null; },
     /* 기기 기록을 지우고 다시 받을 수 있게 되돌린다(검수 전용) */
     reset: function () {
