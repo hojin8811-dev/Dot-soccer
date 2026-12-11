@@ -5058,6 +5058,17 @@
           '<span class="awt-tx"><b>' + esc(T(d.name)) + '</b><em>' + esc(T(d.line)) + ' · ' + esc(d.desc) + '</em></span>' +
           '<span class="awt-st">S' + (rv.season || S.season) + '</span></div>';
       }
+    }
+    /* v148 ① — 우승은 아니어도 승격을 달성한 시즌은 무대에 함께 세운다 */
+    var promoted = !!(rv && rv.outcome === '승격');
+    if (promoted) {
+      ti += '<div class="awt-card promo">' +
+        '<span class="awt-glow"></span>' +
+        '<span class="awt-ic">🎟</span>' +
+        '<span class="awt-tx"><b>' + esc(T('1부 리그 승격')) + '</b><em>' + esc(T('더 높은 무대로')) + ' · ' + esc(T('다음 시즌 1부')) + '</em></span>' +
+        '<span class="awt-st">S' + (rv.season || S.season) + '</span></div>';
+    }
+    if (titles.length || promoted) {
       hero = '<div class="awt-band"><div class="awt-cap">' + esc(T('이번 시즌 트로피')) + '</div>' +
         '<div class="awt-row">' + ti + '</div></div>';
     } else {

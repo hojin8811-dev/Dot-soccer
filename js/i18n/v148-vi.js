@@ -61,5 +61,9 @@
     "2부 준우승": "Á quân hạng 2",
     "FA컵 준우승": "Á quân FA Cup",
     "2위 · 소액 · 새 시즌에 지급": "Hạng 2 · thưởng nhỏ · trả mùa sau"
+,
+    "1부 리그 승격": "Thăng hạng 1",
+    "더 높은 무대로": "Lên sân khấu cao hơn",
+    "다음 시즌 1부": "Mùa sau hạng 1"
   });
 })(window);

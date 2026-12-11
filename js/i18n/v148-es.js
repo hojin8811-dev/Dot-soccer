@@ -61,5 +61,9 @@
     "2부 준우승": "Subcampeón 2.ª",
     "FA컵 준우승": "Subcampeón FA Cup",
     "2위 · 소액 · 새 시즌에 지급": "2.º · premio pequeño · próxima temporada"
+,
+    "1부 리그 승격": "Ascenso a 1.ª",
+    "더 높은 무대로": "A un escenario mayor",
+    "다음 시즌 1부": "1.ª la próxima temporada"
   });
 })(window);

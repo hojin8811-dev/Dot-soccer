@@ -61,5 +61,9 @@
     "2부 준우승": "Div 2 runner-up",
     "FA컵 준우승": "FA Cup runner-up",
     "2위 · 소액 · 새 시즌에 지급": "2nd · small prize · paid next season"
+,
+    "1부 리그 승격": "Promoted to Division 1",
+    "더 높은 무대로": "To a higher stage",
+    "다음 시즌 1부": "Division 1 next season"
   });
 })(window);

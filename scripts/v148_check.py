@@ -477,7 +477,7 @@ def main():
             ck(opened and '시상식' in mi['title'], 'C 2부 2위 시즌 종료 → 시상식 열림', mi['title'])
             tx = mi['text']
             ck('준우승' in tx, 'C 시상식에 준우승 상금 안내', [l for l in tx.split('\n') if '준우승' in l][:2])
-            ck('트로피를 들지 못했습니다' in tx, 'C 우승 없음 문구', '')
+            ck('1부 리그 승격' in tx, 'C 승격 시즌은 시상식에 승격 카드', '1부 리그 승격' in tx)
             shot(pg, 'v148-08-awards-runner-844x390')
             pg.evaluate("""() => { const b = document.querySelector('button[data-act="awtoreview"]'); if (b) { b.click(); } }""")
             pg.wait_for_timeout(800)

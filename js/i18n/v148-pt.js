@@ -61,5 +61,9 @@
     "2부 준우승": "Vice da 2.ª",
     "FA컵 준우승": "Vice da FA Cup",
     "2위 · 소액 · 새 시즌에 지급": "2.º · prêmio pequeno · próxima temporada"
+,
+    "1부 리그 승격": "Acesso à 1.ª",
+    "더 높은 무대로": "Para um palco maior",
+    "다음 시즌 1부": "1.ª na próxima temporada"
   });
 })(window);
