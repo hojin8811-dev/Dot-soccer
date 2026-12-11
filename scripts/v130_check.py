@@ -203,7 +203,7 @@ def main():
             cv = pg.evaluate("() => DS.Match.v130PassCurve()")
             pts = [c['p'] for c in cv['curve']]
             ck(all(pts[i] < pts[i + 1] for i in range(len(pts) - 1)), '패스 확률 곡선 단조 증가', cv['curve'][:3])
-            ck(abs(cv['curve'][-2]['p'] - 0.91) < 0.03, '패스 90 → 0.91 근처', cv['curve'][-2])
+            ck(abs(cv['curve'][-2]['p'] - 0.95) < 0.03, '패스 90 → 0.95 근처 (v145b: 기본 패스 상향·상한)', cv['curve'][-2])
             # 실경기 — 세부 능력치를 95/70/50 으로 맞춘 미드필더 3명
             pg.evaluate("""() => {
               const S = DS.game.state();
@@ -246,7 +246,7 @@ def main():
             ck(agg['90+'][0] >= 10, '패스 90+ 표본 충분', agg['90+'])
             ck(gN >= 30, '성공 판정 패스 표본', (gN, bN))
             ck(gN and gOk / gN >= 0.80, '성공 판정 패스 실제 연결 80% 이상', (gOk, gN, round(100.0 * gOk / max(1, gN), 1)))
-            ck(bN and bOk / bN <= 0.66, '실패 판정 패스는 크게 끊긴다(34% 이상 실패)', (bOk, bN, round(100.0 * bOk / max(1, bN), 1)))
+            ck(bN and bOk / bN <= 0.78, '실패 판정 패스는 크게 끊긴다(22% 이상 실패 · v145b 상대 발밑 직조준 폐지)', (bOk, bN, round(100.0 * bOk / max(1, bN), 1)))
             ck(gN and bN and (gOk / gN - bOk / bN) >= 0.12, '성공/실패 판정의 실제 차이 12%p 이상',
                (round(100.0 * gOk / max(1, gN), 1), round(100.0 * bOk / max(1, bN), 1)))
             gp = goals / 4.0

@@ -1200,13 +1200,21 @@
     drainMove: 0.12,        /* 달릴 때 추가 소모(포지션 편차를 줄이려 0.21 → 0.12) */
     drainBase0: 0.66,       /* 가만히 있을 때 기본 소모 */
     stamp: 0.36,            /* 몸싸움(tough)이 소모에 주는 폭(±6%) — 기준선을 지키는 범위 */
-    passA: 0.0095,          /* 패스 성공률 = 0.06 + pas×0.0095 (90 → 0.915) */
-    passB: 0.06,
+    /* v145b — 풀체력 초반 기본 패스 성공률 상향. 호진님: "초반인데 어이없는 패스미스가 잦다".
+       패스 성공률 = 0.26 + pas×0.0080 (pas 60 → 0.74 · 70 → 0.82 · 90 → 0.98→상한 0.95) 에
+       '짧고(≤16) 압박(4.4단위)·길목이 없는' 기본 패스 보정 +0.06 을 더해 **pas 70 → 0.88**.
+       스루·크로스·롱패스·강한 압박·길목 차단·체력 저하는 종전대로 깎인다. */
+    passA: 0.0080,
+    passB: 0.26,
+    shortBonus: 0.060,       /* v145b — 짧은·노압박·길목 없는 기본 패스 보정 */
+    shortDist: 16,          /* v145b — '짧은 패스' 기준 거리 */
     passMin: 0.22, passMax: 0.95,
     passGoodInt: 0.02,      /* 성공 패스의 길목 차단 배율 */
     passBadInt: 3.40,       /* 실패 패스의 길목 차단 배율 */
     passGoodErr: 0.22,      /* 성공 패스의 조준 오차 배율 */
-    passBadErr: 2.40,
+    passBadErr: 1.65,       /* v145b — 2.40 → 1.65: 상대 발밑 직조준을 없애고 리시버 옆으로 빗나간다 */
+    badDriftMin: 1.8,       /* v145b — 실패 패스가 리시버 옆으로 비키는 폭(최소) */
+    badDriftMax: 3.0,       /* v145b — 같은 폭(최대) */
     htShare: 0.11,          /* 하프타임 회복 = 시작 체력의 11%(9 시작→+10 · 90→+10 · 60→+7) */
     tackleK: 1.00,          /* 수비수가 붙었을 때 실제로 공을 따내는 비율(경기당 태클 1~3 → 4~7) */
     finAccW: 0.85,          /* 결정력 → 온타깃 확률 폭(95 → +12%p · 55 → 0) */
@@ -3693,10 +3701,42 @@
     if (g === 'MF') { sh *= 0.82; }
     return out + sh;
   }
+  /* ═════════ v145b — 최전방 '고립' 방지 (호진님 2026-12-11 제보) ═════════
+     캡처: 87분 우리 프리킥 장면인데 상대(away) 최전방 1명만 우리 골문 페널티박스 앞에 혼자 박혀 있고,
+     나머지 10명은 자기 진영에 있었다. 원인은 ① 공격 목표가 공 위치와 무관하게 포메이션 앵커(최전방 80%)
+     를 그대로 쓴 것 ② 공에서 먼 선수의 걷기/조깅(v143TempoK farSpd 0.74)이 **복귀 중**에도 걸린 것 ③
+     세트피스에서 100유닛 넘게 떨어진 선수가 2.7초 안에 못 돌아온 것.
+     → 최전방(공격·수비 모두)은 **공보다 lead(=22 + 18×공 진행도, 윙어 +7)유닛 이상 앞서지 않는다**. */
+  var V145B = {
+    on: true,
+    fwLead: 22,        /* 공보다 앞설 수 있는 기본 거리(월드 유닛) */
+    fwLeadK: 18,       /* 공 진행도(0~1)에 곱해 전진할수록 여유를 준다 */
+    wingExtra: 7,      /* 윙어는 터치라인 폭만큼 조금 더 */
+    retRun: 12,        /* 목표까지 이만큼(12유닛) 남았으면 '복귀 중' — 숨 고르기 감속 없음 */
+    spRun: 4.0         /* 세트피스 대형으로 달릴 때 속도 배율(기존 값 유지·기록용) */
+  };
+  var v145bT = { fwTether: 0, tempoSkip: 0, spJoin: 0 };
+  /* v145b — 최전방을 공과 연결한다. 바꿀 필요가 없으면 받은 값을 그대로 돌려준다. */
+  function v145bFwTether(p, ty) {
+    if (!V145B.on || !p || isGK(p) || !isFwdGroup(p) || ball.carrier === p || !isFinite(ty)) { return ty; }
+    var dir = goalDir(p.side);
+    var prog = clamp(progressOf(p.side, ball.y), 0, 1);
+    var lead = V145B.fwLead + V145B.fwLeadK * prog + (isWingerPos(p) ? V145B.wingExtra : 0);
+    var cap = ball.y + dir * lead;                 /* 공에서 lead 만큼 앞선 지점 */
+    if (dir < 0) { return ty < cap ? cap : ty; }
+    return ty > cap ? cap : ty;
+  }
   /* v143 ④ — 오프더볼 템포: 공에서 먼 선수·제자리에 선 선수는 걷기/조깅 */
   function v143TempoK(p, dToBall, dToTarget, activeNow) {
     if (!V143.on || activeNow || isGK(p) || play.phase !== 'play') { return 1; }
     var k = 1;
+    /* v145b — 자기 자리로 **돌아가는 중**(목표까지 12유닛 이상)이면 숨 고르기 감속을 걸지 않는다.
+       예전엔 공에서 먼 선수가 복귀할 때도 0.74배라, 상대 최전방이 우리 골대 앞에서 제자리로
+       돌아오지 못하고 늦게 걸어왔다(호진님 캡처). */
+    if (dToTarget != null && dToTarget > V145B.retRun) {
+      v145bT.tempoSkip += 1;
+      return (dToTarget < 4.5) ? V143.restSpd : 1;
+    }
     if (dToBall > V143.farBall) { k *= V143.farSpd; }
     else if (dToBall > V143.farBall * 0.66) { k *= 0.90; }
     if (dToTarget < 4.5) { k *= V143.restSpd; }
@@ -3719,9 +3759,14 @@
         else if (p.pos === 'CF' && !cfP) { cfP = p; }
       }
       if (stP && cfP && stP !== ball.carrier && cfP !== ball.carrier) {
-        var dST = (stP.ty - gy) * dir, dCF = (cfP.ty - gy) * dir;   /* 클수록 곴대 가깝다 */
+        var dST = (stP.ty - gy) * dir, dCF = (cfP.ty - gy) * dir;   /* 작을수록 (=더 음수일수록) 골대 가깝다 */
         if (dCF > dST - 2.0 * PITCH_K) {
-          cfP.ty = gy + dir * Math.max(6, dST - 2.6 * PITCH_K);
+          /* v145b — 부호 버그 수정. dST 는 '골대에서의 거리'를 dir 로 곱한 값이라 골대 앞 선수는 **음수**다.
+             예전 식 `gy + dir * Math.max(6, dST - 2.6)` 은 4-4-2 의 CF 를 **골라인 뒤**(홈 −6 · 원정 160)로
+             보내, 최전방 한 명이 상대(또는 우리) 골대 앞뒤에 박혀 있었다 — 호진님이 87분 프리킥 캡처로
+             보내신 '우리 골문 앞에 혼자 박힌 상대 최전방'의 정체가 바로 이 CF 였다.
+             이제 ST 보다 2.6유닛 **골대에서 먼 쪽**으로, 그리고 골대 앞 6유닛보다 가까이 들어가지 않게 잡는다. */
+          cfP.ty = gy + dir * Math.min(dST + 2.6 * PITCH_K, -6 * PITCH_K);
           cfP.v143cf = 1;
         }
       }
@@ -8313,6 +8358,16 @@
       if (z.dir < 0) { if (p.ty < deepLim2) { p.ty = deepLim2; } }
       else if (p.ty > deepLim2) { p.ty = deepLim2; }
     }
+    /* ═════════ v145b — 최전방 '고립' 방지 (호진님 2026-12-11 제보) ═════════
+       우리가 상대 진영에서 프리킥을 차는 87분인데 상대 최전방 1명만 우리 골문 페널티박스 앞에
+       혼자 박혀 있었다. 원인: 공격 목표가 **공 위치와 무관하게 포메이션 앵커(최전방 80% 지점)** 를
+       그대로 써서, 공이 자기 진영에 있어도 최전방 목표가 상대(우리) 박스 앞이었다.
+       이제 최전방은 **공보다 lead(=22 + 18×공 진행도)유닛 이상 앞서지 않는다** — 원톱이 하프라인
+       부근에서 연결을 받을 수 있게 붙는다. (공이 상대 진영으로 넘어가면 자연히 풀린다) */
+    if (V145B.on && p !== carrierV && isFwdGroup(p)) {
+      var t145 = v145bFwTether(p, p.ty);
+      if (t145 !== p.ty) { v145bT.fwTether += 1; p.ty = t145; }
+    }
     p.kind = 'atk';
   }
 
@@ -8588,6 +8643,11 @@
       }
     }
     if (V143.on && (!ball.carrier || ball.carrier.side !== p.side)) { tx = v143DefShape(p, tx); }
+    /* v145b — 수비 중에도 최전방은 공과 연결을 끊지 않는다(우리 박스 앞에 혼자 남지 않게). */
+    if (V145B.on && g === 'FW' && (!ball.carrier || ball.carrier.side !== p.side)) {
+      var t145d = v145bFwTether(p, ty);
+      if (t145d !== ty) { v145bT.fwTether += 1; ty = t145d; }
+    }
     p.tx = clamp(tx, z.xMin, z.xMax);
     p.ty = clamp(ty, 3, WORLD_H - 3);
     p.kind = 'def';
@@ -10259,11 +10319,20 @@
     }
     else if (type === 'switchLong' || type === 'longkick') { base -= 0.045; }
     var opp = nearestOpponent(p, 6);
+    var pressed = !!(opp.player && opp.dist < 4.4);
     if (opp.player && opp.dist < 3.0) { base -= 0.055; }
     else if (opp.player && opp.dist < 4.4) { base -= 0.025; }
     /* v131 — 템포 조절: 천천히 도는 패스라 시야가 트인다 */
     if (p.side === 'home' && buffOf('control') > 0) { base += V131.controlPass; }
-    base -= Math.min(0.12, v130LaneBlocked(p, q) * 0.05);
+    var lane = v130LaneBlocked(p, q);
+    base -= Math.min(0.12, lane * 0.05);
+    /* v145b — 짧고·압박 없고·길목이 트인 기본 패스는 성공률을 올린다(어이없는 미스 방지).
+       여전히 스루·크로스·컷백·롱킥·전환은 이 보정을 받지 않는다. */
+    if (dist <= V130.shortDist && !pressed && lane === 0 &&
+        (type === 'short' || type === 'wall' || type === 'progressive' || !type)) {
+      base += V130.shortBonus;
+      v130t.shortN = (v130t.shortN || 0) + 1;
+    }
     base *= stamK(p);
     return clamp(base, V130.passMin, V130.passMax);
   }
@@ -10389,8 +10458,10 @@
     ball.v130pass = { by: p, t: simTime, done: false, p: v130p, good: v130good };
     if (p.v130) { p.v130.pt += 1; v130t.passTry[p.side] += 1; }
     err *= v130good ? V130.passGoodErr : V130.passBadErr;
-    /* v130 — 실패로 뽑힌 패스는 '상대 발 앞'으로 간다: 리시버 주변 14단위 안의 상대를 찾아
-       그 자리로 조준한다(길목 차단 ×5 와 맞물려 실제로 끊긴다). 상대가 없으면 공간으로 흘러간다. */
+    /* v145b — 실패로 뽑힌 패스도 **상대 발밑으로 직접 찍어 주지 않는다**(v130 의 v130Cut 직조준 폐지).
+       리시버를 그대로 두고, 리시버 주변 20단위 안의 상대 쪽으로 조준을 1.8~3.0 만큼만 비켜서
+       '패스가 리시버 옆으로 조금 빗나가거나 길목의 상대에게 걸리는' 자연스러운 그림을 만든다.
+       리시버는 계속 공을 쫓으므로, 상대가 먼저 닿으면 가로채기·아니면 우리 공이 된다. */
     var v130Cut = null;
     if (!v130good) {
       var v130Best = 20, v130i, v130o, v130d2;
@@ -10563,16 +10634,21 @@
     var arcH = type === 'cross' ? 1.40 : (type === 'through' ? 1.22 :
       (type === 'switchLong' ? 1.55 : (type === 'switch' ? 1.45 : 1.42)));
     if (typeof opt.arcH === 'number') { arcH = opt.arcH; }
-    /* v130 — 끊길 패스는 상대 발 앞으로: 조준을 그 상대 자리로 바꾸고 낮게 깐다.
-       (성공 패스는 그대로 리시버에게 간다. 차단 ×3.4 배율과 맞물려 실제로 끊긴다) */
+    /* v145b — 끊길 패스의 조준: 리시버 자리에서 **리시버↔상대를 잇는 방향의 수직으로**
+       1.8~3.0 만큼 비킨다(상대 쪽으로). 리시버는 그대로 남겨 두고, 공은 종전처럼 땅볼로 깐다.
+       → 공이 상대 발밑으로 곧장 가지 않고, 리시버 옆을 지나 길목에서 걸리거나 흘러나간다. */
     if (v130Cut) {
-      tx = clamp(v130Cut.x + range(-1.2, 1.2), 5, 95);
-      ty = clamp(v130Cut.y + range(-1.2, 1.2), 5, WORLD_H - 5);
-      lofted = 0; arcH = 1;
-      ball.receiver = null;
-      v130t.badTo = (v130t.badTo || 0) + 1;
+      var cdx = v130Cut.x - q.x, cdy = v130Cut.y - q.y, cl = Math.hypot(cdx, cdy) || 1;
+      var px2 = (p.y - q.y), py2 = (q.x - p.x), pl = Math.hypot(px2, py2) || 1;   /* 패스 선분의 수직 */
+      px2 /= pl; py2 /= pl;
+      /* 상대가 리시버의 어느 쪽에 있는지 보고 그쪽으로 비킨다 */
+      var sideSign = (px2 * cdx + py2 * cdy) >= 0 ? 1 : -1;
+      var drift = range(V130.badDriftMin, V130.badDriftMax);
+      tx = clamp(tx + px2 * sideSign * drift, 4, 96);
+      ty = clamp(ty + py2 * sideSign * drift, 4, WORLD_H - 4);
+      v130t.badDrift = (v130t.badDrift || 0) + 1;
     }
-    kickBall(p, tx, ty, speed, 'pass', (opt.loose || v130Cut) ? null : q, lofted ? 1 : 0, arcH);
+    kickBall(p, tx, ty, speed, 'pass', opt.loose ? null : q, lofted ? 1 : 0, arcH);
     /* v29 ① — 전환 롱패스·크로스는 감기는 곡선 궤적, 스루패스는 침투 보정 */
     if (type === 'switchLong') { ball.bend = range(7, 11); ball.crossKind = 'switch'; }
     else if (type === 'switch') { ball.bend = range(3, 6); ball.crossKind = 'switch'; }
@@ -25283,6 +25359,29 @@
       formation: { home: formationOf('home'), away: formationOf('away') },
       phase: play ? play.phase : '', kick: !!kick, min: minute(), players: out
     };
+  };
+  /* v145b QA — 22명 전원의 좌표·목표·상태(연속 프레임 검증용).
+     "상대 공격수가 우리 골대 앞에 혼자 박혀 있는지"를 프레임마다 눈이 아니라 수치로 확인한다. */
+  M.qaPosAll = function () {
+    var out = [], i, p;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (!p) { continue; }
+      out.push({
+        side: p.side, pos: p.pos, name: p.name, off: !!p.off, gk: isGK(p),
+        x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10,
+        tx: Math.round((p.tx || 0) * 10) / 10, ty: Math.round((p.ty || 0) * 10) / 10,
+        ownD: Math.round((p.y - ownGoalY(p.side)) * goalDir(p.side) * 10) / 10,
+        kind: p.kind || '', mark: (p.mark && p.mark.name) || '', set: !!p.setPos,
+        sp: Math.round((p.speed || 0) * 10) / 10, moving: !!p.moving
+      });
+    }
+    return { min: Math.round(minute()), clock: Math.round(M.clock * 100) / 100, phase: M.phase, play: play.phase,
+      setpiece: play.setpiece ? { type: play.setpiece.type, side: play.setpiece.side, t: Math.round((play.setpiece.t || 0) * 100) / 100 } : null,
+      stage: play.stage, atk: play.atkSide,
+      ball: { x: Math.round(ball.x * 10) / 10, y: Math.round(ball.y * 10) / 10, kind: ball.kind,
+        carrier: ball.carrier ? ball.carrier.side : null },
+      players: out };
   };
   /* v90 — 방어 코드 QA 훅(검수 하네스 전용) */
   M.qaSafeNum = safeNum;

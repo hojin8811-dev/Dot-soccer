@@ -159,10 +159,10 @@ def main():
               return out; }""")
             ck(v['i18n'] == 6, '[A] index.html 이 v145 사전 6개를 부른다', v['i18n'])
             ck(v['css'] == 1, '[A] css/v145.css 가 걸려 있다', v['css'])
-            ck(v['sw'] == 'dot-soccer-v145-20261211-1', '[A] sw.js 캐시 이름', v['sw'])
+            ck(v['sw'] == 'dot-soccer-v145b-20261211-1', '[A] sw.js 캐시 이름 (v145b)', v['sw'])
             ck(all(s == 200 for _, s in v['files']), '[A] v145 자산 HTTP 200', v['files'])
             html = pg.content()
-            ck(html.count('b=168') >= 150 and 'b=167' not in html, '[A] 버전 문자열 ?v=145&b=168', html.count('b=168'))
+            ck(html.count('b=169') >= 150 and 'b=168' not in html, '[A] 버전 문자열 ?v=145&b=169 (v145b)', html.count('b=169'))
             ck(not ERRS, '[A] 첫 로드 콘솔/페이지 오류 0', ERRS[:2])
             pg.close()
 
