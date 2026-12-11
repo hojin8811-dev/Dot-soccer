@@ -7890,3 +7890,121 @@ body:not(.lang-ko) .wk-badge .wk-b-wage { font-size: 9px; }
 @media (orientation: portrait) {
   .lobby, #screen-home.has-brief .lobby { height: auto; }
 }
+
+/* ═══════════════ v148 — 시즌 시상식(1단계) · 6종 트로피 캐비닛 · 선수 커리어 ═══════════════
+   ① 시즌 종료 2단계: 어두운 스포트라이트 무대의 '시즌 시상식' 을 먼저 열고 [구단 결산 보기 →] 로 넘어간다.
+   ② 트로피 캐비닛: 6종 대회를 2×3 그리드로 나눠 각각 회수·최근 시즌을 보여 준다.
+   ③ 선수 상세·명예의 전당: 통산 트로피·수상 칩.
+   844×390 가로 화면에서 잘리지 않게 글자·여백을 작게 잡았다. */
+
+/* ── ① 시상식 무대 ───────────────────────────────────────────── */
+#modal .sheet.awc-sheet {
+  background:
+    radial-gradient(120% 78% at 50% -12%, rgba(255, 216, 130, .22) 0%, rgba(255, 190, 90, .06) 42%, rgba(0, 0, 0, 0) 70%),
+    radial-gradient(80% 60% at 50% 108%, rgba(200, 241, 105, .10) 0%, rgba(0, 0, 0, 0) 70%),
+    linear-gradient(172deg, #12100a 0%, #0d1c16 46%, #080f0c 100%);
+  border: 1px solid rgba(255, 214, 130, .34);
+  box-shadow: 0 -14px 48px rgba(0, 0, 0, .66), inset 0 1px 0 rgba(255, 226, 160, .16);
+}
+#modal .sheet.awc-sheet .sheet-head { border-bottom: 1px solid rgba(255, 214, 130, .26); background: rgba(255, 208, 120, .05); }
+#modal .sheet.awc-sheet .sheet-head b { color: #ffe7b4; letter-spacing: .6px; text-shadow: 0 0 12px rgba(255, 200, 100, .35); }
+#modal .sheet.awc-sheet .sheet-body { padding: 7px 9px 9px; }
+.awt-band { border-radius: 12px; border: 1px solid rgba(255, 214, 130, .26); background: rgba(255, 226, 160, .05); padding: 6px 7px 7px; }
+.awt-cap { font-size: 8px; font-weight: 900; letter-spacing: 1.1px; color: rgba(255, 226, 160, .78); margin-bottom: 4px; }
+.awt-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: stretch; }
+.awt-card { position: relative; overflow: hidden; display: flex; align-items: center; gap: 6px; flex: 1 1 168px; min-width: 0;
+  min-height: 44px; padding: 6px 8px; border-radius: 11px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .05); }
+.awt-card .awt-glow { position: absolute; inset: -40% -10% auto -10%; height: 120%;
+  background: radial-gradient(60% 60% at 30% 20%, rgba(255, 236, 180, .30), rgba(0, 0, 0, 0) 70%); pointer-events: none; }
+.awt-card .awt-ic { position: relative; flex: 0 0 auto; font-size: 26px; line-height: 1; filter: drop-shadow(0 2px 6px rgba(255, 190, 80, .45)); }
+.awt-card .awt-tx { position: relative; min-width: 0; flex: 1 1 auto; }
+.awt-card .awt-tx b { display: block; font-size: 11.5px; font-weight: 900; color: #fff3d2; letter-spacing: -.3px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.awt-card .awt-tx em { display: block; font-style: normal; font-size: 8px; font-weight: 800; color: rgba(255, 232, 190, .72); margin-top: 1px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.awt-card .awt-st { position: relative; margin-left: auto; flex: 0 0 auto; font-size: 8.5px; font-weight: 900; color: #ffdf9c;
+  border: 1px solid rgba(255, 214, 130, .38); border-radius: 7px; padding: 1px 5px; }
+.awt-card.silver { border-color: rgba(214, 226, 236, .42); background: linear-gradient(150deg, rgba(214, 226, 236, .16), rgba(255, 255, 255, .03)); }
+.awt-card.silver .awt-ic { filter: drop-shadow(0 2px 6px rgba(210, 226, 240, .55)); }
+.awt-card.gold { border-color: rgba(255, 214, 110, .55); background: linear-gradient(150deg, rgba(255, 206, 90, .20), rgba(255, 255, 255, .03)); }
+.awt-card.cup { border-color: rgba(150, 210, 255, .40); }
+.awt-card.cont { border-color: rgba(120, 220, 190, .40); }
+.awt-card.cwc { border-color: rgba(190, 170, 255, .40); }
+.awt-card.wc { border-color: rgba(255, 190, 120, .55); background: linear-gradient(150deg, rgba(255, 178, 74, .22), rgba(255, 255, 255, .03)); }
+.awt-band.none { border-color: rgba(255, 255, 255, .10); background: rgba(255, 255, 255, .03); }
+.awt-none { font-size: 9.5px; font-weight: 800; color: rgba(226, 240, 230, .66); }
+.awc-sub { display: flex; align-items: baseline; gap: 6px; margin: 8px 0 3px; flex-wrap: wrap; }
+.awc-sub b { font-size: 11px; font-weight: 900; color: #ffe7b4; letter-spacing: -.2px; }
+.awc-sub span { font-size: 8px; font-weight: 800; color: rgba(255, 232, 190, .62); }
+.aww-row { display: flex; align-items: center; gap: 7px; padding: 5px 7px; margin-top: 4px; border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, .10); background: rgba(255, 255, 255, .04); }
+.aww-row.me { border-color: rgba(255, 206, 96, .72); background: linear-gradient(120deg, rgba(255, 198, 80, .18), rgba(255, 255, 255, .04));
+  box-shadow: 0 0 0 1px rgba(255, 206, 96, .22), 0 3px 12px rgba(255, 180, 60, .16); }
+.aww-ic { flex: 0 0 auto; font-size: 15px; }
+.aww-mid { min-width: 0; flex: 1 1 auto; }
+.aww-lb { font-size: 8px; font-weight: 900; letter-spacing: .4px; color: rgba(255, 232, 190, .72); }
+.aww-ours { display: inline-block; font-size: 7.5px; font-weight: 900; color: #16240c; background: linear-gradient(180deg, #ffe08a, #f2b73c);
+  border-radius: 6px; padding: 1px 4px; margin-left: 4px; white-space: nowrap; vertical-align: 1px; }
+.aww-nm { font-size: 11px; font-weight: 900; color: #fdf6e4; display: flex; align-items: center; gap: 5px; }
+.aww-nm em { font-style: normal; font-size: 7.5px; font-weight: 800; color: rgba(255, 232, 190, .62); }
+.aww-ms { font-size: 8.5px; font-weight: 700; color: rgba(255, 240, 205, .80); margin-top: 1px; line-height: 1.35; }
+.aww-badge { flex: 0 0 auto; font-size: 9px; font-weight: 900; color: #1a1206;
+  background: linear-gradient(180deg, #ffe08a, #eeb03a); border-radius: 8px; padding: 2px 6px; white-space: nowrap; }
+.awc-xi { margin-top: 6px; }
+.awc-xi .aww-lb { margin-bottom: 3px; }
+.awc-ours { margin-top: 3px; }
+.awc-run { margin-top: 6px; font-size: 9px; font-weight: 800; color: #ffe0a2; line-height: 1.5;
+  border: 1px dashed rgba(255, 214, 130, .34); border-radius: 9px; padding: 5px 7px; background: rgba(255, 206, 120, .06); }
+.awc-btns { margin-top: 9px; }
+#modal .sheet.awc-sheet .btn.primary { background: linear-gradient(180deg, #ffe08a, #e8a92c); color: #1a1206;
+  border: 1px solid rgba(255, 236, 180, .8); box-shadow: 0 4px 16px rgba(255, 180, 60, .30); font-weight: 900; }
+#modal .sheet.awc-sheet .aw-pill { background: rgba(255, 255, 255, .08); }
+#modal .sheet.awc-sheet .aw-pill.me { background: rgba(255, 206, 96, .26); border: 1px solid rgba(255, 206, 96, .55); color: #fff2cf; }
+
+/* ── ② 트로피 캐비닛 6종 ─────────────────────────────────────── */
+.tr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 5px; }
+.tr-cell { display: flex; align-items: center; gap: 5px; padding: 5px 6px; border-radius: 9px;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, .30); }
+.tr-cell.off { opacity: .58; }
+.tr-cell .tr-ic { flex: 0 0 auto; font-size: 16px; line-height: 1; }
+.tr-cell .tr-nb { min-width: 0; flex: 1 1 auto; }
+.tr-cell .tr-nb b { display: block; font-size: 9.5px; font-weight: 900; color: var(--ink); letter-spacing: -.2px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr-cell .tr-nb em { display: block; font-style: normal; font-size: 6.5px; font-weight: 800; color: var(--ink3); letter-spacing: .3px; }
+.tr-cell .tr-ct { flex: 0 0 auto; font-size: 10px; font-weight: 900; color: #2f5410; }
+.tr-cell .tr-ct.zero { color: var(--ink3); }
+.tr-cell .tr-se { flex: 0 0 auto; font-size: 7px; font-weight: 800; color: #a5571f; }
+.tr-cell.on.silver { border-color: rgba(150, 168, 182, .55); background: linear-gradient(150deg, rgba(206, 220, 232, .55), rgba(255, 255, 255, .30)); }
+.tr-cell.on.gold { border-color: rgba(214, 158, 40, .55); background: linear-gradient(150deg, rgba(255, 224, 138, .55), rgba(255, 255, 255, .30)); }
+.tr-cell.on.cup { border-color: rgba(90, 150, 200, .45); }
+.tr-cell.on.cont { border-color: rgba(40, 150, 120, .45); }
+.tr-cell.on.cwc { border-color: rgba(130, 110, 200, .45); }
+.tr-cell.on.wc { border-color: rgba(214, 130, 40, .55); }
+@media (orientation: landscape) {
+  .tr-grid { grid-template-columns: repeat(3, 1fr); }
+}
+#modal .sheet.hb-sheet .tr-cell { background: rgba(255, 255, 255, .045); border-color: rgba(255, 255, 255, .10); }
+#modal .sheet.hb-sheet .tr-cell .tr-nb b { color: #eaf6dd; }
+#modal .sheet.hb-sheet .tr-cell .tr-nb em, #modal .sheet.hb-sheet .tr-cell .tr-ct.zero { color: rgba(233, 244, 221, .62); }
+#modal .sheet.hb-sheet .tr-cell .tr-ct { color: #c8f169; }
+#modal .sheet.hb-sheet .tr-cell .tr-se { color: #ffd98a; }
+
+/* ── ③ 선수 커리어 칩 ────────────────────────────────────────── */
+.hn-wrap { display: flex; flex-wrap: wrap; gap: 3px; margin: 2px 0 4px; }
+.hn-chip { display: inline-flex; align-items: center; gap: 2px; font-size: 8.5px; font-weight: 900;
+  padding: 2px 5px; border-radius: 7px; border: 1px solid var(--line); background: rgba(255, 255, 255, .45); color: var(--ink2); }
+.hn-chip.ttdiv1, .hn-chip.ttdiv2 { border-color: rgba(214, 158, 40, .45); background: rgba(255, 224, 138, .45); color: #5a3f08; }
+.hn-chip.ttdiv2 { border-color: rgba(150, 168, 182, .55); background: rgba(206, 220, 232, .55); color: #33454f; }
+.hn-chip.ttcup { border-color: rgba(90, 150, 200, .40); }
+.hn-chip.ttcont { border-color: rgba(40, 150, 120, .40); }
+.hn-chip.ttcwc { border-color: rgba(130, 110, 200, .40); }
+.hn-chip.ttwc { border-color: rgba(214, 130, 40, .50); background: rgba(255, 220, 180, .45); color: #6a3a08; }
+.hn-chip.awmvp, .hn-chip.awscorer { border-color: rgba(200, 132, 42, .45); background: rgba(255, 236, 190, .50); color: #6a4a08; }
+.hn-empty { font-size: 9px; font-weight: 700; color: var(--ink3); padding: 3px 1px 5px; }
+.hof-row .hof-cr { grid-column: 1 / -1; margin-top: 2px; }
+.hof-row .hof-cr .hn-chip { font-size: 7.5px; padding: 1px 4px; }
+#modal .sheet .hn-chip { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .14); color: #dcefe2; }
+#modal .sheet .hn-chip.ttdiv1, #modal .sheet .hn-chip.awmvp, #modal .sheet .hn-chip.awscorer { background: rgba(255, 214, 130, .16); border-color: rgba(255, 214, 130, .34); color: #ffe3ab; }
+#modal .sheet .hn-chip.ttdiv2 { background: rgba(206, 220, 232, .16); border-color: rgba(206, 220, 232, .34); color: #e3edf5; }
+#modal .sheet .hn-empty { color: rgba(233, 244, 221, .62); }
+#modal .sheet .hof-row .hof-cr .hn-chip { color: #dcefe2; }

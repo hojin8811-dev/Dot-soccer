@@ -499,6 +499,9 @@
         w.alive = false;
         out.champion = true;
         s.wc.trophies = (s.wc.trophies || 0) + 1;
+        /* v148 ② — 트로피 캐비닛 '최근 우승 시즌' 기록(구세이브 방어) */
+        if (!Array.isArray(s.wc.seasons)) { s.wc.seasons = []; }
+        s.wc.seasons.push(s.season || 0);
       }
     }
     return out;

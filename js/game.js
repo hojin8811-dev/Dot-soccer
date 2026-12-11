@@ -82,6 +82,13 @@
   var CUP_PRIZE = [900, 1500, 2400, 3600, 6000];
   var CUP_FANS = [40, 60, 90, 130, 220];
   var CUP_CHAMP = 12000;
+  /* v148 ⑤ — 호진님 지시: "2부 준우승 이나 fa컵 준우승 소액이라도 줘".
+     기존 경제(원정 수입·게이트·드링크·우승 상금)는 그대로 두고, 준우승 두 자리에만 소액을 더한다.
+       · FA컵 준우승(결승 패배) 3,800원 — 우승 12,000원의 약 32%. 결승에서 진 그 경기 직후 입금.
+       · 2부 리그 준우승(2위) 1,200원 — 2부 우승(8,000 → INCOME_K 0.58 = 4,600) 대비 소액 보너스.
+         새 시즌 시작 때 다른 시즌 보상과 함께 입금하고, 결산 화면 '시즌 보상'에 줄로 보여 준다. */
+  var CUP_RUNNER = 3800;
+  var DIV2_RUNNER = 1200;
   var CUP_TIERS = ['32강', '16강', '8강', '4강', '결승 진출', '우승'];
 
   var S = null;
@@ -4229,6 +4236,8 @@
       }
     } else {
       c.out = true;
+      /* v148 ⑤ — 자동 결산으로 결승에서 진 경우에도 준우승 상금은 같다 */
+      if (idx === CUP_ROUNDS.length - 1) { cupRunnerPrize(null); }
     }
   }
   function cupUserTie(idx) {
@@ -4326,6 +4335,8 @@
       S.fans += 300;
       c.trophies = (c.trophies || 0) + 1;
     }
+    /* v148 ⑤ — FA컵 준우승(결승 패배) 소액 상금. 결승에서 진 그 시점에 바로 입금한다. */
+    if (idx === CUP_ROUNDS.length - 1 && !won) { cupRunnerPrize(out); }
     if (!won) {
       var guard = 0;
       while (c.r < CUP_ROUNDS.length && guard++ < 6) { cupResolveRound(c.r); cupAdvance(c.r); c.r++; }
@@ -4350,6 +4361,19 @@
       (out.pk ? ' (PK ' + out.pk[0] + '-' + out.pk[1] + ')' : '') + (won ? ' 승' : ' 패'));
     return out;
   }
+  function cupRunnerPrize(out) {
+    var c = S.cup;
+    if (!c) { return 0; }
+    /* 한 시즌에 한 번만 — 자동 결산과 실제 경기가 겹칙지 않게 시즌으로 막는다 */
+    if (c.runnerSeason === S.season) { return 0; }
+    c.runnerSeason = S.season;
+    c.runner = true;
+    S.money += CUP_RUNNER;
+    S.fans += 60;
+    if (out) { out.runner = true; out.prize = (out.prize || 0) + CUP_RUNNER; out.fans = (out.fans || 0) + 60; }
+    S.log.push('FA컵 준우승 — ' + fmt(CUP_RUNNER) + ' · 팬 +60');
+    return CUP_RUNNER;
+  }
   function cupFinishSeason() {
     var c = S.cup;
     if (!c || !c.init) { return; }
@@ -4361,6 +4385,9 @@
     }
     c.best = Math.max(c.best || 0, won);
     if (!c.champion && c.rounds[4] && c.rounds[4][0]) { c.champion = c.rounds[4][0].win; }
+    /* v148 ⑤ — 시즌 말 자동 결산으로 결승에서 진 경우에도 준우승 상금을 준다(한 시즌 1회) */
+    var finTie = cupUserTie(CUP_ROUNDS.length - 1);
+    if (!c.champion && finTie && finTie.win && finTie.win !== 'me') { cupRunnerPrize(null); }
     var lastH = c.history.length ? c.history[c.history.length - 1] : null;
     if (!lastH || lastH.season !== S.season) {
       c.history.push({
@@ -4540,21 +4567,84 @@
       cupPathHTML() + body +
       '<button class="btn ghost sm wide" style="margin-top:5px" data-act="cupbracket">대진표 보기 · 우승 ' + (c.trophies || 0) + '회</button></div>';
   }
-  function trophyHTML() {
-    var c = S.cup, i, hist = '';
-    if (!c || !c.init) { return ''; }
-    for (i = c.history.length - 1; i >= 0 && i >= c.history.length - 4; i--) {
-      var h = c.history[i];
-      hist += '<div class="tr-row"><b>S' + h.season + '</b><span>' + esc(h.result || '') + '</span><em>' + esc(h.champion || '—') + '</em></div>';
+  /* ═════════ v148 ② — 트로피 캐비닛 6종 대회별 분리 ═════════
+     v147까지는 FA컵 우승 하나만 세웠다. 이제 6종을 각각 따로 진열·카운트한다.
+       1) 2부 리그 우승  S.career division===2 && rank===1
+       2) 1부 리그 우승  S.career division===1 && rank===1
+       3) FA컵 우승      S.cup.trophies
+       4) 대륙 챔피언스  S.v42.cont.trophies
+       5) 클럽 월드컵    S.long.cwc.trophies
+       6) 월드컵         S.v107.wc.trophies
+     각 트로피마다 '우승 회수 + 최근 우승 시즌'을 따로 보여 주고, 구단 별(★)은 기존 계산(lgStars) 그대로 둔다. */
+  function trophyCabinet() {
+    var defs = [
+      { k: 'div2', ic: '🥈', name: '2부 리그 우승', sub: 'DIVISION 2', cls: 'silver', seasons: [] },
+      { k: 'div1', ic: '🏆', name: '1부 리그 우승', sub: 'DIVISION 1', cls: 'gold', seasons: [] },
+      { k: 'cup', ic: '🏅', name: 'FA컵 우승', sub: 'FA CUP', cls: 'cup', seasons: [] },
+      { k: 'cont', ic: '🌍', name: '대륙 챔피언스', sub: 'CONTINENTAL', cls: 'cont', seasons: [] },
+      { k: 'cwc', ic: '🌐', name: '클럽 월드컵', sub: 'CLUB WORLD CUP', cls: 'cwc', seasons: [] },
+      { k: 'wc', ic: '👑', name: '국가대표 월드컵', sub: 'WORLD CUP', cls: 'wc', seasons: [] }
+    ], i, byK = {};
+    for (i = 0; i < defs.length; i++) { byK[defs[i].k] = defs[i]; }
+    /* 리그 — S.career 의 우승 시즌(구세이브 방어) */
+    var car = (S && Array.isArray(S.career)) ? S.career : [];
+    var carSeason = {};
+    for (i = 0; i < car.length; i++) {
+      var c = car[i];
+      if (!c || c.rank !== 1) { continue; }
+      if (c.season) { carSeason[c.season] = 1; }
+      var kk = (c.division === 2) ? 'div2' : (c.division === 1 ? 'div1' : null);
+      if (kk && c.season) { byK[kk].seasons.push(c.season); }
     }
+    /* v148 — 시즌 종료 화면에서는 S.career 에 아직 이번 시즌이 들어오지 않았다(새 시즌 시작 때 push).
+       트로피 캐비닛을 그 시점에 열어도 방금 맨 우승이 보이게 현재 시즌을 더한다. */
+    if (S && S.seasonOver && S.seasonReview && S.seasonReview.rank === 1 && !carSeason[S.season]) {
+      byK[S.division === 1 ? 'div1' : 'div2'].seasons.push(S.season);
+    }
+    /* 컵 — history 의 내 우승 시즌 */
+    function addHist(list, n, key) {
+      var d = byK[key], j;
+      d.count = n || 0;
+      if (Array.isArray(list)) {
+        for (j = 0; j < list.length; j++) {
+          if (list[j] && list[j].mine && list[j].season) { d.seasons.push(list[j].season); }
+        }
+      }
+    }
+    addHist((S.cup && S.cup.history) || [], (S.cup && S.cup.trophies) || 0, 'cup');
+    addHist((S.v42 && S.v42.cont && S.v42.cont.history) || [], (S.v42 && S.v42.cont && S.v42.cont.trophies) || 0, 'cont');
+    var L = null, wcv = null;
+    try { L = ensureLong(); } catch (eL) { L = null; }
+    addHist((L && L.cwc && L.cwc.history) || [], (L && L.cwc && L.cwc.trophies) || 0, 'cwc');
+    try { var v = v107(); wcv = v && v.wc ? v.wc : null; } catch (eW) { wcv = null; }
+    byK.wc.count = (wcv && wcv.trophies) || 0;
+    if (wcv && Array.isArray(wcv.seasons)) { for (i = 0; i < wcv.seasons.length; i++) { byK.wc.seasons.push(wcv.seasons[i]); } }
+    /* 리그 우승 회수는 시즌 목록 길이로 센다(구세이브는 이력이 잘려 있을 수 있어 count 와 별개로 보관) */
+    byK.div1.count = Math.max(byK.div1.seasons.length, byK.div1.count || 0);
+    byK.div2.count = Math.max(byK.div2.seasons.length, byK.div2.count || 0);
+    var total = 0, grid = '';
+    for (i = 0; i < defs.length; i++) {
+      var d = defs[i];
+      d.count = d.count || d.seasons.length;
+      total += d.count;
+      var ss = d.seasons.slice().sort(function (a, b) { return b - a; }).slice(0, 3);
+      grid += '<div class="tr-cell' + (d.count ? ' on ' + d.cls : ' off') + '" data-tr="' + d.k + '">' +
+        '<span class="tr-ic">' + d.ic + '</span>' +
+        '<span class="tr-nb"><b>' + esc(T(d.name)) + '</b><em>' + esc(d.sub) + '</em></span>' +
+        '<span class="tr-ct' + (d.count ? '' : ' zero') + '">' + (d.count ? '×' + d.count : '—') + '</span>' +
+        (ss.length ? '<span class="tr-se">' + ss.map(function (s) { return 'S' + s; }).join(' · ') + '</span>' : '') + '</div>';
+    }
+    var st = null;
+    try { st = lgStars(); } catch (eS) { st = null; }
     return '<div class="card trophy-card"><div class="card-head"><span class="dot"></span><b>트로피 캐비닛</b>' +
-      '<span class="meta">FA컵 우승 ' + (c.trophies || 0) + '회</span></div>' +
-      '<div class="tr-hero"><span class="tr-cup">🏆</span><div><b>FA컵 ' + (c.trophies || 0) + '회 우승</b>' +
-      '<em>이번 시즌 ' + esc(cupStatusText()) + ' · 우승 상금 ' + fmt(CUP_CHAMP) + '</em></div></div>' +
-      (hist ? '<div class="tr-list">' + hist + '</div>' :
-        '<div class="tiny muted">아직 우승 기록이 없습니다. FA컵은 32강부터 결승까지 5경기입니다.</div>') +
+      '<span class="meta">' + esc(T('6종 대회 · 통산 {n}회', { n: total })) + (st ? ' · ★' + st.total : '') + '</span></div>' +
+      '<div class="tr-grid">' + grid + '</div>' +
+      '<div class="tiny muted" style="margin-top:5px">· 리그 우승은 그 시즌 1위, FA컵·대륙·클럽 월드컵·월드컵은 결승 승리입니다.<br>' +
+      '· 구단 별(★)은 1부·FA컵·대륙·클럽 월드컵 우승 누적으로 쌓입니다.<br>' +
+      '· 이번 시즌 ' + esc(cupStatusText()) + ' · FA컵 우승 상금 ' + fmt(CUP_CHAMP) + ' · 준우승 ' + fmt(CUP_RUNNER) + '</div>' +
       '</div>';
   }
+  function trophyHTML() { return trophyCabinet(); }
   function cupBracketHTML() {
     var c = S.cup, i, j, html = '', cols = '';
     if (!c || !c.init) { return '<div class="tiny muted">아직 편성되지 않았습니다.</div>'; }
@@ -4671,6 +4761,122 @@
   function statOf(p) {
     var stx = ensureStats();
     return stx.by[p.id] || null;
+  }
+  /* ═════════ v148 ③ — 선수 개인 커리어(대회별 우승 · 개인 수상) ═════════
+     호진님 지시서: "선수 커리어 적립 작업".
+       우승 6종 — div2 · div1 · cup · cont · cwc · wc   (해당 시즌·대회 우승 시 당시 1군 스쿼드 전원에게 +1)
+       수상 4종 — mvp · scorer · assist · best11        (시상식에서 우리 선수가 받은 항목에 +1)
+     기존 세이브의 선수 객체에는 career 가 없으므로, 읽을 때마다 기본값(0)으로 채운다(호환 방어). */
+  var HONOR_TITLES = [
+    { k: 'div1', ic: '🏆', label: '1부 우승', short: '1부' },
+    { k: 'div2', ic: '🥈', label: '2부 우승', short: '2부' },
+    { k: 'cup', ic: '🏅', label: 'FA컵 우승', short: 'FA컵' },
+    { k: 'cont', ic: '🌍', label: '대륙 챔피언스', short: '대륙' },
+    { k: 'cwc', ic: '🌐', label: '클럽 월드컵', short: '클럽월드컵' },
+    { k: 'wc', ic: '👑', label: '국가대표 월드컵', short: '월드컵' }
+  ];
+  var HONOR_AWARDS = [
+    { k: 'mvp', ic: '⭐', label: '시즌 MVP', short: 'MVP' },
+    { k: 'scorer', ic: '⚽', label: '득점왕', short: '득점왕' },
+    { k: 'assist', ic: '🅰', label: '도움왕', short: '도움왕' },
+    { k: 'best11', ic: '✨', label: '베스트 11', short: '베스트 11' }
+  ];
+  var HONOR_KEYS = ['div2', 'div1', 'cup', 'cont', 'cwc', 'wc', 'mvp', 'scorer', 'assist', 'best11'];
+  function careerHonors(p) {
+    var o;
+    if (!p) { o = {}; } else {
+      if (!p.career || typeof p.career !== 'object') { p.career = {}; }
+      o = p.career;
+    }
+    for (var i = 0; i < HONOR_KEYS.length; i++) {
+      var k = HONOR_KEYS[i];
+      if (typeof o[k] !== 'number' || !isFinite(o[k]) || o[k] < 0) { o[k] = 0; }
+    }
+    return o;
+  }
+  function honorTotal(p) {
+    var c = careerHonors(p), n = 0, i;
+    for (i = 0; i < HONOR_KEYS.length; i++) { n += c[HONOR_KEYS[i]] || 0; }
+    return n;
+  }
+  function addHonor(p, k, n) {
+    if (!p || HONOR_KEYS.indexOf(k) < 0) { return 0; }
+    var c = careerHonors(p);
+    c[k] = (c[k] || 0) + (typeof n === 'number' ? n : 1);
+    return c[k];
+  }
+  /* 선수 상세 · 명예의 전당 공통 — '🏆1부×2 · 🥈2부×1 · ⭐MVP×1' 한 줄 */
+  function honorChipsHTML(p, cls) {
+    var c = careerHonors(p), out = '', i, def, n;
+    for (i = 0; i < HONOR_TITLES.length; i++) {
+      def = HONOR_TITLES[i]; n = c[def.k] || 0;
+      if (n) { out += '<span class="hn-chip tt' + def.k + ' ' + (cls || '') + '">' + def.ic + ' ' + esc(T(def.short)) + ' ×' + n + '</span>'; }
+    }
+    for (i = 0; i < HONOR_AWARDS.length; i++) {
+      def = HONOR_AWARDS[i]; n = c[def.k] || 0;
+      if (n) { out += '<span class="hn-chip aw' + def.k + ' ' + (cls || '') + '">' + def.ic + ' ' + esc(T(def.short)) + ' ×' + n + '</span>'; }
+    }
+    return out;
+  }
+  function honorBlockHTML(p) {
+    var c = careerHonors(p), chips = honorChipsHTML(p), n = honorTotal(p);
+    return '<div class="band">커리어<span>' + (n ? esc(T('통산 트로피 {t} · 수상 {a}회', { t: (c.div1 + c.div2 + c.cup + c.cont + c.cwc + c.wc), a: (c.mvp + c.scorer + c.assist + c.best11) })) : esc(T('통산 우승 · 수상 이력'))) + '</span></div>' +
+      (chips ? '<div class="hn-wrap">' + chips + '</div>'
+        : '<div class="hn-empty">아직 쌓인 우승·수상 기록이 없습니다. 리그 우승·FA컵·대륙 무대에서 트로피를 모아 보세요.</div>');
+  }
+  /* 해당 시즌에 우리 구단이 든 대회 트로피 — 시상식·트로피 캐비닛·커리어 적립의 공통 재료 */
+  function seasonTitlesOf(rv) {
+    var out = [], L = null, cwc = null, w = null;
+    try { L = ensureLong(); } catch (eL) { L = null; }
+    cwc = L && L.cwc ? L.cwc : null;
+    try { var v = v107(); w = v && v.wc ? v.wc : null; } catch (eW) { w = null; }
+    var cont = (S.v42 && S.v42.cont) ? S.v42.cont : null;
+    if (rv && rv.rank === 1) {
+      out.push(S.division === 1 ? 'div1' : 'div2');
+    }
+    if (rv && rv.cup && rv.cup.mine) { out.push('cup'); }
+    if (cont && cont.champion === 'me') { out.push('cont'); }
+    if (cwc && cwc.champion === 'me') { out.push('cwc'); }
+    if (w && w.state && w.state.champion) { out.push('wc'); }
+    return out;
+  }
+  function grantSeasonHonors(rv) {
+    if (!rv || !S || !S.squad || !S.squad.length) { return 0; }
+    if (S.honorSeason === S.season) { return 0; }
+    S.honorSeason = S.season;
+    var titles = seasonTitlesOf(rv), i, j, p;
+    var awIds = {};
+    if (rv.awards && rv.awards.ourWins) {
+      for (i = 0; i < rv.awards.ourWins.length; i++) {
+        var w2 = rv.awards.ourWins[i], k2 = null;
+        if (w2.label === '시즌 MVP') { k2 = 'mvp'; }
+        else if (w2.label === '득점왕') { k2 = 'scorer'; }
+        else if (w2.label === '도움왕') { k2 = 'assist'; }
+        else if (w2.label === '베스트 11') { k2 = 'best11'; }
+        if (!k2) { continue; }
+        awIds[w2.id] = awIds[w2.id] || [];
+        if (awIds[w2.id].indexOf(k2) < 0) { awIds[w2.id].push(k2); }
+      }
+    }
+    var touched = 0;
+    for (i = 0; i < S.squad.length; i++) {
+      p = S.squad[i];
+      if (!p) { continue; }
+      for (j = 0; j < titles.length; j++) { addHonor(p, titles[j], 1); }
+      if (awIds[p.id]) {
+        for (j = 0; j < awIds[p.id].length; j++) { addHonor(p, awIds[p.id][j], 1); }
+      }
+      if (titles.length || awIds[p.id]) { touched++; }
+    }
+    if (touched) {
+      var names = titles.map(function (k) {
+        for (var q = 0; q < HONOR_TITLES.length; q++) { if (HONOR_TITLES[q].k === k) { return HONOR_TITLES[q].short; } }
+        return k;
+      });
+      S.log.push('S' + S.season + ' 선수 커리어 적립 — ' + touched + '명 · ' + (names.length ? names.join(' · ') : '개인 수상') +
+        (Object.keys(awIds).length ? ' · 수상 ' + Object.keys(awIds).length + '명' : ''));
+    }
+    return touched;
   }
   function aiSeasonCandidates(rankMap) {
     var out = [], both = DS.teamsOf(1).concat(DS.teamsOf(2)), i, j;
@@ -4789,6 +4995,132 @@
       '<div class="tiny muted" style="margin-top:3px">우리 구단 수상 보너스 ' + fmt(aw.bonus.money) + ' + 팬 ' + aw.bonus.fans + (aw.ourWins.length ? ' · ' + aw.ourWins.length + '관왕' : '') + '</div>';
   }
 
+  /* ═════════ v148 ① — 시즌 종료 2단계 분리 ═════════
+     1단계 '시즌 시상식'(어두운 스포트라이트 무대) → [구단 결산 보기] → 2단계 기존 결산 모달.
+     v147까지는 38R 결과서를 닫으면 곷바로 결산 모달이 뜨고, 시상식은 결산 안의 한 섹션(aw-sec)이었다.
+     이제 결산 안에서는 aw-sec 을 빼고 여기서 먼저 보여 준다. */
+  var AW_TITLE = {
+    div2: { ic: '🥈', name: '2부 리그 우승', cls: 'silver', line: '은빛 챌린저 컵', desc: '리그 1위' },
+    div1: { ic: '🏆', name: '1부 리그 우승', cls: 'gold', line: '금빛 리그 트로피', desc: '리그 1위' },
+    cup: { ic: '🏅', name: 'FA컵 우승', cls: 'cup', line: 'FA컵 챔피언 트로피', desc: '32강부터 결승까지' },
+    cont: { ic: '🌍', name: '대륙 챔피언스 우승', cls: 'cont', line: '대륙의 왕관 컵', desc: '대륙 챔피언스' },
+    cwc: { ic: '🌐', name: '클럽 월드컵 우승', cls: 'cwc', line: '세계 클럽 왕좌', desc: 'CLUB WORLD CUP' },
+    wc: { ic: '👑', name: '국가대표 월드컵 우승', cls: 'wc', line: '황금 지구본 컵', desc: 'WORLD CUP' }
+  };
+  /* 짧은 수상 소감 — 시즌·선수 이름으로 고정(새로 그릴 때마다 바뀌지 않게) */
+  var AW_QUOTE = {
+    mvp: ['이 상은 동료들이 만들어 준 겁니다. 다음 시즌도 이 자리에 서겠습니다.',
+      '팀이 올려 준 무대에서 제 몫을 했을 뿐입니다. 감사합니다.',
+      '개인상보다 팀 순위가 먼저입니다. 그래도 기분은 좋네요.'],
+    scorer: ['골은 언제나 팀이 만들어 주는 것. 함께한 동료들에게 공을 돌립니다.',
+      '울려 퍼지는 함성 소리가 이 상보다 값집니다.',
+      '서포터 번호가 제 번호라면, 오늘도 한 번 날아 올랐던 걸로 하죠.'],
+    assist: ['도움은 받는 쪽이 넣어 줘야 완성됩니다. 고맙습니다.',
+      '패스를 받아 준 동료가 없었다면 이 자리도 없었습니다.',
+      '시야는 늘 동료가 열어 줍니다.'],
+    best11: ['베스트 11에 이름을 올려 영광입니다. 팀이 만든 버전입니다.',
+      '이 유니폼으로 누리는 영광이 가장 큽니다.',
+      '내 자리를 경쟁으로 돌려 준 후뱄들에게도 감사합니다.']
+  };
+  function awQuoteOf(label, name) {
+    var key = label === '시즌 MVP' ? 'mvp' : (label === '득점왕' ? 'scorer' : (label === '도움왕' ? 'assist' : 'best11'));
+    var pool = AW_QUOTE[key] || AW_QUOTE.best11;
+    return pool[h32(String(name || '') + '|' + S.season + '|' + key) % pool.length];
+  }
+  function awRecordBadge(label, c) {
+    if (!c) { return ''; }
+    if (label === '시즌 MVP') { return 'OVR ' + c.ovr + ' · 평점 ' + (typeof c.rt === 'number' ? c.rt.toFixed(1) : '—'); }
+    if (label === '득점왕') { return c.g + '골'; }
+    if (label === '도움왕') { return c.a + '도움'; }
+    return (c.pos || '') + ' · ' + c.g + '골 ' + c.a + '도움';
+  }
+  function awWinnerHTML(label, icon, c) {
+    if (!c) { return ''; }
+    return '<div class="aww-row' + (c.mine ? ' me' : '') + '">' +
+      '<span class="aww-ic">' + icon + '</span>' +
+      '<div class="aww-mid"><div class="aww-lb">' + esc(T(label)) + (c.mine ? ' <span class="aww-ours">우리 구단</span>' : '') + '</div>' +
+      '<div class="aww-nm">' + esc(c.name) + '<em>' + esc(c.mine ? (S.club.short || S.club.name) : (c.teamShort || c.team || '')) + '</em></div>' +
+      (c.mine ? '<div class="aww-ms">💬 ' + esc(awQuoteOf(label, c.name)) + '</div>' : '') + '</div>' +
+      '<span class="aww-badge">' + esc(awRecordBadge(label, c)) + '</span></div>';
+  }
+  function awardCeremonyHTML() {
+    var rv = S.seasonReview || {};
+    var titles = seasonTitlesOf(rv);
+    var aw = rv.awards || null;
+    var hero = '', i, ti = '';
+    if (titles.length) {
+      for (i = 0; i < titles.length; i++) {
+        var d = AW_TITLE[titles[i]];
+        if (!d) { continue; }
+        ti += '<div class="awt-card ' + d.cls + '">' +
+          '<span class="awt-glow"></span>' +
+          '<span class="awt-ic">' + d.ic + '</span>' +
+          '<span class="awt-tx"><b>' + esc(T(d.name)) + '</b><em>' + esc(T(d.line)) + ' · ' + esc(d.desc) + '</em></span>' +
+          '<span class="awt-st">S' + (rv.season || S.season) + '</span></div>';
+      }
+      hero = '<div class="awt-band"><div class="awt-cap">' + esc(T('이번 시즌 트로피')) + '</div>' +
+        '<div class="awt-row">' + ti + '</div></div>';
+    } else {
+      hero = '<div class="awt-band none"><div class="awt-cap">' + esc(T('이번 시즌 트로피')) + '</div>' +
+        '<div class="awt-none">' + esc(T('아쉽게도 이번 시즌에는 트로피를 들지 못했습니다. 다음 시즌을 노려 보세요.')) + '</div></div>';
+    }
+    /* 개인 수상 — 우리 구단 수상자는 금테 + 기록 배지 + 수상 소감 */
+    var myN = (aw && aw.ourWins) ? aw.ourWins.length : 0;
+    var body = hero +
+      '<div class="awc-sub"><b>' + esc(T('개인 수상')) + '</b><span>' + esc(T('MVP · 득점왕 · 도움왕 · 베스트 11')) +
+      (myN ? ' · ' + esc(T('우리 구단 {n}관왕', { n: myN })) : '') + '</span></div>';
+    if (aw) {
+      body += awWinnerHTML('시즌 MVP', '🏆', aw.mvp) + awWinnerHTML('득점왕', '⚽', aw.scorer) + awWinnerHTML('도움왕', '🅰', aw.assist);
+      if (aw.best11 && aw.best11.length) {
+        var pills = '';
+        for (i = 0; i < aw.best11.length; i++) {
+          var b = aw.best11[i];
+          pills += '<span class="aw-pill' + (b.mine ? ' me' : '') + '"><b>' + esc(b.pos) + '</b>' + esc(shortName(b.name)) +
+            '<em>' + esc(b.team) + '</em></span>';
+        }
+        body += '<div class="awc-xi"><div class="aww-lb">' + esc(T('베스트 11')) + '</div><div class="aw-xi">' + pills + '</div></div>';
+      }
+      /* 우리 선수가 받은 베스트 11 은 소감 한 줄로 따로 강조 */
+      var myXi = [], k;
+      for (k = 0; k < aw.best11.length; k++) { if (aw.best11[k].mine) { myXi.push(aw.best11[k]); } }
+      if (myXi.length) {
+        body += '<div class="awc-ours">';
+        for (k = 0; k < myXi.length; k++) {
+          body += '<div class="aww-row me xi"><span class="aww-ic">✨</span><div class="aww-mid">' +
+            '<div class="aww-lb">베스트 11 · ' + esc(myXi[k].pos) + ' <span class="aww-ours">우리 구단</span></div>' +
+            '<div class="aww-nm">' + esc(myXi[k].name) + '<em>' + esc(S.club.short || S.club.name) + '</em></div>' +
+            '<div class="aww-ms">💬 ' + esc(awQuoteOf('베스트 11', myXi[k].name)) + '</div></div>' +
+            '<span class="aww-badge">' + esc(myXi[k].g + '골 ' + myXi[k].a + '도움') + '</span></div>';
+        }
+        body += '</div>';
+      }
+      body += '<div class="tiny muted" style="margin-top:4px">' + esc(T('수상 보너스 {m} · 팬 {f} — 새 시즌 시작에 입금', { m: fmt(aw.bonus.money), f: aw.bonus.fans })) + '</div>';
+    }
+    /* 준우승 소액 상금 알림 */
+    var run = [];
+    if (rv.runnerPrize) { run.push('2부 리그 준우승 보너스 ' + fmt(rv.runnerPrize) + ' — 새 시즌 시작에 입금'); }
+    if (rv.cup && rv.cup.runner) { run.push('FA컵 준우승 상금 ' + fmt(rv.cup.runnerPrize || CUP_RUNNER) + ' — 결승 직후 입금 완료'); }
+    if (run.length) {
+      body += '<div class="awc-run">' + run.map(function (s) { return '🥈 ' + esc(s); }).join('<br>') + '</div>';
+    }
+    body += '<div class="awc-btns"><button class="btn primary wide" data-act="awtoreview">' + esc(T('구단 결산 보기 →')) + '</button>' +
+      '<div class="tiny muted" style="text-align:center;margin-top:3px">' + esc(T('상금 · 승격/강등 · 보드진 결과는 다음 화면에서')) + '</div></div>';
+    return body;
+  }
+  function openAwardCeremony() {
+    var rv = ensureSeasonReview();
+    if (!rv) { return; }
+    try {
+      if (S.seasonOver) { secBriefMark(); secClose(); }
+    } catch (eSC) { /* 비서 모듈 없음 — 무시 */ }
+    setSheet('S' + rv.season + ' ' + T('시즌 시상식'), awardCeremonyHTML(), 'awc-sheet', 0);
+    /* 우승 팡파르 — 사용자가 아직 오디오를 열지 않았으면 조용히 넘어간다 */
+    try {
+      var hasTitle = seasonTitlesOf(rv).length > 0;
+      if (DS.Match && DS.Match.fanfare) { DS.Match.fanfare(hasTitle ? 1 : 0.6, hasTitle ? 1 : 0); }
+      if (hasTitle && DS.Match && DS.Match.cheer) { DS.Match.cheer(0.9, 2.2); }
+    } catch (eAw) { /* 무음 */ }
+  }
   function ensureHof() { if (!Array.isArray(S.hof)) { S.hof = []; } return S.hof; }
   function hofAdd(p, reason, kind) {
     if (!p) { return null; }
@@ -4807,7 +5139,9 @@
       no: p.number || null,
       apps: apps, goals: p.goals || 0, assists: p.assists || 0,
       from: p.fromSeason || S.season, to: S.season, reason: reason, kind: kind,
-      awards: (p.awardList || []).slice(0, 6), at: Date.now()
+      awards: (p.awardList || []).slice(0, 6), at: Date.now(),
+      /* v148 ③ — 통산 트로피·수상 이력도 함께 보관(은퇴 · 방출 뒤에도 남는다) */
+      career: (function () { var o = careerHonors(p), c2 = {}, i2; for (i2 = 0; i2 < HONOR_KEYS.length; i2++) { c2[HONOR_KEYS[i2]] = o[HONOR_KEYS[i2]] || 0; } return c2; })()
     };
     S.hof.unshift(e);
     if (S.hof.length > 40) { S.hof.pop(); }
@@ -4841,10 +5175,12 @@
     }
     for (i = 0; i < list.length; i++) {
       var e = list[i];
+      var hc = honorChipsHTML(e, 'hof');
       rows += '<div class="hof-row"><span class="hof-nm">' + (e.pic ? '<img src="' + DS.Art.headSrc(e) + '" alt="">' : '') +
         '<b>' + esc(e.name) + '</b><em>' + e.pos + ' · ' + esc(DS.rarityName ? DS.rarityName(e.rarity) : '') + '</em></span>' +
         '<span class="hof-st"><b>' + (e.ovr || 0) + '</b>OVR · ' + (e.apps || 0) + '경기 ' + (e.goals || 0) + '골 ' + (e.assists || 0) + '도움</span>' +
-        '<span class="hof-rs">' + esc(e.reason) + '<em>S' + (e.from || 1) + '~S' + (e.to || 1) + '</em></span></div>';
+        '<span class="hof-rs">' + esc(e.reason) + '<em>S' + (e.from || 1) + '~S' + (e.to || 1) + '</em></span>' +
+        (hc ? '<span class="hof-cr">' + hc + '</span>' : '') + '</div>';
     }
     return '<div class="card' + (wide ? ' span2' : '') + '"><div class="card-head"><span class="dot"></span><b>명예의 전당</b><span class="meta">' + S.hof.length + '명 · 헌액</span></div>' +
       rows + (list.length < S.hof.length ? '<button class="btn ghost sm wide" style="margin-top:5px" data-act="hofopen">전체 보기</button>' : '') +
@@ -10201,6 +10537,9 @@
       /* v124 — 시즌 기록 · 통산 기록(포지션 맞춤) — 선수 상세보기에서만 보여 준다 */
       statRecordHTML(p, inSquad) +
 
+      /* v148 ③ — 통산 트로피(대회별) · 개인 수상 이력 */
+      honorBlockHTML(p) +
+
       (opts.cmp || opts.market ? compareCardHTML(p) : '') +
 
       '<div class="band">능력치<span>' + (DS.isGK && DS.isGK(p) ? '골키퍼 전용 6대 능력치' : '세부 능력치 7종') + '</span></div>' +
@@ -12899,8 +13238,13 @@
     S.seasonReview.cup = {
       champion: S.cup.champion ? cupName(S.cup.champion) : null,
       mine: S.cup.champion === 'me',
-      reached: S.cup.best || 0, trophies: S.cup.trophies || 0
+      reached: S.cup.best || 0, trophies: S.cup.trophies || 0,
+      /* v148 ⑤ — FA컵 준우승(결승 패배) 표시 + 상금은 결승 패배 순간에 이미 입금됨 */
+      runner: !!S.cup.runner,
+      runnerPrize: S.cup.runner ? CUP_RUNNER : 0
     };
+    /* v148 ⑤ — 2부 리그 준우승(2위) 소액 보너스 — 새 시즌 시작에 다른 시즌 보상과 함께 입금 */
+    S.seasonReview.runnerPrize = (S.division === 2 && myRank === 2) ? DIV2_RUNNER : 0;
     S.seasonReview.awards = seasonAwards();
     S.seasonReview.board = (S.boardGoals || []).map(function (g) {
       return { k: g.k, label: g.label, target: g.target, value: boardValue(g), done: boardDone(g), reward: g.reward };
@@ -12909,6 +13253,8 @@
     S.seasonReview.academy = academySeasonResult();
     /* v44 — 시즌 말 U-18 MVP 를 뽑아 두면 승격식 버튼이 열린다 */
     youthCeremonyReady();
+    /* v148 ③ — 이 시즌 우승·수상을 당시 1군 스쿼드 전원의 커리어에 적립(한 시즌 1회) */
+    S.seasonReview.honors = grantSeasonHonors(S.seasonReview);
     return S.seasonReview;
   }
 
@@ -12989,7 +13335,8 @@
       season: S.season, division: S.division, rank: rank, outcome: rv ? rv.outcome : '',
       p: me.p, w: me.w, d: me.d, l: me.l, gf: me.gf, ga: me.ga, pts: me.pts
     });
-    S.money += prize + promoBonus;
+    S.money += prize + promoBonus + (rv && rv.runnerPrize ? rv.runnerPrize : 0);
+    if (rv && rv.runnerPrize) { S.log.push('S' + S.season + ' 2부 준우승 보너스 — ' + fmt(rv.runnerPrize)); }
     /* v114 — 승격 첫 시즌 중계권 1.5배 보너스(그 시즌만). 승격 → 강등 요요를 끊는 장치. */
     if (rv && rv.outcome === '승격') { S.promoFirst = S.season + 1; }
     else if (S.promoFirst && S.promoFirst <= S.season) { S.promoFirst = 0; }
@@ -13216,7 +13563,10 @@
        '새 시즌 지급 예정'에는 빠져 있었다. v139 — 승격 보너스는 PROMO_BONUS(5,000원) 고정. */
     var promoIn = rv.outcome === '승격' ? PROMO_BONUS : 0;
     var awardIn = (rv.awards && rv.awards.bonus && typeof rv.awards.bonus.money === 'number') ? rv.awards.bonus.money : 0;
-    nextIn += promoIn + awardIn;
+    /* v148 ⑤ — 2부 준우승(2위) 소액 보너스 — 새 시즌 시작에 함께 입금 */
+    var runnerIn = rv.runnerPrize || 0;
+    var cupRunnerIn = (rv.cup && rv.cup.runner) ? (rv.cup.runnerPrize || CUP_RUNNER) : 0;
+    nextIn += promoIn + awardIn + runnerIn;
     var finHTML = '<div class="rv-sec"><div class="rv-h">재정 결산 <span>결산 화면 · 같은 시점 기준</span></div><div class="rv-rows">' +
       '<div class="rv-row"><span>시즌 종료 잔액</span><b>' + fmt(moneyEnd) + '</b><em>마지막 라운드 주급 차감 뒤</em></div>' +
       '<div class="rv-row"><span>마지막 라운드 순수익</span><b class="' + (lastNet != null && lastNet < 0 ? 'coral' : 'lime') + '">' +
@@ -13224,7 +13574,9 @@
       (moneyNow !== moneyEnd ? '<div class="rv-row"><span>현재 잔액</span><b>' + fmt(moneyNow) + '</b><em>이벤트·후원 반영</em></div>' : '') +
       (promoIn ? '<div class="rv-row rv-bonus"><span>승격 보너스</span><b class="lime">+' + fmt(promoIn) + '</b><em>1부 승격 · 새 시즌 시작에 지급</em></div>' : '') +
       (awardIn ? '<div class="rv-row rv-bonus"><span>시상식 보너스</span><b class="lime">+' + fmt(awardIn) + '</b><em>수상 · 새 시즌 시작에 지급</em></div>' : '') +
-      '<div class="rv-row"><span>새 시즌 지급 예정</span><b class="lime">+' + fmt(nextIn) + '</b><em>리그 상금 · 보드진 · U-18' + (promoIn ? ' · 승격' : '') + (awardIn ? ' · 시상식' : '') + '</em></div>' +
+      (runnerIn ? '<div class="rv-row rv-bonus"><span>2부 준우승</span><b class="lime">+' + fmt(runnerIn) + '</b><em>2위 · 소액 · 새 시즌에 지급</em></div>' : '') +
+      (cupRunnerIn ? '<div class="rv-row rv-bonus"><span>FA컵 준우승</span><b class="lime">+' + fmt(cupRunnerIn) + '</b><em>결승 패배 · 이미 입금</em></div>' : '') +
+      '<div class="rv-row"><span>새 시즌 지급 예정</span><b class="lime">+' + fmt(nextIn) + '</b><em>리그 상금 · 보드진 · U-18' + (promoIn ? ' · 승격' : '') + (awardIn ? ' · 시상식' : '') + (runnerIn ? ' · 준우승' : '') + '</em></div>' +
       '</div></div>';
     var body =
       /* v141 — 리그 우승·1부 승격 결산에 챔피언 세리머니 배너 */
@@ -13247,7 +13599,11 @@
       '<div class="tiny muted" style="margin-top:3px">승격 PO 우승 · ' + esc(rv.playoffWinner) + '</div></div>' +
       '<div class="rv-sec"><div class="rv-h">1부 승격 3팀</div><div class="rv-chips">' + proHTML + '</div></div>' +
       '<div class="rv-sec"><div class="rv-h">2부 강등 3팀</div><div class="rv-chips">' + relHTML + '</div></div>' +
-      '<div class="rv-sec aw-sec"><div class="rv-h">시즌 시상식 <span>MVP · 득점왕 · 도움왕 · 베스트 11</span></div>' + awardsHTML(rv.awards) + '</div>' +
+      /* v148 ① — 시상식은 1단계 모달로 분리했다. 결산에서는 링크 한 줄만 둔다 */
+      '<div class="rv-sec rv-awlink"><div class="rv-h">시즌 시상식 <span>MVP · 득점왕 · 도움왕 · 베스트 11 · 트로피</span></div>' +
+      '<div class="rv-rows"><div class="rv-row"><span>수상자 · 트로피</span><b class="lime">' +
+      ((rv.awards && rv.awards.ourWins) ? rv.awards.ourWins.length + '관왕' : '—') + '</b><em>' + esc(T('1단계 시상식 화면에서 다시 볼 수 있습니다')) + '</em></div></div>' +
+      '<button class="btn ghost sm wide" style="margin-top:4px" data-act="awopen">' + esc(T('시즌 시상식 다시 보기')) + '</button></div>' +
       '<div class="rv-sec"><div class="rv-h">FA컵 <span>1·2부 32강 · 단판</span></div>' +
       '<div class="rv-rows"><div class="rv-row"><span>우리 구단</span><b class="' + (rv.cup && rv.cup.mine ? 'lime' : '') + '">' + esc(cupBody) + '</b><em>' + esc(cupChamp) + '</em></div></div></div>' +
       '<div class="rv-sec"><div class="rv-h">U-18 아카데미 리그 <span>2군 · 시즌 순위 보상</span></div>' + academyReviewHTML(rv.academy) + '</div>' +
@@ -13255,6 +13611,8 @@
       '<div class="rv-sec"><div class="rv-h">시즌 보상 <span>새 시즌 시작 때 지급</span></div>' +
       '<div class="rv-rows">' +
       '<div class="rv-row"><span>리그 상금</span><b>' + fmt(rv.prize || 0) + '</b><em>' + rv.rank + '위</em></div>' +
+      (rv.runnerPrize ? '<div class="rv-row rv-bonus"><span>2부 준우승</span><b class="lime">+' + fmt(rv.runnerPrize) + '</b><em>2위 · 소액 상금</em></div>' : '') +
+      ((rv.cup && rv.cup.runner) ? '<div class="rv-row rv-bonus"><span>FA컵 준우승</span><b class="lime">+' + fmt(rv.cup.runnerPrize || CUP_RUNNER) + '</b><em>결승 패배 · 이미 입금</em></div>' : '') +
       '<div class="rv-row"><span>중계권</span><b>' + fmt(rv.tvFrom) + ' → ' + fmt(rv.tvTo) + '</b><em>경기당</em></div>' +
       '<div class="rv-row"><span>리그</span><b>' + divName(rv.division) + ' → ' + divName(rv.nextDivision) + '</b><em>20팀 · 38라운드</em></div>' +
       '</div></div>' + finHTML +
@@ -17361,6 +17719,9 @@
         w.champion = true;
         res.champion = true;
         v.wc.trophies = (v.wc.trophies || 0) + 1;
+        /* v148 ② — 트로피 캐비닛의 '최근 우승 시즌'을 위해 시즌을 남긴다(구세이브는 없다 → 방어) */
+        if (!Array.isArray(v.wc.seasons)) { v.wc.seasons = []; }
+        v.wc.seasons.push(S.season);
         teamForm(5, '국가대표팀 월드컵 우승');
         toast('🏆 국가대표팀 월드컵 우승! 통산 ' + v.wc.trophies + '회');
       } else {
@@ -18116,11 +18477,14 @@
       closeModal();
       /* v133 — 파산 시트가 기다리고 있으면 결과서·결산보다 먼저 띄운다 */
       if (S && S.bankruptPending) { global.setTimeout(openBankruptSheet, 160); return; }
-      /* v22 — 시즌 최종전 결과서를 닫으면 시즌 결산 모달을 한 번 이어서 보여준다 */
+      /* v22 — 시즌 최종전 결과서를 닫으면 시즌 결산 모달을 한 번 이어서 보여준다.
+         v148 ① — 2단계로 나눴다: 먼저 **시즌 시상식**(1단계) → [구단 결산 보기] → 기존 결산(2단계). */
       if (S.seasonOver && S.seasonReview && !S.seasonReview.seen) {
         S.seasonReview.seen = 1;
+        var awFirst = !S.seasonReview.awSeen;
+        if (awFirst) { S.seasonReview.awSeen = 1; }
         save();
-        global.setTimeout(openSeasonReview, 200);
+        global.setTimeout(awFirst ? openAwardCeremony : openSeasonReview, 200);
       } else if (featOn('morale') && S.events && S.events.pending && S.events.auto !== S.round) {
         /* v41 — 결과서를 닫으면 대기 중인 라커룸 이벤트를 이어서 보여준다(한 번만)
            v89 — 비서 보고가 뜰 차례면 비서가 먼저 보고하고, 그 [확인] 뒤에 이어진다 */
@@ -18875,9 +19239,20 @@
       if (S.money < 800) { toast('금화가 부족합니다.'); return; }
       S.money -= 800; S.smatchTickets++; save(); renderAll(); toast('S매치 이용권 +1'); return;
     }
+    if (act === 'awtoreview') {
+      if (S.seasonReview) { S.seasonReview.awSeen = 1; save(); }
+      openSeasonReview();
+      return;
+    }
+    if (act === 'awopen') { openAwardCeremony(); return; }
     if (act === 'newseason') { if (!S.seasonOver) { return; } closeModal(); newSeason(); return; }
     if (act === 'report') { if (S.lastReport) { showReport(S.lastReport); } return; }
-    if (act === 'seasonreview') { openSeasonReview(); return; }
+    if (act === 'seasonreview') {
+      /* v148 ① — 시상식을 아직 안 봤으면 1단계 시상식부터 */
+      var rvSE = ensureSeasonReview();
+      if (rvSE && !rvSE.awSeen) { rvSE.awSeen = 1; save(); openAwardCeremony(); return; }
+      openSeasonReview(); return;
+    }
     /* ── v41 시즌 콘텐츠 4종 ── */
     if (act === 'cupstart') { closeModal(); startMatch('cup'); return; }
     if (act === 'cupbracket') { setSheet('FA컵 대진표 · 1·2부 32강', cupBracketHTML(), 'bk-sheet'); return; }
@@ -22496,7 +22871,7 @@
     v122sheet: function (name) {
       var L, d, w;
       if (name === 'season') {
-        S.seasonOver = true; ensureSeasonReview(); openSeasonReview(); return true;
+        S.seasonOver = true; ensureSeasonReview(); openAwardCeremony(); return true;
       }
       if (name === 'weekly') {
         var sum = { start: Date.now() - 604800000, end: Date.now(), tier: '',

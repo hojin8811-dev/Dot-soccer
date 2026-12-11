@@ -4575,7 +4575,7 @@
       subbedIn: null,
       /* v98 ⑦ — 포지션별 평점 기여 계수(선방·태클·차단·블록·클리어·키패스·패스·경합)
          v124 — 슛·유효슈팅(sh·son)을 더해 선수별 시즌·통산 기록의 '유효슈팅'을 만든다 */
-      rt: { sv: 0, tk: 0, int: 0, blk: 0, clr: 0, kp: 0, pc: 0, dw: 0, sh: 0, son: 0 },
+      rt: { sv: 0, tk: 0, int: 0, blk: 0, clr: 0, kp: 0, pc: 0, dw: 0, sh: 0, son: 0, pa: 0, pcP: 0 },
       /* v78 — 선수 기복(폼) 계수. 우리 팀(home)만 실제 폼을 쓰고, 폼 데이터가 없는
          상대 AI·옛 세이브는 1.0 이라 지금 밸런스가 그대로 유지된다. */
       formK: (side === 'home' && DS.formK) ? DS.formK(player) : 1
@@ -5251,6 +5251,7 @@
     v78t = blankV78();
     v80t = blankV80();
     v98t = blankV98();
+    v148t = blankV148();        /* v148 ④ — 평점 계장 초기화 */
     v138t = blankV138();          /* v138 — 세트피스 재개 지점 계측 */
     (function () {
       var i3, q3, ap3;
@@ -5951,6 +5952,9 @@
     return m;
   };
   M.isMuted = function () { return SND.isMuted(); };
+  /* v148 ① — 시즌 시상식 팡파르·함성을 게임 UI(game.js)에서도 쓸 수 있게 내보낸다 */
+  M.fanfare = function (vol, big) { try { SND.fanfare(vol, big); } catch (eF) { /* 무시 */ } };
+  M.cheer = function (vol, dur) { try { SND.cheer(vol, dur); } catch (eC) { /* 무시 */ } };
   M.audioUnlock = function () { SND.init(); SND.resume(); };
   /* v26 — BGM(bgm.js)이 같은 AudioContext·마스터 게인을 빌려 쓴다(중복 컨텍스트 없음) */
   M.audioBus = function () { return SND.bus(); };
@@ -6654,6 +6658,9 @@
     };
   }
   var v98t = blankV98();
+  /* v148 ④ — 평점 계측(OVR·기본 평점·분산·상관을 QA 스크립트가 읽는다) */
+  function blankV148() { return { rate: [], teamOvr: 0, last: null }; }
+  var v148t = blankV148();
 
   /* ═════════ v138 — 세트피스 재개 지점 계측 + '반칙 지점에서 시작' 보장 ═════════
      호진님 제보: "반칙 상황시 이상한데서 시작해 반칙자리가 아닌".
@@ -10748,6 +10755,8 @@
 
   function kickPass(p, q, type, origin, opt) {
     opt = opt || {};
+    /* v148 ④ — 이 선수가 '찬' 패스 수(성공률의 분모). 같은 편에게 연결되면 pcP 가 올라간다. */
+    if (p.rt) { p.rt.pa = (p.rt.pa || 0) + 1; }
     if (V98.on && V98.subOn && type !== 'goalkick') {
       v98t.ab.passTry[p.side] += 1;
       if (type !== 'through' && type !== 'cross' && type !== 'cutback') { v98t.ab.pass2Try[p.side] += 1; }
@@ -13811,7 +13820,11 @@
       var ar = ratingOf(assister);
       if (ar) {
         ar.assists++;
-        ar.rating = clamp(ar.rating + 0.55, 3.5, 10);
+        /* v148 ④ — 도움의 값도 패스·시야 능력치를 탄다(패스 55 = 0.55 · 90 = 0.67 · 30 = 0.46).
+           예전엔 누가 도움을 줘도 평점 +0.55 로 같아서 '패스 좋은 선수가 도움을 쌓는다'가 평점에 드러나지 않았다. */
+        var aPasV = 55, aPasKey = (assister.player && assister.player.pos === 'GK') ? 'kck' : 'pas';
+        try { if (DS.subVal) { aPasV = DS.subVal(assister.player, aPasKey); } } catch (eAP) { aPasV = 55; }
+        ar.rating = clamp(ar.rating + clamp(0.55 + (aPasV - 55) * 0.0035, 0.42, 0.72), 3.5, 10);
       }
       assistName = assister.name;
       v138t.assist += 1;
@@ -16777,7 +16790,11 @@
         }
         giveBall(rv);
         if (rv.rt) { rv.rt.pc += 1; }
-        if (passer98 && passer98.rt && passer98 !== rv) { passer98.rt.pc += 1; }
+        if (passer98 && passer98.rt && passer98 !== rv) {
+          passer98.rt.pc += 1;
+          /* v148 ④ — 패서 기준 성공 패스(패스 성공률 = pcP / pa) */
+          passer98.rt.pcP = (passer98.rt.pcP || 0) + 1;
+        }
         if (V98.on && V98.subOn && passer98 && passer98.side) {
           v98t.ab.passOk[passer98.side] += 1;
           if (!ckRecv || ckRecv === 'switch') { v98t.ab.pass2Ok[passer98.side] += 1; }
@@ -16917,6 +16934,68 @@
     return { bonus: clamp(b, -0.60, 1.75), det: det, grp: grp };
   }
 
+  /* ═════════ v148 ④ — 경기 평점이 실력을 반영한다 ═════════
+     호진 님 승인: "평균 평점 · 도움의 OVR/능력치 반영".
+     v147까지는 평점이 6.0에서 시작해 골·도움·선방 이벤트로만 오르내려 44명 표준편차 0.17(6.0~6.9),
+     OVR 상관 −0.13 이었다 → 육성 체감이 없고 베스트11·MVP도 능력치대로 뽑히지 않았다.
+     이제 endMatch 에서 경기 기록 위에 **기본 평점**을 더한다.
+       ⓐ 개인 OVR  — 팀 평균과의 차이(고OVR 이 실제로 더 높은 평점)
+       ⓑ 핵심 스탯  — 포지션별 주 능력치(GK 반사·DF 수비·MF 패스/시야·FW 결정력)의 표준 대비 편차
+       ⓒ 패스 성공률 — 이 선수가 **찬** 패스 중 같은 편에게 연결된 비율(pa/pcP)
+       ⓓ 슈팅·유효슈팅 — 많이·정확하게 때린 선수의 기여
+       ⓔ 수비 기여 — 태클·인터셉트·블록(이미 v98 ⑦ 이 포지션별로 더한다)
+     값은 모두 상한을 두어 한 경기 6.2~8.6 폭에서 자연스럽게 퍼지게 한다. */
+  var V148 = {
+    on: true,
+    shift: 0.16,          /* 전 선수 공통 기본 상승분 — 평균 평점을 6.8~7.0 대로 */
+    ovrK: 0.032, ovrCap: 0.85,
+    keyK: 0.40, keyCap: 0.60,
+    accRef: 0.74, accK: 1.45, accCap: 0.55,
+    shotCap: 0.45,
+    cap: 1.55
+  };
+  function v148TeamOvr() {
+    var i, s = 0, n = 0;
+    for (i = 0; i < players.length; i++) {
+      if (players[i].side !== 'home' || players[i].off) { continue; }
+      s += DS.ratingOf(players[i].player); n += 1;
+    }
+    return n ? s / n : 70;
+  }
+  /* 포지션별 주 능력치(0~100) — GK 반사·위치선정 / DF 수비·피지컬 / MF 패스·시야 / FW 결정력·공격 */
+  function v148Power(pl) {
+    var p = (pl && pl.player) || {}, st = p.stats || {}, g = DS.posGroup(pl ? pl.pos : 'CM');
+    function v(x) { return (typeof x === 'number' && isFinite(x)) ? x : 60; }
+    if (g === 'GK') { return (v(st.gk) * 1.5 + v(st.pos) + v(st.def)) / 3.5; }
+    if (g === 'DF') { return (v(st.def) * 1.6 + v(st.phy) + v(st.pas) * 0.4) / 3; }
+    if (g === 'MF') { return (v(st.pas) * 1.3 + v(st.vis) + v(st.drb) * 0.7 + v(st.def) * 0.5) / 3.5; }
+    return (v(st.fin) * 1.5 + v(st.off) + v(st.drb) * 0.6 + v(st.phy) * 0.4) / 3.5;
+  }
+  function v148Base(pl, teamOvr) {
+    var d = {}, g = DS.posGroup(pl.pos), v = V148.shift || 0;
+    d.shift = v;
+    d.ovr = clamp((DS.ratingOf(pl.player) - teamOvr) * V148.ovrK, -V148.ovrCap, V148.ovrCap);
+    d.key = clamp((v148Power(pl) - 62) / 30 * V148.keyK, -V148.keyCap, V148.keyCap);
+    var t = pl.rt || {};
+    var pa = (pl.v130 && typeof pl.v130.pt === 'number') ? pl.v130.pt : (t.pa || 0);
+    var ok = (pl.v130 && typeof pl.v130.po === 'number') ? pl.v130.po : (t.pcP || 0);
+    if (pa >= 4) {
+      var wk = g === 'MF' ? 1 : (g === 'DF' ? 0.85 : (g === 'FW' ? 0.5 : 0.4));
+      d.acc = clamp(((ok / pa) - V148.accRef) * V148.accK, -V148.accCap, V148.accCap) * wk;
+    }
+    if (t.sh) {
+      var acc = (t.son || 0) / Math.max(1, t.sh);
+      d.shot = clamp(((t.son || 0) * 0.11) + (acc - 0.42) * 0.35, -0.18, V148.shotCap);
+      if (g === 'DF' || g === 'GK') { d.shot *= 0.4; }
+    }
+    /* GK — 막아 낸 비율(선방/상대 유효슈팅)이 좋으면 기본 평점이 올라간다 */
+    if (g === 'GK' && pl.v130 && (pl.v130.faced || 0) > 0) {
+      d.save = clamp(((t.sv || 0) / pl.v130.faced - 0.62) * 1.1, -0.30, 0.45);
+    }
+    for (var k in d) { if (d.hasOwnProperty(k)) { v += d[k]; } }
+    return { bonus: clamp(v, -V148.cap, V148.cap), det: d };
+  }
+
   function endMatch() {
     M.phase = 'ended';
     M.running = false;
@@ -16964,6 +17043,29 @@
           base: base0, bonus: Math.round(vk0.bonus * 100) / 100,
           final: Math.round(rr0.rating * 10) / 10,
           n: JSON.parse(JSON.stringify(pl0.rt || {})), det: vk0.det });
+      }
+    }
+    /* v148 ④ — OVR·핵심 스탯·패스 성공률·슈팅/유효슈팅·선방 비율 기반 기본 평점을 더한다.
+       v98 ⑦(포지션별 경기 기여)이 끝난 뒤에 합산해, 골·도움이 없던 고OVR 선수도 7점대에 도달한다. */
+    if (V148.on) {
+      var byIdQ = {}, qi;
+      for (qi = 0; qi < players.length; qi++) {
+        if (players[qi].side === 'home') { byIdQ[players[qi].player.id] = players[qi]; }
+      }
+      var tvOvr = v148TeamOvr();
+      v148t.rate = []; v148t.teamOvr = Math.round(tvOvr * 10) / 10;
+      for (i = 0; i < ratings.length; i++) {
+        var rr1 = ratings[i], pl1 = byIdQ[rr1.id];
+        if (!pl1) { continue; }
+        var vb = v148Base(pl1, tvOvr);
+        rr1.rating = clamp(rr1.rating + vb.bonus, 3.5, 10);
+        rr1.v148 = vb.det;
+        v148t.rate.push({ id: rr1.id, name: rr1.name, pos: rr1.pos,
+          grp: DS.posGroup(rr1.pos), ovr: DS.ratingOf(pl1.player),
+          bonus: Math.round(vb.bonus * 100) / 100, det: vb.det,
+          pa: (pl1.v130 && pl1.v130.pt) || (pl1.rt && pl1.rt.pa) || 0,
+          pcP: (pl1.v130 && pl1.v130.po) || (pl1.rt && pl1.rt.pcP) || 0,
+          sh: (pl1.rt && pl1.rt.sh) || 0, son: (pl1.rt && pl1.rt.son) || 0 });
       }
     }
     for (i = 0; i < ratings.length; i++) {
@@ -21020,6 +21122,50 @@
     return { half: !!M.halftime, min: Math.round(minute()), paused: !!M.paused, n: n, score: M.homeScore + ':' + M.awayScore };
   };
   /* v113 — QA 전용: 목표 분까지 진행(하프타임 일시정지는 건넌다). 팀 토크 효과 구간 확인용 */
+  /* v148 ④ — QA 계장: 종료 직후 평점 목록(OVR·기본 평점·패스 성공률·분산·상관)을 돌려준다 */
+  M.v148 = function () {
+    var list = v148t.rate.map(function (x) { return JSON.parse(JSON.stringify(x)); });
+    var ovrOf = {}, pj;
+    for (pj = 0; pj < players.length; pj++) { if (players[pj].player) { ovrOf[players[pj].player.id] = DS.ratingOf(players[pj].player); } }
+    var rs = ratings.map(function (r) {
+      return { id: r.id, name: r.name, pos: r.pos, rating: Math.round(r.rating * 10) / 10, mvp: !!r.mvp, ovr: ovrOf[r.id] };
+    });
+    var n = list.length, ovr = list.map(function (x) { return x.ovr; }), rt = list.map(function (x) {
+      var q = null, i;
+      for (i = 0; i < rs.length; i++) { if (rs[i].id === x.id) { q = rs[i].rating; } }
+      return q;
+    });
+    var out = { n: n, teamOvr: v148t.teamOvr, rate: rs, detail: list, on: V148.on, cfg: V148 };
+    function mean(a) { var s = 0, i; for (i = 0; i < a.length; i++) { s += a[i] || 0; } return a.length ? s / a.length : 0; }
+    function sd(a) { var m = mean(a), s = 0, i; for (i = 0; i < a.length; i++) { s += ((a[i] || 0) - m) * ((a[i] || 0) - m); } return a.length ? Math.sqrt(s / a.length) : 0; }
+    var rr = null;
+    (function () {
+      var pairs = [], i;
+      for (i = 0; i < n; i++) { if (ovr[i] != null && rt[i] != null) { pairs.push([ovr[i], rt[i]]); } }
+      if (pairs.length < 3) { return; }
+      var mx = mean(pairs.map(function (p) { return p[0]; })), my = mean(pairs.map(function (p) { return p[1]; }));
+      var sx = 0, sy = 0, sxy = 0, i2;
+      for (i2 = 0; i2 < pairs.length; i2++) {
+        var dx = pairs[i2][0] - mx, dy = pairs[i2][1] - my;
+        sx += dx * dx; sy += dy * dy; sxy += dx * dy;
+      }
+      rr = (sx > 0 && sy > 0) ? sxy / Math.sqrt(sx * sy) : 0;
+    })();
+    out.mean = Math.round(mean(rt) * 100) / 100;
+    out.sd = Math.round(sd(rt) * 1000) / 1000;
+    out.min = Math.min.apply(null, rt.length ? rt : [0]);
+    out.max = Math.max.apply(null, rt.length ? rt : [0]);
+    out.corr = rr == null ? null : Math.round(rr * 1000) / 1000;
+    v148t.last = out;
+    return out;
+  };
+  /* v148 ④ — A/B 계장: 계수를 바꾸며 측정한다(검수 스크립트 전용) */
+  M.qaV148 = function (tune) {
+    if (!tune) { V148.on = true; return V148; }
+    for (var k in tune) { if (tune.hasOwnProperty(k) && V148.hasOwnProperty(k)) { V148[k] = tune[k]; } }
+    if (typeof tune.on === 'boolean') { V148.on = tune.on; }
+    return V148;
+  };
   M.qaRunTo = function (targetMin, maxSteps) {
     if (!M.running) { return null; }
     var t = Math.max(0, Math.min(90, targetMin || 46));
