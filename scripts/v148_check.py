@@ -546,6 +546,8 @@ def main():
             pg.wait_for_timeout(800)
             pmi = modal_info(pg)
             ck(pcard and '커리어' in pmi['text'] and '아직 쌓인' in pmi['text'], 'D 구세이브 선수 상세 — 커리어 빈 상태 안내', '아직 쌓인' in pmi['text'])
+            pg.evaluate("""() => { const c = document.querySelector('#modal .hn-empty'); if (c) { c.scrollIntoView({ block: 'center' }); } }""")
+            pg.wait_for_timeout(450)
             shot(pg, 'v148-11-compat-player-844x390')
             close_modal(pg)
             pg.evaluate("""() => { const b = document.querySelector('button[data-act="tab"][data-tab="club"]'); if (b) { b.click(); } }""")
