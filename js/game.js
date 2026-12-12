@@ -11493,7 +11493,7 @@
       (drip ? '<p class="cr1-drip">' + esc(drip) + '</p>' : '') +
       /* v151d ⑤ — 폼 급상승/부활 각성은 이 카드 안 한 줄로(결과서 맨 위 카드라 늘 보인다) */
       (r.formNote ? '<div class="rs-formnote">' + r.formNote.icon + ' <b>' + esc(r.formNote.who) + '</b> ' +
-        esc(r.formNote.what) + ' <span>' + esc(r.formNote.tail) + '</span></div>' : '') +
+        esc(T(r.formNote.what)) + ' <span>' + esc(T(r.formNote.tail)) + '</span></div>' : '') +
       '<div class="cr1-chips">' + chips + '</div></div>';
   }
 

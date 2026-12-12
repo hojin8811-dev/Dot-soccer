@@ -215,6 +215,8 @@ def sec_ver():
     for k in langs:
         d = open(os.path.join(REPO, 'js/i18n/v151d-%s.js' % k), encoding='utf-8').read()
         ck('선수단 {n}+{k}⭐/18' in d, 'v151d 사전 — %s 칩 문구' % k, d.count('⭐'))
+        ck('슬럼프를 이겨냈습니다!' in d, 'v151d 사전 — %s 부활 각성 문구' % k, '')
+    ck(all(('T(r.formNote.what)' in game) for _ in [0]), 'game.js — 결과서 폼 배지 문구가 번역을 탄다', '')
 
 
 # ═══════════════════════════════════════════════════════════════════
