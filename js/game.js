@@ -412,11 +412,20 @@
        · 방출·은퇴: 빈 슬롯 한 자리만 가장 맞는 벤치/미출전 선수로 채우고 나머지는 그대로,
        · 포메이션 변경: 지금 선발 11명을 그대로 두고 새 포메이션 슬롯에 적성 기준으로만 앉힌다.
      [자동 배치] 버튼(act=autolineup)은 종전처럼 autoLineup 으로 전체를 새로 짠다. */
+  /* v151d ⑥ — 좌우도 본다. 왼쪽(LB·LWB·LWF) 선수가 오른쪽(RWB·RB·RWF) 자리에 서면
+     반대쪽 발이라 크로스·수비 방향이 뒤집힌다(호진 님 "CB가 윙으로 밀린다"와 같은 결). */
+  function posSideOf(pos) {
+    if (pos === 'LB' || pos === 'LWB' || pos === 'LWF') { return 'L'; }
+    if (pos === 'RB' || pos === 'RWB' || pos === 'RWF') { return 'R'; }
+    return '';
+  }
   function slotFitScore(p, slot) {
     var sc = DS.ratingOf(p);
     if (p.pos === slot.pos) { sc += 30; }
     else if (DS.posGroup(p.pos) === DS.posGroup(slot.pos)) { sc += 4; }
     else { sc -= 12; }
+    var ps = posSideOf(p.pos), ss = posSideOf(slot.pos);
+    if (ps && ss) { sc += (ps === ss ? 6 : -6); }
     sc += ((p.apt && p.apt[slot.pos]) || 1) * 2.2;
     return sc;
   }
@@ -435,6 +444,37 @@
         if (sc > bs) { bs = sc; best = p; }
       }
       if (best) { out[i] = best.id; used[best.id] = 1; }
+    }
+    return out;
+  }
+  /* v151d ⑥ — 새 슬롯에 제 포지션이 아닌 선수가 서 있으면, 명단(벤치 포함)에서 그 자리에
+     맞는 선수를 찾아 올린다. 호진 님 제보(미미 QA): "포메이션만 바꾸면 CB가 윙으로 밀린다".
+     원인 — reflowLineup 은 **지금 선발 11명 안에서만** 자리를 돌려서, 3백으로 바꿔도
+     진짜 CB는 벤치에 앉아 있고 풀백(LB·RB)이 CB·윙백으로 밀려났다.
+     규칙 — ① 제 포지션 선발은 그대로 ② 자리가 안 맞는 슬롯만, 아직 선발이 아닌 선수 중
+            같은 포지션(또는 같은 포지션군)에서 가장 잘 맞는 선수로 바꾼다.
+     유저가 직접 짠 선발 의도(제 포지션 선수)는 건드리지 않는다. */
+  function promoteSlotFits(out, squad, slots) {
+    var map = {}, used = {}, i, k, p, cur, cand, bs, sc;
+    for (i = 0; i < squad.length; i++) { map[squad[i].id] = squad[i]; }
+    for (i = 0; i < out.length; i++) { if (out[i]) { used[out[i]] = 1; } }
+    for (i = 0; i < out.length && i < slots.length; i++) {
+      cur = map[out[i]];
+      if (!cur || cur.pos === slots[i].pos) { continue; }
+      cand = null; bs = -1e9;
+      for (k = 0; k < squad.length; k++) {
+        p = squad[k];
+        if (used[p.id]) { continue; }
+        sc = slotFitScore(p, slots[i]);
+        if (sc > bs) { bs = sc; cand = p; }
+      }
+      if (!cand) { continue; }
+      /* 제 포지션이면 무조건, 아니면 '확실히 더 맞는' 선수일 때만 바꾼다(유저가 짠 자리를 흔들지 않게) */
+      if (cand.pos === slots[i].pos || bs > slotFitScore(cur, slots[i]) + 8) {
+        used[out[i]] = 0;
+        out[i] = cand.id;
+        used[cand.id] = 1;
+      }
     }
     return out;
   }
@@ -467,7 +507,9 @@
       }
     }
     /* 선발이 11명보다 적었으면 남은 자리를 벤치/미출전 선수로 채운다 */
-    return fillHoleLineup(out, squad, formation);
+    out = fillHoleLineup(out, squad, formation);
+    /* v151d ⑥ — 자리가 안 맞는 슬롯은 명단의 제 포지션 선수로 (CB가 윙으로 밀리지 않게) */
+    return promoteSlotFits(out, squad, slots);
   }
 
   function autoBench(squad, lineup) {    var inLine = {}, i;
@@ -7421,8 +7463,7 @@
       '<button class="btn primary sm" data-act="evolvelist">롤 진화</button>' +
       '<button class="btn ghost sm rel" data-act="releaselist" title="1군 선수를 방출합니다(확인 모달)">선수 방출</button>' +
       '<button class="btn ghost sm" data-act="tutreplay" title="첫 공식전 코치마크를 다시 봅니다">조작 가이드</button>' +
-      '</div>' +
-      hintBarHTML('squad', '💡', '리드하면 [수비]+버스 / 뒤지면 [총공세]+게겐프레싱 · 카드는 10~32초 · 수동 무쿨', true);
+      '</div>';
     var paneTac =
       '<div class="sq-card sq-kpi">' + kpiHTML + '</div>' +
       '<div class="sq-card sq-ctac"><div class="card-head"><b>커스텀 전술 지시</b><span class="meta">경기 엔진 연동</span></div>' + ctacHTML() + '</div>';
@@ -7458,6 +7499,10 @@
       '<div class="mgr-wrap" data-act="mgrmodal">' + managerHTML('strip') + '<span class="mgr-strip-btn" data-act="mgrmodal">감독실 · 상세 ›</span></div>' +
       paneTabs +
       '<div class="sq-pane-body" data-pane="' + paneKey + '">' + paneBody + '</div>' +
+      /* v151d ① — 초보 힌트 줄은 스크롤되는 칸(.sq-pane-body) **밖**에 둔다.
+         호진 님 제보(미미 QA): 844×390 에서 힌트가 칸 아래로 9px 잘리고 스크롤도 안 돼 읽을 수 없었다.
+         칸이 스크롤되는 만큼 힌트는 늘 제자리(오른쪽 열 맨 아래)에 남는다. */
+      hintBarHTML('squad', '💡', '리드하면 [수비]+버스 / 뒤지면 [총공세]+게겐프레싱 · 카드는 10~32초 · 수동 무쿨', true) +
       '</aside></div>';
 
     drawPitchBG();
@@ -11446,6 +11491,9 @@
       (won ? '승리' : (drew ? '무승부' : '패배')) + '</em></div>' +
       '<p class="cr1-tx">' + esc(head) + ' — ' + esc(fix) + '.</p>' +
       (drip ? '<p class="cr1-drip">' + esc(drip) + '</p>' : '') +
+      /* v151d ⑤ — 폼 급상승/부활 각성은 이 카드 안 한 줄로(결과서 맨 위 카드라 늘 보인다) */
+      (r.formNote ? '<div class="rs-formnote">' + r.formNote.icon + ' <b>' + esc(r.formNote.who) + '</b> ' +
+        esc(r.formNote.what) + ' <span>' + esc(r.formNote.tail) + '</span></div>' : '') +
       '<div class="cr1-chips">' + chips + '</div></div>';
   }
 
@@ -12913,15 +12961,19 @@
     /* v78 — ① 경기 평점으로 선수 폼 갱신(폼 드라마) ③ 올스타전 결과 정산 */
     var formOut = formAfterMatch(res, kind);
     var hofOut = (kind === 'hof') ? v78HofFinish(gf, ga, win, draw) : null;
+    /* v151d ⑤ — 이 알림을 **토스트로 띄우면 결과서 위에 떠서 '득점' 제목을 덮었다**(호진 님 제보 · 미미 QA).
+       같은 내용을 결과서 안의 한 줄 배지로 옮겨 겹침 자체를 없앤다(내용·문구는 그대로). */
+    var formNote = null;
     if (formOut.length) {
       var topD = formOut[0];
-      if (topD.st === 'revive') { toast('⚡ ' + topD.name + ' 부활 각성 — 슬럼프를 이겨냈습니다!'); }
-      else if (topD.to - topD.from >= 14) { toast('🔥 ' + topD.name + ' 폼 급상승 (' + topD.from + '→' + topD.to + ')'); }
+      if (topD.st === 'revive') { formNote = { icon: '⚡', who: topD.name, what: '부활 각성', tail: '슬럼프를 이겨냈습니다!' }; }
+      else if (topD.to - topD.from >= 14) { formNote = { icon: '🔥', who: topD.name, what: '폼 급상승', tail: '(' + topD.from + '→' + topD.to + ')' }; }
     }
     /* v78 — 리그를 치른 뒤에는 4라운드마다 한 통의 편지(국대 소집 · 빅클럽 오퍼)가 올 수 있다 */
     if (kind === 'league') { v78MaybeStory(); }
     var report = {
       season: S.season,
+      formNote: formNote,
       roundLabel: kind === 'hof' ? '올스타전'
         : kind === 'farewell' ? '고별전'
         : kind === 'worldcup' ? ('월드컵 ' + (wcOut ? wcOut.stage : ''))
@@ -15447,8 +15499,10 @@
       (pending ? (pending.kind === 'sign' ? '영입' : (pending.kind === 'gift' ? '오픈 선물 수령' : (pending.kind === 'goldgift' ? '금카드 영입' : '승격'))) + '까지 한 번에 처리합니다.' : '다시 영입/승격할 수 있습니다.') + '</div>' +
       '<div class="tiny muted sf-note2">가장 약한 선수부터 보여 줍니다 · 방출 시 이적료의 92% 회수</div>' +
       '<div class="sf-list">' + rows + '</div>' +
-      '<div class="sf-foot"><span class="tiny muted">선수단 <b>' + squadCapText() + '</b></span>' +
+      '<div class="sf-foot"><span class="tiny muted">선수단 <b>' + squadCapText() + '</b>' +
+      (list.length > 6 ? ' · <span class="sf-scroll">▾ 목록 스크롤</span>' : '') + '</span>' +
       '<button class="btn primary sm" data-act="closemodal">나중에</button></div>', 'sf-sheet');
+    sfMarkScroll();
   }
   function releaseFor(id, pending) {
     var p = byId(id);
@@ -15475,6 +15529,17 @@
      마이팀 [선수 방출] → 스쿼드 목록 시트 → 선수별 [방출] → **확인 모달** 2단계로 둔다.
      실수로 명단이 비지 않게 확인 없이는 빠지지 않고, 금액·자리·유소년 여부를 보여 준다. */
   function releaseFeeOf(p) { return Math.round(DS.marketValue(p) * 0.92 / 50) * 50; }
+  /* v151d ③ — 방출 목록이 화면보다 길면 '▾ 목록 스크롤' 안내를 켠다(스크롤되는 줄 모르고 못 넘기는 일 없게) */
+  function sfMarkScroll() {
+    global.requestAnimationFrame(function () {
+      var m = document.getElementById('modal');
+      if (!m) { return; }
+      var sh = m.querySelector('.sheet');
+      var list = m.querySelector('.sf-list');
+      if (!sh || !list) { return; }
+      sh.classList.toggle('scrollable', list.scrollHeight > list.clientHeight + 1);
+    });
+  }
   function openReleaseList() {
     var list = S.squad.filter(function (x) { return !(x && x.openLegend); })
       .sort(function (a, b) { return DS.ratingOf(a) - DS.ratingOf(b); }), i, rows = '', p;
@@ -15491,8 +15556,10 @@
       ' 방출하면 이적료의 92%를 돌려받고 명예의 전당에 기록됩니다 (최소 12명 유지).</div>' +
       '<div class="tiny muted" style="margin:3px 0">가장 약한 선수부터 보여 줍니다</div>' +
       '<div class="sf-list">' + rows + '</div>' +
-      '<div class="sf-foot"><span class="tiny muted">선수단 <b>' + squadCapText() + '</b></span>' +
+      '<div class="sf-foot"><span class="tiny muted">선수단 <b>' + squadCapText() + '</b>' +
+      (list.length > 6 ? ' · <span class="sf-scroll">▾ 목록 스크롤</span>' : '') + '</span>' +
       '<button class="btn primary sm" data-act="closemodal">닫기</button></div>', 'sf-sheet');
+    sfMarkScroll();
   }
   function openReleaseAsk(id) {
     var p = byId(id);
@@ -21375,7 +21442,11 @@
         var mk = ensureMarket(), op = mktOpen();
         return '<span class="cp-chip gold">' + esc(v114T('자금 {v}', { v: fmt(S.money) })) + '</span>' +
           '<span class="cp-chip ' + (op ? 'lime' : '') + '">' + esc(op ? v114T('개장 · 매물 {n}', { n: mk.listings.length }) : v114T('이적시장 마감')) + '</span>' +
-          '<span class="cp-chip">' + esc(v114T('선수단 {n}/18', { n: squadCount() })) + (openLegendN() ? ' ⭐' : '') + '</span>';
+          /* v151d ⑥ — 오픈 선물 특별 자리(⭐)를 빼고 '17/18'로만 적어 마이팀 18명과 달라 보였다.
+             이제 '17+1⭐/18' — 일반 자리 17 + 특별 1 = 총 18명이 한눈에 읽힌다. */
+          '<span class="cp-chip">' + esc(openLegendN()
+            ? v114T('선수단 {n}+{k}⭐/18', { n: squadCount(), k: openLegendN() })
+            : v114T('선수단 {n}/18', { n: squadCount() })) + '</span>';
       }
       return '';
     },
