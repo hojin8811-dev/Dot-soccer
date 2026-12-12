@@ -224,6 +224,8 @@ def main():
         ck('function padFillPositions(squad)' in game and "cnt.GK || 0) >= 2" in game,
            'game.js — 정원 보충이 GK 3명을 만들지 않음', '')
         ck('function foundingGkCap()' in game, 'game.js — 창단 직후 GK 상한(2명)', '')
+        ck("'골 차를 지켰습니다'" in game and "? '막판 집중력이 한 골 차를 지켰습니다'" in game,
+           "game.js — '한 골 차를 지켰습니다'도 승리 폭에 맞춰 분기", '')
 
     # ── B. 한 줄 평 시나리오 ─────────────────────────────────────
     if want('scen'):
@@ -352,8 +354,9 @@ def main():
                 if rep['on']:
                     got = True
                     break
-                # 경기 중 뜨는 안내(하프타임·교체 등)는 닫고 계속
-                click_text(pg, ['계속', '확인', '건너뛰기', '나가기'])
+                # 경기 중 뜨는 안내(하프타임·교체·나가기 확인)는 '경기를 계속' 쪽만 눌러 닫는다
+                # (나가기를 누르면 경기가 중단돼 결과서가 아니라 확인 창이 남는다)
+                click_text(pg, ['계속하기', '계속', '확인', '건너뛰기'])
             ck(got, '실제 경기 종료 → 결과서 모달 열림', pg.evaluate("() => document.body.className"))
             lay = pg.evaluate("""() => {
               const m = document.getElementById('modal');
