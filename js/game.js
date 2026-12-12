@@ -7634,6 +7634,12 @@
        ④ 그래도 남으면 토큰 배율만 0.94 → 0.88 로 줄여 한 번 더(얼굴·배지는 그대로 읽힌다)
      결과는 left/top px + scale 로 굳는다(리사이즈마다 다시 계산). */
   var SQ_TOK_W = 47, SQ_TOK_H = 43;      /* scale 1 기준 토큰의 '보이는 상자' 기본값(측정 실패 시) */
+  /* v161 ⑫ — 겹침 해소에 쓰는 **모든 토큰 공통 상자**(scale 1 기준).
+     호진 님 제보: "포메이션 자리 바꿀때마다 같은 포메이션인데 계속 바뀌어ㅜㅜ".
+     원인은 선수별로 잰 상자(sqVisibleBox)가 CAP/ALL/★ 배지 유무에 따라 달라져,
+     같은 포메이션이라도 **누가 어느 자리에 있느냐**에 따라 11명 좌표가 다시 계산되던 것.
+     이제 상자는 하나(공통)로 고정 — 포메이션·판 크기가 같으면 자리 좌표가 늘 같다. */
+  var SQ_UNI_W = 58, SQ_UNI_H = 48;
   function sqTokenBoxes(list, w, h, q) {
     var i, j, it, a, b, dx, dy, ox, oy, gap = 2.5, moved = 0;
     var pos = [], n = list.length, hw, hh;
@@ -7894,7 +7900,7 @@
     var dots = document.querySelectorAll('#pitch-squad .tok');
     var pitch = document.getElementById('pitch-squad');
     var i, u, v, pt, du, dv, list = [], res, best = null, bestLeft = 1e9, cand,
-      qs = [1, 0.95, 0.9, 0.86, 0.82, 0.78, 0.74, 0.7], qi, rr, pr;
+      qs = [0.88, 0.85, 0.82, 0.79, 0.76, 0.73, 0.70, 0.67], qi, rr, pr;
     if (!pitch) { return; }
     pr = pitch.getBoundingClientRect();
     for (i = 0; i < dots.length; i++) {
@@ -7934,18 +7940,23 @@
         list[i2].pinY = (rowN[kx2] < 2) && centered;
       }
     })();
-    /* ① 제자리에 놓고 ② 실제 보이는 상자(얼굴+이름+배지)를 잰다 */
+    /* ① 제자리에 놓고 ② 상자는 **모든 토큰 공통**으로 고정한다(v161 ⑫).
+       실제 보이는 상자는 계측(v153squad)에만 남기고 배치 계산에는 쓰지 않는다 —
+       배지(CAP/ALL/★) 달린 선수로 자리를 바꿔도 11명 좌표가 흔들리지 않게. */
     if (pr.width >= 40) {
+      var mw = 0, mh = 0;
       for (i = 0; i < list.length; i++) {
         rr = sqVisibleBox(list[i].el, pr);
         if (rr) {
-          /* 토큰에는 transform scale 이 걸려 있으므로 배율을 되돌려 scale 1 기준으로 잰다 */
-          list[i].w = Math.max(SQ_TOK_W * 0.7, rr.w / list[i].s);
-          list[i].h = Math.max(SQ_TOK_H * 0.7, rr.h / list[i].s);
-          list[i].ox = rr.cx / list[i].s;
-          list[i].oy = rr.cy / list[i].s;
+          mw = Math.max(mw, rr.w / list[i].s);
+          mh = Math.max(mh, rr.h / list[i].s);
         }
       }
+      if (mw > 0) { list.sqMeas = { w: Math.round(mw), h: Math.round(mh) }; }
+    }
+    for (i = 0; i < list.length; i++) {
+      list[i].w = SQ_UNI_W; list[i].h = SQ_UNI_H;
+      list[i].ox = 0; list[i].oy = 0;
     }
     /* ③ 겹침 해소 → ④ 같은 줄 x 일자 재정렬 → ⑤ **화면에 실제로 놓고** 겹침을 다시 재서,
        남아 있으면 배율을 한 단계 줄여 반복.
@@ -7982,7 +7993,10 @@
       sqAlignRows(cand.pos, pitchBox.w || 360, pitchBox.h || 240);
       sqNudgeRows(cand.pos, pitchBox.w || 360, pitchBox.h || 240);
       applyPos(cand.pos);
-      cand.left = domOverlap(cand.pos);
+      /* v161 ⑫ — 배율 선택도 공통 상자 계산값으로 한다(DOM 실측은 계측으로만).
+         선수 구성이 달라져도 같은 포메이션이면 같은 배율·같은 좌표가 나온다. */
+      cand.left = sqOverlapCount(cand.pos);
+      cand.dom = domOverlap(cand.pos);
       if (cand.left < bestLeft) { best = cand; bestLeft = cand.left; }
       if (!cand.left) { break; }
     }
@@ -8003,7 +8017,9 @@
         var mnx = Math.min.apply(null, rows[i].xs), mxx = Math.max.apply(null, rows[i].xs);
         if (mxx - mnx > worst) { worst = mxx - mnx; }
       }
-      DS.game.v142squad = { q: res.pos[0] ? res.pos[0].s : 1, rowDev: Math.round(worst * 10) / 10, overlaps: res.left || 0, rows: rows.length };
+      DS.game.v142squad = { q: res.pos[0] ? res.pos[0].s : 1, rowDev: Math.round(worst * 10) / 10,
+        overlaps: res.left || 0, rows: rows.length, dom: res.dom || 0,
+        uni: { w: SQ_UNI_W, h: SQ_UNI_H }, measured: list.sqMeas || null };
     } catch (eSq) { /* 무시 */ }
   }
 

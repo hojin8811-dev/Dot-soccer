@@ -1,0 +1,24 @@
+/*! 꼬마일레븐 FC v161 — ⑫ 마이팀 전술판 토큰 축소 · 같은 포메이션이면 자리 고정
+   ─────────────────────────────────────────────────────────────────────────────────────
+   호진 님 제보: "포메이션 자리 바꿀때마다 같은 포메이션인데 계속 바뀌어ㅜㅜ 원을 좀 줄이면 안그래도 될까?"
+   ① 토큰 원을 소폭 줄인다(얼굴 32 → 29px · 이름/배지 살짝 축소) — 겹칠 자리를 애초에 줄인다.
+   ② 배치 계산은 js/game.js 의 공통 상자(SQ_UNI_W/H)로 고정 — 배지 유무와 무관하게 같은 좌표. */
+
+/* ── ① 전술판 토큰 축소 ─────────────────────────────────────────── */
+.sq-pitch .tok { width: 43px; }
+.sq-pitch .tok .ring { width: 29px; height: 29px; }
+.sq-pitch .tok .nm { font-size: 7px; max-width: 43px; padding: 0 2px; }
+.sq-pitch .tok .rl { font-size: 6.2px; height: 11px; padding: 0 3px; top: 18px; }
+.sq-pitch .tok .stambar { width: 26px; height: 2px; }
+.sq-pitch .tok .key { font-size: 6.5px; top: -2px; }
+/* 배지(ALL/CAP/★)가 원 밖으로 조금 덜 튀어나오게 */
+.sq-pitch .tok .rl { top: 17px; }
+.sq-pitch .tok .apt-w { font-size: 6px; }
+
+/* 세로(좁은 화면) — 기존 규칙이 52px 로 키우던 것을 조금만 키운다 */
+@media (max-width: 430px) {
+  .sq-pitch .tok { width: 46px; }
+  .sq-pitch .tok .ring { width: 31px; height: 31px; }
+  .sq-pitch .tok .nm { font-size: 7.2px; max-width: 46px; }
+  .sq-pitch .tok .rl { font-size: 6.4px; top: 19px; }
+}
