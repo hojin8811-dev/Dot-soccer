@@ -1,5 +1,5 @@
 /*! 꼬마일레븐 FC v155 — 선수 초상화 100장+1 표정·포즈 다양화 배치3(전신·head 동시 교체). 이전: v151d — 마이팀 힌트 잘림·상단 헤더 겹침·방출 시트 마지막 행 가림·창단 국가 4개국 숨김·결과서 폼 배지 겹침·이적시장 17/18 표기와 포메이션 변경 시 CB 윙 밀림. 이전: v151c — 2골 차 승리 문구·결과서 상단 스크롤·창단 GK 3명. 축구 구단 경영 RPG 서비스워커(오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v156-20261212-1';
+var CACHE = 'dot-soccer-v157-20261212-1';
 /* v151d — 마이팀 힌트·헤더 겹침, 방출 시트 하단, 창단 국가 16개, 결과서 폼 배지, 이적시장 표기, 포메이션 재배치 */
 self.addEventListener('install', function (e) {
   e.waitUntil(
@@ -42,7 +42,7 @@ self.addEventListener('install', function (e) {
         './js/i18n/v151c-vi.js?v=152&b=179', './js/i18n/v151c-es.js?v=152&b=179', './js/i18n/v151c-pt.js?v=152&b=179',
         './js/i18n/v151d-en.js?v=152&b=179', './js/i18n/v151d-ja.js?v=152&b=179', './js/i18n/v151d-zhtw.js?v=152&b=179',
         './js/i18n/v151d-vi.js?v=152&b=179', './js/i18n/v151d-es.js?v=152&b=179', './js/i18n/v151d-pt.js?v=152&b=179',
-        './css/v143.css?v=152&b=179', './css/v144.css?v=152&b=179', './css/v145.css?v=152&b=179', './css/v135.css?v=152&b=179', './css/v137.css?v=152&b=179', './css/v138.css?v=152&b=179', './assets/story/story-retire.webp',
+        './css/v143.css?v=152&b=179', './css/v144.css?v=152&b=179', './css/v145.css?v=152&b=179', './css/v157.css?v=157&b=184', './css/v135.css?v=152&b=179', './css/v137.css?v=152&b=179', './css/v138.css?v=152&b=179', './assets/story/story-retire.webp',
         './js/i18n/v138-en.js?v=152&b=179', './js/i18n/v138-ja.js?v=152&b=179', './js/i18n/v138-zhtw.js?v=152&b=179',
         './js/i18n/v138-vi.js?v=152&b=179', './js/i18n/v138-es.js?v=152&b=179', './js/i18n/v138-pt.js?v=152&b=179', './js/i18n/v140-en.js?v=152&b=179', './js/i18n/v140-ja.js?v=152&b=179', './js/i18n/v140-zhtw.js?v=152&b=179', './js/i18n/v140-vi.js?v=152&b=179', './js/i18n/v140-es.js?v=152&b=179', './js/i18n/v140-pt.js?v=152&b=179', './js/i18n/v140b-en.js?v=152&b=179', './js/i18n/v140b-ja.js?v=152&b=179', './js/i18n/v140b-zhtw.js?v=152&b=179', './js/i18n/v140b-vi.js?v=152&b=179', './js/i18n/v140b-es.js?v=152&b=179', './js/i18n/v140b-pt.js?v=152&b=179',
         './js/i18n/v135-en.js?v=152&b=179', './js/i18n/v135-ja.js?v=152&b=179', './js/i18n/v135-zhtw.js?v=152&b=179',

@@ -5542,11 +5542,29 @@
     return 'df';
   }
   var NAT_ROT = ['fw', 'mf', 'df', 'gk'];
+  /* v157 ⑤ — 대표팀 소집 남발 방지: 한 시즌 최대 2회 · 소집 사이 최소 10라운드
+     (v156까지는 4라운드마다 62% 확률로 편지가 오고, 오퍼 대상이 없으면 그 차례까지 전부 소집으로
+      우회해 한 시즌에 소집 편지가 계속 떴다) */
+  var V157_NAT = { max: 2, gap: 10, firstFrom: 8 };
   function natState() {
     var v = ensureV78(), st = v.story;
-    if (!st.nat || st.nat.season !== S.season) { st.nat = { season: S.season, ids: [], rot: 0 }; }
+    if (!st.nat || st.nat.season !== S.season) { st.nat = { season: S.season, ids: [], rot: 0, calls: 0, lastRound: 0 }; }
     if (!st.nat.ids) { st.nat.ids = []; }
+    if (typeof st.nat.calls !== 'number') { st.nat.calls = 0; }          /* 옛 세이브 보정 */
+    if (typeof st.nat.lastRound !== 'number') { st.nat.lastRound = 0; }
     return st.nat;
+  }
+  function natCanCallUp() {
+    var n = natState();
+    if (S.round < V157_NAT.firstFrom) { return false; }       /* 시즌 초반 몰림 방지 */
+    if ((n.calls || 0) >= V157_NAT.max) { return false; }
+    if (n.lastRound && S.round - n.lastRound < V157_NAT.gap) { return false; }
+    return true;
+  }
+  function natNoteCall() {
+    var n = natState();
+    n.calls = (n.calls || 0) + 1;
+    n.lastRound = S.round;
   }
   function natCalledUp(p) {
     var n = natState();
@@ -5580,7 +5598,9 @@
     }
     return null;
   }
-  /* 4라운드마다 한 번, 확률적으로 한 통의 편지가 온다 — 국대 소집 → 빅클럽 오퍼 순으로 번갈아 */
+  /* 4라운드마다 한 번, 확률적으로 한 통의 편지가 온다 — 국대 소집 → 빅클럽 오퍼 순으로 번갈아
+     v157 ⑤ — 대표팀 소집은 시즌 최대 2회(10라운드 간격)로 제한하고, 오퍼 대상이 없거나 OVR 68 미만이면
+     소집으로 우회하지 않고 그 차례를 그낭 넘긴다. */
   function v78MaybeStory() {
     var v = ensureV78(), st = v.story;
     if (st.pending) { return false; }
@@ -5594,28 +5614,27 @@
     var ovr = ace ? Math.max(DS.ratingOf(ace), ace.ovrMax || 0) : 0;
     /* v100 ⑤ — 대표팀은 순환 선발(시즌 1인 1회). 빅클럽 오퍼는 팀 최고 선수를 그대로 노린다. */
     var nat = natAce();
-    if (!offerAce && (st.count % 2 !== 0 || ovr >= 68)) {
-      /* 오퍼 대상이 특별 레전드뿐이면 오퍼를 만들지 않고 소집 쪽으로 돌린다 */
-      if (!nat) { st.count += 1; return false; }
+    var natOK = natCanCallUp();
+    var offerOK = !!offerAce && (st.count % 2 !== 0) && ovr >= 68;
+    if (offerOK) {
+      var club = DS.storyClubByIdx(st.count * 3 + S.season);
+      st.pending = { type: 'offer', pid: ace.id, name: ace.name, club: club.id, fee: offerFeeOf(ace), at: Date.now() };
+      st.lastOfferPid = ace.id;        /* v138 — 다음 오퍼에서 이 선수를 되도록 피한다 */
+      st.count += 1;
+      S.log.push('구단 앞으로 편지 — 해외 구단 오퍼 (' + ace.name + ')');
+      return true;
+    }
+    if (natOK && nat) {
       natMark(nat);
+      natNoteCall();
       st.pending = { type: 'national', pid: nat.id, name: nat.name, at: Date.now() };
       st.count += 1;
       S.log.push('구단 앞으로 편지 — 국가대표 소집 통지서 (' + nat.name + ')');
       return true;
     }
-    if (st.count % 2 === 0 || ovr < 68) {
-      if (!nat) { st.count += 1; return false; }
-      natMark(nat);
-      st.pending = { type: 'national', pid: nat.id, name: nat.name, at: Date.now() };
-      ace = nat;
-    } else {
-      var club = DS.storyClubByIdx(st.count * 3 + S.season);
-      st.pending = { type: 'offer', pid: ace.id, name: ace.name, club: club.id, fee: offerFeeOf(ace), at: Date.now() };
-      st.lastOfferPid = ace.id;        /* v138 — 다음 오퍼에서 이 선수를 되도록 피한다 */
-    }
+    /* 둘 다 불가 — v157 ⑤ 소집으로 우회하지 않고 그냥 넘긴다 */
     st.count += 1;
-    S.log.push('구단 앞으로 편지 — ' + (st.pending.type === 'national' ? '국가대표 소집 통지서' : '해외 구단 오퍼') + ' (' + ace.name + ')');
-    return true;
+    return false;
   }
   function storyCardHTML() {
     var v = ensureV78(), pend = v.story.pending;
@@ -6906,7 +6925,9 @@
       /* v133 — 승·무·패 열: 순위표만 보고도 '몇 승으로 여기 있는지' 알 수 있게(경력 표와 같은 i18n 키) */
       rows += '<tr class="' + (isMe ? 'me' : '') + (zone ? ' z-' + zone.key : '') + '"><td class="rk">' +
         (zone ? '<i class="zbar"></i>' : '') + (i + 1) + '</td>' +
-        '<td class="tm"><span class="tm-n">' + esc(isMe ? S.club.name : r.name) + '</span>' + orgPowChipHTML(r) + '</td>' +
+        /* v157 ④ — 이름이 길어도 조직력·전력 칩은 항상 보이게: td 안을 flex 행으로 두고
+           이름 span만 줄어들며 말줄임(...)되고 칩은 flex-shrink:0 으로 오른쪽에 붙어 있다. */
+        '<td class="tm"><div class="tm-row"><span class="tm-n">' + esc(isMe ? S.club.name : r.name) + '</span>' + orgPowChipHTML(r) + '</div></td>' +
         '<td>' + r.p + '</td>' +
         '<td class="wd">' + (r.w || 0) + '</td><td class="wd">' + (r.d || 0) + '</td><td class="wd">' + (r.l || 0) + '</td>' +
         '<td>' + (r.gf - r.ga > 0 ? '+' : '') + (r.gf - r.ga) + '</td>' +

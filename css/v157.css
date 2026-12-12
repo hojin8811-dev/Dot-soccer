@@ -1,0 +1,51 @@
+/*! 꼬마일레븐 FC v157 — 순위표 이름·조직력/전력 칩 줄바꿈 정리 · 대표팀 소집 상한(시즌 2회)
+   ─────────────────────────────────────────────────────────────────────────────────────
+   호진 님 제보(2026-12-12) — "순위표에서 이름이 긴 팀은 '조 90 전 79' 배지가 안 보인다".
+
+   ① 순위표 구단 칸 (v138 칩 규칙 덮어쓰기)
+      · v138까지는 `td.tm` 자체에 `white-space:nowrap; overflow:hidden; text-overflow:ellipsis` 가 걸려
+        이름과 칩이 **한 개의 말줄임 상자**였고, 이름이 칸 폭을 넘으면 칩까지 같이 '…' 뒤로 사라졌다.
+      · 이제 td 안은 `.tm-row`(flex) 이고, **이름(.tm-n)만** 줄어들며 말줄임, **칩(.tm-og)은 flex-shrink:0**
+        으로 오른쪽 끝에 항상 남는다. 이름이 아무리 길어도 '조 90 전 79' 는 보인다.
+   ② 대표팀 소집 상한은 js/game.js V157_NAT(시즌 2회 · 10라운드 간격) — CSS 아님. */
+
+/* ── ① 순위표 구단 칸 ─────────────────────────────────────────────── */
+.tbl td.tm {
+  white-space: normal;          /* v138: nowrap + ellipsis 를 td 전체에 걸던 것을 푼다 */
+  overflow: hidden;
+  text-overflow: clip;
+  max-width: 0;                 /* 표 폭 계산은 그대로 — 칸이 남는 폭만큼만 차지한다 */
+}
+.tbl td.tm .tm-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;                 /* flex 자식이 칸보다 커지지 않게 */
+  max-width: 100%;
+}
+.tbl td.tm .tm-n {
+  flex: 0 1 auto;               /* 이름만 줄어든다 */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+.tbl td.tm .tm-og {
+  flex: 0 0 auto;               /* v157 — 칩은 절대 줄지 않는다 */
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  margin-left: 0;               /* v138 margin-left:4px → flex gap 으로 */
+}
+.tbl td.tm .tm-og b { white-space: nowrap; }
+/* 390px 세로 — 8열이 390px에 들어가면 구단 칸이 44px까지 줄어 이름이 0px가 된다.
+   그럴 때는 이름과 칩을 **두 줄**로 내려 둘 다 읽히게 한다(가로 고정 게임이라 실제 플레이는 가로). */
+@media (max-width: 430px) {
+  .tbl td.tm .tm-row { gap: 3px; flex-wrap: wrap; row-gap: 0; }
+  .tbl td.tm .tm-n { flex: 1 1 100%; max-width: 100%; }
+  .tbl td.tm .tm-og { margin-left: 0; }
+}
+/* (v157b — 세로 미디어쿼리보다 특이도가 높은 nowrap 규칙을 두지 않는다: 좁은 화면에서는
+   이름·칩 두 줄 배치가 이겨야 이름이 0px로 사라지지 않는다) */
