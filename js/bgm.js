@@ -998,6 +998,9 @@
 
   function begin(name, fadeIn) {
     want = name;
+    /* v151b — MP3 음원이 살아 있는 테마면 합성 BGM 은 아예 시작하지 않는다.
+       (호진 님 제보 "음원이 두개로 들려" — 화면 복귀·전환에서 둘이 겹쳐 들렸다) */
+    if (mp3Ok(name)) { return; }
     if (!ensure()) { return; }
     if (DS.Match && DS.Match.isMuted && DS.Match.isMuted()) { stopTimer(); playing = false; return; }
     if (A.state === 'suspended') {
@@ -1128,6 +1131,8 @@
     if (!rec) { mp3.fails[name] = true; synthResume(name); return false; }
     rec.theme = name;
     mp3.want = name;
+    /* v151b — 어떤 경로로든 MP3 가 켜지면 합성 BGM 은 즉시 내린다(2중 재생 방지) */
+    if (playing) { synthHalt(0.15); }
     if (!unlocked) { return true; }               /* 첫 제스처 전: 예약만 */
     if (hidden) { return true; }
     if (DS.Match && DS.Match.isMuted && DS.Match.isMuted()) { rec.goal = 0; return true; }
@@ -1327,10 +1332,17 @@
   function onShow() {
     if (!hidden) { return; }
     hidden = false;
-    if (mp3.want && mp3Ok(mp3.want)) { mp3Set(mp3.want, 0.5); }
-    if (!A) { return; }
-    if (A.state === 'suspended') {
+    /* v151b — 복귀할 때 오디오 컨텍스트는 **효과음(match.js SND)** 이 같이 쓰므로 먼저 되살린다. */
+    if (A && A.state === 'suspended') {
       try { var pr = A.resume(); if (pr && pr['catch']) { pr['catch'](function () {}); } } catch (e) { /* 무시 */ }
+    }
+    /* v151b — MP3 가 살아 있으면 MP3 만 재생하고 나간다.
+       예전엔 mp3Set() 뒤에 return 이 없어 아래 begin() 까지 실행되어
+       복귀할 때마다 MP3 + 합성 BGM 이 겹쳐 들렸다(호진 님 제보 "음원이 두개로 들려"). */
+    if (mp3.want && mp3Ok(mp3.want)) {
+      mp3Set(mp3.want, 0.5);
+      if (playing) { synthHalt(0.1); }
+      return;
     }
     if (DS.Match && DS.Match.isMuted && DS.Match.isMuted()) { return; }
     if (want) { begin(want, 0.5); }

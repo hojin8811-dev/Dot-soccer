@@ -15342,6 +15342,12 @@
      → 시트 상단에 **영입/승격 대상 카드**(이름·포지션·OVR·가격·잔액 변화)를 두고,
        하단 바는 .sf-foot 로 분리해 sticky 로 바닥에 고정한다(목록만 스크롤). */
   function squadFullTarget(pending) {
+    /* v151b — 오픈 금카드 선물(v135)은 아직 영입 전이라 id 가 없다 → 넘겨받은 이름·포지션·OVR 로 카드를 채운다
+       (v105 B3: 방출 시트에 '영입할 선수 정보'가 보여야 한다). */
+    if (pending && pending.kind === 'gift' && !pending.id) {
+      return { kind: 'gift', name: pending.name || '오픈 스페셜', pos: pending.pos || 'CB',
+        ovr: pending.ovr || 69, age: pending.age || 20, price: 0, feeNote: '오픈 선물 · 무료 영입' };
+    }
     if (!pending || !pending.id) { return null; }
     if (pending.kind === 'goldgift') {
       /* v145 — 2부 우승 보상 금카드(값 없음) */
@@ -15388,7 +15394,7 @@
     /* v137 — 오픈 레전드는 특별 자리라 정원을 비우는 목록에 올리지 않는다 */
     var list = S.squad.filter(function (x) { return !(x && x.openLegend); })
       .sort(function (a, b) { return DS.ratingOf(a) - DS.ratingOf(b); }), i, rows = '', p;
-    var pendStr = pending ? (pending.kind + ':' + pending.id) : '';
+    var pendStr = pending ? (pending.kind + ':' + (pending.id || '')) : '';
     for (i = 0; i < Math.min(6, list.length); i++) {
       p = list[i];
       rows += '<div class="sf-row r-' + squadRoleOf(p) + '"><span class="ph"><img src="' + DS.Art.headSrc(p) + '" alt=""></span>' +

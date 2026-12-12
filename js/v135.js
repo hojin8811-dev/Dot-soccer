@@ -174,9 +174,12 @@
          예전엔 open() 이 무조건 #modal 을 덮어써서 결산 시트를 가리거나 첫 클릭을 먹었다. */
       if (busy()) { return false; }
     } else {
-      /* 강제(우편함·상점 팩)는 지금 시트를 일부러 바꾸는 경우만 — 경기·다른 탭·결산 흐름 위에는 안 된다. */
+      /* 강제(우편함·상점 팩)는 유저가 직접 연 경우다 — 경기·결산 흐름 위에만 안 된다.
+         v151b — '다른 탭(tab)'까지 막아 마이팀·클럽·이적시장·S매치에서 우편함 [받기]를 누르면
+         DS.V135.open() 이 false 를 돌려주고 "선물을 열 수 없습니다"가 떴다(호진 님 제보).
+         우편함 [받기]는 시트를 닫고 여는 정상 동선이므로 탭은 막지 않는다. */
       var whyF = busyWhy();
-      if (whyF === 'match' || whyF === 'tab' || whyF === 'season') { return false; }
+      if (whyF === 'match' || whyF === 'season') { return false; }
     }
     /* 봤다는 표시도 세이브에 남긴다(옛 기기 기록 LS_SEEN 은 더 이상 판정에 쓰지 않는다) */
     try {
@@ -259,7 +262,9 @@
     if (normalN >= 18) {
       pendingClaim = { nm: nm, pic: pic };
       if (DS.game && DS.game.squadFullSheet) {
-        DS.game.squadFullSheet({ kind: 'gift' });
+        /* v151b — 방출 시트 맨 위에 '받을 금카드'(이름·포지션·OVR)를 보여 준다(새 구단은 18/18 이 기본이라 늘 이 길로 온다) */
+        var cf = candOf(pic) || CANDS[0];
+        DS.game.squadFullSheet({ kind: 'gift', name: nm, pos: cf.pos, ovr: SPEC.ovr, age: SPEC.age });
       } else {
         toast(T('1군 정원 18명이 가득 찼습니다 — 먼저 1명을 방출하고 받으세요'));
       }
