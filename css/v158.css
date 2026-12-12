@@ -1,0 +1,58 @@
+/*! 꼬마일레븐 FC v158 — ⑦ 승부차기 키퍼 방어(골문 3존 탭) · ⑧ 체력 고갈 체감 · ⑨ 문전 혼전 쇄도
+   ─────────────────────────────────────────────────────────────────────────────────────
+   ⑦ 상대 키커 턴에 우리 키퍼가 막을 방향(왼쪽·중앙·오른쪽)을 유저가 고른다.
+      · 골문을 3존으로 나눠 그 자리를 탭하면 그쪽으로 다이빙 (`.pk-zones`)
+      · 하단에 [자동 막기] + 남은 시간 7초 (`.pk-keep`)
+   ⑧⑨ 는 js/match.js 안의 계수·판정 — CSS 아님. */
+
+/* ── ⑦ 골문 3존 탭 영역 ─────────────────────────────────────────── */
+.m-pk .pk-zones { position: absolute; left: 0; top: 0; width: 0; height: 0; display: none; }
+.m-pk .pk-zones.on { display: flex; }
+.m-pk .pk-zones > button {
+  flex: 1 1 0; min-width: 0; margin: 0; padding: 0;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  font-family: inherit; font-size: 11px; font-weight: 900; letter-spacing: -.2px;
+  color: rgba(234, 255, 246, .92); cursor: pointer;
+  background: rgba(10, 40, 34, .16);
+  border: 1px dashed rgba(159, 232, 255, .45);
+  border-radius: 10px;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, .75);
+  transition: background .12s, transform .08s;
+}
+.m-pk .pk-zones > button + button { margin-left: 4px; }
+.m-pk .pk-zones > button i { font-style: normal; font-size: 12px; color: #9fe8ff; }
+.m-pk .pk-zones > button b { font-weight: 900; }
+.m-pk .pk-zones > button:active { transform: translateY(1px); background: rgba(159, 232, 255, .22); }
+
+/* ── ⑦ 하단 안내 + [자동 막기] + 타이머 ─────────────────────────── */
+.m-pk .pk-keep {
+  position: absolute; left: 8px; right: 8px; bottom: 4px;
+  display: none; flex-direction: column; align-items: center; gap: 3px;
+  pointer-events: none;
+}
+.m-pk .pk-keep.on { display: flex; }
+.m-pk .pk-keep-ttl {
+  font-size: 10px; font-weight: 900; color: #ffe98a;
+  text-shadow: 0 2px 7px rgba(0, 0, 0, .8);
+  padding: 2px 9px; border-radius: 9px;
+  background: rgba(6, 26, 22, .74); border: 1px solid rgba(255, 217, 138, .42);
+}
+.m-pk .pk-keep-foot { display: flex; align-items: center; gap: 8px; }
+.m-pk .pk-keep-foot button {
+  pointer-events: auto; height: 24px; padding: 0 10px; border-radius: 9px;
+  border: 1px solid rgba(200, 241, 105, .55); background: rgba(20, 58, 49, .92);
+  color: #eaffd0; font-family: inherit; font-size: 10px; font-weight: 900; letter-spacing: -.2px;
+}
+.m-pk .pk-keep-foot button:active { transform: translateY(1px); }
+.m-pk .pk-keep-foot span {
+  font-size: 9.5px; font-weight: 700; color: rgba(233, 244, 221, .92);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, .75); font-variant-numeric: tabular-nums;
+}
+.m-pk .pk-keep-foot span b { font-size: 12px; font-weight: 900; color: #fff; }
+
+/* 좁은 화면(세로 390) — 존 글자는 아이콘만, 하단 문구는 한 줄 유지 */
+@media (max-width: 430px) {
+  .m-pk .pk-zones > button { font-size: 10px; }
+  .m-pk .pk-zones > button b { display: none; }
+  .m-pk .pk-keep-ttl { font-size: 9px; padding: 1px 7px; }
+}
