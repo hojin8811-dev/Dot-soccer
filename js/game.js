@@ -766,9 +766,24 @@
   /* v27 — 구버전 세이브(16명 = 선발 11 + 벤치 5)를 18명 규격(선발 11 + 벤치 7)으로 보충한다.
      PvP 구단 코드가 16명으로 나가 안내 문구(18명)와 어긋나던 문제의 근본 수정.
      새로 넣는 선수는 OVR 52~55 동 등급 아카데미생이라 기존 전력·선발은 그대로다. */
+  /* v151c — 정원 보충 자리 고르기.
+     호진 님 제보: "창단 직후 총 3명(GK)이어서 1명 방출함".
+     예전엔 보충 목록이 늘 'GK' 부터라, GK 2명(선발 1 + 백업 1)이 있는 17명 선수단이
+     새로고침(또는 앱 재실행) 한 번에 GK 3명이 됐다(오픈 선물을 열려고 1명 방출 → 재실행 → 보충).
+     이제 GK 는 0명일 때만 채우고, 이미 2명이면 필드 자리로만 채운다. */
+  function padFillPositions(squad) {
+    var i, cnt = { GK: 0 }, base = ['GK', 'CB', 'CM', 'ST', 'LB', 'RB', 'CM'];
+    for (i = 0; i < squad.length; i++) {
+      var pos = (squad[i] && squad[i].pos) || 'CM';
+      cnt[pos] = (cnt[pos] || 0) + 1;
+    }
+    if ((cnt.GK || 0) >= 2) { base = ['CB', 'CM', 'ST', 'LB', 'RB', 'CM', 'AM']; }
+    else if ((cnt.GK || 0) === 1) { base = ['CB', 'CM', 'ST', 'LB', 'GK', 'RB', 'CM']; }
+    return base;
+  }
   function padSquadTo18(d) {
     if (!d || !d.squad || d.squad.length >= 18 || d.squad.length < 11) { return 0; }
-    var needPos = ['GK', 'CB', 'CM', 'ST', 'LB', 'RB', 'CM'], add = 18 - d.squad.length, i, np, ak;
+    var needPos = padFillPositions(d.squad), add = 18 - d.squad.length, i, np, ak;
     /* 세이브 로드 경로에서 불리므로, 어떤 이유로 실패하더라도 원본 선수단은 그대로 두고 넘긴다 */
     try {
       for (i = 0; i < add; i++) {
@@ -786,6 +801,10 @@
         d.squad.push(np);
         if (d.dex && d.dex.players) { d.dex.players[np.name] = 1; }
       }
+      /* v151c — 보충 뒤 GK 가 3명이 되지 않았는지 기록만 남긴다(안전망 · 화면에는 안내하지 않음) */
+      var gkAfter = 0;
+      for (i = 0; i < d.squad.length; i++) { if (d.squad[i] && d.squad[i].pos === 'GK') { gkAfter += 1; } }
+      if (gkAfter > 2) { d.padGkSeen = gkAfter; }
       if (DS.assignUniquePics) { DS.assignUniquePics(d.squad); }
       if (!d.log) { d.log = []; }
       d.log.push('선수단 18명 규격 보충 — 아카데미 ' + add + '명 입단');
@@ -11607,9 +11626,25 @@
       '<div class="sheet-body">' + reportHTML(r) + '</div></div>';
     paintEmblems(m);
     paintShotMaps(m);
+    /* v151c — 결과서는 늘 맨 위(스코어)부터 보여 준다.
+       호진 님 캡처: 2:0 승리 결과서가 스코어 칸이 잘린 채 열렸다.
+       본문 스크롤이 남아 있으면(모달을 다시 쓰는 경로·스크롤 고정) 위가 가려질 수 있어
+       그린 직후와 다음 프레임에 한 번 더 0으로 맞춘다. */
+    reportScrollTop(m);
+    global.requestAnimationFrame(function () { reportScrollTop(m); });
+    global.setTimeout(function () { reportScrollTop(m); }, 60);
     /* v122 — 결과서에도 비서가 전신으로 서서 결과를 브리핑한다.
        같은 결과서를 다시 열면(상세 결과서) 포즈는 그대로 둔다 */
     secCastModal('rep:' + (r && r.season) + ':' + S.round + ':' + (r && r.roundLabel) + ':' + (r && r.gf) + ':' + (r && r.ga));
+  }
+  /* 결과서 스크롤을 맨 위로 — #modal · .sheet · .sheet-body 셋 다(실제로 스크롤되는 쪽이 하나라도 남지 않게) */
+  function reportScrollTop(m) {
+    if (!m) { return; }
+    m.scrollTop = 0;
+    var sh = m.querySelector('.sheet');
+    if (sh) { sh.scrollTop = 0; }
+    var bd = m.querySelector('.sheet-body');
+    if (bd) { bd.scrollTop = 0; }
   }
 
   /* ═════════════════  v24 — 비동기 PvP (유저 대전) ═════════════════
@@ -18590,11 +18625,28 @@
     return { was: was, now: now };
   }
 
+  /* v151c — GK 인원 세기 · 창단 직후 GK 상한(선발 1 + 백업 1 = 2명).
+     호진 님 제보: "창단 직후 총 3명이어서 1명 방출함".
+     정원 보충(padSquadTo18)이 GK 를 3명으로 만들던 것이 1차 원인이었고(위 수정),
+     무작위 포지션 영입(일반 스카우트)도 세 번째 GK 를 데려올 수 있어 막아 둔다.
+     경기를 치른 뒤에는 유저가 직접 고르는 영입·이적이므로 막지 않는다(초기 멤버만 대상). */
+  function gkCountOf(list) {
+    var i, n = 0, arr = list || [];
+    for (i = 0; i < arr.length; i++) { if (arr[i] && arr[i].pos === 'GK') { n += 1; } }
+    return n;
+  }
+  function foundingGkCap() {
+    return !!(S && S.totals && (S.totals.matches | 0) === 0 && gkCountOf(S.squad) >= 2);
+  }
+
   function doScoutNormal() {
     if (S.money < 600) { toast('금화가 부족합니다.'); return; }
     if (squadFull()) { toast('선수단이 가득 찼습니다. IN/OUT으로 교환하세요.'); return; }
     S.money -= 600;
-    var p = DS.makePlayer({ rarity: DS.pickRarity('normal') });
+    var rar = DS.pickRarity('normal');
+    var p = DS.makePlayer({ rarity: rar });
+    /* v151c — 창단 직후 GK 2명이 이미 있으면 세 번째 GK 대신 필드 자리(CB)로 준다 */
+    if (foundingGkCap() && p.pos === 'GK') { p = DS.makePlayer({ pos: 'CB', rarity: rar }); }
     p.pic = 0;
     S.squad.push(p);
     EXTRA[p.id] = p;
