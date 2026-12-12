@@ -12,7 +12,7 @@
     "켜짐 — 해제하고 MP {n} 돌려받기": "Bật — tắt và nhận lại {n} MP",
     "MP {n} 로 다음 1경기 켜기": "Bật cho trận kế tiếp ({n} MP)",
     "MP 부족 · {n} 필요": "Thiếu MP · cần {n}",
-    "🎁 2부 우승 보상": "🎁 Thưởng vô địch hạng 2",
+    "🎁 2부 승격 보상": "🎁 Thưởng thăng hạng 2",
     "최초 1회 · 금카드 1명": "Chỉ lần đầu · 1 thẻ vàng",
     "{p} · {a}세 · OVR {o} · 잠재 {t}": "{p} · {a} tuổi · OVR {o} · tiềm năng {t}",
     "무료 영입": "Chiêu mộ miễn phí",

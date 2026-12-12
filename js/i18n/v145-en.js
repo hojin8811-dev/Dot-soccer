@@ -12,7 +12,7 @@
     "켜짐 — 해제하고 MP {n} 돌려받기": "On — turn off and get {n} MP back",
     "MP {n} 로 다음 1경기 켜기": "Turn on for the next match ({n} MP)",
     "MP 부족 · {n} 필요": "Not enough MP · needs {n}",
-    "🎁 2부 우승 보상": "🎁 Division 2 title reward",
+    "🎁 2부 승격 보상": "🎁 Division 2 promotion reward",
     "최초 1회 · 금카드 1명": "First time only · one gold card",
     "{p} · {a}세 · OVR {o} · 잠재 {t}": "{p} · age {a} · OVR {o} · potential {t}",
     "무료 영입": "Free signing",

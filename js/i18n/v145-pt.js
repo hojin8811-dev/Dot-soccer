@@ -12,7 +12,7 @@
     "켜짐 — 해제하고 MP {n} 돌려받기": "Ativo — desativar e receber {n} MP",
     "MP {n} 로 다음 1경기 켜기": "Ativar para o próximo jogo ({n} MP)",
     "MP 부족 · {n} 필요": "MP insuficiente · requer {n}",
-    "🎁 2부 우승 보상": "🎁 Prêmio pelo título da 2.ª divisão",
+    "🎁 2부 승격 보상": "🎁 Prêmio por acesso da 2.ª divisão",
     "최초 1회 · 금카드 1명": "Só na primeira vez · uma carta ouro",
     "{p} · {a}세 · OVR {o} · 잠재 {t}": "{p} · {a} anos · OVR {o} · potencial {t}",
     "무료 영입": "Contratação grátis",

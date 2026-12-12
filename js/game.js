@@ -727,7 +727,7 @@
       v42: defaultV42(),
       /* v60 — 100시즌 장기 순환(계약·연대기·결번·클럽 월드컵·특수 룰) */
       long: null,
-      /* v145 — 최초 2부 우승 금카드(1회 한정) · 다음 1경기 MP 부스트 */
+      /* v145 — 최초 2부 승격 금카드(1회 한정 · v162부터 2부 승격 확정 시) · 다음 1경기 MP 부스트 */
       goldGiftDone: 0,
       goldGiftPlayer: null,
       mpBoost: { armed: 0 },
@@ -1050,7 +1050,7 @@
       if (typeof d.smatchTickets !== 'number') { d.smatchTickets = 3; }
       if (!d.transfer || !d.transfer.listings) { d.transfer = { round: -1, listings: [], myListings: [], sold: 0, bought: 0 }; }
       if (!d.transfer.myListings) { d.transfer.myListings = []; }
-      /* v145 — 최초 2부 우승 금카드(1회) · 다음 1경기 MP 부스트(옛 세이브는 빈 값으로 채운다 — 진행은 그대로) */
+      /* v145 — 최초 2부 승격 금카드(1회 · v162) · 다음 1경기 MP 부스트(옛 세이브는 빈 값으로 채운다 — 진행은 그대로) */
       if (typeof d.goldGiftDone !== 'number') { d.goldGiftDone = 0; }
       if (!d.goldGiftPlayer || typeof d.goldGiftPlayer !== 'object' || !d.goldGiftPlayer.id) { d.goldGiftPlayer = null; }
       if (d.goldGiftPlayer) { EXTRA[d.goldGiftPlayer.id] = d.goldGiftPlayer; }
@@ -6964,7 +6964,7 @@
         '승점 ' + tableRow('me').pts + (rv && rv.playoffText ? ' · ' + rv.playoffText : '') + ' · 시즌 ' + S.season + '</span></div>' +
         '</div><div class="lb-cta"><button class="lb-kickbtn" data-act="newseason">새 시즌 시작 <i>›</i></button>' +
         '<div class="lb-mini"><button data-act="seasonreview">결산 보기</button>' +
-        /* v145 — 최초 2부 우승 금카드를 아직 안 받았으면 여기서도 바로 연다 */
+        /* v145 — 최초 2부 승격 금카드를 아직 안 받았으면 여기서도 바로 연다(v162 — 승격 확정 시 지급) */
         (S.goldGiftPlayer ? '<button data-act="goldgift" class="lb-gift">🎁 금카드 영입</button>' : '') +
         (youthCeremonyReady() ? '<button data-act="youthceremony">유소년 MVP 승격식</button>' : '') +
         '<button data-act="scrollto" data-to="home-table">리그 순위표</button></div></div>' +
@@ -13362,8 +13362,10 @@
 
   /* ═════════════ v145 — 최초 2부 우승 1회 한정 금카드 무료 영입 ═════════════
      호진 님: "2부 우승하면 금카드 한 명 공짜로".
-     · **세이브당 1번**(S.goldGiftDone) — 2부를 반복 우승해도 파밍되지 않는다.
-     · 우승 결산 순간에 카드를 만들어 S.goldGiftPlayer 에 담아 두고, 결산 화면의 [금카드 영입] 버튼으로 받는다.
+     v162 — 호진 님: "2부 승격하면 금카드". 조건을 **우승(1위)** 에서 **2부 승격 확정**으로 넓혔다
+       (1위 우승 · 2위 직행 승격 · 3~6위 승격 플레이오프 승리 모두).
+     · **세이브당 1번**(S.goldGiftDone) — 2부를 반복 승격해도 파밍되지 않는다.
+     · 승격이 확정된 결산 순간에 카드를 만들어 S.goldGiftPlayer 에 담아 두고, 결산 화면의 [금카드 영입] 버튼으로 받는다.
        (새로고침·앱 종료 뒤에도 남는다 — 결산을 닫아도 홈의 [결산 보기]·[🎁 금카드 영입] 에서 이어진다)
      · 정원이 18/18 이면 1명을 방출한 뒤 영입한다(19명 초과 불가) — 기존 openSquadFullSheet 흐름을 그대로 쓴다. */
   function goldGiftPosPick() {
@@ -13408,14 +13410,16 @@
     DS.fitPot(p, 88);
     return p;
   }
-  function awardGoldGift(div, rank) {
-    if (!S || div !== 2 || rank !== 1) { return null; }
+  /* v162 — div 2 에서 outcome === '승격' 이면 지급(1위·2위 직행·PO 승리). rank 는 로그의 경로 표기에만 쓴다. */
+  function awardGoldGift(div, rank, outcome) {
+    if (!S || div !== 2 || outcome !== '승격') { return null; }
     if (S.goldGiftDone) { return null; }
     S.goldGiftDone = 1;
+    var how = rank === 1 ? '2부 리그 우승' : (rank === 2 ? '2부 리그 2위 승격' : '2부 승격 플레이오프 승리');
     var p = makeGoldGiftPlayer();
     S.goldGiftPlayer = p;
     EXTRA[p.id] = p;
-    S.log.push('S' + (S.season || 1) + ' 2부 우승 보상 — 금카드 ' + p.name + ' (' + p.pos + ' · OVR ' + DS.ratingOf(p) + ') 무료 영입 대기');
+    S.log.push('S' + (S.season || 1) + ' 2부 승격 보상(' + how + ') — 금카드 ' + p.name + ' (' + p.pos + ' · OVR ' + DS.ratingOf(p) + ') 무료 영입 대기');
     save();
     return p;
   }
@@ -13439,7 +13443,7 @@
     var hi, hole = false;
     for (hi = 0; hi < S.lineup.length; hi++) { if (!S.lineup[hi]) { hole = true; } }
     if (hole) { S.lineup = fillHoleLineup(S.lineup, S.squad, S.formation); }
-    S.log.push('S' + (S.season || 1) + ' 금카드 영입 — ' + p.name + ' (' + p.pos + ' · OVR ' + DS.ratingOf(p) + ') · 2부 우승 보상');
+    S.log.push('S' + (S.season || 1) + ' 금카드 영입 — ' + p.name + ' (' + p.pos + ' · OVR ' + DS.ratingOf(p) + ') · 2부 승격 보상');
     save();
     renderAll();
     toast('🎁 금카드 영입 — ' + p.name + ' (' + p.pos + ' · OVR ' + DS.ratingOf(p) + ')');
@@ -13450,7 +13454,7 @@
   function goldGiftHTML() {
     var p = S.goldGiftPlayer;
     if (!p) { return ''; }
-    return '<div class="rv-sec v145gold"><div class="rv-h">' + esc(T('🎁 2부 우승 보상')) + ' <span>' + esc(T('최초 1회 · 금카드 1명')) + '</span></div>' +
+    return '<div class="rv-sec v145gold"><div class="rv-h">' + esc(T('🎁 2부 승격 보상')) + ' <span>' + esc(T('최초 1회 · 금카드 1명')) + '</span></div>' +
       '<div class="gift-card"><span class="gift-face">' + (DS.Art && DS.Art.portraitSrc ? '<img src="' + DS.Art.portraitSrc(p) + '" alt="">' : '') + '</span>' +
       '<div class="gift-id"><b>' + tierDot(p) + ' ' + esc(p.name) + '</b>' +
       '<em>' + esc(T('{p} · {a}세 · OVR {o} · 잠재 {t}', { p: String(p.pos || ''), a: (p.age || '—'), o: DS.ratingOf(p), t: (DS.potOf ? DS.potOf(p) : (p.pot || '—')) })) + '</em></div>' +
@@ -13519,7 +13523,8 @@
     /* v145 — 감독 승급 사다리: 2부 → 동→은 · 1부 우승 → 은→금.
        v160 ⑪ (호진 님: "감독 2부우승시 진급에서 승격시 진급") — 2부는 **우승(1위)** 뿐 아니라
        **승격 확정**(2위 직행 승격 · 승격 플레이오프 승리)이면 동→은 으로 오른다.
-       1부는 종전대로 우승일 때만 은→금. '최초 2부 우승 금카드' 보상은 별개 로직이라 그대로 둔다. */
+       1부는 종전대로 우승일 때만 은→금. '최초 2부 승격 금카드' 보상(v162)도 같은 결산 경로에서
+       outcome === '승격' 일 때 지급한다. */
     var promoWhy = '';
     if (S.division === 2) {
       if (myRank === 1) { promoWhy = '2부 리그 우승'; }
@@ -13530,8 +13535,9 @@
       var promo1 = mgrAfterTitleWin('league', null, S.division, promoWhy);
       if (promo1) { S.seasonReview.promo = promo1; }
     }
-    /* v145 — 최초 2부 우승 1회 한정: 금카드 1명 무료 영입(세이브당 1번 — 반복 우승 파밍 방지) */
-    awardGoldGift(S.division, myRank);
+    /* v145 — 최초 2부 우승 1회 한정: 금카드 1명 무료 영입(세이브당 1번 — 반복 승격 파밍 방지)
+       v162 — 우승(1위)만이 아니라 **2부 승격 확정**(2위 직행·승격 PO 승리)도 지급 대상. */
+    awardGoldGift(S.division, myRank, S.seasonReview.outcome);
     /* v41 — FA컵 결산 · 결산 시상식 · 보드진 목표 결과 */
     cupFinishSeason();
     S.seasonReview.cup = {
@@ -13883,7 +13889,7 @@
         label: rv.rank === 1 ? divName(rv.division) + ' 우승' : '1부 승격',
         title: rv.rank === 1 ? '시즌 챔피언 — 트로피를 들다' : '승격 — 더 높은 무대로'
       }) : '') +
-      /* v145 — 최초 2부 우승 금카드 무료 영입(받을 카드가 남아 있을 때만) — 2단 위 전폭 */
+      /* v145 — 최초 2부 승격 금카드 무료 영입(받을 카드가 남아 있을 때만) — 2단 위 전폭 */
       goldGiftHTML() +
       '<div class="rv-hero"><span class="rv-out ' + outCls + '">' + rv.outcome + '</span>' +
       '<div><b>' + divName(rv.division) + ' 최종 ' + rv.rank + '위 · 승점 ' + rv.pts + '</b>' +
@@ -15486,11 +15492,11 @@
     }
     if (!pending || !pending.id) { return null; }
     if (pending.kind === 'goldgift') {
-      /* v145 — 2부 우승 보상 금카드(값 없음) */
+      /* v145 — 2부 승격 보상 금카드(값 없음, v162 — 승격 확정 지급) */
       var gp = S.goldGiftPlayer;
       if (!gp) { return null; }
       return { kind: 'gift', name: gp.name, pos: gp.pos, ovr: DS.ratingOf(gp), age: gp.age,
-        price: 0, feeNote: '2부 우승 보상 · 무료 영입' };
+        price: 0, feeNote: '2부 승격 보상 · 무료 영입' };
     }
     if (pending.kind === 'youth') {
       var y = null;
@@ -18518,7 +18524,7 @@
     if (act === 'mpex') { mpExchange(t.getAttribute('data-k')); return true; }
     /* v145 — 승부처 1경기 부스트(MP 12) 켜기/끄기(해제하면 MP 반환) */
     if (act === 'mpboost') { mpBoostToggle(); return true; }
-    /* v145 — 최초 2부 우승 금카드 영입 */
+    /* v145 — 최초 2부 승격 금카드 영입 */
     if (act === 'goldgift') { goldGiftOpen(); return true; }
     if (act === 'skillbuy') { buySkill(t.getAttribute('data-k')); return true; }
     if (act === 'retire') { retireModal(byId(t.getAttribute('data-id'))); return true; }
@@ -22562,9 +22568,11 @@
           squad: S.squad.length, full: squadFull(), html: goldGiftHTML().length };
       },
       claimGold: function () { var p = claimGoldGift(); save(); return p ? { id: p.id, name: p.name, ovr: DS.ratingOf(p), squad: S.squad.length } : null; },
-      /* 승급 사다리 시험 — 지정 리그(1/2부)를 1위로 만든 뒤 실제 결산 경로(ensureSeasonReview)를 돌린다 */
-      leagueTitle: function (div) {
+      /* 승급 사다리 시험 — 지정 리그(1/2부)·순위로 만든 뒤 실제 결산 경로(ensureSeasonReview)를 돌린다
+         v162 — rank 인자 추가(1위·2위·3~6위 PO). 1위는 예전과 같은 결과가 나온다. */
+      leagueTitle: function (div, rank) {
         var d = (div === 2) ? 2 : 1;
+        var want = Math.max(1, Math.min(6, rank || 1));
         S.division = d;
         S.table = makeTable(d, true);
         S.otherTable = makeTable(3 - d, false);
@@ -22573,9 +22581,17 @@
         S.round = (S.fixtures && S.fixtures.length) ? S.fixtures.length : 38;
         var row = null, i;
         for (i = 0; i < S.table.length; i++) { if (S.table[i].id === 'me') { row = S.table[i]; } }
-        if (row) { row.pts = 300; row.p = 38; row.w = 34; row.d = 3; row.l = 1; row.gf = 118; row.ga = 22; row.gd = 96; }
         var others = S.table.filter(function (x) { return x.id !== 'me'; });
-        others.forEach(function (x, k) { x.pts = 80 - k * 2; x.p = 38; });
+        /* 다른 팀은 120점부터 4점씩 내려간다 → 우리 팀이 원하는 순위 사이에 딱 들어가게 점수를 고른다 */
+        others.forEach(function (x, k) {
+          x.pts = 120 - k * 4; x.p = 38; x.w = 18; x.d = 2; x.l = 18;
+          x.gf = 60 - k; x.ga = 30 + k; x.gd = (60 - k) - (30 + k);
+        });
+        if (row) {
+          var mp = 122 - (want - 1) * 4;
+          row.pts = mp; row.p = 38; row.w = 20; row.d = 2; row.l = 16;
+          row.gf = 90; row.ga = 30; row.gd = 60;
+        }
         S.seasonOver = true;
         S.seasonReview = null;
         var rv = ensureSeasonReview();
