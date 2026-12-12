@@ -2494,7 +2494,7 @@
         bkSec('🕰', '33세+ 노쇠 · 벤치 · 기록') +
         bkCards([
           ['노쇠 규칙', '<b>33세부터</b> 경기마다 확률 <b>40%</b>(35세 50% · 37세 60%)로 스피드·파워 위주 <b>0.050~0.075</b>가 빠지고, <b>시즌이 바뀔 때</b> 피지컬이 한 번 더 조금 빠집니다(합계 <b>시즌 −2~3 OVR</b> · 35세+ 조금 더). 은퇴식으로 코치·스태프 전직.'],
-          ['미출전 벤치', '경기에 나오지 않은 벤치 7명도 평점 6.0 기준 EXP의 <b>50%</b>를 받습니다. 체력 소모·출전 기록은 없습니다.'],
+          ['미출전 벤치', '경기에 나오지 않은 벤치 7명도 평점 6.0 기준 EXP의 <b>100%</b>를 받습니다(선발의 무난한 경기와 동일). 체력 소모·출전 기록은 없습니다.'],
           ['시즌·통산 기록', '선수 상세창에서 포지션별 기록 — 출전·골·도움·유효슈팅·키패스·클리어·태클·블록·선방·무실점·MOM·평균 평점. 통산은 새 시즌에도 남습니다.']
         ]);
     }
@@ -11223,7 +11223,7 @@
       var e = list[i], pct = Math.max(2, Math.min(100, Math.round(e.expLeft / Math.max(1, e.need) * 100)));
       rows += '<div class="ex-row' + (e.levels ? ' up' : '') + '">' +
         '<span class="ex-nm">' + esc(e.name) + '<em>' + e.pos + '</em>' +
-        (e.bench ? '<span class="ex-tag bench">벤치 50%</span>' : '') +
+        (e.bench ? '<span class="ex-tag bench">벤치 100%</span>' : '') +
         (e.youth ? '<span class="ex-tag yth">유소년 ×' + (e.youthMult || DS.YOUTH_EXP_MULT) + ' · 21세까지</span>' : '') +
         (e.stage && e.stage !== 'mature' ? '<span class="ex-tag ' + e.stage + '">' + e.stageName + '</span>' : '') +
         '</span>' +
@@ -11234,7 +11234,7 @@
         (e.reward ? '<div class="ex-rew">🎁 ' + esc(e.reward) + '</div>' : '');
     }
     return '<div class="band">경험치 · 레벨업</div><div class="card tight" style="margin:0 0 8px">' + rows +
-      '<div class="tiny muted" style="margin-top:4px">출전·평점·득점·도움으로 EXP가 쌓이고, 가득 차면 자동으로 레벨업합니다. <b>출전하지 않은 벤치 선수는 평점 6.0 기준 50%</b>를 받습니다.</div></div>';
+      '<div class="tiny muted" style="margin-top:4px">출전·평점·득점·도움으로 EXP가 쌓이고, 가득 차면 자동으로 레벨업합니다. <b>출전하지 않은 벤치 선수는 평점 6.0 기준 100%</b>를 받습니다.</div></div>';
   }
 
   /* ═════════════════  v29 — 수석코치 경기 총평 ═════════════════
@@ -13173,8 +13173,8 @@
         reward: (ups && p.lastReward && p.lastReward.length) ? p.lastReward.join(' · ') : ''
       });
     }
-    /* v125 — 미출전 벤치 선수도 경기 경험치 50%
-       (호진님: "벤치에 앉아만 있어도 조금은 크게") · S.bench 에 있었는데 res.ratings 에 없는 선수만.
+    /* v159 — 미출전 벤치 선수도 경기 경험치 100%(평점 6.0 기준)
+       (호진님: "벤치 50퍼는 너무 늦게 큰다ㅜ" → "그냥 같이 맞추자") · S.bench 에 있었는데 res.ratings 에 없는 선수만.
        체력은 소모하지 않고, 출전 기록(apps)·평점 기록에는 넣지 않는다(경기 뛴 것으로 치지 않음). */
     var played = {}, bi2;
     for (i = 0; i < rs.length; i++) { if (rs[i] && rs[i].id) { played[rs[i].id] = 1; } }
@@ -13184,12 +13184,12 @@
       if (played[bid]) { continue; }
       var bp = byId(bid);
       if (!bp) { continue; }
-      /* 평점 6.0(무난한 경기) 기준 기본 EXP 를 그대로 계산해 50%만 준다 */
+      /* 평점 6.0(무난한 경기) 기준 기본 EXP 를 그대로 준다(v159 — 50% → 100%) */
       var bcalc = DS.matchExpGain(bp, {
         rating: 6.0, goals: 0, assists: 0, kindMult: mult, base: DS.EXP_BASE, mgr: mgr(),
         cleanSheet: (res && res.awayScore === 0)
       });
-      var bexp = Math.max(1, Math.round(bcalc.exp * 0.5));
+      var bexp = Math.max(1, Math.round(bcalc.exp));
       var bups = DS.addExp(bp, bexp, mgr(), 'first');
       if (bups && bp.lastReward && bp.lastReward.length) {
         lvRewards.push(bp.name + ' Lv.' + (bp.level || 0) + ' — ' + bp.lastReward.join(' · '));
@@ -13199,7 +13199,7 @@
         id: bp.id, name: bp.name, pos: bp.pos,
         exp: bexp, levels: bups, level: bp.level || 0,
         expLeft: Math.round(bp.exp), need: DS.expToNext(bp.level || 0),
-        rating: 6.0, bench: true, benchPct: 50,
+        rating: 6.0, bench: true, benchPct: 100,
         youth: bcalc.youth, youthMult: bcalc.youthMult,
         stage: bcalc.stage, stageName: bcalc.stageName, stageMult: bcalc.stageMult,
         mult: bcalc.mult, vetMult: 1, cs: bcalc.cleanSheet || 0,
@@ -22189,7 +22189,7 @@
         return { team: t.name, names: sq.slice(0, 5).map(function (p) { return p.name; }) };
       }
     },
-    /* ═════════ v125 QA — 개성 실효 · 각성(+2/+1) · 벤치 EXP 50% · 비서 상시 버프 2줄 · 구단주 시즌 지원금 ═════════ */
+    /* ═════════ v125 QA — 개성 실효 · 각성(+2/+1) · 벤치 EXP(현재 100%) · 비서 상시 버프 2줄 · 구단주 시즌 지원금 ═════════ */
     v126: {
       /* 팀 드링크·개인 회복 가격/수치(코드 상수와 데이터 상수 둘 다) */
       price: function () {
@@ -22287,7 +22287,7 @@
         return { ok: info.ok, why: info.why, moneySpent: m0 - S.money, coreLeft: S.v42.items.core,
           before: b, after: { potNow: DS.potOf(p), ovr: DS.ratingOf(p), raw: DS.rawRating(p), awaken: p.awaken || 0 } };
       },
-      /* 미출전 벤치 선수 EXP 50% — 실제 awardMatchExp 경로 */
+      /* 미출전 벤치 선수 EXP 100%(v159) — 실제 awardMatchExp 경로 */
       benchExp: function (res) {
         var ids = (S.bench || []).slice(0, 3);
         var rs = res || [];
