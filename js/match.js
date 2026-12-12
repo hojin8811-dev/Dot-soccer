@@ -5552,6 +5552,7 @@
     v98t = blankV98();
     v148t = blankV148();        /* v148 ④ — 평점 계장 초기화 */
     v138t = blankV138();          /* v138 — 세트피스 재개 지점 계측 */
+    v156t = blankV156();          /* v156 — 박스 반칙·GK 루즈볼·걷어내기 계측 */
     (function () {
       var i3, q3, ap3;
       for (i3 = 0; i3 < players.length; i3++) {
@@ -6941,7 +6942,8 @@
     foulMax: 0.46,
     foulGap: 0.9,           /* 몸싸움 반칙 판정 간격(같은 수비수, 초) */
     foulDuel: 0.22,         /* 압박이 붙는 순간의 반칙 확률(박스 안 1.5배) */
-    pkP: 0.30,             /* 박스 안 반칙 중 PK 로 이어지는 비율 */
+    pkP: 0.30,             /* 박스 안 반칙 중 PK 로 이어지는 비율 — v156의 V156.on 이면 이 값을 쓰지 않고
+                              무조건 PK(박스 안 프리킥 없음). 이 값은 v155 동작 A/B 대조용. */
     cardY: 0.24,           /* 반칙 → 경고 */
     cardRbox: 0.055,       /* 박스 안 반칙 → 다이렉트 퇴장 */
     cardR3: 0.035,         /* 공격 3분의 1 반칙 → 다이렉트 퇴장 */
@@ -7982,7 +7984,11 @@
         p.tx = p.setPos.x; p.ty = p.setPos.y; p.kind = 'set';
         continue;
       }
-      if (isGK(p)) { gkTarget(p); continue; }
+      if (isGK(p)) {
+        /* v156 ② — 박스 안에 주인 없는 공이 떨어지면 골키퍼가 골문을 떠나 직접 잡는다 */
+        if (v156GkLoose(p)) { continue; }
+        gkTarget(p); continue;
+      }
       if (p === carrier) { carrierTarget(p); continue; }
       if (!carrier) {
         if (ball.kind === 'pass' || ball.kind === 'shot') {
@@ -11969,6 +11975,114 @@
     return best;
   }
 
+  /* ═════════════ v156 — 박스 안 반칙=PK 고정 · 골키퍼 루즈볼 출동 · 뻥축구(무작정 걷어내기) 완화 ═════════════
+     호진님 지시(2026-12-12) —
+       ① "패널티박스 안에서의 반칙은 잘 안주도록 … 그럼 밸런스 깨질거 같아"
+          → 박스 안에서 프리킥이 나오던 규칙 위반을 없애고(무조건 PK), 대신 박스 안 파울 확률을
+            1/3로 낮춰 PK 빈도는 예전과 비슷하게 유지.
+       ② "골키퍼도 묶여있는건 이해함 하지만 상황상 나갈땐 나가야지"
+          → 자기 박스 안에 주인 없는 공(루즈볼)이 떨어져 있고 키퍼가 먼저 닿을 수 있으면
+            골라인 대기 대신 그 공으로 달려간다.
+       ③ 상대팀이 압박만 조금 붙어도 무작정 걷어차는 '뻥축구' 완화 — 진짜 근접 압박에서만 판단하고,
+          먼저 짧은 패스를 찾고, 걷어낼 때도 빈 땅 대신 전방 공격수를 겨냥하는 역습성 롱볼로. */
+  var V156 = {
+    on: true,
+    /* ① 박스 반칙 */
+    boxFoulK: 0.32,       /* 박스 안 파울 확률 배율(v155 대비) — PK 빈도는 유지 */
+    boxX0: 20.35, boxX1: 79.65,   /* 그려진 페널티 박스 좌우(실제 40.32m = 59.3월드) */
+    boxPad: 0.5,          /* 박스 선 판정 여유(월드) */
+    /* ② 골키퍼 루즈볼 */
+    gkLoose: true,
+    gkBoxD: 18,           /* 골라인에서 이 거리 안의 루즈볼이면 나간다(박스 24.2 안쪽) */
+    gkLane: 22,           /* |ball.x − 50| 허용 폭 */
+    gkReach: 18,          /* 키퍼~공 거리 상한 */
+    gkNear: 10,           /* 이보다 가까운 공이면 경쟁에서 조금 밀려도 나간다 */
+    gkRaceTol: 1.0,       /* 상대 필드 플레이어보다 이만큼까지 늦어도 출동 */
+    gkZMax: 2.4,          /* 공이 이 높이보다 낮을 때만(공중볼은 골문 대기) */
+    gkLead: 0.10,         /* 굴러가는 공의 도착점 예상(초) */
+    /* ③ 걷어내기 */
+    clearPress: 3.8,      /* 걷어내기 판단 압박 거리(v146까지 9) */
+    clearGapCap: 0.14,    /* OVR 열세 팀 걷어내기 상한(v146 0.34) */
+    lowClear: 0.08,       /* 수비형 로우블록 걷어내기 가산(v146 0.30) */
+    outletD0: 4.5, outletD1: 18,   /* 걷어내기 전에 먼저 찾는 짧은 패스 거리 */
+    outletMark: 2.4       /* 이보다 가까운 상대가 붙은 동료는 후보에서 뺀다(월드) */
+  };
+  function blankV156() {
+    return { boxDuel: 0, pk: 0, boxFk: 0, gkGo: 0, gkPick: 0, outlet: 0, clearAll: 0, clearFwd: 0, clearBlind: 0 };
+  }
+  var v156t = blankV156();
+  /* v156 ① — 페널티 박스 판정을 '그려진 박스 선'과 같은 좌표로 맞춘다.
+     v98까지의 `progressOf > 0.80 && |x−50| < 26` 은 골라인에서 30.8월드(박스 24.2보다 6.6 더 깊고)
+     좌우는 26(박스 29.65보다 3.65 좁다)이라, 박스 **밖** 반칙이 PK가 되고 박스 **안** 모서리 반칙이
+     프리킥이 되는 두 가지 규칙 위반이 함께 났다. */
+  function inPenaltyBox(side, x, y) {
+    var gy = ownGoalY(side), dr = goalDir(side);
+    var dGoal = (y - gy) * dr;                      /* 골라인 앞쪽이 + */
+    if (dGoal > V54.boxD + V156.boxPad || dGoal < -V156.boxPad) { return false; }
+    return x >= V156.boxX0 - V156.boxPad && x <= V156.boxX1 + V156.boxPad;
+  }
+  /* v156 ② — 박스 안 루즈볼: 골키퍼가 '먼저 닿는다'고 판단하면 골라인을 떠나 직접 잡는다.
+     (v155까지는 GK가 gkTarget 만 받아 골라인 1.2~6월드 앞에 늘 서 있었고, 공이 발 앞에 떨어져도
+      필드 플레이어가 오기 전까지 그대로 서 있었다) */
+  function v156GkLoose(gk) {
+    if (!V156.on || !V156.gkLoose) { return false; }
+    if (play.phase !== 'play' || gk.off || gk.sweepT > 0) { return false; }
+    if (ball.carrier || ball.kind !== 'idle' || ball.z > V156.gkZMax) { return false; }
+    var gy = ownGoalY(gk.side), dr = goalDir(gk.side);
+    var dGoal = (ball.y - gy) * dr;
+    if (dGoal < -1.5 || dGoal > V156.gkBoxD) { return false; }
+    if (Math.abs(ball.x - 50) > V156.gkLane) { return false; }
+    var gkD = Math.hypot(ball.x - gk.x, ball.y - gk.y);
+    if (gkD > V156.gkReach) { return false; }
+    /* 상대 필드 플레이어 중 공에 가장 가까운 선수보다 먼저 닿을 때만 나간다 */
+    var oppD = 999, i, q, d;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q.side === gk.side || q.off || isGK(q)) { continue; }
+      d = Math.hypot(q.x - ball.x, q.y - ball.y);
+      if (d < oppD) { oppD = d; }
+    }
+    if (gkD > oppD + V156.gkRaceTol && gkD > V156.gkNear) { return false; }
+    gk.tx = clamp(ball.x + (ball.vx || 0) * V156.gkLead, 2, WORLD_W - 2);
+    gk.ty = clamp(ball.y + (ball.vy || 0) * V156.gkLead, 2, WORLD_H - 2);
+    gk.kind = 'chase';
+    gk.gkRush = true;                 /* v75 수비 질서·v143 계측에서 '정상 위치가 아님'으로 본다 */
+    if (!gk.v156goT || simTime - gk.v156goT > 1.2) { gk.v156goT = simTime; v156t.gkGo += 1; }
+    return true;
+  }
+  /* v156 ③ — 걷어내기 전에 먼저 찾는 '안전한 짧은 패스' 대상 */
+  function v156Outlet(p) {
+    var best = null, bestS = -1e9, i, q, d, fwd;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q === p || q.side !== p.side || q.off || isGK(q)) { continue; }
+      d = Math.hypot(q.x - p.x, q.y - p.y);
+      if (d < V156.outletD0 || d > V156.outletD1) { continue; }
+      if (nearestOpponent(q, V156.outletMark).dist < V156.outletMark) { continue; }
+      fwd = (q.y - p.y) * goalDir(p.side);          /* + = 전진 */
+      var s = fwd * 1.6 - d * 0.20;
+      if (s > bestS) { bestS = s; best = q; }
+    }
+    return best;
+  }
+  /* v156 ③ — 걷어낼 때 겨냥할 전방 공격수·윙어(역습성 롱볼). 없으면 예전처럼 빈 땅으로. */
+  function v156ClearMate(p) {
+    var best = null, bestS = -1e9, i, q, fwd, d;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q === p || q.side !== p.side || q.off || isGK(q)) { continue; }
+      fwd = (p.y - q.y) * goalDir(p.side);
+      if (fwd < 8) { continue; }                    /* 눈앞 동료는 롱볼 대상이 아니다 */
+      if (!isFwdGroup(q) && !isWingerPos(q) && !isMidGroup(q)) { continue; }
+      d = Math.hypot(q.x - p.x, q.y - p.y);
+      if (d > 72) { continue; }
+      if (isOffsidePos(q)) { continue; }            /* 오프사이드 위치의 동료에게는 넘기지 않는다 */
+      var s = fwd + (isFwdGroup(q) ? 20 : (isWingerPos(q) ? 12 : 0)) - d * 0.15;
+      if (s > bestS) { bestS = s; best = q; }
+    }
+    return best;
+  }
+
   function decide() {
     var p = ball.carrier;
     if (!p) { return; }
@@ -12079,12 +12193,39 @@
        총공세는 거의 걷어내지 않고 짧게 연결한다(고위험–고보상). */
     var clearK = (p.side === 'home' && progressOf('home', p.y) < 0.46) ? (TOUCH_CLEAR[touch.mentality] || 0) : 0;
     /* v146 ① — 수비형은 자기 진영에서 압박을 받으면 무리하게 돌리지 않고 걷어낸다(로우 블록의 첫 번째 임무) */
-    if (V146.on && v146Low(p.side) && progressOf(p.side, p.y) < 0.46) { clearK += V146.lowClear; }
-    var clearUrge = (gapNow < -12 ? clamp((-gapNow - 12) * 0.05, 0, 0.34) : 0) + clearK;
+    if (V146.on && v146Low(p.side) && progressOf(p.side, p.y) < 0.46) {
+      clearK += V156.on ? V156.lowClear : V146.lowClear;
+    }
+    var clearCap = V156.on ? V156.clearGapCap : 0.34;
+    var clearUrge = (gapNow < -12 ? clamp((-gapNow - 12) * 0.05, 0, clearCap) : 0) + clearK;
     /* v69 ① — 수적 열세면 압박을 받을 때 무리하게 돌리지 않고 걷어내는 판단이 는다 */
     if (V69.on && numAdvOf(p.side) < 0 && pressure < 10) { clearUrge += V69.shortClear; }
-    if (pressure < 9 && clearUrge > 0 && chance(clearUrge)) {
+    /* v156 ③ — '뻥축구' 완화: v155까지는 pressure < 9(압박이 9월드 붙기만 하면)에서 걷어냈다.
+       이제 진짜 태클 직전 근접 압박(3.8)에서만 판단하고, 걷어내기 전에 짧은 패스를 먼저 찾으며,
+       걷어낼 때도 빈 땅이 아니라 전방 공격수를 겨냥한 역습성 롱볼로 바꾼다. */
+    var clearPress = V156.on ? V156.clearPress : 9;
+    if (pressure < clearPress && clearUrge > 0 && chance(clearUrge)) {
+      v156t.clearAll += 1;                 /* v156 계측 — 걷어내기(빈 땅 뻥볼) 판단이 실제로 나온 횟수 */
+      if (V156.on) {
+        var outl = v156Outlet(p);
+        if (outl && kickPass(p, outl, 'short')) {
+          v156t.outlet += 1;
+          bubbleUnique(p, '↩ 안전한 패스', '#bfe8ff', 1.0);
+          actionTimer = 0.42;
+          return;
+        }
+      }
       var cyC = attackGoalY(p.side);
+      if (V156.on) {
+        var longMate = v156ClearMate(p);
+        if (longMate && kickPass(p, longMate, 'long')) {
+          v156t.clearFwd += 1;
+          if (bubbleUnique(p, '🥾 앞으로 걷어낸다!', '#ffd98a', 1.0)) { v39t.weakClear = (v39t.weakClear || 0) + 1; }
+          actionTimer = 0.5;
+          return;
+        }
+      }
+      v156t.clearBlind += 1;
       ball.x = p.x; ball.y = p.y;
       kickBall(p, clamp(p.x + range(-26, 26), 8, 92), cyC - goalDir(p.side) * range(34, 58), 56, 'pass', null, 1);
       if (bubbleUnique(p, '🥾 걷어낸다!', '#ffd98a', 1.0)) { v39t.weakClear = (v39t.weakClear || 0) + 1; }
@@ -14537,10 +14678,12 @@
            같은 수비수가 다시 굴리는 간격(foulGap)을 두어 한 장면이 반칙로 도배되지 않게 한다. */
         if (V98.on && V98.foulOn && dpx < dLim * 1.25 &&
             (!defender.foulRollT || simTime - defender.foulRollT > V98.foulGap)) {
-          var boxR = progressOf(carrier.side, carrier.y) > 0.80 && Math.abs(carrier.x - 50) < 26;
+          var boxR = inPenaltyBox(carrier.side, carrier.x, carrier.y);
           defender.foulRollT = simTime;
           v98t.duelRoll += 1;
           var prNow = V98.foulDuel * (boxR ? 1.5 : 1) * (dpx > dLim * 0.95 ? 0.55 : 1);
+          /* v156 ① — 박스 안 반칙은 곧바로 PK라서, 박스 안에서는 파울 확률을 1/3로 낮춘다 */
+          if (boxR) { prNow *= V156.boxFoulK; v156t.boxDuel += 1; }
           if (chance(clamp(prNow, 0, 0.5))) { foul(defender, carrier); return; }
         }
         defender.lastPressT = simTime;
@@ -14685,8 +14828,7 @@
   }
 
   function doTackle(defender, carrier) {
-    var progT = progressOf(carrier.side, carrier.y);
-    var boxy = progT > 0.80 && Math.abs(carrier.x - 50) < 26;
+    var boxy = inPenaltyBox(carrier.side, carrier.x, carrier.y);
     /* v98 — 경합 A/B 계측: 태클 상황 = 수비수에게 시도 1, 깔끔한 태클 = 수비수 승리,
        반칙을 얻어내면 캐리어(공격수) 승리. (프레임 단위 pT 롤이 아니라 실제 경합만 센다) */
     if (V98.on && V98.subOn) {
@@ -14703,6 +14845,8 @@
       foulP = clamp(foulP + cpb.foulDraw * (boxy ? 2 : 1), 0.05, 0.46);
       v61t.foulDraw += 1;
     }
+    /* v156 ① — 박스 안 파울은 무조건 PK 로 이어지므로 확률 자체를 1/3로 낮춘다(PK 빈도는 유지) */
+    if (boxy) { foulP *= V156.boxFoulK; v156t.boxDuel += 1; }
     if (chance(foulP)) {
       if (V98.on && V98.subOn) { v98t.ab.duelWin[carrier.side] += 1; }
       foul(defender, carrier);
@@ -14780,8 +14924,8 @@
     var prog = progressOf(atk, carrier.y);
     var gy0 = attackGoalY(atk);
     var fdist = Math.abs(carrier.y - gy0);
-    /* v15 — 페널티 박스 안 반칙이면 PK */
-    var inBox = prog > 0.80 && Math.abs(carrier.x - 50) < 26;
+    /* v15 — 페널티 박스 안 반칙이면 PK · v156 — 판정을 '그려진 박스' 좌표로 맞춘다 */
+    var inBox = inPenaltyBox(atk, carrier.x, carrier.y);
     /* v98 ① — 무슨 반칙인지 정하고, 같은 이름을 배너·말풍선·중계·카드가 함께 쓴다 */
     var rs = foulReasonOf(defender, carrier, inBox, prog, fdist);
     if (V98.on && V98.foulOn) {
@@ -14822,12 +14966,16 @@
     ball.x = carrier.x;
     ball.y = carrier.y;
     carrier.stun = 0;
-    /* v98 — 박스 안이면 PK. 그 밖은 어디서든 프리킥(v97c는 자기 진영 반칙을 그냥 이어갔다) */
-    if (inBox && (V98.on && V98.foulOn ? chance(V98.pkP) : true)) {
-      v98t.pk[atk] += 1;
+    /* v98 — 박스 안이면 PK. 그 밖은 어디서든 프리킥(v97c는 자기 진영 반칙을 그냥 이어갔다)
+       v156 ① — 박스 안 반칙은 예외 없이 PK. v155까지는 pkP 0.30 때문에 박스 안 반칙의 70%가
+       **박스 안에서 차는 프리킥**이 되어 축구 규칙과 어긋났다(호진님 "패널티박스 안에서의 반칙은
+       잘 안주도록"). 대신 박스 안 파울 확률을 1/3로 낮춰 PK 빈도는 예전과 비슷하게 둔다. */
+    if (inBox && (V156.on || (V98.on && V98.foulOn ? chance(V98.pkP) : true))) {
+      v98t.pk[atk] += 1; v156t.pk += 1;
       doPenalty(atk, rs.name);
       return;
     }
+    if (inBox) { v156t.boxFk += 1; }
     freeKick(atk, carrier.x, carrier.y, false, { reason: rs.name });
   }
 
@@ -17207,6 +17355,7 @@
       if (pick) {
         giveBall(pick);
         v50t.loosePick += 1;
+        if (isGK(pick) && pick.gkRush) { v156t.gkPick += 1; }
         play.looseT = 0;
       }
     }
@@ -24043,6 +24192,36 @@
     };
   };
   M.qaV96D = function (on) { V96D.on = !(on === 0 || on === false); return V96D.on; };
+  /* ═════════ v156 QA — 박스 반칙=PK · GK 루즈볼 출동 · 걷어내기(뻥축구) 완화 ═════════ */
+  M.v156 = function () {
+    return JSON.parse(JSON.stringify({
+      cfg: { on: V156.on, boxFoulK: V156.boxFoulK, gkLoose: V156.gkLoose, gkBoxD: V156.gkBoxD,
+        gkReach: V156.gkReach, clearPress: V156.clearPress, lowClear: V156.lowClear,
+        clearGapCap: V156.clearGapCap, boxX0: V156.boxX0, boxX1: V156.boxX1 },
+      t: v156t,
+      fouls: { home: v98t.fouls.home, away: v98t.fouls.away, pk: { home: v98t.pk.home, away: v98t.pk.away } },
+      gk: (function () {
+        var out = {};
+        for (var i6 = 0; i6 < players.length; i6++) {
+          var q6 = players[i6];
+          if (!isGK(q6) || q6.off) { continue; }
+          out[q6.side] = { y: Math.round(q6.y * 10) / 10, kind: q6.kind, rush: !!q6.gkRush,
+            dGoal: Math.round((q6.y - ownGoalY(q6.side)) * goalDir(q6.side) * 10) / 10 };
+        }
+        return out;
+      })(),
+      ball: { kind: ball.kind, x: Math.round(ball.x * 10) / 10, y: Math.round(ball.y * 10) / 10,
+        car: ball.carrier ? ball.carrier.name : null }
+    }));
+  };
+  M.qaV156 = function (tune) {
+    if (!tune) { return V156; }
+    for (var k6 in tune) {
+      if (tune.hasOwnProperty(k6) && V156.hasOwnProperty(k6)) { V156[k6] = tune[k6]; }
+    }
+    return V156;
+  };
+  M.qaInBox = function (side, x, y) { return inPenaltyBox(side, x || 50, y || 0); };
   /* ═════════ v98 QA — 반칙 사유·프리킥 거리 분기·세부 스탯·포지션별 평점 ═════════ */
   M.v98 = function () {
     var sp3 = play.setpiece;
