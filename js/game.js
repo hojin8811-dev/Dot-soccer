@@ -10211,8 +10211,8 @@
     if (!cands) { candHTML = '<div class="tiny muted" style="padding:8px 2px">영입 가능한 후보가 없습니다. 후보를 다시 뽑아보세요.</div>'; }
 
     var body =
-      '<div class="mhero">' +
-      '<img class="mhero-art" src="' + DS.Art.managerHead(m) + '" alt="">' +
+      '<div class="mhero' + (DS.Art.hasManagerTall(m) ? ' has-tall' : '') + '">' +
+      '<div class="mhero-sd"><img src="' + DS.Art.managerPortrait(m) + '" alt="" draggable="false"></div>' +
       '<div class="mhero-in">' +
       '<div class="mhero-kicker">' + DS.RARITY[m.rarity].name + ' · ' + m.age + '세' + mgrLockChip(m) + mgrPromoBadgeHTML(m, 'hero') + '</div>' +
       '<div class="mhero-name">' + esc(m.name) + ' <small>감독</small></div>' +
@@ -10229,7 +10229,12 @@
         for (i = 0; i < an.length; i++) { tags.push(DS.FORMATIONS[an[i]].tag); }
         return '<div class="mhero-form">감독 전용 변칙 <b>' + an.join(' · ') + '</b> — ' + tags.join(' / ') + '</div>';
       })() +
-      '</div></div>' +
+      '</div>' +
+      (DS.Art.hasManagerTall(m) ?
+        '<div class="mhero-tall"><span class="mhero-tall-glow" aria-hidden="true"></span>' +
+        '<img src="' + DS.Art.managerTall(m) + '" alt="' + esc(m.name) + ' 감독 전신" draggable="false">' +
+        '</div>' : '') +
+      '</div>' +
       (function () {
         var b = DS.mgrLineBuff(m), q = DS.cardQuotaOf(m);
         if (!b) { return ''; }
