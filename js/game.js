@@ -8263,7 +8263,8 @@
       '<span class="tiny muted" style="margin-left:auto">지친 선수 ' + tiredCount() + '명</span></div>' +
       '<div class="cond-bar"><i class="' + (S.condition < COND_WARN ? 'low' : '') + '" style="width:' + clamp(S.condition, 0, 100) + '%"></i></div>' +
       '<div class="ct-list">' + condTiredRowsHTML(4) + '</div>' +
-      '<div class="tiny muted" style="margin:6px 0 8px">경기에 뛴 선수만 컨디션이 줄고, <b>벤치에서 쉰 선수는 다음 경기 전에 +' + DS.V106.benchRecover + '</b> 회복합니다. 경기 후 ' + condCostText() + ' · 메디컬룸 +' + facValue('medical') +
+      '<div class="tiny muted" style="margin:6px 0 8px">경기에 뛴 선수만 컨디션이 줄고, <b>벤치에서 쉰 선수는 다음 경기 전에 +' + DS.V106.benchRecover + '</b> 회복합니다. 경기 후 ' + condCostText() +
+      ' · <b>골키퍼는 이 소모의 1/3</b> · 메디컬룸 +' + facValue('medical') +
       ' · 무료 휴식 ' + (restAvailable() ? '가능' : '사용함') + ' · 킥오프 게이트 ' + COND_GATE + '</div>' +
       '<button class="btn primary wide" data-act="condrest" ' + (restAvailable() ? '' : 'disabled') + '>팀 휴식 · 무료 (전원 컨디션 +' + restGainNow() + ')</button>' +
       '<button class="btn dark wide" style="margin-top:5px" data-act="conddrink" ' + (S.money < DRINK_PRICE ? 'disabled' : '') + '>컨디션 드링크 · ' + fmt(DRINK_PRICE) + ' (전원 +' + DS.V106.drinkGain + ', 지친 선수 +' + (DS.V106.drinkGain + DS.V106.drinkTiredBonus) + ')</button>' +
