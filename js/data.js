@@ -5674,6 +5674,16 @@
   Art.managerHead = function (mgr) {
     return 'assets/managers/head/m' + mgrArtNo(mgr) + '.png';
   };
+  /* v167 — 감독 8등신 전신(비서 전신과 같은 규격: 높이 1071 · 투명 webp). 50명 전원 보유.
+     그림이 없는 감독은 hasManagerTall 이 false 라서 상세창이 SD 전신만 보여 준다. */
+  var MGR_TALL = {}, mtNo;
+  for (mtNo = 1; mtNo <= MGR_ART_MAX; mtNo++) { MGR_TALL[(mtNo < 10 ? '0' : '') + mtNo] = 1; }
+  Art.managerTall = function (mgr) {
+    return 'assets/managers/tall/m' + mgrArtNo(mgr) + '.webp';
+  };
+  Art.hasManagerTall = function (mgr) {
+    return !!MGR_TALL[mgrArtNo(mgr)];
+  };
   Art.headSrc = function (p) {
     var n = (p && p.pic) ? p.pic : 1;
     return Art.assetPrefix + 'assets/portraits/head/p' + pad3(n) + '.png';

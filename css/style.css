@@ -1086,6 +1086,7 @@ main::-webkit-scrollbar { width: 0; height: 0; }
 .mgr-sub .sync, .mgr-live em.sync, .mhero-form .sync {
   font-style: normal; font-weight: 900; color: #1d3b07; background: var(--lime);
   padding: 0 4px; border-radius: 5px; font-size: 8px;
+  white-space: nowrap;   /* v167 — 긴 라인업 문구에서 '시 / 너지 ON'으로 쪼개지지 않게 */
 }
 .mgr-tags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
 .mtag {
@@ -8148,3 +8149,43 @@ body:not(.lang-ko) .wk-badge .wk-b-wage { font-size: 9px; }
 /* v151 — 시상식 시트 하단 바: [구단 결산 보기 →] + 한 줄 안내를 나란히 */
 .sheet-foot .aw-f-go { flex: 1 1 auto; font-size: 12px; font-weight: 900; }
 .sheet-foot .aw-f-note { flex: 0 0 auto; font-size: 8.5px; font-weight: 700; color: #9fc3b2; max-width: 42%; line-height: 1.35; }
+
+/* ═════════ v167 시안 — 감독실 히어로: 왼쪽 SD 전신 + 가운데 정보 + 오른쪽 8등신 전신 ═════════
+   선수 상세창(.pd-art.v38)처럼 감독 SD 전신을 큼직하게 세우고,
+   오른쪽에는 비서 전신과 같은 8등신 리얼 일러스트를 바닥에 맞춰 세운다.
+   글자·버튼은 가운데 칸 안에서만 흐르므로 겹치지 않는다. */
+.mhero { position: relative; align-items: stretch; gap: 6px; padding: 8px 6px 8px 8px; overflow: hidden; }
+/* v167 — 두 전신이 같은 바닥에 서 있는 느낌: 아래쪽 어두운 띠 + 발밑 타원 그림자 */
+.mhero::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 44px; z-index: 0;
+  pointer-events: none; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, .5) 100%);
+}
+.mhero-sd::after, .mhero-tall::after {
+  content: ""; position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%);
+  width: 104px; height: 13px; z-index: 0; pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, .46), rgba(0, 0, 0, 0) 72%);
+}
+.mhero-tall::after { width: 86px; bottom: 1px; }
+.mhero-sd {
+  position: relative; z-index: 2; flex: 0 0 124px;
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.mhero-sd img {
+  max-width: 132px; max-height: 140px; width: auto; height: auto;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .5));
+}
+.mhero-in { position: relative; z-index: 2; flex: 1 1 auto; min-width: 0; align-self: center; }
+.mhero-tall {
+  position: relative; z-index: 1; flex: 0 0 134px;
+  display: flex; align-items: flex-end; justify-content: flex-end;
+  margin: -8px -6px -8px 0; padding-right: 2px;
+}
+.mhero-tall img {
+  position: relative; z-index: 2; height: 244px; width: auto; max-width: 134px;
+  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, .6));
+}
+.mhero-tall-glow {
+  position: absolute; z-index: 1; right: -12px; bottom: -30px; width: 190px; height: 190px;
+  border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 50% 68%, rgba(200, 241, 105, .20), rgba(93, 178, 226, .07) 55%, transparent 72%);
+}
