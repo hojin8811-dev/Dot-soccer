@@ -1258,6 +1258,15 @@
     finXgW: 0.55,           /* 결정력 → xG 폭 */
     xgK: 1.55
   };
+  /* ═════════════════ v168b ⑦ — 골키퍼 체력·컨디션 소모 ═════════════════
+     호진 님: "Gk체력소모 문제도" · 5시즌 리포트: "GK 체력 소모가 필드와 동일(하프타임 64%, 종료 17~27%)".
+     GK 는 90분에 실제로 달리는 거리가 필드 선수의 1/3 수준이라, 경기 중 체력 소모를 32%로 낮춘다.
+     경기 후 컨디션 소모(game.js finishMatch)는 같은 취지를 ***0.33*** 로 맞춘다 — 두 값은 이 한 곳에서 읽는다. */
+  var V168B = {
+    on: true,
+    gkDrain: 0.32,          /* 경기 중 체력 소모 배율(필드 1 대비) */
+    gkMatchCond: 0.33       /* 경기 후 컨디션 소모 배율(필드 1 대비) */
+  };
   function blankV130() {
     return { passTry: { home: 0, away: 0 }, passOk: { home: 0, away: 0 }, passFail: { home: 0, away: 0 },
       tackleWin: { home: 0, away: 0 }, tackleTry: { home: 0, away: 0 },
@@ -6764,7 +6773,10 @@
     }
     ratings.push({
       id: inB.player.id, name: inB.player.name, role: outP.role, pos: outP.pos,
-      goals: 0, assists: 0, rating: 6.0, mvp: false
+      goals: 0, assists: 0, rating: 6.0, mvp: false,
+      /* v168b ⑥ — 교체 투입 표식. 벤치 EXP 를 '대기 40% · 교체 75% · 선발 100%' 로 나누려면
+         이 선수가 선발인지 교체인지 결과서(rating) 단계에서 구분돼야 한다. */
+      subIn: true
     });
     if (ball.carrier === outP) { ball.carrier = null; ball.kind = 'idle'; ball.x = outP.x; ball.y = outP.y; }
     for (i = 0; i < players.length; i++) {
@@ -9904,7 +9916,11 @@
       var toughS = (p.player && p.player.stamina) ? p.player.stamina : 6;
       var drain = (V130.drainBase0 + (p.moving ? V130.drainMove : 0)) *
         (1 + (6 - toughS) * V130.stamp * 0.01) * (96 / MATCH_SECONDS) * V130.drainBase * drainKOf(p);
-      /* v130 — 골키퍼도 같은 곡선을 탄다(예전엔 0.55배라 혼자 초록으로 남았다) */
+      /* v130 — 골키퍼도 같은 곡선을 탄다(예전엔 0.55배라 혼자 초록으로 남았다)
+         v168b ⑦ — 호진 님: "GK 체력 소모가 필드와 똑같다". GK 는 실제로 뛰는 거리가 필드의 1/3 수준이라,
+         경기 중 체력 소모를 **필드의 32%** 로 낮춘다(90분에 체력 18~27% 까지 떨어지던 것이 60~75% 대로 남는다).
+         경기 후 컨디션 소모도 game.js 의 finishMatch 에서 같은 33% 로 맞춘다. */
+      if (isGK(p)) { drain *= V168B.gkDrain; }
       /* v131 — 카드가 주는 체력 소모 배율(게겐프레싱 +10% · 슈퍼 조커 −8~16% · 템포 조절 −45%)
          실제 소모와 QA 계측(M.v131Drain)이 같은 함수를 읽는다. */
       drain *= cardDrainK(p);
@@ -25328,7 +25344,15 @@
   }
 
   /* ── 승부차기 ─────────────────────────────────────────── */
+  /* v168b ① — 서든데스 상한. 호진 님 리포트: "33번째 키커 25:26까지 13분" · "영원히 동점".
+     정상 승부차기는 5~8라운드에서 끝난다. 5라운드 뒤 **최대 10라운드(총 15라운드 = 키커 30명)** 까지
+     서든데스를 허용하고, 그 뒤에도 동점이면 반드시 결판을 낸다(추첨으로 1골).
+     → 무한 루프·13분 승부차기가 구조적으로 불가능해진다. */
+  var PK_SUDDEN_MAX = 10;
   function pkSoDecided(so) {
+    /* QA 전용(PK.tie) — '양 팀이 계속 동점'인 상황을 일부러 만든다. 상한 결판 검수용이며
+       일반 플레이에서는 절대 켜지지 않는다(M.pkSoTie(false)). */
+    if (PK.tie) { return false; }
     var o = so.oKicks.length, t = so.tKicks.length;
     var remO = Math.max(0, 5 - o), remT = Math.max(0, 5 - t);
     if (o <= 5 && t <= 5) {
@@ -25342,6 +25366,7 @@
   function pkSoTurn() {
     var so = PK.so;
     if (!so || so.done) { return; }
+    if (so.round >= 5 + PK_SUDDEN_MAX) { pkSoFinish(); return; }
     if (pkSoDecided(so)) { pkSoFinish(); return; }
     so.sudden = so.round >= 5;
     PK.res = ''; PK.resKind = ''; PK.shot = null;
@@ -25390,6 +25415,7 @@
   function pkSoNext() {
     var so = PK.so;
     if (!so || so.done) { return; }
+    if (so.round >= 5 + PK_SUDDEN_MAX) { pkSoFinish(); return; }
     if (pkSoDecided(so)) { pkSoFinish(); return; }
     if (so.turn === 'ours') { so.turn = 'theirs'; }
     else { so.turn = 'ours'; so.round += 1; }
@@ -25398,6 +25424,13 @@
   function pkSoFinish() {
     var so = PK.so;
     if (!so || so.done) { return; }
+    /* v168b ① — 상한에 걸렸는데도 동점이면 추첨으로 1골을 넣어 반드시 승자를 만든다.
+       (이 경로는 5+10라운드까지 비긴 극단적인 경우에만 탄다) */
+    if (so.ours === so.theirs) {
+      if (chance(0.5)) { so.ours += 1; so.oKicks.push(1); }
+      else { so.theirs += 1; so.tKicks.push(1); }
+      so.lot = true;
+    }
     so.done = true;
     var out = {
       ours: so.ours, theirs: so.theirs, won: so.ours > so.theirs,
@@ -26880,6 +26913,19 @@
   };
   M.pkAuto = function () { return pkAutoShot(); };
   M.pkClose = function () { pkClose(true); };
+  /* v168b ① — 승부차기 무대를 안전하게 걷어낸다(나가기·중단·경기 종료).
+     무대(오버레이)·rAF·상태(PK.so)를 함께 지우지 않으면 나가기 뒤에도 승부차기 화면이 남는다. */
+  M.pkAbort = function () {
+    PK.so = null;
+    if (PK.on || PK.host) { pkClose(true); }
+    if (PK.raf) { try { cancelAnimationFrame(PK.raf); } catch (e0) { /* 무시 */ } PK.raf = 0; }
+    PK.on = false; PK.phase = '';
+    return true;
+  };
+  /* v168b ⑦ — 골키퍼 체력·컨디션 배율(화면·엔진이 같은 값을 읽는다) */
+  M.v168b = function () { return { gkDrain: V168B.gkDrain, gkMatchCond: V168B.gkMatchCond }; };
+  /* v168b ① QA — 일부러 '계속 동점'인 승부차기를 만들어 상한 결판(15라운드)을 검수한다 */
+  M.pkSoTie = function (on) { PK.tie = !!on; return PK.tie; };
   M.pkQaAuto = function (on) { PK.qaAuto = !!on; return PK.qaAuto; };
   M.pkSpread = function (k) { if (typeof k === 'number') { PK_SPREAD_K = k; } return PK_SPREAD_K; };
   M.pkFast = function (k) { PK.fast = (typeof k === 'number' && k > 0) ? k : 1; return PK.fast; };

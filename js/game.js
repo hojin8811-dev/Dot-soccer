@@ -365,7 +365,9 @@
   function openLegendN() {
     var i, n = 0;
     for (i = 0; i < S.squad.length; i++) { if (S.squad[i] && S.squad[i].openLegend) { n += 1; } }
-    return n;
+    /* v168b ③ — 특별 자리는 계정·구단당 한 칸뿐이다. 어떤 경우에도 2칸 이상 인정하지 않아
+       '18+2' 처럼 정원을 우회할 수 없다(옛 세이브에 플래그가 중복돼도 정원 계산은 1칸 고정). */
+    return n > 1 ? 1 : n;
   }
   function squadCount() { return Math.max(0, S.squad.length - openLegendN()); }
   /* 화면 표기 — '17/18 (+특별 1)' */
@@ -374,6 +376,15 @@
     return squadCount() + '/' + MAX_SQUAD + (n ? ' (+특별 ' + n + ')' : '');
   }
   function squadFull() { return squadCount() >= MAX_SQUAD; }
+  /* v168b ③ — 영입·승격·선물 수령 공통 관문(한 곳).
+     정원(일반 18칸)이 차 있으면 무조건 **기존 방출 시트**로 보내고 true 를 돌려준다(호출부는 바로 return).
+     방출 시트에서 1명 방출 → 원래 하려던 영입·승격·수령까지 한 번에 이어진다.
+     (예전에는 경로마다 따로 if(squadFull) 을 썼고, 정원 표기가 '18+1/18'·'벤치 8/7' 이라 넘친 것처럼 보였다) */
+  function squadGate(pending) {
+    if (!squadFull()) { return false; }
+    openSquadFullSheet(pending || null);
+    return true;
+  }
 
   function autoLineup(squad, formation) {
     var slots = DS.FORMATIONS[formation].slots;
@@ -514,7 +525,9 @@
 
   function autoBench(squad, lineup) {    var inLine = {}, i;
     for (i = 0; i < lineup.length; i++) { if (lineup[i]) { inLine[lineup[i]] = true; } }
-    var rest = squad.filter(function (p) { return !inLine[p.id]; });
+    /* v168b ③ — 오픈 선물 특별 자리(openLegend)는 벤치 7석을 차지하지 않는다(정원 밖 +1칸).
+       전에는 특별 선수가 OVR 로 벤치에 들어가 일반 선수를 '후보'로 밀어냈다. */
+    var rest = squad.filter(function (p) { return !inLine[p.id] && !p.openLegend; });
     rest.sort(function (a, b) { return DS.ratingOf(b) - DS.ratingOf(a); });
     var bench = [], need = ['GK', 'DF', 'MF', 'FW'], j, p, g;
     for (j = 0; j < need.length && bench.length < BENCH_SIZE; j++) {
@@ -1978,8 +1991,10 @@
       toast(a.on ? '🔧 관리자 모드 ON — 경기 스킵이 열렸습니다' : '관리자 모드 OFF');
       return a.on;
     }
-    /* v142c — 관리자 모드가 켜져 있으면 같은 연타가 '일반 모드로 돌아가는' 동작이므로 문구도 바꾼다 */
-    if (a.taps >= 3) { toast((a.on ? '일반 모드까지 ' : '관리자 모드까지 ') + (ADMIN_TAP_NEED - a.taps) + '번'); }
+    /* v168b ④ — 호진 님: "관리자모드는 출시전 잠그면 돼". 관리자 기능은 테스트용으로 열어 두되
+       **일반 유저 화면에는 진입 방법(5연타)을 알리는 문구를 남기지 않는다** — 진행 카운트 토스트도
+       관리자 모드가 이미 켜져 있을 때(끄는 방향)만 보여 준다. */
+    if (a.on && a.taps >= 3) { toast('일반 모드까지 ' + (ADMIN_TAP_NEED - a.taps) + '번'); }
     return a.on;
   }
   /* 관리자 모드 경기 스킵 — 엔진이 뜨는 순간을 기다렸다가 90분을 즉시 시뮬레이션한다 */
@@ -1987,6 +2002,10 @@
     var ov = document.getElementById('m-overlay');
     /* v144 — 경기 종료·화면 전환 때 묻은 토스트도 같이 걷는다 */
     toastClear();
+    /* v168b ① — 승부차기 무대도 경기 화면과 함께 걷는다 */
+    if (DS.Match && DS.Match.pkAbort && ov && ov.classList.contains('on')) {
+      try { DS.Match.pkAbort(); } catch (ePk) { /* 무시 */ }
+    }
     if (!ov) { return; }
     if (ov.classList.contains('on') && (ov.querySelector('.adv-panel') || ov.querySelector('.tut') ||
         ov.querySelector('.sub-panel') || ov.querySelector('.cond-panel'))) {
@@ -2287,13 +2306,13 @@
     var mbN = 0;
     try { mbN = (DS.Mail && DS.Mail.badge) ? DS.Mail.badge() : 0; } catch (eMb) { mbN = 0; }
     h.innerHTML =
-      '<div class="tb-club" data-act="admintap" role="button" title="구단 로고·이름을 5번 연속 터치하면 관리자 모드">' +
+      '<div class="tb-club" data-act="admintap" role="button">' +
       '<canvas class="tb-emblem" data-emblem="' + S.club.emblem + '" data-kit="' + S.club.kit.shirt + '|' + S.club.kit.trim + '" width="30" height="34"></canvas>' +
       '<div class="tb-txt"><div class="tb-name">' + esc(S.club.name) + '</div>' +
       '<div class="tb-sub">' + (DS.Country ? DS.Country.flag(S.country) + ' ' : '') + '시즌 ' + S.season + ' · ' + divName(S.division) + ' · ' + roundLabel() + ' · ' + ourRank() + '위 · ' + S.formation + '</div></div>' +
       '</div>' +
       '<div class="tb-chips">' +
-      (adminOn() ? '<span class="tb-chip admin" data-act="admintap" title="관리자 모드 켜짐 · 5번 연속 터치로 끕니다">🔧 관리자</span>' : '') +
+      (adminOn() ? '<span class="tb-chip admin" data-act="admintap" title="관리자 모드 켜짐">🔧 관리자</span>' : '') +
       /* v94 — 구단주 응원 팩(1회) 보유 뱃지 · 관리자 모드에서만 보이는 테스트 상점 진입 */
       (iapOwns('owner_pack') ? '<span class="tb-chip owner" title="구단주 응원 팩 보유 — 전용 엠블럼·유니폼 색 사용 가능">👑<em>구단주</em></span>' : '') +
       (iapShopOn() ? '<button class="tb-chip tb-shop" data-act="iap" data-tab="sec" aria-label="구단 상점 열기" title="구단 상점 (테스트 기간 · 관리자 전용)">🛒<em>상점</em></button>' : '') +
@@ -2509,7 +2528,7 @@
         bkSec('🕰', '33세+ 노쇠 · 벤치 · 기록') +
         bkCards([
           ['노쇠 규칙', '<b>33세부터</b> 경기마다 확률 <b>40%</b>(35세 50% · 37세 60%)로 스피드·파워 위주 <b>0.050~0.075</b>가 빠지고, <b>시즌이 바뀔 때</b> 피지컬이 한 번 더 조금 빠집니다(합계 <b>시즌 −2~3 OVR</b> · 35세+ 조금 더). 은퇴식으로 코치·스태프 전직.'],
-          ['미출전 벤치', '경기에 나오지 않은 벤치 7명도 평점 6.0 기준 EXP의 <b>100%</b>를 받습니다(선발의 무난한 경기와 동일). 체력 소모·출전 기록은 없습니다.'],
+          ['미출전 벤치', '경기에 나오지 않은 1군 전원은 평점 6.0 기준 EXP의 <b>40%</b>, 하프타임·경기 중 <b>교체 투입</b>은 <b>75%</b>, <b>선발 출전</b>은 <b>100%</b>를 받습니다. 벤치 대기에는 체력 소모·출전 기록이 없습니다.'],
           ['시즌·통산 기록', '선수 상세창에서 포지션별 기록 — 출전·골·도움·유효슈팅·키패스·클리어·태클·블록·선방·무실점·MOM·평균 평점. 통산은 새 시즌에도 남습니다.']
         ]);
     }
@@ -7416,7 +7435,9 @@
     }
 
     var bench = benchPlayers(), benchHTML = '';
-    for (i = 0; i < BENCH_SIZE; i++) {
+    /* v168b ③ — 특별 자리(오픈 선물) 한 칸은 벤치 7석 뒤에 따로 그린다(총 8칸 · 정원 18 밖 +1) */
+    var benchDraw = Math.min(bench.length, BENCH_SIZE + 1);
+    for (i = 0; i < benchDraw; i++) {
       var b = bench[i];
       if (b) {
         /* v143 — BUG-23: 벤치 카드에도 선발과 같은 등급(동·은·금·레전드) 원 테두리 색을 준다 */
@@ -7537,7 +7558,13 @@
       '</div>' +
       '<div class="pitch sq-pitch" id="pitch-squad">' +
       '<canvas id="pitch-bg"></canvas>' + toks + '</div>' +
-      '<div class="sq-bench"><span class="sqb-lbl">벤치 ' + bench.length + '/' + BENCH_SIZE + '</span>' + benchHTML + '</div>' +
+      '<div class="sq-bench"><span class="sqb-lbl">' + (function () {
+        /* v168b ③ — 벤치 표기는 **일반 벤치 칸(7)** 만 세고, 특별 자리(오픈 선물)는 따로 적는다.
+           '벤치 8/7' 처럼 정원을 넘긴 것처럼 보이지 않게. */
+        var spN = 0, xi;
+        for (xi = 0; xi < bench.length; xi++) { if (bench[xi] && bench[xi].openLegend) { spN += 1; } }
+        return '벤치 ' + (bench.length - spN) + '/' + BENCH_SIZE + (spN ? ' · 특별 ' + spN : '');
+      })() + '</span>' + benchHTML + '</div>' +
       '</div>' +
 
       '<aside class="sq-right">' +
@@ -8574,8 +8601,8 @@
       toast('이번 시즌 유소년 1군 승격 ' + YOUTH_PROMO_MAX + '명을 이미 썼습니다. 다음 시즌에 다시 승격할 수 있어요. (남은 승격 0/' + YOUTH_PROMO_MAX + ')');
       return;
     }
-    /* v44 — 정원 18/18 이면 바로 방출 대상을 고르는 화면으로 (승격까지 한 번에) */
-    if (squadFull()) { openSquadFullSheet({ kind: 'youth', id: p.id }); return; }
+    /* v44 · v168b ③ — 정원 18/18 이면 바로 방출 대상을 고르는 화면으로 (승격까지 한 번에) */
+    if (squadGate({ kind: 'youth', id: p.id })) { return; }
     p.youth = false;
     /* v23 — 유소년 출신 표식을 남긴다. 1군에서도 경기 EXP ×2.2를 계속 받는다. */
     p.originYouth = true;
@@ -9120,7 +9147,7 @@
     for (i = 0; i < t.listings.length; i++) { if (t.listings[i].id === id) { L = t.listings[i]; } }
     if (!L) { toast('이미 마감된 매물입니다.'); return; }
     /* v44 — 거절 토스트만 띄우지 않고, 바로 방출할 선수를 고르는 화면을 열어 영입까지 잇는다 */
-    if (squadFull()) { openSquadFullSheet({ kind: 'sign', id: id }); return; }
+    if (squadGate({ kind: 'sign', id: id })) { return; }
     /* v143 — 협상으로 확정된 금액이 있으면 그 값을 그대로 쓴다(합의 시트·토스트·오피셜 표·차감 동일) */
     var mktFee = (typeof L.feeFinal === 'number') ? L.feeFinal : marketFee(L.fee, L.fromId);
     if (typeof L.feeFinal === 'number') { delete L.feeFinal; }
@@ -9212,7 +9239,7 @@
       var t = ensureMarket(), i, L = null;
       for (i = 0; i < t.listings.length; i++) { if (t.listings[i].id === id) { L = t.listings[i]; } }
       if (!L) { toast('이미 마감된 매물입니다.'); return; }
-      if (squadFull()) { openSquadFullSheet({ kind: 'sign', id: id }); return; }
+      if (squadGate({ kind: 'sign', id: id })) { return; }
       var p = listingPlayer(L);
       if (!p) { toast('매물 정보를 찾을 수 없습니다.'); return; }
       /* v143 — BUG-1: 합의 시트 금액과 실제 차감액이 달라지던 문제. 시트가 쓰는 계산과
@@ -9388,7 +9415,14 @@
         var t = ensureMarket(), i, L = null;
         for (i = 0; i < t.listings.length; i++) { if (t.listings[i].id === s.id) { L = t.listings[i]; } }
         if (!L) { negoBusy = false; s.stale = 'gone'; negoRender(); toast('⚠ ' + negoStaleText('gone')); return; }
-        if (squadFull()) { toast('선수단 정원이 가득했습니다 — 선수를 방출한 뒤 다시 시도하세요.'); negoBusy = false; return; }
+        if (squadFull()) {
+        /* v168b ③ — 협상 도장도 정원 18/18 이면 방출 시트로 연결한다(토스트 한 줄로 끝나지 않게) */
+        negoBusy = false;
+        var keepSess = s;
+        negoSess = null;
+        if (!squadGate({ kind: 'sign', id: keepSess.id })) { toast('선수단 정원이 가득했습니다 — 선수를 방출한 뒤 다시 시도하세요.'); }
+        return;
+      }
         if (S.money < fee) { toast('이적료가 부족합니다 (' + fmt(fee) + ')'); negoBusy = false; negoRender(); return; }
         /* 확정 이적료를 매물에 반영해 두고 기존 영입 경로로 넘긴다(저장 데이터 호환).
            v143 — 화면에 보여 준 최종 금액(feeFinal)을 그대로 결제 금액으로 넘긴다. */
@@ -9519,7 +9553,7 @@
     /* v84 — 유망주 출신은 승격 시즌에 팔 수 없다(무료 유망주 → 즉시 현금화 차단) */
     if (youthSellBlocked(p)) { toast('유망주 출신은 승격 시즌에 이적할 수 없습니다 · 다음 시즌부터 가능'); return; }
     if (S.squad.length <= 12) { toast('선수단이 너무 적습니다 (최소 12명 유지).'); return; }
-    var fee = Math.round(DS.marketValue(p) * 0.92 / 50) * 50;
+    var fee = releaseFeeOf(p);
     S.money += fee;
     if (S.transfer) { S.transfer.sold += 1; }
     removeFromSquad(p);
@@ -9632,11 +9666,11 @@
         '<em class="sl-det">' + sp.age + '세 · 잠재 ' + (sp.pot || '—') + ' · <b style="color:' + lk.color + '">' + lkIc + esc(lk.name) + '</b></em></span>' +
         '</button>' +
         roleBadge(sp) +
-        '<span class="val">' + fmt(DS.marketValue(sp)) + '</span>' +
+        '<span class="val" title="이적시장 가치 — 방출하면 이 값의 92% 회수">가치 ' + fmt(DS.marketValue(sp)) + '</span>' +
         (listed ? '<span class="tag">매물</span>' :
           (youthSellBlocked(sp) ? '<span class="tag lock" title="유망주 출신은 승격 시즌에 이적할 수 없습니다">이번 시즌 이적 불가</span>' :
             '<button class="btn ghost sm" data-act="list" data-id="' + sp.id + '" ' + (open ? '' : 'disabled title="이적시장 마감 — ' + mktNextLabel() + '"') + '>내놓기</button>' +
-            '<button class="btn sm" data-act="sellnow" data-id="' + sp.id + '">즉시 ' + fmt(Math.round(DS.marketValue(sp) * 0.92 / 50) * 50) + '</button>')) +
+            '<button class="btn sm" data-act="sellnow" data-id="' + sp.id + '">방출 ' + fmt(releaseFeeOf(sp)) + '</button>')) +
         '</div>';
     }
 
@@ -10871,7 +10905,7 @@
         /* v105 (B6) — 사탕 리포트: "스쿼드 화면에 성인 방출 버튼 없음".
            선수 상세창에서 바로 방출할 수 있게 확인 모달로 잇는 빨간 버튼을 둔다. */
         '<button class="btn rel wide" style="margin-top:6px" data-act="releaseask" data-id="' + p.id + '">' +
-        '선수 방출 · ' + fmt(Math.round(DS.marketValue(p) * 0.92 / 50) * 50) + ' 회수</button>'
+        '선수 방출 · ' + fmt(releaseFeeOf(p)) + ' 회수</button>'
         : (inYouth ? '<div class="empty-note">유소년 아카데미 선수입니다. 코칭으로 키워 1군에 승격할 수 있어요.</div>'
           : '<div class="empty-note">영입 전 후보 선수입니다. 이적시장에서 영입하면 이름과 등번호를 바꿀 수 있어요.</div>'));
 
@@ -11268,7 +11302,8 @@
       var e = list[i], pct = Math.max(2, Math.min(100, Math.round(e.expLeft / Math.max(1, e.need) * 100)));
       rows += '<div class="ex-row' + (e.levels ? ' up' : '') + '">' +
         '<span class="ex-nm">' + esc(e.name) + '<em>' + e.pos + '</em>' +
-        (e.bench ? '<span class="ex-tag bench">벤치 100%</span>' : '') +
+        (e.bench ? '<span class="ex-tag bench">벤치 40%</span>' : '') +
+        (!e.bench && e.subIn ? '<span class="ex-tag bench">교체 75%</span>' : '') +
         (e.youth ? '<span class="ex-tag yth">유소년 ×' + (e.youthMult || DS.YOUTH_EXP_MULT) + ' · 21세까지</span>' : '') +
         (e.stage && e.stage !== 'mature' ? '<span class="ex-tag ' + e.stage + '">' + e.stageName + '</span>' : '') +
         '</span>' +
@@ -11279,7 +11314,7 @@
         (e.reward ? '<div class="ex-rew">🎁 ' + esc(e.reward) + '</div>' : '');
     }
     return '<div class="band">경험치 · 레벨업</div><div class="card tight" style="margin:0 0 8px">' + rows +
-      '<div class="tiny muted" style="margin-top:4px">출전·평점·득점·도움으로 EXP가 쌓이고, 가득 차면 자동으로 레벨업합니다. <b>출전하지 않은 벤치 선수는 평점 6.0 기준 100%</b>를 받습니다.</div></div>';
+      '<div class="tiny muted" style="margin-top:4px">출전·평점·득점·도움으로 EXP가 쌓이고, 가득 차면 자동으로 레벨업합니다. <b>선발 100% · 교체 투입 75% · 벤치 대기 40%</b>(평점 6.0 기준)입니다.</div></div>';
   }
 
   /* ═════════════════  v29 — 수석코치 경기 총평 ═════════════════
@@ -12757,7 +12792,7 @@
     if (mk.isAuto && mk.isAuto()) { return false; }          /* 자동 관전 — 종전 시뮬레이션 */
     if (res.__pkSoRun) { return true; }
     res.__pkSoRun = true;
-    mk.pkShootout({
+    var opened = mk.pkShootout({
       ourShort: S.club.name.split(' ')[0],
       oppShort: oppTeam.short,
       kickers: pkSoKickers(),
@@ -12768,6 +12803,16 @@
         finishMatch(res, oppTeam, oppId, kind, venueHome, meta);
       }
     });
+    /* v168b ① — 무대를 못 열었으면(pkOpen 실패) 여기서 멈추면 경기가 영원히 끝나지 않는다.
+       예전에는 __pkSoRun 이 true 로 남아 finishMatch 가 계속 '승부차기 중'으로 되돌아갔다.
+       → 바로 시뮬 결산으로 넘겨 경기를 반드시 마무리한다. */
+    if (opened === false) {
+      res.__pkSoRun = false;
+      var p = pkShootout();
+      res.pkSo = { ours: p[0], theirs: p[1], won: p[0] > p[1], auto: true };
+      res.__pkSoDone = true;
+      finishMatch(res, oppTeam, oppId, kind, venueHome, meta);
+    }
     return true;
   }
   /* v98 ④ — 승/무/패 체력 소모. 이긴 경기는 절반 수준(5~8), 무승부는 보통(9~12),
@@ -12872,6 +12917,9 @@
     var noCond = (kind === 'farewell');
     if (noCond) { condCost = 0; }
     var playedIds = {}, ri, rp;
+    /* v168b ⑦ — GK 는 경기 후 컨디션 소모도 필드의 33%(경기 중 체력 소요 32% 와 같은 취지).
+       두 배율은 match.js V168B 한 곳에서 온다. */
+    var gkCondK = (DS.Match && DS.Match.v168b) ? DS.Match.v168b().gkMatchCond : 0.33;
     var rsList = (res && res.ratings) || [];
     for (ri = 0; ri < rsList.length; ri++) { if (rsList[ri] && rsList[ri].id) { playedIds[rsList[ri].id] = 1; } }
     var medK = facValue('medical') + (DS.V107 ? secSubV('recover') : 0), played = 0, rested = 0, dropped = [], minsOut = [];
@@ -12884,10 +12932,13 @@
         var was = condOf(rp);
         var minsPlayed = (res && res.minutes && typeof res.minutes[rp.id] === 'number') ? res.minutes[rp.id] : 90;
         var mK = clamp(minsPlayed / 90, 0, 1);
-        var now0 = noCond ? was : was - (condCost - medK) * mK;
+        /* v168b ⑦ — 골키퍼는 같은 90분을 뛰어도 컨디션 소모가 필드의 33% */
+        var posK = (rp.pos === 'GK') ? gkCondK : 1;
+        var now0 = noCond ? was : was - (condCost - medK) * mK * posK;
         setCond(rp, now0);
         played += 1;
-        minsOut.push({ id: rp.id, name: rp.name, min: Math.round(minsPlayed), cost: noCond ? 0 : Math.round((condCost - medK) * mK * 10) / 10 });
+        minsOut.push({ id: rp.id, name: rp.name, min: Math.round(minsPlayed), gk: rp.pos === 'GK',
+          cost: noCond ? 0 : Math.round((condCost - medK) * mK * posK * 10) / 10 });
         if (now0 < DS.V106.tiredAt) { dropped.push({ id: rp.id, name: rp.name, from: was, to: condOf(rp), min: Math.round(minsPlayed) }); }
       } else {
         if (!noCond) { setCond(rp, condOf(rp) + DS.V106.benchRecover); }
@@ -13187,6 +13238,10 @@
       var amul = DS.youthBonusOn(p) ? academyGrowthMult() : 1;
       if (amul > 1) { calc.exp = Math.round(calc.exp * amul); calc.acadMult = amul; }
       var exp = calc.exp;
+      /* v168b ⑥ — 교체 투입(하프타임·경기 중) 선수는 선발의 75%. 선발·풀타임은 100%.
+         (호진 님 승인 "같이" — 벤치 유망주가 선발보다 빨리 크는 역전을 막는 배율표의 가운데 칸.) */
+      var pct = (rr && rr.subIn) ? 75 : 100;
+      if (pct !== 100) { exp = Math.max(1, Math.round(exp * pct / 100)); }
       var ups = DS.addExp(p, exp, mgr(), 'first');
       /* v54 — 레벨업 보상 결과를 결과서에 한 줄로 남긴다 */
       if (ups && p.lastReward && p.lastReward.length) {
@@ -13212,29 +13267,32 @@
         exp: exp, levels: ups, level: p.level || 0,
         expLeft: Math.round(p.exp), need: DS.expToNext(p.level || 0),
         rating: rr.rating,
+        pct: pct, subIn: !!rr.subIn,
         youth: calc.youth, youthMult: calc.youthMult,
         stage: calc.stage, stageName: calc.stageName, stageMult: calc.stageMult,
         mult: calc.mult, vetMult: calc.vetMult || 1, cs: calc.cleanSheet || 0,
         reward: (ups && p.lastReward && p.lastReward.length) ? p.lastReward.join(' · ') : ''
       });
     }
-    /* v159 — 미출전 벤치 선수도 경기 경험치 100%(평점 6.0 기준)
-       (호진님: "벤치 50퍼는 너무 늦게 큰다ㅜ" → "그냥 같이 맞추자") · S.bench 에 있었는데 res.ratings 에 없는 선수만.
+    /* v168b ⑥ — 벤치 대기 선수 EXP 40% (v159 의 100% → 40%).
+       호진 님: "유망주가 벤치에만 있어도 주전보다 빨리 크는데" · 승인 "같이".
+         선발 출전 100% · 교체 투입 75% · 벤치 대기 40%
+       → 체력 아끼며 천천히 키울지, 전력·체력 감수하고 선발로 팍 키울지 고민이 생긴다.
+       대상 — 경기에 나오지 않은 **1군 전원**(벤치 7석 + 특별 자리 + 벤치 밖 후보).
+       예전에는 S.bench 7명만 받아, 정원이 차서 벤치 밖으로 밀린 승격 유소년은 EXP 를 아예 못 받았다(호진 님 리포트).
        체력은 소모하지 않고, 출전 기록(apps)·평점 기록에는 넣지 않는다(경기 뛴 것으로 치지 않음). */
     var played = {}, bi2;
     for (i = 0; i < rs.length; i++) { if (rs[i] && rs[i].id) { played[rs[i].id] = 1; } }
-    var benchList = (S.bench || []).slice();
-    for (bi2 = 0; bi2 < benchList.length; bi2++) {
-      var bid = benchList[bi2];
-      if (played[bid]) { continue; }
-      var bp = byId(bid);
-      if (!bp) { continue; }
-      /* 평점 6.0(무난한 경기) 기준 기본 EXP 를 그대로 준다(v159 — 50% → 100%) */
+    var benchPct = 40;
+    for (bi2 = 0; bi2 < S.squad.length; bi2++) {
+      var bp = S.squad[bi2];
+      if (!bp || played[bp.id]) { continue; }
+      /* 평점 6.0(무난한 경기) 기준 기본 EXP 의 40% */
       var bcalc = DS.matchExpGain(bp, {
         rating: 6.0, goals: 0, assists: 0, kindMult: mult, base: DS.EXP_BASE, mgr: mgr(),
         cleanSheet: (res && res.awayScore === 0)
       });
-      var bexp = Math.max(1, Math.round(bcalc.exp));
+      var bexp = Math.max(1, Math.round(bcalc.exp * benchPct / 100));
       var bups = DS.addExp(bp, bexp, mgr(), 'first');
       if (bups && bp.lastReward && bp.lastReward.length) {
         lvRewards.push(bp.name + ' Lv.' + (bp.level || 0) + ' — ' + bp.lastReward.join(' · '));
@@ -13244,7 +13302,7 @@
         id: bp.id, name: bp.name, pos: bp.pos,
         exp: bexp, levels: bups, level: bp.level || 0,
         expLeft: Math.round(bp.exp), need: DS.expToNext(bp.level || 0),
-        rating: 6.0, bench: true, benchPct: 100,
+        rating: 6.0, bench: true, benchPct: benchPct, pct: benchPct,
         youth: bcalc.youth, youthMult: bcalc.youthMult,
         stage: bcalc.stage, stageName: bcalc.stageName, stageMult: bcalc.stageMult,
         mult: bcalc.mult, vetMult: 1, cs: bcalc.cleanSheet || 0,
@@ -13454,13 +13512,13 @@
   function goldGiftOpen() {
     var p = S.goldGiftPlayer;
     if (!p) { toast('받을 금카드가 없습니다.'); return; }
-    if (squadFull()) { openSquadFullSheet({ kind: 'goldgift', id: p.id }); return; }
+    if (squadGate({ kind: 'goldgift', id: p.id })) { return; }
     claimGoldGift();
   }
   function claimGoldGift() {
     var p = S.goldGiftPlayer;
     if (!p) { toast('받을 금카드가 없습니다.'); return; }
-    if (squadFull()) { openSquadFullSheet({ kind: 'goldgift', id: p.id }); return; }
+    if (squadGate({ kind: 'goldgift', id: p.id })) { return; }
     S.goldGiftPlayer = null;
     p.exp = p.exp || 0;
     p.pot = DS.fitPot(p, p.pot || 88);
@@ -15284,6 +15342,11 @@
       s = L.scorers[k];
       /* v46 — U-18 MVP 는 우리 유망주만 (다른 구단 득점자는 승격식 대상이 아니다) */
       if (s.ai) { continue; }
+      /* v168b ② — 이미 1군으로 올라갔거나 방출된 유망주의 U-18 기록은 남아 있다.
+         그 선수를 다시 '승격식 대상'으로 띄우면 결산·홈에서 승격식을 또 요구하고,
+         시트에는 '이미 1군으로 올라간 선수' 안내만 뜨는 막다른 화면이 됐다(호진 님 5시즌 리포트).
+         → 지금 아카데미(intake)에 있는 선수만 후보로 본다. */
+      if (!youthById(s.id)) { continue; }
       score = s.g * 3 + s.a * 2 + (s.n ? (s.rt / s.n - 6) * 10 : 0);
       if (!best || score > best.score) { best = { id: s.id, name: s.name, pos: s.pos, g: s.g, a: s.a, n: s.n, avg: s.n ? Math.round(s.rt / s.n * 10) / 10 : 0, score: score }; }
     }
@@ -15570,7 +15633,7 @@
       rows += '<div class="sf-row r-' + squadRoleOf(p) + '"><span class="ph"><img src="' + DS.Art.headSrc(p) + '" alt=""></span>' +
         '<span class="nm">' + tierDot(p) + ' ' + esc(shortName(p.name)) + '<em>' + p.pos + ' · OVR ' + DS.ratingOf(p) + '</em></span>' +
         roleBadge(p) +
-        '<span class="val">' + fmt(Math.round(DS.marketValue(p) * 0.92 / 50) * 50) + '</span>' +
+        '<span class="val">' + fmt(releaseFeeOf(p)) + '</span>' +
         '<button class="btn sm red" data-act="releasefor" data-id="' + p.id + '" data-pending="' + esc(pendStr) + '">방출</button></div>';
     }
     setSheet('선수단 정원 18/18',
@@ -15588,7 +15651,7 @@
     var p = byId(id);
     if (!p) { return; }
     if (S.squad.length <= 12) { toast('선수단이 너무 적습니다 (최소 12명 유지).'); return; }
-    var fee = Math.round(DS.marketValue(p) * 0.92 / 50) * 50;
+    var fee = releaseFeeOf(p);
     S.money += fee;
     if (S.transfer) { S.transfer.sold = (S.transfer.sold || 0) + 1; }
     removeFromSquad(p);
@@ -15608,7 +15671,13 @@
      사탕 리포트: "18명 중 벤치 7명이 45경기 0분 … 스쿼드 화면에 성인 방출 버튼 없음".
      마이팀 [선수 방출] → 스쿼드 목록 시트 → 선수별 [방출] → **확인 모달** 2단계로 둔다.
      실수로 명단이 비지 않게 확인 없이는 빠지지 않고, 금액·자리·유소년 여부를 보여 준다. */
-  function releaseFeeOf(p) { return Math.round(DS.marketValue(p) * 0.92 / 50) * 50; }
+  /* v168b ⑤ — 방출 회수액은 **한 함수**만 계산한다(안내·목록·확인창·실제 지급이 모두 이 값).
+     호진 님 5시즌 리포트: "방출 안내는 가치의 92%인데 실제 지급은 100%".
+     원인은 화면마다 다른 숫자를 보여 준 것이었다 — 선수 목록 줄에는 이적시장 가치(100%)를,
+     옆 버튼에는 92% 회수액을 나란히 적어 두어, 어느 쪽이 실제 지급액인지 읽힐 수 없었다.
+     이제 방출·즉시 매각 경로는 전부 92%(50원 단위 절사)로 지급하고, 화면에도 **회수액만** 적는다. */
+  var RELEASE_RATE = 0.92;
+  function releaseFeeOf(p) { return Math.round(DS.marketValue(p) * RELEASE_RATE / 50) * 50; }
   /* v151d ③ — 방출 목록이 화면보다 길면 '▾ 목록 스크롤' 안내를 켠다(스크롤되는 줄 모르고 못 넘기는 일 없게) */
   function sfMarkScroll() {
     global.requestAnimationFrame(function () {
@@ -15667,7 +15736,11 @@
   /* ── 유소년 MVP → 1군 승격식 ── */
   function youthCeremonyReady() {
     var w = ensureV44();
-    if (!w.ceremony || w.ceremony.season !== S.season) {
+    var stale = false;
+    if (w.ceremony && w.ceremony.season === S.season && w.ceremony.mvpId && !youthById(w.ceremony.mvpId)) {
+      stale = true;              /* v168b ② — 승격·방출된 선수가 MVP 로 남아 있으면 다시 계산한다 */
+    }
+    if (!w.ceremony || w.ceremony.season !== S.season || stale) {
       var mvp = reserveMVPCand();
       w.ceremony = mvp ? { season: S.season, mvpId: mvp.id, name: mvp.name, g: mvp.g, a: mvp.a, avg: mvp.avg, done: false } : null;
     }
@@ -15695,7 +15768,7 @@
     var c = ensureV44().ceremony;
     var p = youthById(id);
     if (!p) { closeModal(); toast('이미 1군으로 올라갔거나 팀을 떠난 선수입니다.'); return; }
-    if (squadFull()) { openSquadFullSheet({ kind: 'youth', id: p.id }); return; }
+    if (squadGate({ kind: 'youth', id: p.id })) { return; }
     doYouthPromote(p.id);
     c = ensureV44().ceremony;
     if (c) { c.done = true; }
@@ -20089,6 +20162,9 @@
     if (mxb) { mxb.className = ''; mxb.innerHTML = ''; }
     var ovx = document.getElementById('m-overlay');
     if (ovx) { ovx.classList.remove('on'); ovx.innerHTML = ''; }
+    /* v168b ① — 승부차기 무대(오버레이·rAF)를 여기서 반드시 걷는다.
+       예전에는 나가기 뒤에도 승부차기 화면이 남아 새로고침해야 했다. */
+    if (DS.Match && DS.Match.pkAbort) { try { DS.Match.pkAbort(); } catch (ePk) { /* 무시 */ } }
     if (DS.Match && DS.Match.running) { DS.Match.stop(); }
     if (DS.Match && DS.Match.resume) { try { DS.Match.resume(true); } catch (e) { /* noop */ } }
     closeSubs();
@@ -21522,10 +21598,10 @@
         var mk = ensureMarket(), op = mktOpen();
         return '<span class="cp-chip gold">' + esc(v114T('자금 {v}', { v: fmt(S.money) })) + '</span>' +
           '<span class="cp-chip ' + (op ? 'lime' : '') + '">' + esc(op ? v114T('개장 · 매물 {n}', { n: mk.listings.length }) : v114T('이적시장 마감')) + '</span>' +
-          /* v151d ⑥ — 오픈 선물 특별 자리(⭐)를 빼고 '17/18'로만 적어 마이팀 18명과 달라 보였다.
-             이제 '17+1⭐/18' — 일반 자리 17 + 특별 1 = 총 18명이 한눈에 읽힌다. */
+          /* v168b ③ — '18+1/18' 은 정원을 넘긴 것처럼 읽혔다(호진 님 5시즌 리포트: "18+1/18 에서도 영입·승격").
+             일반 자리 18칸과 특별 자리 1칸을 분리해 적는다: `선수단 18/18 · 특별 1`. */
           '<span class="cp-chip">' + esc(openLegendN()
-            ? v114T('선수단 {n}+{k}⭐/18', { n: squadCount(), k: openLegendN() })
+            ? v114T('선수단 {n}/18 · 특별 {k}', { n: squadCount(), k: openLegendN() })
             : v114T('선수단 {n}/18', { n: squadCount() })) + '</span>';
       }
       return '';
