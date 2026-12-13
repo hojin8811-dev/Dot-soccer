@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """v168 오픈 전 마감 패치 검수 — 844×390 · 390×844 실제 버튼 클릭.
 
-  A ver     — index.html ?v=168&b=196 · sw CACHE · manifest · 옛 버전 잔재 0 · v168 css/사전 6종 200
+  A ver     — index.html ?v=168&b=198 · sw CACHE · manifest · 옛 버전 잔재 0 · v168 css/사전 6종 200
   B found   — 새 게임: 타이틀 [게임 시작] → 국가 선택 → 구단(내 구단·이름) → 감독 택1
               → 창단 선수 뽑기(눌러서 확인·공짜로 다시 뽑기·뽑기 끝내기) → 브리핑 → 로비
   C reload  — 창단 완료 뒤 재로드에서 국가 선택이 다시 뜨지 않는지 · 중간 단계 재로드도 확인
@@ -30,7 +30,7 @@ OUT = os.environ.get('OUT', '/workspace/downloads/v168')
 os.makedirs(OUT, exist_ok=True)
 BASE = 'https://hojin8811-dev.github.io/Dot-soccer/' if LIVE else 'http://127.0.0.1:%d/' % PORT
 PFX = 'live-' if LIVE else ''
-Q = '?v=168&b=196'
+Q = '?v=168&b=198'
 RES, ERRS = [], []
 
 
@@ -164,9 +164,9 @@ with sync_playwright() as pw:
             idx = urllib.request.urlopen(BASE + 'index.html', timeout=20).read().decode('utf-8', 'replace')
             sw = urllib.request.urlopen(BASE + 'sw.js', timeout=20).read().decode('utf-8', 'replace')
             man = urllib.request.urlopen(BASE + 'manifest.webmanifest', timeout=20).read().decode('utf-8', 'replace')
-            ck(Q in idx, 'A1 index ?v=168&b=196', idx.count('v=168&b=196'))
+            ck(Q in idx, 'A1 index ?v=168&b=198', idx.count('v=168&b=198'))
             ck('dot-soccer-v168-' in sw, 'A2 sw CACHE v168', sw.split('\n')[1][:60])
-            ck('v=168&b=196' in man, 'A3 manifest start_url', '')
+            ck('v=168&b=198' in man, 'A3 manifest start_url', '')
             for l in ('en', 'ja', 'zhtw', 'vi', 'es', 'pt'):
                 try:
                     r = urllib.request.urlopen(BASE + 'js/i18n/v168-%s.js' % l, timeout=15)
@@ -184,10 +184,10 @@ with sync_playwright() as pw:
             idx = open(os.path.join(REPO, 'index.html'), encoding='utf-8').read()
             sw = open(os.path.join(REPO, 'sw.js'), encoding='utf-8').read()
             man = open(os.path.join(REPO, 'manifest.webmanifest'), encoding='utf-8').read()
-            ck(idx.count('v=168&b=196') >= 215, 'A1 index ?v=168&b=196 (215+)', idx.count('v=168&b=196'))
+            ck(idx.count('v=168&b=198') >= 215, 'A1 index ?v=168&b=198 (215+)', idx.count('v=168&b=198'))
             ck('v=167&b=195' not in idx, 'A2 옛 b=195 잔재 0', idx.count('v=167&b=195'))
-            ck("var CACHE = 'dot-soccer-v168-20261213-1';" in sw, 'A3 sw CACHE v168', '')
-            ck('v=168&b=196' in man, 'A4 manifest start_url', '')
+            ck("var CACHE = 'dot-soccer-v168c-20261213-1';" in sw, 'A3 sw CACHE v168', '')
+            ck('v=168&b=198' in man, 'A4 manifest start_url', '')
 
     # ── B. 창단식 실클릭 ─────────────────────────────────────────────
     if want('found'):
@@ -218,7 +218,10 @@ with sync_playwright() as pw:
         t4 = pg.evaluate("()=>{const e=document.querySelector('#m-sec .st-hint'); return e?e.innerText.replace(/\\s+/g,' '):''}")
         ck('다섯 명 모두 확인' in t4 and '뽑기 끝내기' in t4, 'B8 5장 완료 안내(문구-동작 일치)', t4[:120])
         shot(pg, 'v168-04-draft-done')
-        pg.click('#fdd-done'); pg.wait_for_timeout(1600)
+        pg.click('#fdd-done'); pg.wait_for_timeout(1400)
+        # v168c ② — 끝내기 전 '명단에서 누가 빠지는지' 확인 화면이 한 단계 늘었다(오픈 전 P0 수정)
+        if pg.query_selector('[data-act="fddcommit"]'):
+            pg.click('[data-act="fddcommit"]'); pg.wait_for_timeout(1600)
         t5 = pg.evaluate("()=>{const e=document.getElementById('m-sec'); return e?e.innerText.replace(/\\s+/g,' '):''}")
         ck('환영합니다' in t5, 'B9 드래프트 종료 → 완료 시트', t5[:50])
         shot(pg, 'v168-05-done')

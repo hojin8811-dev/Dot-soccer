@@ -19,3 +19,68 @@
 @media (max-width: 430px) {
   .lp-cond { font-size: .74em; padding: 0 3px; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   v168c — 오픈 전 핫픽스 (방출 차단 · 창단 뽑기 확인 · 하프타임 팀 토크 · 스킵 버튼)
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ① 방출 목록·정원 시트에서 승격 시즌 유망주 줄 — 금액 대신 잠금 표시 */
+#modal .sf-row.y-lock { opacity: .92; }
+#modal .sf-row.y-lock .val.muted { color: #9a9a90; font-size: 9px; font-weight: 800; }
+#modal .sf-row .tag.lock { font-size: 8.5px; font-weight: 900; padding: 2px 5px; border-radius: 6px;
+  color: #8a5a12; background: rgba(240,193,90,.18); border: 1px solid rgba(200,150,50,.42); white-space: nowrap; }
+#modal .btn.rel.locked { opacity: .55; }
+
+/* ② 창단 뽑기 카드 앞면 — '이 선수가 들어오면 누가 자리를 비우는지' 한 줄 */
+#m-sec .fdd-art { position: relative; }
+#m-sec .fdd-swap {
+  position: absolute; left: 0; right: 0; bottom: 0; display: block;
+  padding: 2px 3px; font-style: normal; font-size: 8px; font-weight: 900; letter-spacing: -.2px;
+  color: #ffe6a8; background: rgba(5,18,14,.80); text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#m-sec .fdd-swap.new { color: #c8f169; }
+
+/* ② 끝내기 확인 — 합류/제외 1:1 목록 */
+#m-sec .fdd-swap-list { display: flex; flex-direction: column; gap: 4px; margin-top: 3px; }
+#m-sec .fdd-swaprow {
+  display: flex; align-items: center; gap: 6px; padding: 4px 7px; border-radius: 9px;
+  background: rgba(255,255,255,.05); border: 1px solid rgba(240,193,90,.24);
+}
+#m-sec .fdd-swaprow.free { border-color: rgba(200,241,105,.28); }
+#m-sec .fdd-swaprow > i { font-style: normal; font-size: 11px; font-weight: 900; color: #f0c15a; }
+#m-sec .fdd-swaprow .sr { display: flex; flex-direction: column; min-width: 0; flex: 1 1 0; }
+#m-sec .fdd-swaprow .sr b { font-size: 10.5px; font-weight: 900; color: #fff8e6;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#m-sec .fdd-swaprow .sr em { font-style: normal; font-size: 8.5px; font-weight: 700; color: #a9b9ae;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#m-sec .fdd-swaprow .sr.out b { color: #ffbdb0; }
+#m-sec .fdd-swaprow .sr.out.none b { color: #c8f169; }
+
+/* ② 완료 화면 — 명단에서 빠진 선수 */
+#m-sec .fdd-outs {
+  margin-top: 5px; padding: 5px 8px; border-radius: 9px; display: flex; flex-wrap: wrap;
+  align-items: baseline; gap: 2px 6px;
+  background: rgba(255,120,100,.10); border: 1px solid rgba(255,120,100,.30);
+}
+#m-sec .fdd-outs b { font-size: 9px; font-weight: 900; color: #ffbdb0; }
+#m-sec .fdd-outs span { font-size: 9.5px; font-weight: 800; color: #fff8e6; }
+#m-sec .fdd-outs em { flex: 1 1 100%; font-style: normal; font-size: 8px; color: #d8b6ae; }
+
+/* ③ 하프타임 추천서·교체창 안의 팀 토크 한 줄 */
+.tt-box.tt-inline { padding: 5px 6px; }
+.tt-box.tt-inline .tt-head { margin-bottom: 3px; }
+.tt-ins { display: flex; gap: 4px; }
+.tt-in {
+  flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 3px;
+  height: 27px; padding: 0 5px; border-radius: 8px; font: inherit; cursor: pointer;
+  border: 1px solid rgba(200,241,105,.34); background: rgba(200,241,105,.12); color: #eaf6dd;
+}
+.tt-in span { flex: 0 0 auto; font-size: 12px; line-height: 1; }
+.tt-in b { font-size: 9.5px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-in:active { background: rgba(200,241,105,.26); }
+
+/* ④ 경기 중 상단 스킵 버튼 — 간격 + 스킵권 0 상태 */
+.m-top .tbtn.m-qs { margin: 0 4px; }   /* 양옆 8px — 이웃 버튼과 붙지 않게 */
+.m-top .tbtn.zero { color: #9fb3a7; border-color: rgba(255,255,255,.13); background: rgba(255,255,255,.03); }
+.lb-adm.lb-qs.zero { border-color: rgba(255,255,255,.18); background: rgba(12,26,20,.72); color: #a9b9ae; }
