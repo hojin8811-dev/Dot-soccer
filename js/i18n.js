@@ -287,6 +287,7 @@
     var p = node.parentNode;
     if (!p || SKIP_TAG[p.nodeName]) { return; }
     if (node.__i18nLock) { return; }
+    if (i18nKept(node)) { return; }        /* v168 ④ — 회전 안내 등 '한국어 고정' 구역 */
     var raw = node.__i18nKo != null ? node.__i18nKo : node.nodeValue;
     if (IA.lang === 'ko') {
       if (node.__i18nKo != null && node.nodeValue !== node.__i18nKo) { node.nodeValue = node.__i18nKo; }
@@ -304,6 +305,7 @@
   function doAttr(el, name) {
     if (!el.getAttribute) { return; }
     if (el.__i18nLockAttr && el.__i18nLockAttr[name]) { return; }
+    if (i18nKept(el)) { return; }          /* v168 ④ — 한국어 고정 구역의 속성(aria-label·title) */
     var store = el.__i18nKoAttr || (el.__i18nKoAttr = {});
     var raw = store[name] != null ? store[name] : el.getAttribute(name);
     if (raw == null || raw === '') { return; }
@@ -354,8 +356,27 @@
     IA.lastSwapped = (IA.lastSwapped || 0) + 1;
   }
 
+  /* v168 ④ — 세로 회전 안내(#rotate)는 영어 브라우저에서도 **한국어 그대로** 둔다.
+     호진님 지시: "390×844 세로 화면 회전 안내가 영어로 치환되지 않고 한국어로 나오도록".
+     (기계번역 사전이 '가로 화면 전용 게임'을 영어로 바꾸고 있었다.) 마크업에 data-i18n-keep 를 달면
+     그 안의 글자·속성은 번역하지 않는다. */
+  function i18nKept(node) {
+    var el = node;
+    if (!el) { return false; }
+    if (el.nodeType === 3) { el = el.parentNode; }
+    if (!el || el.nodeType !== 1) { return false; }
+    try {
+      if (el.closest && el.closest('[data-i18n-keep]')) { return true; }
+      for (var p = el; p && p.nodeType === 1; p = p.parentNode) {
+        if (p.getAttribute && p.getAttribute('data-i18n-keep') != null) { return true; }
+      }
+    } catch (e) { return false; }
+    return false;
+  }
+  IA.kept = i18nKept;
   IA.apply = function (root) {
     if (!root) { return; }
+    if (i18nKept(root)) { return; }
     WRITING++;
     try {
       if (root.nodeType === 3) { doText(root); }

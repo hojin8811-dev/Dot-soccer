@@ -1526,6 +1526,20 @@
     return Math.round(base + (chemistry() - 55) / 12 + (fx.org || 0) * 0.35 + (mgrSync() ? 3 : 0));
   }
 
+  /* v168 ② — 컨디션을 반영한 '실전 전력'. teamPower(카드·이름표에 쓰는 기본 전력)에
+     DS.condAdjPower(컨디션)을 더한 값으로, 경기 엔진의 powerGap 이 쓰는 값과 같다.
+     → 화면에서 84 인데 체력이 30 이라 지는 일이 없도록, 체력이 빠지면 숫자도 같이 내려간다. */
+  function condPowAdj() {
+    try { return DS.condAdjPower ? DS.condAdjPower(S.condition) : 0; } catch (e) { return 0; }
+  }
+  function livePower() { return Math.max(1, Math.round(teamPower() + condPowAdj())); }
+  function livePowerTagHTML(cls) {
+    var a = condPowAdj();
+    /* 반올림해도 같은 숫자면 붙이지 않는다(전력 72 · 실전 72 같은 중복 표기 방지) */
+    if (!a || livePower() === teamPower()) { return ''; }
+    return '<em class="lp-cond' + (cls ? ' ' + cls : '') + '" title="컨디션 ' + S.condition + ' 반영 — 경기 엔진이 쓰는 전력(전력 ' + teamPower() + ' ' + (a > 0 ? '+' : '−') + Math.abs(a) + ')">실전 ' + livePower() + '</em>';
+  }
+
   /* v39c — 원정 스쿼드의 실제 평균 OVR(표시 strength와 맞춰야 하는 값) */
   function squadRawAvg(list) {
     var sum = 0, n = 0, i;
@@ -2634,7 +2648,7 @@
           ['구단주 응원 팩', '<b>1,900원</b> (1회) — 👑 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 <b>3,000</b> + <b>매 시즌 시작 1,500</b>. 오픈 이벤트(2027-01-10)가 끝난 뒤에도 <b>특별 금카드 1명 영입</b>이 함께 들어옵니다(구단마다 1회 · OVR 69 · 주급 0원).'],
           ['폭죽·엠블럼 스킨', '단품 <b>900원</b> 통일(비소모성 · 영구). 골 폭죽 5종 · 엠블럼 5종 중 기본 2종(<b>황금 불꽃</b>·<b>클래식</b>)은 무료. 득점 연출 색·모양과 구단 문장 테두리가 바뀌고, 이미 보유한 스킨은 그대로 쓸 수 있습니다.'],
           ['금화 충전', '구단 상점 <b>금화 충전</b> 탭 — <b>1,200원 5,000 · 3,300원 17,500 · 5,500원 35,000 · 9,900원 75,000</b>. <b>소모성(반복 구매)</b>이고 결제 즉시 <b>현재 열려 있는 구단</b>에 들어가 세이브에 저장됩니다(다른 슬롯 구단에는 가지 않습니다).'],
-          ['보상형 광고 금화', '하루 <b>3회</b> · 1회 <b>금화 500</b>(하루 최대 1,500). 팀 컨디션 회복(+10)도 같은 3회 안에서 고릅니다.'],
+          ['보상형 광고 금화', '하루 <b>3회</b> · 1회 <b>금화 600</b>(하루 최대 1,800). 팀 컨디션 회복(+10)도 같은 3회 안에서 고릅니다.'],
           ['파산 보호', '<b>1~3시즌</b>은 주급을 3번 연속 못 줘도 파산하지 않습니다 — <b>[구단 이어가기]</b>를 누르면 긴급 구제 지원금 <b>1,500금화</b>가 지금 구단에 들어옵니다. <b>4시즌부터</b>는 같은 상황이 실제 파산이라 <b>[새 구단으로 재도전]</b>만 남습니다(지금 슬롯 리셋). 주급을 한 번이라도 전액 지급하면 위기 횟수는 0으로 돌아갑니다.']
         ]) +
         '<div class="bk-note">수입 = 중계권(1부 500 · 2부 240, ×0.62 반영) + 홈 매치데이 + 스폰서 + 상금. 지출 = 1군 18명 주급 + 영입·특훈·드링크. 2군·유소년은 주급이 없습니다.</div>';
@@ -3097,7 +3111,7 @@
         '<b class="st-nm">' + esc(secCur().name) + '</b><span class="st-role">' + esc(secCur().role) + '</span></div>' +
         '<div class="st-step"><i class="on"></i><em>' + DS.I18N.t('창단식') + '</em></div></div>' +
       '<h1 class="st-title">' + DS.I18N.t('감독님, 어느 나라에서 첫 휘슬을 불까요?') + '</h1>' +
-      '<div class="st-say">“' + DS.I18N.t('국기 하나만 골라 주세요. 그 나라 1·2부 리그와 선수 이름이 알아서 만들어집니다. 나중에 새 게임에서 다시 고를 수 있는데, 여기서 바꾸시는 분은 아직 못 봤습니다.') + '”</div>' +
+      '<div class="st-say">“' + DS.I18N.t('국기 하나만 골라 주세요. 그 나라 1·2부 리그와 선수 이름이 자동으로 만들어집니다. 나중에 새 게임을 시작할 때 다시 고를 수 있습니다.') + '”</div>' +
       '<div class="fdc-grid">' + cards + '</div>' +
       '<div class="st-foot"><span class="st-hint">' + DS.I18N.t('구단·선수 이름은 모두 창작이라 실존 팀·선수와 관계없습니다') + '</span>' +
         '<div class="st-btns"><button class="st-btn" data-act="fdcountry" data-c="KR">' + DS.I18N.t('한국으로 시작') + '</button></div></div></div>';
@@ -3160,7 +3174,7 @@
         '<div class="fdw-row"><span class="fdw-lab">반바지</span><div class="fdw-sws" id="fdw-shorts">' + swB + '</div></div>' +
         '<div class="fdw-row"><span class="fdw-lab">엠블럼</span><div class="fdw-embs" id="fdw-emb">' + embs + '</div></div>' +
       '</div><div class="fdw-right"><div class="fdw-card">' +
-        '<span class="fdw-tag">MY CLUB</span>' +
+        '<span class="fdw-tag">내 구단</span>' +
         '<canvas id="fdw-emblem" width="92" height="104" aria-label="구단 엠블럼 미리보기"></canvas>' +
         '<b id="fdw-name-pv">' + esc(d.name || '이름 없음') + '</b>' +
         '<div class="fdw-kit"><i id="fdw-shirt-pv" style="background:' + d.shirt + '"></i>' +
@@ -3549,7 +3563,7 @@
     var p = c.p, R = DS.RARITY[p.rarity], ovr = DS.ratingOf(p);
     return '<button class="fdd-card' + (p.rarity === 'geum' ? ' geum' : (p.rarity === 'eun' ? ' eun' : '')) + (fdDraftFlips[i] ? ' on' : '') + '" data-act="fddflip" data-i="' + i + '">' +
       '<span class="fdd-in">' +
-        '<span class="fdd-face fdd-back"><b class="fdd-q">?</b><em>' + c.pos + '</em><i>탭해서 공개</i></span>' +
+        '<span class="fdd-face fdd-back"><b class="fdd-q">?</b><em>' + c.pos + '</em><i>눌러서 확인</i></span>' +
         '<span class="fdd-face fdd-front">' +
           '<span class="fdd-art" style="background-image:url(\'' + DS.Art.portraitSrc(p) + '\')"></span>' +
           '<span class="fdd-rar" style="color:' + R.color + '">' + R.name + '</span>' +
@@ -3558,6 +3572,15 @@
             '<em class="fdd-age">' + (p.age || 0) + '세</em></span>' +
           '<span class="fdd-pot">잠재 ' + DS.potOf(p) + '</span>' +
         '</span></span></button>';
+  }
+  /* v168 ④ — 뽑기 안내 한 줄을 한 곳에서 만든다.
+     v167까지는 다섯 장을 다 뒤집어도 CF 포메이션이면 'CF는 … 섀도우 자리'만 남아
+     [드래프트 완료]를 누르라는 말이 사라졌다(문구-동작 불일치). 이제 완료 문구가 먼저 나오고
+     CF 안내는 뒤에 덧붙는다. */
+  function fdDraftHintHTML(n, hasCF) {
+    if (n < 5) { return (5 - n) + '장 남았어요 · 뽑힌 선수는 바로 1군 명단에 들어갑니다'; }
+    return '다섯 명 모두 확인! [뽑기 끝내기]를 눌러 주세요' +
+      (hasCF ? ' · CF는 ' + S.formation + '의 ST 아래 섀도우 자리에도 설 수 있어요' : '');
   }
   function fdDraftHTML() {
     if (!fdDraftCards) { fdDraftRoll(); }
@@ -3572,14 +3595,14 @@
     return '<div class="fdw-wrap"><div class="st-head"><div class="st-who"><span class="st-face" style="' + secFaceBg(secCur()) + '"></span>' +
         '<b class="st-nm">' + esc(secCur().name) + '</b><span class="st-role">' + esc(secCur().role) + '</span></div>' +
         '<div class="st-step"><i class="on"></i><i class="on"></i><i></i><em>3 / 3</em></div></div>' +
-      '<h1 class="st-title">창단 드래프트 — 카드 다섯 장을 뒤집으세요</h1>' +
+      '<h1 class="st-title">창단 선수 뽑기 — 카드 다섯 장을 뒤집어 보세요</h1>' +
       '<div class="st-say">“' + DS.I18N.t('{n} 감독님과 함께할 다섯 명을 모셨습니다. 뽑기는 운이지만, 키우는 건 실력입니다. 직접 뒤집어 주세요!', { n: esc(m.name) }) + '”</div>' +
       '<div class="fdd-grid">' + cards + '</div>' +
-      '<div class="st-foot"><span class="st-hint">' + (n < 5 ? (5 - n) + '장 남았어요 · 뽑힌 선수는 입단 즉시 1군 명단에 이름을 올려요' : (hasCF ? 'CF는 ' + S.formation + '의 ST 아래 섀도우 자리에 설 수 있어요' : '다섯 명 모두 공개! [드래프트 완료]를 눌러 주세요')) + '</span>' +
+      '<div class="st-foot"><span class="st-hint">' + fdDraftHintHTML(n, hasCF) + '</span>' +
         '<div class="st-btns">' +
-        (fdDraftReroll > 0 && n === 0 ? '<button class="st-btn" data-act="fddreroll">🔄 무료 재추첨 ' + fdDraftReroll + '/1</button>' : '') +
+        (fdDraftReroll > 0 && n === 0 ? '<button class="st-btn" data-act="fddreroll">🔄 공짜로 다시 뽑기 ' + fdDraftReroll + '/1</button>' : '') +
         (adShow ? '<button class="st-btn ad" data-act="fddad"' + (adLeft > 0 ? '' : ' disabled') + '>📺 광고 보고 선수 리롤 <b class="fd-adn">' + adLeft + '/' + FD_DRAFT_AD_MAX + '</b></button>' : '') +
-        '<button class="st-btn go" id="fdd-done" data-act="fddraftdone"' + (n >= 5 ? '' : ' disabled') + '>드래프트 완료</button></div></div></div>';
+        '<button class="st-btn go" id="fdd-done" data-act="fddraftdone"' + (n >= 5 ? '' : ' disabled') + '>뽑기 끝내기</button></div></div></div>';
   }
   function fdDraftOpen() {
     if (!document.getElementById('m-sec')) { return false; }
@@ -3596,7 +3619,7 @@
     var btn = document.getElementById('fdd-done');
     if (btn) { if (n >= 5) { btn.removeAttribute('disabled'); } else { btn.setAttribute('disabled', 'disabled'); } }
     var hint = document.querySelector('#m-sec .st-hint');
-    if (hint) { hint.textContent = n < 5 ? (5 - n) + '장 남았어요 · 뽑힌 선수는 입단 즉시 1군 명단에 이름을 올려요' : (fdDraftHasCF ? 'CF는 ' + S.formation + '의 ST 아래 섀도우 자리에 설 수 있어요' : '다섯 명 모두 공개! [드래프트 완료]를 눌러 주세요'); }
+    if (hint) { hint.textContent = fdDraftHintHTML(n, fdDraftHasCF); }
     /* v102b — 첫 장을 뒤집으면 무료 재추첨 대신 광고 리롤이 자리를 잡는다(뒤집은 채로 막히지 않게)
        — 화면을 다시 그리지 않고 버튼만 끼워 넣어 뒤집기 애니메이션을 끊지 않는다 */
     if (n === 1 && fdDraftReroll > 0) {
@@ -6544,7 +6567,7 @@
      동작은 클럽 > 구단의 [팀 휴식]·[체력 드링크]와 같은 restTeam()/conddrink 를 쓴다. */
   /* ═════════ v98 ⑩ · ⑪ — 보상형 광고(하루 3회) ═════════
      호진님: "하루３번 광고보고 돈 수급하게" · "체력도 보상형 광고"
-     · 금화 지원금 600(v144 — 하루 3회 · 최대 1,800) · 팀 체력 +10(v126 — DS.V106.drinkGain), 각각 하루 3회(iap.js 가 로컬 날짜로 센다).
+     · 금화 지원금 600(v168 ③ — 지시값 복원 · 하루 3회 · 최대 1,800) · 팀 체력 +10(v126 — DS.V106.drinkGain), 각각 하루 3회(iap.js 가 로컬 날짜로 센다).
      · 유저가 직접 누를 때만 열린다 — 자동 전면 광고(AD_ON)와는 별개다. */
   function adRewardLeft(kind) {
     try { return (DS.IAP && DS.IAP.rewardLeft) ? DS.IAP.rewardLeft(kind) : 0; } catch (e) { return 0; }
@@ -6591,7 +6614,7 @@
   function freeMarketRefresh() {
     /* v138 — 광고 보고 무료 갱신(금화 0). 금화 갱신(mktrefresh)과 같은 결과를 낸다 */
     if (!mktOpen()) { return { ok: false, error: 'closed' }; }
-    S.transfer.listings = freshMarketListings(MKT_SIZE, (S.season || 1) * 1000 + (S.round || 0) + Math.floor(Math.random() * 9000), { round: S.round });
+    S.transfer.listings = freshMarketListings(MKT_SIZE, (S.season || 1) * 1000 + (S.round || 0) + Math.floor(Math.random() * 9000), { round: S.round, div: S.division });
     S.transfer.season = S.season; S.transfer.round = S.round;
     S.transfer.window = mktWindowKey();
     S.log.push('S' + S.season + ' 스카우트 무료 갱신 — 광고 시청 · 매물 ' + MKT_SIZE + '명');
@@ -6990,13 +7013,13 @@
         topHTML +
         '<div class="lb-teams">' +
         '<div class="lb-team"><canvas class="lb-em" data-emblem="' + S.club.emblem + '" data-kit="' + S.club.kit.shirt + '|' + S.club.kit.trim + '" width="34" height="40"></canvas>' +
-        '<b>' + esc(S.club.name) + '</b><span>전력 ' + power + '</span></div>' +
+        '<b>' + esc(S.club.name) + '</b><span>전력 ' + power + livePowerTagHTML('sp') + '</span></div>' +
         '<div class="lb-vs"><b>VS</b><span>' + (scH ? esc(scH.styleName) : '') + '</span></div>' +
         '<div class="lb-team r"><canvas class="lb-em" data-emblem="' + opp.emblem + '" data-kit="' + opp.kit.shirt + '|' + opp.kit.trim + '" width="34" height="40"></canvas>' +
         '<b>' + esc(opp.short) + '</b><span>전력 ' + effPowOf(opp) + '</span></div>' +
         '</div>' +
         '<div class="lb-badges">' +
-        '<span class="b-gold">전력 <b>' + power + '</b></span>' +
+        '<span class="b-gold">전력 <b>' + power + '</b>' + livePowerTagHTML('bd') + '</span>' +
         '<span class="b-lime">조직력 <b>' + chem + '</b></span>' +
         '<span>' + S.formation + '</span>' +
         '<span class="' + (S.condition < COND_WARN ? 'b-coral' : '') + '">컨디션 <b>' + S.condition + '</b></span>' +
@@ -7504,7 +7527,7 @@
       '<button data-act="uimode" data-v="basic" class="' + (master ? '' : 'on') + '">기본</button>' +
       '<button data-act="uimode" data-v="master" class="' + (master ? 'on' : '') + '">마스터</button></div>' +
       '<span class="modehint">' + (master ? '세부 포지션 · 롤 · xG' : '세부 포지션 · 핵심 전력') + '</span>' +
-      '<span class="sq-org">' + S.formation + ' · 조직력 <em>' + chemistry() + '</em> · 전력 <em>' + teamPower() + '</em></span>' +
+      '<span class="sq-org">' + S.formation + ' · 조직력 <em>' + chemistry() + '</em> · 전력 <em>' + teamPower() + '</em>' + livePowerTagHTML() + '</span>' +
       '</div>' +
       /* v123 — 주급 칩은 첫 줄에서 내려 둘째 줄(팀컬러 바 오른쪽)에 앉힌다.
          호진님 제보: "주급을 한칸내려 전력이 안보여" — 첫 줄은 포메이션·조직력·전력만 쓰고,
@@ -9028,7 +9051,7 @@
     var key = mktWindowKey();
     if (key && t.window !== key) {
       var win = mktWindow() || MKT_WINDOWS[0];
-      t.listings = freshMarketListings(MKT_SIZE, (S.season || 1) * 1000 + win.from * 13 + 7, { round: win.from });
+      t.listings = freshMarketListings(MKT_SIZE, (S.season || 1) * 1000 + win.from * 13 + 7, { round: win.from, div: S.division });
       t.window = key;
       t.season = S.season;
       t.round = S.round;
@@ -19344,7 +19367,7 @@
       if (!mktOpen()) { toast('이적시장이 마감됐습니다 · ' + mktNextLabel()); return; }
       if (S.money < scoutCost(MKT_REROLL)) { toast('자금이 부족합니다.'); return; }
       S.money -= scoutCost(MKT_REROLL);
-      S.transfer.listings = freshMarketListings(MKT_SIZE, (S.season || 1) * 1000 + (S.round || 0) + Math.floor(Math.random() * 9000), { round: S.round });
+      S.transfer.listings = freshMarketListings(MKT_SIZE, (S.season || 1) * 1000 + (S.round || 0) + Math.floor(Math.random() * 9000), { round: S.round, div: S.division });
       S.transfer.season = S.season; S.transfer.round = S.round;
       S.transfer.window = mktWindowKey();
       save(); renderShop(); toast('매물을 새로 불러왔습니다.'); return;
@@ -22985,6 +23008,8 @@
       for (i = 0; i < lu.length; i++) { mine.push(lu[i].player); }
       return {
         cfg: cfg, teamPower: teamPower(), awayPower: cfg.awayPower,
+        /* v168 ② — 화면 '실전 전력'과 엔진 powerGap 검증용(둘은 같은 값을 읽는다) */
+        condAdj: condPowAdj(), livePower: livePower(), homePowerLive: Math.round((teamPower() + condPowAdj()) * 10) / 10,
         oppStrength: prep.team.strength, oppName: prep.team.short, oppId: prep.id, awayFormation: prep.formation,
         homeRawAvg: Math.round(squadRawAvg(mine) * 10) / 10,
         awayRawAvg: Math.round(squadRawAvg(prep.squad) * 10) / 10,

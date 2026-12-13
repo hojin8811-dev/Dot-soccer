@@ -5491,6 +5491,9 @@
      · 사기: 66 기준 ±0.12%p (40 → -3.1% · 90 → +2.9%)
      홈은 내 체력·사기, 원정은 기본값(80·66 = 1.0)이라 '무조작이면 우리만 손해'가 없다. */
   function formOf(cond, morale) {
+    /* v168 ② — 곡선을 data.js(DS.formOf) 한 곳으로 옮겨, 화면의 '실전 전력'과 이 계수가
+       같은 함수를 읽게 한다(표시와 판정이 어긋나지 않게). */
+    if (DS.formOf) { return DS.formOf(cond, morale); }
     var c = (typeof cond === 'number' && isFinite(cond)) ? clamp(cond, 0, 100) : 80;
     var m = (typeof morale === 'number' && isFinite(morale)) ? clamp(morale, 0, 100) : 66;
     var f = 1;
@@ -5580,6 +5583,15 @@
          (v39b까지는 여기서 보너스 없는 raw OVR만 평균 내 '화면 80 vs 60'이 실제로는 70 vs 65로 들어갔다) */
       if (typeof cfg.homePower === 'number' && isFinite(cfg.homePower)) { teamOvr.home = cfg.homePower; }
       if (typeof cfg.awayPower === 'number' && isFinite(cfg.awayPower)) { teamOvr.away = cfg.awayPower; }
+      /* v168 ② — 컨디션을 전력차에 반영한다. 화면의 '실전 전력'(DS.condAdjPower)과 **같은 값**이라
+         체력이 떨어진 팀은 표시 숫자도 같이 내려가고, 그 숫자가 그대로 경합·슛 판정에 들어간다.
+         (v167까지는 표시 전력이 컨디션을 보지 않아 '왜 84인데 지지?' 가 생겼다.) */
+      if (DS.condAdjPower) {
+        try {
+          teamOvr.home += DS.condAdjPower(cfg.condition);
+          teamOvr.away += DS.condAdjPower(cfg.awayCondition);
+        } catch (eCond) { /* 무시 — 계수 하나 때문에 킥오프가 막히면 안 된다 */ }
+      }
       powerGap = teamOvr.home - teamOvr.away;
     })();
     /* v25 — 피치 팀 링을 유니폼 색으로 (스코어보드와 통일) */

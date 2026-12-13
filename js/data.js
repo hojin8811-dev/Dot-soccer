@@ -4328,33 +4328,88 @@
   }
   DS.seedRnd = seedRnd;
 
+  /* ═════════════ v168 ① — 1부 승격 뒤 '요요'(승격 → 즉시 강등) 완화 ═════════════
+     호진님 지시: "1부 승격 시 이적시장 매물 OVR 상한을 82~86까지 완화".
+     · 2부 창은 종전 그대로(등급 추첨 그대로 · 흔한 매물은 OVR 60~79).
+     · 1부 창에서는 매물 8명 중 마지막 2명을 **OVR 82~86 즉시전력**으로 만든다.
+       (기본기 s·t·p 를 8~9로 직접 잡아 만들기 때문에 표시 OVR과 경기 판정 능력이 같이 오른다
+        — 레벨만 올려 OVR을 채우는 방식은 화면 숫자만 커지고 경기력은 그대로다.)
+     · 등급·나이·잠재·주급·몸값·롤은 다른 매물과 같은 규칙을 그대로 지난다(경제 구조 불변). */
+  DS.V168 = { mktEliteN: 2, mktEliteMin: 82, mktEliteMax: 86, condK: 12 };
+  /* v168 ② — 팀 컨디션 → 실전 전력 보정.
+     v167까지 화면의 '전력'은 컨디션을 보지 않아, 체력이 바닥인 팀도 새 팀과 같은 숫자를 보여 줬다
+     (경기 엔진은 shot 정확도에 formOf 를 곱해 실제로는 더 약하게 뛰었다).
+     이제 **화면에 보이는 '실전 전력'과 경기 powerGap 이 같은 함수**를 읽는다:
+       실전 전력 = 전력 + round((formOf(컨디션) − 1) × 12)
+       컨디션 80 = 0 · 100 = +0.3 · 60 = −0.8 · 30 = −1.9 (최대 ±3)
+     formOf 곡선은 v88 이후 쓰던 것 그대로다(70 이상 완만·아래로 가파르게, 하한 0.78). */
+  DS.formOf = function (cond, morale) {
+    var c = (typeof cond === 'number' && isFinite(cond)) ? Math.max(0, Math.min(100, cond)) : 80;
+    var m = (typeof morale === 'number' && isFinite(morale)) ? Math.max(0, Math.min(100, morale)) : 66;
+    var f = 1;
+    if (c >= 70) { f += (Math.min(c, 100) - 80) * 0.0008; }
+    else { f -= (70 - c) * 0.004; }
+    f += (m - 66) * 0.0012;
+    return Math.max(0.78, Math.min(1.08, f));
+  };
+  DS.condAdjPower = function (cond) {
+    var k = (DS.V168 && DS.V168.condK) || 12;
+    var a = (DS.formOf(cond, 66) - 1) * k;
+    a = Math.max(-3, Math.min(3, a));
+    return Math.round(a * 10) / 10;
+  };
+  function mkEliteListing(R) {
+    var keys = ['s', 't', 'p'], k, n = 0, p, ovr;
+    p = makePlayer({ rarity: 'geum', s: 8, t: 8, p: 8, age: 21 + Math.floor(R() * 8) });
+    /* 만든 그대로가 82~86 이 되도록 기준기(8/8/8)에서 한 칸씩만 민다 */
+    p.stats = statSheet(p);
+    ovr = ratingOf(p);
+    while (ovr < DS.V168.mktEliteMin && n++ < 30) {
+      k = keys[Math.floor(R() * 3)];
+      if (p[k] < 10) { p[k] = p[k] + 1; } else if (p.s >= 10 && p.t >= 10 && p.p >= 10) { break; }
+      p.stats = statSheet(p); ovr = ratingOf(p);
+    }
+    n = 0;
+    while (ovr > DS.V168.mktEliteMax && n++ < 30) {
+      k = keys[Math.floor(R() * 3)];
+      if (p[k] > 6) { p[k] = p[k] - 1; } else { break; }
+      p.stats = statSheet(p); ovr = ratingOf(p);
+    }
+    /* 잠재는 금 등급 고정값(89) 위로 — 지금 OVR보다 낮게 잡히지 않는다 */
+    DS.fitPot(p, Math.max(ratingOf(p) + 3, 84));
+    return p;
+  }
   /* 이적시장 매물 — 라운드·시즌 시드로 고정. 라운드가 바뀌면 새 매물이 올라온다. */
   DS.makeMarketListings = function (count, seed, opts) {
     opts = opts || {};
     var R = seedRnd((seed || 1) * 7919 + 13);
     var out = [], i, p, rarity, roll, age, fee, from;
     var teams = DS.TEAMS.length ? DS.TEAMS : [{ name: '자유계약', short: 'FA' }];
+    var div1 = (opts.div === 1);
+    var eN = div1 ? Math.min(count, DS.V168.mktEliteN) : 0;
     for (i = 0; i < count; i++) {
       roll = R();
       rarity = roll < 0.30 ? 'dong' : (roll < 0.72 ? 'eun' : (roll < 0.96 ? 'geum' : 'legend'));
-      p = makePlayer({ rarity: rarity });
-      age = 18 + Math.floor(R() * 17);
+      var elite = (i >= count - eN);
+      p = elite ? mkEliteListing(R) : makePlayer({ rarity: rarity });
+      age = elite ? p.age : (18 + Math.floor(R() * 17));
       p.age = age;
       /* v84 — 매물 11%는 올라운더(5개 포지션 적성 8~9). 세이브 시드 난수로 고정 */
-      if (age >= 19 && R() < 0.11) {
+      if (!elite && age >= 19 && R() < 0.11) {
         DS.applyAllRounder(p, DS.allRounderSet(p.pos).key);
         p.age = age;
       }
-      /* 어린 선수는 현재 능력치를 낮춰 잠재 성장 여지를 만든다 */
-      if (age <= 21) {
+      /* 어린 선수는 현재 능력치를 낮춰 잠재 성장 여지를 만든다 (v168 — 1부 즉시전력은 그대로 둔다) */
+      if (!elite && age <= 21) {
         p.s = clamp(p.s - 1, 1, 10); p.t = clamp(p.t - 1, 1, 10); p.p = clamp(p.p - 1, 1, 10);
         p.stats = statSheet(p);
       }
       /* v84 — 랜덤 편차 ±34% → ±6%. 나이 차이(연차 4~8%)가 편차에 묻혀
          29세가 20세보다 비싸게 뜨던 역전을 없앤다. */
       fee = Math.round(DS.marketValue(p) * (0.94 + R() * 0.12) / 50) * 50;
-      /* v39 — 매물도 잠재를 달고 나온다 (나이 어릴수록 여유가 크다 · 등급별 하한 적용) */
-      DS.fitPot(p, DS.ratingOf(p) + (age <= 21 ? 12 : (age <= 24 ? 9 : (age <= 28 ? 6 : 3))));
+      /* v39 — 매물도 잠재를 달고 나온다 (나이 어릴수록 여유가 크다 · 등급별 하한 적용)
+         v168 — 1부 즉시전력은 mkEliteListing 에서 이미 잠재를 맞춰 두었다(덮지 않는다) */
+      if (!elite) { DS.fitPot(p, DS.ratingOf(p) + (age <= 21 ? 12 : (age <= 24 ? 9 : (age <= 28 ? 6 : 3)))); }
       from = teams[Math.floor(R() * teams.length)];
       /* v23 — 매물도 포지션·등급에 맞는 롤을 달고 나온다 */
       if (!p.role) { p.role = DS.pickRoleFor(p); }
@@ -4362,7 +4417,8 @@
       out.push({
         id: p.id, player: p, fee: Math.max(300, fee),
         wage: DS.wageOf(p), fromId: from.id || 'fa', fromName: from.short || from.name,
-        round: opts.round || 0, sold: false
+        round: opts.round || 0, sold: false,
+        elite: !!elite        /* v168 ① — 1부 창의 '82~86 즉시전력' 매물 표식(검수·표시용) */
       });
       DS.assignUniquePics([p]);
     }

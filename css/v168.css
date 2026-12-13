@@ -1,0 +1,21 @@
+/* v168 — '실전 전력'(컨디션 반영) 표기.
+   전력 옆에 작게 붙어, 체력이 빠진 팀은 숫자가 함께 내려간다(경기 엔진과 같은 값). */
+.lp-cond {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: .82em;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: -.2px;
+  color: #0d2a1e;
+  background: #a9e08a;
+  vertical-align: baseline;
+}
+.lp-cond.sp { margin-left: 5px; font-size: .78em; }
+.lp-cond.bd { margin-left: 4px; font-size: .8em; background: #c8f169; }
+.sq-org .lp-cond { transform: translateY(-1px); }
+@media (max-width: 430px) {
+  .lp-cond { font-size: .74em; padding: 0 3px; }
+}
