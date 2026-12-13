@@ -1258,14 +1258,15 @@
     finXgW: 0.55,           /* 결정력 → xG 폭 */
     xgK: 1.55
   };
-  /* ═════════════════ v168b ⑦ — 골키퍼 체력·컨디션 소모 ═════════════════
-     호진 님: "Gk체력소모 문제도" · 5시즌 리포트: "GK 체력 소모가 필드와 동일(하프타임 64%, 종료 17~27%)".
-     GK 는 90분에 실제로 달리는 거리가 필드 선수의 1/3 수준이라, 경기 중 체력 소모를 32%로 낮춘다.
-     경기 후 컨디션 소모(game.js finishMatch)는 같은 취지를 ***0.33*** 로 맞춘다 — 두 값은 이 한 곳에서 읽는다. */
+  /* ═════════════════ v168b ⑦ → v172 ⑤ — 골키퍼 체력·컨디션 소모 ═════════════════
+     v168b 에서 GK 를 필드의 32%(경기 중)·33%(경기 후)로 낮췄더니, 호진 님 지적대로
+     "GK 체력이 안 달아서 2명이 필요 없"어졌다 — 예비 골키퍼를 쓸 이유가 사라졌다.
+     v172 ⑤ 는 둘 다 **1(필드와 똑같이)** 로 되돌린다. 두 배율은 이 한 곳에서 읽는다
+     (경기 후 컨디션 소모는 game.js finishMatch 가 DS.Match.v168b() 로 같은 값을 읽는다). */
   var V168B = {
     on: true,
-    gkDrain: 0.32,          /* 경기 중 체력 소모 배율(필드 1 대비) */
-    gkMatchCond: 0.33       /* 경기 후 컨디션 소모 배율(필드 1 대비) */
+    gkDrain: 1,             /* 경기 중 체력 소모 배율(필드와 동일) */
+    gkMatchCond: 1           /* 경기 후 컨디션 소모 배율(필드와 동일) */
   };
   function blankV130() {
     return { passTry: { home: 0, away: 0 }, passOk: { home: 0, away: 0 }, passFail: { home: 0, away: 0 },
@@ -1847,10 +1848,14 @@
      qaSim·자동 진행처럼 고르지 않은 경기는 talk=null 로 그대로 돌아간다. */
   var talk = null;
   /* v113 — 선택지·수치를 DS.V113.TALK 한 표로 옮겼다(화면 시트와 엔진이 같은 값을 쓴다).
-       fire(정신 차려, 아직 안 끝났어) : 사기 +6 · 집중력 +4 → 후반 15분(45~60′) 패스 오차 ×0.96 · 마무리 ×1.04
-       pace(우리 페이스 그대로 가자)   : 실수 감소 · 사기 +2 → 후반 15분(45~60′) 오차 ×0.95 · 마무리 ×1.01
-       push(더 밀어붙여)             : 공격 성향 ↑ · 체력 소모 +5% → 후반 전체(45~90′) 슈팅 ×1.08 · 압박 +9 · 소모 ×1.05 */
-  var TALK_KEYS = { fire: 1, pace: 1, push: 1 };
+     v172 ④ — 3종 → 6종. 실제 수치·구간은 표가 기준이다:
+       fire(정신 차려) · lock(차분히 잠그자) · pace(우리 페이스) · wing(측면·역습) · save(체력 아끼기) · clutch(집중력) */
+  /* v172 ④ — 토크 3종 → 6종. 키 판정은 표(DS.V113.TALK_KEYS)가 있으면 그쪽을 먼저 본다. */
+  var TALK_KEYS = { fire: 1, lock: 1, pace: 1, wing: 1, save: 1, clutch: 1, push: 1 };
+  function talkKeyOK(k) {
+    if (DS.V113 && DS.V113.TALK_KEYS) { return !!DS.V113.TALK_KEYS[k]; }
+    return !!TALK_KEYS[k];
+  }
   function talkEng() {
     if (!talk) { return null; }
     var t = (DS.V113 && DS.V113.talkOf) ? DS.V113.talkOf(talk) : null;
@@ -1861,7 +1866,22 @@
     var mn = minute();
     return mn >= (e.from || 45) && mn <= (e.to || 90);
   }
-  var TALK_LABEL = { fire: '🔥 정신 차려, 아직 안 끝났어', pace: '🧊 우리 페이스 그대로 가자', push: '⚡ 더 밀어붙여' };
+  /* v172 ④ — 하프타임 팀 토크 6종의 새 효과 축을 엔진 한 곳에서 읽는다.
+       defK  : 길목 차단(인터셉트) 확률 배율 — '차분히 잠그자'
+       wingK : 측면 크로스 시도 확률 배율 — '측면으로 벌려 역습!'
+       finAdd: 마무리 정확도 +%p — '집중력 끝까지'
+     기존 errK·shotK·press·drainK 는 각자의 자리에서 그대로 읽는다. */
+  function talkK(side, key, dflt) {
+    var e = talkEng();
+    var dv = (typeof dflt === 'number') ? dflt : 1;
+    if (!e || side !== 'home' || !talkWin(e)) { return dv; }
+    var v = e[key];
+    return (typeof v === 'number' && isFinite(v)) ? v : dv;
+  }
+  /* v172 ④ — 6종 기본 라벨(표를 못 읽는 옛 경로·사전 미로딩 대비) */
+  var TALK_LABEL = { fire: '🔥 정신 차려! 아직 안 끝났어', lock: '🛡️ 차분히 잠그자',
+    pace: '⚖️ 우리 페이스 그대로 가자', wing: '⚡ 측면으로 벌려 역습!',
+    save: '🌿 체력 아껴가며 가자', clutch: '🎯 집중력 끝까지', push: '⚡ 더 밀어붙여' };
   var v40t = {
     fastBreak: { home: 0, away: 0 },        /* 라인이 올라온 상대에게 연 빠른 역습 */
     fastBreakRuns: 0,                       /* 역습 동시 침투 인원 */
@@ -9917,9 +9937,9 @@
       var drain = (V130.drainBase0 + (p.moving ? V130.drainMove : 0)) *
         (1 + (6 - toughS) * V130.stamp * 0.01) * (96 / MATCH_SECONDS) * V130.drainBase * drainKOf(p);
       /* v130 — 골키퍼도 같은 곡선을 탄다(예전엔 0.55배라 혼자 초록으로 남았다)
-         v168b ⑦ — 호진 님: "GK 체력 소모가 필드와 똑같다". GK 는 실제로 뛰는 거리가 필드의 1/3 수준이라,
-         경기 중 체력 소모를 **필드의 32%** 로 낮춘다(90분에 체력 18~27% 까지 떨어지던 것이 60~75% 대로 남는다).
-         경기 후 컨디션 소모도 game.js 의 finishMatch 에서 같은 33% 로 맞춘다. */
+         v168b ⑦ 은 GK 를 필드의 32% 로 낮췄지만, v172 ⑤ 에서 호진 님 지시("필드플레이어랑 똑같이")대로
+         **다시 1(동일)** 로 되돌렸다 — 골키퍼도 90분을 뛰면 똑같이 지친다.
+         경기 후 컨디션 소모도 game.js 의 finishMatch 가 같은 배율을 읽는다. */
       if (isGK(p)) { drain *= V168B.gkDrain; }
       /* v131 — 카드가 주는 체력 소모 배율(게겐프레싱 +10% · 슈퍼 조커 −8~16% · 템포 조절 −45%)
          실제 소모와 QA 계측(M.v131Drain)이 같은 함수를 읽는다. */
@@ -12371,7 +12391,8 @@
         v66t.cutFail[p.side] += 1;
       }
       /* ② 공중 크로스 — 박스로 들어가는 동료에게 올려 헤더·발리로 마무리한다 */
-      if (czMate && chance(V66.crossK)) {
+      /* v172 ④ — 팀 토크 '측면으로 벌려 역습!'은 사각지대 크로스도 같이 늘린다 */
+      if (czMate && chance(V66.crossK * talkK(p.side, 'wingK', 1))) {
         v66t.crossTry[p.side] += 1;
         if (kickPass(p, czMate, 'cross')) {
           v66t.cross[p.side] += 1;
@@ -12861,6 +12882,8 @@
     if (p.side === 'home' && buffOf('target') > 0 && (p.pos === 'ST' || p.pos === 'CF')) { acc += 0.10 * cardK(p.side); }
     if (p.side === 'home') { acc += mfx('shoot') * 0.008 + mfx('atk') * 0.004; }
     acc -= distOld * 0.005;
+    /* v172 ④ — 하프타임 팀 토크 '집중력 끝까지': 후반 마무리 정확도 +%p */
+    acc += talkK(p.side, 'finAdd', 0);
     /* v42 — 전용 패시브(후반 승부사·중거리 장인·골문 앞 여우) · 감독 사격 코치 · 상대 골문 잠금 */
     var pb = pbOf(p);
     if (minute() >= 70) { acc += pb.lateAcc; }
@@ -13607,7 +13630,8 @@
     if (progressOf(p.side, q.y) < 0.70) { return false; }       /* 공격 최종 3분의 1의 타깃 */
     if (Math.abs(q.y - gy) > 17) { return false; }              /* 박스 근처 */
     if (Math.hypot(q.x - p.x, q.y - p.y) < 9) { return false; } /* 너무 가까우면 크로스가 아니다 */
-    return chance(V48.airCross * V50.crossK);
+    /* v172 ④ — 하프타임 팀 토크 '측면으로 벌려 역습!': 크로스 시도 확률 ×wingK */
+    return chance(V48.airCross * V50.crossK * talkK(p.side, 'wingK', 1));
   }
 
   function launchAirCross(p, q, forceH) {
@@ -17322,6 +17346,8 @@
           /* v131 — 에이스 마킹: 마킹당한 상대는 패스도 더 자주 끊긴다 */
           if (q.side === 'away' && (q.aceMark || 0) > 0) { pInt *= 1.25; }
           if (q.side === 'home') { pInt *= 1 + mfx('press') * 0.02 + mfx('def') * 0.01; }
+          /* v172 ④ — 하프타임 팀 토크 '차분히 잠그자': 길목을 읽는 확률 ↑ (후반 45~75분) */
+          if (q.side === 'home') { pInt *= talkK('home', 'defK', 1); }
           /* v61 — 인터셉트 달인 · 게겐프레싱(차단 확률) */
           (function () {
             var ipb = pbOf(q);
@@ -21796,6 +21822,67 @@
   };
   M.minute = function () { return minute(); };
 
+  /* ═════════════ v172 ② — 스킵(빠른 진행·관리자 스킵) 중 자동 교체 ═════════════
+     호진 님: "경기중 스킵 눌러도 자동으로 교체". 스킵은 90분을 한 번에 돌려
+     사람이 [교체]를 누를 틈이 없어, 후반(55~85분)에 체력이 떨어진 선수를
+     벤치의 건강한 동포지션 선수로 바꿔 준다.
+       · 최대 5회(M.subsLeft) · 5분 간격으로 최대 1명씩 · 사람이 쓴 교체는 그 횟수에서 빠진다
+       · 자리 붕퇴 금지 — GK 는 GK 끼리만, 필드는 같은 그룹(○) → 인접(△) 순
+       · 체력 50 이하가 대상, 벤치 후보는 컨디션 좋은 선수를 우선 */
+  var SKIPSUB = { from: 55, to: 85, gap: 5, stamOut: 50, condMin: 40 };
+  var skipSubLog = [];        /* 스킵 중 자동 교체 기록(QA·보고용) */
+  function skipSubFit(outPos, inPos) {
+    if (!outPos || !inPos) { return 0; }
+    if (outPos === inPos) { return 3; }                     /* 같은 자리(◎) */
+    var go = DS.posGroup(outPos), gi = DS.posGroup(inPos);
+    if (go === 'GK' || gi === 'GK') { return (go === gi) ? 2 : 0; }   /* GK↔필드 교차 금지 */
+    if (go === gi) { return 2; }                            /* 같은 그룹(○) */
+    if ((go === 'DF' && gi === 'MF') || (go === 'MF' && gi === 'DF') ||
+        (go === 'MF' && gi === 'FW') || (go === 'FW' && gi === 'MF')) { return 1; }   /* 인접(△) */
+    return 0;
+  }
+  function skipAutoSubNow() {
+    if (M.subsLeft <= 0) { return null; }
+    var i, k, q, b, cands = [], list = [], best, bs, fit;
+    /* 1) 지친 필드·GK 선수(체력 46 이하) — 가장 지친 선수부터 */
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q.side !== 'home' || q.off) { continue; }
+      if (q.stam > SKIPSUB.stamOut) { continue; }
+      list.push(q);
+    }
+    if (!list.length) { return null; }
+    list.sort(function (a2, b2) { return a2.stam - b2.stam; });
+    var outP = list[0];
+    /* 2) 벤치 후보 — 미출전 · 자리 적합 · 컨디션 좋은 선수 */
+    for (k = 0; k < benchState.length; k++) {
+      b = benchState[k];
+      if (!b || b.used) { continue; }
+      fit = skipSubFit(outP.pos, b.pos);
+      if (!fit) { continue; }
+      var bc = (typeof b.player.cond === 'number') ? b.player.cond : 100;
+      if (bc < SKIPSUB.condMin) { continue; }
+      cands.push({ b: b, fit: fit, score: fit * 100 + bc * 0.9 + DS.ratingOf(b.player) * 0.6 });
+    }
+    if (!cands.length) { return null; }
+    cands.sort(function (a3, b3) { return b3.score - a3.score; });
+    best = cands[0];
+    var ok = M.substitute(best.b.player.id, outP.player.id);
+    if (!ok) { return null; }
+    var rec = { min: Math.round(minute()), out: outP.name, outPos: outP.pos, outStam: Math.round(outP.stam),
+      inn: best.b.player.name, inPos: best.b.pos, fit: best.fit, left: M.subsLeft };
+    skipSubLog.push(rec);
+    return rec;
+  }
+  function skipAutoSubTick(nowMin, lastMin) {
+    if (nowMin < SKIPSUB.from || nowMin > SKIPSUB.to) { return lastMin; }
+    if (M.subsLeft <= 0) { return nowMin; }
+    if (lastMin != null && (nowMin - lastMin) < SKIPSUB.gap) { return lastMin; }
+    var r = skipAutoSubNow();
+    return r ? nowMin : lastMin;
+  }
+  M.v172skipSubs = function () { return skipSubLog.slice(); };
+
   M.skipToEnd = function (opts) {
     opts = opts || {};
     if (!M.running || M.phase === 'ended') { return null; }
@@ -21809,12 +21896,16 @@
        예전엔 스킵 도중 onHalftime 이 시트를 열어, 결과서가 그 위에 떴다가
        결과서를 닫으면 하프타임 시트가 다시 살아났다. */
     skipUI = true;
+    skipSubLog = [];
+    var subTick = -99;
     try {
       while (M.phase !== 'ended' && n < maxSteps) {
         if (cutinHold > 0) { cutinHold = 0; }
         if (M.paused) { M.paused = false; M.halftime = false; }
         step(stepDt);
         n += 1;
+        /* v172 ② — 후반 55~85분: 5분 간격으로 체력 떨어진 선수를 자동 교체(최대 5회) */
+        if ((n & 3) === 0) { subTick = skipAutoSubTick(minute(), subTick); }
       }
     } finally {
       skipUI = false;
@@ -22500,7 +22591,7 @@
       talk = null;
       return M.talkState();
     }
-    if (!TALK_KEYS[key]) { return M.talkState(); }
+    if (!talkKeyOK(key)) { return M.talkState(); }
     talk = key;
     return M.talkState();
   };

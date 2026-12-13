@@ -386,6 +386,20 @@
     return true;
   }
 
+  /* ═════════ v172 ① — 컨디션을 보는 자동 배치 ═════════
+     호진 님: "회복은 벤치멤버를 쓰기 위한거야 그럼 드링크 안 써도 돼".
+     v171까지 autoLineup 은 p.cond 를 한 번도 보지 않아, 컨디션 22 인 주전이
+     컨디션 96 인 백업보다 먼저 올라갔다(벤치를 쓸 이유가 사라짐).
+     이제 실전 상태(컨디션)가 낮으면 실질적 감점을 준다 — 같은 포지션 가중(+30)은
+     그대로 두었으므로 GK 슬롯은 GK 우선이 유지되고, 대체 GK 의 컨디션이 훨씬 좋으면
+     그쪽이 올라온다. */
+  function condFitPenalty(p) {
+    var c = (p && typeof p.cond === 'number' && isFinite(p.cond)) ? p.cond : 100;
+    if (c >= 80) { return 0; }
+    if (c >= 55) { return (80 - c) * 0.35; }                  /* 55~79 → 0~8.75 */
+    if (c >= 40) { return 8.75 + (55 - c) * 0.70; }           /* 40~54 → 8.75~19.25 */
+    return 19.25 + (40 - Math.max(c, 8)) * 0.90;              /* 8~39 → 19.25~48.05 */
+  }
   function autoLineup(squad, formation) {
     var slots = DS.FORMATIONS[formation].slots;
     var used = {}, lineup = [], i, k, best, bestScore, p, sc;
@@ -399,6 +413,7 @@
         else if (DS.posGroup(p.pos) === DS.posGroup(slots[i].pos)) { sc += 4; }
         else { sc -= 12; }
         sc += (p.apt[slots[i].pos] || 1) * 2.2;
+        sc -= condFitPenalty(p);        /* v172 ① — 지친 선수는 실전 상태가 떨어진다 */
         if (slots[i].k) { sc += 1; }
         if (sc > bestScore) { bestScore = sc; best = p; }
       }
@@ -2021,6 +2036,7 @@
     global.setTimeout(function () {
       if (!DS.Match) { return; }
       if (DS.Match.running && DS.Match.skipToEnd) {
+        skipAt = Date.now();
         DS.Match.skipToEnd();
         closeMatchOverlays();
         return;
@@ -2028,12 +2044,42 @@
       if (n < 30) { adminSkipWhenReady(n + 1); }
     }, n === 0 ? 120 : 70);
   }
+  /* ═════════ v172 ③ — [⏭ 스킵] 연타로 '다음 경기까지' 스킵되던 버그 ═════════
+     호진 님 제보: "진행중에 스킵 또 누르면 다음경기까지 스킵되어버림".
+     원인 — skipToEnd() 는 동기라 첫 클릭에 경기가 끝나 M.running=false 가 되고,
+     두 번째 클릭은 '진행 중인 경기가 없다'로 보여 다음 경기를 새로 시작·스킵했다.
+     규칙 — 진행 중인 경기가 없을 때 새 경기를 시작할 수 있는 자리는 **로비뿐**이다.
+       · 경기 화면(body.in-match)이 떠 있는데 진행 중 경기가 없으면(종료 직후·결과서) 막는다
+       · 결과서(#modal[data-report="1"])가 열려 있으면 막는다
+       · 방금 스킵을 돌렸으면 2.5초 쿨다운(결과서가 420ms 뒤에 열리는 틈을 막는다) */
+  var skipAt = 0;
+  var SKIP_COOLDOWN = 2500;
+  function skipNewBlocked() {
+    if (Date.now() - skipAt < SKIP_COOLDOWN) { return 'cool'; }
+    var md = document.getElementById('modal');
+    if (md && md.classList.contains('on')) {
+      if (md.getAttribute('data-report') === '1') { return 'report'; }
+      /* 스킵권 시트에서 [스킵권 1장 쓰고 빠른 진행]을 누르는 길만 예외 — 그 시트는 자기 일을 마치고 닫힌다 */
+      if (!md.querySelector('.sheet.skip-sheet')) { return 'modal'; }
+    }
+    if (document.body && document.body.classList.contains('in-match')) { return 'matchscreen'; }
+    return '';
+  }
+  function skipNewBlockedToast(why) {
+    if (why === 'report') { toast(T('경기 결과서를 닫은 뒤에 다음 경기를 시작할 수 있습니다.')); }
+    else if (why === 'modal') { toast(T('열려 있는 창을 닫은 뒤에 다음 경기를 시작할 수 있습니다.')); }
+    else if (why === 'cool') { toast(T('스킵 연타 방지 — 잠시 뒤에 다시 누르면 다음 경기로 넘어갑니다.')); }
+    else { toast(T('방금 스킵한 경기의 결과서를 확인하세요 — 연타로 다음 경기까지 넘어가지 않습니다.')); }
+  }
   function adminSkipNext() {
     if (DS.Match && DS.Match.running && DS.Match.skipToEnd) {
+      skipAt = Date.now();
       DS.Match.skipToEnd();
       closeMatchOverlays();
       return true;
     }
+    var blk = skipNewBlocked();
+    if (blk) { skipNewBlockedToast(blk); return false; }
     var k = nextMatchKind();
     if (k === 'none') { toast('지금은 치를 경기가 없습니다.'); return false; }
     startMatch(k === 'cup' ? 'cup' : 'league', { adminSkip: true });
@@ -8378,31 +8424,77 @@
     }
     return rows;
   }
+  /* ═════════ v172 ① — 벤치 로테이션 ═════════
+     컨디션 게이트 팝업의 [🔄 벤치 로테이션] 한 번으로 지친 선발을 컨디션 좋은
+     같은/비슷한 자리 벤치와 1:1로 바꿔 준다(포지션 붕괴 없이). 바꾸면 바로
+     S.condition(선발 평균)을 다시 계산해, 게이트를 넘기면 [이 컨디션으로 킥오프]가 열린다. */
+  var ROTATE_AT = 55;          /* 이 아래로 떨어진 선발이 교체 후보 */
+  function rotateLineup() {
+    var form = DS.FORMATIONS[S.formation] || DS.FORMATIONS['4-4-2'];
+    var slots = form.slots, out = S.lineup.slice(), done = [], used = {}, i, k, p, b, best, bs, fit, fv, bc, sc;
+    var inXI = {};
+    for (i = 0; i < out.length; i++) { if (out[i]) { inXI[out[i]] = 1; } }
+    var pool = benchPlayers();
+    for (i = 0; i < out.length && i < slots.length; i++) {
+      p = byId(out[i]);
+      if (!p) { continue; }
+      if (condOf(p) >= ROTATE_AT) { continue; }
+      best = null; bs = -1e9;
+      for (k = 0; k < pool.length; k++) {
+        b = pool[k];
+        if (!b || used[b.id] || inXI[b.id]) { continue; }
+        fit = posFitOf(b.pos, slots[i].pos);
+        fv = fit ? (fit.m === '◎' ? 60 : (fit.m === '○' ? 40 : (fit.m === '△' ? 18 : 0))) : 0;
+        if (!fv) { continue; }                    /* GK↔필드 교차 없음 */
+        bc = condOf(b);
+        if (bc < condOf(p) + 8) { continue; }     /* 실질적으로 더 건강한 선수만 */
+        sc = fv + bc * 0.8 + DS.ratingOf(b) * 0.6 + ((b.apt && b.apt[slots[i].pos]) || 1) * 1.5;
+        if (sc > bs) { bs = sc; best = b; }
+      }
+      if (!best) { continue; }
+      out[i] = best.id; used[best.id] = 1; inXI[best.id] = 1;
+      done.push({ out: p, inn: best, slot: slots[i].pos, from: condOf(p), to: condOf(best) });
+    }
+    if (!done.length) { return done; }
+    S.lineup = out;
+    S.bench = autoBench(S.squad, S.lineup);
+    syncTeamCond();
+    save();
+    return done;
+  }
   function conditionModalHTML(inClub) {
-    var canStart = !!pendingStart && S.condition >= COND_GATE;
     return '<div class="condbox">' +
       '<div class="cond-row"><span>선발 평균 컨디션</span><b class="' + (S.condition < COND_WARN ? 'coral' : 'lime') + '">' + S.condition + '</b>' +
       '<span class="tiny muted" style="margin-left:auto">지친 선수 ' + tiredCount() + '명</span></div>' +
       '<div class="cond-bar"><i class="' + (S.condition < COND_WARN ? 'low' : '') + '" style="width:' + clamp(S.condition, 0, 100) + '%"></i></div>' +
       '<div class="ct-list">' + condTiredRowsHTML(4) + '</div>' +
+      /* v172 ① — 회복만이 아니라 '벤치로 돌리는' 길을 바로 옆에 둔다 */
+      '<div class="cond-rot-note">' + T('지친 선발은 컨디션 좋은 벤치 멤버와 교체하거나 회복하세요.') + '</div>' +
+      '<div class="row cond-rot" style="gap:5px;margin:0 0 6px">' +
+        '<button class="btn dark grow" data-act="condrotate">🔄 ' + T('벤치 로테이션') + '</button>' +
+        '<button class="btn ghost grow" data-act="condsquad">👥 ' + T('마이팀에서 직접 교체') + '</button>' +
+      '</div>' +
       '<div class="tiny muted" style="margin:6px 0 8px">' +
       T('경기에 뛴 선수만 컨디션이 줄고, 벤치에서 쉰 선수는 다음 경기 전에 +{n} 회복합니다.', { n: DS.V106.benchRecover }) + ' · ' +
       T('경기 후 {cost}', { cost: condCostText() }) + ' · ' +
-      '<b>' + T('골키퍼는 이 소모의 1/3') + '</b>' + ' · ' +
       T('메디컬룸 +{n}', { n: facValue('medical') }) + ' · ' +
       (restAvailable() ? T('무료 휴식 가능') : T('무료 휴식 사용함')) + ' · ' +
       T('킥오프 게이트 {n}', { n: COND_GATE }) + '</div>' +
       '<button class="btn primary wide" data-act="condrest" ' + (restAvailable() ? '' : 'disabled') + '>팀 휴식 · 무료 (전원 컨디션 +' + restGainNow() + ')</button>' +
       '<button class="btn dark wide" style="margin-top:5px" data-act="conddrink" ' + (S.money < DRINK_PRICE ? 'disabled' : '') + '>컨디션 드링크 · ' + fmt(DRINK_PRICE) + ' (전원 +' + DS.V106.drinkGain + ', 지친 선수 +' + (DS.V106.drinkGain + DS.V106.drinkTiredBonus) + ')</button>' +
       (adRewardLeft('cond') > 0 ? '<button class="btn dark wide" style="margin-top:5px" data-act="adcond">📺 광고 보고 회복 +' + DS.V106.drinkGain + ' (' + adRewardLeft('cond') + '/3)</button>' : '') +
-      (pendingStart ? '<button class="btn ' + (canStart ? 'primary' : 'ghost') + ' wide" style="margin-top:5px" data-act="condgo" ' + (canStart ? '' : 'disabled') + '>' +
-        (canStart ? '이 컨디션으로 킥오프' : '선발 평균 ' + COND_GATE + ' 이상이어야 킥오프할 수 있습니다') + '</button>' : '') +
       '</div>';
   }
 
   function openConditionModal(kind, opt) {
     pendingStart = { kind: kind, opt: opt || {} };
-    setSheet('선발 평균 컨디션 ' + S.condition + ' — 회복하고 킥오프', conditionModalHTML(), 'narrow');
+    /* v172 ① — [이 컨디션으로 킥오프]는 하단 고정 바에 둔다.
+       벤치 로테이션 버튼이 늘어난 만큼 본문이 길어져, 예전처럼 본문 아래에 두면
+       스크롤 밑으로 숨는다(로테이션 뒤 바로 누를 수 있어야 한다). */
+    var canStart = S.condition >= COND_GATE;
+    var foot = '<button class="btn ' + (canStart ? 'primary' : 'ghost') + ' grow" data-act="condgo" ' + (canStart ? '' : 'disabled') + '>' +
+      (canStart ? '이 컨디션으로 킥오프' : '선발 평균 ' + COND_GATE + ' 이상이어야 킥오프할 수 있습니다') + '</button>';
+    setSheet('선발 평균 컨디션 ' + S.condition + ' — 회복하고 킥오프', conditionModalHTML(), 'narrow', null, foot);
   }
 
   /* ═════════════════  유소년 아카데미 (v21) ═════════════════
@@ -13226,8 +13318,8 @@
     var noCond = (kind === 'farewell');
     if (noCond) { condCost = 0; }
     var playedIds = {}, ri, rp;
-    /* v168b ⑦ — GK 는 경기 후 컨디션 소모도 필드의 33%(경기 중 체력 소요 32% 와 같은 취지).
-       두 배율은 match.js V168B 한 곳에서 온다. */
+    /* v172 ⑤ — GK 경기 후 컨디션 소모도 필드와 **동일**(v168b 의 33% 를 1로 복구).
+       두 배율은 match.js V168B 한 곳에서 온다(지금 값은 1/1). */
     var gkCondK = (DS.Match && DS.Match.v168b) ? DS.Match.v168b().gkMatchCond : 0.33;
     var rsList = (res && res.ratings) || [];
     for (ri = 0; ri < rsList.length; ri++) { if (rsList[ri] && rsList[ri].id) { playedIds[rsList[ri].id] = 1; } }
@@ -13241,7 +13333,7 @@
         var was = condOf(rp);
         var minsPlayed = (res && res.minutes && typeof res.minutes[rp.id] === 'number') ? res.minutes[rp.id] : 90;
         var mK = clamp(minsPlayed / 90, 0, 1);
-        /* v168b ⑦ — 골키퍼는 같은 90분을 뛰어도 컨디션 소모가 필드의 33% */
+        /* v172 ⑤ — 골키퍼도 같은 90분을 뛰면 컨디션 소모가 필드와 같다 */
         var posK = (rp.pos === 'GK') ? gkCondK : 1;
         var now0 = noCond ? was : was - (condCost - medK) * mK * posK;
         setCond(rp, now0);
@@ -14940,7 +15032,9 @@
       btns += '<button class="tt-in" data-act="advtalk" data-k="' + opts[i].k + '" title="' + esc(opts[i].fx) + '">' +
         '<span>' + opts[i].icon + '</span><b>' + esc(opts[i].name) + '</b></button>';
     }
-    return '<div class="tt-box tt-inline"><div class="tt-head"><b>🎙 하프타임 팀 토크</b>' +
+    /* v172 ④ — 토크 6종: 가로 3열×2줄 그리드로 접어 시트를 넘기지 않고 한눈에 보이게 한다 */
+    return '<div class="tt-box tt-inline' + (opts.length > 3 ? ' tt-grid' : '') + '" data-n="' + opts.length + '">' +
+      '<div class="tt-head"><b>🎙 하프타임 팀 토크</b>' +
       '<span>한마디 고르면 후반에 적용 · 안 골라도 됩니다</span></div>' +
       '<div class="tt-ins">' + btns + '</div></div>';
   }
@@ -19727,6 +19821,20 @@
       return;
     }
     if (act === 'condclub') { closeModal(); setTab('club'); return; }
+    /* v172 ① — 벤치 로테이션: 지친 선발을 컨디션 좋은 같은/비슷한 자리 벤치와 자동 교체 */
+    if (act === 'condrotate') {
+      var rot = rotateLineup();
+      openConditionModal(pendingStart ? pendingStart.kind : 'league', pendingStart ? pendingStart.opt : {});
+      if (!rot.length) {
+        toast(T('🔄 바꿀 만큼 지친 선발이 없거나, 벤치에 더 건강한 같은 자리 선수가 없습니다.'));
+        return;
+      }
+      toast(T('🔄 벤치 로테이션 {n}명 교체 · 선발 평균 {c}', { n: rot.length, c: S.condition }) +
+        (S.condition >= COND_GATE ? T(' — 이 컨디션으로 킥오프할 수 있습니다') : ''));
+      return;
+    }
+    /* v172 ① — 직접 교체: 스쿼드 화면으로 이동 */
+    if (act === 'condsquad') { closeModal(); setTab('squad'); return; }
     /* v126 — 개인 체력 회복: 선수 상세창에서 그 선수 한 명만 +10 · 60원 */
     if (act === 'condheal') {
       var hp = byId(t.getAttribute('data-id'));
@@ -19949,11 +20057,15 @@
         if (!skipSpend(1)) { skipSheet(qKind); return; }
       }
       if (qLive) {
+        skipAt = Date.now();
         DS.Match.skipToEnd();
         closeMatchOverlays();
         toast('⏭ 빠른 진행 — 90분을 실제 엔진으로 돌렸습니다' + (skipPass() ? '' : ' · 스킵권 ' + skipTickets() + '장 남음'));
         return;
       }
+      /* v172 ③ — 진행 중 경기가 없을 때도 결과서·경기 화면 위에서는 다음 경기를 새로 시작하지 않는다 */
+      var qBlk = skipNewBlocked();
+      if (qBlk) { skipNewBlockedToast(qBlk); return; }
       startMatch(qKind === 'cup' ? 'cup' : qKind, { quickSim: true });
       return;
     }
@@ -19961,9 +20073,14 @@
     if (act === 'skipticketuse') {
       var skLive = !!(DS.Match && DS.Match.running && DS.Match.skipToEnd);
       var skKind = skipPendingKind || (skLive ? LIVE_KIND : (nextMatchKind() === 'cup' ? 'cup' : nextMatchKind()));
+      /* v172 ③ — 결산·결과서 위에서 스킵권 사용으로 다음 경기가 새로 시작되지 않게 */
+      if (!skLive) {
+        var skBlk = skipNewBlocked();
+        if (skBlk) { closeModal(); skipNewBlockedToast(skBlk); return; }
+      }
       if (!skipSpend(1)) { toast('스킵권이 없습니다 — 광고로 3장을 받을 수 있습니다'); skipSheet(skKind); return; }
       closeModal();
-      if (skLive) { DS.Match.skipToEnd(); closeMatchOverlays(); }
+      if (skLive) { skipAt = Date.now(); DS.Match.skipToEnd(); closeMatchOverlays(); }
       else if (skKind && skKind !== 'none') { startMatch(skKind === 'cup' ? 'cup' : skKind, { quickSim: true }); }
       toast('⏭ 빠른 진행 — 스킵권 1장 사용 · 남은 ' + skipTickets() + '장');
       return;

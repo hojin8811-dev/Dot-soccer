@@ -1,0 +1,51 @@
+/*! 꼬마일레븐 FC v172 — 로테이션 · 스킵 자동교체 · 하프타임 토크 6종 UI
+   ① 컨디션 게이트 팝업: [🔄 벤치 로테이션] · [👥 마이팀에서 직접 교체] 한 줄 + 안내
+   ② 하프타임 추천서 안 팀 토크 6종: 3열×2줄 컴팩트 그리드(폰 세로 2열×3줄)
+      — 시트를 넘기지 않고 한눈에 보이고, 이름은 2줄까지 접혀 잘리지 않는다.
+   로드 순서: … css/v171.css → css/v172.css */
+
+/* ── ① 컨디션 게이트: 벤치 로테이션 안내 + 두 버튼 ───────────────── */
+.cond-rot-note {
+  margin: 2px 0 5px; padding: 5px 8px; border-radius: 9px;
+  background: rgba(200, 241, 105, .16); border: 1px solid rgba(140, 190, 60, .42);
+  font-size: 9.5px; font-weight: 800; line-height: 1.35; color: #2b4a17;
+  word-break: keep-all;
+}
+#modal .cond-rot-note {
+  background: rgba(200, 241, 105, .12); border-color: rgba(140, 190, 60, .36); color: #e9f7d5;
+}
+.cond-rot { display: flex; }
+.cond-rot .btn {
+  height: 27px; padding: 0 7px; font-size: 9.5px; font-weight: 900;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#modal .cond-rot .btn.dark { background: rgba(200, 241, 105, .14); border-color: rgba(140, 190, 60, .40); color: #eaf6dd; }
+#modal .cond-rot .btn.ghost { border-color: rgba(255, 255, 255, .18); color: #d9e8d0; }
+
+/* ── ② 하프타임 팀 토크 6종 — 3열×2줄 ─────────────────────────── */
+.tt-box.tt-inline.tt-grid .tt-ins {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
+}
+.tt-box.tt-inline.tt-grid .tt-in {
+  height: auto; min-height: 26px; padding: 3px 6px;
+  justify-content: flex-start; align-items: center; gap: 4px;
+}
+.tt-box.tt-inline.tt-grid .tt-in span { font-size: 11px; }
+.tt-box.tt-inline.tt-grid .tt-in b {
+  white-space: normal; line-height: 1.16; text-align: left;
+  font-size: 9px; letter-spacing: -.2px; word-break: keep-all;
+  text-overflow: clip; overflow: visible;
+}
+.tt-box.tt-inline.tt-grid .tt-head { margin-bottom: 4px; }
+.tt-box.tt-inline.tt-grid .tt-head span { font-size: 7.5px; }
+
+/* 폰 세로·아주 좁은 화면: 2열×3줄 */
+@media (max-width: 470px) {
+  .tt-box.tt-inline.tt-grid .tt-ins { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* 낮은 화면(844×390 · PC 1280×720 프레임 416px): 토크 박스를 조금 더 조인다 */
+@media (max-height: 430px) {
+  .tt-box.tt-inline.tt-grid { padding: 4px 6px; }
+  .tt-box.tt-inline.tt-grid .tt-in { min-height: 24px; padding: 2px 5px; }
+  .tt-box.tt-inline.tt-grid .tt-in b { font-size: 8.5px; }
+}
