@@ -12055,7 +12055,11 @@
     gkZMax: 2.4,          /* 공이 이 높이보다 낮을 때만(공중볼은 골문 대기) */
     gkLead: 0.10,         /* 굴러가는 공의 도착점 예상(초) */
     /* ③ 걷어내기 */
-    clearPress: 3.8,      /* 걷어내기 판단 압박 거리(v146까지 9) */
+    /* v169 ③ — clearPress 3.8 → 8.2. 선수 토큰 지름이 약 8월드(SPR_H × TOKEN_R × 2)라
+       두 선수가 맞닿은 최소 중심 거리가 8 근처인데, 3.8 로 두면 압박 거리(pressure = 가장 가까운
+       상대까지의 거리)가 그 아래로 내려갈 수 없어 걷어내기가 사실상 발동하지 않았다.
+       토큰 지름을 고려한 실효 압박 거리 8.0~8.5 로 되돌린다(v155 까지 9). */
+    clearPress: 8.2,      /* 걷어내기 판단 압박 거리(토큰 지름 ~8월드) */
     clearGapCap: 0.14,    /* OVR 열세 팀 걷어내기 상한(v146 0.34) */
     lowClear: 0.08,       /* 수비형 로우블록 걷어내기 가산(v146 0.30) */
     outletD0: 4.5, outletD1: 18,   /* 걷어내기 전에 먼저 찾는 짧은 패스 거리 */
@@ -14766,7 +14770,8 @@
            v157까지는 dLim*1.25(1.625 지름)까지 휘슬이 날 수 있어 '떨어져 있는데 반칙'이 났다. */
         if (V98.on && V98.foulOn && dpx <= contactPx() &&
             (!defender.foulRollT || simTime - defender.foulRollT > V98.foulGap)) {
-          var boxR = inPenaltyBox(carrier.side, carrier.x, carrier.y);
+          /* v169 ② — 박스 판정은 수비팀(반칙을 범한 팀)의 박스 기준 */
+          var boxR = inPenaltyBox(defender.side, carrier.x, carrier.y);
           defender.foulRollT = simTime;
           v98t.duelRoll += 1;
           var prNow = V98.foulDuel * (boxR ? 1.5 : 1) * (dpx > dLim * 0.95 ? 0.55 : 1);
@@ -14916,7 +14921,8 @@
   }
 
   function doTackle(defender, carrier) {
-    var boxy = inPenaltyBox(carrier.side, carrier.x, carrier.y);
+    /* v169 ② — 태클이 일어난 자리가 수비팀 박스 안인지(공격팀 기준이 아니다) */
+    var boxy = inPenaltyBox(defender.side, carrier.x, carrier.y);
     /* v98 — 경합 A/B 계측: 태클 상황 = 수비수에게 시도 1, 깔끔한 태클 = 수비수 승리,
        반칙을 얻어내면 캐리어(공격수) 승리. (프레임 단위 pT 롤이 아니라 실제 경합만 센다) */
     if (V98.on && V98.subOn) {
@@ -15014,8 +15020,11 @@
     var prog = progressOf(atk, carrier.y);
     var gy0 = attackGoalY(atk);
     var fdist = Math.abs(carrier.y - gy0);
-    /* v15 — 페널티 박스 안 반칙이면 PK · v156 — 판정을 '그려진 박스' 좌표로 맞춘다 */
-    var inBox = inPenaltyBox(atk, carrier.x, carrier.y);
+    /* v15 — 페널티 박스 안 반칙이면 PK · v156 — 판정을 '그려진 박스' 좌표로 맞춘다
+       v169 ② — v156~v168c 는 박스를 **공격팀 기준**(inPenaltyBox(atk)) 으로 봐서
+       공격팀 자기 진영 박스가 '우리 박스 반칙 = 우리 PK' 가 되고, 수비팀 박스 안 반칙은
+       프리킥이 되는 반대 골문 버그가 있었다. 반칙을 범한 수비수가 지키는 박스가 기준이다. */
+    var inBox = inPenaltyBox(defender.side, carrier.x, carrier.y);
     /* v98 ① — 무슨 반칙인지 정하고, 같은 이름을 배너·말풍선·중계·카드가 함께 쓴다 */
     var rs = foulReasonOf(defender, carrier, inBox, prog, fdist);
     if (V98.on && V98.foulOn) {
@@ -24431,6 +24440,36 @@
     return V156;
   };
   M.qaInBox = function (side, x, y) { return inPenaltyBox(side, x || 50, y || 0); };
+  /* v169 QA — 박스 안 반칙을 강제로 일으켜 PK 판정(어느 팀 키커 · 어느 골문 · 스팟 위치)을 본다.
+     side = 공격팀. x,y = 반칙 지점(월드 좌표). 실제 foul() 을 그대로 부른다. */
+  M.qaFoulAt = function (side, x, y) {
+    if (M.phase === 'ended') { return { error: 'ended' }; }
+    var atk = null, def = null, i, p, d, bd = 1e9, bd2 = 1e9;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.off || isGK(p)) { continue; }
+      d = Math.hypot(p.x - x, p.y - y);
+      if (p.side === side) { if (d < bd) { bd = d; atk = p; } }
+      else if (d < bd2) { bd2 = d; def = p; }
+    }
+    if (!atk || !def) { return { error: 'no-player' }; }
+    var pkBefore = v98t.pk[side];
+    atk.x = clamp(x, 3, WORLD_W - 3); atk.y = clamp(y, 3, WORLD_H - 3);
+    atk.stun = 0; atk.kind = 'idle';
+    ball.carrier = atk; ball.x = atk.x; ball.y = atk.y; ball.kind = 'idle';
+    ball.vx = 0; ball.vy = 0;
+    var inBox = inPenaltyBox(def.side, atk.x, atk.y);
+    foul(def, atk);
+    var sp = play.setpiece, tk = bestTaker(side, 'pk'), gk = goalkeeper(side === 'home' ? 'away' : 'home');
+    return {
+      atkSide: side, defSide: def.side, inBox: inBox, pkDelta: v98t.pk && v98t.pk[side] != null ? (v98t.pk[side] - pkBefore) : null,
+      sp: sp ? { type: sp.type, side: sp.side, ox: Math.round(sp.ox * 10) / 10, oy: Math.round(sp.oy * 10) / 10 } : null,
+      spot: { x: Math.round(ball.x * 10) / 10, y: Math.round(ball.y * 10) / 10 },
+      atkGoalY: Math.round(attackGoalY(side) * 10) / 10, ownGoalY: Math.round(ownGoalY(side) * 10) / 10,
+      taker: tk ? { name: tk.name, side: tk.side } : null,
+      gk: gk ? { name: gk.name, side: gk.side } : null
+    };
+  };
   /* ═════════ v98 QA — 반칙 사유·프리킥 거리 분기·세부 스탯·포지션별 평점 ═════════ */
   M.v98 = function () {
     var sp3 = play.setpiece;

@@ -4370,9 +4370,22 @@
       p.stats = statSheet(p); ovr = ratingOf(p);
     }
     n = 0;
+    var k0 = 0, hit2, q2;
     while (ovr > DS.V168.mktEliteMax && n++ < 30) {
-      k = keys[Math.floor(R() * 3)];
-      if (p[k] > 6) { p[k] = p[k] - 1; } else { break; }
+      /* v169 ④ — 6 을 만나면 **break 로 끝내지 않고** 다른 스탯을 고른다.
+         v168 까지는 뽑힌 스탯이 6 이면 루프가 끝나 OVR 하향이 중단돼
+         1부 elite 매물이 87~90 까지 솟았다(실측 2,000건 중 21건 · 1.05% —
+         지시서의 '1.2% · 87~88' 관측과 같은 자리). 깎을 수 있는 스탯을 반드시 찾도록
+         시작 칸을 돌려 가며 세 번 확인한다(세 스탯이 모두 6 이면 자연 종료). */
+      hit2 = -1;
+      for (q2 = 0; q2 < 3; q2++) {
+        k = keys[(k0 + q2) % 3];
+        if (p[k] > 6) { hit2 = q2; break; }
+      }
+      if (hit2 < 0) { break; }
+      k = keys[(k0 + hit2) % 3];
+      p[k] = p[k] - 1;
+      k0 = (k0 + hit2 + 1) % 3;
       p.stats = statSheet(p); ovr = ratingOf(p);
     }
     /* 잠재는 금 등급 고정값(89) 위로 — 지금 OVR보다 낮게 잡히지 않는다 */

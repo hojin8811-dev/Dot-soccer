@@ -1550,7 +1550,11 @@
     var a = condPowAdj();
     /* 반올림해도 같은 숫자면 붙이지 않는다(전력 72 · 실전 72 같은 중복 표기 방지) */
     if (!a || livePower() === teamPower()) { return ''; }
-    return '<em class="lp-cond' + (cls ? ' ' + cls : '') + '" title="컨디션 ' + S.condition + ' 반영 — 경기 엔진이 쓰는 전력(전력 ' + teamPower() + ' ' + (a > 0 ? '+' : '−') + Math.abs(a) + ')">실전 ' + livePower() + '</em>';
+    /* v169 ⑥ — '실전' 라벨을 <em> 으로 떼어 사전 키에 걸리게 한다.
+       v168 까지는 '실전 74' 가 한 글자 노드로 나가 사전에 없어 영어 화면에서 'Siljeon 74' 로
+       로마자 표기됐다. 라벨(실전)과 숫자를 나누고 사전에 '실전' 키를 쓴다. */
+    return '<em class="lp-cond' + (cls ? ' ' + cls : '') + '" title="컨디션 ' + S.condition + ' 반영 — 경기 엔진이 쓰는 전력(전력 ' + teamPower() + ' ' + (a > 0 ? '+' : '−') + Math.abs(a) + ')">' +
+      '<em class="lp-k">' + esc(T('실전')) + '</em> ' + livePower() + '</em>';
   }
 
   /* v39c — 원정 스쿼드의 실제 평균 OVR(표시 strength와 맞춰야 하는 값) */
@@ -2671,7 +2675,7 @@
           ['구단주 응원 팩', '<b>1,900원</b> (1회) — 👑 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 <b>3,000</b> + <b>매 시즌 시작 1,500</b>. 오픈 이벤트(2027-01-10)가 끝난 뒤에도 <b>특별 금카드 1명 영입</b>이 함께 들어옵니다(구단마다 1회 · OVR 69 · 주급 0원).'],
           ['폭죽·엠블럼 스킨', '단품 <b>900원</b> 통일(비소모성 · 영구). 골 폭죽 5종 · 엠블럼 5종 중 기본 2종(<b>황금 불꽃</b>·<b>클래식</b>)은 무료. 득점 연출 색·모양과 구단 문장 테두리가 바뀌고, 이미 보유한 스킨은 그대로 쓸 수 있습니다.'],
           ['금화 충전', '구단 상점 <b>금화 충전</b> 탭 — <b>1,200원 5,000 · 3,300원 17,500 · 5,500원 35,000 · 9,900원 75,000</b>. <b>소모성(반복 구매)</b>이고 결제 즉시 <b>현재 열려 있는 구단</b>에 들어가 세이브에 저장됩니다(다른 슬롯 구단에는 가지 않습니다).'],
-          ['보상형 광고 금화', '하루 <b>3회</b> · 1회 <b>금화 600</b>(하루 최대 1,800). 팀 컨디션 회복(+10)도 같은 3회 안에서 고릅니다.'],
+          ['보상형 광고 금화', '하루 <b>3회</b> · 1회 <b>금화 500</b>(하루 최대 1,500). 팀 컨디션 회복(+10)도 같은 3회 안에서 고릅니다.'],
           ['파산 보호', '<b>1~3시즌</b>은 주급을 3번 연속 못 줘도 파산하지 않습니다 — <b>[구단 이어가기]</b>를 누르면 긴급 구제 지원금 <b>1,500금화</b>가 지금 구단에 들어옵니다. <b>4시즌부터</b>는 같은 상황이 실제 파산이라 <b>[새 구단으로 재도전]</b>만 남습니다(지금 슬롯 리셋). 주급을 한 번이라도 전액 지급하면 위기 횟수는 0으로 돌아갑니다.']
         ]) +
         '<div class="bk-note">수입 = 중계권(1부 500 · 2부 240, ×0.62 반영) + 홈 매치데이 + 스폰서 + 상금. 지출 = 1군 18명 주급 + 영입·특훈·드링크. 2군·유소년은 주급이 없습니다.</div>';
@@ -3584,29 +3588,41 @@
   }
   /* v168c ② — 창단 선수 뽑기가 정원 18명을 넘지 않도록 '누가 자리를 비우는지'를 미리 계산한다.
      fdSignPlayer 와 똑같은 규칙(같은 포지션 그룹의 최약체 · 선발이면 선발부터)을 가상 명단에서 돌린다.
+     v169 ⑤ — 방금 뽑힌 카드는 후보에서 빼고, 창단 전부터 있던 선수만 자리를 비운다.
      v168b까지는 이 계산이 화면에 전혀 드러나지 않아, 다섯 명이 합류하면서 기존 다섯 명이
      안내·보상 없이 명단에서 사라졌다(호진 님 5시즌 QA P0). */
   function fdDraftPlan() {
-    var plan = [], virt = [], i, j, q, p, grp, best, bs;
+    var plan = [], virt = [], i, j, q, p, grp, best, bs, CAP = 18;
     if (!fdDraftCards || !S.squad) { return plan; }
     for (i = 0; i < S.squad.length; i++) {
       q = S.squad[i];
-      virt.push({ p: q, grp: DS.posGroup(q.pos), score: (S.lineup.indexOf(q.id) >= 0 ? 1000 : 0) + DS.ratingOf(q) });
+      virt.push({ p: q, grp: DS.posGroup(q.pos), newIn: false, score: (S.lineup.indexOf(q.id) >= 0 ? 1000 : 0) + DS.ratingOf(q) });
     }
     for (i = 0; i < fdDraftCards.length; i++) {
       p = fdDraftCards[i].p;
       grp = DS.posGroup(p.pos);
       best = -1; bs = 0;
-      for (j = 0; j < virt.length; j++) {
-        if (virt[j].grp !== grp) { continue; }
-        if (best < 0 || virt[j].score < bs) { best = j; bs = virt[j].score; }
-      }
-      if (best < 0) {
-        for (j = 0; j < virt.length; j++) { if (best < 0 || virt[j].score < bs) { best = j; bs = virt[j].score; } }
+      /* v169 ⑤ — 자리를 비울 선수는 **창단 전부터 있던 선수** 중에서만 고른다.
+         v168c 까지는 가상 명단에 방금 합류시킨 카드까지 함께 두고 최약체를 골라서,
+         같은 포지션 그룹(ST·CF = FW) 카드가 연달아 나오면 **앞에서 뽑은 신인**이
+         다음 카드에 밀려나는 일이 있었다(뽑자마자 사라지는 것처럼 보였다).
+         이제 해당 그룹 기존 선수의 최약체 → (그 그룹 기존 선수가 다 빠졌으면) 기존 명단 전체의
+         최약체 순으로 빠진다. 새로 뽑힌 카드는 인원이 정원을 넘지 않는 한 절대 빠지지 않는다. */
+      if (virt.length >= CAP) {
+        for (j = 0; j < virt.length; j++) {
+          if (virt[j].newIn || virt[j].grp !== grp) { continue; }
+          if (best < 0 || virt[j].score < bs) { best = j; bs = virt[j].score; }
+        }
+        if (best < 0) {
+          for (j = 0; j < virt.length; j++) {
+            if (virt[j].newIn) { continue; }
+            if (best < 0 || virt[j].score < bs) { best = j; bs = virt[j].score; }
+          }
+        }
       }
       plan.push({ p: p, out: best >= 0 ? virt[best].p : null });
       if (best >= 0) { virt.splice(best, 1); }
-      virt.push({ p: p, grp: DS.posGroup(p.pos), score: DS.ratingOf(p) });
+      virt.push({ p: p, grp: DS.posGroup(p.pos), newIn: true, score: DS.ratingOf(p) });
     }
     return plan;
   }
@@ -3733,14 +3749,19 @@
     secStagePaint('f', fdDraftHTML(), false);
     toast('🔄 카드 다섯 장을 다시 뽑았습니다 (무료 1회)');
   }
-  /* 뽑힌 선수 한 명 입단 — 같은 그룹에서 가장 약한 선수(벤치 우선)를 대신한다 */
-  function fdSignPlayer(p) {
+  /* 뽑힌 선수 한 명 입단 — 같은 그룹에서 가장 약한 선수(벤치 우선)를 대신한다.
+     v169 ⑤ — 확인 화면에서 본 계획(plannedOut)이 있으면 **그 선수를 그대로** 내보낸다
+     (화면에 보여 준 제외 대상과 실제 명단 정리가 어깃나지 않게). */
+  function fdSignPlayer(p, plannedOut) {
     var grp = DS.posGroup(p.pos), i, q, cand = null, cs = 0, score, slot = -1, gone = false, k;
-    for (i = 0; i < S.squad.length; i++) {
-      q = S.squad[i];
-      if (DS.posGroup(q.pos) !== grp) { continue; }
-      score = (S.lineup.indexOf(q.id) >= 0 ? 1000 : 0) + DS.ratingOf(q);
-      if (!cand || score < cs) { cand = q; cs = score; }
+    if (plannedOut && S.squad.indexOf(plannedOut) >= 0) { cand = plannedOut; }
+    if (!cand) {
+      for (i = 0; i < S.squad.length; i++) {
+        q = S.squad[i];
+        if (DS.posGroup(q.pos) !== grp) { continue; }
+        score = (S.lineup.indexOf(q.id) >= 0 ? 1000 : 0) + DS.ratingOf(q);
+        if (!cand || score < cs) { cand = q; cs = score; }
+      }
     }
     if (!cand) {
       for (i = 0; i < S.squad.length; i++) {
@@ -3769,13 +3790,14 @@
     }
     return p;
   }
-  /* v168c ② — 확정: 계획대로 다섯 명을 넣고, 자리를 비운 선수를 명단 기록(p.replaced*)에 남긴다 */
+  /* v168c ② — 확정: 계획대로 다섯 명을 넣고, 자리를 비운 선수를 명단 기록(p.replaced*)에 남긴다
+     v169 ⑤ — 계획(fdDraftPlan)을 한 번만 계산해 그대로 실행한다(화면 확인 ↔ 실제 정리 일치). */
   function fdDraftCommit() {
-    var i, p;
+    var plan = fdDraftPlan(), i, p;
     fdDraftAdded = [];
-    for (i = 0; i < fdDraftCards.length; i++) {
-      p = fdDraftCards[i].p;
-      fdSignPlayer(p);
+    for (i = 0; i < plan.length; i++) {
+      p = plan[i].p;
+      fdSignPlayer(p, plan[i].out);
       fdDraftAdded.push(p);
     }
     /* 새 감독 포메이션에 맞춰 선발을 한 번 더 짠다 — 뽑힌 CF가 제자리에 서게 */
@@ -3819,7 +3841,7 @@
         '<b class="st-nm">' + esc(secCur().name) + '</b><span class="st-role">' + esc(secCur().role) + '</span></div>' +
         '<div class="st-step"><i class="on"></i><i class="on"></i><i class="on"></i><em>3 / 3</em></div></div>' +
       '<h1 class="st-title">뽑기 결과 — 명단에서 ' + n + '명이 빠집니다</h1>' +
-      '<div class="st-say">“1군은 18명까지입니다. 새로 뽑힌 다섯 명이 들어오면 같은 포지션에서 가장 약한 선수가 자리를 비웁니다. 이적료는 없습니다. 카드를 다시 보고 싶으면 아래 [카드 다시 보기]로 돌아가세요.”</div>' +
+      '<div class="st-say">“1군은 18명까지입니다. 새로 뽑힌 다섯 명이 들어오면 같은 포지션의 가장 약한 선수부터 자리를 비웁니다(그 포지션 기존 선수가 없으면 명단에서 가장 약한 선수). 이적료는 없습니다. 카드를 다시 보고 싶으면 아래 [카드 다시 보기]로 돌아가세요.”</div>' +
       '<div class="fdd-swap-list">' + rows + '</div>' +
       '<div class="st-foot"><span class="st-hint">확인하면 명단이 정리되고 구단 창단이 끝납니다</span>' +
         '<div class="st-btns"><button class="st-btn" data-act="fddback">카드 다시 보기</button>' +
@@ -6684,7 +6706,7 @@
      동작은 클럽 > 구단의 [팀 휴식]·[체력 드링크]와 같은 restTeam()/conddrink 를 쓴다. */
   /* ═════════ v98 ⑩ · ⑪ — 보상형 광고(하루 3회) ═════════
      호진님: "하루３번 광고보고 돈 수급하게" · "체력도 보상형 광고"
-     · 금화 지원금 600(v168 ③ — 지시값 복원 · 하루 3회 · 최대 1,800) · 팀 체력 +10(v126 — DS.V106.drinkGain), 각각 하루 3회(iap.js 가 로컬 날짜로 센다).
+     · 금화 지원금 500(v169 ① — v168 의 600 을 지시대로 원복 · 하루 3회 · 최대 1,500) · 팀 체력 +10(v126 — DS.V106.drinkGain), 각각 하루 3회(iap.js 가 로컬 날짜로 센다).
      · 유저가 직접 누를 때만 열린다 — 자동 전면 광고(AD_ON)와는 별개다. */
   function adRewardLeft(kind) {
     try { return (DS.IAP && DS.IAP.rewardLeft) ? DS.IAP.rewardLeft(kind) : 0; } catch (e) { return 0; }
@@ -6694,7 +6716,7 @@
   }
   /* v128 — 보상형 광고 금화 지원금 액수(iap.js REWARD_DEFS.gold.amount). 문구가 코드와 따로 놀지 않게 한 곳에서 읽는다 */
   function adGoldAmt() {
-    try { return fmt(DS.IAP.rewardDefs().gold.amount); } catch (e) { return '600'; }
+    try { return fmt(DS.IAP.rewardDefs().gold.amount); } catch (e) { return '500'; }
   }
   function applyAdReward(kind, amount) {
     var out = { ok: true, kind: kind };
@@ -8361,9 +8383,13 @@
       '<span class="tiny muted" style="margin-left:auto">지친 선수 ' + tiredCount() + '명</span></div>' +
       '<div class="cond-bar"><i class="' + (S.condition < COND_WARN ? 'low' : '') + '" style="width:' + clamp(S.condition, 0, 100) + '%"></i></div>' +
       '<div class="ct-list">' + condTiredRowsHTML(4) + '</div>' +
-      '<div class="tiny muted" style="margin:6px 0 8px">경기에 뛴 선수만 컨디션이 줄고, <b>벤치에서 쉰 선수는 다음 경기 전에 +' + DS.V106.benchRecover + '</b> 회복합니다. 경기 후 ' + condCostText() +
-      ' · <b>골키퍼는 이 소모의 1/3</b> · 메디컬룸 +' + facValue('medical') +
-      ' · 무료 휴식 ' + (restAvailable() ? '가능' : '사용함') + ' · 킥오프 게이트 ' + COND_GATE + '</div>' +
+      '<div class="tiny muted" style="margin:6px 0 8px">' +
+      T('경기에 뛴 선수만 컨디션이 줄고, 벤치에서 쉰 선수는 다음 경기 전에 +{n} 회복합니다.', { n: DS.V106.benchRecover }) + ' · ' +
+      T('경기 후 {cost}', { cost: condCostText() }) + ' · ' +
+      '<b>' + T('골키퍼는 이 소모의 1/3') + '</b>' + ' · ' +
+      T('메디컬룸 +{n}', { n: facValue('medical') }) + ' · ' +
+      (restAvailable() ? T('무료 휴식 가능') : T('무료 휴식 사용함')) + ' · ' +
+      T('킥오프 게이트 {n}', { n: COND_GATE }) + '</div>' +
       '<button class="btn primary wide" data-act="condrest" ' + (restAvailable() ? '' : 'disabled') + '>팀 휴식 · 무료 (전원 컨디션 +' + restGainNow() + ')</button>' +
       '<button class="btn dark wide" style="margin-top:5px" data-act="conddrink" ' + (S.money < DRINK_PRICE ? 'disabled' : '') + '>컨디션 드링크 · ' + fmt(DRINK_PRICE) + ' (전원 +' + DS.V106.drinkGain + ', 지친 선수 +' + (DS.V106.drinkGain + DS.V106.drinkTiredBonus) + ')</button>' +
       (adRewardLeft('cond') > 0 ? '<button class="btn dark wide" style="margin-top:5px" data-act="adcond">📺 광고 보고 회복 +' + DS.V106.drinkGain + ' (' + adRewardLeft('cond') + '/3)</button>' : '') +
@@ -12950,9 +12976,11 @@
   }
   /* 화면·가이드 공용 문구 — '승 -5~8 · 무 -9~12 · 패 -13~16' */
   function condCostText() {
-    return '승 -' + COND_COST.W[0] + '~' + COND_COST.W[1] +
-      ' · 무 -' + COND_COST.D[0] + '~' + COND_COST.D[1] +
-      ' · 패 -' + COND_COST.L[0] + '~' + COND_COST.L[1];
+    /* v169 ⑥ — 세 조각을 하나씩 번역해 둔다. 영어 화면에서 '승 -10~12' 가
+       'Seung -10~12' 로 로마자 표기되던 것을 사전 키('승 -{a}~{b}' 등)로 옮긴다. */
+    return T('승 -{a}~{b}', { a: COND_COST.W[0], b: COND_COST.W[1] }) +
+      ' · ' + T('무 -{a}~{b}', { a: COND_COST.D[0], b: COND_COST.D[1] }) +
+      ' · ' + T('패 -{a}~{b}', { a: COND_COST.L[0], b: COND_COST.L[1] });
   }
 
   function finishMatch(res, oppTeam, oppId, kind, venueHome, meta) {
@@ -22998,6 +23026,13 @@
         return fdDraftCards.map(function (c) { return { pos: c.pos, name: c.p.name, age: c.p.age, rarity: c.p.rarity, ovr: DS.ratingOf(c.p), pot: DS.potOf(c.p), id: c.p.id }; });
       },
       flip: function (i) { fdDraftFlip(i, document.querySelector('#m-sec .fdd-card[data-i="' + i + '"]')); return fdDraftFlipCount(); },
+      /* v169 ⑤ — 확인 화면과 실제 정리가 같은지 보기 위한 계획 노출 */
+      plan: function () {
+        return fdDraftPlan().map(function (r) {
+          return { inName: r.p.name, inPos: r.p.pos, inOvr: DS.ratingOf(r.p), inId: r.p.id,
+            outName: r.out ? r.out.name : null, outPos: r.out ? r.out.pos : null, outOvr: r.out ? DS.ratingOf(r.out) : null, outId: r.out ? r.out.id : null };
+        });
+      },
       reroll: function () { fdDraftRerollNow(); return fdDraftCards ? 1 : 0; },
       finishDraft: function () { var before = S.squad.length; fdDraftDone(); return { added: fdDraftAdded.length, before: before, after: S.squad.length, lineup: S.lineup.slice() }; },
       /* 포메이션 CF 슬롯 계측 — CF 슬롯이 있는 포메이션 목록 */

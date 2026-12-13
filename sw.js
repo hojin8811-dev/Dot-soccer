@@ -1,5 +1,5 @@
-/*! 꼬마일레븐 FC v167 — 감독실 히어로: 감독 50명 8등신 리얼 전신 일러스트 + SD 전신 3열 상세창. 이전: v165 — 초상화 배치6(필드 100). 이전: v164 — 초상화 배치5(필드 100). 이전: v163 — 초상화 배치4(GK 28). 이전: v162 — 2부 승격 금카드 무료 영입. 축구 구단 경영 RPG 서비스워커(오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v168c-20261213-1';
+/*! 꼬마일레븐 FC v169 — 금화 광고 500 원복 · PK 반대 골문 수정 · 걷어내기 문턱 · elite 82~86 상한 · 뽑기 겹침 교체 · i18n. 이전: v167 — 감독실 히어로: 감독 50명 8등신 리얼 전신 일러스트 + SD 전신 3열 상세창. 이전: v165 — 초상화 배치6(필드 100). 이전: v164 — 초상화 배치5(필드 100). 이전: v163 — 초상화 배치4(GK 28). 이전: v162 — 2부 승격 금카드 무료 영입. 축구 구단 경영 RPG 서비스워커(오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v169-20261213-1';
 /* v151d — 마이팀 힌트·헤더 겹침, 방출 시트 하단, 창단 국가 16개, 결과서 폼 배지, 이적시장 표기, 포메이션 재배치 */
 self.addEventListener('install', function (e) {
   e.waitUntil(
@@ -42,9 +42,11 @@ self.addEventListener('install', function (e) {
         './js/i18n/v151c-vi.js?v=152&b=179', './js/i18n/v151c-es.js?v=152&b=179', './js/i18n/v151c-pt.js?v=152&b=179',
         './js/i18n/v151d-en.js?v=152&b=179', './js/i18n/v151d-ja.js?v=152&b=179', './js/i18n/v151d-zhtw.js?v=152&b=179',
         './js/i18n/v151d-vi.js?v=152&b=179', './js/i18n/v151d-es.js?v=152&b=179', './js/i18n/v151d-pt.js?v=152&b=179',
-        './js/i18n/v168-en.js?v=168&b=198', './js/i18n/v168-ja.js?v=168&b=198', './js/i18n/v168-zhtw.js?v=168&b=198',
-        './js/i18n/v168-vi.js?v=168&b=198', './js/i18n/v168-es.js?v=168&b=198', './js/i18n/v168-pt.js?v=168&b=198',
-        './css/v143.css?v=152&b=179', './css/v144.css?v=152&b=179', './css/v145.css?v=152&b=179', './css/v157.css?v=157&b=184', './css/v158.css?v=160&b=188', './css/v161.css?v=161&b=189', './css/v168.css?v=168&b=198', './css/v135.css?v=152&b=179', './css/v137.css?v=152&b=179', './css/v138.css?v=152&b=179', './assets/story/story-retire.webp',
+        './js/i18n/v168-en.js?v=169&b=199', './js/i18n/v168-ja.js?v=169&b=199', './js/i18n/v168-zhtw.js?v=169&b=199',
+        './js/i18n/v168-vi.js?v=169&b=199', './js/i18n/v168-es.js?v=169&b=199', './js/i18n/v168-pt.js?v=169&b=199',
+        './js/i18n/v169-en.js?v=169&b=199', './js/i18n/v169-ja.js?v=169&b=199', './js/i18n/v169-zhtw.js?v=169&b=199',
+        './js/i18n/v169-vi.js?v=169&b=199', './js/i18n/v169-es.js?v=169&b=199', './js/i18n/v169-pt.js?v=169&b=199', './css/v169.css?v=169&b=199',
+        './css/v143.css?v=152&b=179', './css/v144.css?v=152&b=179', './css/v145.css?v=152&b=179', './css/v157.css?v=157&b=184', './css/v158.css?v=160&b=188', './css/v161.css?v=161&b=189', './css/v168.css?v=169&b=199', './css/v135.css?v=152&b=179', './css/v137.css?v=152&b=179', './css/v138.css?v=152&b=179', './assets/story/story-retire.webp',
         './js/i18n/v138-en.js?v=152&b=179', './js/i18n/v138-ja.js?v=152&b=179', './js/i18n/v138-zhtw.js?v=152&b=179',
         './js/i18n/v138-vi.js?v=152&b=179', './js/i18n/v138-es.js?v=152&b=179', './js/i18n/v138-pt.js?v=152&b=179', './js/i18n/v140-en.js?v=152&b=179', './js/i18n/v140-ja.js?v=152&b=179', './js/i18n/v140-zhtw.js?v=152&b=179', './js/i18n/v140-vi.js?v=152&b=179', './js/i18n/v140-es.js?v=152&b=179', './js/i18n/v140-pt.js?v=152&b=179', './js/i18n/v140b-en.js?v=152&b=179', './js/i18n/v140b-ja.js?v=152&b=179', './js/i18n/v140b-zhtw.js?v=152&b=179', './js/i18n/v140b-vi.js?v=152&b=179', './js/i18n/v140b-es.js?v=152&b=179', './js/i18n/v140b-pt.js?v=152&b=179',
         './js/i18n/v135-en.js?v=152&b=179', './js/i18n/v135-ja.js?v=152&b=179', './js/i18n/v135-zhtw.js?v=152&b=179',

@@ -1,0 +1,11 @@
+/* v169 — ⑥ '실전 N' 라벨 분리 보정.
+   v168 까지는 '실전 74' 가 한 글자 노드로 나가 영어 화면에서 'Siljeon 74' 로 로마자 표기됐다.
+   라벨만 <em class="lp-k"> 로 떼어 사전 키('실전')에 걸리게 했으므로, 중첩 <em> 의 기본 기울임만 되돌린다. */
+.lp-cond .lp-k {
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+/* ⑤ 뽑기 확인 화면 — '기존 선수 중 최약체가 빠진다' 안내가 한 줄에 들어가도록 */
+#m-sec .fdd-swaprow .sr.out.none em { color: #7fd7a8; }
