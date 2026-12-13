@@ -1,0 +1,62 @@
+/*! 꼬마일레븐 FC v173 — 전술 카드 해금 · 컨디션 드링크 버프 UI
+   ① 전술 덱 편성: 잠긴 카드 행(흐리게) + [금화 해금] 버튼 + 보유/다음 해금 요약 줄
+   ② 드링크 버프(다음 1경기 체력 소모 -15%): 로비 배지 · 컨디션 바 · 컨디션 팝업 한 줄
+   로드 순서: … css/v172.css → css/v173.css */
+
+/* ── ① 덱 편성: 보유/다음 해금 요약 ────────────────────────────── */
+.deckown {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 0 0 6px; padding: 5px 9px; border-radius: 9px;
+  background: rgba(200, 241, 105, .14); border: 1px solid rgba(140, 190, 60, .38);
+  font-size: 9px; font-weight: 900; color: #2b4a17; letter-spacing: -.2px;
+}
+#modal .deckown {
+  background: rgba(200, 241, 105, .10); border-color: rgba(140, 190, 60, .34); color: #e6f6d2;
+}
+.deckown .do-next { color: #7a5a10; }
+#modal .deckown .do-next { color: #ffd98a; }
+
+/* 잠긴 카드 행 — 같은 3열 그리드(그림·설명·해금 버튼) */
+.deckrow.lock {
+  grid-template-columns: 54px 1fr 76px;
+  opacity: .82; border-style: dashed;
+  background: rgba(9, 32, 26, .34); border-color: rgba(255, 255, 255, .14);
+}
+.deckrow.lock .dr-art { filter: grayscale(.55) brightness(.72); }
+.deckrow.lock .dtxt b { color: #c9d6cd; }
+.deckrow.lock .dtxt b em { color: #8fa39a; }
+.deckrow.lock .dtxt span { color: #ffd98a; }
+.deckrow .dunlock {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 1px; height: 34px; padding: 0 4px; border-radius: 9px;
+  border: 1px solid rgba(200, 241, 105, .52); background: rgba(200, 241, 105, .16);
+  color: #eaf7cf; font-weight: 900; line-height: 1.1;
+}
+.deckrow .dunlock b { font-size: 10px; letter-spacing: -.3px; }
+.deckrow .dunlock em { font-style: normal; font-size: 8px; color: #ffd98a; }
+.deckrow .dunlock:active { transform: scale(.97); }
+
+/* ── ② 드링크 버프 표시 ───────────────────────────────────────── */
+/* 로비 전력 배지 줄 */
+.lb-badges .lb-drinkbuff {
+  background: rgba(200, 241, 105, .20); border: 1px solid rgba(140, 190, 60, .60);
+  color: #eaffc2; font-weight: 900; white-space: nowrap;
+}
+/* 로비 컨디션 바(킥오프 옆 반) — 버프가 걸리면 테두리·글자색을 살짝 올린다 */
+.lb-cond.buff { border-color: rgba(200, 241, 105, .62); }
+.lb-cond .lc-buff {
+  font-style: normal; font-size: 8.5px; font-weight: 900;
+  color: #eaffc2; background: rgba(20, 60, 40, .72);
+  border: 1px solid rgba(200, 241, 105, .55); border-radius: 7px;
+  padding: 0 4px; margin-left: 3px;
+}
+/* 컨디션 팝업 한 줄 */
+.cond-buff {
+  margin: 5px 0 4px; padding: 5px 8px; border-radius: 9px;
+  background: rgba(200, 241, 105, .16); border: 1px solid rgba(140, 190, 60, .44);
+  font-size: 9.5px; font-weight: 800; line-height: 1.35; color: #2b4a17; word-break: keep-all;
+}
+.cond-buff b { font-weight: 900; }
+#modal .cond-buff {
+  background: rgba(200, 241, 105, .12); border-color: rgba(140, 190, 60, .40); color: #e9f7d5;
+}

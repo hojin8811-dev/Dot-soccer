@@ -64,6 +64,10 @@
   var mgrLine = null;          /* { key, line, amount, ... } — 홈 팀만 적용 */
   var autoPlan = { on: false, gap: 14, picks: [], idx: 0, nextMin: 0, nextSec: 0, log: [], startedMin: 0 };
   var v131t = { aura: 0, autoFire: 0, aceMark: 0, sweep: 0, sideov: 0, boxcut: 0, lastmin: 0, control: 0, cardLog: [] };
+  /* v173 계측 — 컨디션 드링크 버프(다음 1경기 체력 소모 −15%)가 실제로 걸렸는지.
+     drainK = 엔진이 이 경기에서 곱한 배율 · cards = 이 경기에서 켠 카드 키(보급형 포함) */
+  var v173t = { drainK: 0, cards: [] };
+  function blankV173() { v173t = { drainK: 0, cards: [] }; return v173t; }
   var v131Ace = null;          /* 에이스 마킹 대상 — { name, pos, t } */
   function blankV131() {
     return { aura: 0, autoFire: 0, aceMark: 0, sweep: 0, sideov: 0, boxcut: 0, lastmin: 0, control: 0, cardLog: [] };
@@ -5344,6 +5348,10 @@
 
   function applyCard(def) {
     var fx = def.fx;
+    /* v173 — 보급형 카드도 같은 효과 축(fx)을 쓰므로, 지금 켠 카드를 HUD·오라가
+       그 카드 이름/색으로 보여 주게 여기서 매핑을 갱신한다(문구-동작 일치). */
+    if (def && def.key) { CARD_BY_FX[fx] = def; }
+    v173t.cards.push(def.key || fx);
     /* v60 — 감독 3축이 권하는 추천 카드(예: 압박 감독의 게겐프레싱)는 지속시간 +18% */
     var synDur = cardSyn[def.key] ? Math.round(def.dur * 1.18) : def.dur;
     buffs[fx] = Math.max(buffs[fx] || 0, synDur);
@@ -5548,6 +5556,7 @@
     mgrLine = (config && config.mgrLine) ? config.mgrLine : null;
     autoPlan = { on: false, gap: cardQuota.gap || 14, picks: [], idx: 0, nextMin: 0, nextSec: 0, log: [], startedMin: 0 };
     v131t = blankV131();
+    blankV173();
     canvas = document.getElementById('m-pitch');
     if (!canvas) { return; }
     ctx = canvas.getContext('2d');
@@ -6177,6 +6186,16 @@
   M.isAuto = function () { return autoCards; };
 
   M.handState = hudState;
+  /* ═════════════ v173 QA — 보급형 카드 · 드링크 버프 엔진 배율 ═════════════
+     drainK = 이 경기에서 엔진이 우리 선수 체력 소모에 곱한 배율(버프 없으면 0).
+     cards  = 이 경기에서 켠 카드 키(보급형 bpress/bguard/bpass 포함).
+     hand   = 지금 손패(덱에서 뽑힌 카드 키) — 잠긴 카드가 섞이지 않았는지 본다. */
+  M.v173 = function () {
+    var handKeys = [], i;
+    for (i = 0; i < hand.length; i++) { handKeys.push(hand[i].key); }
+    return { drainK: v173t.drainK, cards: v173t.cards.slice(), hand: handKeys,
+      running: !!M.running, minute: minute() };
+  };
   /* ═════════════ v131 QA — 등급 한도 · 수동 무쿨 · 자동 간격 · 감독 버프 · 카드 24종 ═════════════ */
   M.v131 = function () {
     var i, h, readyMax = 0, arr = [];
@@ -9957,6 +9976,10 @@
       if (p.side === 'home') { drain *= (1 - (v42cfg.medical || 0)); }
       else if (v42cfg.rule && v42cfg.rule.awayPress) { drain *= 1.06; }
       if (v42cfg.rule && v42cfg.rule.drain) { drain *= v42cfg.rule.drain; }
+      /* v173 ③ — 컨디션 드링크 버프: 드링크(600원)를 쓴 구단은 **다음 1경기** 동안
+         선수 체력 소모가 15% 줄어든다(양 팀 중 '우리' 선수만). 배율은 game.js 가
+         v42 페이로드의 drinkDrainK(0.85)로 넘기고, 경기 종료 시 1회 소모(해제)된다. */
+      if (p.side === 'home' && v42cfg.drinkDrainK) { drain *= v42cfg.drinkDrainK; v173t.drainK = v42cfg.drinkDrainK; }
       p.stam = clamp(p.stam - drain * dt, 3, 100);
       /* v130 — 체력 구간 진입 계측(빨강으로 처음 들어간 분을 남긴다) */
       var t130 = tierOf(p);

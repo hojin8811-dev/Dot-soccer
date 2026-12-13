@@ -695,7 +695,12 @@
       formation: '4-2-3-1',
       tactics: 'balanced',
       uiMode: 'basic',
+      /* v173 — 새 구단은 보급형 기본 카드 3장만 보유하고 시작한다. 나머지 24종은 덱 편성 화면에서 금화로 해금. */
       deck: DS.DEFAULT_DECK.slice(),
+      cards: [],
+      cardBuys: 0,
+      /* v173 ③ — 컨디션 드링크 버프(다음 1경기 체력 소모 −15%). 남은 경기 수(0/1) */
+      drinkBuff: 0,
       squad: squad,
       lineup: [],
       bench: [],
@@ -1074,6 +1079,14 @@
       if (!d.career) { d.career = []; }
       if (!d.combos) { d.combos = []; }
       if (!d.deck || !d.deck.length) { d.deck = DS.DEFAULT_DECK.slice(); }
+      /* v173 ② — 전술 카드 해금 상태. 기존 세이브는 S.deck 에 이미 들어 있던 카드를 자동 해금해
+         기존 플레이(편성·경기 중 손패)를 그대로 살리고, 덱에 없던 카드는 잠금으로 둔다. */
+      d.cards = cardMigrate(d);
+      if (typeof d.cardBuys !== 'number' || !isFinite(d.cardBuys) || d.cardBuys < 0) { d.cardBuys = 0; }
+      d.cardBuys = Math.round(d.cardBuys);
+      /* v173 ③ — 드링크 버프(다음 1경기 체력 소모 −15%) 남은 경기 수 */
+      if (typeof d.drinkBuff !== 'number' || !isFinite(d.drinkBuff) || d.drinkBuff < 0) { d.drinkBuff = 0; }
+      d.drinkBuff = d.drinkBuff > 0 ? 1 : 0;
       if (!d.uiMode) { d.uiMode = 'basic'; }
       if (typeof d.smatchTickets !== 'number') { d.smatchTickets = 3; }
       if (!d.transfer || !d.transfer.listings) { d.transfer = { round: -1, listings: [], myListings: [], sold: 0, bought: 0 }; }
@@ -2666,7 +2679,7 @@
         bkCards([
           ['교체 5명', '경기당 최대 <b>5명</b>. 하프타임 추천서는 체력 <b>62%</b>·후반 예상 55% 기준으로 같은 자리(◎) 벤치를 먼저, 없으면 비슷한 자리(○)·인접 자리(△) 미출전 벤치를 1:1로 제안합니다.'],
           ['[자동] · 배속', '[자동]을 켜 두면 다음 경기도 켜진 채 시작합니다. 배속 <b>×1/×2/×4</b> — ×1·×2 는 무료, ×4 는 30일 감독 패스에서 열립니다(×1에서 90분 = 168초).'],
-          ['전술 카드', '모멘텀을 쓰는 승부처 카드 <b>24종</b>, 지속 <b>10~32초</b>. 경기당 개입은 감독 등급이 정합니다 — <b>동 3 · 은 4 · 금 5 · 레전드 6회</b>. 손패는 덱 6장에서 3장, <b>수동은 쿨타임 없음</b>. [자동]은 등급 간격(동 28 · 은 21 · 금 17 · 레 14분)으로 나눠 쏩니다.'],
+          ['전술 카드', '모멘텀을 쓰는 승부처 카드 <b>27종</b>(보급형 3 + 해금 24), 지속 <b>10~32초</b>. 새 구단은 <b>보급형 3장</b>만 보유하고, 나머지는 <b>전술 덱 편성</b>에서 금화로 해금합니다 — <b>1장째 6,000 · 2장째 10,000 · 3장째부터 15,000</b>. 경기당 개입은 감독 등급이 정합니다 — <b>동 3 · 은 4 · 금 5 · 레전드 6회</b>. 손패는 덱 6장에서 3장, <b>수동은 쿨타임 없음</b>. [자동]은 등급 간격(동 28 · 은 21 · 금 17 · 레 14분)으로 나눠 쏩니다.'],
           ['하프타임 팀 토크', '자동 개입 중이거나 지난 경기에서도 교체창·추천서의 회색 상자를 누르면 열립니다. 고른 한마디는 하프타임 창에 표시.'],
           ['승부처 전술 팁', '하프타임·후반에 한 줄 힌트를 띄웁니다(경기당 최대 2회). 이 백과사전 하단의 토글로 끄고 켭니다.']
         ]) +
@@ -2687,7 +2700,7 @@
           ['메디컬 센터', '경기 후 <b>+4</b> (고정 Lv.2)'],
           ['킥오프 게이트', '선발 평균 <b>30</b> 미만이면 킥오프가 잠깁니다 — 휴식·드링크로 30 이상을 채우면 열립니다.'],
           ['무료 팀 휴식', '라운드당 <b>1회</b> · 전원 <b>+4</b>'],
-          ['팀 컨디션 드링크', '<b>600원</b> · 전원 <b>+10</b> (컨디션 40 미만은 <b>+13</b>)'],
+          ['팀 컨디션 드링크', '<b>600원</b> · 전원 <b>+10</b> (컨디션 40 미만은 <b>+13</b>) · <b>다음 1경기 선수 체력 소모 -15%</b> 버프(경기 후 사라짐)'],
           ['개인 컨디션 회복', '<b>60원</b> · 그 선수만 <b>+10</b> (상한 100)'],
           ['광고 회복', '하루 <b>3회</b> · <b>+10</b>']
         ]) +
@@ -2752,7 +2765,7 @@
         '점유·창의·기교(티키타카·변형 점유) → <b>MF</b> · 균형·화합 → <b>전 포지션(조직력)</b>. ' +
         '그 라인에 선 선수의 <b>패스·수비·슛·GK 판정 능력치</b>가 그대로 +N 되어 경기장 판정에 들어갑니다(감독실·마이팀에 표시).</div>' +
         bkCards([
-          ['전술 카드 24종', '<b>카드 한 장이면 경기장이 바로 달라집니다</b> — 24종, 지속 <b>10~32초</b>(경기 내부 시간), 코스트 18~30. 사이드 오버로드 · 에이스 대인 마킹 · 템포 조절 · 스위퍼 키퍼 · 박스 컷백 · 라스트 미닛까지 있고, 카드가 켜진 동안 영향 라인 발밑에 <b>카드 색 오라</b>가 뜹니다.'],
+          ['전술 카드 27종', '<b>카드 한 장이면 경기장이 바로 달라집니다</b> — 27종(보급형 3 + 해금 24), 지속 <b>10~32초</b>(경기 내부 시간), 코스트 18~34. 사이드 오버로드 · 에이스 대인 마킹 · 템포 조절 · 스위퍼 키퍼 · 박스 컷백 · 라스트 미닛까지 있고, 카드가 켜진 동안 영향 라인 발밑에 <b>카드 색 오라</b>가 뜹니다. 보급형 3장은 코스트가 높고 지속이 짧은 입문용이라, 해금 카드를 갖출수록 전술이 강해집니다.'],
           ['카드 사용 한도 (등급)', '<b>동 3 · 은 4 · 금 5 · 레전드 6회</b>. 손패는 덱 6장에서 3장. 한도를 다 쓰면 그 경기에는 더 못 씁니다.'],
           ['수동 — 쿨타임 없음', '직접 누를 때는 <b>카드별 재장전·손패 쿨타임이 없습니다</b>. 모멘텀과 등급 한도 안에서 원하는 타이밍에 바로 연속으로 씁니다.'],
           ['[자동] — 간격 맞춰', '6장 덱에서 등급 한도만큼 <b>무작위로 골라</b> 90분에 고르게 나눠 씁니다 — <b>동 28 · 은 21 · 금 17 · 레전드 14분</b>. 0분에 켜면 동 3장(28·56·84분). <b>30분에 켜면 남은 60분에 동 2장(58·86분)</b> — 몰아 쓰지 않습니다. 자동 카드는 예정된 시각에 나가고 모멘텀은 있는 만큼만 씁니다.'],
@@ -4416,6 +4429,51 @@
   }
   function viewDivision() {
     return S.divView === 1 || S.divView === 2 ? S.divView : S.division;
+  }
+
+  /* ═════════ v173 ② — 전술 카드 해금 ═════════
+     호진 님 지시(2026-12-14): "새 구단은 보급형 기본 전술 카드 3장만 보유" · "나머지는 덱 편성 화면에서
+     금화로 해금 — 1장째 6,000 · 2장째 10,000 · 3장째부터 15,000 상한".
+     · S.cards = 보급형 3장 외에 해금한 카드 키 배열(세이브에 그대로 남는다)
+     · 기존 세이브 호환: 로드 때 cardMigrate 가 S.deck 의 카드를 자동 해금한다 */
+  function cardExtraOwned(d) {
+    var arr = (d && Array.isArray(d.cards)) ? d.cards : [], out = [], i, k;
+    for (i = 0; i < arr.length; i++) {
+      k = arr[i];
+      if (!k || DS.isBasicCard(k) || !DS.cardOf(k)) { continue; }
+      if (out.indexOf(k) >= 0) { continue; }
+      out.push(k);
+    }
+    return out;
+  }
+  function cardMigrate(d) {
+    var out = cardExtraOwned(d), deck = (d && Array.isArray(d.deck)) ? d.deck : [], i, k;
+    for (i = 0; i < deck.length; i++) {
+      k = deck[i];
+      if (!k || DS.isBasicCard(k) || !DS.cardOf(k)) { continue; }
+      if (out.indexOf(k) >= 0) { continue; }
+      out.push(k);
+    }
+    return out;
+  }
+  function cardsOwned() { return DS.BASIC_CARDS.length + cardExtraOwned(S).length; }
+  function cardBuys() {
+    var n = (S && typeof S.cardBuys === 'number' && isFinite(S.cardBuys)) ? S.cardBuys : 0;
+    return Math.max(0, Math.round(n));
+  }
+  function cardUnlocked(key) { return DS.isBasicCard(key) || cardExtraOwned(S).indexOf(key) >= 0; }
+  function cardNextPrice() { return DS.cardUnlockPrice(cardBuys()); }
+  function cardUnlock(key) {
+    var def = DS.cardOf(key), price = cardNextPrice();
+    if (!def || cardUnlocked(key)) { return { ok: false, error: 'owned' }; }
+    if (moneySafe(S.money) < price) { return { ok: false, error: 'poor', price: price }; }
+    S.money = moneySafe(S.money) - price;
+    if (!Array.isArray(S.cards)) { S.cards = []; }
+    S.cards.push(key);
+    S.cardBuys = cardBuys() + 1;
+    S.log.push('S' + (S.season || 1) + ' 전술 카드 해금 — ' + def.name + ' (' + fmt(price) + '원 · ' + S.cardBuys + '장째)');
+    save();
+    return { ok: true, key: key, paid: price, owned: cardsOwned(), next: cardNextPrice(), money: moneySafe(S.money) };
   }
 
   function deckCards() {
@@ -6728,7 +6786,7 @@
     var dcs = deckCards();
     /* v25c (L8) — 덱을 1~2장만 편성하면 실제 손패도 그만큼만 뽑힌다. 안내문을 실제와 맞춘다. */
     var handNow = Math.min(3, dcs.length);
-    return '<div class="sq-card sq-deck"><div class="card-head"><b>전술 카드 덱</b><span class="meta">' + dcs.length + '장 편성 · 손패 ' + handNow + '장 · ' + DS.cardQuotaOf(mgr()).uses + '회</span></div>' +
+    return '<div class="sq-card sq-deck"><div class="card-head"><b>전술 카드 덱</b><span class="meta">' + dcs.length + '장 편성 · ' + T('보유 {n}/{m}', { n: cardsOwned(), m: DS.CARDS.length }) + ' · 손패 ' + handNow + '장 · ' + DS.cardQuotaOf(mgr()).uses + '회</span></div>' +
       '<div class="deckgrid">' + dcs.map(function (d) {
         return '<div class="deckcard" style="--cc:' + d.color + '">' +
           DS.tacticArtHTML(d.key, 'dc-art') +
@@ -6925,9 +6983,10 @@
       attrs = ' type="button" data-act="conddrink"' + (poor ? ' disabled aria-disabled="true"' : '');
       if (poor) { cls += ' off'; }
     }
+    if (drinkBuffOn()) { cls += ' buff'; }
     return '<button class="' + cls + '"' + attrs +
       ' title="경기 후 컨디션 — ' + condCostText() + ' · ' + COND_GATE + ' 아래면 킥오프가 잠깁니다">' +
-      '<span class="lc-main">💚 ' + main + '</span>' +
+      '<span class="lc-main">💚 ' + main + (drinkBuffOn() ? ' <em class="lc-buff">🧃 -' + DRINK_BUFF_PCT + '%</em>' : '') + '</span>' +
       '<span class="lc-sub">' + sub + '</span></button>';
   }
 
@@ -7212,6 +7271,8 @@
         '<span class="' + (S.condition < COND_WARN ? 'b-coral' : '') + '">컨디션 <b>' + S.condition + '</b></span>' +
         /* v145 — 승부처 부스트를 켜 두었으면 다음 경기 카드에 배지로 알린다 */
         (mpBoostArmed() ? '<span class="b-gold lb-boost">🔥 ' + esc(T('부스트')) + '</span>' : '') +
+        /* v173 ③ — 드링크 버프가 다음 1경기에 걸려 있다는 것을 로비에서 바로 보이게 */
+        (drinkBuffOn() ? '<span class="b-lime lb-drinkbuff" title="' + esc(T('다음 1경기 선수 체력 소모 -{p}% · 경기 후 사라집니다', { p: DRINK_BUFF_PCT })) + '">🧃 -' + DRINK_BUFF_PCT + '%</span>' : '') +
         '</div>' +
         '<div class="lb-scout">' + (isCup ? 'FA컵 단판 · ' : '상대 ') +
         esc(oppFormation(opp)) + (scH ? ' · ' + esc(scH.styleName) + ' · 압박 ' + scH.press + ' · 주 루트 ' + esc(scH.mainLaneKo) : ' · 전력 ' + effPowOf(opp)) +
@@ -8467,6 +8528,11 @@
       '<div class="cond-row"><span>선발 평균 컨디션</span><b class="' + (S.condition < COND_WARN ? 'coral' : 'lime') + '">' + S.condition + '</b>' +
       '<span class="tiny muted" style="margin-left:auto">지친 선수 ' + tiredCount() + '명</span></div>' +
       '<div class="cond-bar"><i class="' + (S.condition < COND_WARN ? 'low' : '') + '" style="width:' + clamp(S.condition, 0, 100) + '%"></i></div>' +
+      /* v173 ③ — 드링크 버프가 걸려 있으면 선발 평균 바로 아래에 한 줄로 보여 준다 */
+      (drinkBuffOn()
+        ? '<div class="cond-buff">🧃 <b>' + esc(T('드링크 버프 적용 중')) + '</b> · ' +
+          esc(T('다음 1경기 선수 체력 소모 -{p}% · 경기 후 사라집니다', { p: DRINK_BUFF_PCT })) + '</div>'
+        : '') +
       '<div class="ct-list">' + condTiredRowsHTML(4) + '</div>' +
       /* v172 ① — 회복만이 아니라 '벤치로 돌리는' 길을 바로 옆에 둔다 */
       '<div class="cond-rot-note">' + T('지친 선발은 컨디션 좋은 벤치 멤버와 교체하거나 회복하세요.') + '</div>' +
@@ -8481,7 +8547,9 @@
       (restAvailable() ? T('무료 휴식 가능') : T('무료 휴식 사용함')) + ' · ' +
       T('킥오프 게이트 {n}', { n: COND_GATE }) + '</div>' +
       '<button class="btn primary wide" data-act="condrest" ' + (restAvailable() ? '' : 'disabled') + '>팀 휴식 · 무료 (전원 컨디션 +' + restGainNow() + ')</button>' +
-      '<button class="btn dark wide" style="margin-top:5px" data-act="conddrink" ' + (S.money < DRINK_PRICE ? 'disabled' : '') + '>컨디션 드링크 · ' + fmt(DRINK_PRICE) + ' (전원 +' + DS.V106.drinkGain + ', 지친 선수 +' + (DS.V106.drinkGain + DS.V106.drinkTiredBonus) + ')</button>' +
+      '<button class="btn dark wide" style="margin-top:5px" data-act="conddrink" ' + (S.money < DRINK_PRICE && drinksHeld() <= 0 ? 'disabled' : '') + '>' +
+        (drinksHeld() > 0 ? '드링크 1장 사용 (보유 ' + drinksHeld() + '장)' : '컨디션 드링크 · ' + fmt(DRINK_PRICE)) +
+        ' (전원 +' + DS.V106.drinkGain + ' · 🧃 ' + T('다음 1경기 -{p}%', { p: DRINK_BUFF_PCT }) + ')</button>' +
       (adRewardLeft('cond') > 0 ? '<button class="btn dark wide" style="margin-top:5px" data-act="adcond">📺 광고 보고 회복 +' + DS.V106.drinkGain + ' (' + adRewardLeft('cond') + '/3)</button>' : '') +
       '</div>';
   }
@@ -10195,20 +10263,37 @@
     openCouponSheet('<b>🎟 ' + esc(code) + '</b> · ' + esc(sum) + ' ' + esc(T('지급 완료')), 'ok');
     return { ok: true, code: code, got: got, money: moneySafe(S.money), drinks: drinksHeld() };
   }
+  /* ═════════ v173 ③ — 컨디션 드링크 버프 ═════════
+     호진 님 지시(2026-12-14): "드링크(600원) 사용 시 컨디션 회복에 더해 '다음 1경기 체력 소모 -15%' 버프".
+     · 켜지면 다음 경기 1회만: 경기 엔진(match.js)이 우리 선수 체력 소모를 ×0.85,
+       경기 후 컨디션 소모(finishMatch)도 ×0.85 (두 곳 모두 같은 배율).
+     · 경기 종료 시 1회 소모(해제). 고별전은 체력 소모가 없으므로 소모하지 않고 남긴다.
+     · 다시 마시면 1경기분으로 갱신(중첩 없음). */
+  var DRINK_BUFF_K = 0.85, DRINK_BUFF_PCT = 15;
+  function drinkBuffOn() { return !!(S && S.drinkBuff > 0); }
+  function drinkBuffTake() { if (!S) { return false; } S.drinkBuff = 1; return true; }
+  function drinkBuffTagHTML(cls) {
+    if (!drinkBuffOn()) { return ''; }
+    return '<span class="drinkbuff' + (cls ? ' ' + cls : '') + '" title="' + esc(T('다음 1경기 선수 체력 소모 -{p}% · 경기 후 사라집니다', { p: DRINK_BUFF_PCT })) + '">' +
+      '🧃 ' + esc(T('드링크 버프 · 다음 1경기 -{p}%', { p: DRINK_BUFF_PCT })) + '</span>';
+  }
+
   /* 드링크 한 장 쓰기 — 보유분이 있으면 금화를 받지 않는다(쿠폰 지급분 우선 소모) */
   function drinkUse() {
     var have = drinksHeld(), cg = DS.V106.drinkGain;
     if (have > 0) {
       S.drinks = have - 1;
       teamCond(cg, { tiredBonus: DS.V106.drinkTiredBonus, tiredBelow: 40 });
+      drinkBuffTake();
       save();
-      return { ok: true, paid: 0, left: S.drinks, gain: cg, avg: S.condition };
+      return { ok: true, paid: 0, left: S.drinks, gain: cg, avg: S.condition, buff: 1 };
     }
     if (moneySafe(S.money) < DRINK_PRICE) { return { ok: false, error: 'poor' }; }
     S.money = moneySafe(S.money) - DRINK_PRICE;
     teamCond(cg, { tiredBonus: DS.V106.drinkTiredBonus, tiredBelow: 40 });
+    drinkBuffTake();
     save();
-    return { ok: true, paid: DRINK_PRICE, left: 0, gain: cg, avg: S.condition };
+    return { ok: true, paid: DRINK_PRICE, left: 0, gain: cg, avg: S.condition, buff: 1 };
   }
 
   /* ═════════════ v133 — 파산 시트 (1~3시즌 보호 · 4시즌부터 실제 파산) ═════════════
@@ -11209,10 +11294,23 @@
      deckpick → deckModal() 재렌더로 들어오는 순간 방금 고른 변경이 사라졌다. */
   function deckModal() {
     if (!deckDraft) { deckDraft = S.deck.slice(); }
-    var cards = '', i, d, on;
+    var cards = '', i, d, on, locked, nextP = cardNextPrice(), owned = cardsOwned();
+    /* v173 ② — 보유하지 않은 카드도 목록에 세우고, 그 자리에서 금화로 해금한다.
+       해금 가격은 '지금 다음 1장' 기준(1장째 6,000 · 2장째 10,000 · 3장째부터 15,000 상한 고정). */
     for (i = 0; i < DS.CARDS.length; i++) {
       d = DS.CARDS[i];
+      locked = !cardUnlocked(d.key);
       on = deckDraft.indexOf(d.key) >= 0;
+      if (locked) {
+        cards += '<div class="deckrow lock" data-k="' + d.key + '">' +
+          '<span class="dr-art" style="--cc:' + d.color + '">' + DS.tacticArtHTML(d.key) +
+          '<em style="color:' + d.color + '">' + d.tag + '</em></span>' +
+          '<span class="dtxt"><b>' + d.name + ' <em>M ' + d.cost + '</em></b>' +
+          '<span>🔒 ' + T('잠금 — 해금하면 덱에 넣을 수 있습니다') + '</span></span>' +
+          '<button type="button" class="dunlock" data-act="cardunlock" data-k="' + d.key + '">' +
+          '<b>' + fmt(nextP) + '</b><em>' + T('해금') + '</em></button></div>';
+        continue;
+      }
       cards += '<button class="deckrow' + (on ? ' on' : '') + '" data-act="deckpick" data-k="' + d.key + '">' +
         '<span class="dr-art" style="--cc:' + d.color + '">' + DS.tacticArtHTML(d.key) +
         '<em style="color:' + d.color + '">' + d.tag + '</em></span>' +
@@ -11224,6 +11322,12 @@
       '<div class="tiny muted" style="margin-bottom:6px">경기 중 손패는 덱에서 ' + Math.min(3, deckDraft.length) + '장' +
       (deckDraft.length < 3 ? '만(덱이 ' + deckDraft.length + '장) 뽑힙니다' : '이 뽑힙니다') +
       '. 모멘텀을 모아 원하는 타이밍에 발동하세요.</div>' +
+      '<div class="deckown">' +
+        '<span>' + T('보유 카드 {n}/{m}장', { n: owned, m: DS.CARDS.length }) + '</span>' +
+        '<span class="do-next">' + (owned < DS.CARDS.length
+          ? T('다음 해금 {p}', { p: fmt(nextP) })
+          : T('전체 해금 완료')) + '</span>' +
+      '</div>' +
       cards +
       '<button class="btn primary wide" style="margin-top:8px" data-act="decksave">덱 저장</button>');
   }
@@ -12018,7 +12122,8 @@
         (r.cond.noCost
           ? ' <span class="tiny muted">고별전 — 체력 소모 없음 · 뛴 ' + r.cond.played + '명 −0 · 벤치 ' + r.cond.rested + '명도 그대로</span>'
           : ' <span class="tiny muted">' + (r.cond.result === 'W' ? '승리 — 소모 완화' : (r.cond.result === 'D' ? '무승부 — 보통' : '패배 — 기본 피로')) +
-            (r.cond.played ? ' · 뛴 ' + r.cond.played + '명 −' + r.cond.cost + ' · 벤치 ' + r.cond.rested + '명 +' + r.cond.benchRecover : '') + '</span>') +
+            (r.cond.played ? ' · 뛴 ' + r.cond.played + '명 −' + r.cond.cost + ' · 벤치 ' + r.cond.rested + '명 +' + r.cond.benchRecover : '') +
+            (r.cond.buff ? ' · 🧃 ' + T('드링크 버프 -{p}% 적용', { p: r.cond.buff }) : '') + '</span>') +
         '</b></div>' : '') +
       '<div class="rline"><span>MVP</span><b style="margin-left:auto">' + esc(r.mvp.name) + ' (' + r.mvpRating.toFixed(1) + ')</b></div></div>' +
       coachReview(r) +
@@ -13316,6 +13421,10 @@
     var condCost = condCostOf(win ? 'W' : (draw ? 'D' : 'L'));
     /* v137 — 고별전은 친선 이벤트 경기: 선발·교체 모두 체력/컨디션 변동 0(벤치 회복도 없다 → 팀 컨디션 그대로) */
     var noCond = (kind === 'farewell');
+    /* v173 ③ — 드링크 버프: 이 경기의 체력 소모 −15%(엔진의 경기 중 소모와 같은 배율).
+       버프는 **경기 종료 시 1회 소모(해제)** — 고별전은 체력 소모가 없어 남겨 둔다. */
+    var drinkUsed = drinkBuffOn() && !noCond;
+    if (drinkUsed) { condCost = Math.round(condCost * DRINK_BUFF_K * 10) / 10; }
     if (noCond) { condCost = 0; }
     var playedIds = {}, ri, rp;
     /* v172 ⑤ — GK 경기 후 컨디션 소모도 필드와 **동일**(v168b 의 33% 를 1로 복구).
@@ -13347,8 +13456,11 @@
       }
     }
     syncTeamCond();
+    /* v173 ③ — 버프 1회 소모(해제): 이 경기에 실제로 적용됐을 때만 */
+    if (drinkUsed) { S.drinkBuff = 0; }
     var condOut = { before: condBefore, after: S.condition, delta: S.condition - condBefore,
       cost: condCost, medical: medK, result: win ? 'W' : (draw ? 'D' : 'L'),
+      buff: drinkUsed ? DRINK_BUFF_PCT : 0,
       played: played, rested: rested, benchRecover: DS.V106.benchRecover, tired: dropped.slice(0, 4),
       noCost: noCond,
       partial: minsOut.filter(function (x) { return x.min < 90; }).slice(0, 6) };
@@ -18112,6 +18224,12 @@
       }
       out.auraKey = auraNow.key;
     }
+    /* v173 ③ — 컨디션 드링크 버프: 다음 1경기 우리 선수 체력 소모 ×0.85(엔진 실측 배율).
+       실제 소모(해제)는 finishMatch 가 경기 종료 때 한다. 고별전은 체력 소모가 없어 제외. */
+    if (drinkBuffOn() && kind !== 'farewell') {
+      out.drinkDrainK = DRINK_BUFF_K;
+      out.drinkBuff = DRINK_BUFF_PCT;
+    }
     /* v145 — 승부처 부스트(MP 12 로 켠 다음 1경기): 시작 모멘텀 +15 · 카드 코스트 −5.
        실제 발동(해제)은 startMatch 가 페이로드를 만든 직후 mpBoostConsume 이 한다. */
     if (mpBoostArmed()) {
@@ -19754,10 +19872,29 @@
     if (act === 'deckpick') {
       if (!deckDraft) { deckDraft = S.deck.slice(); }
       var dk = t.getAttribute('data-k'), di = deckDraft.indexOf(dk);
+      /* v173 ② — 잠긴 카드는 덱에 넣을 수 없다(해금 버튼으로만 금화 사용) */
+      if (!cardUnlocked(dk)) { toast(T('잠긴 카드입니다 — 금화로 해금한 뒤 덱에 넣을 수 있습니다')); return; }
       if (di >= 0) { if (deckDraft.length <= 1) { toast('최소 1장은 필요합니다.'); return; } deckDraft.splice(di, 1); }
       else if (deckDraft.length >= 6) { toast('덱은 6장까지입니다. 하나를 빼세요.'); return; }
       else { deckDraft.push(dk); }
       deckModal(); return;
+    }
+    /* v173 ② — 전술 카드 해금: 덱 편성 화면의 [6,000 해금] 버튼.
+       해금한 카드는 덱에 빈자리가 있으면 바로 한 칸 넣어 준다(해금 → 다시 눌러 추가하는 두 번을 줄인다). */
+    if (act === 'cardunlock') {
+      var uk = t.getAttribute('data-k'), ur = cardUnlock(uk);
+      if (!ur.ok) {
+        if (ur.error === 'poor') { toast(T('금화가 부족합니다 — 해금 {p}원', { p: fmt(ur.price) })); }
+        else { toast(T('이미 보유한 카드입니다')); }
+        return;
+      }
+      if (!deckDraft) { deckDraft = S.deck.slice(); }
+      var uAdd = false;
+      if (deckDraft.indexOf(uk) < 0 && deckDraft.length < 6) { deckDraft.push(uk); uAdd = true; }
+      deckModal();
+      toast('🔓 ' + DS.cardOf(uk).name + ' ' + T('해금') + ' · -' + fmt(ur.paid) + '원' +
+        (uAdd ? ' · ' + T('덱에 추가') : '') + ' · ' + T('다음 해금 {p}', { p: fmt(ur.next) }));
+      return;
     }
     if (act === 'decksave') {
       if (!deckDraft.length) { return; }
@@ -19816,8 +19953,10 @@
       if (pendingStart) { openConditionModal(pendingStart.kind, pendingStart.opt); }
       else { renderAll(); }
       toast(du.paid
-        ? '컨디션 드링크 · 전원 컨디션 +' + cg + ' (지친 선수 +' + (cg + DS.V106.drinkTiredBonus) + ') · 평균 ' + S.condition
-        : '드링크 1장 사용 · 전원 컨디션 +' + cg + ' · 남은 드링크 ' + du.left + '장 · 평균 ' + S.condition);
+        ? '컨디션 드링크 · 전원 컨디션 +' + cg + ' (지친 선수 +' + (cg + DS.V106.drinkTiredBonus) + ') · 평균 ' + S.condition +
+          ' · 🧃 ' + T('다음 1경기 체력 소모 -{p}%', { p: DRINK_BUFF_PCT })
+        : '드링크 1장 사용 · 전원 컨디션 +' + cg + ' · 남은 드링크 ' + du.left + '장 · 평균 ' + S.condition +
+          ' · 🧃 ' + T('다음 1경기 체력 소모 -{p}%', { p: DRINK_BUFF_PCT }));
       return;
     }
     if (act === 'condclub') { closeModal(); setTab('club'); return; }
@@ -20017,8 +20156,9 @@
         var di = drinkUse();
         if (!di.ok) { toast('금화가 부족합니다.'); return; }
         renderAll();
-        toast(di.paid ? '컨디션 드링크 · 전원 컨디션 +' + DS.V106.drinkGain + ' · 평균 ' + S.condition
-                      : '드링크 1장 사용 · 전원 컨디션 +' + DS.V106.drinkGain + ' · 남은 드링크 ' + di.left + '장 · 평균 ' + S.condition);
+        toast((di.paid ? '컨디션 드링크 · 전원 컨디션 +' + DS.V106.drinkGain + ' · 평균 ' + S.condition
+                      : '드링크 1장 사용 · 전원 컨디션 +' + DS.V106.drinkGain + ' · 남은 드링크 ' + di.left + '장 · 평균 ' + S.condition) +
+          ' · 🧃 다음 1경기 체력 소모 -' + DRINK_BUFF_PCT + '%');
       }
       else { if (S.money < 900) { toast('금화가 부족합니다.'); return; } S.money -= 900; teamCond(12); save(); renderAll(); toast('회복 파티 · 전원 컨디션 +12'); }
       return;
@@ -22095,6 +22235,29 @@
 
   DS.game = {
     state: function () { return S; },
+    /* v173 — 전술 카드 해금 상태 · 드링크 버프 QA 훅 */
+    cards: {
+      basic: function () { return DS.BASIC_CARDS.slice(); },
+      owned: function () { return cardsOwned(); },
+      total: function () { return DS.CARDS.length; },
+      price: function () { return cardNextPrice(); },
+      buys: function () { return cardBuys(); },
+      unlocked: function (key) { return cardUnlocked(key); },
+      list: function () { return cardExtraOwned(S).slice(); },
+      locked: function () {
+        var out = [], i;
+        for (i = 0; i < DS.CARDS.length; i++) { if (!cardUnlocked(DS.CARDS[i].key)) { out.push(DS.CARDS[i].key); } }
+        return out;
+      },
+      unlock: function (key) { return cardUnlock(key); }
+    },
+    drinkBuff: {
+      on: function () { return drinkBuffOn(); },
+      pct: function () { return DRINK_BUFF_PCT; },
+      k: function () { return DRINK_BUFF_K; },
+      /* v173 — 한 경기를 치르지 않고도 '다음 경기 버프'를 켜 둔다(검수 하네스 전용 · 드링크와 같은 상태) */
+      arm: function (v) { S.drinkBuff = (v === false || v === 0) ? 0 : 1; save(); return S.drinkBuff; }
+    },
     /* v89 — 구단 비서 QA 훅(검수 하네스 전용) */
     secretary: {
       state: function () { return secState(); },

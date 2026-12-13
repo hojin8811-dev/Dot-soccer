@@ -1429,6 +1429,21 @@
      v131 — 카드 1장을 켜면 **경기장 안에서 바로 느껴지도록** 지속시간을 +4~6초 올리고
      코스트를 2~4 낮췄다(득점 밸런스는 엔진 계수로 따로 잡았다). affects = 발밑 오라가 붙는 라인. */
   var CARDS = [
+    /* ── v173 — 보급형 기본 전술 카드 3장 (새 구단이 처음 받는 입문용 덱) ──
+       호진 님 지시(2026-12-14): "새 구단은 보급형 기본 전술 카드 3장만 보유하고 시작" +
+       "해금 카드보다 코스트가 높거나 지속시간이 짧은 입문용".
+       효과 축(fx)은 해금 카드와 같은 계열을 쓰되, 같은 축의 상위 카드보다
+       코스트가 높고(34/32/30) 지속이 짧다(14/16/16초) — 게겐프레싱 30/28 · 원톱 봉쇄 26/30 · 후방 빌드업 20/30.
+       그래서 한 번 쓰면 모멘텀을 더 먹고 더 빨리 꺼진다. 나머지 24종은 잠금 상태로 시작한다. */
+    { key: 'bpress',   name: '보급형 압박',      en: 'BASIC PRESS', tag: '압박', icon: 'press', basic: true,
+      cost: 34, dur: 14, color: '#9ba65e', affects: 'ALL',
+      desc: '전원이 한 발씩 나가 공을 몰아붙인다. 짧게 끝나는 입문용 압박이다.', fx: 'press' },
+    { key: 'bguard',   name: '보급형 수비',      en: 'BASIC BLOCK', tag: '수비', icon: 'shield', basic: true,
+      cost: 32, dur: 16, color: '#6b8aa6', affects: 'DF',
+      desc: '수비 라인을 내려 골문 앞을 지킨다. 짧게 끝나는 입문용 수비다.', fx: 'def' },
+    { key: 'bpass',    name: '보급형 짧은 패스', en: 'BASIC PASS',  tag: '전개', icon: 'boot', basic: true,
+      cost: 30, dur: 16, color: '#6f9c78', affects: 'DF',
+      desc: '골키퍼부터 짧게 이어 가며 점유를 지킨다. 짧게 끝나는 입문용 전개다.', fx: 'build' },
     { key: 'gegen',    name: '게겐프레싱',      en: 'GEGENPRESS',  tag: '압박', icon: 'press',
       cost: 30, dur: 28, color: '#e2553f', affects: 'ALL',
       desc: '전원이 앞으로 나가 6초 안에 공을 되찾는다. 태클 성공률 · 상대 패스 실패율 급증.', fx: 'press' },
@@ -1510,12 +1525,25 @@
     for (i = 0; i < CARDS.length; i++) { if (CARDS[i].key === key) { return CARDS[i]; } }
     return null;
   };
-  DS.DEFAULT_DECK = ['gegen', 'halfspace', 'isolate', 'build', 'tikitaka', 'longshot'];
+  /* v173 — 새 구단은 '보급형 기본 전술 카드 3장'만 들고 시작한다(나머지 24종은 해금 대상). */
+  DS.BASIC_CARDS = ['bpress', 'bguard', 'bpass'];
+  DS.isBasicCard = function (key) { return DS.BASIC_CARDS.indexOf(key) >= 0; };
+  /* v173 — 전술 덱 편성 화면의 단계별 해금 가격: 1장째 6,000 · 2장째 10,000 · 3장째부터 15,000 상한 고정.
+     buys = 그 구단이 **지금까지 금화로 해금한 장수**(0부터). 기존 세이브의 자동 해금 카드는 세지 않는다 —
+     그래서 새 구단도 기존 구단도 '첫 해금 6,000' 에서 같은 사다리로 시작한다. */
+  DS.CARD_UNLOCK_PRICES = [6000, 10000, 15000];
+  DS.cardUnlockPrice = function (buys) {
+    var n = Math.max(0, Math.round(buys || 0));
+    var P = DS.CARD_UNLOCK_PRICES;
+    return P[Math.min(n, P.length - 1)];
+  };
+  DS.DEFAULT_DECK = DS.BASIC_CARDS.slice();
   /* v39 — 덱 편성 모달의 빠른 묶음 (v131 — 24종을 6개 묶음으로 나눠 한눈에 보여 준다) */
   /* v39 — 덱 목록에서 새 카드에 NEW 배지를 붙인다 */
   DS.NEW_CARDS = ['sideover', 'acemark', 'control', 'sweeper', 'boxcut', 'lastmin'];
   DS.NEW_CARDS_V39 = ['false9', 'invert', 'counter', 'target', 'parkbus', 'jokersub'];
   DS.CARD_GROUPS = [
+    { key: 'basic',  name: '보급형', keys: ['bpress', 'bguard', 'bpass'] },
     { key: 'attack', name: '공격', keys: ['halfspace', 'linebreak', 'longshot', 'false9', 'target', 'sideover', 'boxcut'] },
     { key: 'press',  name: '압박', keys: ['gegen', 'trigger', 'counter'] },
     { key: 'defense', name: '수비', keys: ['isolate', 'offside', 'parkbus', 'acemark', 'sweeper'] },
