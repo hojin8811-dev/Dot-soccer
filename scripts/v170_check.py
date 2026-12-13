@@ -468,6 +468,32 @@ with sync_playwright() as pw:
         ck(not ERRS, 'D9 콘솔 오류 0', ' | '.join(ERRS[:2]))
         ck(not [x for x in HERR if 'favicon' not in x], 'D10 HTTP 4xx/404 0', ' | '.join(HERR[:2]))
         ctx.close()
+        # ── D-반대 사례: 트로피 없는 잔류 시즌에는 공유 버튼이 없어야 한다 ──
+        ctx, pg = new_ctx(br)
+        seed(pg, make_save())          # 기본 전력(승격 기대 없음)
+        to_lobby(pg)
+        pg.evaluate("()=>{const g=DS.game; for(let i=0;i<42;i++){ if(!g.simRound()) break; } g.renderAll(); }")
+        pg.wait_for_timeout(1200)
+        close_sec(pg); dismiss(pg); close_sec(pg)
+        pg.click('[data-act="tab"][data-tab="home"]')
+        pg.wait_for_timeout(900)
+        close_sec(pg); dismiss(pg)
+        rv2 = pg.evaluate("()=>{const r=DS.game.state().seasonReview; return r?{rank:r.rank,out:r.outcome}:null;}")
+        print('   negative season:', rv2)
+        b2 = pg.query_selector('[data-act="seasonreview"]')
+        if b2:
+            b2.click()
+            pg.wait_for_timeout(1500)
+        s1 = pg.evaluate("()=>!!document.querySelector('#modal [data-act=\"share\"]')")
+        go2 = pg.query_selector('#modal [data-act="awtoreview"]')
+        if go2:
+            go2.click()
+            pg.wait_for_timeout(1400)
+        s2 = pg.evaluate("()=>!!document.querySelector('#modal [data-act=\"share\"]')")
+        ck((rv2 and (rv2['out'] != '승격' and rv2['rank'] != 1)) and not s1 and not s2,
+           'D11 잔류 시즌(트로피 0)에는 시상식·결산 공유 버튼 0', '%s / ceremony=%s review=%s' % (rv2, s1, s2))
+        shot(pg, 'v170-21-ceremony-no-share')
+        ctx.close()
 
     # ── E. 영어 화면 ─────────────────────────────────────────
     if want('i18n'):
