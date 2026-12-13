@@ -1,0 +1,44 @@
+/* v169b — 밀당 협상이 '깎는 협상'으로 바뀌면서 생긴 표기 3종.
+   ① 이긴 라운드(nego-why.win) 초록 · 진 라운드(nego-why.held) 회색
+   ② 표시가 대비 인하율(nego-diff em) 초록 · '표시가 그대로'(em.held) 회색
+   ③ 표시가 기준선(nego-base) 작은 회색 글씨, 도장 화면 인하 한 줄(nego-cut) */
+.nego-why.win {
+  color: #1d3b07;
+  background: linear-gradient(170deg, #d6fb8a, #a8da4e);
+  border-color: #9ccb45;
+}
+.nego-why.held {
+  color: #cfe3d4;
+  background: rgba(255, 255, 255, .05);
+  border-color: rgba(255, 255, 255, .14);
+}
+.nego-diff em { color: #8ff0a8; }
+.nego-diff em.held { color: #a9c2b4; }
+.nego-diff .nego-base {
+  display: inline-block;
+  margin-left: 6px;
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 700;
+  color: rgba(233, 244, 221, .55);
+}
+.nego-note em.nego-cut { font-style: normal; font-weight: 900; color: #8ff0a8; }
+.nego-note em.nego-cut.held { color: #a9c2b4; }
+
+/* 844×390 — 밀당 시트가 가로 한 화면에 들어오게: 배너·히어로·KV·이유 줄을 조여
+   [한 번 더 밀기]/[이 가격으로 도장] 버튼이 화면 밖으로 밀리지 않게 한다. */
+@media (max-height: 420px) {
+  #modal .nego-sheet .sheet-body > .story-banner { height: 54px; margin: 0 0 6px; }
+  #modal .nego-sheet .story-banner img { height: 54px; }
+  #modal .nego-sheet .nego { gap: 4px; }
+  #modal .nego-sheet .nego-hero { padding: 4px 6px; }
+  #modal .nego-sheet .nego-face { width: 42px; height: 42px; }
+  #modal .nego-sheet .nego-id b { font-size: 13px; }
+  #modal .nego-sheet .nego-kv { padding: 2px 8px; }
+  #modal .nego-sheet .nego-why { padding: 5px 8px; font-size: 9.5px; line-height: 1.4; }
+  #modal .nego-sheet .nego-diff { font-size: 10.5px; }
+  #modal .nego-sheet .nego-diff .nego-base { font-size: 8.5px; margin-left: 4px; }
+  #modal .nego-sheet .nego-note { font-size: 9px; line-height: 1.4; }
+  #modal .nego-sheet .nego-btns { margin-top: 0; }
+}
+

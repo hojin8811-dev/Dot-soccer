@@ -81,7 +81,7 @@
   var CUP_GATES = [6, 12, 18, 24, 30];
   var CUP_PRIZE = [900, 1500, 2400, 3600, 6000];
   var CUP_FANS = [40, 60, 90, 130, 220];
-  var CUP_CHAMP = 12000;
+  var CUP_CHAMP = 7800;            /* v169b — 호진 님 '1안': FA컵 우승 덩어리 상금 12,000 → 7,800(−35%). 라운드 통과 상금은 그대로 */
   /* v148 ⑤ — 호진님 지시: "2부 준우승 이나 fa컵 준우승 소액이라도 줘".
      기존 경제(원정 수입·게이트·드링크·우승 상금)는 그대로 두고, 준우승 두 자리에만 소액을 더한다.
        · FA컵 준우승(결승 패배) 3,800원 — 우승 12,000원의 약 32%. 결승에서 진 그 경기 직후 입금.
@@ -2618,7 +2618,7 @@
         ]) +
         bkSec('⏱', '경기 운영', '90분을 어떻게 쓰는가') +
         bkCards([
-          ['교체 5명', '경기당 최대 <b>5명</b>. 하프타임 추천서는 체력 <b>62%</b>·후반 예상 55% 기준으로 같은 포지션 벤치를 1:1로 제안합니다.'],
+          ['교체 5명', '경기당 최대 <b>5명</b>. 하프타임 추천서는 체력 <b>62%</b>·후반 예상 55% 기준으로 같은 자리(◎) 벤치를 먼저, 없으면 비슷한 자리(○)·인접 자리(△) 미출전 벤치를 1:1로 제안합니다.'],
           ['[자동] · 배속', '[자동]을 켜 두면 다음 경기도 켜진 채 시작합니다. 배속 <b>×1/×2/×4</b> — ×1·×2 는 무료, ×4 는 30일 감독 패스에서 열립니다(×1에서 90분 = 168초).'],
           ['전술 카드', '모멘텀을 쓰는 승부처 카드 <b>24종</b>, 지속 <b>10~32초</b>. 경기당 개입은 감독 등급이 정합니다 — <b>동 3 · 은 4 · 금 5 · 레전드 6회</b>. 손패는 덱 6장에서 3장, <b>수동은 쿨타임 없음</b>. [자동]은 등급 간격(동 28 · 은 21 · 금 17 · 레 14분)으로 나눠 쏩니다.'],
           ['하프타임 팀 토크', '자동 개입 중이거나 지난 경기에서도 교체창·추천서의 회색 상자를 누르면 열립니다. 고른 한마디는 하프타임 창에 표시.'],
@@ -2688,8 +2688,8 @@
           ['2부 리그', '20팀 · 38라운드 · <b>1~2위 자동 승격</b> · 3~6위 승격 PO'],
           ['1부 리그', '20팀 · 38라운드 · 1~4 UCL · 5~6 UEL · <b>18~20 강등</b>'],
           ['FA컵', '32강→결승 <b>5라운드</b> · 단판 · 무승부 승부차기 · 게이트 6/12/18/24/30R'],
-          ['대륙 챔피언스', '16강→결승 · 게이트 7/14/21/28R · 우승 상금 <b>20,000</b> + 명성 70'],
-          ['클럽 월드컵', '8팀 8강→결승 · 게이트 12/20/30R · 우승 <b>48,000</b> + 명성 110'],
+          ['대륙 챔피언스', '16강→결승 · 게이트 7/14/21/28R · 우승 상금 <b>14,000</b> + 명성 70'],
+          ['클럽 월드컵', '8팀 8강→결승 · 게이트 12/20/30R · 우승 <b>33,600</b> + 명성 110'],
           ['국가대표 월드컵', '<b>4시즌마다</b> — <b>1부 우승 시즌</b>에 첫 제안, 그 뒤 4시즌 간격 · <b>조별 3경기</b>(2승 이상 → 4강) → 4강 → 결승 = 최대 <b>5경기</b> · 무승부는 승부차기'],
           ['S매치', '이용권 <b>3장</b> · 친선 · 챌린지(보상 2배) · 테마 4팀(전력 68~96) · 유저 대전']
         ]) +
@@ -5621,7 +5621,7 @@
     offer: 'assets/story/story-offer.webp',
     retire: 'assets/story/story-retire.webp',   /* v137 — 은퇴식 전용(팬들의 박수·꽃다발) */
     /* ═════════════ v141 8대 장면 — 실제 모달·연출 화면에 배너로 깔린다 ═════════════ */
-    negotiate: 'assets/story/story-negotiate.webp',   /* 이적 협상 — 협상 테이블 밑당 */
+    negotiate: 'assets/story/story-negotiate.webp',   /* 이적 협상 — 협상 테이블 밀당 */
     signed: 'assets/story/story-signed.webp',         /* 이적 확정·오피셜 입단 */
     champion: 'assets/story/story-champion.webp',     /* 리그 우승·1부 승격 세리모니 */
     contract: 'assets/story/story-contract.webp',     /* 감독 취임·재계약 서명 */
@@ -5635,7 +5635,7 @@
     youthrelease: { tag: '방출', ic: '🎒', title: '라커룸 뒷모습 — 작별' },
     national: { tag: '국가대표', ic: '🎖', title: '국가대표 소집 통지서' },
     offer: { tag: '빅클럽', ic: '🌍', title: '해외 빅클럽 오퍼' },
-    negotiate: { tag: '이적 협상', ic: '🤝', title: '협상 테이블 — 밑당의 시간' },
+    negotiate: { tag: '이적 협상', ic: '🤝', title: '협상 테이블 — 밀당의 시간' },
     signed: { tag: '오피셜', ic: '✍️', title: '영입 확정 — 유니폼을 들고' },
     champion: { tag: '우승', ic: '🏆', title: '트로피를 들다' },
     contract: { tag: '계약', ic: '📜', title: '감독 계약서에 서명하다' },
@@ -9333,17 +9333,35 @@
      · 자금이 모자라면 버튼을 잠그고 '얼마가 모자란지'를 그 자리에서 보여 준다. */
   var negoSess = null;
   var negoBusy = false;
+  /* v169b — 밀당이 '값을 올리는' 역전 구조였다: 표시가 22,250 → 26,250(+18%) → 29,700(+33%).
+     이적센터 안내는 "협상으로 이적료를 깎거나"인데, 영입 화면으로 들어가면 영입할수록 손해였다
+     (호진 님 지시: "깍아주는"). 이제 밀당은 **깎는 협상**이다 — 이길 때마다 그 시점 금액의 5~15%를
+     내리고, 지면 그 값 그대로다. 표시가보다 오르는 일은 없다(역전 제거). */
   var NEGO_WHY = {
     player: [
-      '구단이 "이 금액으론 안 됩니다" — 이적료를 조금 더 부르고 있습니다.',
-      '선수가 "이 구단 비전이 맞나" 고민하며 조건을 올려 왔습니다.',
-      '다른 구단이 더 높은 금액을 제시했다며 역제안이 왔습니다.',
-      '에이전트가 "주급·이적료를 조금만 더" 하며 버티고 있습니다.'
+      '구단이 "이 정도면 보내겠습니다" — 이적료를 깎아 줬습니다.',
+      '에이전트가 "조금만 맞춰 주시죠" — 조건을 낮춰 왔습니다.',
+      '다른 구단 제안을 견줘 보더니 상대가 값을 내렸습니다.',
+      '선수가 새 구단 비전에 끌려 이적료를 양보하게 했습니다.'
     ],
     manager: [
-      '감독이 "계약 기간·대우를 더 주셔야" 하며 조건을 올려 왔습니다.',
-      '감독이 구단 비전과 전력 보강 계획을 물으며 계약금을 더 요구합니다.',
-      '다른 구단에서도 감독에게 손을 내밀었다며 재협상을 요청합니다.'
+      '감독이 "여기서 시작하죠" — 계약금을 깎아 줬습니다.',
+      '감독이 구단 계획을 듣고 조건을 낮춰 왔습니다.',
+      '다른 구단 제안을 견줘 보더니 계약금이 내려왔습니다.'
+    ]
+  };
+  /* 지고 들어간 라운드 — 원가(그 시점 금액) 유지. 표시가를 넘기지는 않는다. */
+  var NEGO_HELD = {
+    player: [
+      '구단이 "이 금액으론 안 됩니다" — 표시가에서 못 내려왔습니다.',
+      '에이전트가 "지금은 때가 아닙니다" — 값을 그대로 유지합니다.',
+      '다른 구단이 더 큰 금액을 불렀다며 버팁니다.',
+      '선수가 "조금 더 생각해 보겠다"며 값을 지키고 있습니다.'
+    ],
+    manager: [
+      '감독이 "계약금은 그대로여야 합니다" — 조건을 유지합니다.',
+      '다른 구단 제안을 이유로 버팁니다.',
+      '감독이 "구단 계획을 더 보고 싶다"며 값을 지키고 있습니다.'
     ]
   };
 
@@ -9351,17 +9369,43 @@
     if (rarity === 'legend' || rarity === 'geum' || (typeof ovr === 'number' && ovr >= 82)) { return 2; }
     return 1;
   }
-  function negoRaise(fee) {
-    var k = 1.10 + Math.random() * 0.10;             /* +10~20% */
-    return Math.max(50, Math.round(fee * k / 50) * 50);
+  /* 한 라운드를 이겼을 때 — 그 시점 금액의 5~15% 인하(50원 단위). 표시가보다 내려가기만 한다. */
+  function negoCut(fee) {
+    var k = 0.85 + Math.random() * 0.10;
+    var v = Math.round(fee * k / 50) * 50;
+    return Math.max(200, Math.min(fee - 50, v));
   }
+  /* 라운드 승률 — 이적시장 [협상] 버튼(doNegotiate)과 같은 식을 쓴다: 1회차 68%, 2회차 52% */
+  function negoOdds(tries) { return 0.68 - (tries || 0) * 0.16; }
   function negoWhy(kind, i) {
     var list = NEGO_WHY[kind] || NEGO_WHY.player;
-    return list[(i || 0) % list.length];
+    return T(list[(i || 0) % list.length]);
+  }
+  function negoWhyHeld(kind, i) {
+    var list = NEGO_HELD[kind] || NEGO_HELD.player;
+    return T(list[(i || 0) % list.length]);
+  }
+  /* 한 라운드 판정 — 이기면 깎고, 지면 그대로 둔다 */
+  function negoRound(s) {
+    var tries = Math.max(0, (s.bump | 0) - 1);
+    s.prev = s.fee;
+    if (chance(negoOdds(tries))) {
+      s.win = true;
+      s.fee = negoCut(s.fee);
+      s.why = negoWhy(s.kind, tries);
+    } else {
+      s.win = false;
+      s.why = negoWhyHeld(s.kind, tries);
+    }
   }
   function negoFeeOf(s) {
     if (!s) { return 0; }
     return s.kind === 'player' ? marketFee(s.fee, s.fromId) : Math.round(s.fee);
+  }
+  /* 화면에 보이는 금액(구단별 할인 반영) — diff·표시가를 같은 기준으로 보여 주기 위한 것 */
+  function negoShowFee(s, raw) {
+    if (!s) { return 0; }
+    return s.kind === 'player' ? marketFee(raw, s.fromId) : Math.round(raw);
   }
 
   function negoStart(kind, id) {
@@ -9408,9 +9452,10 @@
       '<span class="nego-sub">' + esc(String(s.pos || '')) + (s.age ? ' · ' + s.age + '세' : '') +
       (s.ovr != null ? ' · OVR ' + s.ovr : '') + '</span>' +
       '<span class="chip" style="background:' + rc.color + '22;color:' + rc.color + '">' + rc.name + '</span></div></div>';
-    var kv = '<div class="nego-kv"><span>' + (s.kind === 'player' ? '이적료' : '계약금') + '</span><b>' + fmt(feeNow) + '</b></div>' +
-      (s.kind === 'player' && s.wage ? '<div class="nego-kv"><span>주급</span><b>' + fmt(s.wage) + '</b></div>' : '') +
-      '<div class="nego-kv"><span>보유 자금</span><b class="' + (short ? 'red' : '') + '">' + fmt(S.money) + '</b></div>';
+    /* v169b — 영어 화면에서 '이적료·주급·보유 자금'이 로마자로 새지 않게 사전에 건다 */
+    var kv = '<div class="nego-kv"><span>' + esc(T(s.kind === 'player' ? '이적료' : '계약금')) + '</span><b>' + fmt(feeNow) + '</b></div>' +
+      (s.kind === 'player' && s.wage ? '<div class="nego-kv"><span>' + esc(T('주급')) + '</span><b>' + fmt(s.wage) + '</b></div>' : '') +
+      '<div class="nego-kv"><span>' + esc(T('보유 자금')) + '</span><b class="' + (short ? 'red' : '') + '">' + fmt(S.money) + '</b></div>';
     var body, cls = '';
     if (s.stale) {
       /* v145 — 매물이 사라졌거나 창이 닫혔다: 협상 단계 대신 안내 + [이적시장으로] */
@@ -9421,37 +9466,49 @@
           : T('화면에 보이던 조건은 그대로 남아 있지만, 매물이 바뀌어 이 협상은 마무리할 수 없습니다. 새 매물에서 다시 협상해 주세요.')) + '</span></div>' +
         head + kv +
         '<div class="nego-btns"><button class="btn primary grow" data-act="negocancel">' + esc(T('이적시장으로')) + '</button></div>';
-      setSheet(s.kind === 'player' ? '영입 협상 · 선수' : '영입 협상 · 감독',
+      setSheet(s.kind === 'player' ? T('영입 협상 · 선수') : T('영입 협상 · 감독'),
         storyBannerHTML('negotiate') + '<div class="nego" data-stage="stale">' + body + '</div>', 'nego-sheet');
       return;
     }
     if (s.stage === 'offer') {
       body = head + kv +
-        '<div class="nego-note">상대와 접촉합니다. 등급·OVR에 따라 <b>' + s.bounces + '번</b>의 역제안이 올 수 있습니다 ' +
-        '(이적료·계약금이 10~20% 오른 조건). 재협상해서 마지막에 도장을 찍으면 영입이 확정됩니다.</div>' +
+        '<div class="nego-note">' + (s.kind === 'player'
+          ? T('상대와 접촉합니다. 등급·OVR에 따라 {n}번까지 밀당할 수 있습니다 — 이길 때마다 이적료가 5~15% 내려가고, 지면 그 값 그대로입니다. 표시가보다 오르지는 않습니다. 마지막에 도장을 찍으면 영입이 확정됩니다.', { n: s.bounces })
+          : T('상대와 접촉합니다. 등급·OVR에 따라 {n}번까지 밀당할 수 있습니다 — 이길 때마다 계약금이 5~15% 내려가고, 지면 그 값 그대로입니다. 표시가보다 오르지는 않습니다. 마지막에 도장을 찍으면 선임이 확정됩니다.', { n: s.bounces })) + '</div>' +
         (short ? '<div class="nego-lack">자금이 ' + fmt(lack) + ' 모자랍니다 — 먼저 선수를 내놓거나 자금을 마련하세요.</div>' : '') +
         '<div class="nego-btns"><button class="btn primary grow" data-act="negooffer"' + (short ? ' disabled' : '') + '>영입 제안</button>' +
         '<button class="btn ghost" data-act="negocancel">취소</button></div>';
     } else if (s.stage === 'counter') {
+      /* v169b — 깎인 값을 한 줄로: 표시가 → 지금 금액 · 표시가 대비 −n% (오르면 안 된다) */
+      var baseShow = negoShowFee(s, s.base), cutPct = Math.round((1 - feeNow / baseShow) * 100);
+      if (cutPct < 0) { cutPct = 0; }
+      var more = s.bump < s.bounces;
       body = head + kv +
-        '<div class="nego-why">' + esc(s.why) + '</div>' +
-        '<div class="nego-diff">' + (s.kind === 'player' ? '이적료' : '계약금') + ' ' + fmt(s.prev) +
-        ' → <b>' + fmt(feeNow) + '</b> <em>+' + Math.round((s.fee / s.base - 1) * 100) + '%</em></div>' +
+        '<div class="nego-why' + (s.win ? ' win' : ' held') + '">' + esc(s.why) + '</div>' +
+        '<div class="nego-diff">' + (s.kind === 'player' ? '이적료' : '계약금') + ' ' + fmt(negoShowFee(s, s.prev)) +
+        ' → <b>' + fmt(feeNow) + '</b> ' +
+        (cutPct > 0 ? '<em>−' + cutPct + '%</em> <i class="nego-base">' + esc(T('표시가')) + ' ' + fmt(baseShow) + '</i>' : '<em class="held">' + esc(T('표시가 그대로')) + '</em>') + '</div>' +
         (short ? '<div class="nego-lack">자금이 ' + fmt(lack) + ' 모자랍니다 — 이 조건은 지금 받아들일 수 없습니다.</div>' : '') +
-        '<div class="nego-btns"><button class="btn primary grow" data-act="negocounter"' + (short ? ' disabled' : '') + '>재제안 · ' + fmt(feeNow) + '</button>' +
+        '<div class="nego-btns"><button class="btn primary grow" data-act="negocounter"' + (short ? ' disabled' : '') + '>' +
+        esc(more ? T('한 번 더 밀기') : T('이 가격으로 도장')) + '</button>' +
         '<button class="btn ghost" data-act="negocancel">취소</button></div>';
     } else {
       cls = 'nego-stamp-on';
+      var baseShow2 = negoShowFee(s, s.base), cutPct2 = Math.round((1 - feeNow / baseShow2) * 100);
+      if (cutPct2 < 0) { cutPct2 = 0; }
       body = head + kv +
         '<div class="nego-stamp">✓ 조건 합의 — 이제 도장만 남았습니다</div>' +
         '<div class="nego-note">최종 ' + (s.kind === 'player' ? '이적료 ' : '계약금 ') + '<b>' + fmt(feeNow) + '</b>' +
-        (s.kind === 'player' ? ' · 주급 ' + fmt(s.wage) : '') + '</div>' +
+        (s.kind === 'player' ? ' · 주급 ' + fmt(s.wage) : '') +
+        (cutPct2 > 0
+          ? ' · <em class="nego-cut">' + esc(T('표시가')) + ' ' + fmt(baseShow2) + ' → −' + cutPct2 + '%</em>'
+          : ' · <em class="nego-cut held">' + esc(T('표시가 그대로')) + '</em>') + '</div>' +
         (short ? '<div class="nego-lack">자금이 ' + fmt(lack) + ' 모자랍니다 — 도장을 찍을 수 없습니다.</div>' : '') +
         '<div class="nego-btns"><button class="btn primary grow" data-act="negostamp"' + (short ? ' disabled' : '') + '>도장 찍고 ' +
         (s.kind === 'player' ? '영입 확정' : '선임 확정') + '</button>' +
         '<button class="btn ghost" data-act="negocancel">취소</button></div>';
     }
-    setSheet(s.kind === 'player' ? '영입 협상 · 선수' : '영입 협상 · 감독',
+    setSheet(s.kind === 'player' ? T('영입 협상 · 선수') : T('영입 협상 · 감독'),
       storyBannerHTML('negotiate') + '<div class="nego" data-stage="' + s.stage + '">' + body + '</div>', 'nego-sheet');
   }
 
@@ -9500,10 +9557,8 @@
     if (!s || s.stage !== 'offer') { return; }
     var why = negoStaleCode(s);
     if (why) { s.stale = why; negoRender(); toast('⚠ ' + negoStaleText(why)); return; }
-    s.prev = s.fee;
-    s.why = negoWhy(s.kind, 0);
     s.bump = 1;
-    s.fee = negoRaise(s.base);
+    negoRound(s);
     s.stage = 'counter';
     negoRender();
   }
@@ -9514,10 +9569,8 @@
     var whyC = negoStaleCode(s);
     if (whyC) { s.stale = whyC; negoRender(); toast('⚠ ' + negoStaleText(whyC)); return; }
     if (s.bump < s.bounces) {
-      s.prev = s.fee;
       s.bump += 1;
-      s.why = negoWhy(s.kind, s.bump - 1);
-      s.fee = negoRaise(s.fee);
+      negoRound(s);
       negoRender();
       return;
     }
@@ -13844,7 +13897,9 @@
     /* v114 — 1부 1위 9,000→18,000 · 2부 1위 4,700→8,000 (15시즌 실측: 우승 상금 실효 8,060원) */
     var top = div === 1 ? 18000 : 8000, low = div === 1 ? 1800 : 900;
     var v = top + (low - top) * ((r - 1) / 19);
-    if (div === 1 && r === 1) { v += 3400; }
+    /* v169b — 1부 상위권만 사선으로 깎는다(1위 0.62 → 20위 1.00). 우승 보너스는 인하율을 곱하지 않고 따로 더한다. */
+    if (div === 1) { v *= (0.62 + 0.38 * ((r - 1) / 19)); }
+    if (div === 1 && r === 1) { v += 2000; }
     /* v107 — 비서 서브(시즌 상금) */
     if (DS.V107 && typeof S !== 'undefined' && S) { v *= (1 + secSubV('prize')); }
     /* v98 ⑨ — 시즌 상금도 ×INCOME_K 로 쪼인다 (v114 — 0.75 · v133 — 0.62) */
@@ -14979,7 +15034,7 @@
       fit = advFit(b.pos, outP.pos);
       if (!fit.score) { continue; }              /* 골키퍼↔필드플레이어처럼 자리가 안 맞으면 추천하지 않는다 */
       /* v130 — 벤치 후보는 컨디션이 넉넉한 선수·올라운더(ALL)를 먼저 본다 */
-      val = fit.score + b.ovr * 0.9 + ((b.apt && b.apt[outP.pos]) || 1) * 1.2 +
+      val = fit.score + (fit.m === '◎' ? 12 : (fit.m === '○' ? 4 : 0)) + b.ovr * 0.9 + ((b.apt && b.apt[outP.pos]) || 1) * 1.2 +
         ((typeof b.cond === 'number' ? b.cond : 100) - 70) * 0.35 + (b.allRounder ? 8 : 0);
       if (!best || val > best.val) { best = { b: b, fit: fit, val: val }; }
     }
@@ -15088,7 +15143,7 @@
       '<div class="adv-head"><b>📋 수석코치 하프타임 교체 추천서</b>' +
         '<span class="adv-meta">전반 ' + st.minute + "' · " + st.score[0] + ' : ' + st.score[1] +
         ' · 남은 교체 ' + st.subsLeft + '/' + (st.subsMax || 5) + '회</span></div>' +
-      '<div class="adv-sub">컨디션 우선 · 경기 중 체력·평점·경고를 함께 봐 최대 ' + ADV.maxRows + '명 · 같은 포지션 미출전 벤치를 1:1로 붙였습니다</div>' +
+      '<div class="adv-sub">' + esc(T('컨디션 우선 · 경기 중 체력·평점·경고를 함께 봐 최대 {n}명 · 같은 자리(◎) 벤치를 먼저, 없으면 비슷한 자리(○)·인접 자리(△) 미출전 벤치를 1:1로 붙였습니다', { n: ADV.maxRows })) + '</div>' +
       '<div class="adv-scroll">';
     for (i = 0; i < advDone.length; i++) { html += advDoneHTML(advDone[i]); }
     if (rows.length) {
