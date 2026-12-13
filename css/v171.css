@@ -1,0 +1,365 @@
+/*! 꼬마일레븐 FC v171 — PC 큰 화면에서는 모바일 가로(844×390 ≈ 2.164:1) 비율 프레임 안에 게임을 담는다.
+   ═══════════════════════════════════════════════════════════════════════════════════════════
+
+   [1] 프레임
+   · 대상: PC/대화면(min-width 960px · min-height 520px) — 1280×720 · 1920×1080 · 1280×1080 등.
+     실제 폰 가로(844×390 · 740×360 · 915×412)와 세로(390×844)는 이 미디어 쿼리에 걸리지 않으므로
+     기존처럼 100vw × 100dvh 꽉 찬 화면 그대로다(모바일 동작 불변).
+   · 크기: width = min(92vw, 900px, 88vh × 844/390), height 는 항상 844:390.
+     어두운 배경(body) 가운데에 둥근 모서리 + 그림자로 떠 있는 '모바일 화면 한 장'처럼 보인다.
+   · #app 뿐 아니라 #app 바깥의 #title-splash(타이틀) · #opening(오프닝 4컷) 과
+     position:fixed 로 뷰포트를 덮던 오버레이(#m-sec · #m-iap · #m-iap-ad · #m-iap-rw · #m-exit · 언어 시트)도
+     같은 사각형을 쓴다 — 프레임 밖으로 튀어나오지 않는다.
+     #app 안의 #modal·#m-overlay·#m-cutin·#toast 는 원래 absolute 라 프레임 안에 그대로 들어간다.
+
+   [2] 안쪽 레이아웃 = 모바일 가로와 같은 값
+   · 이 게임은 height 기준 @media 로 화면을 조인다(max-height:560/460/430/420/412/400 등).
+     PC 창은 높이가 720·1080 이라 그 규칙들이 걸리지 않고, 반대로 '높은 화면용'(min-height:700) 규칙이 걸려
+     전술 카드·사이드바가 커지며 프레임(416px) 밖으로 넘쳤다.
+   · 그래서 844×390 에서 실제로 걸리는 max-height 규칙 30블록의 '속 내용'만 아래 [2-2] 에 그대로 옮겨 적었다
+     (원본 파일:줄 을 주석으로 남겼다 — 원본을 고치면 여기도 함께 봐야 한다).
+   · [2-1] 은 '높은 화면용' 규칙이 프레임에서도 걸려 커진 값을 모바일 기본값으로 되돌리는 보정이다.
+   · [2-3] 은 vh 단위로 계산하던 한 곳을 프레임 높이 기준으로 바꾼 것이다.
+   ═══════════════════════════════════════════════════════════════════════════════════════════ */
+
+@media (min-width: 960px) and (min-height: 520px) {
+  :root {
+    --ds-fw: min(92vw, 900px, calc(88vh * 844 / 390));
+    --ds-fh: calc(var(--ds-fw) * 390 / 844);
+    --ds-fr: 16px;
+    --ds-rim: 0 0 0 1px rgba(200, 241, 105, .16);
+    --ds-shadow: 0 24px 66px rgba(0, 0, 0, .62), 0 2px 8px rgba(0, 0, 0, .5);
+  }
+
+  html, body { background: #04120e; }
+  body {
+    align-items: center;
+    background:
+      radial-gradient(120% 86% at 50% 42%, #0b2b24 0%, #071e19 46%, #030c0a 100%);
+  }
+
+  /* ── [1] 게임 화면(#app) = 모바일 가로 프레임 ───────────────────────── */
+  #app {
+    width: var(--ds-fw);
+    max-width: none;
+    height: var(--ds-fh);
+    aspect-ratio: 844 / 390;
+    flex: 0 0 auto;
+    border-radius: var(--ds-fr);
+    overflow: hidden;
+    box-shadow: var(--ds-shadow), var(--ds-rim);
+  }
+
+  /* 타이틀(접속) 화면 · 오프닝 4컷 — 화면이 아니라 프레임을 채운다.
+     그림은 둘 다 2.16:1 이라 cover 크롭이 없고, titleLayout() 이 이 사각형 크기로
+     '게임 시작' 리본·검은망고 배지·다른 작품 배너 자리를 계산한다(모바일과 같은 비율). */
+  #title-splash,
+  .opening {
+    inset: auto;
+    left: 50%;
+    top: 50%;
+    width: var(--ds-fw);
+    height: var(--ds-fh);
+    aspect-ratio: 844 / 390;
+    transform: translate(-50%, -50%);
+    border-radius: var(--ds-fr);
+    overflow: hidden;
+    box-shadow: var(--ds-shadow), var(--ds-rim);
+  }
+
+  /* position:fixed 로 뷰포트를 덮던 오버레이들 — 프레임 안으로 들어온다 */
+  #m-sec,
+  .iap,
+  .iap-ad,
+  .ia-dim,
+  #m-exit {
+    inset: auto;
+    left: 50%;
+    top: 50%;
+    right: auto;
+    bottom: auto;
+    width: var(--ds-fw);
+    height: var(--ds-fh);
+    aspect-ratio: 844 / 390;
+    transform: translate(-50%, -50%);
+    border-radius: var(--ds-fr);
+    overflow: hidden;
+  }
+  #m-sec { padding: 0; }
+
+  /* ── [2-1] '높은 화면용'(min-height:700) 규칙이 프레임에서도 걸려 커진 값 → 모바일(844×390) 값 ── */
+  .hand.v7 { gap: 4px; }
+  .tcard.v7 { flex: 1 1 0; max-height: 76px; padding: 3px 5px; gap: 5px; }
+  .tcard.v7 .tc-face { width: 46px; height: 31px; border-radius: 7px; }
+  .tcard.v7 .tag { font-size: 6.5px; }
+  .tcard.v7 .nm { font-size: 9.5px; margin-top: 1px; }
+  .tcard.v7 .cd { font-size: 7.5px; height: 10px; }
+  .tcard.v7 .cost { font-size: 8px; }
+  .tcard.v7 .cost em { font-size: 9.5px; }
+  .tc-desc { display: none; font-size: 8px; line-height: 1.35; margin-top: 2px; }
+  .m-side .tcard.v7 { flex: 1 1 auto; }
+
+  /* css/style.css:1558 — 원래 @media(orientation: landscape) and (max-height: 560px) */
+  .m-side .mom-hint { display: none; }
+  .m-side .hand.v7 { gap: 3px; }
+  .m-side .tl-strip { height: 30px; }
+  .m-side .m-acts .btn { height: 30px; }
+
+  /* css/style.css:1619 — 원래 @media(orientation: landscape) and (max-height: 420px) */
+  /* 아주 낮은 가로: 벤치·모드 줄 간격을 조금 조여 전술판에 높이를 넘긴다 */
+  .sq { gap: 4px; }
+  .sq-left { gap: 4px; }
+  .sq-bench { padding: 2px 5px; }
+  .sq-bench .pcard { padding: 3px 2px; }
+  .sq-bench .pcard .ph { width: 32px; height: 32px; }
+  .sq-bench .pcard .pb { height: 10px; }
+
+  /* css/style.css:2101 — 원래 @media(max-height: 560px) */
+  .mom-scale { display: none; }
+  .mom-hint { font-size: 7px; margin-top: 2px; }
+
+  /* css/style.css:2169 — 원래 @media(max-height: 560px) */
+  .gd-card { padding: 7px 9px 6px; }
+  .gd-step { padding: 2px 0; }
+  .gd-tx b { font-size: 10px; }
+  .gd-tx em { font-size: 7.5px; }
+  .gd-foot { margin-top: 3px; padding-top: 3px; }
+  .gd-step .btn { height: 26px; }
+  .gd-no { width: 17px; height: 17px; font-size: 9px; }
+  .gd-card .card-head { margin-bottom: 3px; }
+
+  /* css/style.css:2257 — 원래 @media(max-height: 560px) */
+  .sheet.rv-sheet .sheet-body { column-count: 2; column-gap: 10px; }
+  .sheet.rv-sheet .sheet-body > * { break-inside: avoid; }
+  .sheet.rv-sheet .rv-sec { margin-top: 5px; padding: 5px 7px; }
+  .sheet.rv-sheet .rv-hero { padding: 6px 8px; }
+  .sheet.rv-sheet .sheet-body > .btn { margin-top: 5px !important; }
+
+  /* css/style.css:2540 — 원래 @media(max-height: 460px) */
+  .tb-chip.tb-snd { width: 24px; font-size: 11px; }
+
+  /* css/style.css:2556 — 원래 @media(orientation: landscape) and (max-height: 560px) */
+  .m-side { gap: 3px; padding: 4px 5px 4px; }
+  .m-side .mom { padding: 4px 6px 4px; margin-bottom: 0; }
+  .m-side .mom-buffs { margin-top: 3px; }
+  .m-side .mom-top { margin-bottom: 3px; }
+  .m-side .mom-top .val { font-size: 12px; }
+  .m-side .mom-bar { height: 5px; }
+  .m-side .mom-hint { margin-top: 2px; font-size: 7px; line-height: 1.2; }
+  .m-side .m-live { gap: 2px; padding: 3px 5px 4px; }
+  .m-side .m-live .lv-row { height: 12px; }
+  /* 지친 선수가 없을 때의 안내 줄은 자리만 차지한다 — 낮은 화면에서는 접는다 */
+  .m-side .m-live .lv-tired.none { display: none; }
+  .m-side .tcard.v7 { min-height: 40px; max-height: 54px; padding: 2px 5px; gap: 5px; }
+  .m-side .tcard.v7 .tc-face { width: 48px; height: 32px; }
+  .m-side .tcard.v7 .nm { font-size: 10px; }
+  .m-side .tcard.v7 .cd { height: 9px; }
+  .m-side .tl-strip { height: 30px; }
+  .m-side .m-acts .btn { height: 30px; }
+
+  /* css/style.css:2579 — 원래 @media(orientation: landscape) and (max-height: 400px) */
+  .m-side { gap: 2px; padding: 3px 5px; }
+  .m-side .mom { padding: 3px 6px; }
+  .m-side .mom-top { margin-bottom: 2px; }
+  .m-side .mom-bar { height: 4px; }
+  .m-side .hand.v7 { gap: 2px; }
+  .m-side .m-mission { margin-bottom: 2px; padding: 2px 6px; }
+  .m-side .m-mission .mm-bar { margin-top: 2px; }
+  .m-side .m-mission .mm-hint { margin-top: 1px; font-size: 8px; }
+  .m-side .m-live { gap: 1px; padding: 2px 5px 3px; }
+  .m-side .m-live .lv-row { height: 11px; }
+  .m-side .m-live .lv-rate { height: 11px; }
+
+  /* css/style.css:3302 — 원래 @media(max-height: 420px) */
+  .sub-panel { padding: 8px 10px; }
+  .sub-head b { font-size: 12px; }
+  .sub-min { margin-bottom: 4px; }
+  .sub-mood { margin: -1px 0 3px; }
+  .sub-list { max-height: 104px; }
+  .sub-item { min-height: 26px; padding: 3px 5px; }
+  .sub-btns .btn, .sub-halfbtns .btn { height: 28px; }
+  .sub-halfbtns { margin-top: 4px !important; }
+
+  /* css/style.css:3378 — 원래 @media(max-height: 412px) */
+  .gb-tab { height: 25px; }
+  .gb-lead { margin-bottom: 4px; }
+  .gb-row { padding: 4px 0; }
+  .gb-note { margin-top: 4px; padding: 4px 6px; }
+  .gb-opt { margin-top: 5px; padding-top: 5px; }
+
+  /* css/style.css:3992 — 원래 @media(orientation: landscape) and (max-height: 430px) */
+  .lb-cond { height: 34px; padding: 0 8px; }
+  .lb-cond .lc-main { font-size: 10.5px; }
+  .lb-cond .lc-sub { font-size: 8px; }
+  .lb-cta-row { gap: 6px; }
+  .lb-hero-in { padding: 7px 10px 8px; }
+  .lb-kick { font-size: 8.5px; padding: 1px 6px; }
+  .lb-rnd { font-size: 16px; letter-spacing: -.5px; }
+  .lb-rnd em { font-size: 9.5px; }
+  .lb-venue { font-size: 8px; }
+  .lb-teams { min-height: 0; overflow: hidden; gap: 4px; }
+  .lb-team { padding: 2px 2px 3px; gap: 0; }
+  .lb-team canvas { width: 20px; height: 24px; }
+  .lb-team b { font-size: 8.5px; line-height: 1.15; }
+  .lb-team span { font-size: 7.5px; line-height: 1.15; }
+  .lb-vs b { font-size: 10px; }
+  .lb-vs span { font-size: 6.5px; }
+  .lb-badges { margin: 1px 0 3px; gap: 3px; }
+  .lb-badges span { font-size: 7.5px; padding: 1px 5px; }
+  .lb-badges b { font-size: 9px; }
+  .lb-scout { font-size: 8px; line-height: 1.25; margin-bottom: 3px; }
+  .lb-mu { margin: 0 0 4px; padding: 2px 6px; font-size: 8px; }
+  .lb-kickbtn { height: 34px; font-size: 12.5px; }
+  .lb-mini { margin-top: 4px; gap: 5px; }
+  .lb-mini button { height: 40px; min-height: 40px; font-size: 9px; }
+
+  /* css/style.css:4512 — 원래 @media(max-height: 460px) */
+  .tb-sec .tb-face { width: 15px; height: 15px; }
+
+  /* css/style.css:5360 — 원래 @media(orientation: landscape) and (max-height: 400px) */
+  .iap-body { padding: 4px 10px 6px; }
+  .iap-note { margin-bottom: 4px; padding: 4px 8px; }
+  .ib-card.ksec { padding: 4px; }
+
+  /* css/style.css:6412 — 원래 @media(orientation: landscape) and (max-height: 470px) */
+  .m-side .mom-buffs { flex-wrap: nowrap; overflow: hidden; max-height: 20px; }
+  .m-side .buffchip.v25 { flex: 0 0 auto; white-space: nowrap; }
+  .m-side .buffchip.v25.more { background: rgba(200, 241, 105, .26); color: #eaffb8; font-weight: 900; padding: 1px 5px; }
+  .m-side .mom { flex: 0 0 auto; }
+  /* 미션 카드의 설명 한 줄을 접어 그 높이를 버튼 자리로 돌린다 (제목·진행도는 그대로) */
+  .m-side .m-mission .mm-hint { display: none; }
+  .m-side .m-mission { padding: 2px 6px 3px; }
+
+  /* css/style.css:6473 — 원래 @media(max-height: 420px) */
+  .nego-hero { padding: 5px 7px; }
+  .nego-face { width: 46px; height: 46px; }
+  .nego-note { font-size: 9px; line-height: 1.45; }
+  .nego-btns .btn { height: 34px; font-size: 11.5px; }
+
+  /* css/style.css:6516 — 원래 @media(orientation: landscape) and (max-height: 420px) */
+  .tabbar button .tb-ico { width: 30px; height: 30px; }
+  .tabbar button { font-size: 8px; }
+
+  /* css/style.css:6909 — 원래 @media(orientation: landscape) and (max-height: 400px) */
+  /* 844×390 — 대상 카드를 한 줄로 눌러 목록·버튼 자리를 확보한다 */
+  #modal .sheet.sf-sheet .sf-target { padding: 5px 8px; margin-bottom: 4px; }
+  #modal .sheet.sf-sheet .sf-row { padding: 2px 0; }
+  #modal .sheet.sf-sheet .sf-t-name { font-size: 12px; }
+
+  /* css/style.css:7184 — 원래 @media(orientation: landscape) and (max-height: 420px) */
+  #m-sec .fdc-grid { gap: 4px; overflow: visible; padding-right: 0; }
+  #m-sec .fdc-card { min-height: 0; padding: 2px 3px; gap: 0; border-radius: 8px; }
+  #m-sec .fdc-f { font-size: 15px; line-height: 1.05; }
+  #m-sec .fdc-n { font-size: 10px; line-height: 1.1; }
+  #m-sec .fdc-k { font-size: 7px; line-height: 1.1; }
+  #m-sec .fdc-l { display: none; }
+
+  /* css/style.css:7556 — 원래 @media(orientation: landscape) and (max-height: 420px) */
+  /* 390 높이에서 배지 38px가 들어갈 자리를 만든다 — 정보 손실 없이 여백·중복 줄만 덜어낸다.
+  (상대 전술 한 줄은 아래 스카우팅 카드에 그대로 있어 여기서는 접는다) */
+  .lobby .lb-hero-in { padding-bottom: 4px; }
+  .lobby { row-gap: 6px; }
+  .wk-badge { min-height: 40px; height: 40px; padding: 3px 8px; }
+
+  /* css/style.css:7579 — 원래 @media(orientation: landscape) and (max-height: 420px) */
+  #screen-home .lb-mini { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  #screen-home .lb-mini::-webkit-scrollbar { display: none; }
+  #screen-home .lb-mini button { flex: 1 1 0; min-width: 0; }
+
+  /* css/style.css:7621 — 원래 @media(orientation: landscape) and (max-height: 400px) */
+  /* 390 높이(폰 가로 기본) — 히어로 안에서 '반쯤 잘리는' 줄은 접는다.
+  남기는 것: 다음 경기 머리 · 양 팀 · 배지 · 스카우팅 · 성향 상성(tc). 접는 것: 다음 라운드 줄 · 전술 팁 줄 */
+  .lb-nextup, .lb-mu { display: none; }
+  .lb-tc { margin-top: 2px; }
+
+  /* css/style.css:8137 — 원래 @media(max-height: 560px) and (orientation: landscape) */
+  .sheet.cpn-sheet .sheet-body {
+  display: grid; grid-template-columns: 1fr 1.25fr; gap: 6px 10px; align-content: start;
+  }
+  .cpn-lead { grid-column: 1; margin-bottom: 0; }
+  .cpn-form { grid-column: 1; }
+  .cpn-msg { grid-column: 1; }
+  .cpn-list { grid-column: 2; grid-row: 1 / span 3; margin-top: 0; }
+  .cpn-foot { grid-column: 1 / -1; margin-top: 2px; }
+  .cpn-card { min-height: 42px; }
+
+  /* css/v123.css:105 — 원래 @media(orientation: landscape) and (max-height: 430px) */
+  #screen-home .lb-hero { min-height: 140px; }
+  #screen-home .lb-teams { min-height: 42px; }
+  #screen-home .lb-scout { margin-bottom: 3px; }
+
+  /* css/v127.css:16 — 원래 @media(orientation: landscape) and (max-height: 430px) and (min-width: 701px) */
+  #screen-home.has-brief .lobby {
+  height: calc(var(--ds-fh) - 128px);
+  height: calc(var(--ds-fh) - 128px);
+  }
+
+  /* css/v135.css:66 — 원래 @media(max-height: 420px) */
+  .v135-ph { height: 38px; }
+  .v135-lead { font-size: 9px; padding: 4px 6px; }
+  .v135-sub { margin: 5px 2px 4px; font-size: 10px; }
+  .v135-name { margin-top: 6px; }
+  .v135-spec { margin: 6px 0; }
+  .v135-claim { height: 34px; font-size: 13px; }
+  .v135-note { display: none; }
+
+  /* css/v141.css:73 — 원래 @media(max-height: 430px) */
+  .story-banner { height: 92px; }
+  .card > .story-banner, .card .story-banner { height: 78px; }
+  .rv-sec .story-banner { height: 70px; }
+  .story-banner .sb-title { font-size: 11.5px; bottom: 5px; }
+
+  /* css/v142.css:138 — 원래 @media(max-height: 400px) */
+  .mb-head { padding: 5px 8px 5px 9px; }
+  .mb-tab { height: 27px; padding: 0 10px; font-size: 11.5px; }
+  .mb-body { padding: 6px 8px 9px; }
+  .mb-row { padding: 6px 8px; gap: 7px; }
+  .mb-ic { width: 26px; height: 26px; font-size: 13px; }
+  .mb-ttl b { font-size: 11.5px; }
+  .mb-line { font-size: 10px; line-height: 1.4; }
+  .mb-bar { margin-bottom: 5px; }
+  .mb-doc { padding: 6px 8px; }
+
+  /* css/v144.css:40 — 원래 @media(orientation: landscape) and (max-height: 430px) */
+  #m-sec .sec--f .st-foot {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  row-gap: 5px;
+  }
+  #m-sec .sec--f .st-foot .st-hint {
+  flex: 1 1 100%;
+  order: 1;
+  line-height: 1.3;
+  min-height: 12px;
+  }
+  #m-sec .sec--f .st-foot .st-btns {
+  order: 2;
+  margin-left: auto;
+  }
+
+  /* css/v145.css:88 — 원래 @media(orientation: landscape) and (max-height: 430px) */
+  .mpb-desc { font-size: 9px; }
+
+  /* css/v169b.css:30 — 원래 @media(max-height: 420px) */
+  #modal .nego-sheet .sheet-body > .story-banner { height: 54px; margin: 0 0 6px; }
+  #modal .nego-sheet .story-banner img { height: 54px; }
+  #modal .nego-sheet .nego { gap: 4px; }
+  #modal .nego-sheet .nego-hero { padding: 4px 6px; }
+  #modal .nego-sheet .nego-face { width: 42px; height: 42px; }
+  #modal .nego-sheet .nego-id b { font-size: 13px; }
+  #modal .nego-sheet .nego-kv { padding: 2px 8px; }
+  #modal .nego-sheet .nego-why { padding: 5px 8px; font-size: 9.5px; line-height: 1.4; }
+  #modal .nego-sheet .nego-diff { font-size: 10.5px; }
+  #modal .nego-sheet .nego-diff .nego-base { font-size: 8.5px; margin-left: 4px; }
+  #modal .nego-sheet .nego-note { font-size: 9px; line-height: 1.4; }
+  #modal .nego-sheet .nego-btns { margin-top: 0; }
+  /* ── [2-3] vh/dvh 단위는 '창' 높이(720·1080)라 프레임 밖으로 커진다 → 프레임 높이 기준으로 ── */
+  /* (v129 가 로비 높이 계산을 이미 무효화했으므로 로비는 손대지 않는다) */
+  .cp-wrap { height: calc(var(--ds-fh) - 60px); }              /* 클럽·S매치·이적시장 건물 허브 */
+  #screen-home.lm-open .lobby { height: calc(var(--ds-fh) - 113px); }
+  #screen-home.lm-open.has-brief .lobby { height: calc(var(--ds-fh) - 152px); }
+  .sq-pitch { max-height: calc(var(--ds-fh) * .66); }
+  .iap-panel { width: min(96%, 800px); height: min(calc(var(--ds-fh) * .92), 372px); }
+  .ia-sheet { width: min(560px, 96%); max-height: calc(var(--ds-fh) * .92); }
+  .nat-pool { max-height: calc(var(--ds-fh) * .46); }
+}

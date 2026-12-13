@@ -14600,8 +14600,12 @@
       /* v99 ② — 낮은 가로(844×390 등)에서는 발동 칩을 **한 줄**로 줄인다.
          칩이 줄바꿈하면 모멘텀 카드가 세로로 자라 우측 [지시]·[선수 교체]가 밀려 잘렸다.
          피치 우상단 '⚡ 전술 발동' 스트립이 전체 목록을 그대로 보여주므로,
-         사이드바는 첫 칩 + '+N' 만 남긴다. */
-      var narrowB = ((global.innerHeight || 900) <= 470);
+         사이드바는 첫 칩 + '+N' 만 남긴다.
+         v171 — PC 큰 화면은 #app 이 모바일 가로 프레임(416px) 안에 들어가므로, 창 높이(720·1080)가
+         아니라 **#app 의 실제 높이**로 판단한다(폰에서는 둘이 같아 동작 그대로). */
+      var appH = 0;
+      try { var appEl0 = document.getElementById('app'); appH = appEl0 ? appEl0.clientHeight : 0; } catch (eApp) { appH = 0; }
+      var narrowB = ((appH || global.innerHeight || 900) <= 470);
       var shownB = (narrowB && st.buffs.length > 1) ? 1 : st.buffs.length;
       for (i = 0; i < shownB; i++) {
         b2 = st.buffs[i];
