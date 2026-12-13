@@ -1,0 +1,54 @@
+/*! 꼬마일레븐 FC v170 — 유입 장치 2종(결과 공유하기 · 다른 작품 교차 홍보)
+   ① 경기 승리 결과서 · 시즌 승격/우승 시상식·결산 하단 [결과 공유하기] 버튼
+   ② 메인 타이틀 '게임 시작' 리본 아래 다른 작품 1줄 배너
+   경기 물리·AI·이적시장·밸런스에는 손대지 않는다(UI 만). */
+
+/* ═════════ ① 결과 공유하기 ═════════ */
+/* 결과서 맨 아래 줄 — 왼쪽 요약 · 가운데 공유 · 오른쪽 확인. 한 줄을 절대 접지 않는다. */
+.rs-foot { flex-wrap: nowrap; }
+.rs-foot > .tiny { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn.v170-share { white-space: nowrap; flex: 0 0 auto; font-weight: 900; letter-spacing: -.2px; }
+.rs-foot > .btn { flex: 0 0 auto; }
+/* 시상식·결산 하단 고정 바 — 기존 두 버튼 사이에 끼어도 줄바꿈 없이 */
+.sheet-foot .v170-share { flex: 0 0 auto; font-size: 10px; padding: 0 9px; }
+.sheet-foot .aw-f-share { font-size: 10px; padding: 0 9px; }
+
+/* ═════════ ② 타이틀 · 다른 작품 교차 홍보 1줄 ═════════ */
+/* 옻칠(다크 에메랄드) 얇은 배너 — 타이틀 그림 위에 뜨는 한 줄.
+   자리(top)는 js/game.js titleLayout() 이 '게임 시작' 리본 아래(없으면 위)로 계산한다. */
+#title-splash .ts-more {
+  position: absolute; left: 50%; transform: translateX(-50%); z-index: 3;
+  display: flex; align-items: center; gap: 5px;
+  max-width: calc(100% - 10px);
+  padding: 2px 8px 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(9, 33, 27, .80), rgba(3, 15, 12, .93));
+  border: 1px solid rgba(242, 201, 106, .30);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, .48), inset 0 1px 0 rgba(255, 255, 255, .07);
+  white-space: nowrap;
+  line-height: 1;
+  -webkit-tap-highlight-color: transparent;
+}
+#title-splash .ts-more-lb {
+  font-size: 8.5px; font-weight: 800; letter-spacing: -.2px;
+  color: #dcefcf; opacity: .88;
+}
+#title-splash .ts-more-a {
+  display: inline-block; padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 9px; font-weight: 900; letter-spacing: -.2px;
+  color: #ffe9b4; text-decoration: none;
+  background: rgba(242, 201, 106, .12);
+  border: 1px solid rgba(242, 201, 106, .34);
+}
+#title-splash .ts-more-ic { font-style: normal; margin-right: 2px; }
+#title-splash .ts-more-a:active { background: rgba(242, 201, 106, .28); color: #fff8e6; }
+#title-splash .ts-more-a:focus-visible { outline: 2px solid rgba(255, 224, 150, .85); outline-offset: 2px; }
+/* 좁은 화면(짧은 가로)에서는 안내 문구만 줄여 두 링크가 한 줄에 남게 한다 */
+@media (max-width: 720px) {
+  #title-splash .ts-more-lb { font-size: 8px; }
+  #title-splash .ts-more-a { font-size: 8.5px; padding: 2px 6px; }
+}
+@media (max-width: 560px) {
+  #title-splash .ts-more-lb { display: none; }
+}

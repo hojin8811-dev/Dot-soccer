@@ -5356,6 +5356,8 @@
       if (S.seasonOver) { secBriefMark(); secClose(); }
     } catch (eSC) { /* 비서 모듈 없음 — 무시 */ }
     setSheet('S' + rv.season + ' ' + T('시즌 시상식'), awardCeremonyHTML(), 'awc-sheet', 0,
+      /* v170 ① — 승격·우승을 달성한 시즌에만 [결과 공유하기] */
+      (shareSeasonOn(rv) ? '<button class="btn ghost sm v170-share aw-f-share" data-act="share" data-kind="season">📣 ' + esc(T('결과 공유하기')) + '</button>' : '') +
       '<button class="btn primary aw-f-go" data-act="awtoreview">' + esc(T('구단 결산 보기 →')) + '</button>' +
       '<span class="aw-f-note">' + esc(T('상금 · 승격/강등 · 보드진 결과는 다음 화면에서')) + '</span>');
     /* 우승 팡파르 — 사용자가 아직 오디오를 열지 않았으면 조용히 넘어간다 */
@@ -11960,9 +11962,11 @@
         '<div class="tiny muted" style="margin-top:3px">2군 경기는 리그 라운드마다 자동으로 치러집니다. 클럽 > 유소년에서 확인하세요.</div></div>' : '') +
       '<div class="band">경력</div><div class="card tight" style="margin:0 0 8px">' +
       '<table class="tbl"><thead><tr><th>시즌</th><th>순위</th><th>경기</th><th>승</th><th>무</th><th>패</th><th>득실</th><th>승점</th></tr></thead><tbody>' + car + '</tbody></table></div>' +
-      '<div class="row between"><span class="tiny muted">' +
+      '<div class="row between rs-foot"><span class="tiny muted">' +
       (r.wage ? '순수익 ' + (r.wage.net >= 0 ? '+' : '-') + fmt(Math.abs(r.wage.net)) + (r.points ? ' · 승점 +' + r.points : '')
               : '보상 ' + fmt(r.reward) + (r.points ? ' · 승점 +' + r.points : '')) + '</span>' +
+      /* v170 ① — 이긴 경기 결과서에만 [결과 공유하기](무승부·패배에는 없다) */
+      (shareMatchOn(r) ? '<button class="btn ghost sm v170-share" data-act="share" data-kind="match">📣 ' + esc(T('결과 공유하기')) + '</button>' : '') +
       '<button class="btn primary" data-act="closemodal">확인</button></div>';
   }
 
@@ -12056,6 +12060,107 @@
       } catch (e) { /* 아래 폴백 */ }
     }
     done(fallbackCopy(text));
+  }
+
+  /* ═════════════════ v170 — 결과 공유하기 (유입 장치 ①) ═════════════════
+     호진님 지시서: 경기 승리 결과서 · 시즌 승격/우승 시상식·결산 화면 하단에 [결과 공유하기] 하나.
+       · navigator.share 가 있으면 그대로 띄운다(title · text · url) — 유저가 취소(AbortError)하면
+         아무 것도 띄우지 않는다(에러 토스트 금지).
+       · 없거나 실패하면 navigator.clipboard.writeText → 안 되면 fallbackCopy(execCommand) 순으로
+         복사하고 "공유 문구가 복사되었습니다!" 토스트로 알린다(vp 코드 복사와 같은 경로).
+       · 문장은 7개 언어 사전(js/i18n/v170-*.js)을 거친다. 경기 물리·밸런스에는 손대지 않는다. */
+  var SHARE_URL = 'https://hojin8811-dev.github.io/Dot-soccer/';
+  var SHARE_TITLE_KO = '꼬마일레븐 FC';
+  /* 받침 유무로 '을/를' — 팀 이름이 '레알'로 끝나면 '을', '바르사'면 '를' */
+  function josaEul(word) {
+    var t = String(word == null ? '' : word).replace(/\s+$/, '');
+    if (!t.length) { return '을'; }
+    var c = t.charCodeAt(t.length - 1);
+    if (!(c >= 0xAC00 && c <= 0xD7A3)) { return '을'; }
+    return ((c - 0xAC00) % 28) ? '을' : '를';
+  }
+  /* 숫자로 끝나는 점수에는 '으로/로' — 2:0은 '영'이라 '으로', 2:2는 '이'라 '로'
+     (1:1로 · 3:1로 · 2:0으로 · 0:3으로) */
+  var JOSA_DIGIT = { '0': '영', '1': '일', '2': '이', '3': '삼', '4': '사', '5': '오', '6': '육', '7': '칠', '8': '팔', '9': '구' };
+  function josaEuro(word) {
+    var t = String(word == null ? '' : word).replace(/\s+$/, '');
+    if (!t.length) { return '로'; }
+    var c = t.charCodeAt(t.length - 1);
+    if (c >= 48 && c <= 57) { t = JOSA_DIGIT[String.fromCharCode(c)]; c = t.charCodeAt(0); }
+    if (!(c >= 0xAC00 && c <= 0xD7A3)) { return '로'; }
+    var jong = (c - 0xAC00) % 28;
+    return (jong === 0 || jong === 8) ? '로' : '으로';   /* 0 = 받침 없음 · 8 = ㄹ 받침 → '로' */
+  }
+  /* 시즌 성과 한 마디 — '1부 리그 우승' / '2부 리그 우승' / 'FA컵 우승' / '1부 리그 승격' */
+  function shareSeasonAch(rv) {
+    if (!rv) { return ''; }
+    if (rv.rank === 1) { return T(rv.division === 1 ? '1부 리그 우승' : '2부 리그 우승'); }
+    var titles = seasonTitlesOf(rv);
+    if (titles.length && AW_TITLE[titles[0]]) { return T(AW_TITLE[titles[0]].name); }
+    if (rv.outcome === '승격') { return T('1부 리그 승격'); }
+    return '';
+  }
+  /* 공유 버튼을 달아도 되는 화면인가 — 경기 '승리' · 시즌 '승격/우승' 에서만 */
+  function shareMatchOn(r) {
+    return !!(r && r.cond && r.cond.result === 'W');
+  }
+  function shareSeasonOn(rv) {
+    if (!rv) { return false; }
+    return seasonTitlesOf(rv).length > 0 || rv.outcome === '승격';
+  }
+  /* 공유 문구 — head 는 Web Share 의 text(링크는 url 로 따로), full 은 복사용(링크까지 한 줄)
+     팀 이름을 그대로 '꼬마일레븐 FC'로 둔 유저(기본값)가 가장 많으므로, 그때는
+     '꼬마일레븐 FC에서 꼬마일레븐 FC 감독으로…' 처럼 같은 이름이 두 번 나오지 않는 문형을 쓴다. */
+  function shareTextOf(kind) {
+    var clubRaw = (S && S.club && S.club.name) ? S.club.name : '';
+    var club = T(clubRaw);
+    var dup = (club === T(SHARE_TITLE_KO));
+    if (kind === 'season') {
+      var rv = S ? S.seasonReview : null;
+      var ach = shareSeasonAch(rv);
+      if (!ach) { return null; }
+      var h2 = dup
+        ? T('꼬마일레븐 FC에서 {ach}을 달성했습니다! 🏆 감독 도전하기:', { ach: ach })
+        : T('꼬마일레븐 FC에서 {club} 감독으로 {ach}을 달성했습니다! 🏆 감독 도전하기:', { club: club, ach: ach });
+      return { head: h2, full: h2 + ' ' + SHARE_URL };
+    }
+    var r = shownReport;
+    if (!shareMatchOn(r)) { return null; }
+    /* 상대 구단 이름도 화면과 같이 번역/로마자 표기한다(영어 화면에 한글 이름이 섞이지 않게) */
+    var opp = T(r.awayName || r.awayShort || '');
+    var score = r.homeScore + ':' + r.awayScore;
+    var vars = { club: club, opp: opp, eul: josaEul(opp), score: score, euro: josaEuro(score) };
+    var h1 = dup
+      ? T('꼬마일레븐 FC에서 {opp}{eul} {score}{euro} 꺾었습니다! ⚽ 감독 도전하기:', vars)
+      : T('꼬마일레븐 FC에서 {club} 감독으로 {opp}{eul} {score}{euro} 꺾었습니다! ⚽ 감독 도전하기:', vars);
+    return { head: h1, full: h1 + ' ' + SHARE_URL };
+  }
+  function v170Share(kind) {
+    var info = shareTextOf(kind);
+    if (!info) { return false; }
+    var nav = global.navigator;
+    var okCopy = function (ok) {
+      toast(ok ? T('공유 문구가 복사되었습니다!')
+               : T('공유 문구를 복사하지 못했습니다. 다시 시도해 주세요.'));
+    };
+    if (nav && typeof nav.share === 'function') {
+      try {
+        var p = nav.share({ title: T(SHARE_TITLE_KO), text: info.head, url: SHARE_URL });
+        if (p && typeof p.then === 'function') {
+          p.then(function () { /* 공유 창에서 보냄 */ }, function (err) {
+            /* 유저가 공유를 취소한 경우(AbortError)에는 아무 것도 띄우지 않는다 */
+            if (err && err.name === 'AbortError') { return; }
+            copyText(info.full, okCopy);
+          });
+          return true;
+        }
+        return true;   /* 동기형 share — 이미 창이 떴다 */
+      } catch (e) {
+        if (e && e.name === 'AbortError') { return true; }
+      }
+    }
+    copyText(info.full, okCopy);
+    return true;
   }
 
   /* 상대 코드 → 챌린지 매치 준비물(스카우팅 포함) */
@@ -14216,7 +14321,8 @@
       '</div></div>' + finHTML;
     /* v151 — 미미 v148 지적: 결산 본문이 길어 [새 시즌 시작]·[시상식 다시 보기]가 스크롤 밑으로 숨었다.
        두 버튼을 시트의 하단 고정 액션 바(.sheet-foot)로 옮겨 844×390 에서 스크롤 없이 바로 누를 수 있게 했다. */
-    var rvFoot = '<button class="btn ghost sm rv-f-aw" data-act="awopen">' + esc(T('시즌 시상식 다시 보기')) + '</button>' +
+    var rvFoot = (shareSeasonOn(rv) ? '<button class="btn ghost sm v170-share rv-f-share" data-act="share" data-kind="season">📣 ' + esc(T('결과 공유하기')) + '</button>' : '') +
+      '<button class="btn ghost sm rv-f-aw" data-act="awopen">' + esc(T('시즌 시상식 다시 보기')) + '</button>' +
       '<button class="btn primary rv-f-go" data-act="newseason">' + esc(T('새 시즌 시작')) + '</button>';
     setSheet('시즌 ' + rv.season + ' 결산 · ' + divName(rv.division), body, 'rv-sheet', 1, rvFoot);
   }
@@ -19162,6 +19268,12 @@
     if (v78Action(act, t)) { return; }
     /* v42 — 각성·패시브·감독 스킬트리·은퇴식·대륙 챔피언스·타워·연구소·스폰서·멘토링·오디션·클럽 서브탭 */
     if (v42Action(act, t)) { return; }
+    if (act === 'share') {
+      /* v170 ① — 결과 공유하기(경기 승리 · 시즌 승격/우승) */
+      var shKind = (t && t.getAttribute) ? (t.getAttribute('data-kind') || '') : '';
+      v170Share(shKind === 'season' ? 'season' : 'match');
+      return;
+    }
     if (act === 'closemodal') {
       closeModal();
       /* v133 — 파산 시트가 기다리고 있으면 결과서·결산보다 먼저 띄운다 */
@@ -23687,7 +23799,8 @@
       el: el,
       img: el ? el.querySelector('.ts-art') : null,
       btn: document.getElementById('title-start'),
-      badge: document.getElementById('title-badge')
+      badge: document.getElementById('title-badge'),
+      more: document.getElementById('title-more')
     };
   }
 
@@ -23712,6 +23825,18 @@
     t.btn.style.height = Math.round(rect.height) + 'px';
     rect.viewW = cw; rect.viewH = ch; rect.scale = s; rect.coverX = ox; rect.coverY = oy;
     global.__DS_TITLE_RECT = rect;
+    /* v170 ② — 교차 홍보 1줄: '게임 시작' 리본 바로 아래 → 아래 자리가 없으면 리본 위
+       → 둘 다 없으면 화면 맨 아래(그림이 이미 잘린 아주 낮은 화면).
+       리본(시작 버튼)을 절대 덮지 않는다 — 덮으면 링크가 스타트를 가로챈다. */
+    if (t.more) {
+      var mh = t.more.offsetHeight || 0, mg = 3, mtop = 0;
+      if (!mh) { mh = 22; }
+      if (rect.top + rect.height + mg + mh <= ch - 1) { mtop = rect.top + rect.height + mg; }
+      else if (rect.top - mg - mh >= 3) { mtop = rect.top - mg - mh; }
+      else { mtop = Math.max(2, ch - mh - 3); }
+      t.more.style.top = Math.round(mtop) + 'px';
+      global.__DS_TITLE_MORE_RECT = { top: Math.round(mtop), height: Math.round(mh) };
+    }
     /* v77 — 검은망고 배지도 같은 그림 좌표계로 앉힌다(해상도·크롭이 달라도 그림 위 같은 자리).
        세로가 긴 화면(세로 폰)에서는 그림이 크게 크롭돼 자리가 화면 밖으로 나가므로 8px 안으로 조여 둔다. */
     if (t.badge) {
@@ -23803,6 +23928,13 @@
       /* v77 — 검은망고 배지는 바깥 링크다. 화면 아무 곳 탭 = 시작 규칙에 먹히지 않게 막는다 */
       if (t.badge) {
         t.badge.addEventListener('click', function (e) { e.stopPropagation(); });
+      }
+      /* v170 ② — 교차 홍보 링크도 같은 이유로 전파를 막는다(링크를 누르면 시작되지 않는다) */
+      if (t.more) {
+        var moreA = t.more.querySelectorAll('.ts-more-a');
+        for (var mi = 0; mi < moreA.length; mi++) {
+          moreA[mi].addEventListener('click', function (e) { e.stopPropagation(); });
+        }
       }
       t.btn.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); titleHide(false); }
