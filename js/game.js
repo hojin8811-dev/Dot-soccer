@@ -92,6 +92,7 @@
   var CUP_TIERS = ['32강', '16강', '8강', '4강', '결승 진출', '우승'];
 
   var S = null;
+  var curMatchKind = '';        /* v178 — 진행 중 경기 종목(중단 안내에서 이용권 소모를 알린다) */
   var EXTRA = {};
   var currentTab = 'home';
   /* v94c — 로비 '구단 정보' 시트 접힘/펼침(기본 접힘 = 로비 첫 화면 한 장) */
@@ -864,9 +865,17 @@
     else if ((cnt.GK || 0) === 1) { base = ['CB', 'CM', 'ST', 'LB', 'GK', 'RB', 'CM']; }
     return base;
   }
+  /* v178 [P1-1] — 무한 자금 루프 차단(이중 방어).
+     3사이클 QA: 방출(92% 회수) → 재접속 → 부팅 때 padSquadTo18 이 빈 자리를 무료 아카데미생으로
+     채워 주니, '약한 선수 매각 → 재접속 → 새 무료 선수'를 반복하면 자금이 무한히 늘었다.
+       ① 무료 보충 선수는 **freePad = true** 로 표시하고 방출·내놓기·빅클럽 오퍼 매각가를 0원으로 막는다.
+       ② 보충 자체를 **경기를 못 치를 위기(14명 미만)** 에서만 하도록 좁힌다 — 17명처럼 정상적으로
+          한 명 비운 선수단을 매번 18명으로 공짜 충원하지 않는다(그 선수는 이적시장에서 사야 한다). */
+  var PAD_EMERGENCY = 14;
+  function isFreePad(p) { return !!(p && p.freePad); }
   function padSquadTo18(d) {
-    if (!d || !d.squad || d.squad.length >= 18 || d.squad.length < 11) { return 0; }
-    var needPos = padFillPositions(d.squad), add = 18 - d.squad.length, i, np, ak;
+    if (!d || !d.squad || d.squad.length >= PAD_EMERGENCY || d.squad.length < 11) { return 0; }
+    var needPos = padFillPositions(d.squad), add = 18 - d.squad.length, i, np, ak;   /* 위기 보충은 18명 규격까지 */
     /* 세이브 로드 경로에서 불리므로, 어떤 이유로 실패하더라도 원본 선수단은 그대로 두고 넘긴다 */
     try {
       for (i = 0; i < add; i++) {
@@ -876,6 +885,8 @@
         np.role = null;
         np.tenure = 1;
         np.academy = true;
+        np.freePad = true;            /* v178 [P1-1] — 무료 보충 선수: 매각가 0원 */
+        np.boughtFee = 0;
         np.pot = DS.fitPot(np, Math.min(78, DS.ratingOf(np) + 10));
         for (ak in np.apt) {
           if (np.apt.hasOwnProperty(ak)) { np.apt[ak] = clamp(Math.round(np.apt[ak] * 0.6), 2, 7); }
@@ -890,7 +901,7 @@
       if (gkAfter > 2) { d.padGkSeen = gkAfter; }
       if (DS.assignUniquePics) { DS.assignUniquePics(d.squad); }
       if (!d.log) { d.log = []; }
-      d.log.push('선수단 18명 규격 보충 — 아카데미 ' + add + '명 입단');
+      d.log.push('경기 인원 부족 — 아카데미 ' + add + '명 긴급 입단(무료 보충 · 매각 0원)');
       d.squadPadded27 = add;
       return add;
     } catch (e) {
@@ -9666,12 +9677,15 @@
         '<span class="yc-fx">' + esc(T('코칭 효과: EXP 100% · 주 능력치 70% · 세트피스 상한 35%')) + '</span></div>';
     }
 
+    /* v178 [P2-1] — 포지션 목표 줄이 하단 고정 액션 바에 가려 눌리지 않았다(3사이클 QA).
+       카드 머리 바로 아래(첫 화면)로 올려 바와 겹치지 않게 한다 — 어느 스크롤 위치에서도 클릭 가능. */
+    var posWrap = '<div class="youth-coach"><span class="tiny muted" style="flex:0 0 auto">포지션 목표</span><div class="pcwrap">' + posChips + '</div></div>';
     return '<div class="card span2 youth-card">' +
       '<div class="card-head"><b>유소년 아카데미</b><span class="meta">U-18 · ' + y.intake.length + '명 · 시즌 ' + S.season + ' · 승격 ' + pUsed + '/' + YOUTH_PROMO_MAX + '</span></div>' +
+      posWrap +
       '<div class="youth-grid">' + cards + '</div>' +
       '<div class="tiny muted" style="margin-top:3px">한 시즌 3명 고정 · <b>은 등급 이상</b>만 입단 · 매각·승격한 자리는 다음 시즌 시작에 ' + YOUTH_SIZE + '명까지 보충됩니다.' +
       (y.intake.length < YOUTH_SIZE ? ' (지금 ' + y.intake.length + '명 — 다음 시즌에 ' + (YOUTH_SIZE - y.intake.length) + '명 충원 예정)' : '') + '</div>' +
-      '<div class="youth-coach"><span class="tiny muted" style="flex:0 0 auto">포지션 목표</span><div class="pcwrap">' + posChips + '</div></div>' +
       chanceLine +
       aptLine +
       '<div class="row youth-acts" style="gap:4px;margin-top:5px;flex-wrap:wrap">' +
@@ -9969,6 +9983,33 @@
      · 자금이 모자라면 버튼을 잠그고 '얼마가 모자란지'를 그 자리에서 보여 준다. */
   var negoSess = null;
   var negoBusy = false;
+  /* v178 [P1-2] — 정원 18/18 영입의 '방출 후보'는 **임시 선택**만 기억한다.
+     3사이클 QA: 후보를 고르는 순간 방출이 이미 실행되어, 이어진 [영입 제안] 시트에서
+     취소·이탈하면 **선수만 사라지고 돈만 들어왔다**(화면은 "한 번에 처리"라고 약속).
+     이제 선택은 swapOutId 에만 적어 두고, 실제 방출 + 영입 + 자금 정산은
+     마지막 [도장] (또는 [이 가격으로 도장]) 한 순간에 같이 처리한다. 취소하면 아무 일도 없다. */
+  var swapOutId = null;
+  var swapForId = null;            /* 이 방출 후보를 고른 영입 매물 id — 다른 매물 협상에선 쓰지 않는다 */
+  function swapOutGet() {
+    if (!swapOutId) { return null; }
+    var p = byId(swapOutId);
+    if (!p || S.squad.indexOf(p) < 0) { swapOutId = null; swapForId = null; return null; }
+    return p;
+  }
+  function swapOutClear() { swapOutId = null; swapForId = null; }
+  function swapOutHTML() {
+    var p = swapOutGet(), s = negoSess;
+    if (!p || !s || s.kind !== 'player') { return ''; }
+    /* v178 — 844×390 첫 화면에서 [영입 제안]·[도장] 버튼이 밀리지 않게 **한 줄**로 압축한다.
+       "함께 처리 / 취소하면 아무 일도 없음"은 이 줄의 툴팁과 도장 화면 문구로 전한다. */
+    var tip = T('도장을 찍으면 영입과 방출이 함께 처리됩니다 — 취소하면 아무 일도 없습니다.');
+    return '<div class="nego-swap" title="' + esc(tip) + '">' +
+      '<span>' + esc(T('방출 예정')) + '</span>' +
+      '<b>' + esc(shortName(p.name)) + '</b>' +
+      '<em>' + p.pos + ' · OVR ' + DS.ratingOf(p) + ' · +' + fmt(releaseFeeOf(p)) + '</em>' +
+      '<button class="btn ghost sm" data-act="negoswapclear">' + esc(T('바꾸기')) + '</button>' +
+      '</div>';
+  }
   /* v169b — 밀당이 '값을 올리는' 역전 구조였다: 표시가 22,250 → 26,250(+18%) → 29,700(+33%).
      이적센터 안내는 "협상으로 이적료를 깎거나"인데, 영입 화면으로 들어가면 영입할수록 손해였다
      (호진 님 지시: "깍아주는"). 이제 밀당은 **깎는 협상**이다 — 이길 때마다 그 시점 금액의 5~15%를
@@ -10050,7 +10091,10 @@
       var t = ensureMarket(), i, L = null;
       for (i = 0; i < t.listings.length; i++) { if (t.listings[i].id === id) { L = t.listings[i]; } }
       if (!L) { toast('이미 마감된 매물입니다.'); return; }
-      if (squadGate({ kind: 'sign', id: id })) { return; }
+      /* v178 [P1-2] — 정원 18/18 에서 방출 후보를 고른 직후에는 정원 시트를 다시 열지 않고
+         곧바로 협상으로 들어간다(방출은 아직 확정되지 않았다). */
+      var swapP = (swapForId === id) ? swapOutGet() : null;
+      if (!swapP && squadGate({ kind: 'sign', id: id })) { return; }
       var p = listingPlayer(L);
       if (!p) { toast('매물 정보를 찾을 수 없습니다.'); return; }
       /* v143 — BUG-1: 합의 시트 금액과 실제 차감액이 달라지던 문제. 시트가 쓰는 계산과
@@ -10080,7 +10124,11 @@
     /* v145 — 협상 중 매물 갱신/창 마감: 시트를 닫지 않고 이유와 다음 행동을 같은 시트에 보여 준다 */
     var stale = negoStaleCode(s);
     if (stale) { s.stale = stale; }
-    var feeNow = negoFeeOf(s), short = S.money < feeNow, lack = feeNow - S.money;
+    /* v178 [P1-2] — 정원 18/18 영입에서 방출 후보를 골라 두었으면 그 회수금까지 쓸 수 있는 돈으로 본다
+       (두 버튼이 '자금 부족'으로 막혀 버리면 선택해 둔 방출이 의미가 없다). */
+    var swapCash = 0, swapPick = (swapForId === s.id) ? swapOutGet() : null;
+    if (swapPick && s.kind === 'player') { swapCash = releaseFeeOf(swapPick); }
+    var feeNow = negoFeeOf(s), short = (S.money + swapCash) < feeNow, lack = feeNow - (S.money + swapCash);
     var rc = (DS.RARITY[s.rarity] || { name: '은', color: '#2f6f9e' });
     var head = '<div class="nego-hero">' +
       '<div class="nego-face">' + (s.pic ? '<img src="' + s.pic + '" alt="">' : '') + '</div>' +
@@ -10107,7 +10155,7 @@
       return;
     }
     if (s.stage === 'offer') {
-      body = head + kv +
+      body = head + kv + swapOutHTML() +
         '<div class="nego-note">' + (s.kind === 'player'
           ? T('상대와 접촉합니다. 등급·OVR에 따라 {n}번까지 밀당할 수 있습니다 — 이길 때마다 이적료가 5~15% 내려가고, 지면 그 값 그대로입니다. 표시가보다 오르지는 않습니다. 마지막에 도장을 찍으면 영입이 확정됩니다.', { n: s.bounces })
           : T('상대와 접촉합니다. 등급·OVR에 따라 {n}번까지 밀당할 수 있습니다 — 이길 때마다 계약금이 5~15% 내려가고, 지면 그 값 그대로입니다. 표시가보다 오르지는 않습니다. 마지막에 도장을 찍으면 선임이 확정됩니다.', { n: s.bounces })) + '</div>' +
@@ -10119,7 +10167,7 @@
       var baseShow = negoShowFee(s, s.base), cutPct = Math.round((1 - feeNow / baseShow) * 100);
       if (cutPct < 0) { cutPct = 0; }
       var more = s.bump < s.bounces;
-      body = head + kv +
+      body = head + kv + swapOutHTML() +
         '<div class="nego-why' + (s.win ? ' win' : ' held') + '">' + esc(s.why) + '</div>' +
         '<div class="nego-diff">' + esc(T(s.kind === 'player' ? '이적료' : '계약금')) + ' ' + fmt(negoShowFee(s, s.prev)) +
         ' → <b>' + fmt(feeNow) + '</b> ' +
@@ -10132,7 +10180,7 @@
       cls = 'nego-stamp-on';
       var baseShow2 = negoShowFee(s, s.base), cutPct2 = Math.round((1 - feeNow / baseShow2) * 100);
       if (cutPct2 < 0) { cutPct2 = 0; }
-      body = head + kv +
+      body = head + kv + swapOutHTML() +
         '<div class="nego-stamp">✓ 조건 합의 — 이제 도장만 남았습니다</div>' +
         '<div class="nego-note">최종 ' + (s.kind === 'player' ? '이적료 ' : '계약금 ') + '<b>' + fmt(feeNow) + '</b>' +
         (s.kind === 'player' ? ' · 주급 ' + fmt(s.wage) : '') +
@@ -10220,6 +10268,7 @@
   function negoCancel() {
     var kind = negoSess ? negoSess.kind : null;
     negoSess = null; negoBusy = false;
+    swapOutClear();              /* v178 [P1-2] — 방출 후보는 취소와 함께 버린다(아무 일도 없음) */
     closeModal();
     if (kind === 'manager') { managerRoom(); }
     else { renderShop(); }
@@ -10238,14 +10287,18 @@
         var t = ensureMarket(), i, L = null;
         for (i = 0; i < t.listings.length; i++) { if (t.listings[i].id === s.id) { L = t.listings[i]; } }
         if (!L) { negoBusy = false; s.stale = 'gone'; negoRender(); toast('⚠ ' + negoStaleText('gone')); return; }
+        /* v178 [P1-2] — 방출 후보를 골라 두었으면 **도장 한 번에 방출 + 영입**을 처리한다 */
+        var spSwap = (swapForId === s.id) ? swapOutGet() : null;
         if (squadFull()) {
         /* v168b ③ — 협상 도장도 정원 18/18 이면 방출 시트로 연결한다(토스트 한 줄로 끝나지 않게) */
+        if (spSwap) { stampSignWithSwap(s, L, fee, spSwap); return; }
         negoBusy = false;
         var keepSess = s;
         negoSess = null;
         if (!squadGate({ kind: 'sign', id: keepSess.id })) { toast('선수단 정원이 가득했습니다 — 선수를 방출한 뒤 다시 시도하세요.'); }
         return;
       }
+        swapOutClear();
         if (S.money < fee) { toast('이적료가 부족합니다 (' + fmt(fee) + ')'); negoBusy = false; negoRender(); return; }
         /* 확정 이적료를 매물에 반영해 두고 기존 영입 경로로 넘긴다(저장 데이터 호환).
            v143 — 화면에 보여 준 최종 금액(feeFinal)을 그대로 결제 금액으로 넘긴다. */
@@ -10278,6 +10331,46 @@
     } catch (eN) {
       negoBusy = false;
       toast('영입 처리 중 문제가 생겼습니다 — 다시 시도해 주세요.');
+    }
+  }
+
+  /* v178 [P1-2] — 정원 18/18 영입의 **방출 + 영입 + 자금 정산**을 한 순간에 처리한다.
+     둘 중 하나만 남는 상태(선수는 사라졌는데 영입은 안 됨 / 돈만 들어옴)를 만들지 않는다.
+     실패하면 방출 전 상태로 되돌리고 "선수단은 그대로"를 알린다. */
+  function stampSignWithSwap(s, L, fee, sp) {
+    var relFee = releaseFeeOf(sp), np = listingPlayer(L);
+    if (!np) { negoBusy = false; s.stale = 'gone'; negoRender(); toast('⚠ ' + negoStaleText('gone')); return; }
+    if (S.squad.length <= 12) { negoBusy = false; toast('선수단이 너무 적습니다 (최소 12명 유지).'); return; }
+    if (youthSellBlocked(sp)) { negoBusy = false; toast(youthBlockMsg('release')); return; }
+    if (S.money + relFee < fee) {
+      negoBusy = false;
+      toast('이적료가 부족합니다 (' + fmt(fee) + ') — 방출 회수 ' + fmt(relFee) + ' 포함 잔액 ' + fmt(S.money + relFee));
+      return;
+    }
+    var snap = JSON.stringify(S);
+    try {
+      /* ① 방출 */
+      S.money += relFee;
+      if (S.transfer) { S.transfer.sold = (S.transfer.sold || 0) + 1; }
+      removeFromSquad(sp);
+      hofAdd(sp, 'S' + S.season + ' 방출', 'transfer');
+      S.log.push('방출 ' + sp.name + ' ' + fmt(relFee) + ' (영입과 함께 처리)');
+      /* ② 영입 — 같은 순간에 확정 */
+      L.fee = s.fee; L.negotiated = 1; L.feeFinal = fee;
+      swapOutClear();
+      negoSess = null;
+      negoBusy = false;
+      closeModal();
+      doSignListing(s.id);
+      toast(sp.name + ' 방출 · ' + fmt(relFee) + ' 회수 — 영입과 함께 처리했습니다');
+    } catch (eS) {
+      try { S = JSON.parse(snap); save(); } catch (eS2) { /* 복원조차 못 하면 세이브는 건드리지 않는다 */ }
+      negoBusy = false;
+      negoSess = null;
+      swapOutClear();
+      try { closeModal(); } catch (eS3) { /* 무시 */ }
+      toast('영입을 마무리하지 못했습니다 — 선수단은 그대로입니다');
+      try { renderAll(); } catch (eS4) { /* 무시 */ }
     }
   }
 
@@ -12987,12 +13080,16 @@
 
   function pvpChallengeModal(snap, note) {
     var d = DS.Pvp.describe(snap);
+    /* v178 [P3-2] — 오늘 보상 5/5 를 다 채웠는데 버튼은 '킥오프 · 유저 대전' 그대로라
+       보상이 나오는 경기처럼 읽혔다. 라벨도 친선전(보상 없음)으로 맞춘다. */
+    var pvLeft = pvpRewardDaily().left;
     setSheet('도전장 · ' + esc(d.club),
       '<div class="tiny muted" style="margin-bottom:7px">' + esc(note || '') + '</div>' +
       pvpOpponentCard(snap) +
-      '<div class="pvp-daily' + (pvpRewardDaily().left ? '' : ' out') + '">🎁 ' + esc(pvpRewardDailyText()) + '</div>' +
+      '<div class="pvp-daily' + (pvLeft ? '' : ' out') + '">🎁 ' + esc(pvpRewardDailyText()) + '</div>' +
       '<div class="row" style="gap:5px;margin-top:9px">' +
-      '<button class="btn primary" data-act="pvpstart">킥오프 · 유저 대전</button>' +
+      '<button class="btn primary" data-act="pvpstart">' +
+      esc(pvLeft ? T('킥오프 · 유저 대전') : T('친선전 시작 · 보상 없음')) + '</button>' +
       '<button class="btn ghost" data-act="closemodal">나중에</button></div>');
     paintEmblems(document.getElementById('modal'));
   }
@@ -13418,6 +13515,7 @@
      v78~v99 는 시장가 ×2.2 라 "빅클럽이 시장가의 2배를 준다"는 비현실적인 값이었다.
      v100 은 ×1.05~1.15(약 +10%) — 선수·시즌에 고정된 난수라 새로고침해도 값이 바뀌지 않는다. */
   function offerFeeOf(p) {
+    if (isFreePad(p)) { return 0; }          /* v178 [P1-1] — 무료 보충 선수는 오퍼도 0원 */
     var base = DS.marketValue(p), s = String((p && p.id) || '') + ':' + S.season, seed = 0, i;
     for (i = 0; i < s.length; i++) { seed = (seed * 31 + s.charCodeAt(i)) % 100003; }
     var k = 1.05 + (seed % 10) / 100;            /* 1.05 · 1.06 … 1.14 */
@@ -13812,6 +13910,7 @@
     renderMatchLive(oppTeam, kind);
 
     pendingOpp = null;                       /* 이 상대는 소모됐다 — 다음 경기는 새로 뽑는다 */
+    curMatchKind = kind;                     /* v178 [P2-3] — 중단 안내에서 종목(이용권 소모)을 알기 위해 */
     var cfg = buildMatchCfg(prep, kind, lineup);
     /* v145 — 이 경기에 실린 승부처 부스트는 여기서 1회 소모한다(다음 경기에는 안 남는다) */
     if (cfg && cfg.v42 && cfg.v42.mpBoost) { mpBoostConsume(); }
@@ -16751,6 +16850,8 @@
       '</div>';
   }
   function openSquadFullSheet(pending) {
+    /* v178 [P1-2] — 이 시트를 새로 열면 이전에 골랐던 방출 후보는 버린다(선택은 아직 확정이 아니다) */
+    swapOutClear();
     /* v137 — 오픈 레전드는 특별 자리라 정원을 비우는 목록에 올리지 않는다 */
     var list = S.squad.filter(function (x) { return !(x && x.openLegend); })
       .sort(function (a, b) { return DS.ratingOf(a) - DS.ratingOf(b); }), i, rows = '', p;
@@ -16763,7 +16864,8 @@
         (youthSellBlocked(p)
           ? '<span class="val muted">유망주</span>' + youthSellLockTag()
           : '<span class="val">' + fmt(releaseFeeOf(p)) + '</span>' +
-            '<button class="btn sm red" data-act="releasefor" data-id="' + p.id + '" data-pending="' + esc(pendStr) + '">방출</button>') + '</div>';
+            '<button class="btn sm red" data-act="releasefor" data-id="' + p.id + '" data-pending="' + esc(pendStr) + '">' +
+            (pending && pending.kind === 'sign' ? '방출 선택' : '방출') + '</button>') + '</div>';
     }
     setSheet('선수단 정원 18/18',
       squadFullTargetHTML(pending) +
@@ -16783,6 +16885,15 @@
     if (youthSellBlocked(p)) {
       closeModal();
       toast(youthBlockMsg('release'));
+      return;
+    }
+    /* v178 [P1-2] — 정원 18/18 영입을 위한 '방출 후보' 선택은 여기서 확정하지 않는다(임시 기억만).
+       취소·이탈하면 기존 선수가 그대로 남고, [도장] 순간에 방출+영입이 한 번에 처리된다. */
+    if (pending && pending.kind === 'sign') {
+      if (S.squad.length <= 12) { toast('선수단이 너무 적습니다 (최소 12명 유지).'); return; }
+      swapOutId = p.id;
+      swapForId = pending.id;
+      negoStart('player', pending.id);
       return;
     }
     if (S.squad.length <= 12) { toast('선수단이 너무 적습니다 (최소 12명 유지).'); return; }
@@ -16836,10 +16947,12 @@
   }
   /* 이적시장에 내놓을 때의 가격 — 시장가, 단 영입가 상한 */
   function listFeeOf(p) {
+    if (isFreePad(p)) { return 0; }          /* v178 [P1-1] — 무료 보충 선수는 팔아도 0원 */
     var v = Math.round(DS.marketValue(p) / 50) * 50, cap = resaleCapOf(p);
     return (cap && cap < v) ? cap : v;
   }
   function releaseFeeOf(p) {
+    if (isFreePad(p)) { return 0; }          /* v178 [P1-1] — 무료 보충 선수는 방출해도 0원 */
     var v = Math.round(DS.marketValue(p) * RELEASE_RATE / 50) * 50;
     var cap = releaseCapOf(p);
     return (cap && cap < v) ? cap : v;
@@ -16895,6 +17008,9 @@
       (isYouth ? ' · 유소년 출신' : '') + '</em>' +
       (starter ? '<span class="rel-sl">선발 11인</span>' : '') + '</div></div>' +
       '<div class="rel-money">회수 <b>' + fmt(fee) + '</b><span> → 잔액 <b>' + fmt(Math.max(0, Math.round(S.money || 0)) + fee) + '</b></span></div>' +
+      (isFreePad(p)
+        ? '<div class="tiny rel-note">' + esc(T('아카데미 무료 보충 선수입니다 — 방출해도 회수금은 0원입니다.')) + '</div>'
+        : '') +
       (releaseCapOf(p) && releaseCapOf(p) < Math.round(DS.marketValue(p) * RELEASE_RATE / 50) * 50
         ? '<div class="tiny rel-note">' + esc(T('영입 이적료 {p}의 92%가 상한입니다 — 사자마자 되팔아 차익을 남길 수 없게 막아 두었습니다.', { p: fmt(boughtFeeOf(p)) })) + '</div>'
         : '') +
@@ -19135,15 +19251,15 @@
           (clubRoleOpen ? '<div class="rw-wrap">' + roleWaitHTML + '</div>' : '') : '') +
         '</div>' +
         '<div class="card"><div class="card-head"><b>감독실</b><span class="meta">스킬트리 · 포메이션 숙련도</span>' +
-        /* v177 ⑥ — [감독 교체]가 시트 아래(y=395)로 밀려 스크롤 없이는 못 눌렀다.
-           버튼을 카드 머리(항상 첫 화면)로 올린다. */
+        /* v177 ⑥ — [감독 교체]를 카드 머리로 올렸고,
+           v178 [P2-2] — [감독 스킬트리]가 본문 아래(y=411)로 밀려 화면 밖이었다 → 같이 머리로 올린다 */
+        '<button class="btn sm mgr-swap" data-act="skilltree">' + esc(T('감독 스킬트리')) + '</button>' +
         '<button class="btn sm mgr-swap" data-act="mgrmodal">' + esc(T('감독 교체')) + '</button></div>' +
         managerHTML('club') +
         formationLvHTML() +
         '<div class="row between" style="margin-top:7px;gap:6px">' +
         '<span class="chip gold">MP ' + mpNow() + '</span></div>' +
         '<div class="row" style="margin-top:5px;gap:5px">' +
-        '<button class="btn sm primary grow" data-act="skilltree">감독 스킬트리</button>' +
         mgrFormBtnHTML() + '</div>' +
         mgrFormNoteHTML() +
         '<div class="tiny muted" style="margin-top:6px">감독 포인트 교환 — 스킬트리를 다 찍은 뒤 남는 MP를 재료로</div>' +
@@ -19202,13 +19318,14 @@
     } else if (cs === 'tactics') {
       /* v114 — 📐 전술 연구소: 감독실(스킬트리·포메이션 숙련도·MP 교환) + 연구(훈련 교본·전술 조각 전수) */
       out += '<div class="card span2"><div class="card-head"><b>감독실</b><span class="meta">스킬트리 · 포메이션 숙련도</span>' +
+        /* v178 [P2-2] — [감독 스킬트리]를 머리로(첫 화면에서 바로 클릭) */
+        '<button class="btn sm mgr-swap" data-act="skilltree">' + esc(T('감독 스킬트리')) + '</button>' +
         '<button class="btn sm mgr-swap" data-act="mgrmodal">' + esc(T('감독 교체')) + '</button></div>' +
         managerHTML('club') +
         formationLvHTML() +
         '<div class="row between" style="margin-top:7px;gap:6px">' +
         '<span class="chip gold">MP ' + mpNow() + '</span></div>' +
         '<div class="row" style="margin-top:5px;gap:5px">' +
-        '<button class="btn sm primary grow" data-act="skilltree">감독 스킬트리</button>' +
         mgrFormBtnHTML() + '</div>' +
         mgrFormNoteHTML() +
         '<div class="tiny muted" style="margin-top:6px">감독 포인트 교환 — 스킬트리를 다 찍은 뒤 남는 MP를 재료로</div>' +
@@ -20523,6 +20640,13 @@
     if (act === 'negocounter') { negoCounter(); return; }
     if (act === 'negostamp') { negoStamp(); return; }
     if (act === 'negocancel') { negoCancel(); return; }
+    /* v178 [P1-2] — 방출 후보 바꾸기(아직 아무것도 확정되지 않은 단계) */
+    if (act === 'negoswapclear') {
+      var keepId = negoSess ? negoSess.id : null;
+      swapOutClear();
+      if (keepId) { openSquadFullSheet({ kind: 'sign', id: keepId }); }
+      return;
+    }
     if (act === 'mgrreroll') {
       if (S.money < REROLL_COST) { toast('금화가 부족합니다.'); return; }
       S.money -= REROLL_COST;
@@ -21445,10 +21569,14 @@
     var box = mExitBox();
     mExitWasRunning = !!(DS.Match && DS.Match.running && !DS.Match.paused);
     if (mExitWasRunning && DS.Match.pause) { try { DS.Match.pause(); } catch (ePz) { /* 무시 */ } }
+    /* v178 [P2-3] — S매치·타워는 킥오프 순간 이용권이 이미 빠져나간다. 그 사실을 나가기 확인에 적어
+       "이용권은 사라지고 전적은 0" 이 버그처럼 보이지 않게 한다(3사이클 QA P2-3). */
+    var ticketKind = (curMatchKind === 'smatch' || curMatchKind === 'tower');
     box.className = 'on';
     box.innerHTML = '<div class="m-exit-panel" role="dialog" aria-label="' + esc(T('경기 나가기 확인')) + '">' +
       '<div class="m-exit-head"><b>⚽ ' + esc(T('경기를 중단할까요?')) + '</b></div>' +
-      '<div class="m-exit-sub">' + esc(T('지금 나가면 이 경기는 기록되지 않습니다. 계속하려면 [계속하기]를 누르세요.')) + '</div>' +
+      '<div class="m-exit-sub">' + esc(T('지금 나가면 이 경기는 기록되지 않습니다. 계속하려면 [계속하기]를 누르세요.')) +
+      (ticketKind ? '<br><b>' + esc(T('S매치 이용권은 이미 사용되었습니다 — 중단해도 돌아오지 않습니다.')) + '</b>' : '') + '</div>' +
       '<div class="m-exit-row">' +
       '<button class="btn" data-act="mexitstay">' + esc(T('계속하기')) + '</button>' +
       '<button class="btn red" data-act="mexitgo">' + esc(T('나가기')) + '</button></div></div>';
@@ -21461,6 +21589,7 @@
     mExitWasRunning = false;
   }
   function leaveMatchNow() {
+    curMatchKind = '';
     var mxb = document.getElementById('m-exit');
     if (mxb) { mxb.className = ''; mxb.innerHTML = ''; }
     var ovx = document.getElementById('m-overlay');
