@@ -1,0 +1,184 @@
+/*! 꼬마일레븐 FC v176 — 버그·경제 구멍 12건 정리 (UI 부분만)
+   ④⑥ 창단식(감독 택1 · 뽑기 결과) 하단 버튼 바 고정 — 844×390 에서 스크롤 없이 클릭
+   ⑤ 유소년 아카데미 액션 바(코칭·승격·방출·새 후보) 하단 고정
+   ⑩ 승부차기 무대에서 [⏭ 스킵] 숨김(눌러도 무반응이던 문구-동작 불일치)
+   ③ 유저 대전 일일 보상 잔여 표시 · ⑨ 우편함 배지/시트 합계 표시
+   ⚠ 수치·밸런스·경기 규칙은 이 파일에서 건드리지 않는다(순수 레이아웃/색). */
+
+/* ── ④⑥ 창단식 하단 버튼 바 ─────────────────────────────────────────
+   .fdw-wrap 이 세로 스크롤 컨테이너라(창단식은 폼 전체가 한 덩어리),
+   그 안의 .st-foot 을 바닥에 붙여 둔다. 내용이 길어도 버튼은 늘 보인다. */
+#m-sec .sec--f .fdw-wrap > .st-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  margin-top: 7px;
+  padding: 8px 0 2px;
+  background: linear-gradient(180deg, rgba(10, 30, 26, 0) 0%, rgba(10, 30, 26, .965) 40%, #0a1e1a 100%);
+}
+/* 스크롤 힌트가 사라진 만큼, 내용이 조금 더 있다는 것만 얇은 그림자로 알린다 */
+#m-sec .sec--f .fdw-wrap > .st-foot::before {
+  content: '';
+  position: absolute; left: 0; right: 0; top: -7px; height: 7px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(0, 0, 0, .22));
+  pointer-events: none;
+}
+
+/* ── ⑤ 유소년 아카데미 액션 바 ───────────────────────────────────────
+   유소년 화면은 클럽 허브의 건물 창(#modal .hb-sheet .sheet-body) 안에서 스크롤된다.
+   카드가 .card(overflow:hidden) 안이라 그대로는 sticky 가 듣지 않으므로,
+   유소년 카드만 overflow 를 열어 시트 본문 스크롤에 바를 붙인다. */
+#modal .sheet .youth-card { overflow: visible; }
+#modal .sheet .youth-acts {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  margin-top: 5px;
+  padding: 6px 0 3px;
+  background: linear-gradient(180deg, rgba(14, 41, 34, 0) 0%, rgba(13, 38, 32, .95) 38%, #0e2a24 100%);
+}
+
+/* ── ⑩ 승부차기 무대 — [⏭ 스킵] 숨김 ─────────────────────────────── */
+body.pk-stage .m-skip,
+body.pk-stage #m-skip,
+body.pk-stage .tbtn.m-skip { display: none !important; }
+
+/* ── ③ 유저 대전 일일 보상 줄 ─────────────────────────────────────── */
+.pvp-daily {
+  display: block;
+  margin-top: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffe9b8;
+  background: rgba(240, 193, 90, .16);
+  border: 1px solid rgba(240, 193, 90, .34);
+  line-height: 1.35;
+}
+.pvp-daily.out {
+  color: #ffd0c4;
+  background: rgba(198, 84, 62, .16);
+  border-color: rgba(198, 84, 62, .40);
+}
+
+/* ── ⑨ 우편함 머리 줄 — 받을 우편 + 안 읽은 소식 + 배지 합계 ────────── */
+#modal .mb-sheet .mb-sum { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#modal .mb-sheet .mb-total {
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 900;
+  color: #10241a;
+  background: #f0c15a;
+  border-radius: 6px;
+  padding: 1px 5px;
+}
+
+/* ── ② 방출 확인 — 영입가 92% 상한 안내 한 줄 ─────────────────────── */
+#modal .sheet .tiny.rel-note { color: #ffe0a8; }
+
+/* ── ⑫ 결과서 코믹 한 줄(수석코치 한 줄의 두 번째 문장) — 바로 위 문장과 눈높이를 맞춘다 ──
+   v175 실측: 글자 rgb(255,233,191) / 바탕 rgb(61,99,53) = 대비 약 5.8:1 (AA 통과).
+   '어두운 적갈색'으로 보인다는 제보는 재현되지 않았고(스크린샷 픽셀도 위 값),
+   다만 바로 위 초록 문장(≈13:1)보다 어둡게 느껴지지 않게 밝기를 한 단계 올린다. */
+#modal .sheet .cr1-drip {
+  color: #fff4d6;
+  background: rgba(240, 193, 90, .20);
+  border-left-color: rgba(240, 193, 90, .85);
+}
+
+/* ── ⑭ 비한국어 화면 — 긴 라벨·이름이 오른쪽으로 넘치지 않게 ─────────────────
+   영어는 같은 문구가 한국어보다 1.5~2배 길어 상단 바 칩·구단명이 화면 밖으로 밀렸다.
+   · 상단 칩: 아이콘/수치만 남기고 영문 라벨(em)은 숨긴다(툴팁·aria-label 은 그대로)
+   · 구단명·부제: 말줄임(ellipsis)으로 칸을 지킨다
+   · 선수·감독 이름 줄: 한 줄 유지 + 말줄임 */
+body:not(.lang-ko) #topbar .tb-chip em { display: none; }
+body:not(.lang-ko) #topbar .tb-chip { padding: 0 7px; gap: 3px; }
+body:not(.lang-ko) #topbar .tb-club { flex: 0 1 auto; min-width: 0; }
+body:not(.lang-ko) #topbar .tb-name {
+  max-width: 132px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+body:not(.lang-ko) #topbar .tb-sub {
+  display: block; max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+body:not(.lang-ko) #topbar .tb-chips { min-width: 0; }
+body:not(.lang-ko) #topbar .tb-chip span, body:not(.lang-ko) #topbar .tb-chip b { white-space: nowrap; }
+
+/* 경기 상단 바 — 팀명·감독명이 길어도 잘리지 않고 말줄임 */
+body:not(.lang-ko) .m-top .mt-team,
+body:not(.lang-ko) .m-top .mt-name,
+body:not(.lang-ko) .m-top .mt-comp {
+  min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+body:not(.lang-ko) .m-top .mt-team .mt-name { max-width: 150px; }
+
+/* 카드·목록의 긴 이름(감독 카드·선수 행) — 한 줄 말줄임 */
+body:not(.lang-ko) #m-sec .fdm-top b,
+body:not(.lang-ko) #m-sec .st-nm,
+body:not(.lang-ko) #modal .nego-id b {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* ── ⑥ 하프타임 추천서 닫기(×) — 후반 시작과 같음 ─────────────────── */
+#m-overlay .adv-head { position: relative; }
+#m-overlay .adv-head .adv-x {
+  margin-left: auto;
+  width: 24px; height: 24px; min-width: 24px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, .18);
+  background: rgba(255, 255, 255, .06);
+  color: #e9f2ed;
+  font-size: 12px; font-weight: 900; line-height: 1;
+  display: grid; place-items: center;
+  cursor: pointer;
+}
+#m-overlay .adv-head .adv-x:active { transform: scale(.94); }
+
+/* ── ⑰ 경기 우측 사이드바 — '선수 평점' 칩과 '체력 경고' 줄이 겹치지 않게 ──
+   낮은 화면(≤400px)에서 .lv-rate 가 높이 11px 고정 + flex-wrap 이라
+   두 줄로 넘친 평점 칩이 아래 체력 경고 줄 위로 흘러내렸다. */
+@media (orientation: landscape) and (max-height: 400px) {
+  .m-side .m-live .lv-rate {
+    height: auto; max-height: 24px; overflow: hidden;
+    flex-wrap: wrap; align-content: flex-start; line-height: 1.1;
+  }
+  .m-side .m-live .lv-rate .rt { font-size: 7px; padding: 1px 3px; }
+  .m-side .m-live .lv-tired { margin-top: 3px; }
+}
+.m-side .m-live .lv-tired { position: relative; z-index: 1; }
+
+/* ── ⑲ 상단바 부제 — 64px처럼 잘리지 않게 유동 폭 (한국어) ── */
+#topbar .tb-txt { flex: 1 1 auto; min-width: 0; }
+#topbar .tb-sub { max-width: none; }
+#topbar .tb-name { max-width: 240px; }
+/* 폰 가로(≤900px)에서는 칩의 영문/한글 라벨(em)을 접어 아이콘·수치만 남긴다 —
+   라벨 6개가 200px 넘게 먹어 구단 부제가 잘렸다(관리자 모드에선 칩이 더 늘어 64px까지 줄었다). */
+@media (max-width: 900px) {
+  #topbar .tb-chip em { display: none; }
+  #topbar .tb-chip { padding: 0 7px; }
+}
+
+/* ── ㉑ 코치진 빈 슬롯 안내 ── */
+#modal .sheet .cs-guide {
+  display: flex; flex-direction: column; gap: 4px;
+  margin-top: 6px; padding: 7px 9px; border-radius: 10px;
+  background: rgba(240, 193, 90, .10); border: 1px solid rgba(240, 193, 90, .30);
+}
+#modal .sheet .cs-guide b { font-size: 10.5px; color: #ffe2a6; }
+#modal .sheet .cs-guide span { font-size: 9.5px; line-height: 1.45; color: #dcece0; }
+#modal .sheet .cs-guide .btn { align-self: flex-start; margin-top: 2px; }
+
+/* ── ⑳ 계약 만료 오퍼 다시 보기 버튼 ── */
+#modal .sheet .offer-reopen { margin: 0 0 6px; }
+#screen-club .offer-reopen, #modal .sheet .offer-reopen { font-size: 10.5px; }
+
+/* ── ㉒ 매물 상세 [협상] 버튼 ── */
+#modal .sheet .pd-nego { margin-top: 8px; }
+
+/* ⑲ 보강 — 폰 가로(≤900px)에서 상단 칩의 라벨(em)을 접어 아이콘·수치만 남긴다.
+   라벨 6개가 200px 넘게 먹어 구단 부제(`🇰🇷 시즌 N · 2부 · R · 순위 · 대형`)가 잘렸고,
+   관리자 모드에선 칩이 더 늘어 64px까지 줄었다. */
+@media (max-width: 900px) {
+  #topbar .tb-chip em { display: none; }
+  #topbar .tb-chip { padding: 0 7px; }
+}

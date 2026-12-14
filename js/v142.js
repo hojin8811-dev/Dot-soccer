@@ -207,16 +207,29 @@
     for (i = 0; i < list.length; i++) { if (list[i].claim) { n += 1; } }
     return n;
   }
+  /* v176 ⑨ — 배지와 시트의 숫자가 왜 다른지 한 곳에서 맞춘다.
+     배지 = 받을 우편(claim) + 안 읽은 우편(read=false) + 안 읽은 공지.
+     시트는 앞의 두 수를 함께 보여 주어 합이 배지와 같아지게 했다. */
+  function unreadMailCount() {
+    var list = mailList(), i, n = 0;
+    for (i = 0; i < list.length; i++) { if (!list[i].claim && !list[i].read) { n += 1; } }
+    return n;
+  }
+  function mailFlagCount() {
+    var list = mailList(), i, n = 0;
+    for (i = 0; i < list.length; i++) { if (list[i].claim || !list[i].read) { n += 1; } }
+    return n;
+  }
+  function noticeUnreadCount() {
+    var l = noticeList(), i, n = 0;
+    for (i = 0; i < l.length; i++) { if (!l[i].read) { n += 1; } }
+    return n;
+  }
 
   /* ─────────── 배지 ───────────
      받지 않은 우편 + 읽지 않은 우편 + 읽지 않은 공지 */
   function badge() {
-    var n = 0, i, list;
-    try { list = mailList(); } catch (e) { return 0; }
-    for (i = 0; i < list.length; i++) { if (list[i].claim || !list[i].read) { n += 1; } }
-    var ns = noticeList();
-    for (i = 0; i < ns.length; i++) { if (!ns[i].read) { n += 1; } }
-    return n;
+    return mailFlagCount() + noticeUnreadCount();
   }
   function paintBadge() {
     var chip = document.querySelector('#topbar .tb-mail');
@@ -262,10 +275,15 @@
       '</article>';
   }
   function mailBodyHTML() {
-    var list = mailList(), i, rows = '', n = claimableCount();
+    var list = mailList(), i, rows = '', n = claimableCount(), um = unreadMailCount(), un = noticeUnreadCount();
     for (i = 0; i < list.length; i++) { rows += rowHTML(list[i]); }
+    /* v176 ⑨ — '받지 않은 우편 1통'만 적혀 배지(8)와 달라 보였다. 두 수를 나란히 적고 합계를 명시 */
+    var sum = (n || um || un)
+      ? esc(T('📮 받을 우편 {n}통 · 안 읽은 소식 {u}건', { n: n, u: um + un }))
+      : esc(T('✉️ 받을 우편이 없습니다'));
     return '<div class="mb-bar">' +
-      '<span class="mb-sum">' + (n ? '📮 ' + esc(T('받지 않은 우편 {n}통', { n: n })) : '✉️ ' + esc(T('받을 우편이 없습니다'))) + '</span>' +
+      '<span class="mb-sum" title="' + esc(T('상단 배지 = 받을 우편 + 안 읽은 소식')) + '">' + sum +
+      ((n || um || un) ? '<i class="mb-total">' + esc(T('배지 {t}', { t: n + um + un })) + '</i>' : '') + '</span>' +
       '<button class="btn sm mb-all' + (n ? ' primary' : '') + '" data-act="mball"' + (n ? '' : ' disabled') + '>' + T('모두 받기') + '</button>' +
       '</div><div class="mb-list">' + rows + '</div>';
   }

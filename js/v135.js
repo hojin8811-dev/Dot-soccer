@@ -84,6 +84,8 @@
        구단을 초기화해도 다시 안 떴다("첫시작 선물 안주는데?"). */
     return {
       seen: !!(x && x.seen), got: !!(x && x.got),
+      /* v176 ⑮ — 유저가 시트를 '닫기'로 내렸으면 자동 팝업을 멈춘다(우편함에서는 계속 열 수 있다) */
+      dismiss: !!(x && x.dismiss),
       inPeriod: Date.now() <= DEADLINE,
       ownerPack: ownsOwnerPack(),
       deadline: DEADLINE,
@@ -107,6 +109,9 @@
     try { return !!(DS.game.secretary && DS.game.secretary.found && DS.game.secretary.found.club()); } catch (e2) { return false; }
   }
   function canShow() {
+    /* v176 ⑮ — 받지 않고 '닫기'로 내린 구단에는 자동으로 다시 띄우지 않는다.
+       (예전에는 닫아도 매 로드마다 재팝업 — 우편함 📬 에는 그대로 남아 다시 열 수 있다) */
+    if (state().dismiss) { return false; }
     return !!openFor() && founded();
   }
 
@@ -195,7 +200,18 @@
     paint();
     return true;
   }
-  function closeSheet() {
+  function closeSheet(markDismiss) {
+    /* v176 ⑮ — 아직 안 받은 상태로 닫았다면 세이브에 '닫음'을 남겨 자동 팝업을 멈춘다 */
+    if (markDismiss && !state().got) {
+      try {
+        var S0 = DS.game.state();
+        if (S0) {
+          if (!S0.openLegend || typeof S0.openLegend !== 'object') { S0.openLegend = {}; }
+          if (!S0.openLegend.dismiss) { S0.openLegend.dismiss = Date.now(); }
+          DS.game.save();
+        }
+      } catch (eDm) { /* 무시 */ }
+    }
     var m = document.getElementById('modal');
     if (m && m.getAttribute('data-v135') === '1') { m.removeAttribute('data-v135'); }
     try { DS.game.closeModal(); } catch (e) { /* 무시 */ }
@@ -392,7 +408,7 @@
        이제 닫아도 지급하지 않고, 선물은 우편함(📬)에 그대로 남아 다시 열어 포지션을 골라 받는다. */
     if (act === 'closemodal' && sheetOpen() && !state().got) {
       e.preventDefault(); e.stopPropagation();
-      closeSheet();
+      closeSheet(true);          /* v176 ⑮ — 닫으면 자동 재팝업 중단(우편함에는 남는다) */
       return;
     }
     if (act === 'olpick') {
@@ -416,7 +432,7 @@
     var m = document.getElementById('modal');
     if (!m || e.target !== m) { return; }
     e.preventDefault(); e.stopPropagation();
-    closeSheet();
+    closeSheet(true);            /* v176 ⑮ — 바깥을 눌러 닫아도 같이 */
   }, true);
 
   /* 시트를 닫는 순간(data-v135) 은 closeModal 이 #modal 을 비우므로 따로 할 일이 없다 */

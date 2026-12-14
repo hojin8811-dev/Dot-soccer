@@ -657,6 +657,10 @@
     if (typeof x.mgrAd !== 'number' || isNaN(x.mgrAd)) { x.mgrAd = 0; }
     if (typeof x.draftAd !== 'number' || isNaN(x.draftAd)) { x.draftAd = 0; }
     if (!Array.isArray(x.mgrSeen)) { x.mgrSeen = []; }
+    /* v176 ⑦ — 창단 3/3 드래프트 상태(카드 5장·뒤집힘·무료 재추첨 잔여)를 세이브에 남긴다. */
+    if (x.draftCards && (!Array.isArray(x.draftCards) || x.draftCards.length !== 5)) { x.draftCards = null; }
+    if (!Array.isArray(x.draftFlips) || x.draftFlips.length !== 5) { x.draftFlips = [false, false, false, false, false]; }
+    if (typeof x.draftReroll !== 'number' || isNaN(x.draftReroll)) { x.draftReroll = 1; }
     return x;
   }
   function secCur() { return DS.secretaryOf(secState().id); }
@@ -1973,10 +1977,16 @@
     var sl = DS.COACH_SLOTS || [], i, inner = '';
     for (i = 0; i < sl.length; i++) { inner += coachSlotHTML(sl[i].key); }
     var fx = coachFxAll();
+    /* v176 ㉑ — 슬롯은 열렸는데 주 감독 외 보유 감독이 없으면 배치할 사람이 없다.
+       그 사실과 '어디서 감독을 데려오는지'를 한 줄로 알리고 감독 교체·영입으로 바로 보낸다. */
+    var noCoach = coachUnlocked() && !fx.n && (S.managers || []).length <= 1;
     return '<div class="band">코치진 <span>' + (coachUnlocked()
       ? T('1부 해금 · {n}/3 슬롯', { n: String(fx.n) })
       : T('1부 승격 시 해금')) + '</span></div>' +
       '<div class="coachbox">' + inner +
+      (noCoach ? '<div class="cs-guide"><b>' + T('배치할 감독이 없습니다') + '</b>' +
+        '<span>' + T('코치진에는 주 감독이 아닌 감독을 앉힙니다. 지금은 주 감독 1명뿐이라 빈 슬롯에 넣을 사람이 없습니다 — 감독실 [감독 교체]에서 감독을 영입하면 세 슬롯에 배치할 수 있습니다.') + '</span>' +
+        '<button class="btn sm primary" data-act="mgrmodal">' + T('감독 교체 · 영입') + '</button></div>' : '') +
       '<div class="cs-note">' + (coachUnlocked()
         ? T('보유 감독 중 주 감독이 아닌 사람을 배치합니다 · 슬롯당 1명 · 배치·해제는 무료') +
           (fx.n ? '<br>' + T('지금 적용 — ') + esc(coachFxLineAllI18n(fx)) : '')
@@ -2048,6 +2058,14 @@
     }
     return { roles: rl, cards: cd };
   }
+  function lgOfferPending() {
+    /* v176 ⑳ — 3년 계약 만료 오퍼를 닫아도 그 시즌엔 다시 열 수 있게 — 대기 여부 */
+    try {
+      var L = ensureLong(), ct = L.contract;
+      if (!ct || !ct.end || S.season <= ct.end) { return false; }
+      return !!(L.offers && L.offers.season === S.season && (L.offers.list || []).length);
+    } catch (e) { return false; }
+  }
   function managerHTML(cls) {
     var m = mgr(), i, t, tags = '';
     var picks = axisPickText(m);
@@ -2058,7 +2076,10 @@
       t = DS.managerTrait(m.traits[i].k);
       tags += '<span class="mtag" style="background:' + t.color + '22;color:' + t.color + '">' + t.icon + ' ' + t.name + ' +' + m.traits[i].v + '</span>';
     }
-    return '<div class="mgr ' + (cls || '') + (m.promo ? ' promo' : '') + '">' +
+    return (lgOfferPending()
+        ? '<button class="btn gold wide offer-reopen" data-act="lgoffer">' + esc(T('📝 계약 만료 — 재계약·이적 오퍼 다시 보기')) + '</button>'
+        : '') +
+      '<div class="mgr ' + (cls || '') + (m.promo ? ' promo' : '') + '">' +
       '<span class="mgr-art"><img src="' + DS.Art.managerHead(m) + '" alt=""></span>' +
       '<span class="mgr-main"><span class="mgr-top"><b>' + esc(m.name) + ' 감독</b>' +
       /* v138 — 어두운 감독 띠 위에서 8~9px 작은 글씨는 등급 색 원색이 묻힌다(동 #3478c6 2.56) → 밝은 톤 사용 */
@@ -2356,6 +2377,12 @@
     else { toast(T('방금 스킵한 경기의 결과서를 확인하세요 — 연타로 다음 경기까지 넘어가지 않습니다.')); }
   }
   function adminSkipNext() {
+    /* v176 ⑩ — 승부차기 무대(방향 탭)에서는 [⏭ 스킵]이 동작하지 않는다(버튼만 보이고 무반응이던 자리).
+       무대가 열렸을 때는 문구로 안내하고, 버튼 자체는 pkSoOpen 이 숨긴다. */
+    if (DS.Match && DS.Match.pkOn && DS.Match.pkOn()) {
+      toast(T('승부차기는 방향을 탭해 진행합니다 — 지금은 스킵할 수 없습니다.'));
+      return false;
+    }
     if (DS.Match && DS.Match.running && DS.Match.skipToEnd) {
       skipAt = Date.now();
       DS.Match.skipToEnd();
@@ -3424,6 +3451,8 @@
       /* v102 — 새 구단은 브리핑보다 먼저 창단식 3단계를 차례로 거친다
          (구단명·유니폼 → C급 감독 택1 → 창단 드래프트 → 첫 브리핑). 무대를 못 열면 브리핑으로 넘어간다 */
       var st = fdFlowStep();
+      /* v176 ⑧ — 창단이 끝나기 전에는 오프닝 4컷이 창단 화면을 덮지 않게 한다 */
+      if (st !== 'tut' && OP.open) { opClose(false); }
       if (st === 'country' && fdCountryOpen()) { return; }
       if (st === 'club' && secFoundOpen()) { return; }
       if (st === 'mgr' && fdMgrOpen()) { return; }
@@ -3736,6 +3765,8 @@
     x.mgrCand = out.slice();
     fdMgrCand = x.mgrCand;
     fdMgrSeenAdd(out);
+    /* v176 ⑦ — 후보 세 명을 세이브에 남긴다(새로고침해도 같은 후보 · 광고 리롤 우회 차단) */
+    save();
     return fdMgrCand;
   }
 
@@ -3813,7 +3844,7 @@
         form3BadgesHTML(m, 'fdm-f3') +
         '<span class="fdm-line">“' + esc(m.tacticLine) + '”</span>' +
         '<span class="fdm-tags">' + tags + '</span>' +
-        '<span class="fdm-go">이 감독님과 시작</span>' +
+        '<span class="fdm-go">' + esc(T('이 감독님과 시작')) + '</span>' +
       '</span></button>';
   }
   function fdMgrHTML() {
@@ -3879,6 +3910,37 @@
     fdDraftFlips = [];
     fdDraftReroll = 1;
     fdDraftAdded = [];
+    /* v176 ⑦ — 세이브에 남은 드래프트 상태도 함께 지운다(새 드래프트를 시작) */
+    var x = secState();
+    x.draftCards = null;
+    x.draftFlips = [false, false, false, false, false];
+    x.draftReroll = 1;
+  }
+  /* v176 ⑦ — 새로고침·재접속해도 같은 카드 다섯 장과 뒤집힌 상태가 그대로 남는다
+     (v175 까지는 모듈 변수에만 있어 새로 뽑기·초기화가 됐고, 무료 재추첨 우회가 됐다). */
+  function fdDraftPersist() {
+    var x = secState();
+    x.draftCards = fdDraftCards ? fdDraftCards : null;
+    x.draftFlips = (fdDraftFlips && fdDraftFlips.length === 5) ? fdDraftFlips.slice() : [false, false, false, false, false];
+    x.draftReroll = fdDraftReroll;
+    save();
+  }
+  function fdDraftRestore() {
+    var x = secState(), i, c, list = [];
+    if (fdDraftCards && fdDraftCards.length === 5) { return true; }
+    if (!Array.isArray(x.draftCards) || x.draftCards.length !== 5) { return false; }
+    for (i = 0; i < x.draftCards.length; i++) {
+      c = x.draftCards[i];
+      if (!c || !c.p || !c.p.id) { return false; }
+      list.push({ pos: c.pos || c.p.pos, p: c.p });
+    }
+    fdDraftCards = list;
+    fdDraftFlips = (Array.isArray(x.draftFlips) && x.draftFlips.length === 5)
+      ? x.draftFlips.map(function (v) { return !!v; }) : [false, false, false, false, false];
+    if (typeof x.draftReroll === 'number' && isFinite(x.draftReroll)) {
+      fdDraftReroll = Math.max(0, Math.min(1, Math.round(x.draftReroll)));
+    }
+    return true;
   }
   function fdDraftPlayer(pos, minEun) {
     var r = Math.random(), rarity = r < 0.06 ? 'geum' : (r < 0.50 ? 'eun' : 'dong');
@@ -3943,6 +4005,7 @@
     }
     fdDraftCards = list;
     fdDraftFlips = [false, false, false, false, false];
+    fdDraftPersist();            /* v176 ⑦ — 뽑힌 카드 다섯 장을 세이브에 남긴다 */
   }
   function fdDraftFlipCount() {
     var i, n = 0;
@@ -4022,12 +4085,12 @@
      [드래프트 완료]를 누르라는 말이 사라졌다(문구-동작 불일치). 이제 완료 문구가 먼저 나오고
      CF 안내는 뒤에 덧붙는다. */
   function fdDraftHintHTML(n, hasCF) {
-    if (n < 5) { return (5 - n) + '장 남았어요 · 뽑힌 선수는 바로 1군 명단에 들어갑니다'; }
+    if (n < 5) { return T('{n}장 남았어요 · 뽑힌 선수는 바로 1군 명단에 들어갑니다', { n: 5 - n }); }
     return '다섯 명 모두 확인! [뽑기 끝내기]를 눌러 주세요' +
       (hasCF ? ' · CF는 ' + S.formation + '의 ST 아래 섀도우 자리에도 설 수 있어요' : '');
   }
   function fdDraftHTML() {
-    if (!fdDraftCards) { fdDraftRoll(); }
+    if (!fdDraftCards && !fdDraftRestore()) { fdDraftRoll(); }
     var i, cards = '', n = fdDraftFlipCount(), m = mgr(), hasCF = false, adLeft = fdAdLeft('draft');
     /* 광고 리롤은 무료 재추첨을 쓸 수 없을 때(이미 썼거나 카드를 뒤집었을 때) 열린다 */
     var adShow = (fdDraftReroll <= 0 || n > 0);
@@ -4059,6 +4122,7 @@
     i = parseInt(i, 10);
     if (!fdDraftCards || i < 0 || i >= fdDraftCards.length || fdDraftFlips[i]) { return; }
     fdDraftFlips[i] = true;
+    fdDraftPersist();            /* v176 ⑦ — 뒤집은 카드는 새로고침해도 그대로 */
     if (el) {
       /* v168c ②(P2) — 뒤집는 순간에만 앞면을 만든다. 뒤집기 전 DOM 에는 이름·OVR·잠재가 없다. */
       el.innerHTML = fdDraftCardInner(fdDraftCards[i], i, fdDraftPlan());
@@ -4108,7 +4172,7 @@
   function fdDraftRerollNow() {
     if (fdDraftReroll <= 0 || fdDraftFlipCount() > 0) { toast('카드를 뒤집기 전에만 다시 뽑을 수 있어요.'); return; }
     fdDraftReroll--;
-    fdDraftRoll();
+    fdDraftRoll();               /* v176 ⑦ — 새 카드·잔여 리롤을 세이브에 남긴다 */
     secStagePaint('f', fdDraftHTML(), false);
     toast('🔄 카드 다섯 장을 다시 뽑았습니다 (무료 1회)');
   }
@@ -4168,6 +4232,10 @@
     S.bench = autoBench(S.squad, S.lineup);
     autoRoles();
     secState().draft = true;
+    /* v176 ⑦ — 확정된 뒤에는 세이브에 남긴 임시 카드 목록을 지운다(선수는 이미 명단에 있음) */
+    var xd = secState();
+    xd.draftCards = null;
+    xd.draftFlips = [false, false, false, false, false];
     save();
     renderHeader();
     secStagePaint('f', fdDraftDoneHTML(), false);
@@ -4203,12 +4271,12 @@
     return '<div class="fdw-wrap"><div class="st-head"><div class="st-who"><span class="st-face" style="' + secFaceBg(secCur()) + '"></span>' +
         '<b class="st-nm">' + esc(secCur().name) + '</b><span class="st-role">' + esc(secCur().role) + '</span></div>' +
         '<div class="st-step"><i class="on"></i><i class="on"></i><i class="on"></i><em>3 / 3</em></div></div>' +
-      '<h1 class="st-title">뽑기 결과 — 명단에서 ' + n + '명이 빠집니다</h1>' +
-      '<div class="st-say">“1군은 18명까지입니다. 새로 뽑힌 다섯 명이 들어오면 같은 포지션의 가장 약한 선수부터 자리를 비웁니다(그 포지션 기존 선수가 없으면 명단에서 가장 약한 선수). 이적료는 없습니다. 카드를 다시 보고 싶으면 아래 [카드 다시 보기]로 돌아가세요.”</div>' +
+      '<h1 class="st-title">' + esc(T('뽑기 결과 — 명단에서 {n}명이 빠집니다', { n: n })) + '</h1>' +
+      '<div class="st-say">“' + esc(T('1군은 18명까지입니다. 새로 뽑힌 다섯 명이 들어오면 같은 포지션의 가장 약한 선수부터 자리를 비웁니다(그 포지션 기존 선수가 없으면 명단에서 가장 약한 선수). 이적료는 없습니다. 카드를 다시 보고 싶으면 아래 [카드 다시 보기]로 돌아가세요.')) + '”</div>' +
       '<div class="fdd-swap-list">' + rows + '</div>' +
       '<div class="st-foot"><span class="st-hint">확인하면 명단이 정리되고 구단 창단이 끝납니다</span>' +
-        '<div class="st-btns"><button class="st-btn" data-act="fddback">카드 다시 보기</button>' +
-        '<button class="st-btn go" data-act="fddcommit">이대로 시작하기</button></div></div></div>';
+        '<div class="st-btns"><button class="st-btn" data-act="fddback">' + esc(T('카드 다시 보기')) + '</button>' +
+        '<button class="st-btn go" data-act="fddcommit">' + esc(T('이대로 시작하기')) + '</button></div></div></div>';
   }
   function fdDraftDoneHTML() {
     var i, cards = '', p, R, outs = [];
@@ -4221,7 +4289,7 @@
     return '<div class="fdw-wrap"><div class="st-head"><div class="st-who"><span class="st-face" style="' + secFaceBg(secCur()) + '"></span>' +
         '<b class="st-nm">' + esc(secCur().name) + '</b><span class="st-role">' + esc(secCur().role) + '</span></div>' +
         '<div class="st-step"><i class="on"></i><i class="on"></i><i class="on"></i><em>완료</em></div></div>' +
-      '<h1 class="st-title">환영합니다, <b>' + esc(S.club.name) + '</b>!</h1>' +
+      '<h1 class="st-title">' + esc(T('환영합니다,')) + ' <b>' + esc(S.club.name) + '</b>!</h1>' +
       '<div class="st-say">“감독님, 다섯 명 모두 도장을 찍었습니다. 이제 남은 건 훈련과 커피값입니다. 진짜 시작이에요!”</div>' +
       '<div class="fdd-done-grid">' + cards + '</div>' +
       /* v168c ② — 누가 명단에서 빠졌는지 완료 화면에도 남긴다(확인 화면을 건너뛰었어도 흔적이 남게) */
@@ -4230,7 +4298,7 @@
           '<em>정원 18명을 넘지 않도록 같은 포지션의 가장 약한 선수가 자리를 비웠습니다 · 이적료 없음</em></div>'
         : '') +
       '<div class="st-foot"><span class="st-hint">구단명·유니폼·감독·선수까지 — 서류상으로는 완벽한 구단입니다. 이제 경기만 남았습니다</span>' +
-        '<div class="st-btns"><button class="st-btn go" data-act="fdbrief">비서 브리핑 듣기 ›</button></div></div></div>';
+        '<div class="st-btns"><button class="st-btn go" data-act="fdbrief">' + esc(T('비서 브리핑 듣기')) + ' ›</button></div></div></div>';
   }
 
   /* ── 보고할 일 모으기 ─────────────────────────────────────────
@@ -4992,7 +5060,8 @@
       out.champion = true;
       out.prize += cash(CUP_CHAMP);
       out.fans += 300;
-      S.money += CUP_CHAMP;
+      /* v176 ① — 화면에 적힌 상금(out.prize, cash() 적용)과 실제 입금을 같은 값으로 맞춘다 */
+      S.money += cash(CUP_CHAMP);
       S.fans += 300;
       c.trophies = (c.trophies || 0) + 1;
     }
@@ -7323,6 +7392,10 @@
   function T(s, vars) {
     try { return (DS.I18N && DS.I18N.t) ? DS.I18N.t(s, vars) : s; } catch (e) { return s; }
   }
+  /* v176 ⑭ — 지금 화면이 한국어인가(다른 언어면 수치만으로 된 문장을 쓰는 곳이 있다) */
+  function koLang() {
+    try { return !DS.I18N || !DS.I18N.lang || DS.I18N.lang === 'ko'; } catch (e) { return true; }
+  }
   function wkNow() { return DS.V113 ? DS.V113.state(S) : null; }
   function wkBadgeHTML() {
     if (!DS.V113) { return ''; }
@@ -9533,7 +9606,7 @@
         '<span class="yc-fx">' + esc(T('코칭 효과: EXP 100% · 주 능력치 70% · 세트피스 상한 35%')) + '</span></div>';
     }
 
-    return '<div class="card span2">' +
+    return '<div class="card span2 youth-card">' +
       '<div class="card-head"><b>유소년 아카데미</b><span class="meta">U-18 · ' + y.intake.length + '명 · 시즌 ' + S.season + ' · 승격 ' + pUsed + '/' + YOUTH_PROMO_MAX + '</span></div>' +
       '<div class="youth-grid">' + cards + '</div>' +
       '<div class="tiny muted" style="margin-top:3px">한 시즌 3명 고정 · <b>은 등급 이상</b>만 입단 · 매각·승격한 자리는 다음 시즌 시작에 ' + YOUTH_SIZE + '명까지 보충됩니다.' +
@@ -9541,7 +9614,7 @@
       '<div class="youth-coach"><span class="tiny muted" style="flex:0 0 auto">포지션 목표</span><div class="pcwrap">' + posChips + '</div></div>' +
       chanceLine +
       aptLine +
-      '<div class="row" style="gap:4px;margin-top:5px;flex-wrap:wrap">' +
+      '<div class="row youth-acts" style="gap:4px;margin-top:5px;flex-wrap:wrap">' +
       '<button class="btn primary sm" data-act="youthcoach" ' + (!sel || S.money < cost ? 'disabled' : '') + '>코칭 · ' + fmt(cost) + '</button>' +
       '<button class="btn ' + (inRes ? 'primary' : 'dark') + ' sm" data-act="youthreserve" data-id="' + (sel ? sel.id : '') + '" ' + (!sel ? 'disabled' : '') + '>' +
       (inRes ? '2군 출전중' : '2군 출전') + '</button>' +
@@ -9788,6 +9861,9 @@
     t.bought += 1;
     t.listings = t.listings.filter(function (x) { return x.id !== id; });
     if (!p) { return; }
+    /* v176 ② — 실제 지불한 이적료를 선수에 남긴다(방출 회수액 상한의 기준 · 할인 중첩 차익 차단) */
+    p.boughtFee = Math.round(mktFee);
+    p.boughtSeason = S.season;
     p.exp = p.exp || 0;
     p.pot = DS.fitPot(p, p.pot || Math.min(95, Math.max(60, DS.ratingOf(p) + 6)));
     S.squad.push(p);
@@ -10074,8 +10150,11 @@
       negoRender();
       return;
     }
+    /* v176 ⑪ — 마지막 밀당 뒤 버튼이 [이 가격으로 도장]인데 한 번 더 누르게 했다
+       (버튼 두 개가 같은 '도장' 표현 · 클릭해도 금화만 차감되지 않고 '조건 합의' 화면이 한 번 더 떴다).
+       → 밀당이 끝난 상태에서 이 버튼을 누르면 **그 자리에서 도장까지** 간다. */
     s.stage = 'stamp';
-    negoRender();
+    negoStamp();
   }
 
   function negoCancel() {
@@ -10350,11 +10429,11 @@
         '<em class="sl-det">' + sp.age + '세 · 잠재 ' + (sp.pot || '—') + ' · <b style="color:' + lk.color + '">' + lkIc + esc(lk.name) + '</b></em></span>' +
         '</button>' +
         roleBadge(sp) +
-        '<span class="val" title="이적시장 가치 — 방출하면 이 값의 92% 회수">가치 ' + fmt(DS.marketValue(sp)) + '</span>' +
+        '<span class="val" title="' + esc(T('이적시장 가치 — 방출하면 이 값의 92% 회수')) + '">' + esc(T('가치 {p}', { p: fmt(DS.marketValue(sp)) })) + '</span>' +
         (listed ? '<span class="tag">매물</span>' :
           (youthSellBlocked(sp) ? '<span class="tag lock" title="유망주 출신은 승격 시즌엔 이적할 수 없습니다">이번 시즌 이적 불가</span>' :
             '<button class="btn ghost sm" data-act="list" data-id="' + sp.id + '" ' + (open ? '' : 'disabled title="이적시장 마감 — ' + mktNextLabel() + '"') + '>내놓기</button>' +
-            '<button class="btn sm" data-act="sellnow" data-id="' + sp.id + '">방출 ' + fmt(releaseFeeOf(sp)) + '</button>')) +
+            '<button class="btn sm" data-act="sellnow" data-id="' + sp.id + '">' + esc(T('방출 {p}', { p: fmt(releaseFeeOf(sp)) })) + '</button>')) +
         '</div>';
     }
 
@@ -11623,7 +11702,11 @@
           : '<button class="btn rel wide" style="margin-top:6px" data-act="releaseask" data-id="' + p.id + '">' +
             '선수 방출 · ' + fmt(releaseFeeOf(p)) + ' 회수</button>')
         : (inYouth ? '<div class="empty-note">유소년 아카데미 선수입니다. 코칭으로 키워 1군에 승격할 수 있어요.</div>'
-          : '<div class="empty-note">영입 전 후보 선수입니다. 이적시장에서 영입하면 이름과 등번호를 바꿀 수 있어요.</div>'));
+          : (ensureMarketListing(p.id)
+            /* v176 ㉒ — 이적시장 매물 상세에서 시트를 닫지 않고 바로 협상으로 들어간다 */
+            ? '<button class="btn primary wide pd-nego" style="margin-top:8px" data-act="negoopen" data-id="' + p.id + '">' + esc(T('협상 — 이적료 밀당 열기')) + '</button>' +
+              '<div class="empty-note" style="margin-top:6px">' + esc(T('이 매물과 바로 협상합니다. 표시가에서 시작해 최대 {n}번 밀당할 수 있습니다.', { n: 3 })) + '</div>'
+            : '<div class="empty-note">영입 전 후보 선수입니다. 이적시장에서 영입하면 이름과 등번호를 바꿀 수 있어요.</div>')));
 
     setSheet('선수 상세 · ' + esc(p.pos), body, 'v38');
     paintEmblems(document.getElementById('modal'));
@@ -12313,9 +12396,20 @@
     if (lateGa > 0 && lateGf === 0) {
       fix = '실점 ' + lateGa + '개가 모두 70분 이후 — 막판 집중력이 아쉽습니다';
     } else if (lateGf > 0) {
-      fix = '70분 이후 ' + lateGf + '골로 승부를 갈랐습니다';
+      /* v176 ⑬ — 70분 이후 득점 문구가 승패를 따지지 않아 1:2 패배·1:1 무승부에도
+         "승부를 갈랐습니다"가 찍혔다. 승리/무승부/패배에 맞는 문장으로 나눈다. */
+      fix = won ? '70분 이후 ' + lateGf + '골로 승부를 갈랐습니다'
+        : (drew ? '70분 이후 ' + lateGf + '골로 끝까지 균형을 맞췄습니다'
+          : '70분 이후 ' + lateGf + '골로 추격했지만 승부를 뒤집진 못했습니다');
     }
     if (laneTxt) { fix += ' · ' + laneTxt + '은 반대편 전환으로 풀어야 합니다'; }
+    /* v176 ⑭ — 비한국어 화면에서는 이 분석 문장이 로마자 음차(Bogohal Il… )로 새지 않게,
+       같은 수치만으로 된 한 줄로 바꿔 보여 준다(한국어 문장은 그대로). */
+    if (!koLang()) {
+      var mg2 = Math.abs(gf - ga);
+      head = T('xG {x}:{y} · 슈팅 {s}:{t} · 점유 {p}%', { x: xg[0].toFixed(1), y: xg[1].toFixed(1), s: sh.home, t: sh.away, p: poss });
+      fix = won ? T('승리 — {d}골 차', { d: mg2 }) : (drew ? T('무승부') : T('패배 — {d}골 차', { d: mg2 }));
+    }
 
     var chips = '<span class="cr1-ch">xG ' + xg[0].toFixed(1) + ':' + xg[1].toFixed(1) + '</span>' +
       '<span class="cr1-ch">슈팅 ' + sh.home + ':' + sh.away + '</span>' +
@@ -12403,7 +12497,11 @@
       (r.pvp ? '<div class="band">유저 대전 <span>' + (r.pvp.res === 'W' ? '승리' : (r.pvp.res === 'D' ? '무승부' : '패배')) +
         ' · ' + r.pvp.record + (r.pvp.streak > 1 ? ' · ' + r.pvp.streak + '연승' : '') + '</span></div>' +
         '<div class="card tight" style="margin:0 0 8px"><div class="rline"><span>상대 구단</span><b style="margin-left:auto">' + esc(r.pvp.opp) + '</b></div>' +
-        '<div class="rline"><span>내 PvP 전적</span><b style="margin-left:auto">승 ' + r.pvp.w + ' · 무 ' + r.pvp.d + ' · 패 ' + r.pvp.l + '</b></div></div>' : '') +
+        '<div class="rline"><span>내 PvP 전적</span><b style="margin-left:auto">승 ' + r.pvp.w + ' · 무 ' + r.pvp.d + ' · 패 ' + r.pvp.l + '</b></div>' +
+        /* v176 ③ — 하루 보상 횟수 / 친선전 구분을 결과서에도 남긴다 */
+        '<div class="rline"><span>' + (r.pvpFree ? esc(T('🤝 친선전')) : esc(T('오늘 보상'))) + '</span><b style="margin-left:auto">' +
+        (r.pvpFree ? esc(T('보상 0원 · 팬 0 — 오늘 {n}회를 모두 받았습니다', { n: ((r.pvpDaily && r.pvpDaily.limit) || 5) }))
+          : esc(((r.pvpDaily ? r.pvpDaily.used + '/' + r.pvpDaily.limit + T('회') : '—') + ' · ' + T('금화') + ' ' + fmt(r.reward) + ' · ' + T('팬') + ' ' + (r.fansGain || 0)))) + '</b></div></div>' : '') +
       (r.cup ? '<div class="band">FA컵 <span>' + r.cup.round + ' · ' + (r.cup.won ? '승리' : '패배') + '</span></div>' +
         '<div class="card tight" style="margin:0 0 8px">' +
         '<div class="rline"><span>대진</span><b style="margin-left:auto">' + esc(r.cup.oppName) + ' (' + (r.cup.home ? '홈' : '원정') + ')</b></div>' +
@@ -12517,7 +12615,7 @@
     m.className = 'on';
     m.setAttribute('data-report', '1');
     m.innerHTML = '<div class="sheet"><div class="sheet-head"><b>경기 결과</b>' +
-      '<span class="tiny muted">' + r.season + ' 시즌 · ' + r.roundLabel + '</span>' +
+      '<span class="tiny muted">시즌 ' + r.season + ' · ' + r.roundLabel + '</span>' +
       '<button class="x" data-act="closemodal">닫기 ✕</button></div>' +
       '<div class="sheet-body">' + reportHTML(r) + '</div></div>';
     paintEmblems(m);
@@ -12558,6 +12656,31 @@
     for (i = 0; i < k.length; i++) { if (typeof pv[k[i]] !== 'number') { pv[k[i]] = 0; } }
     if (!pv.history || typeof pv.history.length !== 'number') { pv.history = []; }
     return pv;
+  }
+
+  /* ═════════════ v176 ③ — 구단 코드 유저 대전의 **일일 보상 한도** ═════════════
+     v175 까지: 광장 도전만 하루 5회 제한이고, 상대 구단 코드로 치르는 대전(kind pvp · 광장 외)은
+     제한이 없어 금화·팬을 무한정 벌 수 있었다(리그 주급·일정을 쓰지 않는 경기).
+     → 하루 5회까지 금화·팬을 지급하고, 6회째부터는 **친선전**으로 진행해 보상은 0원이다(전적만 남는다). */
+  var PVP_REWARD_PER_DAY = 5;
+  function pvpDayKey() {
+    var d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+  function pvpRewardDaily() {
+    if (!S) { return { used: 0, limit: PVP_REWARD_PER_DAY, left: PVP_REWARD_PER_DAY }; }
+    if (!S.pvpDay || typeof S.pvpDay !== 'object') { S.pvpDay = { day: '', n: 0 }; }
+    var k = pvpDayKey();
+    if (S.pvpDay.day !== k) { S.pvpDay.day = k; S.pvpDay.n = 0; }
+    var n = S.pvpDay.n;
+    if (typeof n !== 'number' || !isFinite(n) || n < 0) { n = 0; }
+    S.pvpDay.n = Math.min(9999, Math.round(n));
+    return { used: S.pvpDay.n, limit: PVP_REWARD_PER_DAY, left: Math.max(0, PVP_REWARD_PER_DAY - S.pvpDay.n) };
+  }
+  function pvpRewardDailyText() {
+    var d = pvpRewardDaily();
+    return d.left > 0 ? T('오늘 보상 {u}/{n}회 · {l}회 더 받을 수 있어요', { u: d.used, n: d.limit, l: d.left })
+      : T('오늘 보상 {u}/{n}회 — 다 채웠어요. 지금은 친선전(보상 없음)', { u: d.used, n: d.limit });
   }
 
   /* 내 구단 스냅샷 재료 — 선발 11 + 벤치 7 */
@@ -12783,6 +12906,7 @@
     setSheet('도전장 · ' + esc(d.club),
       '<div class="tiny muted" style="margin-bottom:7px">' + esc(note || '') + '</div>' +
       pvpOpponentCard(snap) +
+      '<div class="pvp-daily' + (pvpRewardDaily().left ? '' : ' out') + '">🎁 ' + esc(pvpRewardDailyText()) + '</div>' +
       '<div class="row" style="gap:5px;margin-top:9px">' +
       '<button class="btn primary" data-act="pvpstart">킥오프 · 유저 대전</button>' +
       '<button class="btn ghost" data-act="closemodal">나중에</button></div>');
@@ -12831,6 +12955,8 @@
       '<div class="kpi"><b>' + Math.max(pv.bestStreak, pv.streak) + '</b><span>최고 연승</span></div>' +
       '</div>' +
       '<div class="tiny" style="color:rgba(233,244,221,.62)">내 구단 코드/링크(선발 11 + 벤치 7 = 18명)를 카톡 등으로 보내 친구와 대결하세요. 리그 승점·일정에는 영향이 없습니다.</div>' +
+      /* v176 ③ — 무제한 파밍 차단: 하루 5회까지 보상, 이후엔 친선전 */
+      '<div class="pvp-daily' + (pvpRewardDaily().left ? '' : ' out') + '">🎁 ' + esc(pvpRewardDailyText()) + '</div>' +
       '<div class="pvp-btns">' +
       '<button class="btn primary" data-act="pvpmycode">내 구단 코드 복사</button>' +
       '<button class="btn dark" data-act="pvpenter">상대 코드로 도전</button></div>' +
@@ -13346,6 +13472,13 @@
            시트가 추천서를 덮어 [원클릭 교체]를 누르려면 시트부터 닫아야 했다. 이제 추천서가 먼저 열리고,
            팀 토크는 그 안에서 바로 고른다(talkInlineHTML). 경기당 1회 규칙은 그대로다. */
         v113Talk.shown = 1;
+        /* v176 ⑥ — 자동 진행(자동 개입 ON) 중에는 하프타임 모달로 멈추지 않는다.
+           예전에는 45분에 무조건 모달이 떠서, 자동으로 돌리던 경기가 하프타임에 서 버렸다.
+           자동일 때는 후반 킥오프로 바로 이어진다(팀 토크·교체는 자동 진행에 맡긴다). */
+        if (DS.Match && DS.Match.isAuto && DS.Match.isAuto()) {
+          try { DS.Match.resume(true); } catch (eHT) { /* 무시 */ }
+          return;
+        }
         v113HalftimeAfter();
       },
       onHud: function (st) { updateHud(st); },
@@ -13647,6 +13780,7 @@
       onDone: function (out) {
         res.pkSo = out;
         res.__pkSoRun = false;
+        if (document.body) { document.body.classList.remove('pk-stage'); }
         finishMatch(res, oppTeam, oppId, kind, venueHome, meta);
       }
     });
@@ -13659,6 +13793,10 @@
       res.pkSo = { ours: p[0], theirs: p[1], won: p[0] > p[1], auto: true };
       res.__pkSoDone = true;
       finishMatch(res, oppTeam, oppId, kind, venueHome, meta);
+    } else {
+      /* v176 ⑩ — 승부차기 무대가 열린 동안 [⏭ 스킵]을 숨긴다(눌러도 무반응이던 문구-동작 불일치 제거).
+         결과서로 넘어가면서 다시 보이게 되므로, 숨김은 이 무대에만 건다. */
+      if (document.body) { document.body.classList.add('pk-stage'); }
     }
     return true;
   }
@@ -13741,6 +13879,14 @@
     if (kind === 'smatch' && S.smatchStreak >= 3) { reward = Math.round(reward * 1.25); }
     /* v90 [B-10] — 수입 항이 NaN/Infinity 가 되어도 금화가 함께 오염되지 않게(결과서 금액도 함께 정규화) */
     if (typeof reward !== 'number' || !isFinite(reward)) { reward = moneySafe(base); }
+    /* v176 ③ — 구단 코드 유저 대전(광장 도전 제외)은 하루 5회앜지 금화·팬 보상을 준다.
+       6회째부터는 친선전 — 경기는 그대로 치러지고 전적만 남기며 보상은 0원이다. */
+    var pvpFree = false, pvpDailyOut = null;
+    if (kind === 'pvp' && !(meta && meta.plazaId)) {
+      var pvd = pvpRewardDaily();
+      if (pvd.left > 0) { S.pvpDay.n = pvd.used + 1; pvpDailyOut = { used: S.pvpDay.n, limit: pvd.limit, left: pvd.left - 1 }; }
+      else { pvpFree = true; reward = 0; pvpDailyOut = { used: pvd.used, limit: pvd.limit, left: 0 }; }
+    }
 
     var fanGain = win ? U.irange(40, 90) : (draw ? U.irange(10, 30) : -U.irange(10, 30));
     if (win) { fanGain = Math.round(fanGain * (1 + facValue('fanclub') / 100)); }
@@ -13748,6 +13894,7 @@
     if (fanGain > 0 && DS.V107) {
       fanGain = Math.round(fanGain * (1 + secSubV('fans') + (prestigeNow().fans || 0)));
     }
+    if (pvpFree) { fanGain = 0; }        /* v176 ③ — 친선전은 팬도 주지 않는다 */
     S.fans = Math.max(120, S.fans + fanGain);
     /* v106 — 팀 사기 삭제. 경기 결과는 이제 '개인 체력'으로만 남는다.
        (플레이잉 코치의 슬럼프 방어는 이미 폼 상태(DS.formShift)에서 따로 작동한다) */
@@ -14020,6 +14167,10 @@
       expGain: expGain,
       reserve: reserveOut,
       pvp: pvpOut,
+      /* v176 ③ — 유저 대전 일일 보상(친선전이면 pvpFree=true · 보상 0) */
+      pvpFree: pvpFree,
+      pvpDaily: pvpDailyOut,
+      fansGain: fanGain,
       /* v41 — FA컵·S매치 결과 */
       cup: cupOut || null,
       cont: contOut || null,
@@ -15817,7 +15968,9 @@
     html += '<div class="adv-panel" role="dialog" aria-label="수석코치 하프타임 교체 추천서">' +
       '<div class="adv-head"><b>📋 수석코치 하프타임 교체 추천서</b>' +
         '<span class="adv-meta">전반 ' + st.minute + "' · " + st.score[0] + ' : ' + st.score[1] +
-        ' · 남은 교체 ' + st.subsLeft + '/' + (st.subsMax || 5) + '회</span></div>' +
+        ' · 남은 교체 ' + st.subsLeft + '/' + (st.subsMax || 5) + '회</span>' +
+        /* v176 ⑥ — 닫기(×) 한 번으로도 후반이 바로 시작된다(멈춰 있는 채로 남지 않게) */
+        '<button class="x adv-x" data-act="advstart" aria-label="' + esc(T('닫기 — 그대로 후반 시작')) + '" title="' + esc(T('닫기 — 그대로 후반 시작')) + '">✕</button></div>' +
       '<div class="adv-sub">' + esc(T('컨디션 우선 · 경기 중 체력·평점·경고를 함께 봐 최대 {n}명 · 같은 자리(◎) 벤치를 먼저, 없으면 비슷한 자리(○)·인접 자리(△) 미출전 벤치를 1:1로 붙였습니다', { n: ADV.maxRows })) + '</div>' +
       '<div class="adv-scroll">';
     for (i = 0; i < advDone.length; i++) { html += advDoneHTML(advDone[i]); }
@@ -16571,7 +16724,24 @@
      옆 버튼에는 92% 회수액을 나란히 적어 두어, 어느 쪽이 실제 지급액인지 읽힐 수 없었다.
      이제 방출·즉시 매각 경로는 전부 92%(50원 단위 절사)로 지급하고, 화면에도 **회수액만** 적는다. */
   var RELEASE_RATE = 0.92;
-  function releaseFeeOf(p) { return Math.round(DS.marketValue(p) * RELEASE_RATE / 50) * 50; }
+  /* v176 ② — 영입 할인 중첩(스카우터·국대 우선협상·비서·밀당)으로 시장가보다 싸게 데려온 선수를
+     곧바로 방출해 92%를 회수하면 차익이 났다. 실제로 지불한 이적료(p.boughtFee)를 남겨 두고,
+     방출 회수액을 **영입가의 92%(50원 단위 내림)** 로도 제한한다. 옛 세이브(boughtFee 없음)는 종전 그대로. */
+  function boughtFeeOf(p) {
+    var v = p ? p.boughtFee : 0;
+    return (typeof v === 'number' && isFinite(v) && v > 0) ? v : 0;
+  }
+  function releaseCapOf(p) {
+    var bf = boughtFeeOf(p);
+    if (!bf) { return 0; }
+    /* 내림(floor) — 반올림으로 1~24원이라도 이익이 나지 않게 한다 */
+    return Math.max(0, Math.floor(bf * RELEASE_RATE / 50) * 50);
+  }
+  function releaseFeeOf(p) {
+    var v = Math.round(DS.marketValue(p) * RELEASE_RATE / 50) * 50;
+    var cap = releaseCapOf(p);
+    return (cap && cap < v) ? cap : v;
+  }
   /* v151d ③ — 방출 목록이 화면보다 길면 '▾ 목록 스크롤' 안내를 켠다(스크롤되는 줄 모르고 못 넘기는 일 없게) */
   function sfMarkScroll() {
     global.requestAnimationFrame(function () {
@@ -16623,6 +16793,9 @@
       (isYouth ? ' · 유소년 출신' : '') + '</em>' +
       (starter ? '<span class="rel-sl">선발 11인</span>' : '') + '</div></div>' +
       '<div class="rel-money">회수 <b>' + fmt(fee) + '</b><span> → 잔액 <b>' + fmt(Math.max(0, Math.round(S.money || 0)) + fee) + '</b></span></div>' +
+      (releaseCapOf(p) && releaseCapOf(p) < Math.round(DS.marketValue(p) * RELEASE_RATE / 50) * 50
+        ? '<div class="tiny rel-note">' + esc(T('영입 이적료 {p}의 92%가 상한입니다 — 사자마자 되팔아 차익을 남길 수 없게 막아 두었습니다.', { p: fmt(boughtFeeOf(p)) })) + '</div>'
+        : '') +
       '<div class="tiny rel-warn">' + (starter ? '지금 선발 명단에 있는 선수입니다. 방출하면 그 자리는 가장 알맞은 벤치 선수로 자동 교체됩니다.<br>' : '') +
       '방출은 되돌릴 수 없고, 명예의 전당에 기록됩니다. (선수단 최소 12명)</div>' +
       '<div class="row" style="gap:6px;margin-top:8px"><button class="btn ghost grow" data-act="releaselist">취소</button>' +
@@ -17935,7 +18108,8 @@
       out.prize += cash(DS.CONT_CHAMP);
       out.fans += 600;
       out.rep += DS.CONT_CHAMP_REP;
-      S.money += DS.CONT_CHAMP;
+      /* v176 ① — 표시액(cash())과 실입금 일치 */
+      S.money += cash(DS.CONT_CHAMP);
       S.fans += 600;
       repAdd(DS.CONT_CHAMP_REP, '대륙 챔피언스 우승');
       c.trophies = (c.trophies || 0) + 1;
@@ -19791,6 +19965,8 @@
     /* v151c — 창단 직후 GK 2명이 이미 있으면 세 번째 GK 대신 필드 자리(CB)로 준다 */
     if (foundingGkCap() && p.pos === 'GK') { p = DS.makePlayer({ pos: 'CB', rarity: rar }); }
     p.pic = 0;
+    p.boughtFee = 600;              /* v176 ② — 방출 회수액 상한 기준(지불한 금액) */
+    p.boughtSeason = S.season;
     S.squad.push(p);
     EXTRA[p.id] = p;
     ensureUniquePic(p);
@@ -19814,6 +19990,7 @@
     if (bi >= 0) { S.bench[bi] = cand.id; }
     S.squad = S.squad.filter(function (x) { return x.id !== outP.id; });
     ensureUniquePic(cand);
+    if (cand) { cand.boughtFee = Math.round(scoutCost(CAND_COST)); cand.boughtSeason = S.season; }
     S.squad.push(cand);
     delete EXTRA[cand.id];
     S.dex.players[cand.name] = 1;
@@ -20117,6 +20294,7 @@
     }
     if (act === 'guidehide') { var gs = guideState(); gs.hidden = true; gs.open = false; save(); renderHome(); return; }
 
+    if (act === 'negoopen') { negoStart('player', t.getAttribute('data-id')); return; }   /* v176 ㉒ — 매물 상세에서 바로 협상 */
     if (act === 'player') {
       id = t.getAttribute('data-id');
       var pp = byId(id) || youthById(id) || null;
@@ -21340,6 +21518,18 @@
       onAction(t.getAttribute('data-act'), t);
     });
 
+    /* v176 ⑥ — 하프타임 모달(추천서·교체창) 바깥을 눌러 닫아도 멈춰 있지 않고 후반이 시작된다.
+       경기 중(하프타임 아닌) 교체창은 종전대로 그 자리에서 닫기만 한다. */
+    document.addEventListener('click', function (e) {
+      var ov = document.getElementById('m-overlay');
+      if (!ov || !ov.classList.contains('on') || e.target !== ov) { return; }
+      if (subHalf && DS.Match && DS.Match.running) {
+        try { DS.Match.resume(); } catch (eHt) { /* 무시 */ }
+        subHalf = false;
+        closeSubs();
+      }
+    }, true);
+
     document.addEventListener('change', function (e) {
       var t = e.target;
       if (t && t.id === 'train-player') {
@@ -21842,7 +22032,8 @@
     if (idx === DS.CWC_ROUNDS.length - 1 && won) {
       out.champion = true;
       out.prize += cash(DS.CWC_CHAMP); out.fans += 900; out.rep += DS.CWC_CHAMP_REP;
-      S.money += DS.CWC_CHAMP; S.fans += 900;
+      /* v176 ① — 표시액(cash())과 실입금 일치 */
+      S.money += cash(DS.CWC_CHAMP); S.fans += 900;
       repAdd(DS.CWC_CHAMP_REP, '클럽 월드컵 우승');
       c.trophies = (c.trophies || 0) + 1;
     }
@@ -22106,7 +22297,7 @@
       '<div class="lg-kpi"><b class="lime">+' + lgBuffPct('train') + '%</b><span>구단 영구 버프</span></div>' +
       '</div>' +
       '<div class="row between" style="margin-top:5px"><div><div class="b" style="font-size:10.5px">감독 3년 계약</div>' +
-      '<div class="tiny muted">' + (ct.start || 1) + '~' + (ct.end || 3) + ' 시즌 · ' + (left > 0 ? 'D-' + left : '만료 — 오퍼 대기') + '</div></div>' +
+      '<div class="tiny muted">' + '시즌 ' + (ct.start || 1) + '~' + (ct.end || 3) + ' · ' + (left > 0 ? 'D-' + left : '만료 — 오퍼 대기') + '</div></div>' +
       '<div class="b" style="font-size:10px">' + lgStarChipsHTML() + '</div></div>' +
       '<div class="ct-years">' + years + '</div>' +
       '<div class="row" style="gap:4px;margin-top:4px"><button class="btn ghost sm" data-act="lgrecord">100시즌 기록실</button>' +
@@ -24912,6 +25103,9 @@
   function opMaybeAuto() {
     if (!opAutoAllowed()) { return false; }
     if (!opFounded()) { return false; }
+    /* v176 ⑧ — 창단식 2/3·3/3 도중 재접속하면 오프닝이 창단 화면을 덮었다.
+       창단 3단계를 모두 마쳤을 때(fdFlowStep 'tut')만 띄운다. */
+    try { if (fdFlowStep() !== 'tut') { return false; } } catch (eFd) { /* 섹션 상태를 읽지 못하면 종전대로 */ }
     return opOpen(true);
   }
   function opInit() {

@@ -25370,12 +25370,18 @@
     if (clock) { clock.classList.toggle('off', PK.phase !== 'aim'); }
     if (bt) { bt.style.display = PK.phase === 'aim' ? '' : 'none'; }
     if (help) {
-      help.style.display = PK.phase === 'aim' ? '' : 'none';
-      if (keepOn) { help.innerHTML = '<b>우리 골키퍼</b> — 막을 방향을 고르세요 (골대를 탭해도 됩니다)'; }
-      var kickNo = soOn ? (PK.so.round + 1) : 0;
-      help.innerHTML = soOn
-        ? '<b>' + kickNo + '번째 키커' + (PK.taker ? ' · ' + esc_(PK.taker.name) : '') + '</b> — 드래그로 코스를 그어 차세요 · 탭도 됩니다 · ' + PK_TIME + '초'
-        : '골문 쪽으로 <b>드래그</b> — 골대를 <b>탭</b>해도 됩니다 · ' + PK_TIME + '초';
+      /* v176 ⑱ — 골키퍼 수비 차례에 키커 안내로 덮어쓰던 것 수정:
+         keep 단계에서는 키퍼 안내를 그대로 보이고, 키커 안내는 aim 단계에서만 그린다. */
+      if (keepOn) {
+        help.style.display = '';
+        help.innerHTML = '<b>우리 골키퍼</b> — 막을 방향을 고르세요 (골대를 탭해도 됩니다)';
+      } else {
+        help.style.display = PK.phase === 'aim' ? '' : 'none';
+        var kickNo = soOn ? (PK.so.round + 1) : 0;
+        help.innerHTML = soOn
+          ? '<b>' + kickNo + '번째 키커' + (PK.taker ? ' · ' + esc_(PK.taker.name) : '') + '</b> — 드래그로 코스를 그어 차세요 · 탭도 됩니다 · ' + PK_TIME + '초'
+          : '골문 쪽으로 <b>드래그</b> — 골대를 <b>탭</b>해도 됩니다 · ' + PK_TIME + '초';
+      }
     }
     if (so) {
       if (soOn) {
@@ -27108,6 +27114,8 @@
   };
 
   /* 승부차기 — game.js 가 무승부 결산 전에 부른다. 우리 키커는 직접, 상대는 자동. */
+  /* v176 ⑩ — 승부차기 무대가 열려 있는지(방향 탭으로만 진행). game.js 의 [⏭ 스킵] 이 이 값을 본다. */
+  M.pkOn = function () { return !!(PK && PK.on && PK.mode === 'so'); };
   M.pkShootout = function (opts) {
     opts = opts || {};
     if (!M.running && !(global.document && global.document.getElementById('m-pitch'))) {
