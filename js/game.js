@@ -764,6 +764,10 @@
       goldGiftDone: 0,
       goldGiftPlayer: null,
       mpBoost: { armed: 0 },
+      /* v174 — 감독 승급 자격(조건 달성만 · 감독실에서 비용 지불) · 코치진 3슬롯(1부 승격 시 영구 해금) */
+      mgrReady: {},
+      coach: { head: '', analyst: '', phys: '' },
+      staffUnlocked: false,
       /* v151 — 쿠폰 사용 기록(대문자 코드) · 드링크 보유 장수(쿠폰 지급분) */
       usedCoupons: [],
       drinks: 0,
@@ -1029,6 +1033,40 @@
           else { p.careerStats = fillCareer(p.careerStats); }
         }
       })();
+      /* v174 — 승급 자격 · 코치진 3슬롯(옛 세이브는 빈 값으로 채운다 — 플레이하던 진행은 그대로)
+         · 승급 자격: 이미 승급된 등급(S.mgrPromo)은 건드리지 않는다. 자격만 새로 생긴다.
+         · 코치진 해금: 1부에 있거나, 1부에서 뛴 시즌 기록(S.career)이 있거나, 승격 첫 시즌 표식이 있으면 해금. */
+      if (!d.mgrReady || typeof d.mgrReady !== 'object') { d.mgrReady = {}; }
+      (function () {
+        var q, r;
+        for (q in d.mgrReady) {
+          if (!Object.prototype.hasOwnProperty.call(d.mgrReady, q)) { continue; }
+          r = d.mgrReady[q];
+          if (!r || !DS.RARITY[r.to] || !DS.mgrPromoCost(r.to)) { delete d.mgrReady[q]; continue; }
+          if (typeof r.why !== 'string') { r.why = ''; }
+          if (typeof r.season !== 'number') { r.season = 0; }
+          if (typeof r.forceAura !== 'string') { r.forceAura = ''; }
+        }
+      })();
+      if (!d.coach || typeof d.coach !== 'object') { d.coach = { head: '', analyst: '', phys: '' }; }
+      (function () {
+        var i, sl = DS.COACH_SLOTS || [], k, own = d.managers || [], used = {};
+        for (i = 0; i < sl.length; i++) {
+          k = sl[i].key;
+          if (typeof d.coach[k] !== 'string') { d.coach[k] = ''; }
+          if (!d.coach[k]) { continue; }
+          /* 보유하지 않은 감독 · 주 감독 · 다른 슬롯과 중복이면 비운다(깨진 값 방어) */
+          if (own.indexOf(d.coach[k]) < 0 || d.coach[k] === d.manager || used[d.coach[k]]) { d.coach[k] = ''; continue; }
+          used[d.coach[k]] = 1;
+        }
+      })();
+      if (typeof d.staffUnlocked !== 'boolean') {
+        var divHist = false, ci;
+        for (ci = 0; ci < (d.career || []).length; ci++) {
+          if (d.career[ci] && d.career[ci].division === 1) { divHist = true; }
+        }
+        d.staffUnlocked = !!(d.division === 1 || divHist || (d.promoFirst && d.promoFirst > 0));
+      }
       if (d.division !== 1 && d.division !== 2) {
         d.division = 1;
         d.migrated22 = 1;
@@ -1647,6 +1685,26 @@
     var base = DS.managerOf(mid);
     return base ? base.rarity : 'dong';
   }
+  /* ═════════════ v174 ① — 승급 **자격**(대기) ═════════════
+     호진 님 지시(2026-12-14): 조건(2부 승격 · 1부 우승 · 월드컵 우승)을 달성해도 등급이 **저절로 오르지 않고**
+     자격만 열린다. 감독실에서 비용(은 8,000 · 금 20,000 · 레전드 50,000)을 내고 계약하면 그때 오른다.
+        S.mgrReady[mgrId] = { to: 'eun'|'geum'|'legend', why: '2부 리그 우승', season, forceAura: '' }
+     · 이미 승급된 등급(S.mgrPromo)은 그대로 둔다 — 기존 세이브 플레이가 막히지 않는다.
+     · 자격은 한 칸씩만 쌓이고, 더 높은 등급 자격이 이미 있으면 낮은 쪽으로 덮어쓰지 않는다. */
+  function mgrReadyMap() {
+    if (!S.mgrReady || typeof S.mgrReady !== 'object') { S.mgrReady = {}; }
+    return S.mgrReady;
+  }
+  function mgrReadyOf(id) {
+    var r = mgrReadyMap()[id || S.manager];
+    if (!r || !DS.RARITY[r.to] || !DS.mgrPromoCost(r.to)) { return null; }
+    return r;
+  }
+  function mgrReadyCostHTML(r) { return fmt(DS.mgrPromoCost(r.to)); }
+  function mgrReadyToast(r, m) {
+    var to = (DS.RARITY[r.to] || {}).name || r.to;
+    toast('🎫 승급 자격 획득 — ' + (m ? m.name : '감독') + ' → ' + to + ' · 감독실에서 ' + fmt(DS.mgrPromoCost(r.to)) + '로 계약하세요');
+  }
   /* 승급을 입힌 감독 객체(사본). 승급이 없으면 원본을 그대로 돌려준다. */
   function effectiveManager(idOrM) {
     var m = (typeof idOrM === 'string') ? DS.managerOf(idOrM) : (idOrM || DS.managerOf(S.manager));
@@ -1677,15 +1735,50 @@
   function tryPromoteMgr(fromTier, toTier, why, forceAura) {
     return applyPromo(fromTier, toTier, why, forceAura, true);
   }
-  /* v145 — 목표 등급까지 올린다. 2부·1부를 건너뛰고 승격한 구단도 사다리에 걸리지 않게
-     '지금보다 낮은 목표 등급' 이면 그 등급으로 바로 올린다(레전드 오라 추첨은 그대로). */
+  /* v145 — 목표 등급 자격만 연다(v174 — 실제 승급은 감독실 계약 `mgrPromoPay`).
+     2부·1부를 건너뛰고 승격한 구단도 사다리에 걸리지 않게 '지금보다 높은 목표 등급' 이면 그 등급 자격을 연다.
+     반환값은 화면(결과서·결산)과 QA 가 그대로 쓰는 정보 묶음(`pending: true`). */
   function promoteMgrTo(targetTier, why, forceAura) {
     if (!S || !S.manager || !DS.RARITY[targetTier]) { return null; }
     var cur = mgrTierOf(S.manager);
     if ((MGR_TIER_ORDER[cur] || 0) >= (MGR_TIER_ORDER[targetTier] || 0)) { return null; }
-    return applyPromo(cur, targetTier, why, forceAura, false);
+    var m = DS.managerOf(S.manager), prev = mgrReadyOf(S.manager);
+    var keepPrev = !!(prev && (MGR_TIER_ORDER[prev.to] || 0) > (MGR_TIER_ORDER[targetTier] || 0));
+    var r = keepPrev ? prev : { to: targetTier, why: why || '', season: S.season || 1, forceAura: forceAura || '' };
+    if (!keepPrev) { mgrReadyMap()[S.manager] = r; }
+    var fromName = (DS.RARITY[cur] || {}).name || cur, toName = (DS.RARITY[r.to] || {}).name || r.to;
+    if (!keepPrev) { mgrReadyToast(r, m); }
+    save();
+    return {
+      pending: true, id: S.manager, name: m ? m.name : '', from: cur, to: r.to,
+      fromName: fromName, toName: toName, why: r.why || '', season: r.season || (S.season || 1),
+      cost: DS.mgrPromoCost(r.to), auraKey: '', auraName: '', auraIcon: '', auraLine: ''
+    };
   }
-  function applyPromo(fromTier, toTier, why, forceAura, strict) {
+  /* 감독실 [승급 계약 체결] — 자격이 있어야만 오르고, 금화가 모자라면 아무것도 바뀌지 않는다. */
+  function mgrPromoPay() {
+    var r = mgrReadyOf(S.manager);
+    if (!r) { toast(T('지금은 승급 자격이 없습니다 — 2부 승격 · 1부 우승 · 월드컵 우승으로 열립니다')); return null; }
+    var cost = DS.mgrPromoCost(r.to), m = DS.managerOf(S.manager);
+    if (moneySafe(S.money) < cost) {
+      toast(T('금화가 부족합니다 — 승급 계약 {p}', { p: fmt(cost) }) + ' (' + T('보유') + ' ' + fmt(moneySafe(S.money)) + ')');
+      return null;
+    }
+    var from = mgrTierOf(S.manager);
+    if ((MGR_TIER_ORDER[from] || 0) >= (MGR_TIER_ORDER[r.to] || 0)) {
+      delete mgrReadyMap()[S.manager]; save(); return null;
+    }
+    S.money = moneySafe(S.money) - cost;
+    var info = applyPromo(from, r.to, r.why, r.forceAura || undefined, false, cost);
+    delete mgrReadyMap()[S.manager];
+    if (info) {
+      info.cost = cost; info.paid = cost; info.pending = false;
+      S.log.push('S' + (S.season || 1) + ' 감독 승급 계약 — ' + info.name + ' ' + info.fromName + ' → ' + info.toName + ' (' + fmt(cost) + ')');
+      save();
+    }
+    return info;
+  }
+  function applyPromo(fromTier, toTier, why, forceAura, strict, paidCost) {
     if (!S || !S.manager) { return null; }
     var cur = mgrTierOf(S.manager);
     if (cur !== fromTier) { return null; }
@@ -1704,9 +1797,11 @@
       why: why || '', season: S.season || 1
     };
     S.log.push('S' + (S.season || 1) + ' 감독 승급 — ' + info.name + ' ' + fromName + ' → ' + toName +
-      (aura ? ' · 전용 오라 「' + aura.name + '」' : '') + ' (' + (why || '') + ')');
+      (aura ? ' · 전용 오라 「' + aura.name + '」' : '') + ' (' + (why || '') + ')' +
+      (paidCost ? ' · 계약 ' + fmt(paidCost) : ''));
     save();
-    toast('🎖 감독 승급 — ' + info.name + ' ' + fromName + ' → ' + toName + (aura ? ' · 「' + aura.name + '」' : ''));
+    toast('🎖 감독 승급' + (paidCost ? ' 계약 체결' : '') + ' — ' + info.name + ' ' + fromName + ' → ' + toName +
+      (aura ? ' · 「' + aura.name + '」' : '') + (paidCost ? ' · -' + fmt(paidCost) + '원' : ''));
     return info;
   }
   /* 대회 우승 → 승급 사다리. finishMatch(경기 결과)·시즌 결산과 QA 가 같은 함수를 쓴다.
@@ -1721,6 +1816,23 @@
     }
     if (kind === 'wc') { return promoteMgrTo('legend', '국가대표 월드컵 우승', forceAura); }
     return null;
+  }
+  /* 감독실 상단 — 승급 자격 배너(v174: 자동 승급 → 비용 계약). 자격이 없으면 빈 문자열 */
+  function mgrReadyBannerHTML() {
+    var r = mgrReadyOf(S.manager);
+    if (!r) { return ''; }
+    var m = DS.managerOf(S.manager), cost = DS.mgrPromoCost(r.to);
+    var from = (DS.RARITY[mgrTierOf(S.manager)] || {}).name || '', to = (DS.RARITY[r.to] || {}).name || r.to;
+    var poor = moneySafe(S.money) < cost;
+    return '<div class="mgrready">' +
+      '<div class="mr-top"><span class="mr-tag">🎫 ' + T('승급 자격') + '</span>' +
+      '<b>' + (m ? esc(m.name) : '') + ' ' + esc(from) + ' → ' + esc(to) + '</b></div>' +
+      '<div class="mr-why">' + esc(r.why || '') + (r.season ? ' · S' + r.season : '') + '</div>' +
+      '<div class="mr-row"><span>' + T('승급 계약') + '</span><b>' + fmt(cost) + '</b>' +
+      '<span class="mr-have">' + T('보유') + ' ' + fmt(moneySafe(S.money)) + '</span></div>' +
+      '<button class="btn primary wide mr-btn" data-act="mgrpromopay"' + (poor ? ' disabled aria-disabled="true"' : '') + '>' +
+      (poor ? T('금화가 부족합니다 — {p}', { p: fmt(cost) }) : T('승급 계약 체결 · {p}', { p: fmt(cost) })) + '</button>' +
+      '<div class="mr-note">' + T('자격은 사라지지 않습니다 — 금화를 모아 다시 누르면 됩니다') + '</div></div>';
   }
   /* 승급 감독의 카드에 붙는 배지(감독실·마이팀) — 승급이 없으면 빈 문자열 */
   function mgrPromoBadgeHTML(m, cls) {
@@ -1747,6 +1859,165 @@
     return '<span class="mgr-aura ' + (cls || '') + '" title="' + esc(a.line) + '">' + a.icon + ' <b>' + esc(a.name) + '</b> — ' + esc(a.line) + '</span>';
   }
   function mgrSync() { return !!(S.formation && DS.mgrOwnsFormation(mgr(), S.formation)); }
+  /* ═════════════ v174 ② — 코치진 3슬롯 (감독실)
+     1부 승격 시 **영구 해금**. 보유 감독(S.managers) 중 주 감독이 아닌 사람을 슬롯에 배치·해제한다.
+     · 한 감독은 한 슬롯에만(중복 배치 금지) · 주 감독은 배치 불가(그가 이미 팀을 맡고 있다)
+     · 슬롯을 비우면 보너스도 바로 사라진다. 배치·해제는 금화를 쓰지 않는다(승급 계약과 별개). */
+  function coachMap() {
+    if (!S) { return { head: '', analyst: '', phys: '' }; }
+    if (!S.coach || typeof S.coach !== 'object') { S.coach = { head: '', analyst: '', phys: '' }; }
+    var sl = DS.COACH_SLOTS || [], i, k, own = S.managers || [], used = {};
+    for (i = 0; i < sl.length; i++) {
+      k = sl[i].key;
+      if (typeof S.coach[k] !== 'string') { S.coach[k] = ''; }
+      if (!S.coach[k]) { continue; }
+      /* 주 감독으로 승격했거나, 보유 목록에서 빠졌거나, 다른 슬롯과 겹치면 비운다 */
+      if (own.indexOf(S.coach[k]) < 0 || S.coach[k] === S.manager || used[S.coach[k]]) { S.coach[k] = ''; continue; }
+      used[S.coach[k]] = 1;
+    }
+    return S.coach;
+  }
+  function coachUnlocked() {
+    if (!S) { return false; }
+    if (S.staffUnlocked) { return true; }
+    /* 1부 이상에서 뛰었거나 승격 이력이 있으면 해금(옛 세이브 호환) */
+    if (S.division === 1 || (S.promoFirst && S.promoFirst > 0)) { return true; }
+    for (var i = 0; i < (S.career || []).length; i++) {
+      if (S.career[i] && S.career[i].division === 1) { return true; }
+    }
+    return false;
+  }
+  function coachAssigned(key) { var id = coachMap()[key] || ''; return (id && S.managers.indexOf(id) >= 0) ? id : ''; }
+  function coachManagerOf(key) { var id = coachAssigned(key); return id ? effectiveManager(id) : null; }
+  function coachSlotOfManager(id) {
+    var m = coachMap(), sl = DS.COACH_SLOTS || [], i;
+    for (i = 0; i < sl.length; i++) { if (m[sl[i].key] === id) { return sl[i].key; } }
+    return '';
+  }
+  /* 세 슬롯의 보너스를 하나로 모은다(경기 페이로드·화면이 같은 함수를 읽는다) */
+  function coachFxAll() {
+    var out = { passErrCut: 0, mgrAcc: 0, oppXgCut: 0, drainCut: 0, rest: 0, scout: 0, n: 0 }, sl = DS.COACH_SLOTS || [], i, k, m, fx, f;
+    if (!coachUnlocked()) { return out; }
+    for (i = 0; i < sl.length; i++) {
+      k = sl[i].key;
+      m = coachManagerOf(k);
+      if (!m) { continue; }
+      fx = DS.coachFx(k, m.rarity);
+      out.n += 1;
+      for (f in fx) { if (Object.prototype.hasOwnProperty.call(fx, f)) { out[f] = (out[f] || 0) + fx[f]; } }
+    }
+    return out;
+  }
+  function coachAssign(key, id) {
+    if (!DS.coachSlot(key)) { return { ok: false, error: 'slot' }; }
+    if (!coachUnlocked()) { return { ok: false, error: 'locked' }; }
+    if (!id || S.managers.indexOf(id) < 0) { return { ok: false, error: 'own' }; }
+    if (id === S.manager) { return { ok: false, error: 'head' }; }
+    var m = coachMap(), k;
+    for (k in m) { if (Object.prototype.hasOwnProperty.call(m, k) && m[k] === id) { m[k] = ''; } }
+    m[key] = id;
+    save();
+    return { ok: true, key: key, id: id };
+  }
+  function coachClear(key) {
+    var m = coachMap();
+    if (!m[key]) { return false; }
+    m[key] = '';
+    save();
+    return true;
+  }
+  /* 감독실 코치진 칸 — 잠금(2부) 이면 '1부 승격 시 해금' 만 보여 준다 */
+  /* 화면에 보이는 효과 한 줄 — 조각마다 T() 를 거쳐 영어·일본어… 로도 새지 않게 한다 */
+  function coachFxLineI18n(key, tier) {
+    var fx = DS.coachFx(key, tier), out = [];
+    if (fx.passErrCut) { out.push(T('패스 오차') + ' -' + (fx.passErrCut * 100).toFixed(1) + '%'); }
+    if (fx.mgrAcc) { out.push(T('슛 정확도') + ' +' + (fx.mgrAcc * 100).toFixed(1) + '%p'); }
+    if (fx.oppXgCut) { out.push(T('상대 xG') + ' -' + (fx.oppXgCut * 100).toFixed(1) + '%'); }
+    if (fx.scout) { out.push(T('후보 교체비') + ' -' + Math.round(fx.scout * 100) + '%'); }
+    if (fx.drainCut) { out.push(T('경기 체력 소모') + ' -' + (fx.drainCut * 100).toFixed(1) + '%'); }
+    if (fx.rest) { out.push(T('팀 휴식 회복') + ' +' + fx.rest); }
+    return out.join(' · ');
+  }
+  function coachFxLineAllI18n(fx) {
+    var out = [];
+    if (fx.passErrCut) { out.push(T('패스 오차') + ' -' + (fx.passErrCut * 100).toFixed(1) + '%'); }
+    if (fx.mgrAcc) { out.push(T('슛 정확도') + ' +' + (fx.mgrAcc * 100).toFixed(1) + '%p'); }
+    if (fx.oppXgCut) { out.push(T('상대 xG') + ' -' + (fx.oppXgCut * 100).toFixed(1) + '%'); }
+    if (fx.drainCut) { out.push(T('경기 체력 소모') + ' -' + (fx.drainCut * 100).toFixed(1) + '%'); }
+    if (fx.rest) { out.push(T('팀 휴식 회복') + ' +' + fx.rest); }
+    if (fx.scout) { out.push(T('후보 교체비') + ' -' + Math.round(fx.scout * 100) + '%'); }
+    return out.join(' · ');
+  }
+  function coachSlotHTML(key) {
+    var sl = DS.coachSlot(key);
+    if (!sl) { return ''; }
+    if (!coachUnlocked()) {
+      return '<div class="cslot lock" data-k="' + key + '"><span class="cs-ic">🔒</span>' +
+        '<div class="cs-tx"><b>' + sl.name + '</b><em>' + T('1부 승격 시 해금') + '</em></div></div>';
+    }
+    var m = coachManagerOf(key);
+    if (!m) {
+      return '<button class="cslot empty" data-act="staffsheet" data-k="' + key + '">' +
+        '<span class="cs-ic">' + sl.icon + '</span>' +
+        '<div class="cs-tx"><b>' + sl.name + '</b><em>' + sl.tag + ' · ' + T('비어 있음') + '</em></div>' +
+        '<span class="cs-go">' + T('배치') + ' ›</span></button>';
+    }
+    var r = DS.RARITY[m.rarity] || DS.RARITY.dong;
+    return '<div class="cslot on" data-k="' + key + '">' +
+      '<span class="cs-art"><img src="' + DS.Art.managerHead(m) + '" alt=""></span>' +
+      '<div class="cs-tx"><b>' + esc(m.name) + ' <i style="color:' + r.color + '">' + r.name + '</i></b>' +
+      '<em>' + sl.icon + ' ' + sl.name + ' — ' + esc(coachFxLineI18n(key, m.rarity)) + '</em></div>' +
+      '<button class="cs-x" data-act="staffclear" data-k="' + key + '" title="' + T('해제') + '">✕</button></div>';
+  }
+  function coachSectionHTML() {
+    var sl = DS.COACH_SLOTS || [], i, inner = '';
+    for (i = 0; i < sl.length; i++) { inner += coachSlotHTML(sl[i].key); }
+    var fx = coachFxAll();
+    return '<div class="band">코치진 <span>' + (coachUnlocked()
+      ? T('1부 해금 · {n}/3 슬롯', { n: String(fx.n) })
+      : T('1부 승격 시 해금')) + '</span></div>' +
+      '<div class="coachbox">' + inner +
+      '<div class="cs-note">' + (coachUnlocked()
+        ? T('보유 감독 중 주 감독이 아닌 사람을 배치합니다 · 슬롯당 1명 · 배치·해제는 무료') +
+          (fx.n ? '<br>' + T('지금 적용 — ') + esc(coachFxLineAllI18n(fx)) : '')
+        : T('2부에서는 잠겨 있습니다. 1부로 승격하면 세 슬롯이 영구히 열립니다.')) + '</div></div>';
+  }
+  function coachFxLineAll(fx) {
+    var out = [];
+    if (fx.passErrCut) { out.push('패스 오차 -' + (fx.passErrCut * 100).toFixed(1) + '%'); }
+    if (fx.mgrAcc) { out.push('슛 정확도 +' + (fx.mgrAcc * 100).toFixed(1) + '%p'); }
+    if (fx.oppXgCut) { out.push('상대 xG -' + (fx.oppXgCut * 100).toFixed(1) + '%'); }
+    if (fx.drainCut) { out.push('경기 체력 소모 -' + (fx.drainCut * 100).toFixed(1) + '%'); }
+    if (fx.rest) { out.push('팀 휴식 회복 +' + fx.rest); }
+    if (fx.scout) { out.push('후보 교체비 -' + Math.round(fx.scout * 100) + '%'); }
+    return out.join(' · ');
+  }
+  function staffSheet(key) {
+    var sl = DS.coachSlot(key);
+    if (!sl) { return; }
+    if (!coachUnlocked()) { toast(T('1부 승격 시 해금')); return; }
+    var list = S.managers || [], cur = coachMap()[key] || '', rows = '', i, m, r, at, isHead;
+    for (i = 0; i < list.length; i++) {
+      m = effectiveManager(list[i]);
+      if (!m) { continue; }
+      r = DS.RARITY[m.rarity] || DS.RARITY.dong;
+      isHead = (m.id === S.manager);
+      at = coachSlotOfManager(m.id);
+      rows += '<button class="csr' + (m.id === cur ? ' on' : '') + '" data-act="staffset" data-k="' + key + '" data-id="' + m.id + '"' +
+        (isHead ? ' disabled aria-disabled="true"' : '') + '>' +
+        '<span class="csr-art"><img src="' + DS.Art.managerHead(m) + '" alt=""></span>' +
+        '<span class="csr-tx"><b>' + esc(m.name) + ' <i style="color:' + r.color + '">' + r.name + '</i>' +
+        (isHead ? ' <em class="csr-tag">' + T('주 감독') + '</em>' : (at && at !== key ? ' <em class="csr-tag">' + (DS.coachSlot(at) || {}).name + '</em>' : '')) + '</b>' +
+        '<em>' + esc(DS.tacticStyle(m.tacticStyle).name) + ' · ' + esc(coachFxLineI18n(key, m.rarity)) + '</em></span>' +
+        '<span class="csr-go">' + (m.id === cur ? T('해제') : T('배치')) + '</span></button>';
+    }
+    if (!rows) { rows = '<div class="tiny muted" style="padding:8px 2px">' + T('보유한 감독이 없습니다 — 감독을 영입하면 코치로 배치할 수 있습니다.') + '</div>'; }
+    setSheet(sl.name + ' · ' + T('코치진'),
+      '<div class="tiny" style="margin-bottom:6px">' + sl.icon + ' <b>' + sl.name + '</b> — ' + esc(sl.desc) + '</div>' +
+      '<div class="tiny muted" style="margin-bottom:6px">' + T('배치하면 ') + esc(sl.line) + T(' 효과가 바로 적용됩니다. 등급이 높을수록 조금 더 강합니다.') + '</div>' +
+      rows + (cur ? '<button class="btn ghost wide" style="margin-top:6px" data-act="staffclear" data-k="' + key + '">' + T('이 슬롯 비우기') + '</button>' : ''),
+      'cs-sheet');
+  }
   /* 주력(감독의 첫 번째 대형)에 서 있는가 — 감독실 [고유 포메이션 적용] 버튼용 */
   function mgrOnPrimary() { return !!(S.formation && S.formation === mgr().formation); }
   /* v60 — 감독 3축 칩(압박 스타일 · 주 공격 루트 · 변형 대형). 감독실·마이팀·클럽이 같은 함수를 쓴다. */
@@ -2774,7 +3045,7 @@
           ['스킬트리 — 구성', '일반 4계열(공격·수비·유망주·모멘텀) <b>16노드</b> + 감독 성향 전용 <b>3노드</b> = 19노드. 전부 찍으려면 8시즌 이상.'],
           ['스킬트리 — 계열 효과', '<b>공격</b> 슛 정확도·시도·세트피스·박스 xG · <b>수비</b> 태클·압박·상대 결정력·상대 정확도 · <b>유망주</b> 유소년 EXP·잠재 하한·특훈 비용·배율 나이 · <b>모멘텀</b> 시작 컨디션·카드 코스트·휴식 회복·시작 모멘텀.'],
           ['레전드 전용 오라 7종', '조영광 패스의 그물(패스 오차 −10%·정확도 +2%p) · 하태봉 철벽 요새(상대 xG −0.045·수비 +3) · 유일한 냉정한 결정력(정확도 +3.5%p·박스 xG +0.018) · 문세진 폭풍 윙백(압박 +2.5·모멘텀 +6) · 배영달 무패의 균형(상대 정확도 −3%p·카드 −1) · 명재현 하프스페이스 창의(패스 오차 −6%·모멘텀 +4) · 백서진 6초 압박(압박 +3·상대 xG −0.02)'],
-          ['승급 사다리', '<b>2부 승격</b>(1위 우승·2위 직행·승격 PO 승리) → 동→은 · <b>1부 우승</b> → 은→금 (국가대표팀 감독 제안) · <b>국가대표 월드컵 우승</b> → 금→레전드 + <b>전용 오라 7종 무작위</b>. 승급은 그대로 남고 등급 EXP·카드 한도(동3/은4/금5/레6)·경기 능력치가 함께 오릅니다.'],
+          ['승급 사다리', '<b>2부 승격</b>(1위 우승·2위 직행·승격 PO 승리) → 은 자격 · <b>1부 우승</b> → 금 자격 · <b>국가대표 월드컵 우승</b> → 레전드 자격 + <b>전용 오라 7종 무작위</b>. 조건을 달성하면 <b>자격</b>만 열리고, 감독실에서 <b>은 8,000 · 금 20,000 · 레전드 50,000</b>을 내고 승급 계약을 체결하면 그때 등급이 오릅니다. 승급은 그대로 남고 등급 EXP·카드 한도(동3/은4/금5/레6)·경기 능력치가 함께 오릅니다. 1부 승격 뒤에는 감독실 <b>코치진 3슬롯</b>(수석코치·분석관·피지컬코치)이 영구 해금됩니다.'],
           ['감독 계약', '3년 계약 — 만료 시 재계약/이적 오퍼. 감독 교체는 이적시장에서.'],
           ['특수 룰 시즌', '<b>5시즌마다</b> 룰 2개 중 1택(U-21 3명 선발 · 베테랑 2명 · 유소년 출신 2명 등). 지키면 그 시즌 결산에 특별 보상(금화 16,000~18,000·명성 26~30).'],
           ['국민 여론 (월드컵)', '0~100 — <b>열광 80 · 기대 65 · 무난 50 · 회의 35 · 분노</b>. 선발 명단(2부 유망주·한 성향 몰빵·평균 OVR)과 경기 결과·팀컬러로 오르내리고, 대회 변수 선택(신예 발탁 +3 · 강행 −6)에 따라 달라집니다.']
@@ -4471,9 +4742,30 @@
     if (!Array.isArray(S.cards)) { S.cards = []; }
     S.cards.push(key);
     S.cardBuys = cardBuys() + 1;
-    S.log.push('S' + (S.season || 1) + ' 전술 카드 해금 — ' + def.name + ' (' + fmt(price) + '원 · ' + S.cardBuys + '장째)');
+    /* v174 ③ — 해금한 카드가 덱(6칸)에 빈자리가 있으면 **바로 덱에 편성**한다.
+       호진 님 제보: 금화를 내고 열었는데 덱에는 안 들어가서 한 번 더 손대야 했다. */
+    var decked = false;
+    if (!Array.isArray(S.deck)) { S.deck = []; }
+    if (S.deck.indexOf(key) < 0 && S.deck.length < 6) { S.deck.push(key); decked = true; }
+    S.log.push('S' + (S.season || 1) + ' 전술 카드 해금 — ' + def.name + ' (' + fmt(price) + '원 · ' + S.cardBuys + '장째' +
+      (decked ? ' · 덱 자동 편성 ' + S.deck.length + '/6' : '') + ')');
     save();
-    return { ok: true, key: key, paid: price, owned: cardsOwned(), next: cardNextPrice(), money: moneySafe(S.money) };
+    return { ok: true, key: key, paid: price, owned: cardsOwned(), next: cardNextPrice(), money: moneySafe(S.money),
+      decked: decked, deck: S.deck.slice() };
+  }
+
+  /* v174 ④ — 초반 금화 안내(뮤즈 제보)
+     시작 금화 7,200 으로 영입(2,000~5,000)과 카드 해금(6,000)을 함께 지르면 잔액이 바닥난다.
+     시즌 1 · 5경기 이전에만 뜨고, 환영 안내가 아니라 '추천' 문장으로 짧게 남긴다. */
+  function earlyBudgetHint() {
+    if ((S.season || 1) > 1) { return ''; }
+    if (((S.totals && S.totals.matches) || 0) >= 5) { return ''; }
+    return T('초반엔 선수 영입이나 카드 해금 중 하나만 먼저 진행하는 걸 추천해요 — 시작 금화 7,200원으로 둘 다 하면 잔액이 바닥납니다.');
+  }
+  function earlyBudgetHintHTML(cls) {
+    var t = earlyBudgetHint();
+    if (!t) { return ''; }
+    return '<div class="ebhint' + (cls ? ' ' + cls : '') + '">💡 ' + esc(t) + '</div>';
   }
 
   function deckCards() {
@@ -6016,7 +6308,7 @@
       if (choice === 'yes') {
         if (S.squad.length <= 12) { toast('선수단이 12명 이하일 때는 이적을 수락할 수 없습니다.'); return; }
         /* v168c ① — 어떤 경로로든 승격 시즌 유망주는 팔리지 않는다 */
-        if (youthSellBlocked(p)) { toast('유망주 출신은 승격 시즌에 이적할 수 없습니다 · 다음 시즌부터 가능'); return; }
+        if (youthSellBlocked(p)) { toast(youthBlockMsg('market')); return; }
         hofAdd(p, 'S' + S.season + ' ' + club.short + ' 이적', 'bigmove');
         S.money += fee;
         repAdd(20, '빅클럽 이적');
@@ -6974,11 +7266,11 @@
       attrs = ' type="button" data-act="condrest"';
     } else if (drinksHeld() > 0) {
       /* v151 — 쿠폰으로 받은 드링크가 있으면 금화 없이 바로 쓴다 */
-      main = '드링크 +' + DS.V106.drinkGain;
+      main = T('드링크 +{n}', { n: String(DS.V106.drinkGain) });
       sub = '보유 ' + drinksHeld() + '장 · 금화 없이 사용';
       attrs = ' type="button" data-act="conddrink"';
     } else {
-      main = '드링크 +' + DS.V106.drinkGain + ' · ' + fmt(DRINK_PRICE);
+      main = T('드링크 +{n}', { n: String(DS.V106.drinkGain) }) + ' · ' + fmt(DRINK_PRICE);
       sub = '평균 컨디션 ' + S.condition + ' · 무료 회복 사용함';
       attrs = ' type="button" data-act="conddrink"' + (poor ? ' disabled aria-disabled="true"' : '');
       if (poor) { cls += ' off'; }
@@ -8450,7 +8742,9 @@
      돈이 있으면 휴식(+4)만으로는 게이트를 못 넘으므로 드링크를 사야 한다 — 그게 관리 압박. */
   function restGainNow() {
     var secb = DS.secretaryFx(secCur()).rest || 0;
-    var base = REST_GAIN + secb;
+    /* v174 ② — 피지컬코치(감독실 코치진)는 팀 휴식 회복량을 +1~3 올린다 */
+    var cb = coachFxAll().rest || 0;
+    var base = REST_GAIN + secb + cb;
     if (S.condition >= COND_GATE) { return base; }
     if (S.money >= DRINK_PRICE) { return base; }
     return Math.max(base, COND_GATE - S.condition + 2);
@@ -8549,7 +8843,7 @@
       '<button class="btn primary wide" data-act="condrest" ' + (restAvailable() ? '' : 'disabled') + '>팀 휴식 · 무료 (전원 컨디션 +' + restGainNow() + ')</button>' +
       '<button class="btn dark wide" style="margin-top:5px" data-act="conddrink" ' + (S.money < DRINK_PRICE && drinksHeld() <= 0 ? 'disabled' : '') + '>' +
         (drinksHeld() > 0 ? '드링크 1장 사용 (보유 ' + drinksHeld() + '장)' : '컨디션 드링크 · ' + fmt(DRINK_PRICE)) +
-        ' (전원 +' + DS.V106.drinkGain + ' · 🧃 ' + T('다음 1경기 -{p}%', { p: DRINK_BUFF_PCT }) + ')</button>' +
+        ' ' + T('(전원 +{n} · 🧃 다음 1경기 -{p}%)', { n: String(DS.V106.drinkGain), p: DRINK_BUFF_PCT }) + '</button>' +
       (adRewardLeft('cond') > 0 ? '<button class="btn dark wide" style="margin-top:5px" data-act="adcond">📺 광고 보고 회복 +' + DS.V106.drinkGain + ' (' + adRewardLeft('cond') + '/3)</button>' : '') +
       '</div>';
   }
@@ -8893,8 +9187,10 @@
     p.youth = false;
     /* v23 — 유소년 출신 표식을 남긴다. 1군에서도 경기 EXP ×2.2를 계속 받는다. */
     p.originYouth = true;
-    /* v84 — 승격 시즌 표식: 유망주를 무료로 1군에 올린 뒤 곧바로 현금화하는 우회를 막는다 */
-    p.promoSeason = S.season;
+    /* v84 — 승격 시즌 표식: 유망주를 무료로 1군에 올린 뒤 곧바로 현금화하는 우회를 막는다
+       v174 ⑤ — 시즌 종료 상태(마지막 라운드 뒤 · 새 시즌 시작 전)에 콜업하면 그 선수가 **뛰게 될 시즌**을
+       승격 시즌으로 잡는다(예전엔 지난 시즌 번호가 박혀 새 시즌 시작 직후 92% 로 현금화됐다). */
+    p.promoSeason = S.seasonOver ? (S.season + 1) : S.season;
     /* v88 — 한 번도 육성하지 않은 유망주(레벨·경험·출전 0)는 승격 시에도 시작 OVR 55~62로 맞춘다.
        (코칭으로 키운 유망주는 그 성장을 그대로 인정 — '키워 쓰는 맛'은 유지) */
     if (!(p.level || 0) && !(p.exp || 0) && !(p.apps || 0)) { DS.capYouthStartOvr(p); }
@@ -8918,13 +9214,22 @@
      호진님 지시: "유망주를 돈벌이로 못 쓰게 해줘." 슬롯을 비우거나 새 유망주를 받기 위한
      '방출(이적료 없음)'만 남긴다. (v83까지는 marketValue×0.8을 즉시 현금화할 수 있었다) */
   function youthSellBlocked(p) {
-    return !!(p && p.originYouth && p.promoSeason === S.season);
+    if (!p || !p.originYouth) { return false; }
+    var ps = (typeof p.promoSeason === 'number') ? p.promoSeason : 0;
+    if (!ps) { return false; }
+    /* v174 ⑤ — 승격 시즌 **이후**로 잡힌 표식(시즌 종료 중 콜업)도 같이 막는다(ps >= 이번 시즌). */
+    return ps >= (S.season || 1);
+  }
+  /* v174 ⑤ — 유소년 콜업 직후 현금화 창구를 한 문장으로 통일한다(이적시장·방출·상세·스카우트 공통) */
+  function youthBlockMsg(where) {
+    var tail = where === 'list' ? '이적시장에 내놓을 수 없습니다' : (where === 'market' ? '이적할 수 없습니다' : '방출할 수 없습니다');
+    return '유망주 출신은 승격 시즌엔 ' + tail + ' · 다음 시즌부터 가능';
   }
   /* v168c ① — 승격 시즌 유망주가 방출 목록·상세에 섞여 '방출' 버튼이 눌리던 구멍을 막는다.
      호진 님 지시: "방출도 막아". v168b까지는 이적시장 내놓기·즉시 매각에만 가드가 있었고,
      정원 초과 방출 시트·선수 방출 목록·선수 상세에는 없어서 92% 회수로 바로 현금화됐다. */
   function youthSellLockTag() {
-    return '<span class="tag lock" title="유망주 출신은 승격 시즌에 방출할 수 없습니다 · 다음 시즌부터 가능">이번 시즌 방출 불가</span>';
+    return '<span class="tag lock" title="유망주 출신은 승격 시즌엔 방출할 수 없습니다 · 다음 시즌부터 가능">이번 시즌 방출 불가</span>';
   }
   function doYouthSell(id) {
     var y = ensureYouth(), p = youthById(id || youthSel.id);
@@ -9638,7 +9943,7 @@
           ? T('상대와 접촉합니다. 등급·OVR에 따라 {n}번까지 밀당할 수 있습니다 — 이길 때마다 이적료가 5~15% 내려가고, 지면 그 값 그대로입니다. 표시가보다 오르지는 않습니다. 마지막에 도장을 찍으면 영입이 확정됩니다.', { n: s.bounces })
           : T('상대와 접촉합니다. 등급·OVR에 따라 {n}번까지 밀당할 수 있습니다 — 이길 때마다 계약금이 5~15% 내려가고, 지면 그 값 그대로입니다. 표시가보다 오르지는 않습니다. 마지막에 도장을 찍으면 선임이 확정됩니다.', { n: s.bounces })) + '</div>' +
         (short ? '<div class="nego-lack">자금이 ' + fmt(lack) + ' 모자랍니다 — 먼저 선수를 내놓거나 자금을 마련하세요.</div>' : '') +
-        '<div class="nego-btns"><button class="btn primary grow" data-act="negooffer"' + (short ? ' disabled' : '') + '>영입 제안</button>' +
+        '<div class="nego-btns"><button class="btn primary grow" data-act="negooffer"' + (short ? ' disabled' : '') + '>' + esc(T('영입 제안')) + '</button>' +
         '<button class="btn ghost" data-act="negocancel">취소</button></div>';
     } else if (s.stage === 'counter') {
       /* v169b — 깎인 값을 한 줄로: 표시가 → 지금 금액 · 표시가 대비 −n% (오르면 안 된다) */
@@ -9647,7 +9952,7 @@
       var more = s.bump < s.bounces;
       body = head + kv +
         '<div class="nego-why' + (s.win ? ' win' : ' held') + '">' + esc(s.why) + '</div>' +
-        '<div class="nego-diff">' + (s.kind === 'player' ? '이적료' : '계약금') + ' ' + fmt(negoShowFee(s, s.prev)) +
+        '<div class="nego-diff">' + esc(T(s.kind === 'player' ? '이적료' : '계약금')) + ' ' + fmt(negoShowFee(s, s.prev)) +
         ' → <b>' + fmt(feeNow) + '</b> ' +
         (cutPct > 0 ? '<em>−' + cutPct + '%</em> <i class="nego-base">' + esc(T('표시가')) + ' ' + fmt(baseShow) + '</i>' : '<em class="held">' + esc(T('표시가 그대로')) + '</em>') + '</div>' +
         (short ? '<div class="nego-lack">자금이 ' + fmt(lack) + ' 모자랍니다 — 이 조건은 지금 받아들일 수 없습니다.</div>' : '') +
@@ -9875,7 +10180,7 @@
     var p = byId(id);
     if (!p) { return; }
     if (!mktOpen()) { toast('이적시장이 마감됐습니다 · ' + mktNextLabel()); return; }
-    if (youthSellBlocked(p)) { toast('유망주 출신은 승격 시즌에 이적시장에 내놓을 수 없습니다 · 다음 시즌부터 가능'); return; }
+    if (youthSellBlocked(p)) { toast(youthBlockMsg('list')); return; }
     if (S.squad.length <= 12) { toast('선수단이 너무 적습니다 (최소 12명 유지).'); return; }
     var t = ensureMarket(), i;
     for (i = 0; i < t.myListings.length; i++) { if (t.myListings[i].id === id) { toast('이미 내놓은 선수입니다.'); return; } }
@@ -9897,7 +10202,7 @@
     var p = byId(id);
     if (!p) { return; }
     /* v84 — 유망주 출신은 승격 시즌에 팔 수 없다(무료 유망주 → 즉시 현금화 차단) */
-    if (youthSellBlocked(p)) { toast('유망주 출신은 승격 시즌에 이적할 수 없습니다 · 다음 시즌부터 가능'); return; }
+    if (youthSellBlocked(p)) { toast(youthBlockMsg('market')); return; }
     if (S.squad.length <= 12) { toast('선수단이 너무 적습니다 (최소 12명 유지).'); return; }
     var fee = releaseFeeOf(p);
     S.money += fee;
@@ -10014,7 +10319,7 @@
         roleBadge(sp) +
         '<span class="val" title="이적시장 가치 — 방출하면 이 값의 92% 회수">가치 ' + fmt(DS.marketValue(sp)) + '</span>' +
         (listed ? '<span class="tag">매물</span>' :
-          (youthSellBlocked(sp) ? '<span class="tag lock" title="유망주 출신은 승격 시즌에 이적할 수 없습니다">이번 시즌 이적 불가</span>' :
+          (youthSellBlocked(sp) ? '<span class="tag lock" title="유망주 출신은 승격 시즌엔 이적할 수 없습니다">이번 시즌 이적 불가</span>' :
             '<button class="btn ghost sm" data-act="list" data-id="' + sp.id + '" ' + (open ? '' : 'disabled title="이적시장 마감 — ' + mktNextLabel() + '"') + '>내놓기</button>' +
             '<button class="btn sm" data-act="sellnow" data-id="' + sp.id + '">방출 ' + fmt(releaseFeeOf(sp)) + '</button>')) +
         '</div>';
@@ -10038,6 +10343,7 @@
         ? '매물은 <b>이적시장이 열릴 때 ' + MKT_SIZE + '명이 한 번</b> 올라와 <b>' + mktWindow().from + '~' + mktWindow().to + 'R</b> 동안 유지됩니다. 협상으로 이적료를 깎거나, 내 선수를 내놓아 자금을 만들 수 있습니다.'
         : '이적시장이 <b>마감</b>되어 영입·내놓기가 잠깁니다. 선수 즉시 방출과 스쿼드 관리·유소년 훈련은 그대로 할 수 있습니다.') +
       '</div>' +
+      earlyBudgetHintHTML('mkt') +
       '<div class="row between mkt-act" style="margin-top:6px"><span class="tiny" style="color:rgba(233,244,221,.55)">선수단 ' + squadCapText() + '</span>' +
       '<span class="mkt-btns">' + mktAdBtnHTML(open) +
       '<button class="btn ghost sm" data-act="mktrefresh" ' + ((!open || S.money < scoutCost(MKT_REROLL)) ? 'disabled' : '') + '>지금 갱신 · ' + fmt(scoutCost(MKT_REROLL)) + '</button></span></div>' +
@@ -10637,7 +10943,7 @@
         '<span class="mcard-gr">🌱 ' + esc(DS.growthLine(cm)) + '</span></span>' +
         '<button class="btn sm primary" data-act="mgrsign" data-id="' + cm.id + '" ' + (S.money < price ? 'disabled' : '') + '>' + fmt(price) + '</button></div>';
     }
-    if (!cands) { candHTML = '<div class="tiny muted" style="padding:8px 2px">영입 가능한 후보가 없습니다. 후보를 다시 뽑아보세요.</div>'; }
+    if (!cands) { candHTML = '<div class="tiny muted" style="padding:8px 2px">' + esc(T('영입 가능한 후보가 없습니다. 후보를 다시 뽑아보세요.')) + '</div>'; }
 
     var body =
       '<div class="mhero' + (DS.Art.hasManagerTall(m) ? ' has-tall' : '') + '">' +
@@ -10680,25 +10986,26 @@
           '<div class="axcard" style="--ax:#6b7f8a"><span class="axk">① 변형 대형 · ' + esc(m.formation) + '</span><b>🧩 ' + sh.name + '</b><em>' + esc(sh.desc) + '</em></div>' +
           '</div>' +
           '<div class="axpick">🎯 추천 롤 <b>' + esc(pick.roles.join(' · ')) + '</b> · 추천 카드 <b>' + esc(pick.cards.join(' · ')) + '</b></div>' +
-          '<div class="axeq">등급(동·은·금·레전드)은 <b>육성 EXP·영입가·성향 라인 버프·전술 카드 횟수</b>에 반영되고, <b>전술 3축</b>은 감독 개성입니다.</div>';
+          '<div class="axeq">' + T('등급(동·은·금·레전드)은 <b>육성 EXP·영입가·성향 라인 버프·전술 카드 횟수</b>에 반영되고, <b>전술 3축</b>은 감독 개성입니다.') + '</div>';
       })() +
       '<div class="mstory">' + esc(m.story) + '</div>' +
       fxHTML +
+      '<div class="mgr-extra">' + mgrReadyBannerHTML() + coachSectionHTML() + '</div>' +
       '<button class="btn wide ' + (mgrOnPrimary() ? 'ghost' : 'primary') + '" style="margin:8px 0 4px" data-act="mgrform" ' + (mgrOnPrimary() ? 'disabled' : '') + '>' +
       (mgrOnPrimary() ? (DS.FORMATIONS[m.formation].name || m.formation) + ' · 주력 포메이션 적용중'
         : (DS.FORMATIONS[m.formation].name || m.formation) + ' · ' + DS.formationLineup(m.formation) + ' 주력으로 적용') + '</button>' +
-      '<div class="band">보유 감독 <span>' + S.managers.length + '명 / ' + DS.MANAGERS.length + '명</span></div>' +
+      '<div class="band">' + esc(T('보유 감독')) + ' <span>' + T('{n}명 / {m}명', { n: S.managers.length, m: DS.MANAGERS.length }) + '</span></div>' +
       '<div class="mlist">' + ownHTML + '</div>' +
-      '<div class="band">영입 후보 <span>금화로 영입 · 즉시 선임</span></div>' +
+      '<div class="band">' + esc(T('영입 후보')) + ' <span>' + esc(T('금화로 영입 · 즉시 선임')) + '</span></div>' +
       '<div class="mlist">' + candHTML + '</div>' +
       '<div class="row between" style="margin-top:8px">' +
-      '<span class="tiny muted">후보 교체 · ' + fmt(scoutCost(REROLL_COST)) + ' 금화' + (scoutDiscount() ? ' (스카우터 -' + Math.round(scoutDiscount() * 100) + '%)' : '') + '</span>' +
-      '<button class="btn ghost sm" data-act="mgrreroll">후보 교체</button></div>';
+      '<span class="tiny muted">' + esc(T('후보 교체 · {p} 금화', { p: fmt(scoutCost(REROLL_COST)) })) + (scoutDiscount() ? ' (' + esc(T('스카우터')) + ' -' + Math.round(scoutDiscount() * 100) + '%)' : '') + '</span>' +
+      '<button class="btn ghost sm" data-act="mgrreroll">' + esc(T('후보 교체')) + '</button></div>';
 
     var mm = document.getElementById('modal');
     mm.className = 'on';
-    mm.innerHTML = '<div class="sheet"><div class="sheet-head"><b>감독실</b>' +
-      '<span class="tiny muted">선임 · 영입 · 고유 포메이션</span>' +
+    mm.innerHTML = '<div class="sheet"><div class="sheet-head"><b>' + esc(T('감독실')) + '</b>' +
+      '<span class="tiny muted">' + esc(T('선임 · 영입 · 고유 포메이션')) + '</span>' +
       '<button class="x" data-act="closemodal">닫기 ✕</button></div>' +
       '<div class="sheet-body">' + body + '</div></div>';
   }
@@ -11278,7 +11585,7 @@
            선수 상세창에서 바로 방출할 수 있게 확인 모달로 잇는 빨간 버튼을 둔다.
            v168c ① — 승격 시즌 유망주는 버튼을 잠근다(누를 수 있게 두면 92% 현금화 구멍이 된다). */
         (youthSellBlocked(p)
-          ? '<button class="btn rel wide locked" style="margin-top:6px" disabled aria-disabled="true" title="유망주 출신은 승격 시즌에 방출할 수 없습니다">' +
+          ? '<button class="btn rel wide locked" style="margin-top:6px" disabled aria-disabled="true" title="유망주 출신은 승격 시즌엔 방출할 수 없습니다">' +
             '이번 시즌 방출 불가 · 유망주 출신</button>'
           : '<button class="btn rel wide" style="margin-top:6px" data-act="releaseask" data-id="' + p.id + '">' +
             '선수 방출 · ' + fmt(releaseFeeOf(p)) + ' 회수</button>')
@@ -11328,6 +11635,7 @@
           ? T('다음 해금 {p}', { p: fmt(nextP) })
           : T('전체 해금 완료')) + '</span>' +
       '</div>' +
+      earlyBudgetHintHTML() +
       cards +
       '<button class="btn primary wide" style="margin-top:8px" data-act="decksave">덱 저장</button>');
   }
@@ -12049,11 +12357,13 @@
         (r.wage.short > 0 ? '<div class="tiny w-short" style="color:#b8452f">자금 부족 — 주급 ' + fmt(r.wage.short) + '원 일부 미지급(잔액 0)</div>' : '') +
         '</div>' : '') +
       '<div class="band">스코어<span>' + esc(r.competition) + ' · ' + r.roundLabel + '</span></div>' +
-      /* v124 — 감독 승급 축하(결과서 맨 위 금색 줄) */
+      /* v124 — 감독 승급 축하(결과서 맨 위 금색 줄) · v174 ① — 자동 승급 대신 '자격'만 열린다 */
       (r.promo ? '<div class="card tight v124promo">' +
-        storyBannerHTML('promote', { label: '감독 승급', title: (r.promo.fromName || '') + ' → ' + (r.promo.toName || '') }) +
-        '<div class="rline"><span>🎖 감독 승급</span><b style="margin-left:auto">' + esc(r.promo.name) + ' ' + esc(r.promo.fromName) + ' → ' + esc(r.promo.toName) + '</b></div>' +
+        storyBannerHTML('promote', { label: r.promo.pending ? '승급 자격' : '감독 승급', title: (r.promo.fromName || '') + ' → ' + (r.promo.toName || '') }) +
+        '<div class="rline"><span>' + (r.promo.pending ? '🎫 승급 자격' : '🎖 감독 승급') + '</span><b style="margin-left:auto">' + esc(r.promo.name) + ' ' + esc(r.promo.fromName) + ' → ' + esc(r.promo.toName) + '</b></div>' +
         '<div class="rline"><span>' + esc(r.promo.why || '') + '</span><b style="margin-left:auto">' + (DS.RARITY[r.promo.to] ? DS.RARITY[r.promo.to].name : '') + ' 등급</b></div>' +
+        (r.promo.pending ? '<div class="rline"><span>승급 계약</span><b style="margin-left:auto">' + fmt(r.promo.cost || DS.mgrPromoCost(r.promo.to)) +
+          ' · 감독실에서 체결</b></div>' : '') +
         (r.promo.auraName ? '<div class="rline v124aura-line"><span>전용 오라</span><b style="margin-left:auto">' + esc(r.promo.auraIcon) + ' ' + esc(r.promo.auraName) + '</b></div>' +
           '<div class="tiny" style="color:#4b3a12;line-height:1.45">' + esc(r.promo.auraLine) + '</div>' : '') +
         '</div>' : '') +
@@ -14090,6 +14400,9 @@
     lines.push({ stage: 'PO 4강', home: rowName(sf[1].a), away: rowName(sf[1].b), hs: sf[1].ga, as: sf[1].gb, pk: sf[1].pk, win: rowName(sf[1].winner) });
     lines.push({ stage: 'PO 결승', home: rowName(fin.a), away: rowName(fin.b), hs: fin.ga, as: fin.gb, pk: fin.pk, win: rowName(fin.winner) });
     var nextDiv = outcome === '승격' ? 1 : (outcome === '강등' ? 2 : S.division);
+    /* v174 ② — 코치진 3슬롯: 1부 승격(또는 1부 잔류) 시 **영구 해금**한다. */
+    var staffNow = false;
+    if (nextDiv === 1 && !S.staffUnlocked) { S.staffUnlocked = true; staffNow = true; }
     S.seasonReview = {
       season: S.season,
       division: S.division,
@@ -14109,8 +14422,13 @@
          헷갈리던 문제. 시즌이 끝난 그 순간의 잔액을 박아 두고 결산 화면에서 따로 보여 준다. */
       moneyEnd: moneySafe(S.money),
       tvFrom: DIV_TV[S.division] || 0,
-      tvTo: DIV_TV[nextDiv] || 0
+      tvTo: DIV_TV[nextDiv] || 0,
+      /* v174 ⑥ — 승격 첫 시즌은 중계권이 ×1.5 다. 결산의 '중계권 240 → 500' 줄이 실제 다음 시즌
+         입금(750)과 어긋나지 않게 실제 값을 따로 싣는다(표시는 이 값을 쓴다). */
+      tvToReal: (nextDiv === 1 && outcome === '승격') ? Math.round((DIV_TV[1] || 0) * 1.5) : (DIV_TV[nextDiv] || 0),
+      tvPromo: !!(nextDiv === 1 && outcome === '승격')
     };
+    if (staffNow) { S.seasonReview.staffUnlock = true; }
     /* v109 — **1부 리그 우승**을 달성하면 국가대표팀 감독 자격이 열리고,
        그 시즌 말에 바로 첫 오퍼가 온다(그 뒤 4시즌마다). */
     if (DS.V109 && S.division === 1 && myRank === 1) {
@@ -14315,6 +14633,11 @@
       toast('👑 구단주 지원금 +' + fmt(1500) + ' — 이번 시즌도 함께합니다');
     }
     S.seasonReview = null;
+    /* v174 ② — 1부 승격 시 코치진 3슬롯이 영구 해금된다(감독실) */
+    if (rv && rv.staffUnlock) {
+      S.log.push('S' + S.season + ' 코치진 3슬롯 해금 — 1부 승격 (수석코치 · 분석관 · 피지컬코치)');
+      global.setTimeout(function () { toast('🎉 1부 승격 — 감독실 코치진 3슬롯이 열렸습니다'); }, 1200);
+    }
     S.divView = S.division;
     S.table = makeTable(S.division, true, seedsOur);
     S.fixtures = makeFixtures(S.division, true);
@@ -14495,10 +14818,12 @@
       '<div class="rv-hero"><span class="rv-out ' + outCls + '">' + rv.outcome + '</span>' +
       '<div><b>' + divName(rv.division) + ' 최종 ' + rv.rank + '위 · 승점 ' + rv.pts + '</b>' +
       '<em>' + (rv.division === 2 ? '2부 우승 ' + esc(rv.champion2) : '1부 우승 ' + esc(rv.champion1)) + (rv.playoffText ? ' · ' + rv.playoffText : '') + '</em></div></div>' +
-      /* v124 — 감독 승급(사다리는 mgrAfterTitleWin 이 정한다 — v145: 2부 우승 → 은 · 1부 우승 → 금) */
-      (rv.promo ? '<div class="rv-sec v124promo"><div class="rv-h">🎖 감독 승급 <span>' + esc(rv.promo.why || '') + '</span></div>' +
-        storyBannerHTML('promote', { label: '감독 승급', title: (rv.promo.fromName || '') + ' → ' + (rv.promo.toName || '') }) +
+      /* v124 — 감독 승급(사다리는 mgrAfterTitleWin 이 정한다 — v145: 2부 우승 → 은 · 1부 우승 → 금)
+         v174 ① — 결산에서는 **자격**만 알리고, 실제 승급은 감독실의 비용 계약으로 미룬다. */
+      (rv.promo ? '<div class="rv-sec v124promo"><div class="rv-h">' + (rv.promo.pending ? '🎫 감독 승급 자격' : '🎖 감독 승급') + ' <span>' + esc(rv.promo.why || '') + '</span></div>' +
+        storyBannerHTML('promote', { label: rv.promo.pending ? '승급 자격' : '감독 승급', title: (rv.promo.fromName || '') + ' → ' + (rv.promo.toName || '') }) +
         '<div class="rv-rows"><div class="rv-row"><span>' + esc(rv.promo.name) + '</span><b class="lime">' + esc(rv.promo.fromName) + ' → ' + esc(rv.promo.toName) + '</b><em>' + esc(rv.promo.why || '') + '</em></div>' +
+        (rv.promo.pending ? '<div class="rv-row"><span>승급 계약</span><b>' + fmt(rv.promo.cost || DS.mgrPromoCost(rv.promo.to)) + '</b><em>감독실에서 체결</em></div>' : '') +
         (rv.promo.auraName ? '<div class="rv-row"><span>전용 오라</span><b>' + esc(rv.promo.auraIcon) + ' ' + esc(rv.promo.auraName) + '</b><em>월드컵 우승 시 추첨</em></div>' : '') +
         '</div></div>' : '') +
       '<div class="rv-sec"><div class="rv-h">승격 플레이오프 <span>3~6위 · 4강 → 결승</span></div>' + poHTML +
@@ -14520,7 +14845,8 @@
       '<div class="rv-row"><span>리그 상금</span><b>' + fmt(rv.prize || 0) + '</b><em>' + rv.rank + '위</em></div>' +
       (rv.runnerPrize ? '<div class="rv-row rv-bonus"><span>2부 준우승</span><b class="lime">+' + fmt(rv.runnerPrize) + '</b><em>2위 · 소액 상금</em></div>' : '') +
       ((rv.cup && rv.cup.runner) ? '<div class="rv-row rv-bonus"><span>FA컵 준우승</span><b class="lime">+' + fmt(rv.cup.runnerPrize || CUP_RUNNER) + '</b><em>결승 패배 · 이미 입금</em></div>' : '') +
-      '<div class="rv-row"><span>중계권</span><b>' + fmt(rv.tvFrom) + ' → ' + fmt(rv.tvTo) + '</b><em>경기당</em></div>' +
+      '<div class="rv-row"><span>중계권</span><b>' + fmt(rv.tvFrom) + ' → ' + fmt(rv.tvToReal || rv.tvTo) + '</b><em>' +
+      (rv.tvPromo ? '경기당 · 승격 첫 시즌 ×1.5' : '경기당') + '</em></div>' +
       '<div class="rv-row"><span>리그</span><b>' + divName(rv.division) + ' → ' + divName(rv.nextDivision) + '</b><em>20팀 · 38라운드</em></div>' +
       '</div></div>' + finHTML;
     /* v151 — 미미 v148 지적: 결산 본문이 길어 [새 시즌 시작]·[시상식 다시 보기]가 스크롤 밑으로 숨었다.
@@ -16182,7 +16508,7 @@
     /* v168c ① — 방출은 어느 경로로 들어와도 여기 한 곳을 지난다. 승격 시즌 유망주는 여기서 막는다. */
     if (youthSellBlocked(p)) {
       closeModal();
-      toast('유망주 출신은 승격 시즌에 방출할 수 없습니다 · 다음 시즌부터 가능');
+      toast(youthBlockMsg('release'));
       return;
     }
     if (S.squad.length <= 12) { toast('선수단이 너무 적습니다 (최소 12명 유지).'); return; }
@@ -16252,7 +16578,7 @@
     if (!p) { return; }
     if (S.squad.indexOf(p) < 0) { toast('1군 명단에 없는 선수입니다.'); return; }
     /* v168c ① — 승격 시즌 유망주: 확인 모달 자체를 열지 않는다 */
-    if (youthSellBlocked(p)) { toast('유망주 출신은 승격 시즌에 방출할 수 없습니다 · 다음 시즌부터 가능'); return; }
+    if (youthSellBlocked(p)) { toast(youthBlockMsg('release')); return; }
     var fee = releaseFeeOf(p);
     var isYouth = DS.isYouthOrigin(p) || !!p.youth;
     var starter = S.lineup.indexOf(p.id) >= 0;
@@ -16934,7 +17260,10 @@
     return staffOf(k).length >= (r.cap || 2);
   }
   /* 효과 — 수석 스카우터 할인 · 아카데미 감독 유소년 보너스 */
-  function scoutDiscount() { return Math.min(0.20, 0.05 * staffOf('scout').length); }
+  function scoutDiscount() {
+    /* v174 ② — 분석관(감독실 코치진)은 후보 교체비를 3~6% 더 깎는다(기존 상한 20%는 그대로) */
+    return Math.min(0.20, 0.05 * staffOf('scout').length + (coachFxAll().scout || 0));
+  }
   function scoutCost(base) { return Math.max(50, Math.round(base * (1 - scoutDiscount()) / 10) * 10); }
   function marketFee(base, fromId) {
     /* v109 — 국가대표에서 함께 뛴 라이벌 구단 에이스는 '우선 협상권'으로 20% 깎는다 */
@@ -17315,6 +17644,8 @@
     var mday = (1400 + shop * 130 + tier.lv * 260) * (1 + fan * 0.015) * (1 + (pf.mday || 0)) * 0.5;
     var spon = (900 + tier.lv * 300 + shop * 45) * (1 + fan * 0.02) * 0.45;
     var raw = base + (DIV_TV[div] || 0) + mday + spon;
+    /* v174 ⑥ — 승격 첫 시즌 중계권 ×1.5 를 실제 지급식(finishMatch)과 같게 반영한다 */
+    if (div === 1 && S.promoFirst === S.season) { raw += Math.round((DIV_TV[1] || 0) * 0.5); }
     return Math.round(raw * INCOME_K);
   }
   function wageRatioNow() {
@@ -18229,6 +18560,17 @@
     if (drinkBuffOn() && kind !== 'farewell') {
       out.drinkDrainK = DRINK_BUFF_K;
       out.drinkBuff = DRINK_BUFF_PCT;
+    }
+    /* v174 ② — 코치진 3슬롯(감독실): 수석코치 → 패스 오차·슛 정확도, 분석관 → 상대 xG,
+       피지컬코치 → 경기 중 체력 소모. 전부 엔진이 이미 읽는 칸에 **더하기만** 한다(판정식·확률 구조는 그대로). */
+    var cfx = coachFxAll();
+    if (cfx.n) {
+      out.passErrCut += cfx.passErrCut || 0;
+      out.mgrAcc += cfx.mgrAcc || 0;
+      out.oppXgCut += cfx.oppXgCut || 0;
+      /* 체력 소모는 배율 칸이므로 하한을 둔다(드링크 −15%와 겹쳐도 0.87 아래로는 가지 않는다) */
+      if (cfx.drainCut) { out.coachDrainK = Math.max(0.87, 1 - cfx.drainCut); }
+      out.coachN = cfx.n;
     }
     /* v145 — 승부처 부스트(MP 12 로 켠 다음 1경기): 시작 모멘텀 +15 · 카드 코스트 −5.
        실제 발동(해제)은 startMatch 가 페이로드를 만든 직후 mpBoostConsume 이 한다. */
@@ -19431,7 +19773,7 @@
     var outP = byId(ioState.outId);
     if (!cand || !outP) { toast('방출할 선수를 선택하세요.'); return; }
     /* v168c ① — IN/OUT 교환도 선수를 내보내는 경로다. 승격 시즌 유망주는 여기서도 막는다. */
-    if (youthSellBlocked(outP)) { toast('유망주 출신은 승격 시즌에 내보낼 수 없습니다 · 다음 시즌부터 가능'); return; }
+    if (youthSellBlocked(outP)) { toast(youthBlockMsg('release')); return; }
     if (S.money < scoutCost(CAND_COST)) { toast('금화가 부족합니다.'); return; }
     S.money -= scoutCost(CAND_COST);
     var li = S.lineup.indexOf(outP.id), bi = S.bench.indexOf(outP.id);
@@ -19815,6 +20157,38 @@
     if (act === 'formation') { doFormation(t.getAttribute('data-f')); return; }
 
     if (act === 'mgrmodal') { managerRoom(); return; }
+    /* v174 ① — 승급 계약(자격 + 비용) · ② — 코치진 3슬롯 배치/해제 */
+    if (act === 'mgrpromopay') {
+      var pInfo = mgrPromoPay();
+      save(); renderAll();
+      if (document.getElementById('modal') && document.getElementById('modal').classList.contains('on')) { managerRoom(); }
+      return;
+    }
+    if (act === 'staffsheet') { staffSheet(t.getAttribute('data-k')); return; }
+    if (act === 'staffset') {
+      var sKey = t.getAttribute('data-k'), sId = t.getAttribute('data-id');
+      if (coachMap()[sKey] === sId) { coachClear(sKey); }
+      else {
+        var sRes = coachAssign(sKey, sId);
+        if (!sRes.ok) {
+          if (sRes.error === 'head') { toast(T('주 감독은 코치로 배치할 수 없습니다 — 다른 감독을 고르세요')); }
+          else if (sRes.error === 'locked') { toast(T('1부 승격 시 해금')); }
+          else { toast(T('보유한 감독만 배치할 수 있습니다')); }
+          return;
+        }
+        toast(DS.managerOf(sId).name + ' ' + (DS.coachSlot(sKey) || {}).name + ' 배치 · ' + coachFxLineI18n(sKey, effectiveManager(sId).rarity));
+      }
+      save(); renderAll();
+      if (document.getElementById('modal') && document.getElementById('modal').classList.contains('on')) { managerRoom(); }
+      return;
+    }
+    if (act === 'staffclear') {
+      var cKey = t.getAttribute('data-k') || '';
+      if (coachClear(cKey)) { toast((DS.coachSlot(cKey) || {}).name + ' ' + T('슬롯을 비웠습니다')); }
+      save(); renderAll();
+      if (document.getElementById('modal') && document.getElementById('modal').classList.contains('on')) { managerRoom(); }
+      return;
+    }
     if (act === 'mgrset') {
       id = t.getAttribute('data-id');
       if (!id || S.managers.indexOf(id) < 0) { return; }
@@ -19889,11 +20263,12 @@
         return;
       }
       if (!deckDraft) { deckDraft = S.deck.slice(); }
-      var uAdd = false;
-      if (deckDraft.indexOf(uk) < 0 && deckDraft.length < 6) { deckDraft.push(uk); uAdd = true; }
+      /* v174 ③ — cardUnlock 이 덱에 바로 넣었으면 draft 도 같이 맞춘다(저장 전 화면과 실제 덱이 같게) */
+      deckDraft = S.deck.slice();
       deckModal();
       toast('🔓 ' + DS.cardOf(uk).name + ' ' + T('해금') + ' · -' + fmt(ur.paid) + '원' +
-        (uAdd ? ' · ' + T('덱에 추가') : '') + ' · ' + T('다음 해금 {p}', { p: fmt(ur.next) }));
+        (ur.decked ? ' · ' + T('덱에 자동 편성 {n}/6', { n: String(S.deck.length) }) : ' · ' + T('덱이 가득 참 — 넣을 자리를 비워 주세요')) +
+        ' · ' + T('다음 해금 {p}', { p: fmt(ur.next) }));
       return;
     }
     if (act === 'decksave') {
@@ -22235,6 +22610,95 @@
 
   DS.game = {
     state: function () { return S; },
+    /* ═════════ v174 QA — 코치진 3슬롯 · 승급 자격/계약 · 카드 자동 편성 · 유소년 방출 잠금 · 초반 안내 ═════════ */
+    v174: {
+      /* 코치진 상태 — 해금 여부·세 슬롯 배치·합산 보너스 */
+      staff: function () {
+        var c = coachMap(), fx = coachFxAll();
+        return { unlocked: coachUnlocked(), head: c.head || '', analyst: c.analyst || '', phys: c.phys || '',
+          n: fx.n, fx: fx, line: coachFxLineAllI18n(fx),
+          slots: (DS.COACH_SLOTS || []).map(function (s) {
+            var id = coachAssigned(s.key), m = id ? effectiveManager(id) : null;
+            return { key: s.key, name: s.name, id: id, name2: m ? m.name : '', tier: m ? m.rarity : '',
+              line: m ? coachFxLineI18n(s.key, m.rarity) : '' };
+          }) };
+      },
+      staffCosts: function () { return JSON.parse(JSON.stringify(DS.COACH_FX)); },
+      staffUnlockSet: function (on) { S.staffUnlocked = !!on; save(); return coachUnlocked(); },
+      coachAssign: function (k, id) { var r = coachAssign(k, id); save(); renderAll(); return r; },
+      coachClear: function (k) { var r = coachClear(k); save(); renderAll(); return r; },
+      coachFx: function () { return coachFxAll(); },
+      restGain: function () { return restGainNow(); },
+      scoutDiscount: function () { return scoutDiscount(); },
+      /* 승급 — 자격 큐와 계약 */
+      ready: function () { return JSON.parse(JSON.stringify(mgrReadyOf(S.manager) || null)); },
+      promoCosts: function () { return JSON.parse(JSON.stringify(DS.MGR_PROMO_COST)); },
+      tier: function () { return mgrTierOf(S.manager); },
+      titleWin: function (kind, div) { var r = mgrAfterTitleWin(kind, null, div, 'QA'); save(); return r; },
+      pay: function () { var r = mgrPromoPay(); save(); return r; },
+      resetPromo: function () { S.mgrPromo = {}; S.mgrReady = {}; save(); return mgrTierOf(S.manager); },
+      setTier: function (t) {
+        if (!DS.RARITY[t]) { return mgrTierOf(S.manager); }
+        mgrPromoMap()[S.manager] = { rarity: t, auraKey: '', season: S.season || 1 };
+        delete mgrReadyMap()[S.manager];
+        save(); return mgrTierOf(S.manager);
+      },
+      /* 카드 해금 → 덱 자동 편성 */
+      cardUnlock: function (k) { var r = cardUnlock(k); return r; },
+      deck: function () { return { deck: (S.deck || []).slice(), n: (S.deck || []).length, buys: cardBuys(), owned: cardsOwned() }; },
+      deckSet: function (arr) { S.deck = (arr || []).slice(); save(); return S.deck.slice(); },
+      /* 유소년 방출 잠금 */
+      youthState: function (id) {
+        var p = byId(id);
+        if (!p) { return null; }
+        return { id: p.id, name: p.name, originYouth: !!p.originYouth, promoSeason: p.promoSeason || 0,
+          season: S.season || 1, blocked: youthSellBlocked(p), inSquad: S.squad.indexOf(p) >= 0,
+          rel: releaseFeeOf(p), mv: DS.marketValue(p) };
+      },
+      /* 방출 시도 — 실제 방출 경로(releaseFor)를 그대로 부르고 금화 증감을 본다 */
+      releaseTry: function (id) {
+        var p = byId(id), before = moneySafe(S.money), sq0 = S.squad.length;
+        releaseFor(id);
+        return { before: before, after: moneySafe(S.money), delta: moneySafe(S.money) - before,
+          inSquad: !!byId(id), squad0: sq0, squad: S.squad.length, blocked: p ? youthSellBlocked(p) : false };
+      },
+      releaseAskTry: function (id) {
+        var before = moneySafe(S.money);
+        openReleaseAsk(id);
+        var m = document.getElementById('modal');
+        return { before: before, money: moneySafe(S.money), sheet: (m && m.className.indexOf('on') >= 0) ? (m.innerText || '').slice(0, 120) : '' };
+      },
+      sellNowTry: function (id) {
+        var before = moneySafe(S.money);
+        doSellNow(id);
+        return { before: before, after: moneySafe(S.money), delta: moneySafe(S.money) - before, inSquad: !!byId(id) };
+      },
+      earlyHint: function () { return earlyBudgetHint(); },
+      /* 시즌 결산 수치 일치 검증용 — 결산 화면 숫자와 실제 입금액을 같은 시점에 읽기 */
+      review: function () {
+        var rv = S.seasonReview;
+        if (!rv) { return null; }
+        return { rank: rv.rank, division: rv.division, prize: rv.prize, promoBonus: rv.outcome === '승격' ? PROMO_BONUS : 0,
+          runner: rv.runnerPrize || 0, tvFrom: rv.tvFrom, tvTo: rv.tvTo, tvToReal: rv.tvToReal, tvPromo: !!rv.tvPromo,
+          moneyEnd: rv.moneyEnd, award: (rv.awards && rv.awards.bonus) ? rv.awards.bonus.money : 0,
+          promo: rv.promo ? { pending: !!rv.promo.pending, to: rv.promo.to, cost: rv.promo.cost || 0 } : null,
+          staffUnlock: !!rv.staffUnlock };
+      },
+      ourRank: function () { return ourRank(); },
+      /* 컵 무승부 → 승부차기 경로(실제 cupApply 그대로) — 90분 1:1 상황을 만들어 승부차기 진출 판정을 본다 */
+      cupDraw: function (ours, theirs) {
+        var c = ensureCupFields(S);
+        if (!c.init) { cupInit(); }
+        var pk = (typeof ours === 'number') ? { ours: ours, theirs: (typeof theirs === 'number' ? theirs : 0) } : null;
+        var m0 = moneySafe(S.money), out = cupApply(1, 1, pk);
+        save();
+        return out ? { round: out.round, pk: out.pk, won: out.won, champion: out.champion, eliminated: out.eliminated,
+          r: c.r, out: !!c.out, best: c.best || 0, prize: out.prize || 0, moneyDelta: moneySafe(S.money) - m0,
+          log: (S.log[S.log.length - 1] || '') } : null;
+      },
+      pkSim: function (n) { return pkShootout ? (function () { var o = pkShootout(); return o; })() : null; },
+      nextSeason: function () { var m0 = moneySafe(S.money); newSeason(); save(); return { before: m0, after: moneySafe(S.money), delta: moneySafe(S.money) - m0, season: S.season, div: S.division }; }
+    },
     /* v173 — 전술 카드 해금 상태 · 드링크 버프 QA 훅 */
     cards: {
       basic: function () { return DS.BASIC_CARDS.slice(); },

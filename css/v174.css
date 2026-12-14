@@ -1,0 +1,114 @@
+/*! 꼬마일레븐 FC v174 — 코치진 3슬롯 · 감독 승급 계약 · 유소년 방출 잠금 · 초반 금화 안내
+   ① 감독실: 승급 자격 배너(.mgrready) + 코치진 3슬롯(.coachbox/.cslot/.cs-sheet)
+   ② 덱 편성·이적시장: 초반 금화 안내(.ebhint)
+   ③ 결과서·결산 한 줄 라벨이 좁은 칸에서 글자 단위로 꺾이던 문제(844×390 · 컨디션 4줄)
+   로드 순서: … css/v173.css → css/v174.css */
+
+/* ── ① 승급 자격 배너 ─────────────────────────────────────────── */
+.mgr-extra { display: block; }
+.mgrready {
+  margin: 8px 0 4px; padding: 7px 9px; border-radius: 11px;
+  background: linear-gradient(180deg, rgba(255, 235, 176, .96), rgba(255, 219, 138, .92));
+  border: 1px solid rgba(168, 126, 20, .55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55);
+  color: #3f3008;
+}
+.mgrready .mr-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mgrready .mr-tag {
+  font-size: 8.5px; font-weight: 900; letter-spacing: -.2px; padding: 2px 6px; border-radius: 999px;
+  background: #7a5a10; color: #ffe9b0;
+}
+.mgrready .mr-top b { font-size: 11.5px; font-weight: 900; letter-spacing: -.3px; }
+.mgrready .mr-why { margin-top: 2px; font-size: 9px; font-weight: 800; color: #6b5312; }
+.mgrready .mr-row { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; font-size: 9.5px; }
+.mgrready .mr-row > span { color: #6b5312; font-weight: 800; }
+.mgrready .mr-row > b { font-size: 13px; font-weight: 900; letter-spacing: -.4px; }
+.mgrready .mr-have { margin-left: auto; color: #6b5312; }
+.mgrready .mr-btn { margin-top: 6px; }
+.mgrready .mr-note { margin-top: 3px; font-size: 8px; color: #6b5312; text-align: center; }
+
+/* ── ① 코치진 3슬롯 ────────────────────────────────────────────── */
+.coachbox {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px;
+  margin: 0 0 8px; padding: 6px; border-radius: 11px;
+  background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .12);
+}
+.cslot {
+  display: flex; align-items: center; gap: 5px; min-width: 0; text-align: left;
+  padding: 6px 7px; border-radius: 9px;
+  background: rgba(9, 32, 26, .46); border: 1px solid rgba(255, 255, 255, .16);
+  color: #e9f4dd;
+}
+.cslot.lock { opacity: .72; border-style: dashed; }
+.cslot.empty { border-style: dashed; }
+.cslot.on { background: rgba(200, 241, 105, .14); border-color: rgba(200, 241, 105, .46); }
+.cslot .cs-ic { flex: 0 0 auto; font-size: 14px; }
+.cslot .cs-art {
+  flex: 0 0 auto; width: 26px; height: 30px; border-radius: 7px; overflow: hidden;
+  background: rgba(255, 255, 255, .10); display: flex; align-items: flex-end; justify-content: center;
+}
+.cslot .cs-art img { max-width: 100%; max-height: 100%; }
+.cslot .cs-tx { min-width: 0; flex: 1 1 auto; }
+.cslot .cs-tx b {
+  display: block; font-size: 9.5px; font-weight: 900; letter-spacing: -.3px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cslot .cs-tx b i { font-style: normal; font-size: 8px; }
+.cslot .cs-tx em {
+  display: block; font-style: normal; font-size: 8px; line-height: 1.25; color: #b9cbbd;
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+.cslot.on .cs-tx em { color: #dff3c4; }
+.cslot .cs-go { flex: 0 0 auto; font-size: 8.5px; font-weight: 900; color: #ffd98a; white-space: nowrap; }
+.cslot .cs-x {
+  flex: 0 0 auto; width: 17px; height: 17px; border-radius: 999px; line-height: 1;
+  border: 1px solid rgba(255, 255, 255, .28); background: rgba(0, 0, 0, .28);
+  color: #ffd3c8; font-size: 9px; font-weight: 900;
+}
+.coachbox .cs-note {
+  grid-column: 1 / -1; margin-top: 1px; font-size: 8px; line-height: 1.35; color: #a9bfae;
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+
+/* 코치 배치 시트 */
+.cs-sheet .csr {
+  display: flex; align-items: center; gap: 7px; width: 100%; text-align: left;
+  padding: 6px 8px; margin-bottom: 4px; border-radius: 9px;
+  background: rgba(9, 32, 26, .40); border: 1px solid rgba(255, 255, 255, .14); color: #e9f4dd;
+}
+.cs-sheet .csr.on { background: rgba(200, 241, 105, .16); border-color: rgba(200, 241, 105, .48); }
+.cs-sheet .csr[disabled] { opacity: .55; }
+.cs-sheet .csr-art {
+  flex: 0 0 auto; width: 30px; height: 34px; border-radius: 8px; overflow: hidden;
+  background: rgba(255, 255, 255, .10); display: flex; align-items: flex-end; justify-content: center;
+}
+.cs-sheet .csr-art img { max-width: 100%; max-height: 100%; }
+.cs-sheet .csr-tx { flex: 1 1 auto; min-width: 0; }
+.cs-sheet .csr-tx b { display: block; font-size: 10px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-sheet .csr-tx b i { font-style: normal; font-size: 8.5px; }
+.cs-sheet .csr-tag { font-style: normal; font-size: 7.5px; font-weight: 900; color: #ffd98a; margin-left: 3px; }
+.cs-sheet .csr-tx em { display: block; font-style: normal; font-size: 8px; color: #b9cbbd; line-height: 1.3; word-break: keep-all; overflow-wrap: anywhere; }
+.cs-sheet .csr-go { flex: 0 0 auto; font-size: 9px; font-weight: 900; color: #cdf17a; }
+
+/* ── ② 초반 금화 안내 ──────────────────────────────────────────── */
+.ebhint {
+  margin: 0 0 6px; padding: 5px 9px; border-radius: 9px;
+  background: rgba(255, 217, 138, .14); border: 1px dashed rgba(255, 217, 138, .48);
+  font-size: 8.8px; font-weight: 800; line-height: 1.4; color: #ffe4ae;
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+.ebhint.mkt { margin: 4px 0 2px; background: rgba(255, 217, 138, .10); color: #ffe9c4; }
+
+/* ── ③ 한 줄 라벨 글자 단위 꺾임 ───────────────────────────────── */
+/* 844×390 결과서·결산에서 '컨디션' 이 세로 4줄로 쪼개지던 문제.
+   라벨 칸은 줄이지 않고(flex:0 0 auto · nowrap) 값 칸이 양보한다. */
+#modal .rline > span:first-child,
+#modal .rv-row > span:first-child { flex: 0 0 auto; white-space: nowrap; }
+#modal .rline > b,
+#modal .rv-row > b { min-width: 0; }
+
+@media (max-width: 900px) {
+  .coachbox { gap: 4px; padding: 5px; }
+  .cslot { padding: 5px 6px; }
+  .cslot .cs-tx em { font-size: 7.5px; }
+}

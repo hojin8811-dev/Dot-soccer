@@ -67,7 +67,9 @@
   /* v173 계측 — 컨디션 드링크 버프(다음 1경기 체력 소모 −15%)가 실제로 걸렸는지.
      drainK = 엔진이 이 경기에서 곱한 배율 · cards = 이 경기에서 켠 카드 키(보급형 포함) */
   var v173t = { drainK: 0, cards: [] };
-  function blankV173() { v173t = { drainK: 0, cards: [] }; return v173t; }
+  /* v174 — 코치진(피지컬코치) 체력 소모 배율 계측 */
+  var v174t = { coachDrainK: 0 };
+  function blankV173() { v173t = { drainK: 0, cards: [] }; v174t = { coachDrainK: 0 }; return v173t; }
   var v131Ace = null;          /* 에이스 마킹 대상 — { name, pos, t } */
   function blankV131() {
     return { aura: 0, autoFire: 0, aceMark: 0, sweep: 0, sideov: 0, boxcut: 0, lastmin: 0, control: 0, cardLog: [] };
@@ -9980,6 +9982,9 @@
          선수 체력 소모가 15% 줄어든다(양 팀 중 '우리' 선수만). 배율은 game.js 가
          v42 페이로드의 drinkDrainK(0.85)로 넘기고, 경기 종료 시 1회 소모(해제)된다. */
       if (p.side === 'home' && v42cfg.drinkDrainK) { drain *= v42cfg.drinkDrainK; v173t.drainK = v42cfg.drinkDrainK; }
+      /* v174 ② — 피지컬코치(감독실 코치진): 우리 선수만 체력 소모 배율을 더 눌러 준다.
+         드링크(−15%)와는 곱으로 곱해지지만 배율 자체가 작다(−1~2.5%). */
+      if (p.side === 'home' && v42cfg.coachDrainK) { drain *= v42cfg.coachDrainK; v174t.coachDrainK = v42cfg.coachDrainK; }
       p.stam = clamp(p.stam - drain * dt, 3, 100);
       /* v130 — 체력 구간 진입 계측(빨강으로 처음 들어간 분을 남긴다) */
       var t130 = tierOf(p);
@@ -21849,10 +21854,13 @@
      호진 님: "경기중 스킵 눌러도 자동으로 교체". 스킵은 90분을 한 번에 돌려
      사람이 [교체]를 누를 틈이 없어, 후반(55~85분)에 체력이 떨어진 선수를
      벤치의 건강한 동포지션 선수로 바꿔 준다.
-       · 최대 5회(M.subsLeft) · 5분 간격으로 최대 1명씩 · 사람이 쓴 교체는 그 횟수에서 빠진다
+       · 교체 <= 최대 3회(스킵 자체 상한) · 5분 간격 · 사람이 쓴 교체는 이 3회에 산입하지 않는다
        · 자리 붕퇴 금지 — GK 는 GK 끼리만, 필드는 같은 그룹(○) → 인접(△) 순
-       · 체력 50 이하가 대상, 벤치 후보는 컨디션 좋은 선수를 우선 */
-  var SKIPSUB = { from: 55, to: 85, gap: 5, stamOut: 50, condMin: 40 };
+       · 체력 43 이하가 대상, 벤치 후보는 컨디션 좋은 선수를 우선
+     v174 — 호진 님 지시: "매 경기 5회 풀소진되니 기준을 42~45 이하 · 최대 3회로".
+       팀 전체가 쉬지 않고 뛰면 50 에서는 후반마다 다섯 명이 갈렸다. 기준을 43 으로 늦추고
+       상한을 3 으로 줄여, '진짜 빠진 선수'만 바꾸게 한다(사람이 쓰는 교체 5회는 그대로). */
+  var SKIPSUB = { from: 55, to: 85, gap: 5, stamOut: 43, condMin: 40, max: 3 };
   var skipSubLog = [];        /* 스킵 중 자동 교체 기록(QA·보고용) */
   function skipSubFit(outPos, inPos) {
     if (!outPos || !inPos) { return 0; }
@@ -21866,6 +21874,7 @@
   }
   function skipAutoSubNow() {
     if (M.subsLeft <= 0) { return null; }
+    if (skipSubLog.length >= SKIPSUB.max) { return null; }   /* v174 — 스킵 자동 교체 최대 3회 */
     var i, k, q, b, cands = [], list = [], best, bs, fit;
     /* 1) 지친 필드·GK 선수(체력 46 이하) — 가장 지친 선수부터 */
     for (i = 0; i < players.length; i++) {
@@ -21905,6 +21914,8 @@
     return r ? nowMin : lastMin;
   }
   M.v172skipSubs = function () { return skipSubLog.slice(); };
+  /* v174 — 피지컬코치 체력 소모 배율(이번 경기) 계측 */
+  M.v174CoachDrain = function () { return v174t.coachDrainK; };
 
   M.skipToEnd = function (opts) {
     opts = opts || {};

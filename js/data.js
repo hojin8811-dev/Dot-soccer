@@ -2241,6 +2241,83 @@
   DS.MANAGER_PRICE = MANAGER_PRICE;
   DS.managerPrice = function (mgr) { return mgr ? (MANAGER_PRICE[mgr.rarity] || 15000) : 0; };
 
+  /* ═════════════ v174 ① — 감독 승급 계약 비용 ═════════════
+     호진 님 지시(2026-12-14): "2부 승격·1부 우승·월드컵 우승에 자동으로 공짜 승급되던 걸, 조건 달성하면
+     승급 **자격**만 열고 감독실에서 돈을 내고 계약한다". 비용은 지시서 확정값 —
+     은 8,000 · 금 20,000 · 레전드 50,000 (기존 세이브에서 이미 승급된 등급은 그대로 유지).
+     · 등급이 오를수록 EXP·영입가·라인 버프·카드 횟수가 함께 오르므로(normal) 값도 사다리로 벌린다. */
+  var MGR_PROMO_COST = { dong: 0, eun: 8000, geum: 20000, legend: 50000 };
+  DS.MGR_PROMO_COST = MGR_PROMO_COST;
+  DS.mgrPromoCost = function (tier) { return MGR_PROMO_COST[tier] || 0; };
+
+  /* ═════════════ v174 ② — 코치진 3슬롯 (감독실 · 1부 승격 시 영구 해금) ═════════════
+     호진 님 지시(2026-12-14): "감독실에 수석코치/분석관/피지컬코치 3슬롯 · 1부 승격 시 해금 ·
+     기존 감독 데이터를 그대로 재활용 · 역할에 맞는 소폭 보너스".
+     · 클럽 > 구단의 은퇴 선수 스태프(STAFF_SLOTS: 코치·스카우터·아카데미)와는 **완전히 별개**다.
+     · 배치 대상은 **보유 감독(S.managers)** 중 주 감독이 아닌 사람 — 50명 이름·초상·등급을 그대로 쓴다.
+     · 보너스는 경기 엔진이 이미 읽는 칸(passErrCut·mgrAcc·oppXgCut)과 적은 배율(체력 소모·휴식 회복·
+       후보 교체비)에만 걸어 기존 밸런스를 뒤집지 않는다. 등급이 높을수록 조금 더 준다. */
+  var COACH_SLOTS = [
+    { key: 'head', name: '수석코치', icon: '📋', tag: '전술·경기 보정',
+      desc: '경기 중 패스·마무리 판정을 조금 끌어올립니다',
+      line: '패스 오차 ↓ · 슛 정확도 ↑' },
+    { key: 'analyst', name: '분석관', icon: '🔬', tag: '상대 분석·스카우트',
+      desc: '상대의 결정적 장면을 줄이고, 영입 후보 교체비를 아낍니다',
+      line: '상대 xG ↓ · 후보 교체비 ↓' },
+    { key: 'phys', name: '피지컬코치', icon: '💪', tag: '컨디션·체력',
+      desc: '경기 중 체력 소모를 줄이고 팀 휴식 회복량을 올립니다',
+      line: '경기 체력 소모 ↓ · 휴식 회복 ↑' }
+  ];
+  DS.COACH_SLOTS = COACH_SLOTS;
+  DS.coachSlot = function (key) {
+    for (var i = 0; i < COACH_SLOTS.length; i++) { if (COACH_SLOTS[i].key === key) { return COACH_SLOTS[i]; } }
+    return null;
+  };
+  var COACH_TIER = { dong: 0, eun: 1, geum: 2, legend: 3 };
+  DS.coachTierIndex = function (tier) {
+    var v = COACH_TIER[tier];
+    return (typeof v === 'number') ? v : 0;
+  };
+  /* 등급별 효과 — 표와 엔진이 같은 값을 쓴다(동 · 은 · 금 · 레전드) */
+  var COACH_FX = {
+    head: [
+      { passErrCut: 0.010, mgrAcc: 0.003 },
+      { passErrCut: 0.015, mgrAcc: 0.005 },
+      { passErrCut: 0.020, mgrAcc: 0.007 },
+      { passErrCut: 0.025, mgrAcc: 0.010 }
+    ],
+    analyst: [
+      { oppXgCut: 0.008, scout: 0.03 },
+      { oppXgCut: 0.012, scout: 0.04 },
+      { oppXgCut: 0.016, scout: 0.05 },
+      { oppXgCut: 0.020, scout: 0.06 }
+    ],
+    phys: [
+      { drainCut: 0.010, rest: 1 },
+      { drainCut: 0.015, rest: 1 },
+      { drainCut: 0.020, rest: 2 },
+      { drainCut: 0.025, rest: 3 }
+    ]
+  };
+  DS.coachFx = function (slotKey, tier) {
+    var row = COACH_FX[slotKey];
+    if (!row) { return {}; }
+    var fx = row[DS.coachTierIndex(tier)] || row[0], out = {}, k;
+    for (k in fx) { if (Object.prototype.hasOwnProperty.call(fx, k)) { out[k] = fx[k]; } }
+    return out;
+  };
+  /* 화면 표기 — 예: '패스 오차 -2.0% · 슛 정확도 +0.7%p' */
+  DS.coachFxLine = function (slotKey, tier) {
+    var fx = DS.coachFx(slotKey, tier), out = [];
+    if (fx.passErrCut) { out.push('패스 오차 -' + (fx.passErrCut * 100).toFixed(1) + '%'); }
+    if (fx.mgrAcc) { out.push('슛 정확도 +' + (fx.mgrAcc * 100).toFixed(1) + '%p'); }
+    if (fx.oppXgCut) { out.push('상대 xG -' + (fx.oppXgCut * 100).toFixed(1) + '%'); }
+    if (fx.scout) { out.push('후보 교체비 -' + Math.round(fx.scout * 100) + '%'); }
+    if (fx.drainCut) { out.push('경기 체력 소모 -' + (fx.drainCut * 100).toFixed(1) + '%'); }
+    if (fx.rest) { out.push('팀 휴식 회복 +' + fx.rest); }
+    return out.join(' · ');
+  };
+
   /* ═════════════ v131 — 감독 등급 + 성향별 팀 버프 · 전술 카드 등급 한도 ═════════════
      호진님 지시: "영입가 상향 · 동 감독 너프 · 은/금/레전드 성향별 팀 버프".
      · 동       — 추가 스탯 버프 없음
