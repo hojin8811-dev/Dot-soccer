@@ -31,6 +31,8 @@
 .ib-card.kpass.starter .ib-row { padding-top: 4px; }
 
 /* ── 표시 배지 ── */
+.ib-card.kpass.bundle .ib-ownpin,
+.ib-card.kpass.starter .ib-ownpin { white-space: nowrap; }
 .ib-ownpin.sale {
   background: linear-gradient(180deg, #ffe39a, #e9b94a);
   color: #3b2a00; letter-spacing: -.2px;
