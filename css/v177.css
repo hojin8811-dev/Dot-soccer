@@ -1,0 +1,122 @@
+/*! 꼬마일레븐 FC v177 — 2사이클 QA 버그·시각 수정 (레이아웃·색만)
+   ① 컨디션 게이트 팝업: 회복 수단(벤치 로테이션·팀 휴식·드링크)을 하단 고정 바 안으로
+   ② 감독 계약 만료 오퍼 카드: 흰 배경 → 어두운 에메랄드 카드 + 3열 배치
+   ④ 홈 '다음 경기' 카드의 '이기면 순위' 한 줄
+   ⑥ 감독실 [감독 교체] 버튼을 카드 머리로(첫 화면에서 클릭)
+   ⑦ 창단 sticky 푸터 · 유소년 액션 바 배경 불투명(뒤 글자 비침 제거)
+   ⑧ 승부차기 키퍼 차례 안내 / [자동 막기] / 남은 시간 3중 겹침 해소
+   ⚠ 수치·밸런스·경기 규칙은 이 파일에서 건드리지 않는다. */
+
+/* ── ① 컨디션 게이트 팝업 — 회복 수단 고정 바 ─────────────────────────
+   v176까지는 [벤치 로테이션]·[팀 휴식]·[컨디션 드링크]가 시트 본문 아래쪽에 있어
+   하단 고정 [킥오프](condgo)에 가려 눌리지 않았다. 이제 회복 버튼은 고정 바 안에 있다. */
+#modal .sheet .condfoot {
+  display: flex; flex-direction: column; gap: 5px; width: 100%;
+}
+#modal .sheet .condfoot .cf-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px 5px;
+}
+#modal .sheet .condfoot .btn.cf {
+  min-height: 26px; height: 26px; padding: 0 6px;
+  font-size: 10px; font-weight: 800; letter-spacing: -.3px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#modal .sheet .condfoot .btn.cf-ad { min-height: 24px; height: 24px; font-size: 9.5px; }
+#modal .sheet .condfoot .btn.cf-go { min-height: 34px; }
+/* 본문에 남는 안내 한 줄 — 회복 버튼이 어디 있는지 분명히 말한다 */
+#modal .sheet .cond-rec-hint {
+  display: block; margin: 2px 0 1px; padding: 5px 8px; border-radius: 8px;
+  font-size: 9.5px; font-weight: 800; line-height: 1.4; color: #ffe9b8;
+  background: rgba(240, 193, 90, .12); border: 1px solid rgba(240, 193, 90, .30);
+}
+/* 본문 쪽 회복 버튼(클럽>팀 · 메디컬 카드처럼 고정 바가 없는 곳)도 같은 2×2 격자 */
+#modal .sheet .card .cf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 5px; }
+#modal .sheet .card .cf-grid .btn.cf { min-height: 28px; height: 28px; font-size: 10px; }
+
+/* ── ② 감독 계약 만료 오퍼 카드 ──────────────────────────────────────
+   .offer-card 가 background:#fff 인데 글자색은 어두운 시트의 크림(#eaf6dd)을 물려받아
+   흰 바탕에 흰 글씨(불가독)였다. 어두운 에메랄드 카드로 바꾸고 3장을 가로로 놓는다. */
+#modal .sheet .offer-cards {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px; margin-top: 6px; max-height: 100%; overflow-y: auto;
+}
+#modal .sheet .offer-card {
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 7px 8px; border-radius: 11px;
+  background: linear-gradient(160deg, #143a31 0%, #0f2f28 100%);
+  border: 1px solid rgba(200, 241, 105, .22);
+  box-shadow: inset 0 1px 0 rgba(200, 241, 105, .06);
+  color: #eaf6dd; min-width: 0;
+}
+#modal .sheet .offer-card b { color: #f3fbdf; font-size: 10.5px; line-height: 1.25; }
+#modal .sheet .offer-card .sub { color: #bcdccd; font-size: 8.5px; line-height: 1.35; }
+#modal .sheet .offer-card .tags { gap: 3px; }
+#modal .sheet .offer-card .chip {
+  font-size: 8px; padding: 0 4px; line-height: 1.5;
+  background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14); color: #dcece0;
+}
+#modal .sheet .offer-card .chip.lime {
+  background: rgba(200, 241, 105, .18); border-color: rgba(200, 241, 105, .40); color: #eaffc8;
+}
+#modal .sheet .offer-card .btn {
+  align-self: stretch; margin-top: auto; min-height: 26px; height: 26px;
+  font-size: 10px; font-weight: 900; white-space: nowrap;
+}
+/* 세로로 좁은 화면(폰 세로·작은 창)에서는 한 열로 — 대신 스크롤 힌트를 남긴다 */
+@media (max-width: 620px) {
+  #modal .sheet .offer-cards { grid-template-columns: 1fr; }
+}
+/* 오퍼 시트의 큰 스토리 배너는 조금 낮춰 카드 자리를 비운다 */
+#modal .sheet .offer-cards ~ .story-banner,
+#modal .sheet-body > .story-banner.contract { height: 92px; margin-bottom: 6px; }
+
+/* ── ⑥ 감독실 [감독 교체] — 카드 머리(첫 화면)로 ────────────────────
+   시트 아래(y=395)로 밀려 스크롤해야 눌리던 버튼을 카드 머리 오른쪽에 둔다. */
+#modal .sheet .card-head .mgr-swap {
+  margin-left: auto; height: 24px; min-height: 24px; padding: 0 9px;
+  font-size: 9.5px; font-weight: 900; white-space: nowrap;
+}
+#modal .sheet .card-head:has(.mgr-swap) { gap: 6px; }
+#modal .sheet .card-head .mgr-swap + * { margin-left: 0; }
+
+/* ── ⑦ 창단 sticky 푸터 · 유소년 액션 바 — 배경 불투명 ─────────────────
+   v176은 linear-gradient(... rgba(10,30,26,0) 0% ...) 이라 위쪽 0~40%가 거의 투명해
+   뒤 문구·카드 칩이 버튼 글자와 겹쳐 읽혔다. 단색으로 바꿔 겹침을 없앤다. */
+#m-sec .sec--f .fdw-wrap > .st-foot {
+  background: linear-gradient(180deg, #0d2721 0%, #0a1e1a 46%, #0a1e1a 100%);
+  box-shadow: 0 -6px 12px rgba(0, 0, 0, .34);
+}
+#m-sec .sec--f .fdw-wrap > .st-foot::before {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(0, 0, 0, .30));
+}
+#modal .sheet .youth-acts {
+  background: linear-gradient(180deg, #143a31 0%, #102f28 46%, #102f28 100%);
+  box-shadow: 0 -6px 12px rgba(0, 0, 0, .30);
+  padding-top: 7px;
+}
+
+/* ── ⑧ 승부차기 키퍼 차례 — 안내 / [자동 막기]·남은 시간 3중 겹침 ──────
+   .pk-help(bottom:5px)와 .pk-keep(bottom:4px)가 같은 자리에 겹쳐
+   "우리 골키퍼 — 그대로 놔뒀도 됩니다"가 버튼·타이머 뒤로 들어갔다. */
+.m-pk.keeping .pk-help { bottom: 66px; }
+.m-pk.keeping .pk-help b { color: #9fe8ff; }
+@media (max-height: 400px) {
+  .m-pk.keeping .pk-help { bottom: 60px; font-size: 9px; }
+}
+
+/* ── ④ 홈 '다음 경기' — 이기면 순위 변화 한 줄 ──────────────────────── */
+.lb-scout + .lb-rankchg { margin-top: 2px; }
+.lb-rankchg {
+  display: inline-block; margin-top: 3px; padding: 1px 7px; border-radius: 7px;
+  font-size: 9.5px; font-weight: 800; letter-spacing: -.2px;
+  color: #dcece0; background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(255, 255, 255, .12);
+}
+.lb-rankchg.up { color: #10241a; background: #c8f169; border-color: #d8ff8a; }
+
+/* ── ⑤ 유소년 졸업 안내 — 중도 방출과 구분하는 한 줄 ───────────────── */
+#modal .sheet .yth-grad-h .yth-grad-note {
+  display: block; margin-top: 3px; font-style: normal;
+  font-size: 9px; font-weight: 700; color: #ffd9a0;
+}
+#modal .sheet .yth-grad-h b { color: #ffe9b8; }

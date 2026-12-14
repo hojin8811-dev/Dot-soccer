@@ -4245,6 +4245,17 @@
     giftTryOpen();          /* v141b — 드래프트까지 마치면 오픈 선물 */
   }
   function fdDraftDone() {
+    /* v177 ⑨ — 카드 다섯 장을 모두 뒤집었는데도 [뽑기 끝내기]를 두 번 눌러야 결과로 가던 문제.
+       뒤집기 상태(fdDraftFlips)와 화면(.fdd-card.on)이 어긍날 때(마지막 카드 클릭과 버튼 클릭이
+       같은 프레임에 들어오는 경우) 첫 클릭이 '다 뒤집어 주세요'로 되돌아갔다.
+       누르는 순간 화면에 다 뒤집혀 있으면 상태를 화면 기준으로 한 번 맞춘다. */
+    var domOn = 0, cards = document.querySelectorAll('#m-sec .fdd-card.on');
+    if (cards && cards.length && fdDraftCards && cards.length >= fdDraftCards.length) {
+      for (var di = 0; di < fdDraftCards.length; di++) {
+        if (!fdDraftFlips[di]) { fdDraftFlips[di] = true; domOn += 1; }
+      }
+      if (domOn) { fdDraftPersist(); }
+    }
     if (!fdDraftCards || fdDraftFlipCount() < fdDraftCards.length) { toast('카드 다섯 장을 모두 뒤집어 주세요.'); return; }
     /* v168c ② — 1군이 18명으로 차 있으면 다섯 명이 들어오면서 누군가 명단에서 빠진다.
        v168b까지는 이 교체가 화면에 전혀 나오지 않아 기존 선수가 이유 없이 사라진 것처럼 보였다
@@ -4770,6 +4781,32 @@
     var i;
     for (i = 0; i < S.table.length; i++) { if (S.table[i].id === 'me') { return i + 1; } }
     return 8;
+  }
+  /* v177 ④ — 홈 '다음 경기' 카드: 이기면 순위가 어떻게 되는지 한 줄.
+     승리 = 승점 +3. 다른 경기 결과는 모르므로 '최대'(승점이 같아지는 팀이 모두 우리 아래로
+     가는 경우) 로 적는다 — 화면의 순위표 정렬(승점 → 골득실 → 다득점)과 같은 기준. */
+  function rankIfWinInfo() {
+    if (!S.table || S.seasonOver) { return null; }
+    var me = tableRow('me');
+    if (!me) { return null; }
+    var cur = ourRank(), np = (me.pts || 0) + 3, myGD = (me.gf || 0) - (me.ga || 0), i, r, better = 0, level = 0;
+    for (i = 0; i < S.table.length; i++) {
+      r = S.table[i];
+      if (!r || r.id === 'me') { continue; }
+      if ((r.pts || 0) > np) { better += 1; }
+      else if ((r.pts || 0) === np) { level += 1; }
+    }
+    var best = 1 + better;                /* 같은 승점 팀이 모두 우리 아래로 */
+    var worst = 1 + better + level;       /* 같은 승점 팀이 모두 우리 위로 */
+    return { cur: cur, best: best, worst: worst, pts: np, gain: best < cur };
+  }
+  function rankIfWinHTML() {
+    var r = rankIfWinInfo();
+    if (!r) { return ''; }
+    var txt = r.gain
+      ? T('이기면 {a}위 → 최대 {b}위', { a: r.cur, b: r.best })
+      : T('이기면 {a}위 유지 · 승점 +3', { a: r.cur });
+    return '<div class="lb-rankchg' + (r.gain ? ' up' : '') + '">📊 ' + esc(txt) + '</div>';
   }
   /* v21 — 현재 / 총 라운드 (예: 3 / 38 라운드) */
   function roundInfo() {
@@ -7675,6 +7712,8 @@
         '<div class="lb-scout">' + (isCup ? 'FA컵 단판 · ' : '상대 ') +
         esc(oppFormation(opp)) + (scH ? ' · ' + esc(scH.styleName) + ' · 압박 ' + scH.press + ' · 주 루트 ' + esc(scH.mainLaneKo) : ' · 전력 ' + effPowOf(opp)) +
         (isCup ? ' · 무승부는 승부차기' : '') + '</div>' +
+        /* v177 ④ — 이번 경기 승리 시 순위 변화 한 줄(리그만 · FA컵은 순위 없음) */
+        (isCup ? '' : rankIfWinHTML()) +
         muHeroHTML(prepH) +
         tcMatchHTML(prepH) +
         nextUpHTML() +
@@ -8923,7 +8962,26 @@
     save();
     return done;
   }
-  function conditionModalHTML(inClub) {
+  /* v177 ① — 컨디션 게이트 팝업의 회복 수단을 한 덩어리로 만든다.
+     2사이클 QA P1: 844×390 에서 [🔄 벤치 로테이션]·[팀 휴식]·[컨디션 드링크]가
+     본문 아래쪽에 있어 하단 고정 [킥오프] 버튼(condgo)에 가려 눌리지 않았다
+     (시트 본문이 스크롤 컨테이너라 바닥 밖으로 밀린 버튼은 고정 바가 덮는다).
+     이제 이 묶음을 하단 고정 바(.sheet-foot) 안에 넣어 늘 보이게 한다. */
+  function condRecoveryHTML() {
+    return '<div class="cf-grid">' +
+      '<button class="btn dark cf" data-act="condrotate">🔄 ' + T('벤치 로테이션') + '</button>' +
+      '<button class="btn ghost cf" data-act="condsquad">👥 ' + T('마이팀에서 직접 교체') + '</button>' +
+      '<button class="btn primary cf" data-act="condrest" ' + (restAvailable() ? '' : 'disabled') + '>🎽 ' +
+        T('팀 휴식 · 무료') + ' (+' + restGainNow() + ')</button>' +
+      '<button class="btn dark cf" data-act="conddrink" ' + (S.money < DRINK_PRICE && drinksHeld() <= 0 ? 'disabled' : '') + '>' +
+        '🧃 ' + (drinksHeld() > 0 ? T('드링크 사용') + ' (' + drinksHeld() + ')' : T('컨디션 드링크') + ' · ' + fmt(DRINK_PRICE)) + '</button>' +
+      '</div>' +
+      (adRewardLeft('cond') > 0
+        ? '<button class="btn ghost cf cf-ad" data-act="adcond">📺 ' + T('광고 보고 회복') + ' +' + DS.V106.drinkGain +
+          ' (' + adRewardLeft('cond') + '/3)</button>'
+        : '');
+  }
+  function conditionModalHTML(inClub, footActs) {
     return '<div class="condbox">' +
       '<div class="cond-row"><span>선발 평균 컨디션</span><b class="' + (S.condition < COND_WARN ? 'coral' : 'lime') + '">' + S.condition + '</b>' +
       '<span class="tiny muted" style="margin-left:auto">지친 선수 ' + tiredCount() + '명</span></div>' +
@@ -8933,24 +8991,20 @@
         ? '<div class="cond-buff">🧃 <b>' + esc(T('드링크 버프 적용 중')) + '</b> · ' +
           esc(T('다음 1경기 선수 체력 소모 -{p}% · 경기 후 사라집니다', { p: DRINK_BUFF_PCT })) + '</div>'
         : '') +
-      '<div class="ct-list">' + condTiredRowsHTML(4) + '</div>' +
+      '<div class="ct-list">' + condTiredRowsHTML(footActs ? 3 : 4) + '</div>' +
       /* v172 ① — 회복만이 아니라 '벤치로 돌리는' 길을 바로 옆에 둔다 */
       '<div class="cond-rot-note">' + T('지친 선발은 컨디션 좋은 벤치 멤버와 교체하거나 회복하세요.') + '</div>' +
-      '<div class="row cond-rot" style="gap:5px;margin:0 0 6px">' +
-        '<button class="btn dark grow" data-act="condrotate">🔄 ' + T('벤치 로테이션') + '</button>' +
-        '<button class="btn ghost grow" data-act="condsquad">👥 ' + T('마이팀에서 직접 교체') + '</button>' +
-      '</div>' +
-      '<div class="tiny muted" style="margin:6px 0 8px">' +
+      '<div class="tiny muted" style="margin:6px 0 6px">' +
       T('경기에 뛴 선수만 컨디션이 줄고, 벤치에서 쉰 선수는 다음 경기 전에 +{n} 회복합니다.', { n: DS.V106.benchRecover }) + ' · ' +
       T('경기 후 {cost}', { cost: condCostText() }) + ' · ' +
       T('메디컬룸 +{n}', { n: facValue('medical') }) + ' · ' +
       (restAvailable() ? T('무료 휴식 가능') : T('무료 휴식 사용함')) + ' · ' +
       T('킥오프 게이트 {n}', { n: COND_GATE }) + '</div>' +
-      '<button class="btn primary wide" data-act="condrest" ' + (restAvailable() ? '' : 'disabled') + '>팀 휴식 · 무료 (전원 컨디션 +' + restGainNow() + ')</button>' +
-      '<button class="btn dark wide" style="margin-top:5px" data-act="conddrink" ' + (S.money < DRINK_PRICE && drinksHeld() <= 0 ? 'disabled' : '') + '>' +
-        (drinksHeld() > 0 ? '드링크 1장 사용 (보유 ' + drinksHeld() + '장)' : '컨디션 드링크 · ' + fmt(DRINK_PRICE)) +
-        ' ' + T('(전원 +{n} · 🧃 다음 1경기 -{p}%)', { n: String(DS.V106.drinkGain), p: DRINK_BUFF_PCT }) + '</button>' +
-      (adRewardLeft('cond') > 0 ? '<button class="btn dark wide" style="margin-top:5px" data-act="adcond">📺 광고 보고 회복 +' + DS.V106.drinkGain + ' (' + adRewardLeft('cond') + '/3)</button>' : '') +
+      (footActs
+        ? '<div class="tiny cond-rec-hint">' + T('회복 수단은 아래 고정 바에서 바로 누를 수 있습니다 — 벤치 로테이션 · 팀 휴식 · 드링크') + '</div>'
+        : condRecoveryHTML() +
+          '<div class="tiny muted" style="margin-top:3px">' +
+            T('(전원 +{n} · 🧃 다음 1경기 -{p}%)', { n: String(DS.V106.drinkGain), p: DRINK_BUFF_PCT }) + '</div>') +
       '</div>';
   }
 
@@ -8960,9 +9014,12 @@
        벤치 로테이션 버튼이 늘어난 만큼 본문이 길어져, 예전처럼 본문 아래에 두면
        스크롤 밑으로 숨는다(로테이션 뒤 바로 누를 수 있어야 한다). */
     var canStart = S.condition >= COND_GATE;
-    var foot = '<button class="btn ' + (canStart ? 'primary' : 'ghost') + ' grow" data-act="condgo" ' + (canStart ? '' : 'disabled') + '>' +
-      (canStart ? '이 컨디션으로 킥오프' : '선발 평균 ' + COND_GATE + ' 이상이어야 킥오프할 수 있습니다') + '</button>';
-    setSheet('선발 평균 컨디션 ' + S.condition + ' — 회복하고 킥오프', conditionModalHTML(), 'narrow', null, foot);
+    /* v177 ① — 회복 수단 4개 + 광고 회복을 고정 바 위쪽 줄에, [킥오프]는 맨 아래에 둔다.
+       본문이 길어 스크롤돼도 회복 버튼과 킥오프가 서로를 덮지 않는다. */
+    var foot = '<div class="condfoot">' + condRecoveryHTML() +
+      '<button class="btn ' + (canStart ? 'primary' : 'ghost') + ' grow cf-go" data-act="condgo" ' + (canStart ? '' : 'disabled') + '>' +
+      (canStart ? '이 컨디션으로 킥오프' : '선발 평균 ' + COND_GATE + ' 이상이어야 킥오프할 수 있습니다') + '</button></div>';
+    setSheet('선발 평균 컨디션 ' + S.condition + ' — 회복하고 킥오프', conditionModalHTML(false, true), 'narrow', null, foot);
   }
 
   /* ═════════════════  유소년 아카데미 (v21) ═════════════════
@@ -9574,7 +9631,10 @@
         '<em>' + fmt(gl[gi].fee) + '</em></div>';
     }
     var gradBox = '<div class="yth-grad"><div class="yth-grad-h">🎓 졸업 결정 기록 <span>' +
-      '21세 유망주는 시즌 시작에 2군 잔류 / 매각을 직접 고릅니다 — 매각하면 OVR·잠재에 비례한 이적료, 잔류하면 계속 육성</span></div>' +
+      '만 21세 졸업 — 시즌 시작에 2군 잔류/졸업 매각 중 하나를 직접 고릅니다. 매각하면 OVR·잠재에 비례한 이적료를 받습니다.' +
+      '</span><em class="yth-grad-note">' +
+      '아래 액션 줄의 [중도 방출]은 졸업과 별개 동작입니다 — 이적료 없이 명단에서 빠집니다.' +
+      '</em></div>' +
       (gradRows || '<div class="tiny muted">아직 졸업 기록이 없습니다.</div>') + '</div>';
     /* v56 — 졸업 결정 대기 카드(자동 매각 대신 선택) */
     var pend = youthGradList(), pendBox = '';
@@ -9620,7 +9680,7 @@
       (inRes ? '2군 출전중' : '2군 출전') + '</button>' +
       '<button class="btn dark sm" data-act="youthpromote" ' + (!sel || pLeft <= 0 ? 'disabled' : '') + '>' +
       (pLeft > 0 ? '1군 승격 (' + pLeft + '명 남음)' : '승격 마감 ' + pUsed + '/' + YOUTH_PROMO_MAX) + '</button>' +
-      '<button class="btn ghost sm" data-act="youthsell" ' + (!sel ? 'disabled' : '') + '>아카데미 방출 (이적료 없음)</button>' +
+      '<button class="btn ghost sm" data-act="youthsell" ' + (!sel ? 'disabled' : '') + '>' + esc(T('중도 방출')) + ' (이적료 없음)</button>' +
       '<button class="btn ghost sm" data-act="youthreroll" ' + (S.money < YOUTH_REROLL || !y.intake.length ? 'disabled' : '') + '>새 후보 · ' + fmt(YOUTH_REROLL) + '</button>' +
       '</div>' + pendBox + gradBox + '</div>';
   }
@@ -10296,10 +10356,11 @@
     if (S.squad.length <= 12) { toast('선수단이 너무 적습니다 (최소 12명 유지).'); return; }
     var t = ensureMarket(), i;
     for (i = 0; i < t.myListings.length; i++) { if (t.myListings[i].id === id) { toast('이미 내놓은 선수입니다.'); return; } }
-    t.myListings.push({ id: p.id, name: p.name, pos: p.pos, fee: DS.marketValue(p), round: S.round });
+    t.myListings.push({ id: p.id, name: p.name, pos: p.pos, fee: listFeeOf(p), round: S.round });
     save();
     renderShop();
-    toast(p.name + '을(를) 이적시장에 내놓았습니다 · ' + fmt(DS.marketValue(p)));
+    toast(p.name + '을(를) 이적시장에 내놓았습니다 · ' + fmt(listFeeOf(p)) +
+      (resaleCapOf(p) && listFeeOf(p) < Math.round(DS.marketValue(p) / 50) * 50 ? ' (영입가 상한)' : ''));
   }
 
   function doUnlistPlayer(id) {
@@ -10432,7 +10493,7 @@
         '<span class="val" title="' + esc(T('이적시장 가치 — 방출하면 이 값의 92% 회수')) + '">' + esc(T('가치 {p}', { p: fmt(DS.marketValue(sp)) })) + '</span>' +
         (listed ? '<span class="tag">매물</span>' :
           (youthSellBlocked(sp) ? '<span class="tag lock" title="유망주 출신은 승격 시즌엔 이적할 수 없습니다">이번 시즌 이적 불가</span>' :
-            '<button class="btn ghost sm" data-act="list" data-id="' + sp.id + '" ' + (open ? '' : 'disabled title="이적시장 마감 — ' + mktNextLabel() + '"') + '>내놓기</button>' +
+            '<button class="btn ghost sm" data-act="list" data-id="' + sp.id + '" ' + (open ? 'title="' + esc(T('이적시장에 내놓으면 {p}', { p: fmt(listFeeOf(sp)) })) + '"' : 'disabled title="이적시장 마감 — ' + mktNextLabel() + '"') + '>내놓기</button>' +
             '<button class="btn sm" data-act="sellnow" data-id="' + sp.id + '">' + esc(T('방출 {p}', { p: fmt(releaseFeeOf(sp)) })) + '</button>')) +
         '</div>';
     }
@@ -12316,12 +12377,35 @@
       headline = best ? esc(best.name) + ' ' + best.rating.toFixed(1) + ' 활약 · ' + gf + ':' + ga + ' ' + resTxt : gf + ':' + ga + ' ' + resTxt;
     }
 
+    /* v177 ⑩ — 번역이 없는 조립 문장('수석코치 총평' 상대/우리/진단 행)을 비한국어에서
+       로마자 음차로 내보내면 읽을 수 없다. 같은 실측값을 숫자 중심 문장으로 다시 적는다
+       (한국어 화면은 아래 문장을 그대로 쓴다). */
+    if (!koLang()) {
+      var verdict = domK > 0
+        ? (gf <= ga ? T('기회 우세 · 결정력 부족') : T('기회 우세'))
+        : (domK < 0 ? T('기회 열세') : T('기회 팽팽'));
+      lines = [
+        '<b>' + oppLabel + '</b> — ' + T('xG {x} · 슈팅 {n}', { x: xg[1].toFixed(1), n: shots.away }),
+        '<b>' + esc((ours && ours.formation) || S.formation) + '</b> — ' + T('지시 변경 {n}회', { n: touchCh }) +
+          ' · ' + T('전술 카드 {n}회', { n: cards }) + ' · ' + T('점유 {p}%', { p: poss }),
+        T('xG {a} : {b}', { a: xg[0].toFixed(1), b: xg[1].toFixed(1) }) + ' · ' + verdict +
+          (tired.length ? ' · ' + T('체력 55% 이하 {n}명', { n: tired.length }) : '') +
+          (defAvg !== null ? ' · ' + T('수비 평점 {v}', { v: defAvg.toFixed(1) }) : '') +
+          (spg && (spg.corner || 0) ? ' · ' + T('코너 {n}', { n: spg.corner }) : '')
+      ];
+      fixes = [];
+      if (tired.length >= 2) { fixes.push(T('체력 55% 이하 {n}명 — 하프타임 교체 2명 권장', { n: tired.length })); }
+      if (defAvg !== null && defAvg < 6.2) { fixes.push(T('수비 평점 {v} — 라인 간격 점검', { v: defAvg.toFixed(1) })); }
+      headline = best
+        ? T('{name} {r} 최고 평점', { name: esc(best.name), r: best.rating.toFixed(1) }) + ' · ' + gf + ':' + ga
+        : (gf + ':' + ga);
+    }
+
     /* ── 지표 요약 ── */
     var note = 'xG ' + xg[0].toFixed(1) + ':' + xg[1].toFixed(1) + ' · 슛 ' + shots.home + ':' + shots.away +
       ' · 점유 ' + poss + '% · 평점 수비 ' + (defAvg === null ? '-' : defAvg.toFixed(1)) +
       ' / 중원 ' + (midAvg === null ? '-' : midAvg.toFixed(1)) + ' / 공격 ' + (fwdAvg === null ? '-' : fwdAvg.toFixed(1));
     if (spg) { note += ' · 코너 ' + (spg.corner || 0) + ' · 세트피스 헤더 ' + hd.onTarget + '/' + hd.contest; }
-
     var fixesHTML = '';
     if (fixes.length) {
       fixesHTML = '<ul class="cr-fix">' + fixes.map(function (t3) {
@@ -13343,6 +13427,10 @@
     var floorFee = Math.ceil(base * 1.05 / 100) * 100;
     fee = Math.min(fee, cap);
     fee = Math.max(fee, Math.min(floorFee, cap));
+    /* v177 ③ — 할인 영입한 선수를 빅클럽 오퍼로 되팔아 차익을 남기는 길을 막는다
+       (영입가가 있으면 그 이상은 받지 못한다 · 옛 세이브는 종전 그대로) */
+    var rc = resaleCapOf(p);
+    if (rc && rc < fee) { fee = rc; }
     return fee;
   }
   function buildMatchCfg(prep, kind, lineup) {
@@ -16737,6 +16825,20 @@
     /* 내림(floor) — 반올림으로 1~24원이라도 이익이 나지 않게 한다 */
     return Math.max(0, Math.floor(bf * RELEASE_RATE / 50) * 50);
   }
+  /* v177 ③ — 이적시장 [내놓기] · 빅클럽 오퍼도 같은 상한을 쓴다.
+     v176은 방출(92%)에만 영입가 상한을 걸어 두었는데, 할인 영입한 선수를
+     시장가(100%)로 내놓거나 빅클럽 오퍼(시장가 105~115%)로 넘기면 차익이 남았다.
+     두 경로 모두 **실제 지불한 이적료(영입가)** 를 넘지 않게 막는다(옛 세이브는 종전 그대로). */
+  function resaleCapOf(p) {
+    var bf = boughtFeeOf(p);
+    if (!bf) { return 0; }
+    return Math.max(0, Math.floor(bf / 50) * 50);   /* 50원 내림 — 1원이라도 이익 0 */
+  }
+  /* 이적시장에 내놓을 때의 가격 — 시장가, 단 영입가 상한 */
+  function listFeeOf(p) {
+    var v = Math.round(DS.marketValue(p) / 50) * 50, cap = resaleCapOf(p);
+    return (cap && cap < v) ? cap : v;
+  }
   function releaseFeeOf(p) {
     var v = Math.round(DS.marketValue(p) * RELEASE_RATE / 50) * 50;
     var cap = releaseCapOf(p);
@@ -19032,12 +19134,14 @@
           (clubRoleOpen ? '진화 대기 ' + roleWait + '명 접기 ▲' : '진화 대기 ' + roleWait + '명 펼치기 ▼') + '</button>' +
           (clubRoleOpen ? '<div class="rw-wrap">' + roleWaitHTML + '</div>' : '') : '') +
         '</div>' +
-        '<div class="card"><div class="card-head"><b>감독실</b><span class="meta">스킬트리 · 포메이션 숙련도</span></div>' +
+        '<div class="card"><div class="card-head"><b>감독실</b><span class="meta">스킬트리 · 포메이션 숙련도</span>' +
+        /* v177 ⑥ — [감독 교체]가 시트 아래(y=395)로 밀려 스크롤 없이는 못 눌렀다.
+           버튼을 카드 머리(항상 첫 화면)로 올린다. */
+        '<button class="btn sm mgr-swap" data-act="mgrmodal">' + esc(T('감독 교체')) + '</button></div>' +
         managerHTML('club') +
         formationLvHTML() +
         '<div class="row between" style="margin-top:7px;gap:6px">' +
-        '<span class="chip gold">MP ' + mpNow() + '</span>' +
-        '<button class="btn sm" data-act="mgrmodal">감독 교체</button></div>' +
+        '<span class="chip gold">MP ' + mpNow() + '</span></div>' +
         '<div class="row" style="margin-top:5px;gap:5px">' +
         '<button class="btn sm primary grow" data-act="skilltree">감독 스킬트리</button>' +
         mgrFormBtnHTML() + '</div>' +
@@ -19097,12 +19201,12 @@
         v107SkinHTML();
     } else if (cs === 'tactics') {
       /* v114 — 📐 전술 연구소: 감독실(스킬트리·포메이션 숙련도·MP 교환) + 연구(훈련 교본·전술 조각 전수) */
-      out += '<div class="card span2"><div class="card-head"><b>감독실</b><span class="meta">스킬트리 · 포메이션 숙련도</span></div>' +
+      out += '<div class="card span2"><div class="card-head"><b>감독실</b><span class="meta">스킬트리 · 포메이션 숙련도</span>' +
+        '<button class="btn sm mgr-swap" data-act="mgrmodal">' + esc(T('감독 교체')) + '</button></div>' +
         managerHTML('club') +
         formationLvHTML() +
         '<div class="row between" style="margin-top:7px;gap:6px">' +
-        '<span class="chip gold">MP ' + mpNow() + '</span>' +
-        '<button class="btn sm" data-act="mgrmodal">감독 교체</button></div>' +
+        '<span class="chip gold">MP ' + mpNow() + '</span></div>' +
         '<div class="row" style="margin-top:5px;gap:5px">' +
         '<button class="btn sm primary grow" data-act="skilltree">감독 스킬트리</button>' +
         mgrFormBtnHTML() + '</div>' +
@@ -21747,10 +21851,10 @@
   }
 
   /* ── ③ 시즌 연대기(기록실) ── */
-  function lgSeasonRecord(snap, rank, prevDiv) {
+  function lgSeasonRecord(snap, rank, prevDiv, seasonNo) {
     var L = ensureLong(), me = tableRow('me'), aw = snap && snap.awards;
     var entry = {
-      s: S.season, div: prevDiv, rank: rank, out: snap ? snap.outcome : '',
+      s: (typeof seasonNo === 'number' && seasonNo > 0) ? seasonNo : Math.max(1, (S.season || 1) - 1), div: prevDiv, rank: rank, out: snap ? snap.outcome : '',
       champ: snap ? (snap.champion1 || '') : '',
       cup: snap ? (snap.cupChampion || '') : '', cupMe: !!(snap && snap.cupMine),
       cont: snap ? (snap.contText || '') : '', contMe: !!(snap && snap.contMine),
@@ -22150,8 +22254,9 @@
   }
   function lgOpenSeason(snap, rank, prevDiv) {
     var L = ensureLong();
-    /* ③ 연대기 */
-    lgSeasonRecord(snap, rank, prevDiv);
+    /* v177 ⑪ — 이 호출은 newSeason 안에서 S.season++ **뒤에** 온다.
+       끝난 시즌은 S.season - 1 이므로 연대기에 새 시즌 번호가 적히지 않게 넘겨 준다. */
+    lgSeasonRecord(snap, rank, prevDiv, Math.max(1, (S.season || 1) - 1));
     /* ② 클럽 월드컵 — 대륙 챔피언스 우승/결승 진출 시 다음 시즌 해금 */
     var unlocked = !!(snap && (snap.contMine || snap.contBest >= 4));
     L.cwc.q = unlocked;
@@ -22306,8 +22411,27 @@
     return html;
   }
   /* 클럽 · 기록 탭 — 100시즌 기록실 */
+  /* v177 ⑪ — 기존 세이브의 연대기 시즌 번호 되돌리기(한 번만).
+     S.career 는 끝난 시즌 번호를 정확히 갖고 있다. 연대기 항목 s 가 S.career[s-1] 과
+     순위·리그가 같고 S.career[s] 와는 다르면 v176까지의 '한 칸 밀림' 기록이므로 s-1 로 맞춘다. */
+  function almanacSeasonFix() {
+    var L = ensureLong();
+    if (L.almanacFix177) { return; }
+    L.almanacFix177 = true;
+    if (!S.career || !S.career.length || !L.almanac || !L.almanac.length) { return; }
+    var by = {}, i, e, a, b, n = 0;
+    for (i = 0; i < S.career.length; i++) { by[S.career[i].season] = S.career[i]; }
+    function same(c) { return !!(c && c.rank === e.rank && c.division === e.div); }
+    for (i = 0; i < L.almanac.length; i++) {
+      e = L.almanac[i];
+      a = by[e.s - 1]; b = by[e.s];
+      if (same(a) && !same(b)) { e.s = e.s - 1; n += 1; }
+    }
+    if (n) { save(); }
+  }
   function lgRecordHTML(part) {
     var L = ensureLong(), st = lgStars(), i, e, rows = '', nums = '', rec, list;
+    almanacSeasonFix();
     var al = L.almanac.slice(-12).reverse();
     for (i = 0; i < al.length; i++) {
       e = al[i];
@@ -22399,7 +22523,10 @@
     setSheet('감독 계약 만료 — 선택',
       (list.some(function (o) { return o.kind === 'renew'; }) ? storyBannerHTML('contract', { label: '재계약', title: '계약서에 사인하는 자리' }) : '') +
       '<div class="tiny muted">3년 계약이 끝났습니다. <b>감독 명성·스킬·100시즌 기록실 연대기는 그대로</b> 이어집니다. ' +
-      '이적하면 새 구단에서 새 챕터가 시작됩니다(선수단·유산은 유지).</div>' + rows, '', 1);
+      '이적하면 새 구단에서 새 챕터가 시작됩니다(선수단·유산은 유지).</div>' +
+      /* v177 ② — 3개 카드를 세로로 쌓아 [이적 수락]이 y=412·525(화면 밖)로 밀렸다.
+         가로 3열로 놓아 세 카드의 버튼이 같은 높이에서 한 화면에 보이게 한다. */
+      '<div class="offer-cards">' + rows + '</div>', '', 1);
   }
 
   /* ═══════════════ v109 — 7종 성향 팀컬러 · 7각 상성 · 국가대표팀 개편 ═══════════════ */
@@ -22834,6 +22961,19 @@
 
   DS.game = {
     state: function () { return S; },
+    /* ═════════ v177 QA — 차익 상한(내놓기·방출·빅클럽 오퍼) · 이기면 순위 · 연대기 ═════════ */
+    v177: {
+      feesOf: function (id) {
+        var p = (typeof id === 'object') ? id : byId(id);
+        if (!p) { return null; }
+        return { id: p.id, bought: boughtFeeOf(p), mv: DS.marketValue(p),
+          list: listFeeOf(p), release: releaseFeeOf(p), offer: offerFeeOf(p),
+          cap: resaleCapOf(p) };
+      },
+      rankIfWin: rankIfWinInfo,
+      almanac: function () { return ensureLong().almanac.map(function (e) { return { s: e.s, rank: e.rank, div: e.div }; }); },
+      almanacFix: almanacSeasonFix
+    },
     /* ═════════ v174 QA — 코치진 3슬롯 · 승급 자격/계약 · 카드 자동 편성 · 유소년 방출 잠금 · 초반 안내 ═════════ */
     v174: {
       /* 코치진 상태 — 해금 여부·세 슬롯 배치·합산 보너스 */

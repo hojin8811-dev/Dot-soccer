@@ -25347,6 +25347,9 @@
     var bt = PK.host.querySelector('.pk-auto');
     var soOn = PK.mode === 'so' && PK.so;
     var keepOn = PK.phase === 'keep';
+    /* v177 ⑧ — 키퍼 차례에는 무대 머리에 .keeping 을 걸어, 하단 안내(.pk-help)를
+       [자동 막기]·남은 시간 줄 위로 올린다(2사이클 QA: 세 줄이 같은 y에서 겹쳤다). */
+    PK.host.classList.toggle('keeping', keepOn);
     if (who) { who.style.display = soOn ? 'none' : ''; }
     if (sub && !soOn) {
       sub.textContent = (PK.taker ? short(PK.taker.name) : '키커') + ' vs ' + (PK.gk ? short(PK.gk.name) : '골키퍼');
@@ -25368,7 +25371,10 @@
     }
     var clock = PK.host.querySelector('.pk-time');
     if (clock) { clock.classList.toggle('off', PK.phase !== 'aim'); }
-    if (bt) { bt.style.display = PK.phase === 'aim' ? '' : 'none'; }
+    if (bt) {
+      bt.style.display = (PK.phase === 'aim' || (PK.phase === 'res' && soOn)) ? '' : 'none';
+      bt.textContent = (PK.phase === 'res' && soOn) ? '다음 키커 ▸' : '자동 슛';
+    }
     if (help) {
       /* v176 ⑱ — 골키퍼 수비 차례에 키커 안내로 덮어쓰던 것 수정:
          keep 단계에서는 키퍼 안내를 그대로 보이고, 키커 안내는 aim 단계에서만 그린다. */
@@ -25500,9 +25506,15 @@
     pkHud();
   }
   function pkAutoShot() {
+    /* v177 ⑫ — 결과 대기('res') 중에 다시 누르면 다음 키커로 바로 넘어간다.
+       2사이클 QA: [자동 슛]을 연타해도 1초 결과 연출 · 슛 연출 동안에는 버튼이 사라져
+       "진행이 안 되는 것처럼" 보였다. 대기 중에는 [다음 키커 ▸]로 바뀌어 즉시 건너뜀다. */
+    if (PK.on && PK.phase === 'res') { PK.resT = 0; return true; }
     if (!PK.on || PK.phase !== 'aim') { return false; }
     if (PK.mode === 'match') {
       var sp = PK.sp;
+      /* 무대가 이미 정리된 뒤(비정상 경로)라면 세트피스 상태만 되돌리고 자동으로 간다 */
+      if (!sp) { pkClose(); return false; }
       sp.pkAuto = true; sp.t = 0.08;
       pkClose();
       return true;

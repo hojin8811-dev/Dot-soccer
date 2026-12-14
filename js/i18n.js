@@ -217,6 +217,14 @@
     var hit = lookup(s);
     if (hit != null) { return hit + arrow; }
     if (depth > 3) { return IA.romanizeText(s) + arrow; }
+    /* v177 ⑩ — 앞에 이모지·기호가 붙은 라벨('🇰🇷 시즌 4' · '📨 보고할 일 4건' · '💚 휴식 +4')은
+       접두 기호를 떼고 본문만 옮긴 뒤 다시 붙인다. 접두 기호 때문에 사전·패턴 조회가 빗나가
+       문장 전체가 로마자로 떨어지던 문제(2사이클 QA: 'Sijeun 4' · 'Bogohal Il 4Geon' · 'Hyusik +4'). */
+    var pre = /^([^\uAC00-\uD7A3A-Za-z0-9]+)([\s\S]+)$/.exec(s);
+    if (pre && pre[2] && HANGUL.test(pre[2])) {
+      var inner = IA.translate(pre[2], depth + 1);
+      if (inner !== pre[2] && !HANGUL.test(inner)) { return pre[1] + inner + arrow; }
+    }
     /* ' · ' 로 이어진 조각은 따로 옮긴다(시즌 1 · 2부 · 1/38R …) */
     if (s.indexOf(' · ') >= 0) {
       var parts = s.split(' · '), out = [], i, p;
