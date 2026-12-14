@@ -2480,6 +2480,18 @@
     if (id === 'owner_pack' && DS.V135 && DS.V135.afterPack) {
       try { global.setTimeout(function () { DS.V135.afterPack(); }, 600); } catch (eV135) { /* 무시 */ }
     }
+    /* v175 — 첫 구매 입문 팩: 부팅 전에 샀거나 지급이 밀렸으면 여기서 한 번 채운다(중복 지급 0) */
+    if (S && iapOwns('starter_900') && !S.iapStarter) {
+      var stR = iapStarterApply('starter_900');
+      if (stR && stR.ok && !stR.already) { changed = true; }
+    }
+    /* v175 — 13명 전원 번들: 구매 기록을 세이브 로그에 한 번 남긴다 */
+    if (S && iapOwns('sec_bundle') && !S.iapBundle) {
+      S.iapBundle = { at: Date.now(), n: x.unlocked.length };
+      if (!S.log) { S.log = []; }
+      S.log.push('👩 비서 13명 전원 번들 — 스페셜 비서 ' + secPremiumCount() + '명 전부 해금');
+      changed = true;
+    }
     if (changed) { save(); }
     try { renderHeader(); } catch (e1) { /* 무시 */ }
     if (currentTab === 'home') { renderHome(); }
@@ -2502,6 +2514,26 @@
     return { ok: true, id: id, add: p.gold, before: before, money: after };
   }
   function iapGoldNow() { return moneySafe(S.money); }
+  /* ═════════════ v175 — 첫 구매 입문 팩 지급(금화 5,000 + 컨디션 드링크 3장 · 계정당 1회) ═════════════
+     · 권한(owns)은 iap.js 가 갖고, 실제 금화·드링크는 게임 상태를 아는 여기서 넣는다(금화 충전과 같은 방식).
+     · S.iapStarter 가 있으면 다시 지급하지 않는다 — 세이브 슬롯을 바꾸면 그 구단에만 들어간다. */
+  function iapStarterApply(id) {
+    if (!S) { return { ok: false, error: 'no_save' }; }
+    var sp = (DS.IAP && DS.IAP.starter) ? DS.IAP.starter() : { gold: 5000, drinks: 3 };
+    var gold = (sp && sp.gold) ? sp.gold : 5000, dn = (sp && sp.drinks) ? sp.drinks : 3;
+    if (S.iapStarter) { return { ok: true, already: true, gold: gold, drinks: drinksHeld(), money: moneySafe(S.money) }; }
+    var before = moneySafe(S.money);
+    var after = moneyAdd(gold);
+    S.drinks = drinksHeld() + dn;
+    S.iapStarter = { at: Date.now(), gold: gold, drinks: dn };
+    if (!S.log) { S.log = []; }
+    S.log.push('🎁 첫 구매 입문 팩 — 금화 ' + fmt(gold) + ' + 컨디션 드링크 ' + dn + '장 (현재 구단 · ' + fmt(before) + ' → ' + fmt(after) + ')');
+    save();
+    try { renderHeader(); } catch (e0) { /* 무시 */ }
+    if (currentTab === 'home') { renderHome(); }
+    if (currentTab === 'club') { renderClub(); }
+    return { ok: true, id: id, gold: gold, drinks: dn, before: before, money: after };
+  }
   /* v128 — 스킨 상품 id(`skin_fire_ember` / `skin_emb_gold`) → { kind, key, name } */
   function skinProduct(id) {
     var m = /^skin_(fire|emb)_([a-z]+)$/.exec(String(id || ''));
@@ -2999,8 +3031,9 @@
         ]) +
         bkSec('💼', '비서·구단주 팩·스킨') +
         bkCards([
-          ['기본 비서', '<b>강준호</b> (무료). 스페셜 13명은 상점에서 1,900원~(신규 2명 2,500원).'],
-          ['스페셜 비서 13명', '공통 <b>경기 수익 +5%</b>(신규 2명 +8%) + 개성 — 경기 EXP +6% · 스폰서 +4% · 팬 +10% · 상대 결정력 −2% · 훈련 +5% · 시즌 상금 +3% · 스카우트 +1명 · 카드 코스트 −2 · 이적 4% 할인 · 경기 후 컨디션 +1 · 유소년 +5%. 신규 2명(2,500원)은 개성 2줄 — 회복 +2·훈련 +6% / 이적 8% 할인·팬 +10%. <b>포메이션 조건 없이 상시</b>.'],
+          ['기본 비서', '<b>강준호</b> (무료). 스페셜 13명은 상점에서 1명 <b>2,200원</b> · 13명 전원 번들 <b>19,900원</b>.'],
+          ['첫 구매 입문 팩', '<b>900원</b> (계정당 1회) — 금화 <b>5,000</b> + 컨디션 드링크 <b>3장</b>. 한 번 사면 다시 살 수 없습니다.'],
+          ['스페셜 비서 13명', '공통 <b>경기 수익 +5%</b>(신규 2명 +8%) + 개성 — 경기 EXP +6% · 스폰서 +4% · 팬 +10% · 상대 결정력 −2% · 훈련 +5% · 시즌 상금 +3% · 스카우트 +1명 · 카드 코스트 −2 · 이적 4% 할인 · 경기 후 컨디션 +1 · 유소년 +5%. 신규 2명(김다정·차유나)은 개성 2줄 — 회복 +2·훈련 +6% / 이적 8% 할인·팬 +10%. <b>포메이션 조건 없이 상시</b>. <b>13명 전원 번들 19,900원</b>은 단품 13명(28,600원)보다 약 30% 싸다.'],
           ['비서 보유 누적 보너스', '스페셜 비서를 <b>보유한 수만큼</b> 경기 수익 <b>+2%</b> · 경기 EXP <b>+2%</b>가 상시 누적됩니다(1명 +2% / 전지 ' + secPremiumCount() + '명 <b>+' + Math.round(secPremiumCount() * SEC_OWN_PER * 100) + '%</b>). <b>장착(모신) 비서의 효과(공통 +5%)와 별개</b>로 더해집니다. 현재 수치는 <b>비서실</b>과 상점 <b>스페셜 비서</b> 탭 상단에서 같은 값으로 볼 수 있습니다.'],
           ['구단주 응원 팩', '<b>1,900원</b> (1회) — 👑 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 <b>3,000</b> + <b>매 시즌 시작 1,500</b>. 오픈 이벤트(2027-01-10)가 끝난 뒤에도 <b>특별 금카드 1명 영입</b>이 함께 들어옵니다(구단마다 1회 · OVR 69 · 주급 0원).'],
           ['폭죽·엠블럼 스킨', '단품 <b>900원</b> 통일(비소모성 · 영구). 골 폭죽 5종 · 엠블럼 5종 중 기본 2종(<b>황금 불꽃</b>·<b>클래식</b>)은 무료. 득점 연출 색·모양과 구단 문장 테두리가 바뀌고, 이미 보유한 스킨은 그대로 쓸 수 있습니다.'],
@@ -4515,7 +4548,7 @@
       h += '<button class="sec-item' + (on ? ' on' : '') + (un ? '' : ' lock') + '" data-act="secpick" data-id="' + s.id + '" aria-label="' + esc(s.name) + ' ' + (on ? '선택됨' : (un ? '선택' : '잠김')) + '">' +
         '<span class="si-face" style="' + secFaceBg(s) + '"></span>' +
         '<span class="si-tx"><b>' + esc(s.name) + '</b><span>' + esc(s.role) +
-        (un ? '' : ' · <i class="si-lock" title="' + esc(s.price || '프리미엄') + ' 비서">' +
+        (un ? '' : ' · <i class="si-lock" title="' + esc(iapShopOn() ? iapWon(DS.IAP.priceOf(s.id)) : '프리미엄') + ' 비서">' +
           (iapShopOn() ? iapWon(DS.IAP.priceOf(s.id)) : '잠김') + '</i>') + '</span></span>' +
         (on ? '<span class="si-on">선택</span>' : '') +
         '</button>';
@@ -4550,7 +4583,7 @@
       '<div class="sec-roster">' + secRosterHTML() + '</div>' +
       '<div class="tiny muted" style="margin-top:6px">' +
       esc(T('스페셜 비서는 누구나 경기 수익 +5%(신규 2명은 +8%)가 늘 켜지고, 저마다 개성 효과가 붙습니다(신규 2명은 2줄). 포메이션과 상관없이 항상 적용됩니다. 보유한 스페셜 비서 수만큼 경기 수익·경기 EXP가 한 명당 +2%씩 더 누적됩니다(장착한 비서와 별개). 기본 비서(강준호)는 무료입니다.')) +
-      (iapShopOn() ? ' 스페셜 비서는 상점에서 한 명씩 해금합니다(1,900원 · 신규 2명 2,500원).' : '') + '</div>',
+      (iapShopOn() ? ' 스페셜 비서는 상점에서 1명 2,200원 · 13명 전원 번들 19,900원입니다.' : '') + '</div>',
       'sec-sheet');
   }
   function secPick(id) {
@@ -4563,7 +4596,7 @@
         toast(s.name + ' 비서 — 상점에서 ' + iapWon(DS.IAP.priceOf(id)) + '에 해금할 수 있습니다');
         return;
       }
-      toast(s.name + ' 비서는 아직 잠겨 있습니다 · 스페셜 비서(' + (s.price || '프리미엄') + ')');
+      toast(s.name + ' 비서는 아직 잠겨 있습니다 · 스페셜 비서(' + (iapShopOn() ? iapWon(DS.IAP.priceOf(s.id)) : '프리미엄') + ')');
       return;
     }
     x.id = s.id;
@@ -24265,6 +24298,9 @@
       apply: function (id) { return iapApply(id); },
       goldCharge: iapGoldCharge,
       goldNow: iapGoldNow,
+      starterApply: iapStarterApply,
+      starterDone: function () { return !!(S && S.iapStarter); },
+      bundleDone: function () { return !!(S && S.iapBundle); },
       pickSecretary: iapPickSecretary,
       pickSkin: iapPickSkin,
       ticketOpen: ticketOpen,

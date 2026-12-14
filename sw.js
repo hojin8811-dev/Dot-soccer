@@ -1,5 +1,5 @@
-/*! 꼬마일레븐 FC v174 — 감독실 코치진 3슬롯(1부 승격 해금) · 감독 승급 자격+비용 계약(은 8,000/금 20,000/레전드 50,000) · 카드 해금 시 덱 자동 편성 · 유소년 승격 시즌 방출 잠금. 이전: v173 전술 카드 해금·드링크 버프. 축구 구단 경영 RPG 서비스워커(오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v174-20261214-1';
+/*! 꼬마일레븐 FC v175 — 구단 상점: 스페셜 비서 13명 단품 2,200원 통일 · 첫 구매 입문 팩(900원 · 금화 5,000+드링크 3) · 13명 전원 번들(19,900원). 이전: v174 감독실 코치진·승급 계약. 축구 구단 경영 RPG 서비스워커(오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v175-20261214-1';
 /* v151d — 마이팀 힌트·헤더 겹침, 방출 시트 하단, 창단 국가 16개, 결과서 폼 배지, 이적시장 표기, 포메이션 재배치 */
 self.addEventListener('install', function (e) {
   e.waitUntil(
@@ -58,6 +58,9 @@ self.addEventListener('install', function (e) {
         './css/v174.css?v=174&b=205',
         './js/i18n/v174-en.js?v=174&b=205', './js/i18n/v174-ja.js?v=174&b=205', './js/i18n/v174-zhtw.js?v=174&b=205',
         './js/i18n/v174-vi.js?v=174&b=205', './js/i18n/v174-es.js?v=174&b=205', './js/i18n/v174-pt.js?v=174&b=205',
+        './css/v175.css?v=175&b=206',
+        './js/i18n/v175-en.js?v=175&b=206', './js/i18n/v175-ja.js?v=175&b=206', './js/i18n/v175-zhtw.js?v=175&b=206',
+        './js/i18n/v175-vi.js?v=175&b=206', './js/i18n/v175-es.js?v=175&b=206', './js/i18n/v175-pt.js?v=175&b=206',
         './css/v143.css?v=152&b=179', './css/v144.css?v=152&b=179', './css/v145.css?v=152&b=179', './css/v157.css?v=157&b=184', './css/v158.css?v=160&b=188', './css/v161.css?v=161&b=189', './css/v168.css?v=169&b=200', './css/v135.css?v=152&b=179', './css/v137.css?v=152&b=179', './css/v138.css?v=152&b=179', './assets/story/story-retire.webp',
         './js/i18n/v138-en.js?v=152&b=179', './js/i18n/v138-ja.js?v=152&b=179', './js/i18n/v138-zhtw.js?v=152&b=179',
         './js/i18n/v138-vi.js?v=152&b=179', './js/i18n/v138-es.js?v=152&b=179', './js/i18n/v138-pt.js?v=152&b=179', './js/i18n/v140-en.js?v=152&b=179', './js/i18n/v140-ja.js?v=152&b=179', './js/i18n/v140-zhtw.js?v=152&b=179', './js/i18n/v140-vi.js?v=152&b=179', './js/i18n/v140-es.js?v=152&b=179', './js/i18n/v140-pt.js?v=152&b=179', './js/i18n/v140b-en.js?v=152&b=179', './js/i18n/v140b-ja.js?v=152&b=179', './js/i18n/v140b-zhtw.js?v=152&b=179', './js/i18n/v140b-vi.js?v=152&b=179', './js/i18n/v140b-es.js?v=152&b=179', './js/i18n/v140b-pt.js?v=152&b=179',

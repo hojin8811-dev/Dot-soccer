@@ -2374,11 +2374,12 @@
   /* ═════════════ v89 — 구단 비서 (SECRETARIES) ═════════════
      감독(유저) 곁에서 브리핑·보고를 맡는 구단 비서. 처음 시작하면 기본 비서 1명(강준호)이 무료로
      활성화되고(v122 — 기본은 강준호), 스페셜 비서 13명(한하늘 포함 · v141 신규 2명)은 상점에서 하나씩 여는 자리다.
-     가격은 인당 1,900원, v141 신규 2명(sp_11·sp_12)만 2,500원이다(공통 경기 수익 +5% → +8%).
+     v175 — 가격은 인당 2,200원으로 13명 통일(호진 님 확정 2026-12-14 · 이전 1,900원/v141 신규 2명 2,500원).
+     v141 신규 2명(sp_11·sp_12)만 공통 경기 수익 +8%(나머지 +5%)이고, 13명 전원 번들은 상점에서 19,900원이다.
      지금은 잠금 표시만 하고, S.secretary.unlocked 에 id 가 들어오면 바로 갈아끼울 수 있게
      데이터·상태 구조만 깔끔하게 잡아 둔다(과금 상품을 붙일 때 이 배열만 늘리면 된다).
        tier : 'basic'(기본 무료) · 'special'(스페셜 · 잠금)
-       price: 스페셜 단품 가격(원) — iap.js 상품표가 이 값을 그대로 쓴다(없으면 1,900원)
+       price: 스페셜 단품 가격(원) — iap.js 상품표가 이 값을 그대로 쓴다(v175 · 13명 모두 2,200원)
        art  : 512² WebP — 비서실 카드·보고 카드·상단 칩 아바타에 같은 파일을 쓴다
        fullArt : v90 — 전신 컷(투명 PNG/WebP). 브리핑·보고 오버레이(#m-sec)의 무대에 세운다.
               전신 컷이 없는 스페셜 비서는 비워 두면 art(초상화)로 대체된다.
@@ -2398,7 +2399,7 @@
       hello: '감독님, 처음 뵙겠습니다. 이번 시즌부터 구단 비서를 맡은 강준호입니다.',
       line: '감독님, 오늘 확인하실 것부터 순서대로 정리해 두었습니다.',
       fx: {} },
-    { id: 'sec_haneul', name: '한하늘', role: '비서실 매니저', tier: 'special', premium: true, price: '프리미엄',
+    { id: 'sec_haneul', name: '한하늘', role: '비서실 매니저', tier: 'special', premium: true, price: 2200,
       art: 'assets/secretaries/sec_haneul.webp',
       fullArt: 'assets/secretaries/sec_haneul_full.webp',
       fullArts: ['assets/secretaries/sec_haneul_full.webp', 'assets/secretaries/sec_haneul_full_2.webp',
@@ -2409,7 +2410,7 @@
       hello: '감독님, 처음 뵙겠습니다. 이번 시즌부터 구단 비서를 맡은 한하늘입니다.',
       line: '감독님, 오늘 확인하실 것부터 순서대로 정리해 두었습니다.',
       fx: {} },
-    { id: 'sec_yerin', name: '서예린', role: '수석 비서', tier: 'special', premium: true, price: '프리미엄',
+    { id: 'sec_yerin', name: '서예린', role: '수석 비서', tier: 'special', premium: true, price: 2200,
       art: 'assets/secretaries/sp_01.webp',
       fullArt: 'assets/secretaries/sp_01_full_1.webp',
       fullArts: ['assets/secretaries/sp_01_full_1.webp', 'assets/secretaries/sp_01_full_2.webp',
@@ -2420,7 +2421,7 @@
       hello: '감독님, 수석 비서 서예린입니다. 오늘 보고는 제가 한 장으로 올리겠습니다.',
       line: '보고는 짧게, 결정은 빠르게 — 정리해 두었습니다, 감독님.',
       fx: {} },
-    { id: 'sec_yunseul', name: '나윤슬', role: '응원단장', tier: 'special', premium: true, price: '프리미엄',
+    { id: 'sec_yunseul', name: '나윤슬', role: '응원단장', tier: 'special', premium: true, price: 2200,
       art: 'assets/secretaries/sp_02.webp',
       fullArt: 'assets/secretaries/sp_02_full_1.webp',
       fullArts: ['assets/secretaries/sp_02_full_1.webp', 'assets/secretaries/sp_02_full_2.webp',
@@ -2431,7 +2432,7 @@
       hello: '감독님! 오늘 관중석은 제가 책임집니다. 목청껏 응원할게요!',
       line: '감독님, 관중석 준비 끝났어요! 오늘 목소리 크게 갑니다!',
       fx: {} },
-    { id: 'sec_sera', name: '윤세라', role: '데이터 분석관', tier: 'special', premium: true, price: '프리미엄',
+    { id: 'sec_sera', name: '윤세라', role: '데이터 분석관', tier: 'special', premium: true, price: 2200,
       art: 'assets/secretaries/sp_03.webp',
       fullArt: 'assets/secretaries/sp_03_full_1.webp',
       fullArts: ['assets/secretaries/sp_03_full_1.webp', 'assets/secretaries/sp_03_full_2.webp',
@@ -2442,7 +2443,7 @@
       hello: '감독님, 상대 최근 3경기 지표부터 뽑아 두었습니다. 한 줄로 말씀드릴게요.',
       line: '감독님, 상대 압박 지표가 평소보다 낮습니다. 후방 빌드업이 열려 있습니다.',
       fx: {} },
-    { id: 'sec_ideon', name: '강이든', role: '트레이닝 코치', tier: 'special', premium: true, price: '프리미엄',
+    { id: 'sec_ideon', name: '강이든', role: '트레이닝 코치', tier: 'special', premium: true, price: 2200,
       art: 'assets/secretaries/sp_04.webp',
       fullArt: 'assets/secretaries/sp_04_full_1.webp',
       fullArts: ['assets/secretaries/sp_04_full_1.webp', 'assets/secretaries/sp_04_full_2.webp',
@@ -2453,7 +2454,7 @@
       hello: '감독님, 몸만들기는 제게 맡기세요. 이번 주 훈련표 뽑아 왔습니다.',
       line: '감독님, 오늘 훈련 강도는 제가 조절하겠습니다. 무리 없이 갑니다.',
       fx: {} },
-    { id: 'sec_jua', name: '백주아', role: '미디어 담당', tier: 'special', premium: true, price: '프리미엄',
+    { id: 'sec_jua', name: '백주아', role: '미디어 담당', tier: 'special', premium: true, price: 2200,
       art: 'assets/secretaries/sp_05.webp',
       fullArt: 'assets/secretaries/sp_05_full_1.webp',
       fullArts: ['assets/secretaries/sp_05_full_1.webp', 'assets/secretaries/sp_05_full_2.webp',
@@ -2464,7 +2465,7 @@
       hello: '감독님, 오늘 인터뷰는 한 줄만 준비하시면 나머지는 제가 받겠습니다.',
       line: '감독님, 기자들 질문 세 개로 추렸습니다. 답만 주시면 됩니다.',
       fx: {} },
-    { id: 'sec_hayun', name: '도하윤', role: '스카우트', tier: 'special', premium: true, price: '프리미엄',
+    { id: 'sec_hayun', name: '도하윤', role: '스카우트', tier: 'special', premium: true, price: 2200,
       art: 'assets/secretaries/sp_06.webp',
       fullArt: 'assets/secretaries/sp_06_full_1.webp',
       fullArts: ['assets/secretaries/sp_06_full_1.webp', 'assets/secretaries/sp_06_full_2.webp',
@@ -2475,7 +2476,7 @@
       hello: '감독님, 이번 창에 챙겨야 할 선수 명단입니다. 조용히 다녀왔습니다.',
       line: '감독님, 이 선수는 아직 남들 눈에 안 띕니다. 지금이 타이밍입니다.',
       fx: {} },
-    { id: 'sec_somi', name: '임소미', role: '전술 보조', tier: 'special', premium: true, price: '프리미엄',
+    { id: 'sec_somi', name: '임소미', role: '전술 보조', tier: 'special', premium: true, price: 2200,
       art: 'assets/secretaries/sp_07.webp',
       fullArt: 'assets/secretaries/sp_07_full_1.webp',
       fullArts: ['assets/secretaries/sp_07_full_1.webp', 'assets/secretaries/sp_07_full_2.webp',
@@ -2486,7 +2487,7 @@
       hello: '감독님! 전술판 정리 끝났어요. 오늘은 어느 쪽으로 갈까요?',
       line: '감독님, 상대 왼쪽이 비어 있습니다. 전술판에 표시해 뒀어요!',
       fx: {} },
-    { id: 'sec_harin', name: '유하린', role: '의전 비서', tier: 'special', premium: true, price: '프리미엄',
+    { id: 'sec_harin', name: '유하린', role: '의전 비서', tier: 'special', premium: true, price: 2200,
       art: 'assets/secretaries/sp_08.webp',
       fullArt: 'assets/secretaries/sp_08_full_1.webp',
       fullArts: ['assets/secretaries/sp_08_full_1.webp', 'assets/secretaries/sp_08_full_2.webp',
@@ -2497,7 +2498,7 @@
       hello: '감독님, 회장실 일정은 제가 조율해 두었습니다. 편하게 집중하세요.',
       line: '감독님, 구단주님 보고는 제가 다듬어 올리겠습니다.',
       fx: {} },
-    { id: 'sec_segyeong', name: '문세경', role: '메디컬 트레이너', tier: 'special', premium: true, price: '프리미엄',
+    { id: 'sec_segyeong', name: '문세경', role: '메디컬 트레이너', tier: 'special', premium: true, price: 2200,
       art: 'assets/secretaries/sp_09.webp',
       fullArt: 'assets/secretaries/sp_09_full_1.webp',
       fullArts: ['assets/secretaries/sp_09_full_1.webp', 'assets/secretaries/sp_09_full_2.webp',
@@ -2508,7 +2509,7 @@
       hello: '감독님, 선수들 몸 상태부터 봤습니다. 휴식은 제가 챙길게요.',
       line: '감독님, 오늘은 쉬어야 합니다. 회복이 다음 경기를 만듭니다.',
       fx: { rest: 1 } },
-    { id: 'sec_chaerin', name: '채린', role: '명예·시상 담당', tier: 'special', premium: true, price: '프리미엄',
+    { id: 'sec_chaerin', name: '채린', role: '명예·시상 담당', tier: 'special', premium: true, price: 2200,
       art: 'assets/secretaries/sp_10.webp',
       fullArt: 'assets/secretaries/sp_10_full_1.webp',
       fullArts: ['assets/secretaries/sp_10_full_1.webp', 'assets/secretaries/sp_10_full_2.webp',
@@ -2519,10 +2520,10 @@
       hello: '감독님, 트로피는 제가 닦아 두겠습니다. 올해도 하나 더 놓으시죠.',
       line: '감독님, 이번 시즌 기록이 명예의 전당 기준에 닿았습니다.',
       fx: {} },
-    /* ═════════════ v141 — 신규 스페셜 비서 2종 (호진 님 확정 시안 · 2,500원 · 각 전신 5컷) ═════════════
-       기존 스페셜(1,900원)보다 값이 높은 만큼 공통 경기 수익 +8%(기존 +5%) + 개성 2줄이 붙는다.
+    /* ═════════════ v141 — 신규 스페셜 비서 2종 (호진 님 확정 시안 · v175 2,200원 통일 · 각 전신 5컷) ═════════════
+       다른 스페셜과 값이 같아졌지만(2,200원) 공통 경기 수익 +8%(기존 +5%) + 개성 2줄이 붙는다.
        일러스트는 시안 그대로 — 푸근한 체형(sp_11) · 센 언니(sp_12). 누끼는 마젠타 크로마키(v141_key.py). */
-    { id: 'sp_11', name: '김다정', role: '후생·멘탈 매니저', tier: 'special', premium: true, price: 2500,
+    { id: 'sp_11', name: '김다정', role: '후생·멘탈 매니저', tier: 'special', premium: true, price: 2200,
       art: 'assets/secretaries/sp_11.webp',
       fullArt: 'assets/secretaries/sp_11_full_1.webp',
       fullArts: ['assets/secretaries/sp_11_full_1.webp', 'assets/secretaries/sp_11_full_2.webp',
@@ -2533,7 +2534,7 @@
       hello: '감독님, 오늘 선수들 표정부터 봤어요. 다들 괜찮아 보여요!',
       line: '감독님, 힘들 때는 제가 다독일게요. 오늘 한 번 쉬어 가시죠.',
       fx: { rest: 2 } },
-    { id: 'sp_12', name: '차유나', role: '수석 협상 실장', tier: 'special', premium: true, price: 2500,
+    { id: 'sp_12', name: '차유나', role: '수석 협상 실장', tier: 'special', premium: true, price: 2200,
       art: 'assets/secretaries/sp_12.webp',
       fullArt: 'assets/secretaries/sp_12_full_1.webp',
       fullArts: ['assets/secretaries/sp_12_full_1.webp', 'assets/secretaries/sp_12_full_2.webp',

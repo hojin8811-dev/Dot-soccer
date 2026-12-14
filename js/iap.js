@@ -4,8 +4,11 @@
    · 일반 유저에게는 상점이 **전혀 보이지 않는다**. 관리자 모드(구단 로고 5연타 · ?admin=1)에서만
      상점 진입 버튼과 상점 모달이 열린다. 출시할 때는 아래 IAP_PUBLIC = true 한 줄이면 전체 공개.
    · 상품은 **확정 상품만** — 확률형 뽑기/가챠 없음.
-       ① 스페셜 비서 13명 단품 1,900원(v141 신규 2명 2,500원) — DS.SECRETARIES 의 잠금 슬롯과 1:1 · v122 한하늘 포함
+       ① 스페셜 비서 13명 단품 2,200원 통일(v175 — 이전 1,900원 · v141 신규 2명 2,500원)
+          — DS.SECRETARIES 의 잠금 슬롯과 1:1 · v122 한하늘 포함
           v125 — 카드·결제 확인에 2줄 버프(공통 경기 수익 +5% · 개성 1줄)를 함께 보여 준다.
+          v175 — 13명 전원 번들 19,900원(단품 13명 28,600원 대비 약 30% 할인).
+       ①-2 v175 — 첫 구매 입문 팩 900원 (계정당 1회 · 금화 5,000 + 컨디션 드링크 3장)
        ② 세이브 슬롯 확장 2~5번 1,900원 / 슬롯 (1번 무료)
        ③ 30일 감독 패스 3,900원 (30일 기간제 · 자동 갱신 없음 — 무제한 빠른 진행 · ×4 배속 · 전면 광고 제거 · 전술 프리셋 3칸)
        ④ 구단주 응원 팩 1,900원 (1회 · 구단주 뱃지 + 전용 엠블럼·유니폼 색 + 지원금 3,000)
@@ -26,6 +29,38 @@
   var WON = '원';
   var TAB_ORDER = ['gold', 'sec', 'pass', 'skin', 'club'];
   var TAB_NAME = { gold: '금화 충전', sec: '스페셜 비서', pass: '편의 · 패스', skin: '폭죽 · 문장', club: '구단 · 슬롯' };
+
+  /* ═════════════ v175 — 스페셜 비서 단품 2,200원 통일 · 첫 구매 입문 팩 · 13명 전원 번들 ═════════════
+     호진 님 확정(2026-12-14): "비서 가격 2,200원 통일" · "첫 구매 입문 팩 900원(금화 5,000 + 드링크 3)" ·
+     "비서 13명 전원 번들 19,900원(단품 28,600원 대비 약 30% 할인)".
+     · 가격은 이 세 상수에서만 바뀐다 — 비서 단품 가격은 DS.SECRETARIES[].price(전부 2,200)가 출처다. */
+  var SEC_PRICE = 2200;                       /* 스페셜 비서 단품 통일 가격 */
+  var STARTER_ID = 'starter_900', STARTER_PRICE = 900, STARTER_GOLD = 5000, STARTER_DRINKS = 3;
+  var BUNDLE_ID = 'sec_bundle', BUNDLE_PRICE = 19900;
+  function starterProduct() {
+    return { id: STARTER_ID, kind: 'starter', tab: 'gold', price: STARTER_PRICE,
+      gold: STARTER_GOLD, drinks: STARTER_DRINKS, ico: '🎁', name: '첫 구매 입문 팩',
+      sub: '금화 5,000 + 컨디션 드링크 3장 · 계정당 1회',
+      feats: ['금화 5,000 + 컨디션 드링크 3장 (지금 열려 있는 구단에 바로 지급)',
+              '계정당 1회 — 한 번 사면 다시 구매할 수 없습니다'],
+      buffs: ['금화 5,000', '드링크 3장'] };
+  }
+  function bundleProduct() {
+    var arr = secList(), names = [], i;
+    for (i = 0; i < arr.length; i++) { names.push(arr[i].name); }
+    return { id: BUNDLE_ID, kind: 'bundle', tab: 'sec', price: BUNDLE_PRICE, ico: '👩‍👩‍👧',
+      name: '스페셜 비서 13명 전원 번들', sub: '13명 전원 · 단품 28,600원 대비 약 30% 할인',
+      count: arr.length, names: names,
+      feats: ['13명 전원 일괄 해금 — 단품 28,600원 → 번들 19,900원 (8,700원 절약)',
+              '구매 즉시 비서실 잠금 슬롯이 모두 열립니다'],
+      buffs: ['13명 전원', '약 30% 할인'] };
+  }
+  /* 보유 스페셜 비서가 전원인가 — 번들 카드의 '보유 완료' 판정 */
+  function secAllOwned() {
+    var arr = secList(), i, n = 0;
+    for (i = 0; i < arr.length; i++) { if (owns(arr[i].id)) { n += 1; } }
+    return arr.length > 0 && n === arr.length;
+  }
 
   /* ═════════════ v131 — 금화 충전 4단계 (소모성 · 반복 구매) ═════════════
      호진님: "금화 충전 1,200 → 5,000 / 3,300 → 15,000 / 5,500 → 30,000 / 9,900 → 65,000"
@@ -143,11 +178,14 @@
 
   function allProducts() {
     var out = [], i, list = secList();
+    /* v175 — 첫 구매 입문 팩(금화 탭 맨 위) · 13명 전원 번들(비서 탭 맨 위) */
+    out.push(starterProduct());
+    out.push(bundleProduct());
     for (i = 0; i < list.length; i++) {
       /* v125 — 상점 카드·결제 확인이 같은 2줄 버프(공통 + 개성)를 읽는다.
          (호진님: "비서들은 과금할때 능력치 뭐 올라간다 설명해주고") */
       var lines = (DS.V107 && DS.V107.secLines) ? DS.V107.secLines(list[i].id) : [];
-      out.push({ id: list[i].id, kind: 'secretary', tab: 'sec', price: (list[i].price > 0 ? list[i].price : 1900),
+      out.push({ id: list[i].id, kind: 'secretary', tab: 'sec', price: (list[i].price > 0 ? list[i].price : SEC_PRICE),
         name: list[i].name + ' · ' + list[i].role, sub: list[i].tag,
         buffs: lines.map(function (x) { return x.label; }),
         buffKeys: lines.map(function (x) { return x.k; }),
@@ -267,6 +305,10 @@
   function grant(id, src, token) {
     var p = productOf(id), st = store(), t = Date.now();
     if (!p) { return { ok: false, error: 'unknown_product' }; }
+    /* v175 — 첫 구매 입문 팩: 계정당 1회. 금화·드링크는 게임 상태를 아는 game.js 가 넣는다. */
+    if (p.kind === 'starter') { return grantStarter(p, src, token); }
+    /* v175 — 13명 전원 번들: 번들 권한 + 비서 13명 권한을 한 번에 남긴다(단품 재구매 불가) */
+    if (p.kind === 'bundle') { return grantBundle(p, src, token); }
     /* v131 — 금화 충전은 소모성: owns 에 넣지 않고 이력만 남긴다(반복 구매) */
     if (p.kind === 'gold') {
       return grantGold(p, src, token);
@@ -295,6 +337,44 @@
     delete store().owns[id];
     persist();
     apply(id);
+  }
+  /* ═════════════ v175 — 첫 구매 입문 팩 지급(금화 5,000 + 드링크 3장) ═════════════
+     · 계정당 1회(비소모성). gold.js 쪽 지급은 game.js 의 iap.starterApply 가 맡고, 여기서는 권한·이력만 갖는다.
+     · 게임 상태를 모르는 상태(부팅 전)라 지급이 밀리면 pending 으로 남기고 부팅 뒤 apply(null) 가 다시 부른다. */
+  function grantStarter(p, src, token) {
+    var st = store(), t = Date.now(), out = { ok: true, product: p, starter: true, gold: p.gold, drinks: p.drinks };
+    if (owns(p.id)) { return { ok: false, error: 'already', product: p }; }
+    st.owns[p.id] = { at: t, src: src || 'test', token: token || '' };
+    st.log.push({ t: t, id: p.id, k: 'starter', src: src || 'test', gold: p.gold || 0, drinks: p.drinks || 0 });
+    while (st.log.length > 60) { st.log.shift(); }
+    try {
+      if (DS.game && DS.game.iap && DS.game.iap.starterApply) {
+        var r = DS.game.iap.starterApply(p.id);
+        if (r) { out.gold = (r.gold != null ? r.gold : out.gold); out.drinks = (r.drinks != null ? r.drinks : out.drinks); out.money = r.money; }
+        if (r && r.ok === false) { out.ok = false; out.error = r.error || 'starter_fail'; }
+      } else { out.pending = true; }
+    } catch (e) {
+      out.ok = false; out.error = String((e && e.message) || e);
+    }
+    persist();
+    if (UI.open) { render(); }
+    return out;
+  }
+  function grantBundle(p, src, token) {
+    var st = store(), t = Date.now(), arr = secList(), i, s, added = 0, had = 0;
+    if (owns(p.id)) { return { ok: false, error: 'already', product: p }; }
+    st.owns[p.id] = { at: t, src: src || 'test', token: token || '' };
+    for (i = 0; i < arr.length; i++) {
+      s = arr[i];
+      if (owns(s.id)) { had += 1; continue; }
+      st.owns[s.id] = { at: t, src: 'bundle', token: '' };
+      added += 1;
+    }
+    st.log.push({ t: t, id: p.id, k: 'bundle', src: src || 'test', n: added });
+    while (st.log.length > 60) { st.log.shift(); }
+    persist();
+    apply(null);
+    return { ok: true, product: p, bundle: true, added: added, had: had, total: arr.length };
   }
   /* v131 — 금화 충전 지급: 지금 열려 있는 구단(S)에 즉시 넣고 저장한다.
      게임 상태를 아는 쪽은 game.js 라서 DS.game.iap.goldCharge(id) 에 맡기고,
@@ -805,6 +885,16 @@
       /* 소모성 — 보유 개념이 없다. 눌 때마다 다시 산다. */
       return '<button type="button" class="ib-buy gold" data-iap="buy" data-id="' + p.id + '">' + won(p.price) + '</button>';
     }
+    /* v175 — 첫 구매 입문 팩: 사고 나면 '보유 완료'로 바뀌고 다시 못 산다(계정당 1회) */
+    if (p.kind === 'starter') {
+      if (owns(p.id)) { return '<button type="button" class="ib-buy owned" disabled>보유 완료 ✓</button>'; }
+      return '<button type="button" class="ib-buy starter" data-iap="buy" data-id="' + p.id + '">' + won(p.price) + '</button>';
+    }
+    /* v175 — 13명 전원 번들: 번들을 샀거나 13명을 이미 다 가졌으면 '보유 완료' */
+    if (p.kind === 'bundle') {
+      if (owns(p.id) || secAllOwned()) { return '<button type="button" class="ib-buy owned" disabled>보유 완료 ✓</button>'; }
+      return '<button type="button" class="ib-buy bundle" data-iap="buy" data-id="' + p.id + '">' + won(p.price) + '</button>';
+    }
     if (owns(p.id)) {
       if (p.kind === 'secretary') { return '<button type="button" class="ib-buy owned" data-iap="pick" data-id="' + p.id + '">보유 · 이 비서로</button>'; }
       if (p.kind === 'skin') { return '<button type="button" class="ib-buy owned" data-iap="skinpick" data-id="' + p.id + '">보유 · 장착</button>'; }
@@ -838,12 +928,22 @@
   /* v131 — 금화 충전 탭: 4단계 소모성 상품. 지급은 즉시·현재 구단 */
   function goldTabHTML() {
     var list = productsOf('gold'), i, p, h = '';
+    var sp = starterProduct();
+    /* v175 — 첫 구매 입문 팩 (900원 · 계정당 1회) — 금화 탭 맨 위 */
+    h += '<div class="iap-grid kbundle kstarter">' +
+      '<div class="ib-card kpass starter' + (owns(sp.id) ? ' have' : '') + '" data-pid="' + sp.id + '">' +
+      '<div class="ib-pass-top"><span class="ib-ico">' + sp.ico + '</span>' +
+      '<div class="ib-tt"><b>' + esc(tr(sp.name)) + '</b><span>' + esc(tr(sp.sub)) + '</span></div>' +
+      (owns(sp.id) ? '<span class="ib-ownpin">' + esc(tr('보유 완료')) + '</span>' : '<span class="ib-ownpin once">' + esc(tr('계정당 1회')) + '</span>') + '</div>' +
+      '<ul class="ib-feats">' + sp.feats.map(function (f) { return '<li>' + esc(tr(f)) + '</li>'; }).join('') + '</ul>' +
+      '<div class="ib-row">' + stateBtn(sp) + '<span class="ib-term">' + esc(tr(owns(sp.id) ? '구매 완료 · 재구매 불가' : '1회 결제 · 계정 귀속')) + '</span></div></div></div>';
     h += '<div class="iap-note gold-note"><b>💰 금화 충전</b> — ' + esc(GOLD_NOTE) + '. ' +
       '결제가 끝나면 <b>지금 열려 있는 구단</b>에 바로 들어가고 세이브에 저장됩니다(세이브 슬롯을 바꾸면 그 구단의 금화만 오갑니다). ' +
       '큰 단계일수록 1원당 금화가 많습니다.</div>';
     h += '<div class="iap-grid kgold">';
     for (i = 0; i < list.length; i++) {
       p = list[i];
+      if (p.kind !== 'gold') { continue; }
       var per = Math.round(p.gold / p.price * 1000) / 1000;
       h += '<div class="ib-card kgold' + (i === 2 ? ' pick' : '') + '" data-pid="' + p.id + '">' +
         '<div class="ib-gold-top"><span class="ib-gold-ico">' + p.ico + '</span>' +
@@ -863,10 +963,17 @@
 
   function secTabHTML() {
     var list = productsOf('sec'), i, p, h = '';
-    var own = secOwnInfo();
+    var b = bundleProduct(), own = secOwnInfo();
     h += '<div class="iap-note"><b>' + tr('스페셜 비서 13명') + '</b> — ' +
       tr('비서실 잠금 슬롯과 그대로 연결됩니다. 사면 그 자리에서 해금되고, 보고·브리핑 대사와 일러스트가 바뀝니다. 누구나 경기 수익 +5%가 늘 켜지고 저마다 개성 효과가 붙습니다(포메이션 조건 없음 · 신규 2명은 +8%에 개성 2줄). 인당 ') +
-      won(1900) + tr(' · 신규 2명 ') + won(2500) + tr(' · 기본 비서(강준호)는 무료.') + '</div>';
+      won(SEC_PRICE) + tr(' · 13명 번들 ') + won(BUNDLE_PRICE) + tr(' · 기본 비서(강준호)는 무료.') + '</div>';
+    /* v175 — 13명 전원 번들 카드(비서 탭 맨 위) */    h += '<div class="iap-grid kbundle">' +
+      '<div class="ib-card kpass bundle' + (owns(b.id) || secAllOwned() ? ' have' : '') + '" data-pid="' + b.id + '">' +
+      '<div class="ib-pass-top"><span class="ib-ico">' + b.ico + '</span>' +
+      '<div class="ib-tt"><b>' + esc(tr(b.name)) + '</b><span>' + esc(tr(b.sub)) + '</span></div>' +
+      (owns(b.id) || secAllOwned() ? '<span class="ib-ownpin">' + esc(tr('보유 완료')) + '</span>' : '<span class="ib-ownpin sale">-30%</span>') + '</div>' +
+      '<ul class="ib-feats">' + b.feats.map(function (f) { return '<li>' + esc(tr(f)) + '</li>'; }).join('') + '</ul>' +
+      '<div class="ib-row">' + stateBtn(b) + '<span class="ib-term">1회 결제 · 계정 귀속</span></div></div></div>';
     /* v134 — 보유 누적 보너스 안내(비서실 시트와 같은 문구·같은 실효과) */
     h += '<div class="iap-note sec-own-note" data-sec-own="' + own.n + '"><b>' + tr('보유 누적 보너스') + '</b> — ' +
       tr('{n}/{m}명 · 경기 수익 +{a}% · 경기 EXP +{b}%', { n: own.n, m: own.tot, a: own.pct, b: own.pct }) +
@@ -875,6 +982,7 @@
     h += '<div class="iap-grid ksec">';
     for (i = 0; i < list.length; i++) {
       p = list[i];
+      if (p.kind !== 'secretary') { continue; }
       h += '<div class="ib-card ksec' + (owns(p.id) ? ' have' : '') + '" data-pid="' + p.id + '">' +
         '<div class="ib-face" style="background-image:url(\'' + p.art + '?v=94&b=97\')"></div>' +
         '<div class="ib-tt"><b>' + esc(p.name.split(' · ')[0]) + '</b><span>' + esc(p.name.split(' · ')[1] || '스페셜 비서') + '</span></div>' +
@@ -985,6 +1093,9 @@
       '<div class="ic-mid"><div class="ic-art">' + (p.art ? '<i style="background-image:url(\'' + p.art + '?v=94&b=97\')"></i>' : '<b>' + p.ico + '</b>') + '</div>' +
       '<div class="ic-tx"><span>' + esc(p.sub || '') + '</span>' +
       (p.kind === 'gold' ? '<em class="ic-gold">' + esc(GOLD_NOTE) + '</em>' : '') +
+      /* v175 — 입문 팩·번들 결제 확인: 구성과 1회 조건을 분명히 */
+      (p.kind === 'starter' ? '<em class="ic-gold">금화 ' + num(p.gold) + ' + 드링크 ' + p.drinks + '장이 지금 열려 있는 구단에 바로 들어갑니다 · 계정당 1회</em>' : '') +
+      (p.kind === 'bundle' ? '<div class="ic-names">' + esc((p.names || []).join(' · ')) + '</div>' : '') +
       /* v144 — 30일 기간제는 결제 확인 시트에도 기간·자동 갱신 없음·만료일을 적는다 */
       (p.kind === 'pass' && p.days ? '<em class="ic-term">30일 기간제 · 자동 갱신 없음</em>' +
         '<div class="ic-days">결제일부터 <b>30일</b> · 만료 예정 <b>' + dayText(Date.now() + p.days * 86400000) +
@@ -1006,7 +1117,7 @@
       renderConfirm();
       return true;
     }
-    if (owns(id)) { toast('이미 보유한 상품입니다'); return false; }
+    if (owns(id) || (prod && prod.kind === 'bundle' && secAllOwned())) { toast('이미 보유한 상품입니다'); return false; }
     UI.confirm = { id: id };
     renderConfirm();
     return true;
@@ -1033,6 +1144,10 @@
       if (g.ok) {
         if (p.kind === 'gold') {
           toast('✅ 금화 ' + num(g.gold) + ' 충전 완료' + (g.money != null ? ' — 보유 ' + num(g.money) : '') + (Bridge.kind() === 'test' ? ' (테스트 결제)' : ''));
+        } else if (p.kind === 'starter') {
+          toast('✅ 입문 팩 — 금화 ' + num(g.gold) + ' + 드링크 ' + g.drinks + '장' + (g.money != null ? ' · 보유 금화 ' + num(g.money) : '') + (Bridge.kind() === 'test' ? ' (테스트 결제)' : ''));
+        } else if (p.kind === 'bundle') {
+          toast('✅ 비서 13명 번들 — ' + (g.added || 0) + '명 해금 (총 ' + (g.total || 13) + '명 보유)' + (Bridge.kind() === 'test' ? ' (테스트 결제)' : ''));
         } else if (p.kind === 'ticket') {
           toast('✅ ' + p.name + ' ' + (g.count != null ? g.count : 1) + '장 보유' + (Bridge.kind() === 'test' ? ' (테스트 결제)' : '') + ' — [사용하기]로 선수를 고르세요');
         } else if (p.kind === 'pass' && p.days) {
@@ -1042,8 +1157,9 @@
         }
       } else if (p.kind === 'gold') {
         toast('금화 충전에 실패했습니다 · ' + ((g && g.error) || '알 수 없는 오류'));
-      } else { toast('이미 보유한 상품입니다'); }
-    });
+      } else if (p.kind === 'starter' || p.kind === 'bundle') {
+        toast('상품 지급을 마치지 못했습니다 · ' + ((g && g.error) || '알 수 없는 오류'));
+      } else { toast('이미 보유한 상품입니다'); }    });
     return true;
   }
 
@@ -1163,6 +1279,23 @@
     productsOf: productsOf,
     productOf: productOf,
     priceOf: function (id) { var p = productOf(id); return p ? p.price : 0; },
+    /* v175 — 스페셜 비서 단품 통일 가격 · 첫 구매 입문 팩 · 13명 전원 번들 */
+    secPrice: SEC_PRICE,
+    starter: function () { return starterProduct(); },
+    bundle: function () { return bundleProduct(); },
+    secAllOwned: secAllOwned,
+    /* v175 — Play Console 상품 등록표(상품 id · 종류 · 가격 · 이름). Play 상품 ID = 앱 상품 id 그대로.
+       표는 docs/PLAY_IAP_SKUS.md 와 같은 내용을 코드에서도 읽을 수 있게 둔 것이다. */
+    skuTable: function () {
+      var list = allProducts(), out = [], i, p, t;
+      for (i = 0; i < list.length; i++) {
+        p = list[i];
+        if (p.hidden) { continue; }
+        t = p.kind === 'gold' ? 'consumable' : (p.kind === 'ticket' ? 'consumable' : (p.kind === 'starter' ? 'non_consumable_once' : (p.kind === 'pass' && p.days ? 'subscription_30d' : 'non_consumable')));
+        out.push({ sku: p.id, kind: p.kind, type: t, price: p.price, name: p.name });
+      }
+      return out;
+    },
     goldPacks: function () { return GOLD_PACKS.map(function (g) { return { id: g.id, price: g.price, gold: g.gold, tag: g.tag }; }); },
     goldPackOf: goldPackOf,
     goldNote: function () { return GOLD_NOTE; },

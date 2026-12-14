@@ -1,0 +1,68 @@
+/*! 꼬마일레븐 FC v175 — 구단 상점: 스페셜 비서 13명 2,200원 통일 · 첫 구매 입문 팩(900원) · 13명 전원 번들(19,900원)
+    · 입문 팩·번들은 각 탭(금화 · 스페셜 비서) 맨 위 한 줄 카드다 — 844×390 에서 공지·보유 안내·13명 그리드까지
+      스크롤 한 번에 보이도록 잎사귀 줄(feats)을 2줄로 줄이고 글자를 8px 로 맞췄다.
+    · 색은 기존 상점의 에메랄드 바탕 + 금색(할인·1회 표시)만 쓴다. 새 도형·새 배경 없음. */
+
+/* ── 탭 맨 위 한 칸짜리 카드 묶음 ── */
+.iap-grid.kbundle { grid-template-columns: minmax(0, 1fr); margin: 0 0 6px; }
+
+.ib-card.kpass.bundle,
+.ib-card.kpass.starter {
+  padding: 6px 8px 5px; gap: 2px;
+  border-color: rgba(240, 193, 90, .40);
+  background: linear-gradient(180deg, rgba(240, 193, 90, .12), rgba(240, 193, 90, .025));
+}
+.ib-card.kpass.bundle.have,
+.ib-card.kpass.starter.have {
+  border-color: rgba(200, 241, 105, .44);
+  background: linear-gradient(180deg, rgba(200, 241, 105, .10), rgba(200, 241, 105, .03));
+}
+.ib-card.kpass.bundle .ib-pass-top,
+.ib-card.kpass.starter .ib-pass-top { gap: 7px; }
+.ib-card.kpass.bundle .ib-tt b,
+.ib-card.kpass.starter .ib-tt b { font-size: 10.5px; }
+.ib-card.kpass.bundle .ib-tt span,
+.ib-card.kpass.starter .ib-tt span { font-size: 8px; }
+.ib-card.kpass.bundle .ib-feats,
+.ib-card.kpass.starter .ib-feats { margin: 2px 0 0; padding-left: 11px; }
+.ib-card.kpass.bundle .ib-feats li,
+.ib-card.kpass.starter .ib-feats li { font-size: 8px; line-height: 1.35; color: #c7ddcd; }
+.ib-card.kpass.bundle .ib-row,
+.ib-card.kpass.starter .ib-row { padding-top: 4px; }
+
+/* ── 표시 배지 ── */
+.ib-ownpin.sale {
+  background: linear-gradient(180deg, #ffe39a, #e9b94a);
+  color: #3b2a00; letter-spacing: -.2px;
+}
+.ib-ownpin.once {
+  background: rgba(240, 193, 90, .18);
+  border: 1px solid rgba(240, 193, 90, .55);
+  color: #ffe9b0;
+}
+
+/* ── 구매 버튼(금색) ── */
+.ib-buy.bundle,
+.ib-buy.starter {
+  min-width: 108px;
+  border-color: rgba(240, 193, 90, .70);
+  background: linear-gradient(170deg, #ffe6a6, #e7b845);
+  color: #33230a;
+}
+
+/* ── 결제 확인 시트: 번들 13명 이름 ── */
+.ic-names {
+  margin-top: 3px; font-size: 8px; line-height: 1.45; font-weight: 700;
+  color: #b6d2c3; word-break: keep-all;
+}
+
+/* ── 비서 카드 단가 표기(2,200원)가 잘리지 않게 ── */
+.ib-card.ksec .ib-buy { font-size: 8.5px; }
+
+/* 390 높이(가로 844×390 · 세로 390×844) 에서 한 줄 카드가 화면을 다 먹지 않게 */
+@media (max-height: 430px) {
+  .ib-card.kpass.bundle .ib-feats li,
+  .ib-card.kpass.starter .ib-feats li { font-size: 7.5px; line-height: 1.3; }
+  .ib-card.kpass.bundle,
+  .ib-card.kpass.starter { padding: 5px 7px 4px; }
+}
