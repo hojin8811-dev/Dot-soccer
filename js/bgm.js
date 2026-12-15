@@ -1026,11 +1026,14 @@
      · 음소거(OFF)·화면 숨김은 el.volume 으로 즉시 반영(즉시 정지).
      · 볼륨 0.35~0.45(효과음을 덮지 않는 선) · 효과음 순간 duck(0.34배). */
   var MP3 = {
-    lobby: { url: 'assets/bgm/lobby.mp3', vol: 0.42 },
-    match: { url: 'assets/bgm/match.mp3', vol: 0.40 },
-    bigmatch: { url: 'assets/bgm/match.mp3', vol: 0.40 }
+    /* v188 — al-office 공용 에셋 창고의 실제 BGM(자체 생성 · 루프 · 30초 안짝 · 300KB)으로 교체.
+       ogg 를 못 여는 브라우저(Safari 구버전 등)는 **alt 의 기존 mp3 로 한 번 갈아탄다** —
+       그도 실패하면 지금까지처럼 합성 BGM(begin)으로 폴백한다(무음 0). */
+    lobby: { url: 'assets/al/bgm/bgm_lobby_bright.ogg?v=188&b=219', vol: 0.42, alt: 'assets/bgm/lobby.mp3' },
+    match: { url: 'assets/al/bgm/bgm_sports_upbeat.ogg?v=188&b=219', vol: 0.40, alt: 'assets/bgm/match.mp3' },
+    bigmatch: { url: 'assets/al/bgm/bgm_battle_tense.ogg?v=188&b=219', vol: 0.40, alt: 'assets/bgm/match.mp3' }
   };
-  var mp3 = { els: {}, want: '', cur: '', fails: {}, err: '', duckU: 0, duckF: 1, tick: null, blocked: 0, tries: 0 };
+  var mp3 = { els: {}, want: '', cur: '', fails: {}, err: '', duckU: 0, duckF: 1, tick: null, blocked: 0, tries: 0, alt: {} };
 
   function mp3Ok(name) { return !!MP3[name] && !mp3.fails[name]; }
   function mp3VolOf(name) { return (MP3[name] || MP3.match).vol * (half ? 0.82 : 1); }
@@ -1068,6 +1071,21 @@
       el.setAttribute('webkit-playsinline', '');
     } catch (e1) { /* 무시 */ }
     el.addEventListener('error', function () {
+      /* v188 — 새 ogg 를 못 열면 이 테마만 alt(기존 mp3)로 한 번 갈아탄다(같은 요소 재사용). */
+      if (cfg.alt && !mp3.alt[cfg.url]) {
+        var prevU = cfg.url, altU = cfg.alt;
+        mp3.alt[prevU] = 1;
+        cfg.url = altU; cfg.alt = null;
+        delete mp3.els[prevU];
+        mp3.els[altU] = rec;
+        rec.url = altU;
+        try {
+          el.src = altU;
+          if (el.load) { el.load(); }
+          if (mp3.want && mp3Ok(mp3.want)) { mp3Set(mp3.want, 0.25); }
+        } catch (eA) { /* 무시 */ }
+        return;
+      }
       /* 404 · 디코드 실패 · 미지원 = 이 테마는 합성 BGM 으로 폴백(같은 파일로 재시도하지 않는다) */
       var code = (el.error && el.error.code) || 0;
       var keys = Object.keys(MP3), i;

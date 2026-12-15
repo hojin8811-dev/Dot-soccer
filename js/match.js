@@ -3474,6 +3474,9 @@
       lastWhistle = now;
       v150t.whistle += 1;
       bgm('duck', long ? 1700 : 750);
+      /* v188 — al-office 실제 심판 휘슬(sfx/sports/whistle · CC0). 아직 디코드 전·음소거·미지원이면
+         false 가 돌아와 아래 기존 합성 휘슬이 그대로 울린다(소리가 비는 순간 0). */
+      if (DS.Sfx188 && DS.Sfx188.play('whistle', long ? 0.54 : 0.44, long ? { rate: 0.95 } : null)) { return; }
       var blasts = long ? 3 : 1;
       var dur = long ? 0.22 : 0.34;
       for (var n = 0; n < blasts; n++) {
@@ -3601,6 +3604,8 @@
       if (!ready || muted || !A) { return; }
       var now = A.currentTime, s = clamp(strength === undefined ? 0.8 : strength, 0, 1.2);
       v150t.glove += 1;
+      /* v188 — al-office 실제 글러브 캐치(sfx/sports/glove_catch · CC0). 실패하면 합성음으로 */
+      if (DS.Sfx188 && DS.Sfx188.play('glove', 0.34 + s * 0.16)) { return; }
       var o = A.createOscillator(), g = g2();
       o.type = 'sine';
       o.frequency.setValueAtTime(185, now);
@@ -3755,6 +3760,8 @@
       if (!ready || muted || !A) { return; }
       var now = A.currentTime + 0.06;
       var s = clamp(vol === undefined ? 1 : vol, 0, 1.2);
+      /* v188 — al-office 실제 팡파르(sfx/sports/victory · fanfare_short · CC0). 실패하면 합성 팡파르로 */
+      if (DS.Sfx188 && DS.Sfx188.play(big ? 'victory' : 'fanfare', (big ? 0.62 : 0.50) * clamp(s, 0, 1.2))) { return; }
       var notes = big ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
         : [523.25, 659.25, 783.99, 1046.5];
       /* v150 — 팡파레 앞에 심벌 크래시 + 팀파니 한 방(골 순간의 '쾅') */
@@ -7418,6 +7425,19 @@
   /* v26 — BGM(bgm.js)이 같은 AudioContext·마스터 게인을 빌려 쓴다(중복 컨텍스트 없음) */
   M.audioBus = function () { return SND.bus(); };
   M.audioState = function () { return SND.audio(); };   /* v56 — 앰비언스 0 · BGM 상태 확인용 */
+  /* v188 — QA/되돌리기: 잔디 질감·골 VFX 스프라이트를 한 번에 끄고 켜다(피치 레이어도 다시 굽는다) */
+  M.qaV188 = function (on) {
+    var v = (on === undefined) ? true : !!on;
+    V188.turf = v; V188.fx = v;
+    if (typeof buildPitchLayer === 'function') { V188.turfBuild = (V188.turfBuild || 0) + 1; buildPitchLayer(); }
+    return { turf: V188.turf, fx: V188.fx };
+  };
+  M.v188 = function () { return { turf: V188.turf, fx: V188.fx, fxLive: v188fx.length, builds: pitchBuilds }; };
+  /* v188 QA — 골 VFX 를 원하는 좌표에서 직접 터뜨려 본다(실경기 골을 기다리지 않고 화면을 확인할 때) */
+  M.v188Fx = function (x, y, big) {
+    v188GoalBurst(x === undefined ? 50 : x, y === undefined ? MID_Y : y, big !== false);
+    return v188fx.length;
+  };
   /* v150 — 효과음 계층 계측(리미터·동시 발음 상한·종류별 발음 수) */
   M.snd150 = function () { return SND.v150(); };
   /* v56 — 검증용 순간 효과음 트리거 (관중 함성·휘슬·킥만 남겼는지 확인) */
@@ -8625,6 +8645,9 @@
     isoQuad(g, 0, 0, WORLD_W, WORLD_H);
     g.fillStyle = lit;
     g.fill();
+    /* v188 — al-office 잔디 질감(grass_turf)을 피치 사면에 맞춰 깔아 표면 결을 더한다.
+       줄무늬·조명 위에 'overlay' 알파 0.17 로만 얹어 바둑알·라인 가독성은 그대로. */
+    v188TurfIso(g);
 
     /* ── 5. 라인 ── */
     g.save();
@@ -8712,6 +8735,8 @@
       var sc = Math.max(W / iw, H / ih);
       var dw = iw * sc, dh = ih * sc;
       g.drawImage(pitchImg, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    /* v188 — al-office 잔디 질감을 피치 안쪽에만 얹는다(밝기·가독성은 그대로) */
+      v188Turf(g);
       var vg = g.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.22, W / 2, H * 0.55, Math.max(W, H) * 0.74);
       vg.addColorStop(0, 'rgba(0,0,0,0)');
       vg.addColorStop(1, 'rgba(3,18,14,0.40)');
@@ -8720,6 +8745,136 @@
     } else {
       /* v141e — 사진이 없을 때의 폴백 피치도 같은 실측 투영으로(선수·공과 어긋나지 않게) */
       DS.Art.drawPitch(g, W, H, { landscape: true, crowd: true, pt: flatPitchPt });
+      v188Turf(g);
+    }
+  }
+
+  /* ═════════════ v188 — al-office 잔디 질감(grass_turf.webp · 512px 이음새 없이 반복) ═════════════
+     · 피치 사다리꼴 **안쪽만** 클립해서 정글·관중석은 건드리지 않는다.
+     · 14개 가로 띠로 나눠 띠마다 화면 폭·높이에 맞춰 타일을 줄여 그린다 → 먼 쪽은 좁고 가까운 쪽은 넓게
+       깔려 원근이 살고, 잔디 결이 선수·공을 가리지 않는다('overlay' · 알파 0.17).
+     · 사진이 아직 로드되지 않았거나 패턴을 못 만들면 **아무것도 하지 않는다**(레이어는 다음 번 굽기에서 다시 시도). */
+  var v188TurfImg = null, v188TurfTried = false;
+  function v188TurfImage() {
+    if (v188TurfTried) { return v188TurfImg; }
+    v188TurfTried = true;
+    try {
+      if (global.Image) {
+        v188TurfImg = new global.Image();
+        v188TurfImg.src = 'assets/al/textures/grass_turf.webp?v=188&b=219';
+      }
+    } catch (eV) { v188TurfImg = null; }
+    return v188TurfImg;
+  }
+  var V188 = { turf: true, fx: true };   /* v188 QA/되돌리기 스위치 — M.qaV188(false) 면 잔디·골 VFX 를 끈다 */
+  function v188Turf(g) {
+    if (!V188.turf) { return; }    var img = v188TurfImage();
+    if (!img || !img.naturalWidth || !g.createPattern) { return; }
+    var pat = null;
+    try { pat = g.createPattern(img, 'repeat'); } catch (eP) { return; }
+    if (!pat) { return; }
+    var N = 14, i, v0, v1, l0, r0, l1, r1, wTop, yTop, yBot;
+    g.save();
+    try { g.globalCompositeOperation = 'soft-light'; } catch (eC) { /* 무시 */ }
+    g.globalAlpha = 0.30;
+    g.fillStyle = pat;
+    for (i = 0; i < N; i++) {
+      v0 = i / N; v1 = (i + 1) / N;
+      l0 = flatPitchPt(0.02, v0); r0 = flatPitchPt(0.98, v0);
+      l1 = flatPitchPt(0.02, v1); r1 = flatPitchPt(0.98, v1);
+      wTop = Math.max(8, r0.x - l0.x);
+      yTop = l0.y; yBot = l1.y;
+      if (!(yBot > yTop)) { continue; }
+      g.save();
+      g.beginPath();
+      g.moveTo(l0.x, yTop); g.lineTo(r0.x, yTop);
+      g.lineTo(r1.x, yBot); g.lineTo(l1.x, yBot);
+      g.closePath();
+      g.clip();
+      g.translate(l0.x, yTop);
+      g.scale(wTop / (512 * 5), (yBot - yTop) / 512);   /* 한 띠에 타일 5장 */
+      g.fillRect(0, 0, 512 * 5, 512);
+      g.restore();
+    }
+    g.restore();
+  }
+  /* 사선(아이소메트릭) 뷰의 잔디 — 피치 사각형을 따라 픽셀 변환을 잡고 타일을 반복시킨다.
+     사선 투영이 선형이라 세 점만으로 변환이 정확히 떨어진다(기울어진 사면에 결이 따라간다). */
+  function v188TurfIso(g) {
+    if (!V188.turf) { return; }
+    var img = v188TurfImage();
+    if (!img || !img.naturalWidth || !g.createPattern) { return; }
+    var pat = null;
+    try { pat = g.createPattern(img, 'repeat'); } catch (eP) { return; }
+    if (!pat) { return; }
+    var o = isoP(0, 0), ex = isoP(26, 0), ey = isoP(0, 26);      /* 26월드유닛 = 텍스처 1장 */
+    var a11 = (ex.x - o.x) / 512, a21 = (ex.y - o.y) / 512;
+    var a12 = (ey.x - o.x) / 512, a22 = (ey.y - o.y) / 512;
+    g.save();
+    g.beginPath();
+    var c0 = isoP(0, 0), c1 = isoP(WORLD_W, 0), c2 = isoP(WORLD_W, WORLD_H), c3 = isoP(0, WORLD_H);
+    g.moveTo(c0.x, c0.y); g.lineTo(c1.x, c1.y); g.lineTo(c2.x, c2.y); g.lineTo(c3.x, c3.y);
+    g.closePath();
+    g.clip();
+    try { g.globalCompositeOperation = 'soft-light'; } catch (eC) { /* 무시 */ }
+    g.globalAlpha = 0.30;
+    g.transform(a11, a21, a12, a22, o.x, o.y);
+    g.fillStyle = pat;
+    g.fillRect(0, 0, 512 * 10, 512 * 10);
+    g.restore();
+  }
+
+  /* ═════════════ v188 — 골 VFX(픽셀 스프라이트) ═════════════
+     assets/al/vfx/levelup_ring.png(8×8 그리드 · 100px · 64프레임 · CC0) 을 골문 앞 지면에 깔아
+     0.72초 동안 퍼지게 한다. 선수·공·라인 **뒤**(지면 층)에 그려서 눈의 초점을 빼앗지 않고,
+     배속(×2/×4)에서도 sim 의 dt 로만 진행해 프레임이 겹치거나 남지 않는다. */
+  var V188FX = { frames: 64, cols: 8, cell: 100, t0: 1.05, r: 15 };   /* r = 링 지름(월드 유닛) */
+  var v188fx = [], v188Img = null, v188Tried = false;
+  function v188RingImage() {
+    if (v188Tried) { return v188Img; }
+    v188Tried = true;
+    try {
+      if (global.Image) {
+        v188Img = new global.Image();
+        v188Img.src = 'assets/al/vfx/levelup_ring.png?v=188&b=219';
+      }
+    } catch (eI) { v188Img = null; }
+    return v188Img;
+  }
+  function v188GoalBurst(x, y, big) {
+    if (!V188.fx) { return; }
+    v188RingImage();
+    if (v188fx.length > 3) { v188fx.shift(); }
+    v188fx.push({ x: x, y: y, t: 0, t0: big ? V188FX.t0 : V188FX.t0 * 0.85, k: big ? 1.0 : 0.72 });
+  }
+  function v188Step(dt) {
+    for (var i = v188fx.length - 1; i >= 0; i--) {
+      v188fx[i].t += dt;
+      if (v188fx[i].t >= v188fx[i].t0) { v188fx.splice(i, 1); }
+    }
+  }
+  function drawV188Fx() {
+    if (!v188fx.length) { return; }
+    var img = v188RingImage();
+    if (!img || !img.naturalWidth) { return; }
+    var i, f, a0, ax, ay, R, k, fr, a;
+    for (i = 0; i < v188fx.length; i++) {
+      f = v188fx[i];
+      k = clamp(f.t / f.t0, 0, 1);
+      fr = Math.min(V188FX.frames - 1, Math.max(3, Math.floor(k * V188FX.frames)));
+      /* 지면 평면 변환 — 월드 +1유닛이 화면에서 어느 방향·길이인지 재서 그대로 늘린다.
+         (중계뷰·사선뷰 모두 같은 식으로 원근 압착이 맞는다) */
+      a0 = scr(f.x, f.y); ax = scr(f.x + 1, f.y); ay = scr(f.x, f.y + 1);
+      R = f.k * V188FX.r * 0.5;                       /* 링 월드 반지름 = 지름 8.4유닛 / 2 */
+      a = k < 0.16 ? k / 0.16 : (1 - (k - 0.16) / 0.84);
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = clamp(a, 0, 1) * 0.92;
+      ctx.transform((ax.x - a0.x) * R / 50, (ax.y - a0.y) * R / 50,
+        (ay.x - a0.x) * R / 50, (ay.y - a0.y) * R / 50, a0.x, a0.y);
+      ctx.drawImage(img, (fr % V188FX.cols) * V188FX.cell, Math.floor(fr / V188FX.cols) * V188FX.cell,
+        V188FX.cell, V188FX.cell, -50, -50, 100, 100);
+      ctx.restore();
     }
   }
 
@@ -15743,6 +15898,9 @@
     var isHome = side === 'home';
     setPose(scorer, 'celebrate', 2.4);
     fxRing(scorer, '#ffe98a', 1.35);
+    /* v188 — al-office 픽셀 VFX: 골문 앞 지면에 금빛 링 버스트(선수 뒤 · 지면 층에서 그린다) */
+    v188GoalBurst((goalMouthX0() + goalMouthX1()) / 2,
+      attackGoalY(side) + goalDir(side) * 2.6, !!isHome);
     kickCam(3.6, 0.36);
     flash.t = flash.t0;
     flash.side = side;
@@ -18017,6 +18175,7 @@
       ripples[i].t += dt;
       if (ripples[i].t >= ripples[i].t0) { ripples.splice(i, 1); }
     }
+    v188Step(dt);                 /* v188 — 골 VFX 스프라이트 수명 */
     /* v25 ② — 파티클·데칼 수명 */
     updateParts(dt);
     updateDecals(dt);
@@ -22265,6 +22424,7 @@
     drawV128TacArrows();            /* v128 — 지시가 바뀐 순간의 전술 화살표(1.3초) */
     drawParts(false);
     drawRipples();
+    drawV188Fx();                 /* v188 — 골 VFX(지면 · 선수 뒤) */
     /* v96 ④⑤ — 리시브 타겟 링 · 킥 아크 (지면 그래픽 — 선수 뒤에 깔린다) */
     drawV96RecvRing();
     drawV96Arcs();

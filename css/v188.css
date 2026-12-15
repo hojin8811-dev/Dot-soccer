@@ -1,0 +1,78 @@
+/*! 꼬마일레븐 FC v188 — 🎨🔊 al-office 공용 에셋 창고(v2.5.0) 3종 적용
+   ① 2.5D 컬러 아이콘 · 입체 골드 버튼   ② 경기장 전광판(DSEG7) · 잔디 · 골 VFX   ③ 실제 BGM·효과음
+   ─ 이 파일은 **겉모습만** 바꾼다(게임 로직·밸런스·세이브 무변경).
+   ─ 에셋은 assets/al/ 아래로 복사해 상대경로로만 참조한다(al-office 는 비공개 저장소).
+   라이선스 — DSEG7: SIL OFL 1.1(keshikan) · 나머지 아이콘·BGM·효과음: 자체 생성 또는 CC0 1.0. */
+
+/* ══════════════ ① 전광판 숫자 — DSEG7 Classic (7세그먼트) ══════════════ */
+@font-face {
+  font-family: 'DSEG7';
+  src: url('../assets/al/fonts/DSEG7Classic-Bold.woff2') format('woff2');
+  font-weight: 700; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'DSEG7';
+  src: url('../assets/al/fonts/DSEG7Classic-Regular.woff2') format('woff2');
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+/* 점수 — 7세그먼트. 폭이 좁아 두 자리(10점 이상)도 상단바를 밀지 않는다. */
+.mt-score b, .mt-score b#m-gf, .mt-score b#m-ga {
+  font-family: 'DSEG7', 'Pretendard', 'Malgun Gothic', monospace;
+  font-size: 19px; font-weight: 700; letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+/* 경기 시계 — 45+' · 90+' 도 같은 전광판 톤(작은 Regular) */
+.mt-clock {
+  font-family: 'DSEG7', 'Pretendard', monospace;
+  font-size: 10px; font-weight: 400; letter-spacing: .5px;
+  padding: 2px 7px 1px;
+  text-shadow: 0 0 6px rgba(200, 241, 105, .35);
+}
+/* 승부차기 스코어도 같은 전광판 숫자 */
+.pk-score b, .pk-hud b { font-family: 'DSEG7', 'Pretendard', monospace; letter-spacing: 0; }
+
+/* ══════════════ ② 입체 골드 버튼 — 킥오프(주 액션) ══════════════ */
+/* btn_gold.webp(460×193 · 가운데만 늘어남)를 배경으로. 테두리는 그림에 들어 있어 걷어낸다.
+   글자는 어두운 갈색 + 밝은 하이라이트로 금판 위 대비를 확보한다(작은 화면에서도 읽힌다). */
+.lb-kickbtn, .lb-kickbtn.cup {
+  border: 0; border-radius: 0;
+  background: url('../assets/al/ui/btn_gold.webp') center / 100% 100% no-repeat;
+  color: #3a2300;
+  text-shadow: 0 1px 0 rgba(255, 247, 214, .75);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, .38);
+  padding: 0 4px 1px;
+}
+.lb-kickbtn:active, .lb-kickbtn.cup:active {
+  border: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .34), inset 0 0 18px rgba(120, 70, 0, .22);
+}
+.lb-kickbtn i { color: #4a2d00; opacity: .8; }
+.lb-kickbtn .lb-kb-ico {
+  width: 16px; height: 16px; object-fit: contain; flex: 0 0 auto;
+  filter: drop-shadow(0 1px 1px rgba(90, 55, 0, .45));
+}
+
+/* ══════════════ ① 2.5D 컬러 아이콘 — 상단바 화폐·상점·우편·쿠폰 ══════════════ */
+.tb-chip img.tb-al {
+  width: 15px; height: 15px; object-fit: contain; flex: 0 0 auto;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .55));
+  margin-right: 1px;
+}
+@media (max-height: 460px) {
+  .tb-chip img.tb-al { width: 14px; height: 14px; }
+}
+/* 로비 타일 — 오른쪽 위 모서리 아이콘(타일 구조·문구는 그대로) */
+.lb-ico {
+  position: absolute; right: 7px; top: 6px; width: 22px; height: 22px;
+  display: flex; align-items: center; justify-content: center; pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .75));
+}
+.lb-ico img { width: 100%; height: 100%; object-fit: contain; }
+/* 로비 작은 버튼(전술 덱·순위표·스카우팅·일정) — 12px 아이콘을 글자 앞에 */
+.lb-mini button img.lb-mi {
+  width: 12px; height: 12px; object-fit: contain; vertical-align: -2px;
+  margin-right: 3px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .6));
+}
+/* 결과서·시트 제목 옆 아이콘(선택적 · 없으면 그대로) */
+.sh-ico { width: 16px; height: 16px; object-fit: contain; vertical-align: -3px; margin-right: 4px; }
+

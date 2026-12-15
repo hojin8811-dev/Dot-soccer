@@ -2788,17 +2788,18 @@
       (adminOn() ? '<span class="tb-chip admin" data-act="admintap" title="관리자 모드 켜짐">🔧 관리자</span>' : '') +
       /* v94 — 구단주 응원 팩(1회) 보유 뱃지 · 관리자 모드에서만 보이는 테스트 상점 진입 */
       (iapOwns('owner_pack') ? '<span class="tb-chip owner" title="구단주 응원 팩 보유 — 전용 엠블럼·유니폼 색 사용 가능">👑<em>구단주</em></span>' : '') +
-      (iapShopOn() ? '<button class="tb-chip tb-shop" data-act="iap" data-tab="sec" aria-label="구단 상점 열기" title="구단 상점 (테스트 기간 · 관리자 전용)">🛒<em>상점</em></button>' : '') +
-      '<button class="tb-chip gold" data-act="adsheet" title="보유 금화 · 광고 보고 지원금 (하루 3회)" aria-label="금화 — 광고 보고 지원금"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10h5M9.5 14h5"/></svg><em>금화</em>' + fmt(S.money) +
+      /* v188 — 화폐·상점·우편·쿠폰 아이콘을 al-office 2.5D 컬러 아이콘으로(선 아이콘 → 입체) */
+      (iapShopOn() ? '<button class="tb-chip tb-shop" data-act="iap" data-tab="sec" aria-label="구단 상점 열기" title="구단 상점 (테스트 기간 · 관리자 전용)"><img class="tb-al" src="assets/al/icons/chest_treasure.webp?v=188&b=219" alt="" width="15" height="15" draggable="false"><em>상점</em></button>' : '') +
+      '<button class="tb-chip gold" data-act="adsheet" title="보유 금화 · 광고 보고 지원금 (하루 3회)" aria-label="금화 — 광고 보고 지원금"><img class="tb-al" src="assets/al/icons/coins_pile.webp?v=188&b=219" alt="" width="15" height="15" draggable="false"><em>금화</em>' + fmt(S.money) +
       '<i class="tb-ad' + (adRewardLeft('gold') > 0 ? '' : ' hide') + '">📺</i></button>' +
-      '<span class="tb-chip" title="팬 수"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 7a3 3 0 0 1 0 6M18 20c0-2.4-1-4.5-2.6-5.6"/></svg><em>팬</em>' + fmt(S.fans) + '</span>' +
+      '<span class="tb-chip" title="팬 수"><img class="tb-al" src="assets/al/icons/star_badge.webp?v=188&b=219" alt="" width="15" height="15" draggable="false"><em>팬</em>' + fmt(S.fans) + '</span>' +
       /* v142 — 📬 우편함 · 공지: 오픈 선물·운영 보상·공지 소식을 한 곳에서. 새 소식은 빨간 배지 */
       '<button class="tb-chip tb-mail" data-act="mailbox" aria-label="우편함 · 공지 열기" title="우편함 · 공지">' +
-      '<svg viewBox="0 0 24 24"><rect x="3" y="6.2" width="18" height="12.6" rx="2.4"/><path d="M3.8 7.6 12 13.2l8.2-5.6"/></svg><em>우편함</em>' +
+      '<img class="tb-al" src="assets/al/icons/letter_dispatch.webp?v=188&b=219" alt="" width="15" height="15" draggable="false"><em>우편함</em>' +
       '<i class="tb-gb' + (mbN ? '' : ' hide') + '">' + (mbN > 99 ? '99+' : mbN) + '</i></button>' +
       /* v151 — 🎟 쿠폰: 오픈 기념 쿠폰 코드 입력 창구(어느 탭에서든 상단바에서 연다 · 남은 쿠폰 수 배지) */
       '<button class="tb-chip tb-coupon" data-act="couponsheet" aria-label="' + esc(T('쿠폰')) + '" title="' + esc(T('쿠폰 등록')) + '">' +
-      '<b>🎟</b><em>' + esc(T('쿠폰')) + '</em>' +
+      '<img class="tb-al" src="assets/al/icons/stadium_ticket.webp?v=188&b=219" alt="" width="15" height="15" draggable="false"><em>' + esc(T('쿠폰')) + '</em>' +
       '<i class="tb-gb cpn' + (couponUsedList().length >= COUPON_CODES.length ? ' hide' : '') + '">' + (COUPON_CODES.length - couponUsedList().length) + '</i></button>' +
       /* v47 — 어느 탭에서든 한 번에 여는 초보 감독 도감 */
       /* v68 — 4단계 진행 배지(n/4)를 버튼 안에 접어 두고, 누르면 4단계 가이드 모달이 열린다 */
@@ -7846,15 +7847,15 @@
         tcMatchHTML(prepH) +
         nextUpHTML() +
         '</div><div class="lb-cta"><div class="lb-cta-row"><button class="lb-kickbtn' + (isCup ? ' cup' : '') + '" data-act="kickoff">' +
-        (isCup ? '🏆 ' : '⚽ ') +
+        (isCup ? '<img class="lb-kb-ico" src="assets/al/icons/trophy_gold.webp?v=188&b=219" alt="" width="16" height="16" draggable="false">' : '<img class="lb-kb-ico" src="assets/al/icons/soccer_ball.webp?v=188&b=219" alt="" width="16" height="16" draggable="false">') +
         (S.condition < COND_GATE ? '컨디션 회복 후 킥오프 · ' + S.condition : (isCup ? 'FA컵 ' + cupNx.round + ' 킥오프' : '킥오프')) + ' <i>›</i></button>' +
         condBarHTML() +
         '</div>' +
         '<div class="lb-mini">' +
-        '<button data-act="scrollto" data-to="home-schedule">통합 일정</button>' +
-        '<button data-act="scrollto" data-to="home-table">순위표</button>' +
-        '<button data-act="scrollto" data-to="home-scout">스카우팅</button>' +
-        '<button data-act="deck">전술 덱</button>' +
+        '<button data-act="scrollto" data-to="home-schedule"><img class="lb-mi" src="assets/al/icons/hourglass_turn.webp?v=188&b=219" alt="" width="12" height="12" draggable="false">' + '통합 일정</button>' +
+        '<button data-act="scrollto" data-to="home-table"><img class="lb-mi" src="assets/al/icons/crown_imperial.webp?v=188&b=219" alt="" width="12" height="12" draggable="false">순위표</button>' +
+        '<button data-act="scrollto" data-to="home-scout"><img class="lb-mi" src="assets/al/icons/magnifying_glass.webp?v=188&b=219" alt="" width="12" height="12" draggable="false">스카우팅</button>' +
+        '<button data-act="deck"><img class="lb-mi" src="assets/al/icons/scroll_tactic.webp?v=188&b=219" alt="" width="12" height="12" draggable="false">전술 덱</button>' +
         (featOn('morale') && S.events && S.events.pending ? '<button class="ev" data-act="eventopen">🎉 라커룸</button>' : '') +
         (retireAskOf().length ? '<button class="ev" data-act="retireask">👋 은퇴 제안 ' + retireAskOf().length + '</button>' : '') +
         (ensureV78().story.pending ? '<button class="ev story" data-act="storyopen">📨 편지</button>' : '') +
@@ -7876,24 +7877,29 @@
       '<button class="lb-tile t-squad" data-act="lobbygo" data-tab="squad">' +
       '<i class="lb-art" style="background-image:url(assets/lobby/locker-tactics.webp)"></i>' +
       '<span class="lb-shade"></span>' +
+      /* v188 — al-office 2.5D 아이콘(타일 구조·문구는 그대로, 모서리에만) */
+      '<i class="lb-ico"><img src="assets/al/icons/shield_emblem.webp?v=188&b=219" alt="" width="22" height="22" draggable="false"></i>' +
       '<b class="lb-ttl">나의 팀 · 전술</b>' +
       '<span class="lb-sub">' + S.formation + ' · 조직 ' + chem + '</span>' +
       '<em class="lb-go">›</em></button>' +
       '<button class="lb-tile t-youth" data-act="lobbygo" data-tab="club" data-sub="youth">' +
       '<i class="lb-art" style="background-image:url(assets/lobby/youth-night.webp)"></i>' +
       '<span class="lb-shade"></span>' +
+      '<i class="lb-ico"><img src="assets/al/icons/soccer_ball.webp?v=188&b=219" alt="" width="22" height="22" draggable="false"></i>' +
       '<b class="lb-ttl">유소년 아카데미</b>' +
       '<span class="lb-sub">' + (gradAskN ? '졸업 대기 ' + gradAskN + '명' : '유망주 ' + yNow + '명' + (yPot ? ' · 잠재 ' + yPot : '')) + '</span>' +
       '<em class="lb-go">›</em></button>' +
       '<button class="lb-tile t-record" data-act="lobbygo" data-tab="club" data-sub="record">' +
       '<i class="lb-art" style="background-image:url(assets/lobby/trophy-room.webp)"></i>' +
       '<span class="lb-shade"></span>' +
+      '<i class="lb-ico"><img src="assets/al/icons/trophy_gold.webp?v=188&b=219" alt="" width="22" height="22" draggable="false"></i>' +
       '<b class="lb-ttl">명예의 전당 · 기록</b>' +
       '<span class="lb-sub">' + divName(S.division) + ' ' + rank + '위 · 통산 ' + S.totals.matches + '경기</span>' +
       '<em class="lb-go">›</em></button>' +
       '<button class="lb-tile t-market" data-act="lobbygo" data-tab="shop">' +
       '<i class="lb-art" style="background-image:url(assets/lobby/transfer-stage.webp)"></i>' +
       '<span class="lb-shade"></span>' +
+      '<i class="lb-ico"><img src="assets/al/icons/contract_scroll.webp?v=188&b=219" alt="" width="22" height="22" draggable="false"></i>' +
       '<b class="lb-ttl">이적시장 · 스카우트</b>' +
       '<span class="lb-sub">' + mktTileLabel() + '</span>' +
       '<em class="lb-go">›</em></button>';
