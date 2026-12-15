@@ -26,8 +26,32 @@ body:not(.lang-ko) #modal .sheet .sec-item .si-tx b { font-size: 9px; }
 
 /* ── ② 유소년 카드: 하단 줄이 액션 바에 가리지 않게 ────────────── */
 #modal .sheet .youth-card { padding-bottom: 66px; }
-body:not(.lang-ko) #modal .sheet .youth-card { padding-bottom: 78px; }
+body:not(.lang-ko) #modal .sheet .youth-card { padding-bottom: 92px; }
 #modal .sheet .youth-card .yth .pot { white-space: normal; word-break: keep-all; }
+/* 액션 바 뒤로 카드 글자가 비쳐 보이지 않게 바탕을 준다(v177 의 다른 고정 바와 같은 방식) */
+#modal .sheet .youth-acts {
+  background: linear-gradient(180deg, rgba(20, 58, 49, .97), rgba(16, 47, 40, .99));
+  border-top: 1px solid rgba(200, 241, 105, .18);
+  box-shadow: 0 -6px 12px rgba(0, 0, 0, .28);
+}
+body:not(.lang-ko) #modal .sheet .youth-card .yth .pot { font-size: 7px; line-height: 1.1; }
+body:not(.lang-ko) #modal .sheet .youth-card .yth .nm { font-size: 8.5px; }
+/* 액션 바가 두 줄로 늘어나 카드를 덮지 않게(es·pt 의 긴 라벨) — 한 줄 유지 + 글자 축소 */
+body:not(.lang-ko) #modal .sheet .youth-acts {
+  flex-wrap: nowrap;
+  gap: 3px;
+  padding-top: 4px;
+}
+body:not(.lang-ko) #modal .sheet .youth-acts > button,
+body:not(.lang-ko) #modal .sheet .youth-acts > .btn {
+  font-size: 7.5px;
+  padding: 3px 4px;
+  letter-spacing: -.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
 
 /* ── ③ 스쿼드 감독 strip: 이름 · 밸런스 · 지시를 두 줄까지 ─────── */
 body:not(.lang-ko) .mgr-sub,
