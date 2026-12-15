@@ -12973,7 +12973,8 @@
     shownReport = r;
     m.className = 'on';
     m.setAttribute('data-report', '1');
-    m.innerHTML = '<div class="sheet"><div class="sheet-head"><b>경기 결과</b>' +
+    /* v188 — 결과서 제목 옆에 al-office 트로피 아이콘(주요 지점) */
+    m.innerHTML = '<div class="sheet"><div class="sheet-head"><img class="sh-ico" src="assets/al/icons/trophy_gold.webp?v=188&b=219" alt="" width="16" height="16" draggable="false"><b>경기 결과</b>' +
       '<span class="tiny muted">시즌 ' + r.season + ' · ' + r.roundLabel + '</span>' +
       '<button class="x" data-act="closemodal">닫기 ✕</button></div>' +
       '<div class="sheet-body">' + reportHTML(r) + '</div></div>';
