@@ -4456,6 +4456,490 @@
       v180t.drawn = (v180t.drawn || 0) + 1;
     }
   }
+
+  /* ═════════ v183 — 경기력 2차: 레스트 디펜스 · 실제 추월 · 박스 선진입 · 마중/지터 · 슛 각도 ═════════
+     호진님 가로 풀타임 피드백(2026-12-15 05:21): "선수들이 슬롯 따라 함께 이동하는 토큰처럼 보인다".
+       ① 레스트 디펜스 — 공격 전환에도 CB 2 + DM 1(최대 3)이 하프라인~센터서클 뒤에 남는다
+       ② 풀백 실제 추월 — 윙어가 안으로 접을 때 같은 쪽 풀백이 터치라인 레인으로 '앞질러' 달린다(줄서기 금지)
+       ③ 크로스 전 박스 선진입 — 측면 돌파 국면이 서면 박스 슬롯 공격수가 크로스 전에 박스 안에 도착한다
+       ④ 패스 마중(1.5~2.5유닛) + 패스 직후 지원 유지(1.2~1.8초) + 출발 지터(0.08~0.32초)
+       ⑤ 슛 각도 — 최근접 수비수 1명이 슛 차단선으로 좁히고, GK가 2~3유닛 전진해 각도를 좁힌 뒤 복귀
+       ⑥ 문구 싱크 — 깊은 지역에서 넘긴 스루패스에 '스루패스' 문구가 먼저 뜨지 않게
+     판정(xG·확률·트래핑·체력 곡선)은 한 줄도 건드리지 않는다. 목표 좌표와 이동 속도만 손댄다. */
+  var V183 = {
+    on: true,
+    /* 검수 하네스가 축별로 끄고 회귀 원인을 가른다(일반 플레이는 전부 true) */
+    rest: true, overlap: true, box: true, meet: true, hold: true, jitter: true, shot: true, gk: true, say: true,
+    /* ① 레스트 디펜스 */
+    restN: 3,                     /* 잔류 인원(골키퍼 제외·CB 2 + DM/CM 1) */
+    restP: [0.40, 0.47, 0.56],    /* 1·2·3번째 앵커의 전진 상한(진행도 0=자기 골문) */
+    restGap: 0.05,                /* 공보다 이만큼 뒤에 남는다 */
+    restOnProg: 0.42,             /* 공이 이 진행도를 넘어설 때만 잠근다(빌드업은 그대로) */
+    /* ② 풀백 추월 */
+    ovAheadMin: 4.4, ovAheadMax: 8.6, ovK: 1.30, ovIn: 3.4, ovWrap: 0.26, ovProg: 0.18, ovT: 5.0,
+    /* ③ 박스 선진입 */
+    boxProg: 0.62, boxRunT: 1.8, boxK: 1.22, boxN: 2, boxT: 2.6, fwPush: false, markDeep: false,
+    /* ④ 마중·지원 유지·지터 */
+    meetMin: 1.5, meetMax: 2.5,
+    supT0: 1.2, supT1: 1.8, supW: 0.55,
+    lagMin: 0.08, lagMax: 0.32, lagK: 0.62, lagOpp: 1.15,
+    /* ⑤ 슛 각도 */
+    shotR: 25, shotK: 1.16, guardW: 0.60, guardR: 17,
+    gkAdv: 1.6, gkProg: 0.58, gkEase: 0.10, gkR: 26
+  };
+  function blankV183() {
+    return { frames: 0,
+      restF: 0, restSum: 0, restMin: 99, restViol: 0, restAtkF: 0,
+      ovF: 0, ovOn: 0, ovMax: -99, ovSet: 0, ovSetSum: 0, ovSetN: 0, ovAheadSum: 0, ovAheadN: 0, wrapN: 0,
+      boxF: 0, boxSum: 0, boxMax: 0, boxN: 0, crossN: 0, crossBoxSum: 0, crossBox2: 0,
+      meetN: 0, meetSum: 0, holdF: 0, holdN: 0,
+      lagN: 0, lagSum: 0, lagT: 0, syncF: 0, syncN: 0,
+      shotN: 0, shotF: 0, gkF: 0, gkMax: 0, sayDeep: 0, trace: [] };
+  }
+  var v183t = blankV183();
+  var v183dbg = [];        /* QA 전용 — 크로스 준비 국면 스냅샷(마지막 40개) */
+  /* ① 앵커 — CB 2명(좌→우) + 수비형 미드필더 1명. 없으면 가장 깊은 중앙 미드필더. */
+  var v183Cache = { frame: -1 };
+  function v183Anchors(side) {
+    if (v183Cache.frame !== simFrame) {
+      v183Cache = { frame: simFrame, home: null, away: null, guard: { home: undefined, away: undefined } };
+    }
+    if (v183Cache[side]) { return v183Cache[side]; }
+    var cb = [], dm = [], cm = [], i, p;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.off || p.side !== side || isGK(p)) { continue; }
+      if (p.pos === 'CB') { cb.push(p); }
+      else if (p.pos === 'DM') { dm.push(p); }
+      else if (p.pos === 'CM' || p.pos === 'AM') { cm.push(p); }
+    }
+    cb.sort(function (a, b) { return a.baseX - b.baseX; });
+    dm.sort(function (a, b) { return progressOf(side, a.baseY) - progressOf(side, b.baseY); });
+    cm.sort(function (a, b) { return progressOf(side, a.baseY) - progressOf(side, b.baseY); });
+    var list = cb.slice(0, 2);
+    if (dm.length) { list.push(dm[0]); } else if (cm.length) { list.push(cm[0]); }
+    v183Cache[side] = list.slice(0, clamp(V183.restN || 3, 2, 3));
+    return v183Cache[side];
+  }
+  /* 이 선수가 지켜야 하는 전진 상한(y). null 이면 제한 없음. */
+  function v183RestY(p) {
+    if (!V183.rest || play.phase !== 'play') { return null; }
+    var c = ball.carrier;
+    if (!c || c.side !== p.side || c === p) { return null; }
+    var prog = progressOf(p.side, ball.y);
+    if (prog < V183.restOnProg) { return null; }
+    var list = v183Anchors(p.side), idx = list.indexOf(p);
+    if (idx < 0) { return null; }
+    var capP = (V183.restP[idx] == null ? 0.60 : V183.restP[idx]);
+    capP = Math.min(capP, prog - V183.restGap);
+    if (capP < 0.14) { capP = 0.14; }
+    return progY(p.side, capP);
+  }
+  function v183RestApply(p) {
+    var cy = v183RestY(p);
+    if (cy == null) { return false; }
+    var dir = goalDir(p.side);
+    if (dir < 0) { if (p.ty < cy) { p.ty = cy; } } else if (p.ty > cy) { p.ty = cy; }
+    p.v183Rest = simFrame;
+    return true;
+  }
+  /* ② 같은 쪽 풀백이 이미(또는 직전 프레임에) 추월 주자로 뛰고 있는가 — 윙어 인버트 판정 */
+  function v183MateOverlap(p) {
+    var i, q, dir = goalDir(p.side);
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q === p || q.off || q.side !== p.side || isGK(q)) { continue; }
+      if (!(q.pos === 'LB' || q.pos === 'RB' || q.pos === 'LWB' || q.pos === 'RWB')) { continue; }
+      if (isLeftLane(q) !== isLeftLane(p)) { continue; }
+      if (q.v183OvAt != null && q.v183OvAt >= simFrame - 1) { return true; }
+      if (q.overlapT > 0 && (p.y - q.y) * dir > -1.0) { return true; }
+    }
+    return false;
+  }
+  /* ② 추월 목표 — 윙어 뒤에 줄 서지 않고 바깥 터치라인 레인으로 앞질러 달린다.
+     한 번 열리면 2.6초 유지(p.v183OvT)해 공이 한 번 더 돌아도 추월이 끊기지 않게 한다. */
+  function v183OverlapAt(p, carrier) {
+    if (!V183.overlap || !carrier || carrier.side !== p.side || carrier === p) { return null; }
+    if (!(p.pos === 'LB' || p.pos === 'RB' || p.pos === 'LWB' || p.pos === 'RWB')) { return null; }
+    var left = isLeftLane(p);
+    if ((ball.x < 50) !== left) { return null; }             /* 공이 내 쪽 측면에 있을 때만 */
+    var prog = progressOf(p.side, ball.y);
+    if (prog < 0.40 && !(p.v183OvT > 0)) { return null; }
+    if (!(p.v183OvT > 0)) {
+      if (prog < V183.ovProg) { return null; }
+      p.v183OvT = V183.ovT;
+    }
+    var dir = goalDir(p.side), B = v180BiasOf(p);
+    var prgB = progressOf(p.side, ball.y);
+    /* 공이 아직 깊은 지역이면 '레벨 유지'(공과 같은 높이), 공격 지역이면 추월 */
+    var ahead = prgB >= 0.45 ? (V183.ovAheadMin + (V183.ovAheadMax - V183.ovAheadMin) * B.run) : 2.0;
+    var lim = supportLineY(p.side) - dir * 1.8;
+    var ay = ball.y + dir * ahead;
+    if (dir < 0) { ay = Math.max(ay, lim); } else { ay = Math.min(ay, lim); }
+    if ((ay - ball.y) * dir < 1.0) { return null; }           /* 라인이 막혀 있으면 억지로 넘지 않는다 */
+    p.overlapT = Math.max(p.overlapT || 0, 0.55);
+    p.v183OvAt = simFrame;
+    v183t.ovSet += 1;
+    v183t.ovSetSum += (ay - ball.y) * dir; v183t.ovSetN += 1;
+    return { x: (left ? V183.ovIn : WORLD_W - V183.ovIn), y: ay };
+  }
+  /* ③ 박스 선진입 — 박스 슬롯을 배정받은 공격수가 크로스 전에 박스 안에 서 있게 한다.
+     레스트 디펜스 앵커(CB·DM)는 박스로 보내지 않는다(잔류 인원 보장).
+     한 번 열리면 3초 유지(p.v183BoxT) — 공이 중앙으로 한 번 돌아도 계속 박스를 공격한다. */
+  function v183BoxAt(p, carrier) {
+    if (!V183.box || !carrier || carrier.side !== p.side || carrier === p) { return null; }
+    if (play.phase !== 'play' || !p.boxSlot) { return null; }
+    if (v183Anchors(p.side).indexOf(p) >= 0) { return null; }
+    var prog = progressOf(p.side, ball.y);
+    if (!(p.v183BoxT > 0)) {
+      var wideC = (Math.abs(ball.x - 50) > 24) && (isWingerPos(carrier) || isWingbackPos(carrier) ||
+        carrier.pos === 'LM' || carrier.pos === 'RM' || carrier.pos === 'LB' || carrier.pos === 'RB');
+      if (!wideC || prog < V183.boxProg) { return null; }
+      p.v183BoxT = 3.0;
+    }
+    if (prog < 0.34) { p.v183BoxT = 0; return null; }
+    return { x: p.boxSlot.x, y: p.boxSlot.y, w: 0.55 + 0.45 * clamp((prog - 0.34) / 0.20, 0, 1) };
+  }
+  /* ③-b 박스 선진입 최종 적용 — v145b(최전방 공-연결 유지)·v143 박스 슬롯보다 **뒤에** 걸어,
+     크로스 준비 국면에는 실제로 박스 안에 서게 한다(목표 좌표만·승부 판정 무관). */
+  function v183BoxApply(p) {
+    if (!(p.v183BoxT > 0) || p.v183BoxIdx == null || isGK(p)) { return false; }
+    var dir = goalDir(p.side), gy = attackGoalY(p.side);
+    var bx = p.v183BoxX != null ? p.v183BoxX : 50;
+    var depth = p.v183BoxD != null ? p.v183BoxD : 11 * PITCH_K;
+    p.tx = clamp(bx, 22, 78);
+    p.ty = clamp(gy - dir * depth, 4, WORLD_H - 4);
+    p.v183Box = simFrame;
+    if (!(p.runT > 0) && Math.hypot(p.x - p.tx, p.y - p.ty) > 6) {
+      p.runTo = { x: p.tx, y: p.ty };
+      p.runT = V183.boxRunT;
+    }
+    return true;
+  }
+  /* ③-c 크로스 준비 국면 판정 — 공을 우리가 잡고 있고, 공이 공격 지역 측면에 있을 때. */
+  function v183CrossPrep() {
+    var c = ball.carrier;
+    if (!c || play.phase !== 'play') { return null; }
+    var prog = progressOf(c.side, ball.y);
+    if (prog < V183.boxProg) { return null; }
+    var flank = Math.abs(ball.x - 50) > 22;
+    var wideStage = (play.stage === 'wide' || play.stage === 'final');
+    if (!flank && !wideStage) { return null; }
+    return { side: c.side, carrier: c, prog: prog };
+  }
+  /* ③-d 모든 목표가 잡힌 **뒤에** 한 번에 바로잡는 최종 패스 (v143TargetPass 뒤에 호출).
+     박스 러너 선정과 레스트 앵커 잠금을 여기서 한다 — 다른 시스템이 덮어써도 살아남게. */
+  function v183LatePass() {
+    if (!V183.on) { return; }
+    var i, p, s, side, prep, list, k;
+    /* ① 레스트 디펜스 재잠금 */
+    if (V183.rest) {
+      for (i = 0; i < players.length; i++) {
+        p = players[i];
+        if (p.off || isGK(p)) { continue; }
+        v183RestApply(p);
+      }
+    }
+    /* ② 풀백 실제 추월 — 영역 클램프(수비수 전진 상한)를 넘어 터치라인 레인으로 실제 전진한다.
+       윙어가 안으로 접으면 풀백이 바깥으로 앞질러 오고, 크로스·컷백 각이 열린다. */
+    if (V183.overlap) {
+      for (i = 0; i < players.length; i++) {
+        p = players[i];
+        if (p.off || isGK(p) || !(p.v183OvT > 0)) { continue; }
+        if (v183Anchors(p.side).indexOf(p) >= 0) { continue; }
+        var dirO = goalDir(p.side), BO = v180BiasOf(p), prgO = progressOf(p.side, ball.y);
+        if (prgO < 0.16) { continue; }
+        var advO = prgO >= 0.45 ? (V183.ovAheadMin + (V183.ovAheadMax - V183.ovAheadMin) * BO.run) : 2.0;
+        var tyO = ball.y + dirO * advO;
+        var limO = supportLineY(p.side) - dirO * 1.8;
+        if (dirO < 0) { tyO = Math.max(tyO, limO); } else { tyO = Math.min(tyO, limO); }
+        p.tx = isLeftLane(p) ? V183.ovIn : WORLD_W - V183.ovIn;
+        p.ty = clamp(tyO, 4, WORLD_H - 4);
+        p.overlapT = Math.max(p.overlapT || 0, 0.40);
+        p.v183OvLate = simFrame;
+        if (!(p.runT > 0) && Math.hypot(p.x - p.tx, p.y - p.ty) > 4) {
+          p.runTo = { x: p.tx, y: p.ty };
+          p.runT = 1.2;
+        }
+      }
+    }
+    /* ②-b 최전방 전진 유지 — 우리가 공을 가지고 공이 올라갈수록 최전방도 박스 앞까지 미리 올라서 둔다
+       (그래야 크로스 순간에 박스로 단거리 침투가 된다 — 60유닛 질주를 기다리지 않게) */
+    if (V183.box && V183.fwPush) {
+      var c183p = ball.carrier;
+      if (c183p && play.phase === 'play') {
+        var prgP = progressOf(c183p.side, ball.y);
+        if (prgP >= 0.22) {
+          var fwList = [], q183;
+          for (i = 0; i < players.length; i++) {
+            q183 = players[i];
+            if (q183.side !== c183p.side || q183.off || isGK(q183) || q183 === c183p) { continue; }
+            if (!isFwdGroup(q183)) { continue; }
+            if (v183Anchors(q183.side).indexOf(q183) >= 0) { continue; }
+            if (q183.runT > 0 || ball.receiver === q183 || q183.meetT > 0) { continue; }
+            fwList.push(q183);
+          }
+          fwList.sort(function (a, b) { return progressOf(c183p.side, b.y) - progressOf(c183p.side, a.y); });
+          for (k = 0; k < Math.min(2, fwList.length); k++) {
+            p = fwList[k];
+            var depthF = clamp(62 - prgP * 34, 34, 58);
+            var yF = attackGoalY(p.side) - goalDir(p.side) * depthF;
+            if (Math.abs(p.ty - yF) > 0.5 || Math.abs(p.tx - (50 + (p.baseX < 50 ? -4 : 4))) > 0.5) {
+              p.tx = clamp(50 + (p.baseX < 50 ? -4 : 4), 20, 80);
+              p.ty = clamp(yF, 4, WORLD_H - 4);
+              p.v183FwPush = simFrame;
+            }
+          }
+        }
+      }
+    }
+    /* ③ 박스 선진입 */
+    if (V183.box) {
+      prep = v183CrossPrep();
+      if (prep) {
+        side = prep.side;
+        list = [];
+        for (i = 0; i < players.length; i++) {
+          p = players[i];
+          if (p.side !== side || p.off || isGK(p) || p === prep.carrier) { continue; }
+          if (v183Anchors(side).indexOf(p) >= 0) { continue; }
+          if (!(isFwdGroup(p) || p.pos === 'AM' || p.pos === 'CM' || isWingerPos(p))) { continue; }
+          list.push(p);
+        }
+        list.sort(function (a, b) {
+          var fa = (isFwdGroup(a) ? 2 : (a.pos === 'AM' ? 1 : 0)), fb = (isFwdGroup(b) ? 2 : (b.pos === 'AM' ? 1 : 0));
+          if (fa !== fb) { return fb - fa; }
+          return progressOf(side, b.y) - progressOf(side, a.y);
+        });
+        var nBox = Math.min(V183.boxN || 3, list.length);
+        for (k = 0; k < nBox; k++) {
+          p = list[k];
+          p.v183BoxT = V183.boxT;
+          p.v183BoxIdx = k;
+          /* 공이 왼쪽 측면이면 니어포스트(41)·파포스트(59) 순서 — 좌우 고정 */
+          var nearX = ball.x < 50 ? 42 : 58, farX = 100 - nearX;
+          if (k === 0) { p.v183BoxX = farX; p.v183BoxD = V54.slotFar + 4.6 * PITCH_K; }
+          else if (k === 1) { p.v183BoxX = nearX; p.v183BoxD = V54.slotNear + 4.6 * PITCH_K; }
+          else { p.v183BoxX = 50; p.v183BoxD = V54.slotSpot + 3.8 * PITCH_K; }
+          v183t.boxN += 1;
+        }
+      }
+      for (i = 0; i < players.length; i++) {
+        p = players[i];
+        if (p.off || isGK(p) || !(p.v183BoxT > 0)) { continue; }
+        v183BoxApply(p);
+      }
+    }
+    void s;
+  }
+  /* ④-b 패스 직후 지원 유지 — 패서는 곧장 슬롯으로 복귀하지 않고 1.2~1.8초 전방 지원 자리에 머문다. */
+  function v183PostPass(p) {
+    if (!V183.hold || !p || p.off || isGK(p) || play.phase !== 'play') { return; }
+    if (!(isMidGroup(p) || isFwdGroup(p) || isWingbackPos(p) || p.pos === 'LB' || p.pos === 'RB')) { return; }
+    var B = v180BiasOf(p), dir = goalDir(p.side);
+    var f = 3.6 + B.run * 3.4;
+    var sx = (p.x < 50 ? 1 : -1) * (1.2 + Math.abs(B.x) * 0.35);
+    p.v183SupT = V183.supT0 + (V183.supT1 - V183.supT0) * B.run;
+    p.v183SupTo = { x: clamp(p.x + sx, 4, 96), y: clamp(p.y + dir * f, 4, WORLD_H - 4) };
+    v183t.holdN += 1;
+  }
+  /* ④-c 출발 지터 — 선수 ID 해시로 0.08~0.32초. 공을 잃은 팀은 한 박자 더 늦다. */
+  function v183LagOf(p) {
+    if (p.v183Lag != null) { return p.v183Lag; }
+    var id = (p.player && p.player.id) || p.name || 'x';
+    var h = v180Hash(id);
+    p.v183Lag = V183.lagMin + ((h >>> 7) & 1023) / 1023 * (V183.lagMax - V183.lagMin);
+    return p.v183Lag;
+  }
+  function v183React(side) {
+    if (!V183.jitter || play.phase !== 'play') { return; }
+    var i, p, lg;
+    v183t.lagT += 1;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.off || isGK(p)) { continue; }
+      lg = v183LagOf(p) * (side && p.side !== side ? V183.lagOpp : 1);
+      p.v183Hold = Math.max(p.v183Hold || 0, lg);
+      v183t.lagN += 1; v183t.lagSum += lg;
+    }
+  }
+  /* ⑤ 슛 각도 — 슛 차단선에 가장 가까운 수비수 1명(프레임 캐시). */
+  function v183GuardOf(side) {
+    if (v183Cache.frame !== simFrame) { v183Anchors(side); }
+    if (v183Cache.guard[side] !== undefined) { return v183Cache.guard[side]; }
+    var c = (ball.kind === 'shot') ? ball : ball.carrier;
+    var gy = ownGoalY(side), i, p, best = null, bv = 1e9;
+    if (!c || c.side === side) { v183Cache.guard[side] = null; return null; }
+    var vx = 50 - c.x, vy = gy - c.y, vl = Math.hypot(vx, vy) || 1;
+    var ux = vx / vl, uy = vy / vl;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.side !== side || p.off || isGK(p) || p.pressNow) { continue; }
+      var dx = p.x - c.x, dy = p.y - c.y, dd = Math.hypot(dx, dy);
+      if (dd > V183.guardR) { continue; }
+      if (dx * ux + dy * uy < -1.5) { continue; }
+      var perp = Math.abs(dx * -uy + dy * ux);
+      var val = perp + dd * 0.22 + (isDefGroup(p) ? 0 : 1.2);
+      if (val < bv) { bv = val; best = p; }
+    }
+    v183Cache.guard[side] = best;
+    return best;
+  }
+  function v183ShotGuard(p, tx, ty) {
+    if (!V183.shot || play.phase !== 'play') { return null; }
+    var c = ball.carrier;
+    var threat = null;
+    if (ball.kind === 'shot') { threat = ball; }
+    else if (c && c.side !== p.side) { threat = c; }
+    if (!threat) { return null; }
+    if (c && progressOf(c.side, c.y) < V183.gkProg) { return null; }
+    var gy = ownGoalY(p.side);
+    if (Math.hypot(threat.x - 50, threat.y - gy) > V183.shotR) { return null; }
+    if (v183GuardOf(p.side) !== p) { return null; }
+    var vx = 50 - threat.x, vy = gy - threat.y, vl = Math.hypot(vx, vy) || 1;
+    var dOn = 3.2 + Math.hypot(p.x - threat.x, p.y - threat.y) * 0.16;
+    var bx = clamp(threat.x + (vx / vl) * dOn, 6, 94);
+    var by = clamp(threat.y + (vy / vl) * dOn, 3, WORLD_H - 3);
+    var w = V183.guardW;
+    p.v183Guard = simFrame;
+    v183t.shotN += 1;
+    return { x: tx * (1 - w) + bx * w, y: ty * (1 - w) + by * w };
+  }
+  /* ④-a 공격 목표에 v183 목표(추월·박스 선진입·지원 유지)를 얹는다 — 최종 클램프 전. */
+  function v183AtkShape(p, tx, ty, st, carrier) {
+    var o, w;
+    o = v183OverlapAt(p, carrier);
+    if (o) {
+      tx = tx * 0.16 + o.x * 0.84;
+      ty = ty * 0.16 + o.y * 0.84;
+    }
+    o = v183BoxAt(p, carrier);
+    if (o) {
+      w = clamp(o.w, 0, 1);
+      tx = tx * (1 - w) + o.x * w;
+      ty = ty * (1 - w) + o.y * w;
+      if (!(p.runT > 0) && Math.hypot(p.x - o.x, p.y - o.y) > 7) {
+        p.runTo = { x: o.x, y: o.y };
+        p.runT = V183.boxRunT;
+        v183t.boxN += 1;
+      }
+    }
+    if (V183.hold && p.v183SupT > 0 && p.v183SupTo) {
+      var ws = V183.supW;
+      tx = tx * (1 - ws) + p.v183SupTo.x * ws;
+      ty = ty * (1 - ws) + p.v183SupTo.y * ws;
+      v183t.holdF += 1;
+    }
+    void st;
+    return { x: tx, y: ty };
+  }
+  /* 크로스 순간 박스 인원 계측 — 크로스 올렸는데 박스가 비는 현상이 사라졌는지 */
+  function v183CrossBox(side) {
+    var gy = attackGoalY(side), i, p, n = 0;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.side !== side || p.off || isGK(p)) { continue; }
+      if (Math.abs(p.y - gy) < V54.boxD && p.x > 16 && p.x < 84) { n += 1; }
+    }
+    v183t.crossN += 1; v183t.crossBoxSum += n;
+    if (n >= 2) { v183t.crossBox2 += 1; }
+  }
+  /* 계측 — 레스트 인원·추월·박스 도착·평행 이동(A/B 공통) */
+  function v183Sample() {
+    if (play.phase !== 'play') { return; }
+    var c = ball.carrier;
+    if (!c) { return; }
+    v183t.frames += 1;
+    var atk = c.side, dir = goalDir(atk), i, p, behind = 0, boxN = 0;
+    var gy = attackGoalY(atk);
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.side !== atk || p.off || isGK(p)) { continue; }
+      var pg183 = progressOf(atk, p.y);
+      if (pg183 < 0.49) { behind += 1; }
+      if (Math.abs(p.y - gy) < V54.boxD && p.x > 16 && p.x < 84) { boxN += 1; }
+    }
+    if (progressOf(atk, ball.y) > 0.42) {
+      v183t.restAtkF += 1;
+      v183t.restSum += behind;
+      if (behind < v183t.restMin) { v183t.restMin = behind; }
+      if (behind < 2) { v183t.restViol += 1; }
+    }
+    /* 추월 — 우리가 공을 잡고 공이 공격 지역 측면에 있을 때, 같은 쪽 풀백이 공보다 앞서 있는가 */
+    var wideC = Math.abs(ball.x - 50) > 22 && progressOf(atk, ball.y) >= 0.50;
+    if (wideC) {
+      for (i = 0; i < players.length; i++) {
+        p = players[i];
+        if (p.side !== atk || p.off || isGK(p)) { continue; }
+        if (!(p.pos === 'LB' || p.pos === 'RB' || p.pos === 'LWB' || p.pos === 'RWB')) { continue; }
+        if (isLeftLane(p) !== isLeftLane(c)) { continue; }
+        v183t.ovF += 1;
+        v183t.ovAheadSum += (p.y - c.y) * dir;
+        v183t.ovAheadN += 1;
+        if ((p.y - c.y) * dir > v183t.ovMax) { v183t.ovMax = Math.round((p.y - c.y) * dir * 10) / 10; }
+        if ((p.y - c.y) * dir > 2.2) { v183t.ovOn += 1; }
+        if (v183dbg.length < 40 && (simFrame & 31) === 0) {
+          v183dbg.push({ kind: 'ov', min: Math.round(minute()), fb: p.name, fby: Math.round(p.y),
+            fbt: Math.round(p.ty), fx: Math.round(p.x), ftx: Math.round(p.tx), run: Math.round((p.runT || 0) * 10) / 10,
+            ovt: Math.round((p.v183OvT || 0) * 10) / 10, k: p.kind, bally: Math.round(ball.y), bx: Math.round(ball.x), cn: c.name });
+        }
+        break;
+      }
+    }
+    /* 박스 도착 — 공이 최종 3분의 1 측면(진행도 0.55 이상)인 국면의 박스 인원 */
+    if (progressOf(atk, ball.y) >= 0.60 && Math.abs(ball.x - 50) > 24) {
+      v183t.boxF += 1; v183t.boxSum += boxN;
+      if (boxN > v183t.boxMax) { v183t.boxMax = boxN; }
+      if (v183dbg.length < 40 && (simFrame & 15) === 0) {
+        var s183 = { min: Math.round(minute()), side: atk, prog: Math.round(progressOf(atk, c.y) * 100) / 100,
+          carrier: c.name, cx: Math.round(c.x), cy: Math.round(c.y), boxN: boxN, off: [], fw: [] };
+        for (i = 0; i < players.length; i++) {
+          p = players[i];
+          if (p.off || isGK(p)) { continue; }
+          if (p.side === atk && (isFwdGroup(p) || p.pos === 'AM' || isWingerPos(p))) {
+            s183.fw.push({ n: p.name, pos: p.pos, y: Math.round(p.y), ty: Math.round(p.ty),
+              slot: p.boxSlot ? p.boxSlot.name : null, run: Math.round((p.runT || 0) * 10) / 10 });
+          } else if (p.side !== atk && isDefGroup(p)) {
+            s183.off.push(Math.round(p.y));
+          }
+        }
+        v183dbg.push(s183);
+      }
+    }
+    /* 동기화 — 같은 편 3명 이상이 같은 방향(±12°)·같은 속도(±8%)로 평행 이동하는 프레임 */
+    if ((simFrame & 3) === 0) {
+      var mv = [], i2, q2, sp;
+      for (i2 = 0; i2 < players.length; i2++) {
+        q2 = players[i2];
+        if (q2.side !== atk || q2.off || isGK(q2)) { continue; }
+        sp = Math.hypot(q2.svx || 0, q2.svy || 0);
+        if (sp > 3.2) { mv.push({ a: Math.atan2(q2.svy, q2.svx), s: sp }); }
+      }
+      v183t.syncN += 1;
+      var best = 0, j, k, n, da;
+      for (j = 0; j < mv.length; j++) {
+        n = 0;
+        for (k = 0; k < mv.length; k++) {
+          if (k === j) { continue; }
+          da = Math.abs(Math.atan2(Math.sin(mv[k].a - mv[j].a), Math.cos(mv[k].a - mv[j].a)));
+          if (da < 0.21 && Math.abs(mv[k].s - mv[j].s) < mv[j].s * 0.08) { n += 1; }
+        }
+        if (n > best) { best = n; }
+      }
+      if (best >= 2) { v183t.syncF += 1; }
+    }
+  }
+  function v183Tick(dt) {
+    var i, p;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.v183SupT > 0) { p.v183SupT -= dt; if (p.v183SupT <= 0) { p.v183SupTo = null; } }
+      if (p.v183Hold > 0) { p.v183Hold -= dt; }
+      if (p.v183OvT > 0) { p.v183OvT -= dt; }
+      if (p.v183BoxT > 0) { p.v183BoxT -= dt; }
+    }
+    v183Sample();
+  }
   /* ═════════ v145b — 최전방 '고립' 방지 (호진님 2026-12-11 제보) ═════════
      캡처: 87분 우리 프리킥 장면인데 상대(away) 최전방 1명만 우리 골문 페널티박스 앞에 혼자 박혀 있고,
      나머지 10명은 자기 진영에 있었다. 원인은 ① 공격 목표가 공 위치와 무관하게 포메이션 앵커(최전방 80%)
@@ -6224,6 +6708,8 @@
     v48t = blankV48();                           /* v48 — 슈팅 거리·공중 크로스 계측 초기화 */
     v49t = blankV49();                           /* v49 — 세컨드볼·스위퍼·원투·키퍼 가담 계측 초기화 */
     v180t = blankV180();                         /* v180 — 완급·연쇄·리드패스·태그 계측 초기화 */
+    v183t = blankV183();                         /* v183 — 레스트·추월·박스·마중·지터 계측 초기화 */
+    v183dbg = [];
     play.v180cd = {}; play.v180SwitchT = -99;
     v50t = blankV50();                           /* v50 — 공 물리·트래핑·루즈볼 계측 초기화 */
     ownHalfT = 0;
@@ -8479,6 +8965,8 @@
     /* v180 ⑤ — 태그 수명·대형 계측·역할 연쇄 트리거를 먼저 돌린다 */
     if (V180.on) { v180Tick(dt); }
     else if (play.phase === 'play') { v180SampleShape(); }   /* A/B 공통 계측 */
+    /* v183 — 지원 유지·출발 지터 타이머와 v183 계측(off 일 때도 같은 계측) */
+    if (V183.on) { v183Tick(dt); } else { v183Sample(); }
     var atk = play.atkSide;
     var def = atk === 'home' ? 'away' : 'home';
     var carrier = ball.carrier;
@@ -8560,6 +9048,15 @@
             p.ty = clamp(aimY + (ball.vy || 0) * 0.05, 3, WORLD_H - 3);
             if (!(p.meetT > 0)) { v50t.meetPass += 1; }
             p.meetT = 0.30;
+            /* v183 ④ — 마중: 공이 오는 쪽(패서 방향)으로 1.5~2.5유닛 나와 받는다 */
+            if (V183.on && V183.meet && ball.kind === 'pass' && ball.from) {
+              var fdx = ball.from.x - p.tx, fdy = ball.from.y - p.ty, fl = Math.hypot(fdx, fdy);
+              if (fl > 0.6) {
+                var mm = clamp(fl * 0.34, V183.meetMin, V183.meetMax);
+                p.tx += fdx / fl * mm; p.ty += fdy / fl * mm;
+                v183t.meetN += 1; v183t.meetSum += mm;
+              }
+            }
             p.kind = 'receive';
             continue;
           }
@@ -8589,6 +9086,8 @@
     }
     /* v143 — 박스 침투 인원 · ST/CF 깊이 — 모든 목표가 잡힌 뒤 한 번에 바로잡는다 */
     v143TargetPass();
+    /* v183 ③ — 박스 선진입·레스트 잠금을 마지막에 한 번 더(다른 시스템이 덮어써도 살아남게) */
+    v183LatePass();
     /* ═════════ v75 — 인플레이 수비 질서(안전장치) ═════════
        호진님 지적: "공이 박스로 들어오면 골키퍼는 골라인을 떠나 앞으로 나오는데,
        수비수들은 골키퍼 등 뒤로 내려가 수비한다." 실제 축구에 그런 그림은 없다.
@@ -8730,6 +9229,13 @@
     if (isInverted(p) && Math.abs(p.x - 50) > 24) {
       tx = p.x + (50 - p.x) * 0.30 + avoid * 0.5;
       ty = p.y + dir * 8;
+    }
+    /* v183 ② — 같은 쪽 풀백이 추월해 올라오면 윙어는 터치라인을 비우고 하프스페이스로 접는다 */
+    if (V183.on && V183.overlap && (isWingerPos(p) || p.pos === 'LM' || p.pos === 'RM') &&
+        Math.abs(p.x - 50) > 18 && v183MateOverlap(p)) {
+      tx = p.x + (50 - p.x) * V183.ovWrap + avoid * 0.4;
+      ty = p.y + dir * 8.5;
+      v183t.wrapN += 1;
     }
     /* v180 ⑤ — 1:1 대치 순간 좌우 페인트(0.6초) — 목표만 흔들고 판정은 그대로 */
     if (V180.on) { var v180pc = v180CarryPaint(p, tx, ty); tx = v180pc.x; ty = v180pc.y; }
@@ -9534,6 +10040,11 @@
       var v180a = v180AtkShape(p, tx, ty, st, carrierV);
       tx = v180a.x; ty = v180a.y;
     }
+    /* ═════════ v183 — 풀백 실제 추월 · 크로스 전 박스 선진입 · 패스 후 지원 유지 ═════════ */
+    if (V183.on) {
+      var v183a = v183AtkShape(p, tx, ty, st, carrierV);
+      tx = v183a.x; ty = v183a.y;
+    }
 
     p.tx = clamp(tx, z.xMin, z.xMax);
     p.ty = clamp(ty, a.y - z.fwd - 8, a.y + z.back + 8);
@@ -9565,6 +10076,8 @@
       var t145 = v145bFwTether(p, p.ty);
       if (t145 !== p.ty) { v145bT.fwTether += 1; p.ty = t145; }
     }
+    /* ═════════ v183 ① — 레스트 디펜스: CB 2 + DM 1은 하프라인 뒤를 지킨다(마지막에 한 번 잠근다) ═════════ */
+    if (V183.on) { v183RestApply(p); }
     p.kind = 'atk';
   }
 
@@ -9788,8 +10301,14 @@
     }
     /* ③ 트랩 중 4백은 완전히 같은 y — 일자 하이 라인 */
     if (b.flat && g === 'DF') { ty = b.dfY; }
-    /* 3줄 블록: 자기 라인에서 크게 벗어나지 않게 (DF ±5 / MF·FW ±7) */
+    /* 3줄 블록: 자기 라인에서 크게 벗어나지 않게 (DF ±5 / MF·FW ±7)
+       v183 ③ — 내가 막는 상대가 우리 박스 안까지 내려왔으면 수비수도 박스를 비우지 않고 따라 들어간다 */
     var band = g === 'DF' ? 5 : 7;
+    if (V183.on && V183.box && V183.markDeep && g === 'DF' && p.mark && !p.mark.off &&
+        (p.mark.y - ownGoalY(p.side)) * goalDir(p.side) < V54.boxD + 2) {
+      band = 13;
+      v183t.markDeep = (v183t.markDeep || 0) + 1;
+    }
     ty = clamp(ty, lineY - band, lineY + band);
     /* ═════════ v81 — 공이 우리 진영으로 파고들면 라인 높이에 묶이지 않고 공－골문 사이로 내려선다 ═════════
        호진님: "공격수가 박스 앞까지 치고 들어오는데 수비수들이 하프라인 근처에 남아 골대 앞이 텅 빈다".
@@ -9858,6 +10377,11 @@
       }
     }
     if (V143.on && (!ball.carrier || ball.carrier.side !== p.side)) { tx = v143DefShape(p, tx); }
+    /* ═════════ v183 ⑤ — 슛 각도: 최근접 수비수 1명이 슛 차단선으로 즉시 좁혀든다 ═════════ */
+    if (V183.on) {
+      var v183g = v183ShotGuard(p, tx, ty);
+      if (v183g) { tx = v183g.x; ty = v183g.y; }
+    }
     /* v180 ④ — 수비 대형을 더 좁히고 성향 오프셋만 얹는다(블록 높이·압박 인원은 그대로) */
     if (V180.on && (!ball.carrier || ball.carrier.side !== p.side)) {
       var v180d = v180DefShape(p, tx, ty, g);
@@ -9926,6 +10450,22 @@
        GK 만은 골라인 기준으로 직접 잡는다(골문 바로 앞 1.2~5유닛). */
     p.tx = clamp(tx, 50 - V84.halfW - 1.0, 50 + V84.halfW + 1.0);
     p.ty = gy + dir * clamp(depth, 1.2, 6.0);
+    /* ═════════ v183 ⑤ — GK 각도 전진: 상대가 슈팅 각에 들어오면 골라인에 붙지 않고 2~3유닛 앞으로
+       나와 각도를 좁힌 뒤, 상황이 벗어나면 같은 속도로 복귀한다(판정 xG 는 그대로 — 위치만). ═══════ */
+    if (V183.on && V183.gk && play.phase === 'play') {
+      var c183 = ball.carrier;
+      var sight183 = (ball.kind === 'shot') || (c183 && c183.side !== p.side &&
+        progressOf(c183.side, c183.y) > V183.gkProg && Math.hypot(c183.x - 50, c183.y - gy) < V183.gkR);
+      p.v183GkEase = clamp((p.v183GkEase || 0) + (sight183 ? V183.gkEase : -V183.gkEase * 1.6), 0, 1);
+      if (p.v183GkEase > 0.02) {
+        var adv183 = V183.gkAdv * p.v183GkEase;
+        p.ty = gy + dir * clamp(Math.abs(p.ty - gy) + adv183, 1.2, 6.0 + V183.gkAdv);
+        p.tx = clamp(50 + (ball.x - 50) * (0.60 + p.v183GkEase * 0.10), goalMouthX0() - 0.2, goalMouthX1() + 0.2);
+        v183t.gkF += 1;
+        var out183 = Math.round(Math.abs(p.ty - gy) * 10) / 10;
+        if (out183 > v183t.gkMax) { v183t.gkMax = out183; }
+      }
+    }
     p.kind = 'gk';
     /* v71 계측 — 골라인에서 얼마나 나와 각도를 줄였는가 */
     var dOut = Math.abs(p.ty - gy);
@@ -10336,6 +10876,18 @@
     if (tK143 !== 1) { spd *= tK143; v143t.tempo += 1; }
     /* v180 ① — 완급 대비: 공과 먼 선수는 조깅, 연쇄 런(침투·오버랩·전환)은 번개 스프린트 */
     if (V180.on) { spd *= v180TempoK(p, dToBall, activeNow); }
+    /* v183 ②④⑤ — 풀백 추월 가속 · 전환 직후 지터 억제 · 슛 차단선으로 좁히는 가속 */
+    if (V183.on) {
+      if (V183.jitter && p.v183Hold > 0) { spd *= V183.lagK; }
+      if (V183.overlap && p.v183OvAt != null && p.v183OvAt >= simFrame - 1) { spd *= V183.ovK; }
+      if (V183.shot && p.v183Guard === simFrame) { spd *= V183.shotK; }
+      if (V183.box && p.v183Box != null && p.v183Box >= simFrame - 1) { spd *= V183.boxK; }
+      if (V183.box && (p.v183BoxT > 0 || p.v183OvT > 0) && v183t.trace.length < 140 && (simFrame & 7) === 0) {
+        v183t.trace.push({ n: p.name, x: Math.round(p.x), y: Math.round(p.y), ty: Math.round(p.ty),
+          s: Math.round(spd * 10) / 10, v: Math.round(Math.hypot(p.svx || 0, p.svy || 0) * 10) / 10,
+          r: Math.round((p.runT || 0) * 10) / 10, t: Math.round((p.v183BoxT || 0) * 10) / 10, k: p.kind, ph: play.phase });
+      }
+    }
     spd = v149Speed(spd);                 /* v149 ⑥ — 인플레이 이동 속도 정규화 */
     p.sprint = spd >= 13.4;
     if (p.sprint) { v180t.sprFrames = (v180t.sprFrames || 0) + 1; }   /* v180 계측 — 전력 질주 프레임(A/B 공통) */
@@ -10862,6 +11414,8 @@
     play.atkSide = p.side;
     play.looseT = 0;
     if (prev && prev !== p.side) {
+      /* v183 ④-c — 공수 전환 순간, 선수마다 0.08~0.32초 출발 시차(동기화 이동 제거) */
+      if (V183.on) { v183React(p.side); }
       onTurnover(prev, p);
     }
     if (p.side === 'home') { charge(0.4); }
@@ -11872,9 +12426,19 @@
       tx = clamp(q.x + (q.baseX < 50 ? 2 : -2) + range(-err, err), q.zone.xMin, q.zone.xMax);
       ty = clamp(q.y + dir * (msk ? 15 : 11), q.zone.yMin, q.zone.yMax);
       q.throughRun = { x: tx, y: ty, t: 1.8 };
-      bubble(p, '⚡ 스루패스!', '#9ff0c4', 1.3);
+      /* v183 ® — 문구 싱크: 자기 진영 깊은 곳에서 넘긴 공에 '스루패스'가 먼저 뜨지 않게 한다
+         (호진님 제보: 볼은 우리 골키퍼 앞인데 상단에 '스루패스' 표시) */
+      var deepThru183 = progressOf(p.side, p.y) < 0.46;
+      if (V183.on && V183.say && deepThru183) {
+        bubble(p, v180Txt('⚡ 전진 패스!'), '#9ff0c4', 1.1);
+        v183t.sayDeep += 1;
+      } else {
+        bubble(p, '⚡ 스루패스!', '#9ff0c4', 1.3);
+      }
       muNote(p.side, 'space');
     } else if (type === 'cross') {
+      /* v183 ③ — 크로스 순간 박스 인원 계측(공중 크로스 경로로 빠져도 센다) */
+      if (V183.on) { v183CrossBox(p.side); }
       /* v48 — 인플레이 공중 크로스: 박스 안 타깃에게 포물선으로 올리고 도착 시 공중 경합으로 해소 */
       if (airCrossOK(p, q)) {
         launchAirCross(p, q);
@@ -11883,8 +12447,7 @@
       tx = clamp(50 + (q.baseX - 50) * 0.3 + range(-4, 4), 34, 66);
       ty = attackGoalY(p.side) - dir * 12;
       q.throughRun = { x: tx, y: ty, t: 1.6 };
-      bubble(p, '🎯 크로스!', '#ffd98a', 1.3);
-      muNote(p.side, 'wing');
+      bubble(p, '🎯 크로스!', '#ffd98a', 1.3);      muNote(p.side, 'wing');
       say(U.josa(short(p.name), '이/가') + ' 측면에서 크로스를 올립니다!', 'normal');
     } else if (type === 'cutback') {
       /* v19 ① — 컷백: 터치라인에서 골문 앞으로 낮게 갈라 준다 */
@@ -11977,6 +12540,8 @@
     if (typeof opt.speed === 'number') { speed = opt.speed; }
     /* v82 ④ — 주고 뛰기 표식: 패스한 미드필더·공격수는 1.3초 안에 침투 후보가 된다 */
     if (V82.on && !isGK(p) && (isMidGroup(p) || isFwdGroup(p))) { p.passT = simTime; }
+    /* v183 ④-b — 패스한 CM·DM·WB·공격수는 슬롯으로 곧장 복귀하지 않고 1.2~1.8초 전방 지원 자리를 지킨다 */
+    if (V183.on && V183.hold && q) { v183PostPass(p); }
     /* v82 ④ — 컷백이 오버래핑에서 나왔는지 계측 */
     if (V82.on && type === 'cutback' && ((p.overlapT || 0) > 0 || (q.overlapT || 0) > 0)) { v82t.cutOverlap += 1; }
     /* v14 계측: 패스 종류별 카운트 */
@@ -12067,7 +12632,8 @@
         U.josa(short(p.name), '이/가') + ' 간결하게 연결합니다.',
         U.josa(short(p.name), '의') + ' 정확한 전진 패스!',
         '패스 한 번에 수비 라인이 흔들립니다!',
-        type === 'through' ? '수비 뒷공간으로 날카로운 스루패스!' : '중원에서 볼이 돌아갑니다.'
+        (type === 'through' && (!V183.on || progressOf(p.side, p.y) >= 0.46))
+          ? '수비 뒷공간으로 날카로운 스루패스!' : '중원에서 볼이 돌아갑니다.'
       ]), 'normal');
     }
     /* v19 ① — 원투(월 패스): 공격 진영에서 미드필더·공격수가 준 패스에, 준 선수가
@@ -23439,6 +24005,60 @@
     if (typeof on === 'boolean') { V180.on = on; }
     if (tune) { for (var k in tune) { if (tune.hasOwnProperty(k) && V180.hasOwnProperty(k)) { V180[k] = tune[k]; } } }
     return { on: V180.on, cfg: V180 };
+  };
+  /* ═════════ v183 QA 훅 — 경기력 2차 계측 ═════════
+     v182 와 같은 시드로 90분을 돌려 비교한다:
+       · rest: 공격 중 하프라인 뒤에 남은 필드 플레이어(평균/최소) · 2명 미만 위반 프레임
+       · ov  : 같은 쪽 윙어 뒤에 줄 서지 않고 앞선 풀백 프레임·평균 추월 거리
+       · box : 크로스 준비 국면의 박스 인원 · 크로스 순간 박스 인원(2명 이상 비율)
+       · meet/hold/lag : 마중·패스 후 지원 유지·출발 지터
+       · sync: 같은 방향·같은 속도로 평행 이동하는 3명 이상 프레임(높을수록 기계적)
+       · shot/gk: 슛 차단선 좁히기·GK 전진 프레임과 최대 전진 거리
+       · stam: 경기 종료 시 체력(평균/최저) — 회귀 확인 */
+  M.v183 = function () {
+    var i, p, st = { home: { sum: 0, n: 0, min: 100 }, away: { sum: 0, n: 0, min: 100 } };
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.off || !p.player) { continue; }
+      var s = p.stam;
+      if (typeof s !== 'number' || isNaN(s)) { continue; }
+      st[p.side].sum += s; st[p.side].n += 1;
+      if (s < st[p.side].min) { st[p.side].min = s; }
+    }
+    var out = { on: V183.on, cfg: V183, frames: v183t.frames,
+      rest: { atkF: v183t.restAtkF, atkPresent: v183t.restSum, avg: 0, min: v183t.restMin, viol: v183t.restViol, pctViol: 0 },
+      ov: { frames: v183t.ovF, on: v183t.ovOn, max: v183t.ovMax, set: v183t.ovSet, ahead: 0, wrap: v183t.wrapN },
+      box: { frames: v183t.boxF, avg: 0, max: v183t.boxMax, runs: v183t.boxN,
+        cross: v183t.crossN, crossAvg: 0, cross2: v183t.crossBox2, cross2Pct: 0 },
+      meet: { n: v183t.meetN, avg: 0 }, hold: { n: v183t.holdN, frames: v183t.holdF },
+      lag: { n: v183t.lagN, t: v183t.lagT, avg: 0 }, sync: { n: v183t.syncN, frames: v183t.syncF, pct: 0 },
+      dbg: v183dbg.slice(0, 40), trace: v183t.trace.slice(0, 140),
+      shot: { guard: v183t.shotN, frames: v183t.shotF }, gk: { frames: v183t.gkF, max: v183t.gkMax },
+      say: { deep: v183t.sayDeep },
+      stam: { home: { avg: 0, min: 0 }, away: { avg: 0, min: 0 } } };
+    if (v183t.restAtkF) {
+      out.rest.avg = Math.round(v183t.restSum / v183t.restAtkF * 100) / 100;
+      out.rest.pctViol = Math.round(v183t.restViol / v183t.restAtkF * 1000) / 10;
+    }
+    if (v183t.ovAheadN) { out.ov.ahead = Math.round(v183t.ovAheadSum / v183t.ovAheadN * 10) / 10; }
+    if (v183t.ovSetN) { out.ov.setAhead = Math.round(v183t.ovSetSum / v183t.ovSetN * 10) / 10; }
+    if (v183t.ovF) { out.ov.pctOn = Math.round(v183t.ovOn / v183t.ovF * 1000) / 10; }
+    if (v183t.boxF) { out.box.avg = Math.round(v183t.boxSum / v183t.boxF * 100) / 100; }
+    if (v183t.crossN) { out.box.crossAvg = Math.round(v183t.crossBoxSum / v183t.crossN * 100) / 100; out.box.cross2Pct = Math.round(v183t.crossBox2 / v183t.crossN * 1000) / 10; }
+    if (v183t.meetN) { out.meet.avg = Math.round(v183t.meetSum / v183t.meetN * 10) / 10; }
+    if (v183t.lagN) { out.lag.avg = Math.round(v183t.lagSum / v183t.lagN * 100) / 100; }
+    if (v183t.syncN) { out.sync.pct = Math.round(v183t.syncF / v183t.syncN * 1000) / 10; }
+    ['home', 'away'].forEach(function (k) {
+      out.stam[k].avg = st[k].n ? Math.round(st[k].sum / st[k].n * 10) / 10 : 0;
+      out.stam[k].min = Math.round(st[k].min * 10) / 10;
+    });
+    return out;
+  };
+  /* v183 A/B — 같은 빌드에서 v182 동작(V183 off)과 v183 동작을 번갈아 잰다. */
+  M.qaV183 = function (on, tune) {
+    if (typeof on === 'boolean') { V183.on = on; }
+    if (tune) { for (var k in tune) { if (tune.hasOwnProperty(k) && V183.hasOwnProperty(k)) { V183[k] = tune[k]; } } }
+    return { on: V183.on, cfg: V183 };
   };
 
   M.v49 = function () {
