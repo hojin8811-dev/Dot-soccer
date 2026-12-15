@@ -12770,6 +12770,12 @@
       '<div class="cr1-chips">' + chips + '</div></div>';
   }
 
+  /* v187 ② — 결과서 수치 한 칸을 '우리 : 상대'로 적는다. 팀별 집계가 없으면(옛 결과 객체) 합계만.
+     엔진 집계(stats.passesHome/Away · tacklesHome/Away)를 그대로 쓰므로 화면 숫자 = 판정 숫자. */
+  function splitStat(h, a, total) {
+    if (typeof h === 'number' && typeof a === 'number') { return h + ' : ' + a; }
+    return (total == null ? 0 : total) + '';
+  }
   function reportHTML(r) {
     var i, goals = '', caut = '', pts = '', car = '';    if (!r.goals.length) { goals = '<div class="rline empty">득점 없음</div>'; }
     for (i = 0; i < r.goals.length; i++) {
@@ -12898,7 +12904,11 @@
       '<div class="rline"><span>슛</span><b style="margin-left:auto">' + r.shots.home + ' : ' + r.shots.away + '</b></div>' +
       /* v186 ④ — 선방은 **우리 : 상대**로 나눠 적는다. 예전 한 칸(합산)은 상대 슈팅 2회인 경기에도
          양 팀 선방을 더해 '6회'로 보였다(호진님 제보). */
-      '<div class="rline"><span>패스 · 태클</span><b style="margin-left:auto">' + r.passes + ' · ' + r.tackles + '</b></div>' +
+      /* v187 ② — 패스·태클도 우리 : 상대 두 줄로(예전엔 양 팀 합산 한 칸이었다). */
+      '<div class="rline"><span>패스</span><b style="margin-left:auto">' + splitStat(r.passesHome, r.passesAway, r.passes) +
+        '<span class="tiny muted"> (우리 : 상대)</span></b></div>' +
+      '<div class="rline"><span>태클</span><b style="margin-left:auto">' + splitStat(r.tacklesHome, r.tacklesAway, r.tackles) +
+        '<span class="tiny muted"> (우리 : 상대)</span></b></div>' +
       '<div class="rline"><span>선방</span><b style="margin-left:auto">' + r.saves + (typeof r.savesAway === 'number' ? ' : ' + r.savesAway : '') +
         '<span class="tiny muted"> (우리 : 상대)</span></b></div>' +
       (r.cond ? '<div class="rline"><span>컨디션</span><b style="margin-left:auto">' + r.cond.before + ' → ' + r.cond.after +
@@ -14497,6 +14507,11 @@
       shots: res.shots,
       passes: res.passes,
       tackles: res.tackles,
+      /* v187 ② — 결과서 '패스 · 태클'을 우리 : 상대 두 줄로 적는다(팀별 집계). */
+      passesHome: (typeof res.passesHome === 'number') ? res.passesHome : null,
+      passesAway: (typeof res.passesAway === 'number') ? res.passesAway : null,
+      tacklesHome: (typeof res.tacklesHome === 'number') ? res.tacklesHome : null,
+      tacklesAway: (typeof res.tacklesAway === 'number') ? res.tacklesAway : null,
       /* v186 ④ — 우리 선방과 상대 선방을 함께 넘긴다(결과서 '선방 우리 : 상대') */
       saves: res.saves,
       savesAway: (typeof res.savesAway === 'number') ? res.savesAway : 0,

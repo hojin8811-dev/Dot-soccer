@@ -1143,7 +1143,10 @@
   /* v186 ④ — 선방을 홈·원정으로 나눈다(합산 값이 화면에 '우리 선방'으로 보이던 오류).
      savesHome/savesAway 는 **유효슈팅을 실제로 막은 횟수**(save())만 센다.
      claims = 골키퍼가 크로스·코너 공중볼을 잡아낸 횟수 · savesNoGk = 골키퍼 없이 막힌 슛. */
-  var stats = { passes: 0, tackles: 0, saves: 0, savesHome: 0, savesAway: 0, claims: 0, savesNoGk: 0, interceptions: 0 };
+  /* v187 ② — 패스·태클도 **우리 : 상대**로 나눠 센다(결과서 '패스 · 태클'이 양 팀 합산이던 것).
+     passes/tackles 는 합계로 남겨 두어 기존 계측·평점·수석코치 총평은 그대로 쓴다. */
+  var stats = { passes: 0, passesHome: 0, passesAway: 0, tackles: 0, tacklesHome: 0, tacklesAway: 0,
+                saves: 0, savesHome: 0, savesAway: 0, claims: 0, savesNoGk: 0, interceptions: 0 };
   var spriteCache = {};
   var lastScorerSide = 'home';
   var goals = [];
@@ -6749,7 +6752,8 @@
     simFrame = 0; v50Why = null; actionTimer = 0;
     goalStats = { homeShots: 0, awayShots: 0 };
     homeXg = 0; awayXg = 0;
-    stats = { passes: 0, tackles: 0, saves: 0, savesHome: 0, savesAway: 0, claims: 0, savesNoGk: 0, interceptions: 0 };
+    stats = { passes: 0, passesHome: 0, passesAway: 0, tackles: 0, tacklesHome: 0, tacklesAway: 0,
+              saves: 0, savesHome: 0, savesAway: 0, claims: 0, savesNoGk: 0, interceptions: 0 };
     goals = []; cautions = [];
     tele = blankTele();
     v15 = blankV15();
@@ -7446,6 +7450,8 @@
   M.stats = function () {
     return {
       passes: stats.passes, tackles: stats.tackles, saves: stats.saves,
+      passesHome: stats.passesHome, passesAway: stats.passesAway,
+      tacklesHome: stats.tacklesHome, tacklesAway: stats.tacklesAway,
       savesHome: stats.savesHome, savesAway: stats.savesAway, claims: stats.claims, savesNoGk: stats.savesNoGk,
       interceptions: stats.interceptions,
       shots: goalStats, cautions: cautions.length, goals: goals.length, minute: minute(),
@@ -12751,6 +12757,7 @@
     ball.assistT = simTime;            /* v138 — 도움 인정 시각 */
     ball.passFlag = true;              /* v18 ④ 계측: 이 공은 '패스'에서 나왔다 */
     stats.passes++;
+    if (p.side === 'home') { stats.passesHome++; } else { stats.passesAway++; }
     /* v186 ⑥ — 패스 가산을 0.4 → 0.25 로 낮춘다(시간당 상승과 겹쳐 후반 100 고정의 주 원인이었다) */
     if (p.side === 'home') { charge((V186.on && V186.mom ? 0.25 : 0.4) + (buffOf('tiki') > 0 ? 0.28 : 0) + (buffOf('build') > 0 ? 0.24 : 0)); }
     play.passLine = {
@@ -14947,6 +14954,7 @@
     if (V98.on && V98.subOn) { v98t.sub.cro += 1; }
     tgt.throughRun = { x: tx, y: ty, t: 1.4 };
     stats.passes++;
+    if (side === 'home') { stats.passesHome++; } else { stats.passesAway++; }
     v35t.cross[side] += 1;
     v48t.airCross[side] += 1;
     v29t.arcCross += 1;
@@ -16049,6 +16057,7 @@
         Math.abs(carrier.x - 50) < 30 && chance(V54.legendWallK)) {
       legendFire(defender, wls, '위기 1:1에서 공을 확실하게 걷어냅니다');
       stats.tackles += 1;
+      if (defender.side === 'home') { stats.tacklesHome++; } else { stats.tacklesAway++; }
       addRating(defender, 0.30);
       addRating(carrier, -0.10);
       carrier.stun = 0.5;
@@ -16257,6 +16266,7 @@
       return;
     }
     stats.tackles++;
+    if (defender.side === 'home') { stats.tacklesHome++; } else { stats.tacklesAway++; }
     if (V98.on && V98.subOn) { v98t.ab.duelWin[defender.side] += 1; }
     if (defender.rt) { defender.rt.tk += 1; defender.rt.dw += 1; }
     addRating(defender, 0.18);
@@ -19078,6 +19088,9 @@
       shots: { home: goalStats.homeShots, away: goalStats.awayShots },
       passes: stats.passes,
       tackles: stats.tackles,
+      /* v187 ② — 결과서 '패스 · 태클'을 우리 : 상대 두 줄로 적기 위해 팀별 값을 함께 넘긴다. */
+      passesHome: stats.passesHome, passesAway: stats.passesAway,
+      tacklesHome: stats.tacklesHome, tacklesAway: stats.tacklesAway,
       /* v186 ④ — 화면의 '선방'은 **우리 골키퍼의 선방**. 상대 선방은 savesAway 로 따로 넘긴다. */
       saves: V186.on ? stats.savesHome : stats.saves,
       savesAway: V186.on ? stats.savesAway : 0,
