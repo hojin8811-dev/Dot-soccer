@@ -4212,11 +4212,11 @@
   /* ① 완급 — 연쇄 런은 번개, 공과 먼 선수는 조깅(씬 유지). */
   function v180TempoK(p, dToBall, activeNow) {
     if (!V180.tempo || isGK(p) || play.phase !== 'play') { return 1; }
-    if (p.v180Run && p.v180Run.t > 0) { v180t.sprint += 1; return V180.sprint; }
+    if (p.v180Run && p.v180Run.t > 0) { v180t.sprint += 1; v180t.sprChain = (v180t.sprChain || 0) + 1; return V180.sprint; }
     if (activeNow || ball.carrier === p) { return 1; }
     /* 달리는 중인 선수는 '의도가 보이는' 만큼만 한 발 더 — 오버랩 > 침투 > 주고뛰기 */
-    if (p.overlapT > 0) { v180t.sprint += 1; return 1.18; }
-    if (p.runT > 0 || p.throughRun) { v180t.sprint += 1; return 1.10; }
+    if (p.overlapT > 0) { v180t.sprint += 1; v180t.sprRun = (v180t.sprRun || 0) + 1; return 1.18; }
+    if (p.runT > 0 || p.throughRun) { v180t.sprint += 1; v180t.sprRun = (v180t.sprRun || 0) + 1; return 1.10; }
     if (p.meetT > 0) { return 1.06; }
     var dTar = Math.hypot((p.tx || p.x) - p.x, (p.ty || p.y) - p.y);
     /* 조깅은 '제자리에서 공을 지켜보는' 선수에게만 — 자기 자리로 이동 중인 선수는
@@ -4268,12 +4268,15 @@
     /* ②-A 폴스나인(CF)이 내려오면 → 양쪽 윙어가 동시에 수비 뒷공간 대각선 침투 */
     if (prog < 0.68 && (st === 'build' || st === 'mid') && ready('f9' + side, 9)) {
       /* 폴스나인 롤이 없어도 '내려온 최전방(CF)'이면 같은 콤보 — 창단 기본 선수단에서도 보인다 */
-      var f9 = null;
+      var f9 = null, f9prog = 1.01;
       for (i = 0; i < players.length; i++) {
         p = players[i];
         if (p.side !== side || p.off || isGK(p) || p === carrier) { continue; }
-        if (mroleOf(p) === 'false9' || p.f9State === 'drop') { f9 = p; break; }
-        if (p.pos === 'CF' && !f9) { f9 = p; }
+        if (!isFwdGroup(p) && mroleOf(p) !== 'false9') { continue; }
+        var p9 = progressOf(side, p.y);
+        if (mroleOf(p) === 'false9' || p.pos === 'CF' || p9 < 0.58) {
+          if (p9 < f9prog) { f9prog = p9; f9 = p; }     /* 가장 깊이 내려온 최전방 */
+        }
       }
       if (f9) {
         var line9 = offsideLineY(side === 'home' ? 'away' : 'home'), n9 = 0;
@@ -4310,7 +4313,7 @@
     var longTo = (ball.kind === 'pass' && ball.receiver && !isGK(ball.receiver) &&
       (mroleOf(ball.receiver) === 'target' || (isFwdGroup(ball.receiver) && (ball.z || 0) > 0.6)));
     var tgtHold = ((mroleOf(carrier) === 'target' ||
-      (isFwdGroup(carrier) && carrier.player && carrier.player.stats && carrier.player.stats.phy >= 72)) && prog > 0.55);
+      (isFwdGroup(carrier) && carrier.player && carrier.player.stats && carrier.player.stats.phy >= 66)) && prog > 0.55);
     if ((longTo || tgtHold) && ready('tgt' + side, 9)) {
       var nC = 0;
       for (i = 0; i < players.length; i++) {
@@ -4326,7 +4329,7 @@
     /* ②-D 레지스타·BPD가 CB 사이로 내려오면 → 반대편 윙어에게 전환 로빙패스 비중 상향 */
     var deepRole = (mroleOf(carrier) === 'regista' || mroleOf(carrier) === 'bpd');
     var deepBase = !deepRole && st === 'build' && (carrier.pos === 'DM' || carrier.pos === 'CB') &&
-      carrier.player && carrier.player.stats && carrier.player.stats.pas >= 72;
+      carrier.player && carrier.player.stats && carrier.player.stats.pas >= 66;
     var deep = (deepRole || deepBase) && st === 'build';
     if (deep && ready('reg' + side, 12)) {
       var far = null, farD = -1;

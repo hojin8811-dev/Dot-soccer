@@ -21,7 +21,8 @@ PORT = int(os.environ.get('DS_PORT', '9671'))
 ONLY = [s for s in os.environ.get('DS_ONLY', '').split(',') if s]
 OUT = os.environ.get('OUT', '/workspace/downloads/v180/shots')
 os.makedirs(OUT, exist_ok=True)
-BASE = 'http://127.0.0.1:%d/' % PORT
+LIVE = bool(os.environ.get('DS_LIVE'))
+BASE = ('https://hojin8811-dev.github.io/Dot-soccer/' if LIVE else 'http://127.0.0.1:%d/' % PORT)
 Q = '?v=180&b=211'
 RES, ERRS, HERR = [], [], []
 
@@ -327,6 +328,17 @@ def sec_D(pg):
 
 
 
+# ══════════════════════════════════════════ L — 라이브
+def sec_L(pg):
+    pg.goto(BASE + 'index.html' + Q, wait_until='load'); pg.wait_for_timeout(2600)
+    hooks = pg.evaluate("()=>({v:typeof (DS.Match&&DS.Match.v180), q:typeof (DS.Match&&DS.Match.qaV180), tag:(DS.I18N&&DS.I18N.DICT.en&&DS.I18N.DICT.en['⚡ 침투'])||null, promo:(DS.I18N&&DS.I18N.DICT.en&&DS.I18N.DICT.en['승급 계약'])||null})")
+    ck(hooks['v'] == 'function' and hooks['q'] == 'function', 'L1 라이브 v180 훅', json.dumps(hooks, ensure_ascii=False)[:200])
+    ck(hooks['tag'] and hooks['promo'], 'L2 라이브 사전(태그·승급)', json.dumps(hooks, ensure_ascii=False)[:120])
+    ck(not ERRS, 'L3 라이브 콘솔 0', '; '.join(ERRS)[:200] or '0')
+    ck(not HERR, 'L4 라이브 404 0', '; '.join(HERR)[:200] or '0')
+    shot(pg, 'v180-live-boot')
+
+
 # ══════════════════════════════════════════ F — 승급 블록 영어
 def sec_F(pg):
     """1부 승격 시즌 결산 시트의 감독 승급 블록이 en 모드에서 로마자 0."""
@@ -413,6 +425,8 @@ def main():
                 sec_E(pg)
             if want('F'):
                 sec_F(pg)
+            if want('L'):
+                sec_L(pg)
         finally:
             if not ERRS and not HERR:
                 ck(True, 'Z 콘솔 오류 0 · 404 0', '0')
