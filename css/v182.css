@@ -1,0 +1,26 @@
+/*! 꼬마일레븐 FC v182 — ① 빌드 버전 표기 ② 하프타임 창 뒤 클릭 잠금 보조 ③ 모멘텀 안내 한 줄 */
+
+/* ── ① 빌드 버전 — 타이틀 좌상단 구석 · 로비 상단바 구단명 옆에 아주 작게('v182').
+   유저 문구·버튼과 겹치지 않게 투명도와 크기만 낮춘다. 값은 js/game.js 가 ?v= 쿼리에서 읽어 채운다. */
+#title-splash .ds-ver {
+  position: absolute; left: 9px; top: 7px; z-index: 3;
+  font-size: 9px; font-weight: 900; letter-spacing: .06em;
+  color: rgba(255, 246, 225, .60);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, .9);
+  pointer-events: none; -webkit-user-select: none; user-select: none;
+}
+.tb-name .tb-ver {
+  font-style: normal; font-size: 8px; font-weight: 800; letter-spacing: .02em;
+  color: rgba(233, 244, 221, .42); margin-left: 4px; vertical-align: 1px;
+}
+
+/* ── ② 하프타임 추천서·교체창이 열려 있는 동안: 창(z 55) 자체가 전체 화면 백드롭을 유지하고,
+   뒤쪽 카드 손패·지시 줄·배속은 겹이 낮아 눌리지 않는다(같은 규칙을 한 번 더 못 박는다). */
+#m-overlay.on { pointer-events: auto; }
+#m-overlay.on .adv-panel, #m-overlay.on .sub-panel { pointer-events: auto; }
+body.v182-mdlg .m-body .m-side,
+body.v182-mdlg .m-acts,
+body.v182-mdlg #m-speeds { pointer-events: none; }
+
+/* ── ③ 모멘텀 안내 — 한 줄로 유지(좁은 가로에서 '최소 30M'이 잘리지 않게) */
+.mom-hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -34,6 +34,37 @@
   var ACTIVE_SLOT = 1;
   var SLOT_PTR_KEY = 'dot-soccer-active-slot';
   /* v104 — 세이브 형식 번호. 이 필드가 없는 세이브만 '구세대'로 보고 한 번 검사한다 */
+  /* v182 ④ — 화면에 보이는 빌드 버전. index.html 의 game.js 쿼리(?v=182&b=213)를 그대로 읽어
+     버전을 올릴 때 index.html 쿼리만 바꾸면 타이틀·로비 표기가 자동으로 따라온다(따로 손댈 곳 없음). */
+  function buildVer() {
+    var v = '', b = '';
+    try {
+      var sc = global.document ? global.document.querySelector('script[src*="game.js"]') : null;
+      var src = sc ? (sc.getAttribute('src') || '') : '';
+      var mv = /[?&]v=([0-9]+)/.exec(src), mb = /[?&]b=([0-9]+)/.exec(src);
+      if (mv) { v = mv[1]; }
+      if (mb) { b = mb[1]; }
+      if (!v) {
+        var mu = /[?&]v=([0-9]+)/.exec((global.location && global.location.search) || '');
+        if (mu) { v = mu[1]; }
+      }
+    } catch (eBv) { /* 무시 */ }
+    v = v || '182'; b = b || '213';
+    return { v: v, b: b, label: 'v' + v };
+  }
+  var DS_VER = buildVer();
+  if (DS) { DS.VER = DS_VER; }
+  /* 타이틀·상단바에 v182 를 작게 적는다(유저 문구는 그대로 — 버전은 빌드 확인용) */
+  function paintVer() {
+    var lab = DS_VER.label;
+    try {
+      var t = document.getElementById('ds-ver');
+      if (t && t.textContent !== lab) { t.textContent = lab; }
+      var hs = document.querySelectorAll('.tb-ver');
+      for (var i = 0; i < hs.length; i++) { if (hs[i].textContent !== lab) { hs[i].textContent = lab; } }
+    } catch (eVp) { /* 무시 */ }
+  }
+
   var SAVE_FORMAT = 2;
   var MAX_SQUAD = 18;             /* v33 — 1군 정원 = 선발 11 + 벤치 7. (v32까지 22로 벤치에 앉을 수 없는 4명이 초과 승격됐다) */
   var SQUAD_FULL_MSG = '1군(선발+벤치 18명)이 가득 찼습니다. 선수를 방출/매각한 뒤 승격하세요.';
@@ -2716,7 +2747,7 @@
     h.innerHTML =
       '<div class="tb-club" data-act="admintap" role="button">' +
       '<canvas class="tb-emblem" data-emblem="' + S.club.emblem + '" data-kit="' + S.club.kit.shirt + '|' + S.club.kit.trim + '" width="30" height="34"></canvas>' +
-      '<div class="tb-txt"><div class="tb-name">' + esc(S.club.name) + '</div>' +
+      '<div class="tb-txt"><div class="tb-name">' + esc(S.club.name) + '<em class="tb-ver" title="' + esc(T('빌드 버전')) + '">' + esc(DS_VER.label) + '</em></div>' +
       '<div class="tb-sub">' + (DS.Country ? DS.Country.flag(S.country) + ' ' : '') + '시즌 ' + S.season + ' · ' + divName(S.division) + ' · ' + roundLabel() + ' · ' + ourRank() + '위 · ' + S.formation + '</div></div>' +
       '</div>' +
       '<div class="tb-chips">' +
@@ -3398,6 +3429,8 @@
   function secTutOpen(step) {
     var x = secState();
     if (!document.getElementById('m-sec')) { return; }
+    /* v182 ③ — 경기 중·하프타임 창 위에 비서 브리핑이 겹쳐 뜨지 않게 한다(로비로 돌아온 뒤 재시도). */
+    if (secTutBlockedByMatch()) { SEC_TUT_PENDING = true; return; }
     step = clamp(step || 0, 0, secTutDef().length - 1);
     x.tut.step = step;
     secStagePaint('a', secTutPanelHTML(step));
@@ -3446,6 +3479,18 @@
     return true;
   }
 
+  /* v182 ③ — 경기 화면(하프타임 추천서·교체창 포함)이 떠 있는 동안에는 로비 팝업을 띄우지 않는다.
+     예전 가드는 `#app.in-match` 를 봤는데 실제 클래스는 `body.in-match` 라 한 번도 걸리지 않았다
+     → 하프타임 추천서 위로 비서 브리핑이 겹쳐 내려왔다(호진 님 제보: 창 뒤에서 지시가 눌린다). */
+  var SEC_TUT_PENDING = false;
+  function secTutBlockedByMatch() {
+    var b = document.body, app = document.getElementById('app');
+    if ((b && b.classList.contains('in-match')) || (app && app.classList.contains('in-match'))) { return true; }
+    var ov = document.getElementById('m-overlay');
+    if (ov && ov.classList.contains('on')) { return true; }
+    if (DS.Match && DS.Match.running) { return true; }
+    return false;
+  }
   /* 첫 시작에만  번 — 이미 경기를 치른 세이브는 부르지 않는다 */
   function secTutMaybeStart() {
     var x = secState();
@@ -3459,6 +3504,7 @@
       if (document.getElementById('modal') && document.getElementById('modal').className === 'on') { return; }
       var app = document.getElementById('app');
       if (app && app.classList.contains('in-match')) { return; }
+      if (secTutBlockedByMatch()) { SEC_TUT_PENDING = true; return; }
       /* v102 — 새 구단은 브리핑보다 먼저 창단식 3단계를 차례로 거친다
          (구단명·유니폼 → C급 감독 택1 → 창단 드래프트 → 첫 브리핑). 무대를 못 열면 브리핑으로 넘어간다 */
       var st = fdFlowStep();
@@ -7648,6 +7694,19 @@
   function renderHome() {
     var box = document.getElementById('screen-home');
     if (!box) { return; }
+    /* v182 ③ — 경기 중이라 미뤄 둔 오프닝은 로비로 돌아온 뒤 다시 띄운다 */
+    if (OP.pending && !(DS.Match && DS.Match.running)) {
+      var ovO = document.getElementById('m-overlay');
+      if (!ovO || !ovO.classList.contains('on')) {
+        OP.pending = false;
+        try { global.setTimeout(function () { opMaybeAuto(); }, 900); } catch (eOp2) { /* 무시 */ }
+      }
+    }
+    /* v182 ③ — 경기 중이라 미뤄 둔 비서 브리핑도 로비로 돌아온 뒤 다시 띄운다 */
+    if (SEC_TUT_PENDING && !secTutBlockedByMatch()) {
+      SEC_TUT_PENDING = false;
+      try { global.setTimeout(function () { secTutMaybeStart(); }, 700); } catch (eSt2) { /* 무시 */ }
+    }
     if (S.seasonOver && !S.seasonReview) { ensureSeasonReview(); }
     var secBar = secBannerHTML();
     box.classList.toggle('has-brief', !!secBar);
@@ -13587,6 +13646,9 @@
        (영입가가 있으면 그 이상은 받지 못한다 · 옛 세이브는 종전 그대로) */
     var rc = resaleCapOf(p);
     if (rc && rc < fee) { fee = rc; }
+    /* v182 ① — 무료로 데려온 선수는 오퍼도 '시장 최저 영입가'를 넘지 않는다 */
+    var fc = freeSaleCapOf(p);
+    if (fc && fc < fee) { fee = fc; }
     return fee;
   }
   function buildMatchCfg(prep, kind, lineup) {
@@ -15843,7 +15905,9 @@
       if (st.usesLeft === 0) { ht = '이번 경기 개입 완료'; cls += ' done'; }
       else if (next === null) { ht = '모멘텀이 모자랍니다'; }
       else if (st.momentum >= next) { ht = '지금 발동 가능 · 최소 ' + next + 'M'; cls += ' ready'; }
-      else { ht = '다음 카드까지 -' + (next - st.momentum) + 'M · ' + next + 'M'; cls += ' next'; }
+      /* v182 ② — '다음 카드까지 -22M'의 '-'는 '약/남은' 구분자였는데 음수(−22M)로 읽혔다.
+         호진 님 제보("음수 표기 반복") — 숫자 앞 기호를 없애고, 하한 0도 같이 건다. */
+      else { ht = '다음 카드까지 ' + Math.max(0, Math.round(next - st.momentum)) + 'M · 최소 ' + next + 'M'; cls += ' next'; }
       if (hint.getAttribute('data-t') !== ht) { hint.textContent = ht; hint.setAttribute('data-t', ht); }
       hint.className = cls;
     }
@@ -16013,11 +16077,14 @@
         '<button class="btn dark grow" data-act="halftime2">후반 시작</button></div>' : '') +
       '</div>';
     ov.classList.add('on');
+    try { if (document.body) { document.body.classList.add('v182-mdlg'); } } catch (eDl3) { /* 무시 */ }
+    v182SyncHud();              /* v182 ③ — 교체장을 열 때 사이드바 체력도 같은 값으로 */
   }
   function closeSubs() {
     var ov = document.getElementById('m-overlay');
     if (ov) { ov.classList.remove('on'); }
     subState.inId = null; subState.outId = null;
+    try { if (document.body) { document.body.classList.remove('v182-mdlg'); } } catch (eDl) { /* 무시 */ }
   }
 
   /* ═════════════════  v28 — 수석코치 하프타임 교체 추천서 ═════════════════
@@ -16203,7 +16270,22 @@
     if (fresh) { advDone = []; }
     subHalf = true;             /* 하프타임 오버레이 — 뒤로가기에서도 후반이 시작된다 */
     renderAdvice(st);
+    v182SyncHud();              /* v182 ③ — 추천서를 열 때 사이드바 체력도 같은 값으로 다시 그린다 */
     return true;
+  }
+  /* v182 ③ — 하프타임 창을 열 때 사이드바(체력·모멘텀)를 즉시 새로 그린다.
+     엔진은 전반 종료 순간 체력을 +4~11 회복시키는데, 경기가 멈춰 HUD 가 갱신되지 않아
+     같은 순간에 사이드바 64% · 추천서 75% 로 두 값이 보였다(호진 님 제보 "체력 표기 비정상"). */
+  function v182SyncHud() {
+    try {
+      if (!DS.Match || !DS.Match.hudNow) { return; }
+      var st = DS.Match.hudNow();
+      if (!st) { return; }
+      var box = document.getElementById('m-squad-grid');
+      if (box) { box.setAttribute('data-sig', ''); }
+      hudStamp = 0;
+      updateHud(st);
+    } catch (eVh) { /* 경기 화면이 아니면 무시 */ }
   }
 
   function renderAdvice(st) {
@@ -16249,6 +16331,7 @@
       '</div></div>';
     ov.innerHTML = html;
     ov.classList.add('on');
+    try { if (document.body) { document.body.classList.add('v182-mdlg'); } } catch (eDl2) { /* 무시 */ }
   }
 
   /* ═════════════════  탭 · 렌더 ═════════════════ */
@@ -17005,16 +17088,41 @@
     if (!bf) { return 0; }
     return Math.max(0, Math.floor(bf / 50) * 50);   /* 50원 내림 — 1원이라도 이익 0 */
   }
+  /* v182 ① — 무료로 데려온 선수(창단 드래프트 · 유소년 1군 콜업 · 아카데미 보충)는
+     **지금 이적시장에서 같은 전력(OVR) 이상을 다시 사는 최저 실구매가**보다 비싸게 팔 수 없다.
+     호진 님 제보: 창단 DM(OVR 53) 방출 +4,000 → 이적시장 RB(OVR 61) 2,550 영입 = 순차익 +1,450,
+     유소년 무료 콜업까지 겹치면 같은 방식으로 자금이 계속 늘었다.
+     원인은 '방출 보상(시장가 92%)'이 '같은 전력을 다시 사는 값'보다 컸던 것 — 값을 시장이 정하게 맞춘다.
+     같은 전력 매물이 하나도 없으면(살 수 있는 대체 선수가 없으면) 상한을 걸지 않는다. */
+  function mktRebuyCapOf(p) {
+    var t = (S && S.transfer) ? S.transfer : null, i, L, q, pr, best = 0;
+    if (!p || !t || !t.listings || !t.listings.length) { return 0; }
+    var ovr = DS.ratingOf(p);
+    for (i = 0; i < t.listings.length; i++) {
+      L = t.listings[i];
+      if (!L) { continue; }
+      q = listingPlayer(L);
+      if (!q || DS.ratingOf(q) < ovr) { continue; }
+      pr = marketFee(L.fee, L.fromId);            /* 실제로 낼 값(할인 반영) */
+      if (pr > 0 && (!best || pr < best)) { best = pr; }
+    }
+    return best;                                   /* 0 = 같은 전력 이상 매물 없음 → 상한 없음 */
+  }
+  /* 무료로 데려온 선수에게만 거는 상한 — 영입가가 있는 선수는 이미 영입가 상한(v176·v177)을 쓴다 */
+  function freeSaleCapOf(p) {
+    if (!p || boughtFeeOf(p)) { return 0; }
+    return mktRebuyCapOf(p);
+  }
   /* 이적시장에 내놓을 때의 가격 — 시장가, 단 영입가 상한 */
   function listFeeOf(p) {
     if (isFreePad(p)) { return 0; }          /* v178 [P1-1] — 무료 보충 선수는 팔아도 0원 */
-    var v = Math.round(DS.marketValue(p) / 50) * 50, cap = resaleCapOf(p);
+    var v = Math.round(DS.marketValue(p) / 50) * 50, cap = resaleCapOf(p) || freeSaleCapOf(p);
     return (cap && cap < v) ? cap : v;
   }
   function releaseFeeOf(p) {
     if (isFreePad(p)) { return 0; }          /* v178 [P1-1] — 무료 보충 선수는 방출해도 0원 */
     var v = Math.round(DS.marketValue(p) * RELEASE_RATE / 50) * 50;
-    var cap = releaseCapOf(p);
+    var cap = releaseCapOf(p) || freeSaleCapOf(p);
     return (cap && cap < v) ? cap : v;
   }
   /* v151d ③ — 방출 목록이 화면보다 길면 '▾ 목록 스크롤' 안내를 켠다(스크롤되는 줄 모르고 못 넘기는 일 없게) */
@@ -17073,6 +17181,10 @@
         : '') +
       (releaseCapOf(p) && releaseCapOf(p) < Math.round(DS.marketValue(p) * RELEASE_RATE / 50) * 50
         ? '<div class="tiny rel-note">' + esc(T('영입 이적료 {p}의 92%가 상한입니다 — 사자마자 되팔아 차익을 남길 수 없게 막아 두었습니다.', { p: fmt(boughtFeeOf(p)) })) + '</div>'
+        : '') +
+      /* v182 ① — 무료로 데려온 선수: 시장 최저 영입가가 상한인 이유를 한 줄로 */
+      (freeSaleCapOf(p) && freeSaleCapOf(p) < Math.round(DS.marketValue(p) * RELEASE_RATE / 50) * 50
+        ? '<div class="tiny rel-note">' + esc(T('무료로 데려온 선수라 상한이 지금 시장 최저 영입가 {p}입니다 — 방출하고 같은 전력을 다시 사면 차익이 남지 않습니다.', { p: fmt(freeSaleCapOf(p)) })) + '</div>'
         : '') +
       '<div class="tiny rel-warn">' + (starter ? '지금 선발 명단에 있는 선수입니다. 방출하면 그 자리는 가장 알맞은 벤치 선수로 자동 교체됩니다.<br>' : '') +
       '방출은 되돌릴 수 없고, 명예의 전당에 기록됩니다. (선수단 최소 12명)</div>' +
@@ -21745,6 +21857,8 @@
   }
 
   function boot() {
+    /* v182 ④ — 타이틀·상단바 빌드 버전 표기 */
+    try { paintVer(); } catch (eVer) { /* 무시 */ }
     /* v94 — 활성 세이브 슬롯 복원(없거나 잠긴 슬롯이면 1번) */
     try {
       var as = parseInt(localStorage.getItem(SLOT_PTR_KEY), 10);
@@ -21827,6 +21941,24 @@
         closeSubs();
       }
     }, true);
+
+    /* v182 ③ — 경기 창(하프타임 추천서·교체창)이 떠 있는 동안 뒤쪽 전술·지시·교체·카드 클릭은
+       화면 어느 겹에서든 잠근다. 팀 토크 시트(#modal)는 창 안에서 열리므로 통과시킨다.
+       호진 님 제보: "하프타임 다이얼로그 뒤에서 전술 변경 가능". */
+    (function () {
+      var guard = function (e) {
+        var ov = document.getElementById('m-overlay');
+        if (!ov || !ov.classList.contains('on')) { return; }
+        var md = document.getElementById('modal');
+        if (md && md.classList.contains('on')) { return; }
+        var t = e.target;
+        if (!t || t === ov || ov.contains(t)) { return; }
+        e.preventDefault();
+        e.stopPropagation();
+      };
+      document.addEventListener('pointerdown', guard, true);
+      document.addEventListener('click', guard, true);
+    })();
 
     document.addEventListener('change', function (e) {
       var t = e.target;
@@ -23167,6 +23299,24 @@
       rankIfWin: rankIfWinInfo,
       almanac: function () { return ensureLong().almanac.map(function (e) { return { s: e.s, rank: e.rank, div: e.div }; }); },
       almanacFix: almanacSeasonFix
+    },
+    /* ═════════ v182 QA — 무료 획득 선수의 매각 상한(시장 최저 영입가) · 빌드 버전 ═════════ */
+    v182: {
+      freeCap: freeSaleCapOf,
+      rebuy: mktRebuyCapOf,
+      mktOpen: mktOpen,
+      mk: function (r) {
+        if (typeof r === 'number') { S.round = r; save(); }
+        return ensureMarket().listings.length;
+      },
+      buyPrice: function (L) { return L ? marketFee(L.fee, L.fromId) : 0; },
+      ver: function () { return DS_VER; },
+      line: function (id) {
+        var p = (typeof id === 'object') ? id : byId(id);
+        if (!p) { return 0; }
+        var f = releaseFeeOf(p);
+        return { release: f, free: freeSaleCapOf(p), mv: DS.marketValue(p), bought: boughtFeeOf(p) };
+      }
     },
     /* ═════════ v174 QA — 코치진 3슬롯 · 승급 자격/계약 · 카드 자동 편성 · 유소년 방출 잠금 · 초반 안내 ═════════ */
     v174: {
@@ -25364,7 +25514,16 @@
   function opOpen(auto) {
     var e = opEls();
     if (!e.root) { return false; }
-    OP.i = 0; OP.open = true; OP.auto = !!auto;
+    /* v182 ③ — 경기 중·경기 창(하프타임 추천서·교체창)이 떠 있을 때는 오프닝을 겹치지 않는다.
+       오프닝(z 260)이 경기 화면 위에 떠서 뒤쪽 지시·교체 버튼과 체력 표기를 덮었다
+       (호진 님 제보: "하프타임 다이얼로그 뒤에서 전술 변경 가능, 체력 표기 비정상").
+       지금 띄우지 못한 오프닝은 로비로 돌아온 뒤(auto) 다시 뜨도록 플래그만 남긴다. */
+    if (auto) {
+      var mov = document.getElementById('m-overlay');
+      var inMatch = !!(DS.Match && DS.Match.running) || !!(mov && mov.classList.contains('on'));
+      if (inMatch) { OP.pending = true; return false; }
+    }
+    OP.i = 0; OP.open = true; OP.auto = !!auto; OP.pending = false;
     e.root.classList.add('on');
     e.root.removeAttribute('aria-hidden');
     opRender();

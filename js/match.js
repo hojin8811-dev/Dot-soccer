@@ -5598,7 +5598,7 @@
       if (q.side !== 'home' || q.off) { continue; }
       var rq = ratingOf(q);
       out.pitch.push({
-        name: short(q.name), pos: q.pos, stam: Math.round(q.stam),
+        name: short(q.name), pos: q.pos, stam: v182Stam(q.stam),
         rating: rq ? Math.round(rq.rating * 10) / 10 : 6.0,
         face: DS.Art.headSrc(q.player)
       });
@@ -6873,6 +6873,12 @@
     };
   };
 
+  /* v182 ③ — 체력 표기는 항상 0~100 정수 — 하프타임 추천서·교체창·사이드바가 같은 값을 본다.
+     호진 님 제보: "하프타임에 체력 표기가 비정상" (사이드바 64% vs 추천서 75%, NaN·음수 가드 없음). */
+  function v182Stam(v) {
+    v = (typeof v === 'number' && isFinite(v)) ? v : 0;
+    return Math.max(0, Math.min(100, Math.round(v)));
+  }
   M.subState = function () {
     if (!M.running) { return null; }
     var onPitch = [], bench = [], i;
@@ -6882,7 +6888,7 @@
         id: players[i].player.id, name: players[i].name, role: players[i].role,
         pos: players[i].pos, rating: DS.ratingOf(players[i].player), off: players[i].off,
         /* v130 — 교체 판단에 경기 중 체력과 컨디션을 함께 본다 */
-        stam: Math.round(players[i].stam),
+        stam: v182Stam(players[i].stam),
         stam0: players[i].stam0,
         cond: (typeof players[i].player.cond === 'number') ? Math.round(players[i].player.cond) : 100,
         allRounder: !!players[i].player.allRounder
@@ -6927,7 +6933,7 @@
         number: q.player.number || 0,
         ovr: DS.ratingOf(q.player),
         rating: rq ? Math.round(rq.rating * 10) / 10 : 6.0,
-        stam: Math.round(q.stam),
+        stam: v182Stam(q.stam),
         cond: (typeof q.player.cond === 'number') ? Math.round(q.player.cond) : 100,
         allRounder: !!q.player.allRounder,
         yellows: q.yellows || 0,
