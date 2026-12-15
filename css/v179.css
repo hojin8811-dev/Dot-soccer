@@ -1,0 +1,42 @@
+/*! 꼬마일레븐 FC v179 — 화면 다듬기 CSS.
+   ① 협상 시트 CTA([이 가격으로 도장]·[영입 제안]·[취소])를 시트 하단 고정 바로 고정
+   ② 유소년 카드 — 잠재값·특성 줄이 하단 액션 바에 가리지 않게(카드 압축 + 하단 패딩) */
+
+/* ── ① 협상 시트 하단 고정 액션 바 ─────────────────────────────────────
+   4사이클 QA P1: 정원 18/18 스왑 경로에서 '방출 예정 {이름} [바꾸기]' 줄이 본문을 41px
+   더 길게 만들어 [이 가격으로 도장]이 y=372~406(뷰포트 390 밖)으로 밀렸고, 잘린 경계를
+   눌러도 반응이 없었다. CTA 를 .sheet-foot 로 옮기고 바탕을 불투명하게 둬서, 본문이
+   스크롤되는 위치와 무관하게 첫 화면에서 바로 눌리게 한다. */
+#modal .nego-sheet .sheet-foot {
+  display: block;
+  padding: 6px 12px calc(7px + var(--safe-b));
+  background: linear-gradient(180deg, #0d2a24 0%, #0a211c 100%);
+  border-top: 1px solid rgba(200, 241, 105, .22);
+  box-shadow: 0 -6px 12px rgba(0, 0, 0, .32);
+}
+#modal .nego-sheet .sheet-foot .nego-btns { margin: 0; }
+#modal .nego-sheet .sheet-foot .nego-btns .btn { height: 36px; font-size: 12px; }
+@media (max-height: 400px) {
+  #modal .nego-sheet .sheet-foot { padding-top: 5px; padding-bottom: calc(6px + var(--safe-b)); }
+  #modal .nego-sheet .sheet-foot .nego-btns .btn { height: 34px; }
+}
+/* 본문은 바 아래로 숨는 여백까지 스크롤할 수 있게 */
+#modal .nego-sheet .sheet-body { padding-bottom: 10px; }
+
+/* ── ② 유소년 카드 잠재값·특성 줄 ────────────────────────────────────
+   4사이클 QA P3: 카드의 '★ 잠재 89'·롤 적성 줄이 하단 액션 바(코칭~새 후보, y≈323~365)
+   뒤로 들어가 3장 모두 잠재값이 잘려 보였다. 카드 안에서 잠재 줄을 **한 줄로 눕혀**
+   높이를 줄이고(세로 3줄 → 1줄), 카드 영역에 하단 패딩을 줘서 스크롤 끝에서도
+   어떤 줄도 바 아래로 끼지 않게 한다. */
+#modal .sheet .youth-card { padding-bottom: 54px; }
+#modal .sheet .youth-card .yth { gap: 0; padding: 3px 4px; }
+#modal .sheet .youth-card .yth .ph { width: 30px; height: 30px; }
+#modal .sheet .youth-card .yth .nm { font-size: 9px; line-height: 1.2; }
+#modal .sheet .youth-card .yth .pot {
+  flex-direction: row; flex-wrap: wrap; justify-content: center;
+  align-items: center; gap: 3px; line-height: 1.15; min-height: 11px;
+}
+#modal .sheet .youth-card .yth .pot .stars { font-size: 8px; letter-spacing: .3px; }
+#modal .sheet .youth-card .yth .pot-tag { font-size: 6.5px; padding: 0 3px; }
+/* 마지막 줄(완숙/특성)을 바 위로 올린다 — 바의 위 패딩을 줄이고 마진도 없애 10px 를 벌어 둔다 */
+#modal .sheet .youth-acts { padding-top: 2px; margin-top: 3px; }

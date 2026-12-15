@@ -8942,7 +8942,7 @@
   var ROTATE_AT = 55;          /* 이 아래로 떨어진 선발이 교체 후보 */
   function rotateLineup() {
     var form = DS.FORMATIONS[S.formation] || DS.FORMATIONS['4-4-2'];
-    var slots = form.slots, out = S.lineup.slice(), done = [], used = {}, i, k, p, b, best, bs, fit, fv, bc, sc;
+    var slots = form.slots, out = S.lineup.slice(), done = [], used = {}, i, k, p, b, best, bs, ap, bc, sc, fv;
     var inXI = {};
     for (i = 0; i < out.length; i++) { if (out[i]) { inXI[out[i]] = 1; } }
     var pool = benchPlayers();
@@ -8954,12 +8954,17 @@
       for (k = 0; k < pool.length; k++) {
         b = pool[k];
         if (!b || used[b.id] || inXI[b.id]) { continue; }
-        fit = posFitOf(b.pos, slots[i].pos);
-        fv = fit ? (fit.m === '◎' ? 60 : (fit.m === '○' ? 40 : (fit.m === '△' ? 18 : 0))) : 0;
-        if (!fv) { continue; }                    /* GK↔필드 교차 없음 */
+        /* v179 [P2-3] — 4사이클 QA: 로테이션을 반복하면 비적성 3명·전력 −7 로 무너졌다.
+           종전에는 포지션 '묶음'(posFitOf)만 보고 CM 을 CB 자리에 데려다 놓았다 —
+           그 선수의 그 자리 적성표(apt)가 4~6(비적성)이어도 통과했다.
+           이제 엔진과 같은 표(DS.aptPenalty)로 판정해, 주 포지션·적성 우수·인접(7)까지만 넣고
+           비적성(4~6)·완전 딴 자리·GK↔필드는 **교체하지 않는다**(엉뚱한 자리에 넣느니 그대로 둔다). */
+        ap = DS.aptPenalty(b, slots[i].pos);
+        if (ap.gkMix || ap.tier > 2) { continue; }
+        fv = ap.tier === 0 ? 70 : (ap.tier === 1 ? 56 : 26);
         bc = condOf(b);
         if (bc < condOf(p) + 8) { continue; }     /* 실질적으로 더 건강한 선수만 */
-        sc = fv + bc * 0.8 + DS.ratingOf(b) * 0.6 + ((b.apt && b.apt[slots[i].pos]) || 1) * 1.5;
+        sc = fv + bc * 0.8 + DS.ratingOf(b) * 0.6 + ap.apt * 1.5;
         if (sc > bs) { bs = sc; best = b; }
       }
       if (!best) { continue; }
@@ -9207,8 +9212,8 @@
     }
     if (!S.log) { S.log = []; }
     if (list.length) {
-      S.log.push('S' + S.season + ' 유소년 졸업 대상 ' + list.length + '명 — 2군 잔류 / 매각 결정 대기');
-      toast('🎓 유소년 ' + list.length + '명이 21세가 되었습니다 · 클럽 > 유소년에서 잔류/매각을 정하세요');
+      S.log.push('S' + S.season + ' 유소년 졸업 대상 ' + list.length + '명 — 2군 잔류 / 방출 결정 대기');
+      toast('🎓 유소년 ' + list.length + '명이 21세가 되었습니다 · 클럽 > 유소년에서 잔류/방출을 정하세요');
     }
   }
   function youthGradFind(id) {
@@ -9285,6 +9290,27 @@
       '<div class="yg-foot tiny muted">시즌 ' + YOUTH_PROMO_MAX + '명 1군 승격 제한 · 이번 시즌 승격 ' + youthPromoUsed() + '/' + YOUTH_PROMO_MAX +
       ' · 아카데미 ' + y.intake.length + '/' + YOUTH_SIZE + '명 · 결정하지 않으면 다음 시즌에 다시 물어봅니다.</div>', 'ygrad');
     return true;
+  }
+
+  /* v179 ⑤ — 나이를 먹인 뒤 만 21세가 된 유망주를 그 자리에서 졸업 결정 대기로 올린다.
+     종전에는 newSeason 이 ensureYouth()(나이 먹기 전) → ageSeason() 순서라, 20세였던 유망주가
+     21세가 된 시즌에는 결정 시트가 뜨지 않고 **한 시즌 뒤**에야 물었다(4사이클 QA P3).
+     나이를 먹인 직후 한 번 더 훑어, 표시 나이와 결정 시점을 맞춘다. */
+  function youthAgeGradSync() {
+    var y = ensureYouth(), keep = [], grown = [], i, p;
+    for (i = 0; i < y.intake.length; i++) {
+      p = y.intake[i];
+      if (!p) { continue; }
+      if ((p.age || 16) >= YOUTH_GRAD_AGE) { grown.push(p); } else { keep.push(p); }
+    }
+    if (!grown.length) { return 0; }
+    y.intake = keep;
+    if (S.reserve && S.reserve.ids) {
+      S.reserve.ids = S.reserve.ids.filter(function (id) { return keep.some(function (q) { return q.id === id; }); });
+    }
+    youthGraduateAsk(y, grown);
+    save();
+    return grown.length;
   }
 
   function doYouthReroll() {
@@ -9639,10 +9665,13 @@
     for (gi = 0; gi < gl.length && gi < 3; gi++) {
       gradRows += '<div class="yth-grad-row"><b>' + esc(gl[gi].name) + '</b>' +
         '<span>' + gl[gi].pos + ' · OVR ' + gl[gi].ovr + ' · 잠재 ' + gl[gi].pot + '</span>' +
-        '<em>' + fmt(gl[gi].fee) + '</em></div>';
+        '<em>' + (gl[gi].fee ? fmt(gl[gi].fee) : esc(T('이적료 없음'))) + '</em></div>';
     }
     var gradBox = '<div class="yth-grad"><div class="yth-grad-h">🎓 졸업 결정 기록 <span>' +
-      '만 21세 졸업 — 시즌 시작에 2군 잔류/졸업 매각 중 하나를 직접 고릅니다. 매각하면 OVR·잠재에 비례한 이적료를 받습니다.' +
+      /* v179 [P2-2] — 문구를 실제 동작에 맞춘다: 21세 졸업에서 방출을 고르면 이적료가 없다(0원).
+         종전 문구('매각하면 OVR·잠재에 비례한 이적료를 받습니다')는 v54 자동 매각 시절의 흔적으로,
+         v84 부터 유소년 매각은 0원이라 화면 안내와 실제 자금이 정면으로 어긋났다(4사이클 QA). */
+      '만 21세 졸업 — 시즌 시작에 2군 잔류/방출 중 하나를 직접 고릅니다. 방출은 이적료 없이 자리를 비우고 새 유소년(은 등급 이상)을 받습니다.' +
       '</span><em class="yth-grad-note">' +
       '아래 액션 줄의 [중도 방출]은 졸업과 별개 동작입니다 — 이적료 없이 명단에서 빠집니다.' +
       '</em></div>' +
@@ -9654,7 +9683,7 @@
       for (var pj = 0; pj < pend.length; pj++) { pendNames.push(pend[pj].name + '(' + DS.ratingOf(pend[pj]) + ')'); }
       pendBox = '<div class="yth-grad ask"><div class="yth-grad-h">🎓 졸업 결정 대기 <b>' + pend.length + '명</b>' +
         '<span>' + esc(pendNames.slice(0, 3).join(', ')) + (pend.length > 3 ? ' 외' : '') +
-        ' — 21세, 2군에 남겨 계속 키우거나 매각하고 새 유소년을 받을 수 있습니다</span></div>' +
+        ' — 21세, 2군에 남겨 계속 키우거나 방출(이적료 없음)하고 새 유소년을 받을 수 있습니다</span></div>' +
         '<button class="btn primary sm" data-act="ygradopen">졸업 결정하기 · ' + pend.length + '명</button></div>';
     }
 
@@ -10140,7 +10169,12 @@
     var kv = '<div class="nego-kv"><span>' + esc(T(s.kind === 'player' ? '이적료' : '계약금')) + '</span><b>' + fmt(feeNow) + '</b></div>' +
       (s.kind === 'player' && s.wage ? '<div class="nego-kv"><span>' + esc(T('주급')) + '</span><b>' + fmt(s.wage) + '</b></div>' : '') +
       '<div class="nego-kv"><span>' + esc(T('보유 자금')) + '</span><b class="' + (short ? 'red' : '') + '">' + fmt(S.money) + '</b></div>';
-    var body, cls = '';
+    var body, cls = '', negoFoot = '';
+    /* v179 [P1] — 협상 시트의 CTA([이 가격으로 도장]·[영입 제안]·[취소])를 시트 하단 고정 바(.sheet-foot)로 옮겼다.
+       4사이클 QA: 정원 18/18 스왑 경로에서는 v178이 새로 넣은 '방출 예정 {이름} [바꾸기]' 줄 때문에
+       본문이 길어져 마지막 CTA가 y=372~406(뷰포트 390 밖)으로 밀렸고, 잘린 경계를 눌러도
+       elementFromPoint 가 시트 배경(DIV.on)을 돌려줘 '도장을 못 누르는' 상태가 됐다.
+       본문(스크롤 영역)과 CTA(고정 바)를 나눠 두면 스왑 경로에서도 첫 화면에서 바로 눌린다. */
     if (s.stale) {
       /* v145 — 매물이 사라졌거나 창이 닫혔다: 협상 단계 대신 안내 + [이적시장으로] */
       cls = 'nego-stale';
@@ -10148,10 +10182,10 @@
         '<span>' + esc(s.stale === 'closed'
           ? T('창이 닫혀 이 협상은 마무리할 수 없습니다. 다음 이적시장이 열리면 새 매물에서 다시 협상해 주세요.')
           : T('화면에 보이던 조건은 그대로 남아 있지만, 매물이 바뀌어 이 협상은 마무리할 수 없습니다. 새 매물에서 다시 협상해 주세요.')) + '</span></div>' +
-        head + kv +
-        '<div class="nego-btns"><button class="btn primary grow" data-act="negocancel">' + esc(T('이적시장으로')) + '</button></div>';
+        head + kv;
+      negoFoot = '<div class="nego-btns"><button class="btn primary grow" data-act="negocancel">' + esc(T('이적시장으로')) + '</button></div>';
       setSheet(s.kind === 'player' ? T('영입 협상 · 선수') : T('영입 협상 · 감독'),
-        storyBannerHTML('negotiate') + '<div class="nego" data-stage="stale">' + body + '</div>', 'nego-sheet');
+        storyBannerHTML('negotiate') + '<div class="nego" data-stage="stale">' + body + '</div>', 'nego-sheet', null, negoFoot);
       return;
     }
     if (s.stage === 'offer') {
@@ -10159,9 +10193,9 @@
         '<div class="nego-note">' + (s.kind === 'player'
           ? T('상대와 접촉합니다. 등급·OVR에 따라 {n}번까지 밀당할 수 있습니다 — 이길 때마다 이적료가 5~15% 내려가고, 지면 그 값 그대로입니다. 표시가보다 오르지는 않습니다. 마지막에 도장을 찍으면 영입이 확정됩니다.', { n: s.bounces })
           : T('상대와 접촉합니다. 등급·OVR에 따라 {n}번까지 밀당할 수 있습니다 — 이길 때마다 계약금이 5~15% 내려가고, 지면 그 값 그대로입니다. 표시가보다 오르지는 않습니다. 마지막에 도장을 찍으면 선임이 확정됩니다.', { n: s.bounces })) + '</div>' +
-        (short ? '<div class="nego-lack">자금이 ' + fmt(lack) + ' 모자랍니다 — 먼저 선수를 내놓거나 자금을 마련하세요.</div>' : '') +
-        '<div class="nego-btns"><button class="btn primary grow" data-act="negooffer"' + (short ? ' disabled' : '') + '>' + esc(T('영입 제안')) + '</button>' +
-        '<button class="btn ghost" data-act="negocancel">취소</button></div>';
+        (short ? '<div class="nego-lack">자금이 ' + fmt(lack) + ' 모자랍니다 — 먼저 선수를 내놓거나 자금을 마련하세요.</div>' : '');
+      negoFoot = '<div class="nego-btns"><button class="btn primary grow" data-act="negooffer"' + (short ? ' disabled' : '') + '>' + esc(T('영입 제안')) + '</button>' +
+        '<button class="btn ghost" data-act="negocancel">' + esc(T('취소')) + '</button></div>';
     } else if (s.stage === 'counter') {
       /* v169b — 깎인 값을 한 줄로: 표시가 → 지금 금액 · 표시가 대비 −n% (오르면 안 된다) */
       var baseShow = negoShowFee(s, s.base), cutPct = Math.round((1 - feeNow / baseShow) * 100);
@@ -10172,10 +10206,10 @@
         '<div class="nego-diff">' + esc(T(s.kind === 'player' ? '이적료' : '계약금')) + ' ' + fmt(negoShowFee(s, s.prev)) +
         ' → <b>' + fmt(feeNow) + '</b> ' +
         (cutPct > 0 ? '<em>−' + cutPct + '%</em> <i class="nego-base">' + esc(T('표시가')) + ' ' + fmt(baseShow) + '</i>' : '<em class="held">' + esc(T('표시가 그대로')) + '</em>') + '</div>' +
-        (short ? '<div class="nego-lack">자금이 ' + fmt(lack) + ' 모자랍니다 — 이 조건은 지금 받아들일 수 없습니다.</div>' : '') +
-        '<div class="nego-btns"><button class="btn primary grow" data-act="negocounter"' + (short ? ' disabled' : '') + '>' +
+        (short ? '<div class="nego-lack">자금이 ' + fmt(lack) + ' 모자랍니다 — 이 조건은 지금 받아들일 수 없습니다.</div>' : '');
+      negoFoot = '<div class="nego-btns"><button class="btn primary grow" data-act="negocounter"' + (short ? ' disabled' : '') + '>' +
         esc(more ? T('한 번 더 밀기') : T('이 가격으로 도장')) + '</button>' +
-        '<button class="btn ghost" data-act="negocancel">취소</button></div>';
+        '<button class="btn ghost" data-act="negocancel">' + esc(T('취소')) + '</button></div>';
     } else {
       cls = 'nego-stamp-on';
       var baseShow2 = negoShowFee(s, s.base), cutPct2 = Math.round((1 - feeNow / baseShow2) * 100);
@@ -10187,13 +10221,13 @@
         (cutPct2 > 0
           ? ' · <em class="nego-cut">' + esc(T('표시가')) + ' ' + fmt(baseShow2) + ' → −' + cutPct2 + '%</em>'
           : ' · <em class="nego-cut held">' + esc(T('표시가 그대로')) + '</em>') + '</div>' +
-        (short ? '<div class="nego-lack">자금이 ' + fmt(lack) + ' 모자랍니다 — 도장을 찍을 수 없습니다.</div>' : '') +
-        '<div class="nego-btns"><button class="btn primary grow" data-act="negostamp"' + (short ? ' disabled' : '') + '>도장 찍고 ' +
-        (s.kind === 'player' ? '영입 확정' : '선임 확정') + '</button>' +
-        '<button class="btn ghost" data-act="negocancel">취소</button></div>';
+        (short ? '<div class="nego-lack">자금이 ' + fmt(lack) + ' 모자랍니다 — 도장을 찍을 수 없습니다.</div>' : '');
+      negoFoot = '<div class="nego-btns"><button class="btn primary grow" data-act="negostamp"' + (short ? ' disabled' : '') + '>' + esc(T('도장 찍고 ' +
+        (s.kind === 'player' ? '영입 확정' : '선임 확정'))) + '</button>' +
+        '<button class="btn ghost" data-act="negocancel">' + esc(T('취소')) + '</button></div>';
     }
     setSheet(s.kind === 'player' ? T('영입 협상 · 선수') : T('영입 협상 · 감독'),
-      storyBannerHTML('negotiate') + '<div class="nego" data-stage="' + s.stage + '">' + body + '</div>', 'nego-sheet');
+      storyBannerHTML('negotiate') + '<div class="nego" data-stage="' + s.stage + '">' + body + '</div>', 'nego-sheet', null, negoFoot);
   }
 
   /* 렌더용 — 지금 세션의 매물 열람 객체를 찾는다(없으면 null) */
@@ -15058,10 +15092,12 @@
     if (yAfter > yBefore) {
       S.log.push('S' + S.season + ' 유소년 아카데미 보충 — ' + (yAfter - yBefore) + '명 (총 ' + yAfter + '/' + YOUTH_SIZE + '명)');
     }
-    /* v56 — 21세 졸업 대상이 있으면 새 시즌 시작에 결정 모달을 띄운다(자동 매각 아님) */
-    var gradAskN = youthGradPending();
-    /* v23 — 시즌이 바뀌면 전원이 한 살을 먹는다 (32세 이상은 피지컬 하락) */
+    /* v56 — 21세 졸업 대상이 있으면 새 시즌 시작에 결정 모달을 띄운다(자동 매각 아님).
+       v179 ⑤ — 판정을 ageSeason() 뒤로 옮겼다: 나이를 먹기 전에 훑으면 20세였던 유망주가
+       21세가 된 바로 그 시즌에 결정 시트가 뜨지 않고 한 시즌 늦었다(4사이클 QA P3-관찰). */
     var aged = ageSeason();
+    youthAgeGradSync();
+    var gradAskN = youthGradPending();
     /* v114 — 세대교체: 38세 강제 은퇴(코치 전직 무료) · 36~37세 은퇴 제안 */
     var retOut = retireAutoTick();
     S.fans += 120;
