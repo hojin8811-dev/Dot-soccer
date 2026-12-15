@@ -3,7 +3,7 @@
 (function (global) {
   var I = (global.DS || {}).I18N;
   if (!I) { return; }
-  I.merge("zhtw", {
+  I.merge("zh-TW", {
     "教練團": "教練團",
     "1部升等時解鎖": "1部升等時解鎖",
     "1部解鎖 · {n}/3 格": "1部解鎖 · {n}/3 格",

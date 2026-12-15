@@ -3492,6 +3492,13 @@
   function fdNameMax() {
     return (DS.Country && DS.Country.code && DS.Country.code !== 'KR') ? 24 : 12;
   }
+  /* v181 ② — 구단명 입력칸 기본값을 현재 언어로 보여준다.
+     비한국어 화면에서도 입력칸에 '꼬마일레븐 FC' 한글이 그대로 남아 있던 문제(창단 첫 화면). */
+  function fdNameLocalized(nm) {
+    if (!nm) { return nm; }
+    if (nm === '꼬마일레븐 FC' || nm === 'Little Eleven FC') { return T(nm); }
+    return nm;
+  }
   function fdSuggest() {
     if (DS.Country && DS.Country.suggest) { return DS.Country.suggest(DS.Country.code); }
     return FD_SUGGEST;
@@ -3512,7 +3519,7 @@
     if (!foundDraft) {
       var c = S.club || {}, k = c.kit || {};
       foundDraft = {
-        name: c.name || fdDefaultName(),
+        name: fdNameLocalized(c.name || fdDefaultName()),
         shirt: k.shirt || FD_DEFAULT.shirt,
         shorts: k.shorts || FD_DEFAULT.shorts,
         emblem: c.emblem || FD_DEFAULT.emblem
@@ -3593,7 +3600,9 @@
       '<div class="st-head"><div class="st-who"><span class="st-face" style="' + secFaceBg(secCur()) + '"></span>' +
         '<b class="st-nm">' + esc(secCur().name) + '</b><span class="st-role">' + esc(secCur().role) + '</span></div>' +
         '<div class="st-step"><i class="on"></i><em>창단식</em></div></div>' +
-      '<h1 class="st-title">감독님, 우리 <b>구단</b>을 창단합니다</h1>' +
+      /* v181 ② — 제목을 **한 문장 키**로 옮긴다. 예전에는 '감독님, 우리' 조각만 사전에 있어
+         'Director, we clubis founded' 처럼 조각번역으로 깨졌다. */
+      '<h1 class="st-title">' + DS.I18N.t('감독님, 우리 <b>구단</b>을 창단합니다') + '</h1>' +
       '<div class="st-say">“감독님, 지갑은 얇아도 이름은 길게 짓는 게 좋습니다. 우리 구단 이름과 유니폼부터 정하고 시작하실까요?”</div>' +
       '<div class="fdw-body"><div class="fdw-left">' +
         '<div class="fdw-field"><label for="fdw-name">구단명</label>' +
@@ -4115,7 +4124,7 @@
         '<b class="st-nm">' + esc(secCur().name) + '</b><span class="st-role">' + esc(secCur().role) + '</span></div>' +
         '<div class="st-step"><i class="on"></i><i class="on"></i><i></i><em>3 / 3</em></div></div>' +
       '<h1 class="st-title">창단 선수 뽑기 — 카드 다섯 장을 뒤집어 보세요</h1>' +
-      '<div class="st-say">“' + DS.I18N.t('{n} 감독님과 함께할 다섯 명을 모셨습니다. 뽑기는 운이지만, 키우는 건 실력입니다. 직접 뒤집어 주세요!', { n: esc(m.name) }) + '”</div>' +
+      '<div class="st-say">“' + DS.I18N.t('{n} 감독님과 함께할 다섯 명을 모셨습니다. 뽑기는 운이지만, 키우는 건 실력입니다. 직접 뒤집어 주세요!', { n: esc(T(m.name)) }) + '”</div>' +
       '<div class="fdd-grid">' + cards + '</div>' +
       '<div class="st-foot"><span class="st-hint">' + fdDraftHintHTML(n, hasCF) + '</span>' +
         '<div class="st-btns">' +
@@ -4673,7 +4682,7 @@
       '<div class="sec-roster">' + secRosterHTML() + '</div>' +
       '<div class="tiny muted" style="margin-top:6px">' +
       esc(T('스페셜 비서는 누구나 경기 수익 +5%(신규 2명은 +8%)가 늘 켜지고, 저마다 개성 효과가 붙습니다(신규 2명은 2줄). 포메이션과 상관없이 항상 적용됩니다. 보유한 스페셜 비서 수만큼 경기 수익·경기 EXP가 한 명당 +2%씩 더 누적됩니다(장착한 비서와 별개). 기본 비서(강준호)는 무료입니다.')) +
-      (iapShopOn() ? ' 스페셜 비서는 상점에서 1명 2,200원 · 13명 전원 번들 19,900원입니다.' : '') + '</div>',
+      (iapShopOn() ? ' ' + T('스페셜 비서는 상점에서 1명 2,200원 · 13명 전원 번들 19,900원입니다.') : '') + '</div>',
       'sec-sheet');
   }
   function secPick(id) {
@@ -4811,12 +4820,23 @@
     var worst = 1 + better + level;       /* 같은 승점 팀이 모두 우리 위로 */
     return { cur: cur, best: best, worst: worst, pts: np, gain: best < cur };
   }
+  /* v181 ⑰ — 영어 서수(1st·2nd·3rd). '{a}th' 하드코딩으로 '1th'가 짊이던 표기 오류를 바로잡는다. */
+  function ordN(n) {
+    n = Math.round(Number(n) || 0);
+    var lg = 'ko';
+    try { lg = (DS.I18N && DS.I18N.lang) || 'ko'; } catch (eO) { lg = 'ko'; }
+    if (lg !== 'en') { return String(n); }
+    var v = n % 100;
+    if (v >= 11 && v <= 13) { return n + 'th'; }
+    switch (n % 10) { case 1: return n + 'st'; case 2: return n + 'nd'; case 3: return n + 'rd'; }
+    return n + 'th';
+  }
   function rankIfWinHTML() {
     var r = rankIfWinInfo();
     if (!r) { return ''; }
     var txt = r.gain
-      ? T('이기면 {a}위 → 최대 {b}위', { a: r.cur, b: r.best })
-      : T('이기면 {a}위 유지 · 승점 +3', { a: r.cur });
+      ? T('이기면 {a}위 → 최대 {b}위', { a: ordN(r.cur), b: ordN(r.best) })
+      : T('이기면 {a}위 유지 · 승점 +3', { a: ordN(r.cur) });
     return '<div class="lb-rankchg' + (r.gain ? ' up' : '') + '">📊 ' + esc(txt) + '</div>';
   }
   /* v21 — 현재 / 총 라운드 (예: 3 / 38 라운드) */
@@ -5419,7 +5439,7 @@
       '<div class="tr-grid">' + grid + '</div>' +
       '<div class="tiny muted" style="margin-top:5px">· 리그 우승은 그 시즌 1위, FA컵·대륙·클럽 월드컵·월드컵은 결승 승리입니다.<br>' +
       '· 구단 별(★)은 1부·FA컵·대륙·클럽 월드컵 우승 누적으로 쌓입니다.<br>' +
-      '· 이번 시즌 ' + esc(cupStatusText()) + ' · FA컵 우승 상금 ' + fmt(CUP_CHAMP) + ' · 준우승 ' + fmt(CUP_RUNNER) + '</div>' +
+      '· 이번 시즌 ' + esc(cupStatusText()) + ' · ' + esc(T('FA컵 우승 상금 {a} · 준우승 {b}', { a: fmt(CUP_CHAMP), b: fmt(CUP_RUNNER) })) + '</div>' +
       '</div>';
   }
   function trophyHTML() { return trophyCabinet(); }
@@ -7204,8 +7224,8 @@
     var keys = DS.ALL_FORMATION_KEYS, html = '', i, k, f, mu, tp;
     html += '<div class="mu-dex-top"><b>' + esc(S.formation) + '</b><span>' +
       esc((DS.FORMATIONS[S.formation] || {}).tag || '') + ' · ' + esc(DS.formationLineup(S.formation)) + '</span></div>' +
-      '<div class="mu-dex-lead">상대 포메이션별 유불리입니다. <b>⚡ 우위</b>면 그 포메이션으로 나가고, ' +
-      '<b>⚠ 열세</b>면 지시(라인·압박·루트)를 바꿔 상대 약점을 찌르세요.</div>';
+      /* v181 ⑬ — <b> 로 쪼개져 조각번역되던 문단을 한 문장 키로(값에 <b> 포함). */
+      '<div class="mu-dex-lead">' + DS.I18N.t('상대 포메이션별 유불리입니다. <b>⚡ 우위</b>면 그 포메이션으로 나가고, <b>⚠ 열세</b>면 지시(라인·압박·루트)를 바꿔 상대 약점을 찌르세요.') + '</div>';
     for (i = 0; i < keys.length; i++) {
       k = keys[i];
       if (k === DS.familyOf(S.formation)) { continue; }
@@ -7218,8 +7238,7 @@
         '<div class="mu-dex-t">' + esc(tp.short) + '<em>' + esc(tp.short2) + '</em></div>' +
         '</div>';
     }
-    html += '<div class="mu-dex-note">상성 1점 ≈ OVR 5점. 단, 지시가 포메이션 문법과 맞아야 보정이 온전히 붙습니다 ' +
-      '(궁합 100% = 상성 100%, 25% 미만이면 상성 보너스 0).</div>';
+    html += '<div class="mu-dex-note">' + DS.I18N.t('상성 1점 ≈ OVR 5점. 단, 지시가 포메이션 문법과 맞아야 보정이 온전히 붙습니다 (궁합 100% = 상성 100%, 25% 미만이면 상성 보너스 0).') + '</div>';
     setSheet('포메이션 상성 도감', html, 'mu-sheet');
   }
 
@@ -7386,18 +7405,23 @@
     var g = adRewardLeft('gold'), c = adRewardLeft('cond');
     /* 테스트(모의) 광고 문구는 관리자 모드에서만 — 일반 유저에게는 실제 광고 안내만 보인다 */
     /* v143 — BUG-4: '하루 3회'가 두 보상에 각각 3회(금화 3 + 컨디션 3 = 6회)라는 걸 문구에 명시한다.
-       BUG-11: 내부·테스트 문구('테스트 기간에는 5초 테스트 광고…')는 관리자 모드에서만 남긴다. */
-    var adNote = '원할 때 직접 누르는 보상형 광고입니다. <b>금화 3회 · 컨디션 3회, 각각 하루 3회</b>까지 쓸 수 있고 자정(0시)에 다시 충전됩니다 — 하루 최대 6회(금화 3 + 컨디션 3)입니다. ' +
-      (adminOn() ? '테스트 기간에는 5초 테스트 광고가 뜨고, 5초를 다 보면 보상이 들어옵니다.' : '광고를 끝까지 보면 보상이 들어옵니다.');
-    setSheet('광고 보상 — 금화 3회 · 컨디션 3회 (하루)',
+       BUG-11: 내부·테스트 문구('테스트 기간에는 5초 테스트 광고…')는 관리자 모드에서만 남긴다.
+       v181 ⑥ — <b> 로 쪼개져 로마자로 떨어지던 문구를 **문장 단위 번역 키**로 모아, 6개 언어가
+       한 번에 번역된다('Gwanggo Bosang — Keum Hwa ×3' 제거). */
+    var adNote = T('원할 때 직접 누르는 보상형 광고입니다.') + ' <b>' +
+      T('금화 {g}회 · 컨디션 {c}회, 각각 하루 3회', { g: 3, c: 3 }) + '</b>' +
+      T('까지 쓸 수 있고 자정(0시)에 다시 충전됩니다 — 하루 최대 6회(금화 3 + 컨디션 3)입니다.') + ' ' +
+      (adminOn() ? T('테스트 기간에는 5초 테스트 광고가 뜨고, 5초를 다 보면 보상이 들어옵니다.') : T('광고를 끝까지 보면 보상이 들어옵니다.'));
+    var gold = adGoldAmt(), gain = DS.V106.drinkGain;
+    setSheet(T('광고 보상 — 금화 {n}회', { n: 3 }) + ' · ' + T('컨디션 {n}회 (하루)', { n: 3 }),
       '<div class="tiny muted" style="margin-bottom:8px">' + adNote + '</div>' +
       '<div class="card tight" style="margin:0 0 8px">' +
-      '<div class="rline"><span>💰 금화 지원금</span><b style="margin-left:auto">' + adGoldAmt() + '</b><em class="tiny muted" style="margin-left:6px">오늘 ' + (3 - g) + '/3 사용</em></div>' +
-      '<div class="rline"><span>💚 팀 컨디션 회복</span><b style="margin-left:auto">+' + DS.V106.drinkGain + '</b><em class="tiny muted" style="margin-left:6px">오늘 ' + (3 - c) + '/3 사용</em></div></div>' +
-      '<button class="btn primary wide" data-act="adgold"' + (g > 0 ? '' : ' disabled') + '>📺 광고 보고 지원금 · ' + adGoldAmt() + ' (' + g + '/3)</button>' +
-      '<button class="btn dark wide" style="margin-top:5px" data-act="adcond"' + (c > 0 ? '' : ' disabled') + '>📺 광고 보고 컨디션 +' + DS.V106.drinkGain + ' (' + c + '/3)</button>' +
-      (g > 0 || c > 0 ? '' : '<div class="tiny muted" style="margin-top:6px">오늘 보상은 모두 받았습니다 — 내일 0시에 다시 3/3 으로 찼니다.</div>') +
-      '<button class="btn ghost wide" style="margin-top:6px" data-act="closemodal">닫기</button>');
+      '<div class="rline"><span>💰 ' + T('금화 지원금') + '</span><b style="margin-left:auto">' + gold + '</b><em class="tiny muted" style="margin-left:6px">' + T('오늘 {n}/3 사용', { n: 3 - g }) + '</em></div>' +
+      '<div class="rline"><span>💚 ' + T('팀 컨디션 회복') + '</span><b style="margin-left:auto">+' + gain + '</b><em class="tiny muted" style="margin-left:6px">' + T('오늘 {n}/3 사용', { n: 3 - c }) + '</em></div></div>' +
+      '<button class="btn primary wide" data-act="adgold"' + (g > 0 ? '' : ' disabled') + '>📺 ' + T('광고 보고 지원금 · {n}', { n: gold }) + ' (' + g + '/3)</button>' +
+      '<button class="btn dark wide" style="margin-top:5px" data-act="adcond"' + (c > 0 ? '' : ' disabled') + '>📺 ' + T('광고 보고 컨디션 +{n}', { n: gain }) + ' (' + c + '/3)</button>' +
+      (g > 0 || c > 0 ? '' : '<div class="tiny muted" style="margin-top:6px">' + T('오늘 보상은 모두 받았습니다 — 내일 0시에 다시 3/3 으로 찼니다.') + '</div>') +
+      '<button class="btn ghost wide" style="margin-top:6px" data-act="closemodal">' + T('닫기') + '</button>');
   }
 
   function condBarHTML() {
@@ -9723,7 +9747,7 @@
       (inRes ? '2군 출전중' : '2군 출전') + '</button>' +
       '<button class="btn dark sm" data-act="youthpromote" ' + (!sel || pLeft <= 0 ? 'disabled' : '') + '>' +
       (pLeft > 0 ? '1군 승격 (' + pLeft + '명 남음)' : '승격 마감 ' + pUsed + '/' + YOUTH_PROMO_MAX) + '</button>' +
-      '<button class="btn ghost sm" data-act="youthsell" ' + (!sel ? 'disabled' : '') + '>' + esc(T('중도 방출')) + ' (이적료 없음)</button>' +
+      '<button class="btn ghost sm" data-act="youthsell" ' + (!sel ? 'disabled' : '') + '>' + esc(T('중도 방출')) + ' (' + esc(T('이적료 없음')) + ')</button>' +
       '<button class="btn ghost sm" data-act="youthreroll" ' + (S.money < YOUTH_REROLL || !y.intake.length ? 'disabled' : '') + '>새 후보 · ' + fmt(YOUTH_REROLL) + '</button>' +
       '</div>' + pendBox + gradBox + '</div>';
   }
@@ -19602,8 +19626,12 @@
       '<div class="sk-grid2">' + fire + '</div>' +
       '<div class="tiny muted" style="margin:7px 0 5px">엠블럼 — 로비·경기 카드의 우리 구단 문장 테두리·광채가 바뀝니다.</div>' +
       '<div class="sk-grid2">' + emb + '</div>' +
-      '<div class="tiny muted" style="margin-top:6px">장착 중인 스킨을 한 번 더 누르면 <b>기본(황금 불꽃 · 클래식)</b>으로 돌아갑니다.' +
-      (skinShopOpen() ? ' 다른 스킨은 <b>구단 상점 → 폭죽 · 문장</b> 탭에서 삽니다.' : '') + '</div></div>';
+      '<div class="tiny muted" style="margin-top:6px">' + skinNoteHTML() + '</div></div>';
+  }
+  /* v181 ⑬ — <b> 로 쪼개져 조각번역되던 안내문을 한 문장 키로 옮긴다. */
+  function skinNoteHTML() {
+    return T('장착 중인 스킨을 한 번 더 누르면 <b>기본(황금 불꽃 · 클래식)</b>으로 돌아갑니다.' +
+      (skinShopOpen() ? ' 다른 스킨은 <b>구단 상점 → 폭죽 · 문장</b> 탭에서 삽니다.' : ''));
   }
 
   /* 국가대표팀 임시 감독(월드컵) 카드 — 4시즌마다 제안 */
@@ -20458,7 +20486,8 @@
     if (act === 'fdcountry') { fdCountryPick(t.getAttribute('data-c')); return; }
     if (act === 'fdchip') {
       var fdD = fdDraft();
-      fdD.name = (t.getAttribute('data-n') || '').slice(0, fdNameMax());
+      /* v181 ② — 추천 칩도 현재 언어의 이름으로 저장·표시한다(비한국어에서 한글 이름이 남지 않게). */
+      fdD.name = fdNameLocalized((t.getAttribute('data-n') || '')).slice(0, fdNameMax());
       var fdI = document.getElementById('fdw-name');
       if (fdI) { fdI.value = fdD.name; }
       fdPaint();

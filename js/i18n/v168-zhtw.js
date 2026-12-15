@@ -4,7 +4,7 @@
 (function (global) {
   var I = (global.DS || {}).I18N;
   if (!I) { return; }
-  I.merge('zhtw', {
+  I.merge('zh-TW', {
     "실전": "實戰",
     "눌러서 확인": "點一下查看",
     "창단 선수 뽑기 — 카드 다섯 장을 뒤집어 보세요": "創隊選秀 — 翻開五張卡片看看吧",

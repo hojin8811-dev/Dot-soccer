@@ -4,7 +4,7 @@
 (function (global) {
   var I = (global.DS || {}).I18N;
   if (!I) { return; }
-  I.merge("zhtw", {
+  I.merge("zh-TW", {
     "잠금 — 해금하면 덱에 넣을 수 있습니다": "鎖定中 — 解鎖後即可放入牌組",
     "해금": "解鎖",
     "보유 카드 {n}/{m}장": "持有卡片 {n}/{m}張",

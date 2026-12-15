@@ -1,0 +1,61 @@
+/*! 꼬마일레븐 FC v181 — 다국어 번역문 잘림 완화(844×390 가로 · 390×844 세로).
+   7개 언어 전수 점검(v180 REPORT-i18n-v180.md §4-4)에서 ko 기준선보다 잘린 요소가
+   en +66 · ja +78 · vi +114 · es +140 · pt +125 였다. 번역문이 길어지며 생긴 가림만 손본다.
+   · 비서실 로스터: 역할 + 가격이 한 줄 고정폭(cw68)에서 잘리던 것 → 두 줄 허용
+   · 유소년 카드: 하단(잠재 · 완숙) 줄이 액션 바에 가리던 것 → 아래 여백 확보
+   · 스쿼드 감독 strip: 감독명 + 밸런스 + 지시가 한 줄에서 잘리던 것 → 두 줄 허용
+   · 경기 HUD 사이드바: 모멘텀 · 점유/슈팅 라벨이 단어 중간에서 끊기던 것 → 줄바꿈 금지
+   · 창단 확인(3/3): 마지막 교체 행이 고정 푸터에 가리던 것 → 목록 아래 여백
+   게임 로직·밸런스·세이브에는 영향이 없다(순수 표시 규칙). */
+
+/* ── ① 비서실: 역할 + 가격을 두 줄로 ───────────────────────────── */
+#modal .sheet .sec-item .si-tx span {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.2;
+  overflow: hidden;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#modal .sheet .sec-roster { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+body:not(.lang-ko) #modal .sheet .sec-roster { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+body:not(.lang-ko) #modal .sheet .sec-item .si-tx span { font-size: 7.5px; }
+body:not(.lang-ko) #modal .sheet .sec-item .si-tx b { font-size: 9px; }
+
+/* ── ② 유소년 카드: 하단 줄이 액션 바에 가리지 않게 ────────────── */
+#modal .sheet .youth-card { padding-bottom: 66px; }
+body:not(.lang-ko) #modal .sheet .youth-card { padding-bottom: 78px; }
+#modal .sheet .youth-card .yth .pot { white-space: normal; word-break: keep-all; }
+
+/* ── ③ 스쿼드 감독 strip: 이름 · 밸런스 · 지시를 두 줄까지 ─────── */
+body:not(.lang-ko) .mgr-sub,
+body:not(.lang-ko) .mgr-live em,
+body:not(.lang-ko) .mgr .mgr-sub {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.25;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* ── ④ 경기 HUD 사이드바: 라벨이 단어 중간에서 끊기지 않게 ─────── */
+body:not(.lang-ko) .m-side { flex-basis: 26%; min-width: 206px; }
+.mom-top b { white-space: nowrap; word-break: keep-all; }
+body:not(.lang-ko) .mom-top b { letter-spacing: 0; font-size: 8.5px; }
+.m-live .lv-lbl { white-space: nowrap; word-break: keep-all; }
+body:not(.lang-ko) .m-live .lv-lbl { letter-spacing: 0; font-size: 7px; }
+.m-live .lv-rate { white-space: normal; word-break: keep-all; line-height: 1.2; }
+
+/* ── ⑤ 창단 확인(3/3): 마지막 행이 고정 푸터에 가리지 않게 ─────── */
+#m-sec .fdd-swap-list { padding-bottom: 10px; }
+#m-sec .fdw-wrap .fdd-swaprow .sr em { white-space: normal; word-break: keep-all; }
+body:not(.lang-ko) #m-sec .fdd-swaprow .sr em { font-size: 8px; line-height: 1.2; }
+
+/* ── ⑥ 긴 라벨 공통: 단어 중간 절단 금지 ───────────────────────── */
+body:not(.lang-ko) .card-head .meta,
+body:not(.lang-ko) .rline em,
+body:not(.lang-ko) .tiny.muted { word-break: keep-all; overflow-wrap: anywhere; }
