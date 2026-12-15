@@ -343,7 +343,7 @@
     '첫 공식전 가이드': 'Guia do primeiro jogo oficial',
     '초기화': 'Reiniciar',
     '초반엔 선수 영입이나 카드 해금 중 하나만 먼저 진행하는 걸 추천해요 — 시작 금화 7,200원으로 둘 다 하면 잔액이 바닥납니다.': 'No começo faça só uma coisa: contratar jogadores ou desbloquear cartas. Com os 7.200 de ouro iniciais, fazer as duas zera o saldo.',
-    '카드 다시 보기': 'Ver as cartas de novo',
+    '카드 다시 보기': 'Ver cartas de novo',
     '코치진': 'Comissão técnica',
     '코치진에는 주 감독이 아닌 감독을 앉힙니다. 지금은 주 감독 1명뿐이라 빈 슬롯에 넣을 사람이 없습니다 — 감독실 [감독 교체]에서 감독을 영입하면 세 슬롯에 배치할 수 있습니다.': 'As vagas de auxiliar são para treinadores que não o principal. Agora só existe o principal, então não há quem colocar — contrate outro em [Trocar de treinador] na sala do treinador e use as três vagas.',
     '팀 휴식 회복': 'Recuperação com descanso',
