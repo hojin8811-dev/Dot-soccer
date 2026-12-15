@@ -1,5 +1,5 @@
-/*! 꼬마일레븐 FC v179 — 4사이클 QA: 협상 도장 버튼 하단 고정 · 영어 결산 시트 완역 · 유소년 졸업 문구/시점 · 벤치 로테이션 적성 · 유소년 카드 잠재줄. 축구 구단 경영 RPG 서비스워커(오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v179-20261215-1';
+/*! 꼬마일레븐 FC v180 — 경기력 체감 UP: 완급 대비·역할 연쇄 콤보·리드 패스·대형 변신·0.8초 태그. 축구 구단 경영 RPG 서비스워커(오프라인 캐시, 네트워크 우선) */
+var CACHE = 'dot-soccer-v180-20261215-1';
 /* v151d — 마이팀 힌트·헤더 겹침, 방출 시트 하단, 창단 국가 16개, 결과서 폼 배지, 이적시장 표기, 포메이션 재배치 */
 self.addEventListener('install', function (e) {
   e.waitUntil(
@@ -71,6 +71,8 @@ self.addEventListener('install', function (e) {
         './js/i18n/v178-en.js?v=178&b=209',
         './css/v179.css?v=179&b=210',
         './js/i18n/v179-en.js?v=179&b=210',
+        './js/i18n/v180-tags.js?v=180&b=211',
+        './js/i18n/v180-en.js?v=180&b=211',
         './css/v143.css?v=152&b=179', './css/v144.css?v=152&b=179', './css/v145.css?v=152&b=179', './css/v157.css?v=157&b=184', './css/v158.css?v=160&b=188', './css/v161.css?v=161&b=189', './css/v168.css?v=169&b=200', './css/v135.css?v=152&b=179', './css/v137.css?v=152&b=179', './css/v138.css?v=152&b=179', './assets/story/story-retire.webp',
         './js/i18n/v138-en.js?v=152&b=179', './js/i18n/v138-ja.js?v=152&b=179', './js/i18n/v138-zhtw.js?v=152&b=179',
         './js/i18n/v138-vi.js?v=152&b=179', './js/i18n/v138-es.js?v=152&b=179', './js/i18n/v138-pt.js?v=152&b=179', './js/i18n/v140-en.js?v=152&b=179', './js/i18n/v140-ja.js?v=152&b=179', './js/i18n/v140-zhtw.js?v=152&b=179', './js/i18n/v140-vi.js?v=152&b=179', './js/i18n/v140-es.js?v=152&b=179', './js/i18n/v140-pt.js?v=152&b=179', './js/i18n/v140b-en.js?v=152&b=179', './js/i18n/v140b-ja.js?v=152&b=179', './js/i18n/v140b-zhtw.js?v=152&b=179', './js/i18n/v140b-vi.js?v=152&b=179', './js/i18n/v140b-es.js?v=152&b=179', './js/i18n/v140b-pt.js?v=152&b=179',
