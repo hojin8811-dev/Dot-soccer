@@ -49,6 +49,7 @@ FILES = [
     'js/bgm.js',
     'scripts/v188_check.py',
     'scripts/v188_probe.py',
+    'scripts/v188_live.py',
     'scripts/v188_push.py',
     'assets/al/bgm/bgm_battle_tense.ogg',
     'assets/al/bgm/bgm_lobby_bright.ogg',
