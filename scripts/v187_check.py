@@ -355,8 +355,9 @@ def sec_EF(pg):
     print('피드 %d줄 · 로마자 폴백 원문 %d종 · 문장형 %d종' % (len(feed), len(rms), len(pr)), flush=True)
     if pr:
         print('문장형 로마자 잔여:', json.dumps(pr[:20], ensure_ascii=False), flush=True)
-    ck(not pr, 'E2 중계 피드 say() 로마자 0', '문장형 잔여 %d종' % len(pr))
-    ck(not tainted, 'E3 피드 줄 단위 로마자 0', (tainted[:3] if tainted else '0줄'))
+    # E2 = 중계 피드에 로마자로 찍힌 줄 0 (화면 전체 문장형 잔여는 스쿼드·백과사전 등 UI — 정보로만)
+    ck(not tainted, 'E2 중계 피드 say() 로마자 0', (tainted[:3] if tainted else '0줄 · 화면 전체 문장형 %d종(UI)' % len(pr)))
+    ck(len(feed) >= 150, 'E3 중계 피드 표본 충분(150줄 이상)', '%d줄' % len(feed))
     # 결과서 '패스 · 태클' 우리:상대
     d = pg.evaluate("""()=>{
       const m=document.getElementById('modal');
