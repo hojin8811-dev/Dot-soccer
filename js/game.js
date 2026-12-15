@@ -11996,11 +11996,16 @@
       locked = !cardUnlocked(d.key);
       on = deckDraft.indexOf(d.key) >= 0;
       if (locked) {
+        /* v184 — 잠긴 카드도 **카드 설명(효과)과 지속시간**을 그대로 보여 준다.
+           호진님: "능력은 뭔지 보여야 열거같은데ㅋ" — 예전에는 설명 줄이
+           `🔒 잠금 — 해금하면 덱에 넣을 수 있습니다` 로 덮여 있어 무엇을 사는지 알 수 없었다.
+           이제 잠금 상태는 이름 옆 작은 배지와 우측 [금화 해금] 버튼으로만 표시한다. */
         cards += '<div class="deckrow lock" data-k="' + d.key + '">' +
           '<span class="dr-art" style="--cc:' + d.color + '">' + DS.tacticArtHTML(d.key) +
           '<em style="color:' + d.color + '">' + d.tag + '</em></span>' +
-          '<span class="dtxt"><b>' + d.name + ' <em>M ' + d.cost + '</em></b>' +
-          '<span>🔒 ' + T('잠금 — 해금하면 덱에 넣을 수 있습니다') + '</span></span>' +
+          '<span class="dtxt"><b>' + d.name + ' <em>M ' + d.cost + ' · ' + d.dur + '초</em>' +
+          '<i class="locktag">🔒 ' + T('잠금') + '</i></b>' +
+          '<span>' + d.desc + '</span></span>' +
           '<button type="button" class="dunlock" data-act="cardunlock" data-k="' + d.key + '">' +
           '<b>' + fmt(nextP) + '</b><em>' + T('해금') + '</em></button></div>';
         continue;
@@ -12008,7 +12013,7 @@
       cards += '<button class="deckrow' + (on ? ' on' : '') + '" data-act="deckpick" data-k="' + d.key + '">' +
         '<span class="dr-art" style="--cc:' + d.color + '">' + DS.tacticArtHTML(d.key) +
         '<em style="color:' + d.color + '">' + d.tag + '</em></span>' +
-        '<span class="dtxt"><b>' + d.name + ' <em>M ' + d.cost + '</em>' +
+        '<span class="dtxt"><b>' + d.name + ' <em>M ' + d.cost + ' · ' + d.dur + '초</em>' +
         (DS.NEW_CARDS && DS.NEW_CARDS.indexOf(d.key) >= 0 ? ' <i class="newtag">NEW</i>' : '') + '</b><span>' + d.desc + '</span></span>' +
         '<span class="dstate' + (on ? ' on' : '') + '">' + (on ? '편성' : '추가') + '</span></button>';
     }
@@ -17096,7 +17101,17 @@
      같은 전력 매물이 하나도 없으면(살 수 있는 대체 선수가 없으면) 상한을 걸지 않는다. */
   function mktRebuyCapOf(p) {
     var t = (S && S.transfer) ? S.transfer : null, i, L, q, pr, best = 0;
-    if (!p || !t || !t.listings || !t.listings.length) { return 0; }
+    if (!p) { return 0; }
+    /* v184 ① — 창단 직후(이적시장을 한 번도 열지 않은 세이브)에는 S.transfer.listings 가 비어 있어
+       이 함수가 0 을 돌려주고, 상한이 걸리지 않은 92%가 그대로 지급됐다(호진님 제보: 창단 DM 4,500원).
+       그 직후 이적시장을 열어 더 싼 같은 전력 선수를 사면 순차익이 남아 자금이 늘었다.
+       → 매물이 비어 있으면 ensureMarket() 으로 **이번 창의 매물을 먼저 세운 뒤** 상한을 잰다.
+         매물은 창·시즌 시드로 정해지므로 이적시장을 직접 열었을 때와 같은 목록이다(밸런스 변화 없음). */
+    if (!t || !t.listings || !t.listings.length) {
+      ensureMarket();
+      t = (S && S.transfer) ? S.transfer : null;
+    }
+    if (!t || !t.listings || !t.listings.length) { return 0; }
     var ovr = DS.ratingOf(p);
     for (i = 0; i < t.listings.length; i++) {
       L = t.listings[i];

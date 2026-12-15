@@ -11255,6 +11255,19 @@
     p.skillT = Math.max(p.skillT || 0, t || 1.2);
   }
 
+  /* v184 ③ — 캔버스 말풍선 다국어.
+     말풍선은 ctx.fillText 로 직접 그려 DOM 번역(MutationObserver)을 거치지 않아,
+     영어·스페인어 경기에서도 '⚡ 스루패스!' · '뒷공간!' 같은 한국어가 그대로 떴다(호진님 제보).
+     원문(b.text)은 그대로 두고 — 중복 잠금(bubbleGate)·같은 문구 비교에 쓰인다 — 그릴 때만
+     v180Txt() 로 사전(js/i18n/v180-tags.js · v183-tags.js · v184-tags.js)을 찾는다.
+     언어를 바꾸면 그 언어로 다시 옮긴다(짧게 살아 있는 말풍선이라 비용은 무시할 수 있다). */
+  function bubbleSay(b) {
+    if (!b) { return ''; }
+    var lg = (DS.I18N && DS.I18N.lang) || 'ko';
+    if (b.txtLang !== lg) { b.txt = v180Txt(b.text); b.txtLang = lg; }
+    return b.txt;
+  }
+
   /* v16 — 같은 문구 말풍선이 여러 명에게 동시에 뜨면 글자가 겹친다. 문구당 한 번에 1명만. */
   function bubbleUnique(p, text, color, t) {
     var i, q;
@@ -20489,7 +20502,7 @@
     var b = p.bubble;
     if (!b) { return; }
     var a = clamp(b.t / 0.35, 0, 1);
-    var txt = b.text;
+    var txt = bubbleSay(b);
     ctx.save();
     ctx.globalAlpha = a;
     var uk = uiK();
@@ -22094,7 +22107,7 @@
       if (!p.bubble) { continue; }
       var g = scr(p.x, p.y);
       var ukB = uiK();
-      var mB = bubbleFit(p.bubble.text, ukB);
+      var mB = bubbleFit(bubbleSay(p.bubble), ukB);
       var sprH = (SPR_H * g.s) / 3.4;
       /* v95 — 머리 원 아래에 몸통이 붙어 선수가 그만큼 키가 커졌다. 말풍선·이름표는
          몸 전체(머리 꼭대기) 위로 올린다(발밑~머리 꼭대기 = 0.96r + 1.44r + r). */

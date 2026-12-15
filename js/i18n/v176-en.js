@@ -36,7 +36,7 @@
     "기본 감독으로": "Use the default manager",
     "뽑기 결과 — 명단에서 {n}명이 빠집니다": "Draw result — {n} players leave the squad",
     "확인하면 명단이 정리되고 구단 창단이 끝납니다": "Confirm to tidy the squad and finish founding the club",
-    "카드 다시 보기": "Review the cards",
+    "카드 다시 보기": "Back to cards",   /* v184 ② — 창단 확인 본문의 [Back to cards] 안내와 버튼 이름을 일치시킨다 */
     "이대로 시작하기": "Start with this squad",
     "환영합니다,": "Welcome,",
     "명단에서 빠진 선수": "Players dropped from the squad",
