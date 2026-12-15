@@ -711,6 +711,19 @@
     v82t.sp.spN += 1;
     v82t.sp.atkInBox += cAtk;
     v82t.sp.defInBox += cDef;
+    /* v186 ① — 킥 순간 박스 안 공·수 인원(코너/프리킥 분리 계측) */
+    v186t.cornerN += 1;
+    v186t.boxAtk += cAtk; v186t.boxDef += cDef;
+    if (cAtk > v186t.boxAtkMax) { v186t.boxAtkMax = cAtk; }
+    if (cDef > v186t.boxDefMax) { v186t.boxDefMax = cDef; }
+    if (type === 'corner') {
+      v186t.ckBoxN += 1; v186t.ckAtk += cAtk; v186t.ckDef += cDef;
+      if (cAtk > v186t.ckAtkMax) { v186t.ckAtkMax = cAtk; }
+      if (cDef > v186t.ckDefMax) { v186t.ckDefMax = cDef; }
+    } else {
+      v186t.fkBoxN += 1; v186t.fkAtk += cAtk; v186t.fkDef += cDef;
+      if (cDef > v186t.fkDefMax) { v186t.fkDefMax = cDef; }
+    }
     v82t.sp.wall += (spLayout.wall || 0);
     v82t.sp.gkOn += 1;
     if (type === 'corner') { v82t.sp.corner += 1; } else { v82t.sp.fk += 1; }
@@ -1127,7 +1140,10 @@
   var spLayout = null;                                        /* 진행 중인 세트피스 대형 */
   var lastSpPass = null;                                      /* 방금 올린 크로스(낙하 지점·타깃) */
   var goalStats = { homeShots: 0, awayShots: 0 };
-  var stats = { passes: 0, tackles: 0, saves: 0, interceptions: 0 };
+  /* v186 ④ — 선방을 홈·원정으로 나눈다(합산 값이 화면에 '우리 선방'으로 보이던 오류).
+     savesHome/savesAway 는 **유효슈팅을 실제로 막은 횟수**(save())만 센다.
+     claims = 골키퍼가 크로스·코너 공중볼을 잡아낸 횟수 · savesNoGk = 골키퍼 없이 막힌 슛. */
+  var stats = { passes: 0, tackles: 0, saves: 0, savesHome: 0, savesAway: 0, claims: 0, savesNoGk: 0, interceptions: 0 };
   var spriteCache = {};
   var lastScorerSide = 'home';
   var goals = [];
@@ -4457,6 +4473,95 @@
     }
   }
 
+  /* ═════════ v186 — P0 경기 그림·수치: 세트피스 박스 분산 · 하프라인 레스트 · 슬라이드 · 선방 분리 · 모멘텀 흐름 ═════════
+     호진님 P0 지시(2026-12-15):
+       ① 세트피스에서 박스에 8+2명이 몰리던 대형 → 박스 인원 상한 + 포스트·세컨볼·역습 대비 분산
+       ② 후방 커버(back)와 역습 전환의 최후방 수비가 하프라인 뒤(자기 진영)에 남는다
+       ③ 공 위치에 따른 반대편 수비 압축·슬라이딩 시프트 강화
+       ④ 선방 횟수 홈/원정 분리(합산 6회 → 우리 선방 = 상대 유효슈팅 이하)
+       ⑤ 승부차기 자동 슛의 plan 미설정으로 순서·스코어·해설·서든데스 표기가 어긋나던 것
+       ⑥ 모멘텀이 100/100 에 고정되던 것 → 경기 흐름(점유·실점·슛)에 따라 오르내리게
+     판정(xG·골 확률·트래핑·체력 곡선)은 건드리지 않는다. 목표 좌표·표시·카운터만. */
+  var V186 = {
+    on: true,
+    /* 검수 하네스가 축별로 끄고 v185 동작과 페어드 비교한다(일반 플레이는 전부 true) */
+    spBox: true, spBack: true, slide: true, saveSplit: true, pk: true, mom: true,
+    /* ① 세트피스 박스 인원 */
+    atkBoxMax: 4, defBoxMax: 6, sixOut: 4.6,
+    /* ② 후방 커버 — 자기 골문에서 이만큼 떨어진 곳(진행도 0.5 = 하프라인)에 남는다 */
+    backP: [0.46, 0.38, 0.55], backN: 3,
+    /* ③ 슬라이드 */
+    slideK: 0.26, slideMax: 7.0, farK: 1.45, farMax: 4.2,
+    /* ⑥ 모멘텀 */
+    momBase: 0.22, momShareK: 1.15, momCap: 76, momCool: 0.24,
+    momBehindK: 0.16, momConcede: -10, momMiss: -1.1, momSave: 1.5, momAwayEvent: 0.15
+  };
+  function blankV186() {
+    return { cornerN: 0, boxAtk: 0, boxDef: 0, boxAtkMax: 0, boxDefMax: 0,
+      spShot: 0, spHead: 0, spGoal: 0, backN: 0, backSum: 0, backMin: 99, backViol: 0,
+      ckBoxN: 0, ckAtk: 0, ckDef: 0, ckAtkMax: 0, ckDefMax: 0, fkBoxN: 0, fkAtk: 0, fkDef: 0, fkDefMax: 0,
+      slideN: 0, slideSum: 0, farSum: 0, momMin: 100, momMax: 0, momPin: 0, momN: 0, momSum: 0,
+      backN: 0, backSum: 0, backMin: 99, backViol: 0, spLast: null, spGoal: 0, trace: [] };
+  }
+  var v186t = blankV186();
+  /* ①-b 세트피스 킥 순간 박스 안 인원을 계측한다(공·수 분리). */
+  function v186BoxCount(side) {
+    var gy = attackGoalY(side), n = 0, m = 0, i, p;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.off || isGK(p)) { continue; }
+      if (Math.abs(p.y - gy) > 19.8 || p.x < 21.5 || p.x > 78.5) { continue; }
+      if (p.side === side) { n += 1; } else { m += 1; }
+    }
+    v186t.cornerN += 1;
+    v186t.boxAtk += n; v186t.boxDef += m;
+    if (n > v186t.boxAtkMax) { v186t.boxAtkMax = n; }
+    if (m > v186t.boxDefMax) { v186t.boxDefMax = m; }
+    return { atk: n, def: m };
+  }
+  /* ③ 공 기준 수비 슬라이드 — 반대편 선수도 공 쪽으로 접고, 먼 쪽 윙어만 폭을 지킨다.
+     defendTarget 의 좌우 목표(tx)에 더하는 값. 반환값은 실제로 더한 양(계측용). */
+  function v186Slide(p, tx) {
+    if (!V186.on || !V186.slide) { return 0; }
+    if (isGK(p)) { return 0; }
+    if (ball.carrier && ball.carrier.side === p.side) { return 0; }
+    var dx = ball.x - 50;
+    if (Math.abs(dx) < 8) { return 0; }
+    var farSide = (dx > 0) ? (tx < 50) : (tx > 50);      /* 공의 반대편에 선 선수 */
+    var wide = (p.pos === 'LWF' || p.pos === 'RWF' || p.pos === 'LWB' || p.pos === 'RWB');
+    var k = V186.slideK * (farSide ? V186.farK : 0.55);
+    var add = clamp(dx * k, -V186.slideMax, V186.slideMax);
+    if (farSide && wide && Math.abs(dx) > 26) { add *= 0.35; }   /* 먼 쪽 윙어는 터치라인 폭 유지 */
+    if (farSide) { add = clamp(add, -V186.farMax, V186.farMax); }
+    v186t.slideN += 1; v186t.slideSum += add;
+    if (farSide) { v186t.farSum += add; }
+    return add;
+  }
+  /* ⑥ 모멘텀 흐름 — 시간당 상승을 점유·점수에 따라 바꾸고, 78 위에서는 상승분을 30%만 준다.
+     (v185까지는 0.34/s 고정 + 패스·슛 가산이라 후반에 늘 100/100 이었다) */
+  function v186Momentum(dt) {
+    if (!V186.on || !V186.mom) {
+      momentum = clamp(momentum + dt * 0.34, 0, 100);
+    } else {
+      var h = safeNum(possession.home, 0), a = safeNum(possession.away, 0), tot = h + a;
+      var share = tot > 0.001 ? h / tot : 0.5;
+      var diff = M.homeScore - M.awayScore;
+      var gain = V186.momBase + clamp((share - 0.5) * V186.momShareK, -0.26, 0.26);
+      if (diff < 0) { gain -= V186.momBehindK * Math.min(3, -diff); }
+      /* 상한(72) 위에서는 시간 가산을 멈추고 서서히 식는다 — 패스·슛·태클 같은
+         이벤트로만 잠깐 올라가고, 흐름이 없으면 다시 내려온다(100/100 고정 방지). */
+      if (momentum >= V186.momCap) {
+        momentum = clamp(momentum - V186.momCool * dt, 0, 100);
+      } else {
+        momentum = clamp(momentum + gain * dt, 0, 100);
+      }
+    }
+    if (momentum >= 99.5) { v186t.momPin += 1; }
+    v186t.momN += 1; v186t.momSum += momentum;
+    if (momentum < v186t.momMin) { v186t.momMin = momentum; }
+    if (momentum > v186t.momMax) { v186t.momMax = momentum; }
+  }
+
   /* ═════════ v183 — 경기력 2차: 레스트 디펜스 · 실제 추월 · 박스 선진입 · 마중/지터 · 슛 각도 ═════════
      호진님 가로 풀타임 피드백(2026-12-15 05:21): "선수들이 슬롯 따라 함께 이동하는 토큰처럼 보인다".
        ① 레스트 디펜스 — 공격 전환에도 CB 2 + DM 1(최대 3)이 하프라인~센터서클 뒤에 남는다
@@ -5954,6 +6059,9 @@
 
   /* ─────────────────────────  모멘텀 · 카드  ───────────────────────── */
   function charge(v) {
+    /* v186 ⑥ — 이미 상한(76) 위면 이벤트 가산도 30%만 받는다. 골·세이브·슛이 몰려도
+       100/100 에 붙어 카드 선택이 무의미해지지 않게(경기 흐름은 유지, 포화만 막는다). */
+    if (V186.on && V186.mom && v > 0 && momentum > V186.momCap) { v *= 0.30; }
     momentum = clamp(momentum + v, 0, 100);
     hudDirty = true;
   }
@@ -6641,7 +6749,7 @@
     simFrame = 0; v50Why = null; actionTimer = 0;
     goalStats = { homeShots: 0, awayShots: 0 };
     homeXg = 0; awayXg = 0;
-    stats = { passes: 0, tackles: 0, saves: 0, interceptions: 0 };
+    stats = { passes: 0, tackles: 0, saves: 0, savesHome: 0, savesAway: 0, claims: 0, savesNoGk: 0, interceptions: 0 };
     goals = []; cautions = [];
     tele = blankTele();
     v15 = blankV15();
@@ -6709,6 +6817,7 @@
     v49t = blankV49();                           /* v49 — 세컨드볼·스위퍼·원투·키퍼 가담 계측 초기화 */
     v180t = blankV180();                         /* v180 — 완급·연쇄·리드패스·태그 계측 초기화 */
     v183t = blankV183();                         /* v183 — 레스트·추월·박스·마중·지터 계측 초기화 */
+    v186t = blankV186();                         /* v186 — 세트피스 박스·후방 커버·슬라이드·모멘텀 계측 초기화 */
     v183dbg = [];
     play.v180cd = {}; play.v180SwitchT = -99;
     v50t = blankV50();                           /* v50 — 공 물리·트래핑·루즈볼 계측 초기화 */
@@ -7337,6 +7446,7 @@
   M.stats = function () {
     return {
       passes: stats.passes, tackles: stats.tackles, saves: stats.saves,
+      savesHome: stats.savesHome, savesAway: stats.savesAway, claims: stats.claims, savesNoGk: stats.savesNoGk,
       interceptions: stats.interceptions,
       shots: goalStats, cautions: cautions.length, goals: goals.length, minute: minute(),
       momentum: Math.round(momentum), cards: cardUses,
@@ -10282,6 +10392,12 @@
       tx += sl128 * 0.55;
       v128t.block[p.side] += 1;
     }
+    /* ═════════ v186 ③ — 공 위치 기준 수비 압축·슬라이딩 시프트 강화 ═════════
+       공이 한쪽으로 갈리면 반대편 수비수도 공 쪽으로 접어 중앙 통로를 먼저 잠그고,
+       먼 쪽 윙어만 터치라인 폭을 지킨다(예전 슬라이드는 자기 자리 ±4.6유닛에 묶여 있었다). */
+    if (V186.on && V186.slide && (g === 'DF' || g === 'MF' || g === 'FW')) {
+      tx += v186Slide(p, tx);
+    }
     /* 윙어·풀백·윙백은 수비 시에도 터치라인 폭을 지켜 상대 전환 패스를 막는다 */
     if (p.pos === 'LWF' || p.pos === 'LWB' || p.pos === 'LB' || p.pos === 'RWF' || p.pos === 'RWB' || p.pos === 'RB') {
       tx = isLeftLane(p) ? Math.min(tx, 12) : Math.max(tx, 88);
@@ -11431,7 +11547,7 @@
       if (V183.on) { v183React(p.side); }
       onTurnover(prev, p);
     }
-    if (p.side === 'home') { charge(0.4); }
+    if (p.side === 'home') { charge(V186.on && V186.mom ? 0.25 : 0.4); }
   }
 
   function counterLongBall(p) {
@@ -12635,7 +12751,8 @@
     ball.assistT = simTime;            /* v138 — 도움 인정 시각 */
     ball.passFlag = true;              /* v18 ④ 계측: 이 공은 '패스'에서 나왔다 */
     stats.passes++;
-    if (p.side === 'home') { charge(0.4 + (buffOf('tiki') > 0 ? 0.28 : 0) + (buffOf('build') > 0 ? 0.24 : 0)); }
+    /* v186 ⑥ — 패스 가산을 0.4 → 0.25 로 낮춘다(시간당 상승과 겹쳐 후반 100 고정의 주 원인이었다) */
+    if (p.side === 'home') { charge((V186.on && V186.mom ? 0.25 : 0.4) + (buffOf('tiki') > 0 ? 0.28 : 0) + (buffOf('build') > 0 ? 0.24 : 0)); }
     play.passLine = {
       x1: p.x, y1: p.y, x2: tx, y2: ty, t: 0.42, t0: 0.42,
       color: type === 'through' ? '#9ff0c4' : (type === 'cross' ? '#ffd98a' : '#c8f169')
@@ -14409,6 +14526,7 @@
         fxSparks(clamp(s.tx, 40, 60), attackGoalY(p.side), 8, '#f4ffdf', 8, 1.6);
         crowdUp(0.3);
         addRating(p, -0.01);
+        if (p.side === 'home' && V186.on && V186.mom) { charge(V186.momMiss * 0.5); }
         /* v49 ① — 골대·크로스바를 맞고 나온 공이 박스 안에 살아 세컨드볼로 이어진다 */
         if (v49PostReady(defSide)) { v49Post(p, defSide); return; }
         goalKick(defSide);
@@ -14418,6 +14536,8 @@
       kickCam(0.7, 0.12);
       SND.groan();
       addRating(p, -0.04);
+      /* v186 ⑥ — 빗나간 슛은 모멘텀을 조금 깎는다(우리 공격 실패) */
+      if (p.side === 'home' && V186.on && V186.mom) { charge(V186.momMiss); }
       sayExp(fxPick([
         '각도가 없었습니다. 저 위치에서는 골키퍼가 편하게 막을 수밖에 없어요.',
         '조금 힘이 들어갔습니다. 살짝 감아 칠 필요가 있었습니다.',
@@ -14448,7 +14568,7 @@
       if (v49ParryReady(gk, s)) { save(gk, true); v49Parry(gk, s); return; }
       if (pbOf(gk).gkSpill > 0) { v61t.spillCut[gk.side] += 1; }
       save(gk);
-    } else { stats.saves++; }
+    } else { stats.savesNoGk += 1; }
     addRating(p, -0.02);
     /* v19 ③ — 세트피스 헤더가 막혔어도 세컨볼이 살아 있으면 후속 슛 기회를 만든다 */
     if (s.second && chance(0.62)) { secondBall(s); return; }
@@ -14603,7 +14723,9 @@
     }
     v58t.aerTry += 1;
     if (!chance(claimP)) { return false; }
-    stats.saves += 1;
+    /* v186 ④ — 공중볼 캐칭은 '선방'이 아니라 별도 계측(claims). 예전에는 상대 슈팅이 2회인
+       경기에도 이 카운트가 선방에 섞여 '선방 6회'로 보였다. */
+    stats.claims += 1;
     addRating(gkA, 0.3);
     setPose(gkA, 'jump', 0.5);
     fxRing(gkA, '#9fe8ff', 1.0);
@@ -14728,7 +14850,7 @@
       };
       ball.x = clamp(ball.x, 6, WORLD_W - 6);
       ball.y = clamp(ball.y, 4, WORLD_H - 4);
-      if (side === 'home') { charge(1.2); } else { charge(0.7); }
+      if (side === 'home') { charge(1.2); } else if (V186.on && V186.mom) { charge(V186.momAwayEvent); } else { charge(0.7); }
       bubble(atkBest, '💥 헤더!', '#ffe28a', 1.2);
       say('💥 ' + U.josa(short(atkBest.name), '이/가') + ' 박스 안에서 헤더로 돌려 놓습니다!', 'shot');
       fxRing(atkBest, '#ffe28a', 0.95);
@@ -14981,18 +15103,23 @@
     }
     v48t.finish[fk] += 1;
     v48t.finishShot[side] += 1;
-    if (atkBest.side === 'home') { charge(1.3); } else { charge(0.7); }
+    /* v186 ① — 세트피스가 실제 슈팅·헤더로 이어졌는지 계측 */
+    v186t.spShot += 1;
+    if (fin && fin.kind === 'header') { v186t.spHead += 1; }
+    v186t.spLast = { side: side, t: simTime, min: minute() };
+    if (atkBest.side === 'home') { charge(1.3); } else if (V186.on && V186.mom) { charge(V186.momAwayEvent); } else { charge(0.7); }
     shoot(atkBest, dist, fin);
   }
 
   function save(gk, parry) {
     stats.saves++;
+    if (gk.side === 'home') { stats.savesHome += 1; } else { stats.savesAway += 1; }
     if (gk.rt) { gk.rt.sv += 1; }
     if (gk.v130) { gk.v130.sv += 1; }
     /* v98 ⑦ — 선방 가점을 낮추고(0.55 → 0.18) 포지션별 보너스가 골키퍼 평점을 만든다.
        v97c는 선방 한 번에 +0.55 라, 선방 5개면 평점이 10 에 붙어 늘 GK가 MVP 였다. */
     addRating(gk, (V98.on && V98.rateOn) ? 0.18 : 0.55);
-    if (gk.side === 'home') { charge(2.2); }
+    if (gk.side === 'home') { charge(V186.on ? V186.momSave : 2.2); }
     /* v45 — 수비 카드가 켜진 동안 골문을 닫아낸 장면은 '잠금' 콜아웃으로 체감시킨다 */
     if (gk.side === 'home' && (buffOf('parkbus') > 0 || buffOf('def') > 0)) {
       v45t.lockSave += 1;
@@ -15560,6 +15687,10 @@
         if (players[i].side === 'home' && (isGK(players[i]) || isDefGroup(players[i]))) { addRating(players[i], -0.12); }
       }
       charge(8);
+    }
+    /* v186 ① — 세트피스 슛이 3초 안에 골로 이어졌는지 */
+    if (v186t.spLast && v186t.spLast.side === side && (simTime - v186t.spLast.t) < 3.2) {
+      v186t.spGoal += 1; v186t.spLast = null;
     }
     lastScorerSide = side;
     if (scorer && scorer.__gkUp) { v49t.gkUpGoal[side] += 1; scorer.__gkUp = false; }
@@ -16662,6 +16793,11 @@
       if (p.side === atkSide) { cnt.atk += 1; } else { cnt.def += 1; }
     }
     v49t.cornerBox = cnt;
+    /* v186 ① — 킥 순간 박스 안 공·수 인원을 따로 계측(상한 검수용) */
+    v186t.cornerN += 1;
+    v186t.boxAtk += cnt.atk; v186t.boxDef += cnt.def;
+    if (cnt.atk > v186t.boxAtkMax) { v186t.boxAtkMax = cnt.atk; }
+    if (cnt.def > v186t.boxDefMax) { v186t.boxDefMax = cnt.def; }
   }
 
   function aerialScore(p) {
@@ -16735,31 +16871,47 @@
     } else {
       shortC = shortP;
     }
+    /* v186 ① — 박스에 몰리지 않게: 박스 안 공격수 상한(V186.atkBoxMax=4), 세컨볼·짧은 옵션은
+       박스 **바깥**(골문에서 19.8유닛 밖)에서 대기하다 들어간다. 예전에는 코너에서 5명(니어·파·스팟·
+       6야드·세컨스팟)이 박스 안에 함께 서 공·수 13명이 한 상자에 몰렸다. */
+    var spBoxOn = V186.on && V186.spBox;
+    var edgeY = gy - dir * 21.0, edge2Y = gy - dir * 24.2;
     put(nearP, 'near', nearX, nearY, '🎯 니어포스트', '#ffd98a');
     put(farP, 'far', farX, farY, '🎯 파포스트', '#ffb066');
     put(spotP, 'spot', 50, spotY, null);
     if (isCorner) {
       put(sixP, 'six', sixX, sixY, null);
-      put(secondP, 'second', secondX, secondY, null);
+      /* v186 — 세컨스팟은 박스 밖 대기(리바운드·늦은 침투) */
+      put(secondP, 'second', secondX, spBoxOn ? edgeY : secondY, null);
       put(shortC, 'short', nearLeft ? 29 : 71, shortY, null);
     } else {
       put(arcP, 'arc', 50 + (nearLeft ? -6 : 6), arcY, null);
       put(shortC, 'short', nearLeft ? 30 : 70, shortY, null);
     }
-    /* 역습 대비 후방 커버 2명 (하프라인 부근) */
+    /* 역습 대비 후방 커버 — v186 ② 는 **자기 진영/하프라인 부근**에 최소 2명(최대 3명)을 남긴다.
+       (예전에는 골문에서 33·40유닛 = 상대 진영 안쪽이라 역습이 그대로 골문까지 이어졌다) */
     var backOff = isCorner ? 6 : 5;
     if (!isCorner && V82.on && Math.abs(ball.y - gy) < 34) {
-      /* v82 ⑥ — 박스 앞 프리킥도 골문 앞 6야드에 한 명 더 세워 박스 공방을 만든다 */
+      /* v82 ⑥ — 박스 앞 프리킥도 골문 앞 6야드에 한 명 더 세워 박스 공방을 만든다
+         (v186 — 단 박스 안 공격수 상한을 넘기지 않는다) */
       put(cand[5] || null, 'six', sixX, gy - dir * 7.6, null);
       backOff = 6;
     }
-    var back1 = cand[backOff] || null, back2 = cand[backOff + 1] || null;
-    put(back1, 'back', nearLeft ? 34 : 66, gy - dir * 33, '🧱 후방 커버', '#9fd8ff');
-    put(back2, 'back', 50, gy - dir * 40, null);
+    var ownY2 = ownGoalY(side);
+    function restYOf(prog) { return clamp(ownY2 + dir * (prog * WORLD_H), 4, WORLD_H - 4); }
+    var back1 = cand[backOff] || null, back2 = cand[backOff + 1] || null, back3 = cand[backOff + 2] || null;
+    if (spBoxOn) {
+      put(back1, 'back', nearLeft ? 34 : 66, restYOf(V186.backP[0]), '🧱 후방 커버', '#9fd8ff');
+      put(back2, 'back', 50, restYOf(V186.backP[1]), null);
+      if (back3) { put(back3, 'back', nearLeft ? 63 : 37, restYOf(V186.backP[2]), null); }
+    } else {
+      put(back1, 'back', nearLeft ? 34 : 66, gy - dir * 33, '🧱 후방 커버', '#9fd8ff');
+      put(back2, 'back', 50, gy - dir * 40, null);
+    }
     /* 나머지는 세컨볼 자리(박스 바깥 아크 좌우) */
     var k = 0;
-    for (i = backOff + 2; i < cand.length; i++) {
-      put(cand[i], 'rebound', 50 + (k % 2 ? 13 : -13), gy - dir * (24 + Math.floor(k / 2) * 5), null);
+    for (i = backOff + (spBoxOn ? 3 : 2); i < cand.length; i++) {
+      put(cand[i], 'rebound', 50 + (k % 2 ? 13 : -13), spBoxOn ? (gy - dir * (21.0 + Math.floor(k / 2) * 3.4)) : gy - dir * (24 + Math.floor(k / 2) * 5), null);
       k += 1;
     }
     /* ── 수비 대형 ── */
@@ -16790,9 +16942,15 @@
     mark(left[mi++], farP, farPos);
     mark(left[mi++], spotP, spotPos);
     if (isCorner) {
-      /* v49b — 6야드 혼전·세컨스팟까지 1대1 마크(박스 안 수비수 8명) */
-      mark(left[mi++], sixP, { x: sixX, y: sixY });
-      mark(left[mi++], secondP, { x: secondX, y: secondY });
+      if (!spBoxOn) {
+        /* v49b — 6야드 혼전·세컨스팟까지 1대1 마크(박스 안 수비수 8명) */
+        mark(left[mi++], sixP, { x: sixX, y: sixY });
+        mark(left[mi++], secondP, { x: secondX, y: secondY });
+      }
+      /* v186 ① — 6야드 혼전·세컨스팟은 **박스 앞(골문 21·24유닛)** 에서 막는다.
+         박스 안 수비수는 니어/파/스팟 마크 3 + 존 2 + 포스트 커버 1 = 6명으로 고정. */
+      if (left[mi] && sixP && spBoxOn) { put(left[mi++], 'edge6', clamp(sixX + (sixX < 50 ? -4 : 4), 6, 94), edgeY, null); }
+      if (left[mi] && secondP && spBoxOn) { put(left[mi++], 'edge2', secondX, edge2Y, null); }
     } else if (!o.wallSpot) {
       mark(left[mi++], arcP, arcPos);
     }
@@ -16802,8 +16960,12 @@
     /* 니어포스트 골키퍼 앞 커버 + 짧은 옵션 견제 + 세컨볼 */
     if (left[mi]) { put(left[mi++], 'postcover', nearX, gy - dir * 3.2, null); }
     if (left[mi] && shortP) { put(left[mi++], 'shortcover', clamp((shortP ? (nearLeft ? 34 : 66) : 50), 6, 94), gy - dir * 5.6, null); }
+    var edgeK = 0;
     for (; mi < left.length; mi++) {
-      put(left[mi], 'rebound', 50 + ((mi % 2) ? 15 : -15), gy - dir * (23 + (mi % 3) * 5), null);
+      /* v186 — 박스 밖 남은 수비는 '세컨볼 사수' 자리(중앙 골문 앞 22~26유닛)에 세운다 */
+      put(left[mi], 'rebound', spBoxOn ? (50 + ((edgeK % 2) ? 11 : -11)) : (50 + ((mi % 2) ? 15 : -15)),
+        spBoxOn ? (gy - dir * (22.5 + Math.floor(edgeK / 2) * 3.5)) : (gy - dir * (23 + (mi % 3) * 5)), null);
+      edgeK += 1;
     }
     var gkD = goalkeeper(def);
     if (gkD) { sendTo(gkD, nearLeft ? 47.5 : 52.5, gy - dir * 2.6); }
@@ -16821,7 +16983,19 @@
     v29t.sp.back = spLayout.back;
     v29t.sp.wall = wallList.length;
     v29t.sp.box = slots.filter(function (s2) { return s2.role === 'near' || s2.role === 'far' || s2.role === 'spot'; }).length;
+
     v29t.sp.last = { type: type, side: side, near: v29t.sp.near, far: v29t.sp.far, wall: wallList.length, back: spLayout.back, min: minute() };
+    /* v186 ② — 후방 커버가 하프라인(진행도 0.5) 뒤에 남았는지 계측 */
+    if (V186.on && V186.spBack) {
+      var bq, bp2;
+      for (bq = 0; bq < slots.length; bq++) {
+        if (slots[bq].role !== 'back') { continue; }
+        bp2 = progressOf(side, slots[bq].y);
+        v186t.backN += 1; v186t.backSum += bp2;
+        if (bp2 < v186t.backMin) { v186t.backMin = bp2; }
+        if (bp2 > 0.58) { v186t.backViol += 1; }
+      }
+    }
     void o;
     return spLayout;
   }
@@ -17783,8 +17957,10 @@
     /* v131 — 발밑 오라(카드가 영향을 주는 라인) 갱신 */
     refreshCardAuras(dt);
     /* v25c (B3) — 모멘텀 수급 완화: 시간당 0.42 → 0.34, 패스당 0.5 → 0.4(약 20%).
-       후반에 100/100이 계속 차 있어 카드 선택이 무의미해지던 문제를 줄인다. */
-    momentum = clamp(momentum + dt * 0.34, 0, 100);
+       후반에 100/100이 계속 차 있어 카드 선택이 무의미해지던 문제를 줄인다.
+       v186 ⑥ — 시간당 상승을 점유·점수에 따라 계산한다(패배·저점유 경기에서 100 고정 방지).
+       경기 시간(step 의 dt) 기준으로 한 번만 계산한다. */
+    v186Momentum(dt);
     if (autoCards || autoPlan.on) {
       /* v131 — 예정된 분(nextSec)에 정확히 발동한다(간격 유지 · 몰아 쓰기 없음) */
       if (autoPlan.on && simTime >= autoPlan.nextSec - 0.0001) { fireAutoCard(); }
@@ -18902,7 +19078,11 @@
       shots: { home: goalStats.homeShots, away: goalStats.awayShots },
       passes: stats.passes,
       tackles: stats.tackles,
-      saves: stats.saves,
+      /* v186 ④ — 화면의 '선방'은 **우리 골키퍼의 선방**. 상대 선방은 savesAway 로 따로 넘긴다. */
+      saves: V186.on ? stats.savesHome : stats.saves,
+      savesAway: V186.on ? stats.savesAway : 0,
+      savesAll: stats.saves,
+      claims: stats.claims,
       possession: [homePoss, 100 - homePoss],
       cards: cardUses,
       momentum: Math.round(momentum),
@@ -23950,6 +24130,54 @@
     return null;
   };
 
+  /* ═════════ v186 검수 훅 — 세트피스 박스 인원·후방 커버·슬라이드·모멘텀·선방 분리 ═════════ */
+  M.v186 = function () {
+    var t = v186t;
+    return {
+      on: V186.on, cfg: {
+        spBox: V186.spBox, spBack: V186.spBack, slide: V186.slide,
+        saveSplit: V186.saveSplit, pk: V186.pk, mom: V186.mom,
+        atkBoxMax: V186.atkBoxMax, defBoxMax: V186.defBoxMax, backP: V186.backP.slice()
+      },
+      /* ① 세트피스 — 킥 순간 박스 안 공·수 인원(코너 표본 평균·최대) */
+      box: { corners: t.cornerN,
+        atkAvg: t.cornerN ? Math.round(t.boxAtk / t.cornerN * 10) / 10 : null,
+        defAvg: t.cornerN ? Math.round(t.boxDef / t.cornerN * 10) / 10 : null,
+        atkMax: t.boxAtkMax, defMax: t.boxDefMax },
+      /* 코너 전용(프리킥 벽 3명이 박스 경계에 서는 경우를 섞지 않는다) */
+      corner: { n: t.ckBoxN,
+        atkAvg: t.ckBoxN ? Math.round(t.ckAtk / t.ckBoxN * 10) / 10 : null,
+        defAvg: t.ckBoxN ? Math.round(t.ckDef / t.ckBoxN * 10) / 10 : null,
+        atkMax: t.ckAtkMax, defMax: t.ckDefMax },
+      fk: { n: t.fkBoxN, atkAvg: t.fkBoxN ? Math.round(t.fkAtk / t.fkBoxN * 10) / 10 : null,
+        defAvg: t.fkBoxN ? Math.round(t.fkDef / t.fkBoxN * 10) / 10 : null, defMax: t.fkDefMax },
+      /* ①-b 세트피스 → 실제 슛·헤더·골 */
+      sp: { shot: t.spShot, header: t.spHead, goal: t.spGoal },
+      /* ② 후방 커버 — 진행도(0=자기 골문, 0.5=하프라인) */
+      back: { n: t.backN, avg: t.backN ? Math.round(t.backSum / t.backN * 100) / 100 : null,
+        min: t.backMin === 99 ? null : Math.round(t.backMin * 100) / 100, over55: t.backViol },
+      /* ③ 슬라이드 */
+      slide: { n: t.slideN, avg: t.slideN ? Math.round(t.slideSum / t.slideN * 100) / 100 : null,
+        farAvg: t.slideN ? Math.round(t.farSum / t.slideN * 100) / 100 : null },
+      /* ④ 선방 분리 */
+      saves: { home: stats.savesHome, away: stats.savesAway, all: stats.saves,
+        claims: stats.claims, noGk: stats.savesNoGk,
+        oppShots: goalStats.awayShots, myShots: goalStats.homeShots },
+      /* ⑥ 모멘텀 */
+      mom: { now: Math.round(momentum), min: Math.round(t.momMin), max: Math.round(t.momMax),
+        avg: t.momN ? Math.round(t.momSum / t.momN) : null, pinned: t.momPin, frames: t.momN },
+      score: [M.homeScore, M.awayScore], minute: minute(),
+      shots: { home: goalStats.homeShots, away: goalStats.awayShots },
+      xg: [Math.round(safeXg(homeXg) * 100) / 100, Math.round(safeXg(awayXg) * 100) / 100]
+    };
+  };
+  M.qaV186 = function (on, tune) {
+    if (typeof on === 'boolean') { V186.on = on; }
+    var k;
+    for (k in (tune || {})) { if (tune.hasOwnProperty(k) && V186[k] != null) { V186[k] = tune[k]; } }
+    return { on: V186.on, cfg: V186 };
+  };
+
   /* v48 — 슈팅 거리 · 치고 들어가기 · 인플레이 공중 크로스 마무리 계측 (QA 전용) */
   M.v48 = function () {
     var f = {}, k;
@@ -26611,6 +26839,11 @@
       if (keepOn) {
         help.style.display = '';
         help.innerHTML = '<b>우리 골키퍼</b> — 막을 방향을 고르세요 (골대를 탭해도 됩니다)';
+      } else if (PK.phase === 'opp' && soOn) {
+        /* v186 ⑤ — 상대 키커가 차는 순간에도 '드래그로 차세요' 안내가 남아 있었다(문구-동작 불일치).
+           이제 상대 턴 문구는 상대 키커 이름으로 바뀌고, 우리 키커 안내는 aim 단계에만 나온다. */
+        help.style.display = 'none';
+        help.innerHTML = '<b>' + esc_(PK.so.oppShort) + ' 키커' + (PK.so.oppKicker ? ' · ' + esc_(PK.so.oppKicker) : '') + '</b> — 슛을 막아냅니다';
       } else {
         help.style.display = PK.phase === 'aim' ? '' : 'none';
         var kickNo = soOn ? (PK.so.round + 1) : 0;
@@ -26693,7 +26926,8 @@
     }
   }
   function pkApplyResult() {
-    var p = PK.plan;
+    /* v186 ⑤ — 방금 찬 공의 plan 을 쓴다(PK.plan 은 상대 키커 plan 이 남아 있을 수 있다) */
+    var p = (PK.shot && PK.shot.plan) || PK.plan;
     if (!p) { return; }
     PK.res = p.goal ? '골!' : (p.saved ? '선방!' : (p.post ? '골대!' : '아웃!'));
     PK.resKind = p.goal ? 'goal' : (p.saved ? 'save' : 'miss');
@@ -26751,6 +26985,10 @@
     }
     /* 승부차기 [자동 슛] — 평범한 코스로 */
     var p = pkShotPlan((Math.random() < 0.5 ? -1 : 1) * 0.62, 0.22 + Math.random() * 0.4, 0.74, PK.taker, PK.gk);
+    /* v186 ⑤ — 이 줄이 없어서 자동 슛의 결과가 **직전 킥(주로 상대 키커)의 plan** 으로 판정됐다.
+       → 우리 키커의 골/실패가 상대 결과와 뒤바뀌고, 스코어·도트·서든데스 표기가 한 칸씩 밀혔다. */
+    PK.plan = p;
+    PK.lastOut = p;
     pkStartShot(p);
     return true;
   }
@@ -26782,6 +27020,7 @@
     if (pkSoDecided(so)) { pkSoFinish(); return; }
     so.sudden = so.round >= 5;
     PK.res = ''; PK.resKind = ''; PK.shot = null;
+    PK.plan = null;                       /* v186 ⑤ — 턴마다 plan 을 비운다(이전 킥 결과 재사용 금지) */
     if (so.turn === 'ours') {
       PK.phase = 'aim';
       PK.time = PK_TIME; PK.t0 = PK_TIME;
@@ -26794,7 +27033,15 @@
       pkHud();
     } else {
       /* v158 ⑦ — 상대 키커 턴: 1초 뒤 자동으로 차지 않고, 우리 키퍼가 막을 방향을 고른다 */
-      PK.taker = { name: so.oppKicker || '상대 키커', player: { set: { pk: 6 } } };
+      /* v186 ⑤ — 키커 이름을 이 자리에서 확정한다(예전엔 pkOppKick 에서 정해, 방어 단계 HUD 가 '상대 키커'였다) */
+      if (!so.oppKicker) {
+        var nm0 = null, i0;
+        for (i0 = 0; i0 < players.length; i0++) {
+          if (players[i0].side === 'away' && !isGK(players[i0])) { nm0 = players[i0].name; break; }
+        }
+        so.oppKicker = nm0 || '상대 키커';
+      }
+      PK.taker = { name: so.oppKicker, player: { set: { pk: 6 } } };
       PK.gk = goalkeeper('home');
       PK.res = ''; PK.resKind = '';
       if (pkKeeperInteractive()) {
@@ -26815,12 +27062,14 @@
     var so = PK.so;
     var plan = pkOppPlan(so.oppRate);
     PK.plan = plan;
-    /* 상대 키커 이름 — 우리 수비수 중 하나를 돌려쓴다(연출용) */
-    var nm = null, i;
-    for (i = 0; i < players.length; i++) {
-      if (players[i].side === 'away' && !isGK(players[i])) { nm = players[i].name; break; }
+    /* 상대 키커 이름 — pkSoTurn 에서 확정된 이름을 그대로 쓴다(연출용) */
+    var nm = so.oppKicker, i;
+    if (!nm) {
+      for (i = 0; i < players.length; i++) {
+        if (players[i].side === 'away' && !isGK(players[i])) { nm = players[i].name; break; }
+      }
+      so.oppKicker = nm || '상대 키커';
     }
-    so.oppKicker = nm || '상대 키커';
     PK.taker = { name: so.oppKicker, player: { set: { pk: 6 } } };
     pkStartShot(plan);
   }

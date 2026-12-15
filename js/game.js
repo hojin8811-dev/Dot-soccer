@@ -1156,6 +1156,19 @@
       if (!DS.FORMATIONS[d.formation]) { d.formation = '4-2-3-1'; }
       if (padSquadTo18(d)) { d.bench = autoBench(d.squad, d.lineup); }
       if (!d.bench || d.bench.length < BENCH_SIZE) { d.bench = autoBench(d.squad, d.lineup); }
+      /* v186 ⑥ — 옛 세이브의 S.bench 에 8번째 일반 선수가 남아 있으면 7석으로 정리한다
+         (일반 7 + 특별 자리 1). 교체 명단·표기가 정원을 넘던 경로 차단. */
+      (function (d1) {
+        var keep = [], n1 = 0, s1 = 0, q1, p1;
+        for (q1 = 0; q1 < (d1.bench || []).length; q1++) {
+          p1 = null;
+          for (var q2 = 0; q2 < (d1.squad || []).length; q2++) { if (d1.squad[q2] && d1.squad[q2].id === d1.bench[q1]) { p1 = d1.squad[q2]; break; } }
+          if (!p1 || (d1.lineup || []).indexOf(p1.id) >= 0) { continue; }
+          if (p1.openLegend) { if (s1 >= 1) { continue; } s1 += 1; } else { if (n1 >= BENCH_SIZE) { continue; } n1 += 1; }
+          keep.push(p1.id);
+        }
+        if (keep.length !== (d1.bench || []).length) { d1.bench = keep; if (autoBench && keep.length < BENCH_SIZE) { d1.bench = autoBench(d1.squad, d1.lineup); } }
+      })(d);
       if (!d.roles) { d.roles = {}; }
       if (!d.facilities) { d.facilities = { training: 0, medical: 0, shop: 0, fanclub: 0, cafe: 0 }; }
       if (!d.dex) { d.dex = { players: {}, emblems: {}, kits: {} }; }
@@ -1598,20 +1611,41 @@
     for (i = 0; i < S.lineup.length; i++) { p = byId(S.lineup[i]); if (p) { out.push(p); } }
     return out;
   }
+  /* v186 ⑥ — 벤치 목록은 **일반 7명 + 특별 자리(최대 1명)** 로 자른다.
+     옛 세이브·정원 초과 상태에서 8번째 일반 선수가 섞여 '벤치 8/7' 로 보이고 교체 명단도 8명이 되던 경로를 막는다.
+     잘린 선수는 명단(방출·상세)에서 그대로 찾을 수 있고, 화면에는 '· 초과 N' 으로 표시한다. */
   function benchPlayers() {
-    var out = [], i, p, seen = {};
+    var out = [], i, p, seen = {}, normN = 0, spN = 0;
+    function room(q) {
+      if (q && q.openLegend) { return spN < 1; }
+      return normN < BENCH_SIZE;
+    }
+    function take(q) {
+      out.push(q); seen[q.id] = 1;
+      if (q.openLegend) { spN += 1; } else { normN += 1; }
+    }
     for (i = 0; i < S.bench.length; i++) {
       p = byId(S.bench[i]);
-      if (p && S.lineup.indexOf(p.id) < 0) { out.push(p); seen[p.id] = 1; }
+      if (p && S.lineup.indexOf(p.id) < 0 && !seen[p.id] && room(p)) { take(p); }
     }
     /* v143 — BUG-18: 벤치 7석이 꽉 찬 채로 특별 자리(오픈 선물 등)가 들어온 옛 세이브는
        19번째 선수가 마이팀 화면 어디에도 안 보였다. 명단·교체에 반드시 남도록 뒤에 붙인다. */
     for (i = 0; i < S.squad.length; i++) {
       p = S.squad[i];
-      if (!p || seen[p.id] || S.lineup.indexOf(p.id) >= 0) { continue; }
-      out.push(p); seen[p.id] = 1;
+      if (!p || seen[p.id] || S.lineup.indexOf(p.id) >= 0 || !room(p)) { continue; }
+      take(p);
     }
     return out;
+  }
+  /* 표기용 — 정원을 넘긴 일반 인원 수(정상 세이브는 0) */
+  function benchOverflowN() {
+    var n = 0, i, p, sp = 0;
+    for (i = 0; i < S.squad.length; i++) {
+      p = S.squad[i];
+      if (!p || S.lineup.indexOf(p.id) >= 0) { continue; }
+      if (p.openLegend) { sp += 1; } else { n += 1; }
+    }
+    return Math.max(0, n - BENCH_SIZE);
   }
   function backups() {
     var used = {}, i;
@@ -8321,9 +8355,15 @@
       '<div class="sq-bench"><span class="sqb-lbl">' + (function () {
         /* v168b ③ — 벤치 표기는 **일반 벤치 칸(7)** 만 세고, 특별 자리(오픈 선물)는 따로 적는다.
            '벤치 8/7' 처럼 정원을 넘긴 것처럼 보이지 않게. */
-        var spN = 0, xi;
-        for (xi = 0; xi < bench.length; xi++) { if (bench[xi] && bench[xi].openLegend) { spN += 1; } }
-        return '벤치 ' + (bench.length - spN) + '/' + BENCH_SIZE + (spN ? ' · 특별 ' + spN : '');
+        /* v186 ⑥ — 일반 벤치 칸은 **최대 7** 로 강제한다(옛 세이브·정원 초과 상태에서 '벤치 8/7' 로 보이던 것).
+           초과 인원은 따로 적어 숨기지 않는다. */
+        var spN = 0, xi, normalN = 0;
+        for (xi = 0; xi < bench.length; xi++) {
+          if (bench[xi] && bench[xi].openLegend) { spN += 1; } else { normalN += 1; }
+        }
+        var overN = benchOverflowN();
+        return '벤치 ' + Math.min(normalN, BENCH_SIZE) + '/' + BENCH_SIZE + (spN ? ' · 특별 ' + spN : '') +
+          (overN ? ' · 초과 ' + overN : '');
       })() + '</span>' + benchHTML + '</div>' +
       '</div>' +
 
@@ -12856,7 +12896,11 @@
       '<div class="rline"><span>장소</span><b style="margin-left:auto">' + esc(r.stadium) + '</b></div>' +
       '<div class="rline"><span>관중</span><b style="margin-left:auto">' + fmt(r.attendance) + '명</b></div>' +
       '<div class="rline"><span>슛</span><b style="margin-left:auto">' + r.shots.home + ' : ' + r.shots.away + '</b></div>' +
-      '<div class="rline"><span>패스 · 태클 · 선방</span><b style="margin-left:auto">' + r.passes + ' · ' + r.tackles + ' · ' + r.saves + '</b></div>' +
+      /* v186 ④ — 선방은 **우리 : 상대**로 나눠 적는다. 예전 한 칸(합산)은 상대 슈팅 2회인 경기에도
+         양 팀 선방을 더해 '6회'로 보였다(호진님 제보). */
+      '<div class="rline"><span>패스 · 태클</span><b style="margin-left:auto">' + r.passes + ' · ' + r.tackles + '</b></div>' +
+      '<div class="rline"><span>선방</span><b style="margin-left:auto">' + r.saves + (typeof r.savesAway === 'number' ? ' : ' + r.savesAway : '') +
+        '<span class="tiny muted"> (우리 : 상대)</span></b></div>' +
       (r.cond ? '<div class="rline"><span>컨디션</span><b style="margin-left:auto">' + r.cond.before + ' → ' + r.cond.after +
         ' <span class="' + (r.cond.delta >= 0 ? 'pos' : 'neg') + '">(' + (r.cond.delta >= 0 ? '+' : '') + r.cond.delta + ')</span>' +
         (r.cond.noCost
@@ -14453,7 +14497,9 @@
       shots: res.shots,
       passes: res.passes,
       tackles: res.tackles,
+      /* v186 ④ — 우리 선방과 상대 선방을 함께 넘긴다(결과서 '선방 우리 : 상대') */
       saves: res.saves,
+      savesAway: (typeof res.savesAway === 'number') ? res.savesAway : 0,
       possession: res.possession,
       xg: res.xg || [0, 0],
       cards: res.cards || 0,
@@ -16034,6 +16080,7 @@
     if (!halftime && DS.Match && DS.Match.running && DS.Match.pause) { DS.Match.pause(); }
     var st = DS.Match && DS.Match.subState ? DS.Match.subState() : null;
     if (!st) { return; }
+    st = v186LiveConds(st);
     var ov = document.getElementById('m-overlay');
     if (!ov) { return; }
     var outHTML = '', inHTML = '', i, it;
@@ -16293,9 +16340,27 @@
     } catch (eVh) { /* 경기 화면이 아니면 무시 */ }
   }
 
+  /* v186 ⑤ — 하프타임 추천서·교체창의 컨디션을 **세이브의 그 선수 값**으로 다시 읽는다.
+     스냅샷(adviceState)이 오래됐거나 한 선수의 값이 다른 선수 값으로 보이던 문제를 막는다
+     (호진님 제보: 벤치 후보 컨디션이 선발 값처럼 보임). id 로 찾으므로 선발·벤치 구분 없이 각자 값. */
+  function v186LiveConds(st) {
+    if (!st) { return st; }
+    var i, q;
+    for (i = 0; i < (st.onPitch || []).length; i++) {
+      q = byId(st.onPitch[i].id);
+      if (q && typeof q.cond === 'number' && isFinite(q.cond)) { st.onPitch[i].cond = Math.round(q.cond); }
+    }
+    for (i = 0; i < (st.bench || []).length; i++) {
+      q = byId(st.bench[i].id);
+      if (q && typeof q.cond === 'number' && isFinite(q.cond)) { st.bench[i].cond = Math.round(q.cond); }
+    }
+    return st;
+  }
+
   function renderAdvice(st) {
     var ov = document.getElementById('m-overlay');
     if (!ov) { return; }
+    st = v186LiveConds(st);
     var plan = advRows(st), rows = plan.rows, html = '', i, weakest = null, wSrc = st.onPitch.slice();
     wSrc.sort(function (a, b) { return (a.rating - b.rating) || (a.stam - b.stam); });
     weakest = wSrc.length ? wSrc[0] : null;
