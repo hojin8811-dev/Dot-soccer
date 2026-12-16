@@ -8765,8 +8765,10 @@
         var L = squadLedger();
         var normalN = Math.max(0, L.bench - L.special);
         var overN = L.outside;
-        return '선발 ' + L.xi + ' · 벤치 ' + Math.min(normalN, BENCH_SIZE) + '/' + BENCH_SIZE + (L.special ? ' · 특별 ' + L.special : '') +
-          (overN ? ' · 초과 ' + overN : '') + ' · ' + squadCountText();
+        /* v193 — 조각마다 T() 를 씌워 번역이 한글 로마자로 새지 않게 한다(영어 'Sun Bal 11' 방지) */
+        return T('선발 {n}', { n: L.xi }) + ' · ' + T('벤치 {a}/{b}', { a: Math.min(normalN, BENCH_SIZE), b: BENCH_SIZE }) +
+          (L.special ? ' · ' + T('특별 {k}', { k: L.special }) : '') +
+          (overN ? ' · ' + T('초과 {k}', { k: overN }) : '') + ' · ' + squadCountText();
       })() + '</span>' + benchHTML + '</div>' +
       '</div>' +
 
@@ -16664,7 +16666,9 @@
         '<span class="sr">' + it.rating + '</span></button>';
     }
     ov.innerHTML = '<div class="sub-panel">' +
-      '<div class="sub-head"><b>선수 교체</b><span>남은 교체 ' + st.subsLeft + '/' + (st.subsMax || 5) + '회 · 최대 5회 · 필드 ' + st.onPitch.length + '명 + 교체 가능 ' + st.bench.length + '명 = ' + (st.onPitch.length + st.bench.length) + '명 · ' + squadCountText() + (halftime ? ' · 하프타임' : '') + '</span></div>' +
+      '<div class="sub-head"><b>선수 교체</b><span>' + T('남은 교체 {a}/{b}회 · 최대 5회', { a: st.subsLeft, b: (st.subsMax || 5) }) + ' · ' +
+        T('필드 {a}명 + 교체 가능 {b}명 = {c}명', { a: st.onPitch.length, b: st.bench.length, c: st.onPitch.length + st.bench.length }) +
+        ' · ' + squadCountText() + (halftime ? ' · ' + T('하프타임') : '') + '</span></div>' +
       '<div class="sub-min">현재 ' + st.minute + '분 · 스코어 ' + st.score + ' · <b>체</b> 경기 중 체력 · <b>컨</b> 컨디션</div>' +
       /* v39 — 지금까지의 교체 기록 (인/아웃이 패널에서도 보인다) */
       ((st.subs && st.subs.length) ? '<div class="sub-log">' + st.subs.map(function (s2) {

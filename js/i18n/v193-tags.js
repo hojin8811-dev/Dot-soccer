@@ -92,6 +92,26 @@
       pt: 'Rotação ideal — {n} trocas · média titular {a} → {b}'
     },
 
+    '선발 {n}': {
+      en: 'Starting {n}', ja: '先発 {n}', 'zh-TW': '先發 {n}',
+      vi: 'Đá chính {n}', es: 'Titulares {n}', pt: 'Titulares {n}'
+    },
+    '벤치 {a}/{b}': {
+      en: 'Bench {a}/{b}', ja: '控え {a}/{b}', 'zh-TW': '替補 {a}/{b}',
+      vi: 'Dự bị {a}/{b}', es: 'Banquillo {a}/{b}', pt: 'Banco {a}/{b}'
+    },
+    '필드 {a}명 + 교체 가능 {b}명 = {c}명': {
+      en: 'on pitch {a} + available {b} = {c}', ja: '出場 {a}人 + 交代可 {b}人 = {c}人',
+      'zh-TW': '場上 {a} 人 + 可換 {b} 人 = {c} 人', vi: 'trên sân {a} + có thể thay {b} = {c}',
+      es: 'en campo {a} + disponibles {b} = {c}', pt: 'em campo {a} + disponíveis {b} = {c}'
+    },
+    '남은 교체 {a}/{b}회 · 최대 5회': {
+      en: 'Subs left {a}/{b} · max 5', ja: '交代残り {a}/{b}回 · 最大5回', 'zh-TW': '剩餘換人 {a}/{b} 次 · 最多5次',
+      vi: 'Còn {a}/{b} lần thay · tối đa 5', es: 'Cambios {a}/{b} · máx. 5', pt: 'Substituições {a}/{b} · máx. 5'
+    },
+    '하프타임': {
+      en: 'Half-time', ja: 'ハーフタイム', 'zh-TW': '半場', vi: 'Giữa hiệp', es: 'Descanso', pt: 'Intervalo'
+    },
     /* ── 하프타임 추천서(마친 교체 접기) ── */
     '교체 완료 {n}명': {
       en: '{n} substitution(s) done', ja: '交代完了 {n}人', 'zh-TW': '已完成換人 {n}人',

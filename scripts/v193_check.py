@@ -150,7 +150,7 @@ def sec_A(br):
     n_new = len(re.findall(r'v=193&b=224', html))
     n_old = len(re.findall(r'v=(?:1[0-8][0-9]|19[0-2])&b=', html))
     ck(n_new >= 322 and n_old == 0, 'A1 버전 쿼리', '?v=193&b=224 %d곳 · 옛 쿼리 %d' % (n_new, n_old))
-    ck("var CACHE = 'dot-soccer-v193-20261216-1';" in sw, 'A2 sw CACHE', 'dot-soccer-v193-20261216-1')
+    ck("var CACHE = 'dot-soccer-v193-20261216-2';" in sw, 'A2 sw CACHE', 'dot-soccer-v193-20261216-2')
     ck(all(x in html for x in ['css/v193.css', 'js/i18n/v193-tags.js']) and 'css/v193.css' in sw and 'js/i18n/v193-tags.js' in sw,
        'A3 v193 css·사전 (index + sw 프리캐시)')
     ck(all(x in html for x in ['css/v185.css', 'css/v190.css', 'css/v191.css', 'css/v192.css',
