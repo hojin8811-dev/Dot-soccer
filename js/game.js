@@ -625,7 +625,7 @@
     S.lineup = reflowLineup(S.lineup || [], S.squad || [], nf);
     S.bench = autoBench(S.squad || [], S.lineup);
     autoRoles();
-    if (!silent) { toast(m.name + ' 감독의 ' + (DS.FORMATIONS[nf].name || nf) + ' 으로 맞췄습니다 · 선발 유지'); }
+    if (!silent) { toast(T('{n} 감독의 {f} 으로 맞췄습니다 · 선발 유지', { n: m.name, f: (DS.FORMATIONS[nf].name || nf) })); }
     save();
     return true;
   }
@@ -2039,8 +2039,8 @@
     if (!b) { return ''; }
     var q = DS.cardQuotaOf(m);
     var extra = b.amount > 0
-      ? (b.icon + ' <b>' + esc(b.text) + '</b> — ' + esc(b.label) + ' 라인 판정 +' + b.amount + ' · 전술 카드 ' + q.uses + '회')
-      : ('추가 스탯 버프 없음 · 전술 카드 ' + q.uses + '회');
+      ? (b.icon + ' <b>' + esc(T(b.text)) + '</b> — ' + esc(T(b.label)) + ' ' + esc(T('라인 판정 +{n}', { n: b.amount })) + ' · ' + esc(T('전술 카드 {n}회', { n: q.uses })))
+      : esc(T('추가 스탯 버프 없음 · 전술 카드 {n}회', { n: q.uses }));
     return '<span class="mgr-line ' + (cls || '') + (b.amount > 0 ? '' : ' none') + '" style="--lc:' + b.color + '" title="' + esc(b.label + ' — ' + b.desc) + '">' + extra + '</span>';
   }
   function mgrAuraHTML(m, cls) {

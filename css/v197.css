@@ -1,0 +1,28 @@
+/*! 꼬마일레븐 FC v197 — 마이팀 감독 카드 잘림·오역 마감 (감독실 · 상세 › / 이름 / 한 줄 문구)
+   v196 리포트에서 남은 2건:
+     ① 마이팀 우측 '감독 카드' 영문 `Direc…`, `No additional stat buffs · Ta` 잘림
+     ② `Manager room · particular ›` 오역 → 사전은 js/i18n/v197-tags.js 에서 'Details' 로 고치고,
+        여기서는 좁은 카드(844×390 · sq-right 283px)에서 영어 문구가 들어가도록 배치를 바꾼다.
+
+   한국어는 한 글자 폭이 좁아 지금 배치(이름 + 등급 칩 + 오른쪽 [감독실 · 상세 ›] 버튼 한 줄)로 충분하므로
+   손대지 않는다 — 비한국어에서만 버튼을 다음 줄로 내려 이름·문구 폭을 100% 쓴다. */
+
+/* ── ① 마이팀 감독 카드: 비한국어에서 버튼을 아래 줄로 ── */
+body:not(.lang-ko) #screen-squad .sq-right .mgr-wrap { flex-wrap: wrap; row-gap: 2px; }
+body:not(.lang-ko) #screen-squad .sq-right .mgr { flex: 1 0 100%; gap: 6px; }
+body:not(.lang-ko) #screen-squad .sq-right .mgr-main { flex: 1 1 auto; min-width: 0; }
+body:not(.lang-ko) #screen-squad .sq-right .mgr-top b { font-size: 11px; letter-spacing: -.2px; max-width: 100%; }
+body:not(.lang-ko) #screen-squad .sq-right .mgr-strip-btn { margin-left: 0; flex: 0 0 auto; }
+/* 감독 한 줄 문구 — 비한국어는 단어가 길어 말줄임(...) 대신 한 줄 더 쓰게 한다 */
+body:not(.lang-ko) .mgr-line { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; }
+body:not(.lang-ko) .mgr-sub { line-height: 1.2; }
+
+/* ── ② 아주 낮은 가로(390 이하)에서는 위 여백을 조금 회수해 카드가 아래 칸을 밀지 않게 ── */
+@media (orientation: landscape) and (max-height: 400px) {
+  body:not(.lang-ko) #screen-squad .sq-right .mgr-wrap { padding: 2px 7px; }
+  body:not(.lang-ko) #screen-squad .sq-right .mgr-art { width: 32px; height: 32px; border-radius: 9px; }
+  body:not(.lang-ko) #screen-squad .sq-right .mgr-line { font-size: 7.5px; }
+}
+
+/* ── ③ [감독실 · 상세 ›] 버튼: 비한국어에서 오른쪽 화살표가 테두리에 걸리지 않게 ── */
+body:not(.lang-ko) .mgr-strip-btn { padding: 3px 8px; letter-spacing: -.1px; }
