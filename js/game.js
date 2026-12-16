@@ -14790,6 +14790,7 @@
         matchSpeedSel = speedSaved();
         if (DS.Match.setSpeed) { DS.Match.setSpeed(matchSpeedSel); }
         paintSpeeds();
+        v196RotToast();          /* v196 ② — 자동 로테이션 교체 인원 안내 */
       }
       /* v79 — 관리자 모드 스킵: 엔진이 뜨면 바로 90분을 돌린다 */
       if (opt.adminSkip) { adminSkipWhenReady(0); }
@@ -16832,6 +16833,15 @@
       save();
     }
     return done;
+  }
+  /* v196 ② — 자동 로테이션 안내는 경기 화면이 실제로 뜬 뒤(DS.Match.start 뒤)에 띄운다.
+     setTab('match')가 토스트를 걷어 가기 때문에, 킥오프 시점에 예약해 두고 시작 콜백에서 소비한다. */
+  var v196RotMsg = null;
+  function v196RotToast() {
+    if (!v196RotMsg) { return; }
+    var m = v196RotMsg;
+    v196RotMsg = null;
+    toast(m);
   }
   function autoRotChipHTML() {
     var on = !!S.autoRotate, n = on ? lowXIList().length : 0;
@@ -22236,10 +22246,8 @@
         if (arDone.length) {
           var arMsg = T('자동 로테이션 — 컨디션 {n} 이하 선발 {k}명 교체 (같은 자리·적성 벤치)', { n: LOW_XI, k: arDone.length });
           renderHeader();
-          /* 경기 화면 진입(setTab)이 토스트를 걷어 가므로 잠시 뒤에 띄운다 */
-          global.setTimeout(function () {
-            if (document.body && document.body.classList.contains('in-match')) { toast(arMsg); }
-          }, 1400);
+          /* 경기 화면 진입(setTab)이 토스트를 걷어 가므로, 엔진 시작 콜백에서 띄운다 */
+          v196RotMsg = arMsg;
         }
       }
       /* v79 — FA컵 게이트가 열렸으면 기본 킥오프가 FA컵으로 간다 */

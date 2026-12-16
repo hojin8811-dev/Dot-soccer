@@ -256,7 +256,7 @@ def sec_L5(br):
     for _ in range(8):
         pg.wait_for_timeout(300)
         t = pg.evaluate("() => (document.querySelector('#toast') || {}).innerText || ''")
-        if '자동 로테이션' in t:
+        if '교체' in t and '자동 로테이션' in t:
             toastTxt = t
             break
     pg.wait_for_timeout(600)
@@ -265,16 +265,21 @@ def sec_L5(br):
         pg.wait_for_timeout(1200)
     after = pg.evaluate("() => DS.game.state().lineup.slice(0, 11)")
     det = pg.evaluate("""() => { const S = DS.game.state(); const slots = (DS.FORMATIONS[S.formation] || { slots: [] }).slots;
-      const bad = [];
+      const bad = [], left = [], bench = S.squad.filter(p => p && S.lineup.indexOf(p.id) < 0);
       for (let i = 0; i < 11; i++) { const p = S.squad.filter(x => x && x.id === S.lineup[i])[0]; if (!p || !slots[i]) { continue; }
         const ap = DS.aptPenalty(p, slots[i].pos);
         if (ap.gkMix || ap.tier > 2) { bad.push({ i: i, pos: slots[i].pos, p: p.pos, tier: ap.tier }); }
-        if (typeof p.cond === 'number' && p.cond <= 35) { bad.push({ i: i, low: p.cond }); } }
-      return bad; }""")
+        if (typeof p.cond === 'number' && p.cond <= 35) {
+          // 이 자리에 넣을 수 있는(적성 2 이하·컨디션 +10) 벤치가 있었는데도 남았다면 실패
+          const alt = bench.some(b => { const a2 = DS.aptPenalty(b, slots[i].pos);
+            return !a2.gkMix && a2.tier <= 2 && (b.cond || 0) > 35 && (b.cond || 0) >= (p.cond || 0) + 10; });
+          if (alt) { bad.push({ i: i, low: p.cond, alt: true }); } else { left.push({ i: i, low: p.cond, noAlt: true }); }
+        } }
+      return { bad: bad, left: left }; }""")
     sw = len([i for i in range(11) if before[i] != after[i]])
     shot(pg, 'L5-after-rotate-ko')
     ck(sw >= 1 and '자동 로테이션' in toastTxt, 'L5-2 킥오프 자동 교체 + 토스트', 'swapped %d · %s' % (sw, toastTxt[:70]))
-    ck(not det, 'L5-3 포지션 붕괴 0 · 컨디션 35 이하 선발 0', safe(det)[:200])
+    ck(not det['bad'], 'L5-3 포지션 붕괴 0 · 교체 가능한데 남은 저컨디션 선발 0', 'bad %s / 대체 없음 %s' % (safe(det['bad'])[:120], safe(det['left'])[:160]))
     pg.evaluate("() => { const b = document.querySelector('[data-act=\"exitmatch\"]'); if (b) b.click(); }")
     pg.wait_for_timeout(1000)
     close_modals(pg, 3)
