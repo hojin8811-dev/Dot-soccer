@@ -8086,6 +8086,42 @@
     }
     return T('추천: {tip}', { tip: core });
   }
+  /* ═════════════ v195 — 스카우트 추천 대응 → 원클릭 전술 세팅 ═════════════
+     호진님: 로비 `다음 상대 스카우트`의 추천 대응 옆에서 한 번에 세팅하기.
+     추천 값의 출처는 상성 스크립트(DS.MU_SCRIPT) — 마이팀 포메이션 가족별로
+     공격 성향·라인·압박·공격 루트의 1순위 값을 그대로 쓴다(마이팀 전술의 5단계 값과 1:1). */
+  var V195_MEN_KO = { defensive: '수비적', balanced: '균형', attacking: '공격적', allout: '총공세' };
+  var V195_LINE_KO = { 25: '라인 낮게', 50: '라인 표준', 75: '라인 높게' };
+  var V195_PRESS_KO = { 25: '압박 낮게', 50: '압박 보통', 75: '전방 압박' };
+  var V195_WIDE_KO = { 25: '중앙 집중', 50: '양쪽 루트', 75: '측면' };
+  function v195Rec() {
+    var key = (DS.familyOf ? DS.familyOf(S.formation) : S.formation);
+    var sc = (DS.MU_SCRIPT && DS.MU_SCRIPT[key]) || null;
+    if (!sc) { return null; }
+    var line = sc.line[0] === 'high' ? 75 : (sc.line[0] === 'deep' ? 25 : 50);
+    var press = sc.press[0] === 'high' ? 75 : (sc.press[0] === 'low' ? 25 : 50);
+    var fc = sc.focus[0];
+    var wide = fc === 'center' ? 25 : ((fc === 'left' || fc === 'right') ? 75 : 50);
+    return { line: line, press: press, wide: wide, m: sc.mentality[0] || 'balanced' };
+  }
+  function v195TacSame(r) {
+    if (!r) { return false; }
+    return ctacVal('line') === r.line && ctacVal('press') === r.press && ctacVal('wide') === r.wide &&
+      (((S.touch && S.touch.mentality) || 'balanced') === r.m);
+  }
+  function v195TacLabel(r) {
+    return T(V195_MEN_KO[r.m] || '균형') + ' · ' + T(V195_LINE_KO[r.line] || '라인 표준') +
+      ' · ' + T(V195_PRESS_KO[r.press] || '압박 보통') + ' · ' + T(V195_WIDE_KO[r.wide] || '양쪽 루트');
+  }
+  function v195TacChipHTML() {
+    if (S.seasonOver) { return ''; }
+    var r = v195Rec();
+    if (!r) { return ''; }
+    var on = v195TacSame(r);
+    return '<span class="lbp-tac' + (on ? ' on' : '') + '" data-act="v195tac" title="' +
+      esc(T('추천 전술을 마이팀 전술에 바로 적용합니다')) + '">' +
+      (on ? '✓ ' + esc(T('적용됨')) : '⚡ ' + esc(T('전술 적용'))) + '</span>';
+  }
   function v191PanelHTML(prepH, opp, isCup) {
     var rank = ourRank(), i;
     var totalTeams = (S.table && S.table.length) ? S.table.length : 20;
@@ -8124,7 +8160,7 @@
           '<span class="lbp-srow2 ace" data-srow="ace"' + (d0 ? ' data-ace-pos="' + esc(d0.pos) + '" data-ace-name="' + esc(aceName) + '" data-ace-ovr="' + d0.ovr + '" data-ace-stat="' + esc(statTx) + '"' : '') + '>' +
             '<i class="lbp-si">⭐</i><span class="lbp-st">' + aceTxt + '</span></span>' +
           (weakTxt ? '<span class="lbp-srow2 weak" data-srow="weak"><i class="lbp-si">⚠</i><span class="lbp-st">' + esc(weakTxt) + '</span></span>' : '') +
-          (tipTxt ? '<span class="lbp-srow2 tip" data-srow="tip"><i class="lbp-si">💡</i><span class="lbp-st">' + esc(tipTxt) + '</span></span>' : '') +
+          (tipTxt ? '<span class="lbp-srow2 tip" data-srow="tip"><i class="lbp-si">💡</i><span class="lbp-st">' + esc(tipTxt) + '</span>' + v195TacChipHTML() + '</span>' : '') +
         '</span></button>';
     } else {
       scoutCard = '<div class="lbp-card lbp-scout lbp-off">' +
@@ -21573,6 +21609,18 @@
         renderSquad();
         toast('공격 성향 · ' + MEN_KO[tv2] + ' 저장 · 경기 엔진에 바로 반영');
       }
+      return;
+    }
+    if (act === 'v195tac') {
+      /* v195 — 감독 대형 안전장치(v117)가 포메이션을 바로잡는 세이브에서는 추천 값도 그 뒤에 정해진다.
+         먼저 맞춰 두고 추천을 계산해야 적용 결과와 칩 표시가 어긋나지 않는다. */
+      try { ensureMgrFormation(true); } catch (eV195f) { /* 무시 */ }
+      var r195 = v195Rec();
+      if (!r195) { return; }
+      if (v195TacSame(r195)) { toast(T('이미 추천 전술이 적용되어 있습니다')); return; }
+      ctacApply({ line: r195.line, press: r195.press, wide: r195.wide, m: r195.m },
+        T('추천 전술 적용 · {a}', { a: v195TacLabel(r195) }));
+      if (currentTab === 'home') { try { renderHome(); } catch (eV195a) { /* 무시 */ } }
       return;
     }
     if (act === 'ctacpreset') {

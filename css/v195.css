@@ -1,0 +1,35 @@
+/*! 꼬마일레븐 FC v195 — 로비 스카우트 추천 전술 원클릭(적용 / 적용됨) + 경기력 3차
+   ─ 에메랄드+골드 2.5D 톤 유지(흰 둥근 카드 금지). 844×390 가로에서 카드 높이·텍스트가
+     한 줄도 넘치지 않게: 추천 줄(.lbp-srow2.tip) 안에서 텍스트는 말줄임, 칩은 고정폭. */
+
+/* ══════════════ ① 스카우트 카드 — 추천 대응 옆 [전술 적용] 칩 ══════════════ */
+.lbp-srow2.tip { align-items: center; }
+.lbp-srow2.tip .lbp-st {
+  /* v195 — 칩이 들어와도 추천 문구가 두 줄로 늘어나 카드가 커지지 않게 한 줄 유지 */
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.lbp-tac {
+  flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 13px; padding: 0 5px; margin-left: 2px;
+  border-radius: 5px;
+  border: 1px solid rgba(240, 205, 122, .55);
+  background: linear-gradient(180deg, rgba(58, 122, 92, .92), rgba(24, 74, 56, .95));
+  color: #fff3cf; font-size: 7.1px; font-weight: 900; letter-spacing: -.2px;
+  white-space: nowrap; cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 1px 2px rgba(0, 0, 0, .35);
+  -webkit-tap-highlight-color: transparent;
+}
+.lbp-tac:active { transform: translateY(1px); }
+.lbp-tac.on {
+  border-color: rgba(150, 232, 178, .60);
+  background: linear-gradient(180deg, rgba(46, 104, 78, .95), rgba(20, 62, 46, .95));
+  color: #cbf3d6;
+}
+@media (orientation: landscape) and (max-height: 375px) {
+  .lbp-tac { height: 12px; font-size: 6.8px; padding: 0 4px; }
+}
+@media (max-width: 380px), (orientation: portrait) {
+  .lbp-tac { height: 14px; font-size: 8px; padding: 0 6px; }
+}
