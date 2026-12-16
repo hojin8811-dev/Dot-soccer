@@ -1,0 +1,160 @@
+/*! 꼬마일레븐 FC v196 — UI·다국어 마감 + 전술→xG 블록 + 자동 로테이션 토글
+   ※ index.html 에서 v195.css 뒤에 로드된다. 색은 기존 토큰(--lime·--gold·--coral)만 쓴다.
+   ※ 여기 규칙은 '잘림·스크롤·정보 손실'만 고친다 — 경기 밸런스·판정은 건드리지 않는다. */
+
+/* ═══════════════ ① 교체창 — 행 압축 · 스크롤바 상시 · 더 많은 선수가 한눈에 ═══════════════
+   제보: "844×390 교체창에서 11명 중 4명만 보이고, 선수를 고르면 목록이 맨 위로 튄다".
+   행 높이 26 → 21px, 간격 3 → 2px, 목록 높이 104 → calc(100vh - 205px)(390에서 약 185px).
+   스크롤바는 overflow-y:scroll + 얇은 트랙으로 '스크롤할 것이 있다'를 항상 보여 준다. */
+#m-overlay .sub-panel { padding: 7px 9px; }
+#m-overlay .sub-head { margin-bottom: 2px; }
+#m-overlay .sub-min { margin-bottom: 3px; font-size: 9px; line-height: 1.25; }
+#m-overlay .sub-mood { margin-bottom: 2px; font-size: 9px; }
+#m-overlay .sub-title { font-size: 9px; margin-bottom: 2px; }
+#m-overlay .sub-item {
+  min-height: 21px; padding: 1px 5px; border-radius: 6px; gap: 3px;
+  font-size: 9px; line-height: 1.15;
+}
+#m-overlay .sub-item .sp { font-size: 8px; min-width: 18px; }
+#m-overlay .sub-item .sn { font-size: 9.5px; }
+#m-overlay .sub-item .sg, #m-overlay .sub-item .cg { font-size: 8.4px; padding: 0 3px; }
+#m-overlay .sub-item .sr { font-size: 8.6px; }
+#m-overlay .sub-cols { gap: 8px; }
+#m-overlay .sub-list {
+  max-height: calc(100vh - 205px);
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  padding-right: 1px;
+  gap: 2px 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(200, 241, 105, .55) rgba(255, 255, 255, .10);
+}
+#m-overlay .sub-list::-webkit-scrollbar { width: 6px; }
+#m-overlay .sub-list::-webkit-scrollbar-track { background: rgba(255, 255, 255, .10); border-radius: 3px; }
+#m-overlay .sub-list::-webkit-scrollbar-thumb { background: rgba(200, 241, 105, .55); border-radius: 3px; }
+#m-overlay .sub-list::-webkit-scrollbar-thumb:hover { background: rgba(200, 241, 105, .8); }
+/* 아주 낮은 가로 화면(높이 340 이하)만 한 단계 더 조인다 */
+@media (orientation: landscape) and (max-height: 340px) {
+  #m-overlay .sub-list { max-height: calc(100vh - 188px); }
+  #m-overlay .sub-item { min-height: 19px; font-size: 8.6px; }
+}
+
+/* ═══════════════ ② 경기 하단 해설 — 1줄 잘림 → 2줄 + 로그 버튼 ═══════════════
+   제보: "54px 넘는 긴 해설이 말줄임으로 잘린다"(en 133자 617/516 · ja 96자 678/496).
+   티커 높이를 24 → 34px 로 올려 두 줄을 허용하고, 해설 바/로그 버튼을 누르면 최근 해설 기록 시트. */
+.m-ticker { height: 34px; padding: 0 7px; gap: 6px; }
+#m-comm-body.cmt-body {
+  max-height: 32px; height: 32px;
+  cursor: pointer;
+}
+#m-comm-body .cmt-line {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: clip;
+  word-break: break-word;
+  font-size: 10.5px;
+  line-height: 1.42;
+}
+#m-comm-body .cmt-line:nth-last-child(n+2) { display: none; }
+#m-comm-body .cmt-line .cmt-who { margin-right: 3px; }
+.tk-more {
+  flex: 0 0 auto; align-self: center;
+  padding: 2px 7px; border-radius: 7px; cursor: pointer;
+  border: 1px solid rgba(200, 241, 105, .38);
+  background: rgba(200, 241, 105, .12);
+  color: #e6ffbe; font-size: 8.5px; font-weight: 900; letter-spacing: .2px;
+}
+.tk-more:active { transform: translateY(1px); }
+/* 해설 기록 시트 */
+.comm-log-sheet .clog { max-height: 58vh; overflow-y: auto; padding-right: 2px;
+  scrollbar-width: thin; scrollbar-color: rgba(200, 241, 105, .5) rgba(255, 255, 255, .10); }
+.comm-log-sheet .clog::-webkit-scrollbar { width: 6px; }
+.comm-log-sheet .clog::-webkit-scrollbar-thumb { background: rgba(200, 241, 105, .5); border-radius: 3px; }
+.clog-row { display: flex; gap: 5px; padding: 3px 2px; border-bottom: 1px solid rgba(255, 255, 255, .07); }
+.clog-row:last-child { border-bottom: none; }
+.clog-min { flex: 0 0 26px; font-size: 8.6px; font-weight: 900; color: #c8f169; }
+.clog-who { flex: 0 0 auto; font-size: 9px; }
+.clog-tx { flex: 1 1 auto; min-width: 0; font-size: 9.6px; line-height: 1.4; color: rgba(236, 246, 226, .92); }
+.clog-row.exp .clog-tx { color: #d6f0ff; }
+.clog-row.exp .clog-min { color: #8fd8ff; }
+@media (orientation: landscape) and (max-height: 360px) {
+  .m-ticker { height: 32px; }
+  #m-comm-body.cmt-body { max-height: 30px; height: 30px; }
+  #m-comm-body .cmt-line { font-size: 10px; }
+}
+
+/* ═══════════════ ③ 창단 뽑기 확인 — 5번째 줄이 하단 버튼에 가리지 않게 ═══════════════
+   제보(844×390): 명단 정리 확인 화면에서 마지막 행 25px가 [카드 다시 보기]/[이대로 시작하기]에 덮였다.
+   v176의 하단 고정(sticky) 바는 그대로 두고, 행을 압축해 다섯 줄이 바 위 공간에 들어오게 한다.
+   더 길어지면 창단식 전체 스크롤(.fdw-wrap)이 받는다 — 목록만 따로 스크롤하지 않는다. */
+#m-sec .fdd-swap-list {
+  padding: 0 2px 2px 0;
+  gap: 3px;
+  margin-top: 2px;
+}
+#m-sec .fdd-swaprow { padding: 3px 7px; border-radius: 8px; }
+#m-sec .fdd-swaprow > i { font-size: 10px; }
+#m-sec .fdd-swaprow .sr b { font-size: 10px; line-height: 1.15; }
+#m-sec .fdd-swaprow .sr em { font-size: 8.4px; line-height: 1.15; }
+/* 확인 화면의 긴 설명문은 조금 줄여 목록 자리를 비운다 */
+#m-sec .sec--f .st-say { font-size: 10px; line-height: 1.4; }
+@media (orientation: landscape) and (max-height: 400px) {
+  #m-sec .fdd-swaprow { padding: 3px 7px; }
+  #m-sec .fdd-swaprow .sr b { font-size: 9.6px; }
+  #m-sec .fdd-swaprow .sr em { font-size: 8px; }
+}
+
+/* ═══════════════ ④ 마이팀 우측 — 팀컬러 문구 잘림 ═══════════════
+   제보: 우측 '라커룸 성향 · 팀컬러' 카드의 문구가 잘린다(비한국어에서 특히).
+   한국어는 그대로 두고, 비한국어에서만 제목·메타·탭 라벨을 한 단계 줄이고 두 줄을 허용한다. */
+#screen-squad .sq-tcrow .tcbar { overflow: visible; }
+#screen-squad .sq-tcrow .tcbar .tcnext { min-width: 0; }
+body:not(.lang-ko) #screen-squad .sq-tcrow .tcbar { font-size: 8.6px; gap: 3px; }
+body:not(.lang-ko) #screen-squad .sq-tcrow .tcbar b { font-size: 9.2px; }
+body:not(.lang-ko) #screen-squad .sq-tcrow .tcbar .tcnext { font-size: 7.8px; }
+body:not(.lang-ko) #screen-squad .sq-tcrow .tcbar .x15 { font-size: 7.6px; }
+body:not(.lang-ko) #screen-squad .sq-syn .card-head b,
+body:not(.lang-ko) #screen-squad .sq-mood .card-head b { font-size: 10px; }
+body:not(.lang-ko) #screen-squad .sq-syn .card-head,
+body:not(.lang-ko) #screen-squad .sq-mood .card-head { gap: 4px; }
+body:not(.lang-ko) #screen-squad .sq-syn .card-head .meta,
+body:not(.lang-ko) #screen-squad .sq-mood .card-head .meta { font-size: 8px; }
+body:not(.lang-ko) #screen-squad .sq-pane-b { font-size: 8.4px; padding: 0 2px; letter-spacing: -.2px; }
+body:not(.lang-ko) #screen-squad .sq-syn .tc-fx { font-size: 8.6px; line-height: 1.35; }
+/* 팀컬러 설명 줄은 넘치면 잘리는 대신 두 줄 */
+#screen-squad .sq-syn .tc-fx { white-space: normal; overflow-wrap: anywhere; }
+
+/* ═══════════════ ⑤ 결과서 — '전술 → xG' 인과 블록 ═══════════════ */
+.v196xg { margin: 0 0 8px; }
+.v196xg .v196xg-top span { font-weight: 900; color: #c8f169; }
+.v196xg .v196xg-top b { font-weight: 900; color: #f2ffe2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 66%; }
+.v196xg .rline b.pos { color: #2f8f62; }
+.v196xg .rline b.neg { color: #b8452f; }
+.v196xg .v196xg-note { color: rgba(232, 244, 220, .72); line-height: 1.35; margin-top: 1px; }
+
+/* ═══════════════ ⑥ 로비 — 자동 로테이션 토글 ═══════════════ */
+.lb-cta-ar { display: flex; justify-content: flex-end; margin-top: 3px; }
+.lb-autorot {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 18px; padding: 0 8px; border-radius: 9px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .16);
+  background: rgba(3, 16, 12, .55); color: rgba(223, 234, 218, .86);
+  font-size: 8.6px; font-weight: 800; letter-spacing: -.1px; white-space: nowrap;
+}
+.lb-autorot b { font-size: 8.6px; font-weight: 900; color: rgba(223, 234, 218, .72); }
+.lb-autorot.on {
+  border-color: rgba(200, 241, 105, .62);
+  background: linear-gradient(180deg, rgba(200, 241, 105, .20), rgba(200, 241, 105, .08));
+  color: #e9ffc2;
+}
+.lb-autorot.on b { color: #c8f169; }
+.lb-autorot i {
+  font-style: normal; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 7px;
+  background: rgba(200, 241, 105, .9); color: #10331f; font-size: 8px; font-weight: 900;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.lb-autorot:active { transform: translateY(1px); }
+body:not(.lang-ko) .lb-autorot { font-size: 8px; }

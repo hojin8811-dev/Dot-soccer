@@ -6455,6 +6455,7 @@
     momentum = clamp(momentum - cardCostOf(def), 0, 100);
     cardUses++;
     v131t.lastCardMin = Math.round(simTime / MATCH_SECONDS * 90);
+    v196Mark('card', def.name || def.key || '');
     applyCard(def);
     hand.splice(idx, 1);
     /* v131 — 재장전 쿨타임(9초) 폐지: 다음 카드도 바로 쓸 수 있다 */
@@ -6686,6 +6687,8 @@
     autoPlan = { on: false, gap: cardQuota.gap || 14, picks: [], idx: 0, nextMin: 0, nextSec: 0, log: [], startedMin: 0 };
     v131t = blankV131();
     blankV173();
+    /* v196 — 전술 개입 → xG 인과 추적 시작(카드·토크·지시·스카우트 추천 전술) */
+    v196Reset(config);
     canvas = document.getElementById('m-pitch');
     if (!canvas) { return; }
     ctx = canvas.getContext('2d');
@@ -7187,6 +7190,7 @@
   var LEGACY_MENT = { defense: 'defensive', defensive: 'defensive', balanced: 'balanced', attack: 'attacking', attacking: 'attacking', allout: 'allout' };
   M.setTactics = function (t) {
     tactic = t;
+    v196Mark('tac', 'tactic:' + t);
     /* v20 ① — 기존 3단 전술 버튼도 터치라인 성향 지시와 같은 상태를 쓴다 */
     var ment = LEGACY_MENT[t];
     if (ment && touch.mentality !== ment) {
@@ -7851,6 +7855,7 @@
     M.setTouch('focus', s.focus);
     if (s.mentality) { M.setTouch('mentality', s.mentality); }
     v106sec.applied = 1;
+    v196Mark('tac', 'sec:' + (s.tag || ''));
     hideSecReport();
     var i, q;
     for (i = 0; i < players.length; i++) {
@@ -8991,6 +8996,8 @@
   ];
   function say(text, kind, who) {
     var body = document.getElementById('m-comm-body');
+    /* v196 ④ — 지나간 해설을 다시 볼 수 있게 최근 60줄을 남긴다(해설 바를 누르면 로그 시트). */
+    if (body) { v196CommPush(text, kind, who === 'exp'); }
     if (!body) { return; }
     var exp = who === 'exp';
     var line = document.createElement('div');
@@ -19664,7 +19671,9 @@
       v40: M.v40(),
       /* v44 — 경기 중 미션 결과 · 숙적전 */
       mission: mission ? missionState() : null,
-      v44: { rival: !!v44cfg.rival, rivalName: v44cfg.rivalName || '', baseMomentum: typeof v44cfg.baseMomentum === 'number' ? v44cfg.baseMomentum : 18 }
+      v44: { rival: !!v44cfg.rival, rivalName: v44cfg.rivalName || '', baseMomentum: typeof v44cfg.baseMomentum === 'number' ? v44cfg.baseMomentum : 18 },
+      /* v196 ① — 결과서 '내 지시/카드 → xG 변화' 인과 요약 재료 */
+      v196: v196Summary()
     };
     if (cfg.onEnd) { cfg.onEnd(res); }
   }
@@ -23466,6 +23475,7 @@
     blockCache.frame = -1;                     /* 다음 프레임에 새 대형을 바로 계산 */
     v20t.touch.changes += 1;
     v20t.touch.last = { min: minute(), key: key, from: from, to: val };
+    v196Mark('tac', d.label + ' ' + touchLabel(key, val));
     v20t.touch.callouts += 1;
     touchFx = { t: touchFx.t0, t0: 2.6, label: d.label + ' · ' + touchLabel(key, val), tone: key, sub: touchFxLine(key, val) };
     /* v128 — 경기장 위 전술 화살표(1.3초) — 지시가 다음 프레임부터 목표에 걸린다는 걸 눈으로 보여 준다 */
@@ -24468,6 +24478,7 @@
     }
     if (!talkKeyOK(key)) { return M.talkState(); }
     talk = key;
+    v196Mark('talk', (DS.V113 && DS.V113.talkName && DS.V113.talkName(key)) || key);
     return M.talkState();
   };
   M.talkState = function () {
@@ -29369,5 +29380,100 @@
     return M.subsLeft;
   };
   M.v190 = function () { return { subsLeft: M.subsLeft, hudEvt: hudEvt, hudDirty: hudDirty, maxSubs: MAX_SUBS }; };
+
+  /* ═════════════ v196 ① — 전술 개입 → xG 인과 추적 ═════════════
+     호진 지시(v196): "결과서에 내 지시/카드가 xG를 얼마나 바꿨는지 한 블록으로".
+     여기서는 **판정을 건드리지 않는다** — 이미 엔진이 쌓는 homeXg 를 개입 시점마다 표본으로 찍고,
+     '개입 전 페이스(xG/분)'를 기준선으로 개입 뒤 창(window)의 실제 xG와 비교해 기여분을 낸다.
+       · 카드(playCard) · 터치라인 지시(setTouch) · 전술 변경(setTactics) · 하프타임 팀 토크(teamTalk)
+         · 비서 제보 수용(applySecReport) 이 개입이다.
+       · 스카우트 추천 전술을 적용하고 시작한 경기는 cfg.v196.scout = true 로 넘어온다.
+     기여 xG = Σ(창 안 실제 xG − 개입 전 페이스 × 창 길이). 음수도 그대로 보여 준다(솔직하게). */
+  var V196 = {
+    on: true,
+    winMax: 12,      /* 한 개입의 관찰 창(분). 길게 잡으면 기준 페이스가 증폭돼 터무니없는 수가 나온다 */
+    minGap: 0.6,     /* 같은 종류 개입이 이 안에 겹치면 한 건으로 센다 */
+    baseMin: 4       /* 개입이 아주 이르면 기준선 계산에 쓰는 최소 분 */
+  };
+  var v196t = null;
+  function v196Blank(cfg) {
+    return {
+      marks: [], comm: [], scout: !!(cfg && cfg.v196 && cfg.v196.scout),
+      scoutLabel: (cfg && cfg.v196 && cfg.v196.scoutLabel) || ''
+    };
+  }
+  function v196Reset(cfg) { v196t = v196Blank(cfg); }
+  if (!v196t) { v196t = v196Blank(null); }
+  function v196Mark(kind, label) {
+    if (!V196.on || !M.running || !v196t) { return; }
+    var mn = Math.round(minute() * 10) / 10;
+    var xg = Math.round(safeXg(homeXg) * 1000) / 1000;
+    var last = v196t.marks[v196t.marks.length - 1];
+    if (last && last.kind === kind && Math.abs(last.min - mn) < V196.minGap) {
+      last.n += 1; last.xg = xg;
+      if (label) { last.label = label; }
+      return;
+    }
+    v196t.marks.push({ kind: kind, label: label || '', min: mn, xg: xg, n: 1 });
+  }
+  function v196CommPush(text, kind, exp) {
+    if (!v196t) { return; }
+    var t = String(text == null ? '' : text).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').replace(/^ | $/g, '');
+    if (!t) { return; }
+    v196t.comm.push({ min: Math.round(minute()), txt: t, kind: kind || '', exp: !!exp });
+    while (v196t.comm.length > 60) { v196t.comm.shift(); }
+  }
+  function v196Summary() {
+    var marks = (v196t && v196t.marks) ? v196t.marks.slice() : [];
+    var endMin = 90, endXg = Math.round(safeXg(homeXg) * 1000) / 1000;
+    var endXgAway = Math.round(safeXg(awayXg) * 1000) / 1000;
+    var i, a, b, mins, xw, exp, contrib = 0, wins = [];
+    var cards = 0, talkN = 0, tacN = 0;
+    for (i = 0; i < marks.length; i++) {
+      if (marks[i].kind === 'card') { cards += marks[i].n; }
+      else if (marks[i].kind === 'talk') { talkN += 1; }
+      else { tacN += 1; }
+    }
+    var first = marks.length ? marks[0] : null;
+    /* 기준선 — 개입 전에 이미 잰 구간(5분 이상·xG 0.05 이상)이 있으면 그 페이스,
+       개입이 너무 이르면(킥오프 직후) 경기 평균 페이스로 잰다.
+       전자든 후전든 '개입 이후가 자기 기준 페이스보다 더 나온 xG'만 센다(공정한 해석). */
+    var baseKind = (first && first.min >= V196.baseMin && first.xg > 0.05) ? 'pre' : 'avg';
+    /* 개입이 킥오프 전(0~3분)뿐이면 '전후 비교'가 성립하지 않는다 — 0.00을 기여처럼 보이게 하지 않는다 */
+    var earlyOnly = baseKind === 'avg' && !!first && first.min < 3;
+    var preRate = baseKind === 'pre' ? (first.xg / Math.max(V196.baseMin, first.min))
+      : (endXg / Math.max(V196.baseMin, endMin));
+    for (i = 0; i < marks.length; i++) {
+      a = marks[i];
+      b = marks[i + 1] || { min: endMin, xg: endXg };
+      mins = Math.max(0.5, Math.min(V196.winMax, b.min - a.min));
+      xw = Math.max(0, b.xg - a.xg);
+      exp = preRate * mins;
+      contrib += xw - exp;
+      wins.push({ kind: a.kind, label: a.label, min: a.min, span: Math.round(mins * 10) / 10,
+        xg: Math.round(xw * 100) / 100, base: Math.round(exp * 100) / 100,
+        d: Math.round((xw - exp) * 100) / 100 });
+    }
+    return {
+      on: V196.on,
+      acts: cards + talkN + tacN,
+      cards: cards, talk: talkN, tac: tacN,
+      scout: !!(v196t && v196t.scout), scoutLabel: (v196t && v196t.scoutLabel) || '',
+      xg: endXg, xgAway: endXgAway,
+      baseRate: Math.round(preRate * 1000) / 1000,
+      baseKind: baseKind, earlyOnly: earlyOnly, winMax: V196.winMax,
+      contrib: marks.length ? Math.round(contrib * 100) / 100 : 0,
+      marks: marks, windows: wins
+    };
+  }
+  /* 검수 훅 — 지금까지의 개입·기여(경기 중 확인 가능) */
+  M.v196 = function () { return v196Summary(); };
+  M.commLog = function () {
+    return (v196t && v196t.comm) ? v196t.comm.slice() : [];
+  };
+  M.qaV196 = function (on) {
+    if (typeof on === 'boolean') { V196.on = on; }
+    return { on: V196.on };
+  };
 
 })(window);

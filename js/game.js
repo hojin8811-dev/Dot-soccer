@@ -741,6 +741,8 @@
       cardBuys: 0,
       /* v173 ③ — 컨디션 드링크 버프(다음 1경기 체력 소모 −15%). 남은 경기 수(0/1) */
       drinkBuff: 0,
+      /* v196 ② — 자동 로테이션 토글(기본 OFF). 켜 두면 킥오프 때 컨디션 35 이하 선발만 같은 자리 벤치로 자동 교체 */
+      autoRotate: false,
       squad: squad,
       lineup: [],
       bench: [],
@@ -1026,6 +1028,8 @@
       if (!Array.isArray(d.usedCoupons)) { d.usedCoupons = []; }
       if (typeof d.drinks !== 'number' || !isFinite(d.drinks) || d.drinks < 0) { d.drinks = 0; }
       d.drinks = Math.max(0, Math.round(d.drinks));
+      /* v196 ② — 자동 로테이션 토글(옛 세이브는 OFF 로 보정 · 진행 그대로) */
+      if (typeof d.autoRotate !== 'boolean') { d.autoRotate = false; }
       /* v26 — 게임 이름 변경(도트싸커 → 꼬마일레븐 FC). 구단명을 직접 바꾼 세이브는 그대로 두고,
          손대지 않은 옛 기본값 '도트 유나이티드'만 새 기본값으로 옮긴다(세이브 키·진행은 그대로). */
       if (d.club.name === '도트 유나이티드') { d.club.name = '꼬마일레븐 FC'; }
@@ -3651,11 +3655,18 @@
     return ov;
   }
   /* 단계 이동 — 이미 무대가 떠 있으면 비서는 그대로 두고 패널만 갈아 끼운다(퇴장·재등장 없음) */
-  function secStagePaint(mood, panelHTML) {
+  function secStagePaint(mood, panelHTML, closeableIn) {
     var ov = document.getElementById('m-sec'), st;
-    if (!ov || !ov.classList.contains('on')) { return secStageOpen(mood, panelHTML, mood !== 'a'); }
+    if (!ov || !ov.classList.contains('on')) { return secStageOpen(mood, panelHTML, closeableIn !== false && mood !== 'a'); }
     st = ov.querySelector('.sec-stage');
-    if (!st) { return secStageOpen(mood, panelHTML, mood !== 'a'); }
+    if (!st) { return secStageOpen(mood, panelHTML, closeableIn !== false && mood !== 'a'); }
+    /* v196 ⑤ — 단계를 갈아 끼울 때 바깥(스크림) 터치 가능 여부도 같이 바꾼다.
+       국가 선택 단계는 바깥을 눌러도 닫히지 않아야 한다(닫히면 기본 국가로 넘어가 버린다). */
+    var scr = st.querySelector('.sec-scrim');
+    if (scr) {
+      if (closeableIn === false) { scr.removeAttribute('data-act'); }
+      else if (!scr.getAttribute('data-act')) { scr.setAttribute('data-act', 'secclose'); }
+    }
     /* 퇴장 중에 다른 패널을 그리면 퇴장을 취소하고 그 자리에서 바꾼다 */
     if (SEC_CLOSE_T) { global.clearTimeout(SEC_CLOSE_T); SEC_CLOSE_T = null; }
     SEC_CLOSING = false;
@@ -5196,9 +5207,11 @@
   function rankIfWinHTML() {
     var r = rankIfWinInfo();
     if (!r) { return ''; }
+    /* v196 ③ — '이기면 9위 → 최대 2위'는 첫 숫자가 목표처럼 읽혔다(제보).
+       지금 순위를 앞세우고, 이기면 어디까지 가는지를 뒤에 적는다: '현재 9위 · 이기면 최대 2위'. */
     var txt = r.gain
-      ? T('이기면 {a}위 → 최대 {b}위', { a: ordN(r.cur), b: ordN(r.best) })
-      : T('이기면 {a}위 유지 · 승점 +3', { a: ordN(r.cur) });
+      ? T('현재 {a}위 · 이기면 최대 {b}위', { a: ordN(r.cur), b: ordN(r.best) })
+      : T('현재 {a}위 · 이기면 유지 · 승점 +3', { a: ordN(r.cur) });
     return '<div class="lb-rankchg' + (r.gain ? ' up' : '') + '">📊 ' + esc(txt) + '</div>';
   }
   /* v21 — 현재 / 총 라운드 (예: 3 / 38 라운드) */
@@ -7823,27 +7836,27 @@
     var main, sub, attrs;
     if (full) {
       cls += ' off';
-      main = '컨디션 ' + S.condition + ' · 최상';
-      sub = '가득 참 · 회복할 필요 없음' + (drinksHeld() > 0 ? ' · 드링크 ' + drinksHeld() + '장 보유' : '');
+      main = T('컨디션 {c} · 최상', { c: S.condition });
+      sub = T('가득 참 · 회복할 필요 없음') + (drinksHeld() > 0 ? ' · ' + T('드링크 {n}장 보유', { n: drinksHeld() }) : '');
       attrs = ' type="button" disabled aria-disabled="true"';
     } else if (avail) {
-      main = '회복 +' + restGainNow();
-      sub = '평균 컨디션 ' + S.condition + ' · 무료 회복 1/1';
+      main = T('회복 +{n}', { n: restGainNow() });
+      sub = T('평균 컨디션 {c} · 무료 회복 1/1', { c: S.condition });
       attrs = ' type="button" data-act="condrest"';
     } else if (drinksHeld() > 0) {
       /* v151 — 쿠폰으로 받은 드링크가 있으면 금화 없이 바로 쓴다 */
       main = T('드링크 +{n}', { n: String(DS.V106.drinkGain) });
-      sub = '보유 ' + drinksHeld() + '장 · 금화 없이 사용';
+      sub = T('보유 {n}장 · 금화 없이 사용', { n: drinksHeld() });
       attrs = ' type="button" data-act="conddrink"';
     } else {
       main = T('드링크 +{n}', { n: String(DS.V106.drinkGain) }) + ' · ' + fmt(DRINK_PRICE);
-      sub = '평균 컨디션 ' + S.condition + ' · 무료 회복 사용함';
+      sub = T('평균 컨디션 {c} · 무료 회복 사용함', { c: S.condition });
       attrs = ' type="button" data-act="conddrink"' + (poor ? ' disabled aria-disabled="true"' : '');
       if (poor) { cls += ' off'; }
     }
     if (drinkBuffOn()) { cls += ' buff'; }
     return '<button class="' + cls + '"' + attrs +
-      ' title="경기 후 컨디션 — ' + condCostText() + ' · ' + COND_GATE + ' 아래면 킥오프가 잠깁니다">' +
+      ' title="' + esc(T('경기 후 컨디션 — {cost} · {g} 아래면 킥오프가 잠깁니다', { cost: condCostText(), g: COND_GATE })) + '">' +
       '<span class="lc-main">💚 ' + main + (drinkBuffOn() ? ' <em class="lc-buff">🧃 -' + DRINK_BUFF_PCT + '%</em>' : '') + '</span>' +
       '<span class="lc-sub">' + sub + '</span></button>';
   }
@@ -8331,6 +8344,8 @@
         (S.condition < COND_GATE ? '컨디션 회복 후 킥오프 · ' + S.condition : (isCup ? 'FA컵 ' + cupNx.round + ' 킥오프' : '킥오프')) + ' <i>›</i></button>' +
         condBarHTML() +
         '</div>' +
+        /* v196 ② — 자동 로테이션 토글(킥오프 바로 아래 한 줄 · 기본 OFF) */
+        '<div class="lb-cta-ar">' + autoRotChipHTML() + '</div>' +
         '<div class="lb-mini">' +
         /* v191 — 말줄임(...) 0: 중복 버튼(스카우팅 → 정보판) 정리 · 짧은 라벨(일정 · 순위 · 전술 덱 · 광고 회복) */
         '<button data-act="scrollto" data-to="home-schedule"><img class="lb-mi" src="assets/al/icons/hourglass_turn.webp?v=191&b=222" alt="" width="12" height="12" draggable="false">' + esc(T('일정')) + '</button>' +
@@ -8739,10 +8754,11 @@
       synHTML += '<span class="lchip' + (onKey ? ' on' : '') + '" style="--lc:' + L.color + '">' + L.name + ' <b>' + cnt7 + '</b></span>';
     }
     synHTML += '<div class="tc-fx">' + (tcNow && tcNow.key
-      ? ('<b style="color:' + tcNow.color + '">' + tcNow.name + ' 팀컬러 ' + tcNow.count + '/11</b> · 조직력 +' + tcNow.value +
-         (tcNow.mgrMatch ? ' <em>감독 일치 ×1.5</em>' : '') +
-         (tcNow.next ? ' · 다음 +' + tcNow.next.value + '까지 ' + (tcNow.next.need - tcNow.count) + '명' : ' · 최고 단계'))
-      : '같은 성향 3명부터 팀컬러 시너지가 붙습니다') + '</div>';
+      ? ('<b style="color:' + tcNow.color + '">' + esc(T('{name} 팀컬러 {c}/11', { name: T(tcNow.name), c: tcNow.count })) + '</b> · ' +
+         esc(T('조직력 +{v}', { v: tcNow.value })) +
+         (tcNow.mgrMatch ? ' <em>' + esc(T('감독 일치 ×1.5')) + '</em>' : '') +
+         (tcNow.next ? ' · ' + esc(T('다음 단계 +{v}까지 {n}명', { v: tcNow.next.value, n: tcNow.next.need - tcNow.count })) : ' · ' + esc(T('최고 단계'))))
+      : esc(T('같은 성향 3명부터 팀컬러 시너지가 붙습니다'))) + '</div>';
 
     var kpiHTML =
       '<div class="kpis">' +
@@ -13310,8 +13326,8 @@
       '<span class="cr1-ch">점유 ' + poss + '%</span>' +
       '<span class="cr1-ch">70분 이후 ' + lateGf + ':' + lateGa + '</span>' +
       (lanePct ? '<span class="cr1-ch">' + laneTxt + '</span>' : '') +
-      (tired ? '<span class="cr1-ch">체력↓ ' + tired + '명</span>' : '') +
-      (v40 && v40.talk ? '<span class="cr1-ch on">토크 ' + esc(v40.talkLabel || '') + '</span>' : '');
+      (tired ? '<span class="cr1-ch">' + esc(T('체력↓ {n}명', { n: tired })) + '</span>' : '') +
+      (v40 && v40.talk ? '<span class="cr1-ch on">' + esc(T('토크')) + ' ' + esc(T(v40.talkLabel || '')) + '</span>' : '');
     /* v112 — 같은 수치 진단에 코믹 한 줄을 붙인다(문장만 추가, 점수·지표 그대로) */
     var drip = (DS.V112 && DS.V112.dribble) ? DS.V112.dribble(gf, ga, goals) : '';
     return '<div class="card tight cr1">' +
@@ -13325,6 +13341,37 @@
       '<div class="cr1-chips">' + chips + '</div></div>';
   }
 
+  /* v196 ① — 결과서 '내 지시/카드 → xG 변화' 인과 한 블록.
+     엔진이 개입 시점마다 찍은 xG 표본(M.v196 요약)으로 '개입 전 페이스'와 비교한 기여분을 적는다.
+     개입이 없었으면 '기본 전술 유지'로 자연스럽게 보여 준다(없는 숫자를 만들지 않는다). */
+  function v196XgBlockHTML(r) {
+    var v = r && r.v196 ? r.v196 : null;
+    if (!v) { return ''; }
+    var xgAll = (r.xg && r.xg[0] != null ? r.xg[0] : (v.xg || 0));
+    var parts = [];
+    if (v.cards) { parts.push(T('카드 {n}장', { n: v.cards })); }
+    if (v.talk) { parts.push(T('팀 토크')); }
+    if (v.tac) { parts.push(T('지시 {n}회', { n: v.tac })); }
+    if (v.scout) { parts.push(T('추천 전술 적용')); }
+    var d = Math.round((v.contrib || 0) * 100) / 100;
+    var dTxt = (d > 0 ? '+' : (d < 0 ? '−' : '±')) + Math.abs(d).toFixed(2);
+    var cls = d > 0.02 ? 'pos' : (d < -0.02 ? 'neg' : '');
+    var head = parts.length ? parts.join(' · ') : T('기본 전술 유지');
+    return '<div class="card tight v196xg">' +
+      '<div class="rline v196xg-top"><span>⚡ ' + esc(T('전술 → xG')) + '</span><b style="margin-left:auto">' + esc(head) + '</b></div>' +
+      (parts.length && !v.earlyOnly
+        ? '<div class="rline"><span>' + esc(T('개입 후 xG 기여')) + '</span><b class="' + cls + '" style="margin-left:auto">' + dTxt + '</b></div>'
+        : '') +
+      '<div class="tiny v196xg-note">' +
+      esc(!parts.length
+        ? T('이번 경기에는 개입이 없었습니다 · 경기 전체 xG {x}', { x: Number(xgAll).toFixed(2) })
+        : (v.earlyOnly
+          ? T('킥오프 전에 적용한 전술이라 전후 비교 기준이 없습니다 · 경기 전체 xG {x}', { x: Number(xgAll).toFixed(2) })
+          : (v.baseKind === 'avg'
+            ? T('경기 평균 페이스 {r} xG/분 기준 · 경기 전체 xG {x}', { r: (v.baseRate || 0).toFixed(3), x: Number(xgAll).toFixed(2) })
+            : T('개입 전 페이스 {r} xG/분 vs 개입 뒤 {w}분 창 · 경기 전체 xG {x}', { r: (v.baseRate || 0).toFixed(3), w: v.winMax || 12, x: Number(xgAll).toFixed(2) })))) +
+      '</div></div>';
+  }
   /* v187 ② — 결과서 수치 한 칸을 '우리 : 상대'로 적는다. 팀별 집계가 없으면(옛 결과 객체) 합계만.
      엔진 집계(stats.passesHome/Away · tacklesHome/Away)를 그대로 쓰므로 화면 숫자 = 판정 숫자. */
   function splitStat(h, a, total) {
@@ -13381,6 +13428,7 @@
       '<div class="kpi"><b>' + r.cards + '</b><span>전술 카드</span></div>' +
       '</div>' +
       coachOneLine(r) +
+      v196XgBlockHTML(r) +
       (r.wage ? '<div class="band">주급 정산 <span>' + esc(r.wage.squadText || ('1군 ' + r.wage.count + '명')) + ' · 라운드당 주급</span></div>' +
         '<div class="card tight wage-set" data-wage="' + r.wage.bill + '" style="margin:0 0 8px">' +
         '<div class="rline"><span>경기 수입</span><b class="w-in" style="margin-left:auto">+' + fmt(r.reward) + '</b></div>' +
@@ -14724,6 +14772,11 @@
     pendingOpp = null;                       /* 이 상대는 소모됐다 — 다음 경기는 새로 뽑는다 */
     curMatchKind = kind;                     /* v178 [P2-3] — 중단 안내에서 종목(이용권 소모)을 알기 위해 */
     var cfg = buildMatchCfg(prep, kind, lineup);
+    /* v196 ① — 이 경기가 '스카우트 추천 전술'로 시작했는지 결과서 인과 블록에 남긴다 */
+    if (cfg) {
+      var v196Rec = v195Rec();
+      cfg.v196 = { scout: !!(v196Rec && v195TacSame(v196Rec)), scoutLabel: v196Rec ? v195TacLabel(v196Rec) : '' };
+    }
     /* v189 — 직전 경기 배속 기억을 이번 경기 시작 배속으로 넘긴다(최초 ×2) */
     if (cfg) { cfg.initialSpeed = speedSaved(); }
     /* v145 — 이 경기에 실린 승부처 부스트는 여기서 1회 소모한다(다음 경기에는 안 남는다) */
@@ -15197,6 +15250,8 @@
       v29: res.v29 || null,
       /* v40 — 팀 토크 · 빠른 역습 · 세트피스 키커 계측 (수석코치 한 줄 총평 재료) */
       v40: res.v40 || null,
+      /* v196 ① — 결과서 전술→xG 인과 요약(엔진 개입 표본) */
+      v196: res.v196 || null,
       matchup: res.matchup || null,
       opponent: res.opponent || null,
       ours: res.ours || null,
@@ -16338,7 +16393,8 @@
       '<div class="m-ticker">' +
       '<span class="tk-lbl on" id="m-tk-cast">🎙 캐스터</span>' +
       '<span class="tk-lbl exp" id="m-tk-exp">🎧 해설</span>' +
-      '<div class="cmt-body" id="m-comm-body"></div>' +
+      '<div class="cmt-body" id="m-comm-body" data-act="commlog" role="button" tabindex="0" aria-label="경기 해설 기록 펼치기"></div>' +
+      '<button class="tk-more" data-act="commlog" aria-label="경기 해설 기록 펼치기">로그</button>' +
       '<span class="tk-mgr">👔 ' + esc(mgr().name) + ' · <b class="tk-style" id="m-tk-style">' +
         esc(touchLabelOf('mentality', touchInit().mentality)) + '</b> · ' + esc(S.formation) + '</span>' +
       '</div>';
@@ -16751,6 +16807,56 @@
     openSubs(true);
   }
 
+  /* v196 ② — 자동 로테이션: ON일 때 킥오프 전에 발동.
+     대상은 **컨디션 35 이하 선발만**(LOW_XI), 대체는 기존 원클릭 로테이션과 같은 잣대
+     (같은 자리·적성 우수·인접까지, 비적성·GK↔필드는 제외) + 벤치 컨디션 35 초과.
+     포지션 붕괴 0 을 위해 lowXiAlt(포지션·적성·컨디션)를 그대로 쓰고,
+     같은 벤치 선수를 두 번 쓰지 않도록 used 로 막는다. */
+  function v196AutoRotate() {
+    var list = lowXIList(), used = {}, done = [], i, alt, idx;
+    if (!list.length) { return []; }
+    for (i = 0; i < list.length; i++) {
+      alt = lowXiAlt(list[i], used);
+      if (!alt || !alt.p) { continue; }
+      /* 벤치도 컨디션 35 이하인 선수는 넣지 않는다(계획서의 안전 규칙) */
+      if (condOf(alt.p) <= LOW_XI) { continue; }
+      idx = S.lineup.indexOf(list[i].id);
+      if (idx < 0) { continue; }
+      S.lineup[idx] = alt.p.id;
+      used[alt.p.id] = 1;
+      done.push({ out: list[i], inn: alt.p, slot: alt.slot, from: condOf(list[i]), to: condOf(alt.p) });
+    }
+    if (done.length) {
+      S.bench = autoBench(S.squad, S.lineup);
+      syncTeamCond();
+      save();
+    }
+    return done;
+  }
+  function autoRotChipHTML() {
+    var on = !!S.autoRotate, n = on ? lowXIList().length : 0;
+    return '<button class="lb-autorot' + (on ? ' on' : '') + '" data-act="autorot" type="button" aria-pressed="' + (on ? 'true' : 'false') + '" ' +
+      'title="' + esc(T('켜 두면 킥오프 전에 컨디션 {n} 이하 선발만 같은 자리 벤치로 자동 교체합니다', { n: LOW_XI })) + '">' +
+      '🔄 ' + esc(T('자동 로테이션')) + ' <b>' + (on ? 'ON' : 'OFF') + '</b>' +
+      (on && n ? ' <i>' + n + '</i>' : '') + '</button>';
+  }
+
+  /* v196 ④ — 경기 하단 해설 바를 눌렀을 때 열리는 '해설 기록' 시트.
+     한 줄 티커에서는 긴 해설이 잘리므로, 최근 60줄을 시간·말하는 사람과 함께 보여 준다. */
+  function openCommLog() {
+    if (!DS.Match || !DS.Match.commLog) { toast(T('지금은 해설 기록을 열 수 없습니다')); return; }
+    var log = DS.Match.commLog(), i, rows = '', shown = 0;
+    for (i = log.length - 1; i >= 0; i--) {
+      if (shown >= 40) { break; }
+      shown += 1;
+      rows += '<div class="clog-row' + (log[i].exp ? ' exp' : '') + '">' +
+        '<b class="clog-min">' + log[i].min + "'</b><span class='clog-who'>" + (log[i].exp ? '🎧' : '🎙') + '</span>' +
+        '<span class="clog-tx">' + esc(log[i].txt) + '</span></div>';
+    }
+    if (!rows) { rows = '<div class="tiny muted">' + esc(T('아직 해설이 없습니다')) + '</div>'; }
+    setSheet('🎙 ' + T('경기 해설 기록'), '<div class="clog">' + rows + '</div>', 'comm-log-sheet');
+  }
+
   /* ═════════════════  교체 ═════════════════ */
   /* v25 — 교체창 포지션 적성: 지금 내보낼 선수의 자리(pos)에 벤치 선수가 얼마나 맞는지 */
   function posFitOf(playerPos, slotPos) {
@@ -16769,6 +16875,8 @@
   function openSubs(halftime) {
     subHalf = !!halftime;
     if (!halftime && DS.Match && DS.Match.running && DS.Match.pause) { DS.Match.pause(); }
+    /* v196 ① — 다시 그리기 전에 두 목록(OUT·IN)의 스크롤 위치를 먼저 잡아 둔다 */
+    var keepScroll = v196SubScrollGet();
     var st = DS.Match && DS.Match.subState ? DS.Match.subState() : null;
     if (!st) { return; }
     st = v186LiveConds(st);
@@ -16780,8 +16888,8 @@
       outHTML += '<button class="sub-item' + (subState.outId === it.id ? ' on' : '') + (it.off ? ' off' : '') + '" data-act="subpick" data-side="out" data-id="' + it.id + '" ' + (it.off ? 'disabled' : '') + '>' +
         '<span class="sp">' + it.role + '</span><span class="sn">' + esc(it.name) + '</span>' +
         /* v130 — 교체 판단: 경기 중 체력과 컨디션을 함께 */
-        '<span class="sg' + (typeof it.stam === 'number' && it.stam < 60 ? ' hot' : '') + '">체 ' + (typeof it.stam === 'number' ? it.stam : '-') + '</span>' +
-        '<span class="cg' + (typeof it.cond === 'number' && it.cond <= ADV.condHot ? ' hot' : (typeof it.cond === 'number' && it.cond <= ADV.condWarn ? ' warm' : '')) + '">컨 ' + (typeof it.cond === 'number' ? it.cond : '-') + '</span>' +
+        '<span class="sg' + (typeof it.stam === 'number' && it.stam < 60 ? ' hot' : '') + '">' + esc(T('체')) + ' ' + (typeof it.stam === 'number' ? it.stam : '-') + '</span>' +
+        '<span class="cg' + (typeof it.cond === 'number' && it.cond <= ADV.condHot ? ' hot' : (typeof it.cond === 'number' && it.cond <= ADV.condWarn ? ' warm' : '')) + '">' + esc(T('컨')) + ' ' + (typeof it.cond === 'number' ? it.cond : '-') + '</span>' +
         '<span class="sr">' + it.rating + '</span></button>';
     }
     /* 선택된 OUT 선수의 자리에 대한 적성 표시 */
@@ -16798,7 +16906,7 @@
         (fit ? '<span class="sf ' + fit.c + '" title="' + fit.l + (apIn ? ' · 적성 ' + apIn.apt + ' (' + apIn.label + ')' : '') + '">' +
           fit.m + (apIn && apIn.tier > 0 ? apIn.apt : '') + '</span>' : '') +
         (it.allRounder ? '<span class="sg all">ALL</span>' : '') +
-        '<span class="cg ok">컨 ' + (typeof it.cond === 'number' ? it.cond : '-') + '</span>' +
+        '<span class="cg ok">' + esc(T('컨')) + ' ' + (typeof it.cond === 'number' ? it.cond : '-') + '</span>' +
         '<span class="sr">' + it.rating + '</span></button>';
     }
     ov.innerHTML = '<div class="sub-panel">' +
@@ -16809,7 +16917,8 @@
           if (!usedN) { return T('필드 {a}명 + 교체 가능 {b}명 = {c}명', { a: st.onPitch.length, b: st.bench.length, c: st.onPitch.length + st.bench.length }); }
           return T('필드 {a}명 + 교체 가능 {b}명 + 교체 아웃 {c}명 = {d}명', { a: st.onPitch.length, b: st.bench.length, c: usedN, d: st.onPitch.length + st.bench.length + usedN });
         })() + ' · ' + squadCountText() + (halftime ? ' · ' + T('하프타임') : '') + '</span></div>' +
-      '<div class="sub-min">현재 ' + st.minute + '분 · 스코어 ' + st.score + ' · <b>체</b> 경기 중 체력 · <b>컨</b> 컨디션</div>' +
+      '<div class="sub-min">' + esc(T('현재 {m}분', { m: st.minute })) + ' · ' + esc(T('스코어 {s}', { s: st.score })) + ' · ' +
+        '<b>' + esc(T('체')) + '</b> ' + esc(T('경기 중 체력')) + ' · <b>' + esc(T('컨')) + '</b> ' + esc(T('컨디션')) + '</div>' +
       /* v39 — 지금까지의 교체 기록 (인/아웃이 패널에서도 보인다) */
       ((st.subs && st.subs.length) ? '<div class="sub-log">' + st.subs.map(function (s2) {
         return '<b>🔄 ' + s2.min + "' " + esc(s2.out) + ' → ' + esc(s2.inn) + (s2.pos ? ' · ' + s2.pos : '') + '</b>';
@@ -16826,8 +16935,26 @@
         '<button class="btn dark grow" data-act="halftime2">후반 시작</button></div>' : '') +
       '</div>';
     ov.classList.add('on');
+    v196SubScrollSet(keepScroll);
     try { if (document.body) { document.body.classList.add('v182-mdlg'); } } catch (eDl3) { /* 무시 */ }
     v182SyncHud();              /* v182 ③ — 교체장을 열 때 사이드바 체력도 같은 값으로 */
+  }
+  /* v196 ① — 교체창 두 목록(OUT·IN)의 스크롤 위치 보관/복원. */
+  var v196SubKeep = [];
+  function v196SubScrollGet() {
+    var ov = document.getElementById('m-overlay');
+    if (!ov) { return []; }
+    var lists = ov.querySelectorAll('.sub-list'), out = [], i;
+    for (i = 0; i < lists.length; i++) { out.push(lists[i].scrollTop || 0); }
+    return out;
+  }
+  function v196SubScrollSet(keep) {
+    if (!keep || !keep.length) { return; }
+    var ov = document.getElementById('m-overlay');
+    if (!ov) { return; }
+    var lists = ov.querySelectorAll('.sub-list'), i;
+    for (i = 0; i < lists.length && i < keep.length; i++) { lists[i].scrollTop = keep[i]; }
+    v196SubKeep = keep;
   }
   function closeSubs() {
     var ov = document.getElementById('m-overlay');
@@ -17027,7 +17154,7 @@
           '<span class="adv-diff' + (diff >= 0 ? ' up' : ' down') + '">' + (diff >= 0 ? '+' : '') + diff + '</span>' +
           '<span class="adv-cd ok">컨디션 ' + (typeof b.cond === 'number' ? b.cond : 100) + '</span>' +
           (b.allRounder ? '<span class="adv-all">ALL</span>' : '') +
-          '<span class="adv-bench">미출전</span></div>' +
+          '<span class="adv-bench">' + esc(T('미출전')) + '</span></div>' +
       '</div>' +
       '<button class="adv-go" data-act="advsub" data-out="' + o.id + '" data-in="' + b.id + '"' +
         (canSub ? '' : ' disabled') + '>' + (canSub ? '원클릭 교체' : '횟수 소진') + '</button>' +
@@ -22103,8 +22230,29 @@
       if (DS.Match && DS.Match.audioUnlock) { DS.Match.audioUnlock(); }
       /* v68 — 가이드 모달 등 시트에서 바로 킥오프해도 경기 화면을 가리지 않게 */
       closeModal();
+      /* v196 ② — 자동 로테이션 ON: 킥오프 직전에 컨디션 35 이하 선발만 자동 교체 */
+      if (S.autoRotate) {
+        var arDone = v196AutoRotate();
+        if (arDone.length) {
+          var arMsg = T('자동 로테이션 — 컨디션 {n} 이하 선발 {k}명 교체 (같은 자리·적성 벤치)', { n: LOW_XI, k: arDone.length });
+          renderHeader();
+          /* 경기 화면 진입(setTab)이 토스트를 걷어 가므로 잠시 뒤에 띄운다 */
+          global.setTimeout(function () {
+            if (document.body && document.body.classList.contains('in-match')) { toast(arMsg); }
+          }, 1400);
+        }
+      }
       /* v79 — FA컵 게이트가 열렸으면 기본 킥오프가 FA컵으로 간다 */
       startMatch(nextMatchKind() === 'cup' ? 'cup' : 'league'); return;
+    }
+    if (act === 'autorot') {
+      S.autoRotate = !S.autoRotate;
+      save();
+      renderHome();
+      toast(S.autoRotate
+        ? T('자동 로테이션 ON — 킥오프 때 컨디션 {n} 이하 선발만 같은 자리 벤치로 바꿉니다', { n: LOW_XI })
+        : T('자동 로테이션 OFF — 선발은 직접 고릅니다'));
+      return;
     }
     /* ── v79 — 관리자 모드(로고 5번 터치) · 경기 스킵 ── */
     if (act === 'admintap') { adminTap(); return; }
@@ -22292,7 +22440,17 @@
     }
     if (act === 'speed') {
       v = parseInt(t.getAttribute('data-v'), 10);
-      if (v >= 4 && !speedPassOn()) { speedLockSheet(); return; }
+      if (v >= 4 && !speedPassOn()) {
+        /* v196 ⑥ — 경기 중 잠긴 ×4🔒는 시트가 아니라 토스트로 바로 알린다(눌러도 무반응처럼 보이던 것).
+           경기 밖에서는 기존 배속 안내 시트(패스 구매/안내) 그대로. */
+        var inMatchNow = !!(document.body && document.body.classList.contains('in-match'));
+        if (inMatchNow) {
+          toast(T('×4 배속은 30일 감독 패스에서 열립니다 · 상점은 정식 오픈과 함께 열려요 — 지금은 ×1·×2로 진행해 주세요'));
+        } else {
+          speedLockSheet();
+        }
+        return;
+      }
       if (v >= 4) { t.classList.remove('locked'); t.textContent = '×4'; }   /* 구매 직후에도 🔒 표기를 바로 갱신 */
       if (DS.Match) { DS.Match.setSpeed(v); }
       matchSpeedSel = v;                     /* v144 — 이 경기의 배속 기억(후반·툴바 조작 뒤에도 유지) */
@@ -22436,6 +22594,8 @@
       return;
     }
     if (act === 'subs') { openSubs(false); return; }
+    /* v196 ④ — 해설 바를 누르면 지나간 해설을 다시 볼 수 있다(최근 60줄). */
+    if (act === 'commlog') { openCommLog(); return; }
     /* ── v28 — 수석코치 하프타임 교체 추천서 ── */
     if (act === 'advopen') {
       if (DS.Match && DS.Match.paused) { openAdvice(false); }
