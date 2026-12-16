@@ -1733,6 +1733,9 @@
   var cardUses = 0;
   var lastHud = 0;
   var hudDirty = true;
+  /* v190 ④ — 통계 이벤트(슛·유효·골)로 HUD 가 갱신된 프레임인지 표시한다.
+     game.js updateHud 의 150ms 스로틀을 이 플래그가 있을 때만 건너뛴다(해설 피드와 같은 프레임에 숫자 반영). */
+  var hudEvt = false;
 
   /* ── 볼 ── */
   var ball = {
@@ -6236,8 +6239,12 @@
   }
   function pushHud() {
     hudDirty = false;
-    if (cfg && cfg.onHud) { cfg.onHud(hudState()); }
+    var st = hudState();
+    st.evt = hudEvt; hudEvt = false;
+    if (cfg && cfg.onHud) { cfg.onHud(st); }
   }
+  /* v190 ④ — 통계가 바뀐 프레임은 곧바로 HUD 로 보낸다(0.5초 주기·150ms 스로틀을 기다리지 않는다). */
+  function hudStatEvent() { hudDirty = true; hudEvt = true; }
 
   function aceFor(fx) {
     var best = null, bv = -1, i, p, want, g, score;
@@ -7527,10 +7534,15 @@
         allRounder: !!players[i].player.allRounder
       });
     }
+    /* v190 ③ — 벤치 명단은 지금 미출전인 선수만. 투입된 선수(used)를 그대로 두면 선발(OUT) 목록과
+       같은 선수가 양쪽에 함께 보이고(벤치 잔류·중복 표시), 선발로 올라간 뒤에도 벤치에 남아 있었다. */
+    var onIds = {};
+    for (i = 0; i < onPitch.length; i++) { onIds[onPitch[i].id] = 1; }
     for (i = 0; i < benchState.length; i++) {
+      if (benchState[i].used || onIds[benchState[i].player.id]) { continue; }
       bench.push({
         id: benchState[i].player.id, name: benchState[i].player.name,
-        pos: benchState[i].pos, rating: benchState[i].rating, used: benchState[i].used,
+        pos: benchState[i].pos, rating: benchState[i].rating, used: false,
         /* v130 — 벤치 후보: 컨디션이 넉넉한 선수·올라운더(ALL)를 우선 */
         cond: (typeof benchState[i].player.cond === 'number') ? Math.round(benchState[i].player.cond) : 100,
         allRounder: !!benchState[i].player.allRounder
@@ -7575,8 +7587,12 @@
         aptBest: best
       });
     }
+    /* v190 ③ — 추천서 벤치 목록도 투입된 선수(used)·선발과 같은 선수는 뺀다(중복·벤치 잔류 방지) */
+    var onIdsA = {};
+    for (i = 0; i < onPitch.length; i++) { onIdsA[onPitch[i].id] = 1; }
     for (i = 0; i < benchState.length; i++) {
       bw = benchState[i];
+      if (bw.used || onIdsA[bw.player.id]) { continue; }
       bench.push({
         id: bw.player.id, name: bw.player.name, pos: bw.pos,
         number: bw.player.number || 0,
@@ -7584,7 +7600,7 @@
         apt: (bw.player.apt && typeof bw.player.apt === 'object') ? bw.player.apt : {},
         cond: (typeof bw.player.cond === 'number') ? Math.round(bw.player.cond) : 100,
         allRounder: !!bw.player.allRounder,
-        used: !!bw.used
+        used: false
       });
     }
     return {
@@ -14257,6 +14273,7 @@
   function countShot(side, xgShown) {
     if (side === 'home') { goalStats.homeShots++; homeXg += xgShown; }
     else { goalStats.awayShots++; awayXg += xgShown; }
+    hudStatEvent();                       /* v190 ④ — '슛!' 해설과 같은 프레임에 우측 슈팅·xG 반영 */
   }
   function shoot(p, dist, fin) {
   var distOld = dist / PITCH_K;   /* v97 — 판단 거리는 120월드 기준으로 환산해 기존 문턱값 그대로 */
@@ -14652,11 +14669,12 @@
     ball.kind = 'idle';
     ball.vx = 0; ball.vy = 0;
     ball.trail = [];
-    /* v19 ④ — 슈팅 로그: 경기 후 2D xG 맵의 원본 데이터 */
-    logShot(p, s);
-    /* v82 ⑤ — 슈팅 블록: 슛 라인에 선 수비수가 있으면 몸에 맞고 굴절된다
-       (골/선방으로만 끝나지 않고 박스 안 우당탕탕 세컨볼 공방으로 이어진다) */
+    /* v190 ④ — 슈팅 블록을 먼저 판정한다. 블록으로 막힌 슛은 유효슈팅이 아니므로 shotLog 에 남기지 않는다
+       (v188까지는 logShot 이 블록보다 먼저라 '🧱 몸으로 막아냅니다' 해설과 달리 우측 유효슈팅이 +1 됐다). */
     if (v82TryBlock(p, s, gk)) { return; }
+    /* v19 ④ — 슈팅 로그: 경기 후 2D xG 맵의 원본 데이터 (v190 ④ — 유효 수 갱신을 같은 프레임에 알린다) */
+    logShot(p, s);
+    hudStatEvent();
     if (gk) { gk.diveT = 0.7; gk.diveDir = (s.tx - gk.x) >= 0 ? 1 : -1; }
     if (s.isGoal) {
       lastGoalXg = s.xg;
@@ -15288,6 +15306,7 @@
   function save(gk, parry) {
     stats.saves++;
     if (gk.side === 'home') { stats.savesHome += 1; } else { stats.savesAway += 1; }
+    hudStatEvent();                       /* v190 ④ — 선방 해설과 같은 프레임에 통계 반영 */
     if (gk.rt) { gk.rt.sv += 1; }
     if (gk.v130) { gk.v130.sv += 1; }
     /* v98 ⑦ — 선방 가점을 낮추고(0.55 → 0.18) 포지션별 보너스가 골키퍼 평점을 만든다.
@@ -15906,6 +15925,7 @@
     ball.assist = null; ball.assistT = 0;
     goals.push({ min: mn, half: half, side: side, name: scorer.name, assist: assistName });
     updateScoreboard();
+    hudStatEvent();                       /* v190 ④ — 골 해설·스코어와 같은 프레임에 유효슈팅까지 반영 */
     var isHome = side === 'home';
     setPose(scorer, 'celebrate', 2.4);
     fxRing(scorer, '#ffe98a', 1.35);
@@ -18280,6 +18300,9 @@
         goalT -= dt;
         if (goalT <= 0) { finishCelebration(); }
       }
+      /* v190 ④ — 골 세리머니 동안에도 통계 변화는 곧바로 HUD 로 보낸다(전에는 이 return 때문에
+         실점 직후 우측 유효슈팅이 세리머니가 끝날 때까지 1~2초 늦게 갱신됐다). */
+      if (hudDirty) { hudDirty = false; pushHud(); }
       return;
     }
 
@@ -18336,7 +18359,8 @@
            "시작 체력 N = N분에 빨강" 곡선이 깨졌다. */
         players[hi].stam = clamp(players[hi].stam + clamp(Math.round((players[hi].stam0 || 100) * V130.htShare), 4, 11), 3, 100);
       }
-      hudDirty = true;
+      hudDirty = true; hudEvt = true;
+      pushHud();
       say('전반 종료! ' + M.homeScore + ' : ' + M.awayScore, 'big');
       say('선수들이 물을 들이킵니다. 하프타임에 교체를 준비하세요.', 'normal');
       SND.whistle('long');
@@ -28957,5 +28981,11 @@
   M.qaMatchSeconds = MATCH_SECONDS;
   /* v189 — 배속 기억·경기 시간 QA 훅 */
   M.v189 = function () { return { seconds: MATCH_SECONDS, speed: M.speed, perMin: Math.round(PER_MIN * 1000) / 1000 }; };
+  /* v190 — 교체 추천서·통계 동기화 QA 훅 */
+  M.qaV190Subs = function (n) {
+    if (typeof n === 'number' && isFinite(n)) { M.subsLeft = Math.max(0, Math.min(MAX_SUBS, Math.round(n))); }
+    return M.subsLeft;
+  };
+  M.v190 = function () { return { subsLeft: M.subsLeft, hudEvt: hudEvt, hudDirty: hudDirty, maxSubs: MAX_SUBS }; };
 
 })(window);

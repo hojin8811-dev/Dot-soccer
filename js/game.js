@@ -3253,11 +3253,11 @@
       return '<div class="bk-lead">컨디션은 <b>시간(라운드)</b>으로 회복하고, 구단은 <b>스폰서·프레스티지·비서</b>로 벌어들입니다.</div>' +
         bkSec('💚', '컨디션 규칙', '선발 평균이 게이트와 폼을 정한다') +
         bkRows([
-          ['경기 후 소모 (뛴 선수)', '승 <b>−10~12</b> · 무 <b>−13~15</b> · 패 <b>−17~20</b>'],
+          ['경기 후 소모 (뛴 선수)', '승 <b>−' + COND_COST.W[0] + '~' + COND_COST.W[1] + '</b> · 무 <b>−' + COND_COST.D[0] + '~' + COND_COST.D[1] + '</b> · 패 <b>−' + COND_COST.L[0] + '~' + COND_COST.L[1] + '</b>'],
           ['벤치 (안 뛴 7명)', '다음 경기 전 <b>+16</b> 자동 회복'],
           ['메디컬 센터', '경기 후 <b>+4</b> (고정 Lv.2)'],
           ['킥오프 게이트', '선발 평균 <b>30</b> 미만이면 킥오프가 잠깁니다 — 휴식·드링크로 30 이상을 채우면 열립니다.'],
-          ['무료 팀 휴식', '라운드당 <b>1회</b> · 전원 <b>+4</b>'],
+          ['무료 팀 휴식', '라운드당 <b>1회</b> · 전원 <b>+' + REST_GAIN + '</b>'],
           ['팀 컨디션 드링크', '<b>600원</b> · 전원 <b>+10</b> (컨디션 40 미만은 <b>+13</b>) · <b>다음 1경기 선수 체력 소모 -15%</b> 버프(경기 후 사라짐)'],
           ['개인 컨디션 회복', '<b>60원</b> · 그 선수만 <b>+10</b> (상한 100)'],
           ['광고 회복', '하루 <b>3회</b> · <b>+10</b>']
@@ -9119,7 +9119,11 @@
        · 선수 상세창에 '개인 체력 회복 +10 · 60원' — 그 선수 한 명만 회복(100 상한)
        드링크는 팀 관리, 개인 회복은 '한 명만 급할 때' 쓰는 좁은 창구로 역할을 나눈다. */
   var COND_GATE = 30;
-  var REST_GAIN = 4;
+  /* v190 ⑤ — 컨디션 붕괴 완화: v188까지 무료 휴식 +4 · 패배 소모 -17~20 이면
+     같은 선발로 시즌을 돌리면 몇 라운드 만에 평균 38대까지 추락해 8인으로 뛰어야 했다(마감 QA).
+     라운드 무료 휴식을 +8(광고 회복 +10과 조화) · 패배 소모만 -15~18로 낮춰, 승리 위주 팀은
+     같은 11명으로도 유지되고(100 고정은 안 됨), 무·패가 많으면 로테이션·회복을 써야 하는 선을 지킨다. */
+  var REST_GAIN = 8;
   /* v126 — 값은 DS.V106 한 곳에서 읽는다(숫자가 두 곳에 적혀 어긋나는 일 방지) */
   var DRINK_PRICE = (DS.V106 && DS.V106.drinkPrice) || 600;   /* 팀 체력 드링크 1회 가격(전원 +10) */
   var HEAL_PRICE = (DS.V106 && DS.V106.healPrice) || 60;      /* 개인 체력 회복 1회 가격(1명 +10) */
@@ -14308,6 +14312,11 @@
        상단 바는 renderMatchLive(oppTeam, kind) 한 곳에서만 그리지만, 다른 경로가 리그 상대를
        넣어 다시 그리는 경우를 막을 수 있게 경기 문맥을 따로 둔다. */
     MATCH_FACE = { kind: kind, short: oppTeam.short, name: oppTeam.name, emblem: oppTeam.emblem, kit: oppTeam.kit };
+    /* v190 ② — S매치 경기장·아레나 같은 허브(건물) 시트나 모달에서 경기를 시작할 때,
+       열려 있던 시트가 경기 화면(#screen-match) 위에 그대로 남아 경기를 가리던 버그.
+       실제로 킥오프까지 간 이 시점(티켓 차감·광고 통과 뒤)에서 허브·모달을 확실히 닫는다.
+       결과서(data-report)는 건드리지 않는다. */
+    v190CloseOverlaysForMatch();
     setTab('match');
     renderMatchLive(oppTeam, kind);
 
@@ -14397,7 +14406,7 @@
      v105 (B2) — 화면에 쓰는 안내 숫자는 전부 이 표와 condCostText()만 읽는다.
        사탕 리포트(P: "가이드는 -8~-12, 실제 소모는 -12~-16")처럼 가이드와 엔진이
        서로 다른 숫자를 보여 주던 자리를 한 곳으로 모안다. */
-  var COND_COST = { W: [10, 12], D: [13, 15], L: [17, 20] };   /* v138 — 호진님: "경기당 체력 소모량 상향" */
+  var COND_COST = { W: [10, 12], D: [13, 15], L: [15, 18] };   /* v138 — 호진님: "경기당 체력 소모량 상향" · v190 ⑤ — 패배만 15~18 로 완화 */
   function condCostOf(result) {
     var r = COND_COST[result === 'W' ? 'W' : (result === 'D' ? 'D' : 'L')];
     return U.irange(r[0], r[1]);
@@ -15903,7 +15912,9 @@
 
   function updateHud(st) {
     var now = Date.now();
-    if (now - hudStamp < 150) { return; }
+    /* v190 ④ — 통계 이벤트(슛·유효·골·하프타임) 프레임은 스로틀을 건너뛰고 즉시 반영한다.
+       해설 피드(say)와 같은 순간에 우측 슈팅·유효·xG 숫자가 바뀌어 '해설?통계' ?짇림이 없다. */
+    if (!st.evt && now - hudStamp < 150) { return; }
     hudStamp = now;
     var val = document.getElementById('m-mom-val');
     var fill = document.getElementById('m-mom-fill');
@@ -16421,6 +16432,8 @@
   /* 추천 1건에 붙일 '왜' — 부진·체력·경고를 한 사람에 여러 개 붙일 수 있다 */
   function advTagsOf(p, lowCut, minute) {
     var tags = [], score = 0, flags = { form: false, slot: false, stam: false, card: false, cond: false };
+    /* v190 ③ — 골키퍼는 평점·체력이 낮아도 추천서 대상이 아니다(필드로는 교체 불가, GK 자리는 GK 전용). */
+    if (!p || p.pos === 'GK') { return { tags: [], score: 0, flags: flags, proj: (p && typeof p.stam === 'number') ? p.stam : 100, gk: true }; }
     var formLow = (p.rating <= ADV.formAbs) ||
       (p.rating <= lowCut + 0.001 && p.rating <= ADV.formSoft);
     var slotBad = ((p.aptBest || 0) - (p.aptSlot || 0)) >= ADV.aptGap;
@@ -16465,6 +16478,7 @@
     for (i = 0; i < st.bench.length; i++) {
       b = st.bench[i];
       if (b.used || taken[b.id]) { continue; }
+      if (b.pos === 'GK' || outP.pos === 'GK') { continue; }  /* v190 ③ — GK 는 추천 교체 대상이 아니다 */
       if (outP.ovr - b.ovr > maxDrop) { continue; }   /* 너무 약한 후보로 바꿔 팀을 약화시키지 않는다 */
       fit = advFit(b.pos, outP.pos);
       if (!fit.score) { continue; }              /* 골키퍼↔필드플레이어처럼 자리가 안 맞으면 추천하지 않는다 */
@@ -16479,13 +16493,21 @@
   /* 현재 라인업에서 추천 행을 다시 계산한다(교체할 때마다 새로) */
   function advRows(st) {
     var on = st.onPitch.slice(), i, p, t, cands = [], rows = [], taken = {}, lowCut = 6, rts = [];
-    for (i = 0; i < on.length; i++) { rts.push(on[i].rating); }
+    /* v190 ③ — 남은 교체 횟수(subsLeft)를 넘는 추천은 내지 않는다(예: 남은 1회면 최대 1건).
+       한 번에 원클릭 교체를 연달아 누르면 횟수가 바닥나 버튼만 [횟수 소진]으로 남던 문제. */
+    var maxRows = Math.max(0, Math.min(ADV.maxRows, (typeof st.subsLeft === 'number') ? st.subsLeft : ADV.maxRows));
+    if (!maxRows) { return { rows: rows, blocked: false, maxRows: 0 }; }
+    for (i = 0; i < on.length; i++) {
+      if (on[i].pos === 'GK') { continue; }          /* v190 ③ — 골키퍼 제외 */
+      rts.push(on[i].rating);
+    }
     if (rts.length) {
       rts.sort(function (a, b) { return a - b; });
       lowCut = rts[Math.min(ADV.formRank, rts.length) - 1];
     }
     for (i = 0; i < on.length; i++) {
       p = on[i];
+      if (p.pos === 'GK') { continue; }
       t = advTagsOf(p, lowCut, st.minute);
       if (!t.tags.length) { continue; }
       cands.push({ p: p, tags: t.tags, score: t.score, flags: t.flags });
@@ -16495,14 +16517,14 @@
       if (a.p.rating !== b.p.rating) { return a.p.rating - b.p.rating; }
       return a.p.stam - b.p.stam;
     });
-    for (i = 0; i < cands.length && rows.length < ADV.maxRows; i++) {
+    for (i = 0; i < cands.length && rows.length < maxRows; i++) {
       var drop = (cands[i].flags.stam || cands[i].flags.card || cands[i].flags.cond) ? ADV.dropUrgent : ADV.dropForm;
       var pick = advBestBench(cands[i].p, st, taken, drop);
       if (!pick) { continue; }
       taken[pick.b.id] = 1;
       rows.push({ out: cands[i].p, bench: pick.b, fit: pick.fit, tags: cands[i].tags, score: cands[i].score });
     }
-    return { rows: rows, blocked: cands.length > 0 && rows.length === 0 };
+    return { rows: rows, blocked: cands.length > 0 && rows.length === 0, maxRows: maxRows };
   }
 
   function advTagHTML(tags) {
@@ -16613,7 +16635,7 @@
         ' · 남은 교체 ' + st.subsLeft + '/' + (st.subsMax || 5) + '회</span>' +
         /* v176 ⑥ — 닫기(×) 한 번으로도 후반이 바로 시작된다(멈춰 있는 채로 남지 않게) */
         '<button class="x adv-x" data-act="advstart" aria-label="' + esc(T('닫기 — 그대로 후반 시작')) + '" title="' + esc(T('닫기 — 그대로 후반 시작')) + '">✕</button></div>' +
-      '<div class="adv-sub">' + esc(T('컨디션 우선 · 경기 중 체력·평점·경고를 함께 봐 최대 {n}명 · 같은 자리(◎) 벤치를 먼저, 없으면 비슷한 자리(○)·인접 자리(△) 미출전 벤치를 1:1로 붙였습니다', { n: ADV.maxRows })) + '</div>' +
+      '<div class="adv-sub">' + esc(T('컨디션 우선 · 경기 중 체력·평점·경고를 함께 봐 최대 {n}명 · 같은 자리(◎) 벤치를 먼저, 없으면 비슷한 자리(○)·인접 자리(△) 미출전 벤치를 1:1로 붙였습니다', { n: Math.max(1, Math.min(ADV.maxRows, (typeof st.subsLeft === 'number' ? st.subsLeft : ADV.maxRows))) })) + '</div>' +
       '<div class="adv-scroll">';
     for (i = 0; i < advDone.length; i++) { html += advDoneHTML(advDone[i]); }
     if (rows.length) {
@@ -16624,9 +16646,13 @@
       html += '<div class="adv-none"><b>추천할 선발은 있지만 지금 벤치에 넣을 만한 후보가 없습니다</b>' +
         '<span>그대로 후반을 시작하거나, 직접 교체에서 다른 선수를 고르세요.</span></div>';
     } else if (!advDone.length) {
-      html += '<div class="adv-none"><b>전반전 전원 양호 · 교체 추천 없음</b>' +
-        (weakest ? '<span>참고 · ' + esc(weakest.name) + ' (평점 ' + weakest.rating.toFixed(1) + ' · 체력 ' + weakest.stam + '%)</span>' : '') +
-        '</div>';
+      if (st.subsLeft <= 0) {
+        html += '<div class="adv-none"><b>교체 횟수를 모두 사용했습니다.</b></div>';
+      } else {
+        html += '<div class="adv-none"><b>전반전 전원 양호 · 교체 추천 없음</b>' +
+          (weakest ? '<span>참고 · ' + esc(weakest.name) + ' (평점 ' + weakest.rating.toFixed(1) + ' · 체력 ' + weakest.stam + '%)</span>' : '') +
+          '</div>';
+      }
     } else {
       html += '<div class="adv-none"><b>추천 교체를 모두 마쳤습니다</b><span>필요하면 직접 교체로 더 바꿀 수 있습니다.</span></div>';
     }
@@ -20487,11 +20513,25 @@
     return false;
   }
 
+  /* v190 ② — 경기 화면으로 들어가는 모든 경로에서 허브 시트·모달·하프타임 오버레이를 남기지 않는다.
+     S매치 탭의 건물 시트(스페셜 매치 경기장 S1~S4 · 주간 챌린지 아레나) 안 [S매치 시작]·[도전]·[타워]·[챌린지]
+     버튼이 startMatch 를 바로 불러, setSheet 로 열린 #modal 이 경기 화면 위에 남아 있었다(마감 QA). */
+  function v190CloseOverlaysForMatch() {
+    try { if (DS.Hub && DS.Hub.close) { DS.Hub.close(); } } catch (eHc1) { /* 허브 없음 */ }
+    var m = document.getElementById('modal');
+    if (m && String(m.className).indexOf('on') >= 0 && m.getAttribute('data-report') !== '1') { closeModal(); }
+    var ov = document.getElementById('m-overlay');
+    if (ov && ov.classList.contains('on')) { ov.classList.remove('on'); }
+    try { if (document.body) { document.body.classList.remove('v182-mdlg'); } } catch (eHc2) { /* 무시 */ }
+  }
+
   function setTab(tab) {
     var sec = document.getElementById('screen-' + tab);
     if (!sec) { return; }
     /* v189 — 초반 단계별 해금: 잠긴 탭은 열지 않고 안내 토스트만 띄운다 */
     if (ONBOARD_TABKEY[tab] && onboardBlock(ONBOARD_TABKEY[tab])) { return; }
+    /* v190 ② — 경기 화면 진입 시 열려 있던 허브 시트·모달·오버레이를 확실히 닫는다 */
+    if (tab === 'match') { v190CloseOverlaysForMatch(); }
     toastClear();
     currentTab = tab;
     var i, secs = document.querySelectorAll('.screen'), btns = document.querySelectorAll('.tabbar button');
@@ -23645,6 +23685,27 @@
 
   DS.game = {
     state: function () { return S; },
+    /* ═════════ v190 QA — 컨디션 밸런스 상수(휴식 +8 · 경기 소모 W10~12/D13~15/L15~18) · 추천서 계산 ═════════ */
+    v190: {
+      cond: function () {
+        return { gate: COND_GATE, rest: REST_GAIN, restNow: restGainNow(), cost: COND_COST,
+          benchRecover: DS.V106.benchRecover, drinkGain: DS.V106.drinkGain, med: facValue('medical') };
+      },
+      adv: function () {
+        var st = DS.Match && DS.Match.adviceState ? DS.Match.adviceState() : null;
+        if (!st) { return null; }
+        var plan = advRows(st);
+        return { subsLeft: st.subsLeft, maxRows: plan.maxRows, n: plan.rows.length, blocked: !!plan.blocked,
+          rows: plan.rows.map(function (r) { return { out: r.out.id, outName: r.out.name, outPos: r.out.pos, in: r.bench.id, inName: r.bench.name, inPos: r.bench.pos }; }),
+          bench: st.bench.map(function (b) { return b.id; }), onPitch: st.onPitch.map(function (p) { return p.id; }) };
+      },
+      subState: function () {
+        var st = DS.Match && DS.Match.subState ? DS.Match.subState() : null;
+        if (!st) { return null; }
+        return { subsLeft: st.subsLeft, onPitch: st.onPitch.map(function (p) { return p.id; }), bench: st.bench.map(function (b) { return b.id; }),
+          subs: st.subs };
+      }
+    },
     /* ═════════ v177 QA — 차익 상한(내놓기·방출·빅클럽 오퍼) · 이기면 순위 · 연대기 ═════════ */
     v177: {
       feesOf: function (id) {
