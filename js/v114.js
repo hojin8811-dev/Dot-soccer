@@ -21,15 +21,15 @@
     club: {
       ico: '🏟', title: '구단 캠퍼스',
       sub: '건물을 눌러 시설로 들어가세요',
-      rows: [['tactics', 'medical'], ['youth', 'training', 'hof']],
+      /* v191 — 메디컬 센터(라커룸·컨디션·처방)는 구단 사무국으로, 유소년 아카데미는 이적시장으로 옮겼다.
+         클럽에는 감독실/전술연구소 · 훈련장 · 명예의 전당 · 구단 사무국 4채만 남는다. */
+      rows: [['tactics', 'training'], ['hof']],
       foot: 'office',
       b: {
         tactics: { ico: '📐', n: '전술 연구소', d: '훈련 교본 · 전술 조각 전수 · 감독 스킬', img: 'bldg_tactics' },
-        medical: { ico: '🏥', n: '메디컬 센터', d: '라커룸 시너지 · 선수 컨디션 · 무료 휴식', img: 'bldg_medical' },
-        youth: { ico: '🌱', n: '유소년 아카데미', d: '유망주 육성 · 승격 · 졸업', img: 'bldg_youth' },
         training: { ico: '🏋️', n: '훈련장 · 2군실', d: '특훈 · 롤 진화 · 2군 · 플레잉 코치', img: 'bldg_training' },
         hof: { ico: '🏆', n: '명예의 전당', d: '우승 컵 · 통산 기록 · 레전드', img: 'bldg_hof' },
-        office: { ico: '🏛', n: '구단 사무국', d: '구단 꾸미기 · 스폰서 · 구장 프레스티지 · 보유 스킨 장착', img: '' }
+        office: { ico: '🏛', n: '구단 사무국', d: '라커룸 시너지 · 구단 꾸미기 · 스폰서 · 구장 프레스티지 · 보유 스킨 장착', img: '' }
       }
     },
     smatch: {
@@ -45,16 +45,19 @@
     shop: {
       ico: '💼', title: '이적 센터',
       sub: '건물을 눌러 들어가세요',
-      rows: [['nego', 'scout', 'out']],
+      /* v191 — 이적 협상실 + 스카우트 사무소를 '영입 · 스카우트' 한 채로 합치고,
+         유소년 아카데미를 클럽에서 이곳으로 옮겨 3채(영입·스카우트 / 방출·계약 / 유소년)로 정리. */
+      rows: [['nego', 'out', 'youth']],
       b: {
-        nego: { ico: '🤝', n: '이적 협상실', d: '영입 매물 · 밀당 협상', img: 'bldg_mkt_nego' },
-        scout: { ico: '🔭', n: '스카우트 사무소', d: '스카우트 파견 · 특급 매물 · 할인', img: 'bldg_mkt_scout' },
-        out: { ico: '🚪', n: '방출 · 계약 창구', d: '선수 방출 · 내놓기 · 즉시 매각', img: 'bldg_mkt_out' }
+        nego: { ico: '🤝', n: '영입 · 스카우트', d: '영입 매물 · 밀당 협상 · 스카우트 파견', img: 'bldg_mkt_nego' },
+        out: { ico: '🚪', n: '방출 · 계약 창구', d: '선수 방출 · 내놓기 · 즉시 매각', img: 'bldg_mkt_out' },
+        youth: { ico: '🌱', n: '유소년 아카데미', d: '유망주 육성 · 승격 · 졸업', img: 'bldg_youth' }
       }
     }
   };
   /* 옛 서브탭 이름 → 건물 */
-  var ALIAS = { team: 'office', record: 'hof', campus: '' };
+  var ALIAS = { team: 'office', medical: 'office', record: 'hof', campus: '', youth: 'youth' };
+  var SHOP_ALIAS = { youth: 'youth', scout: 'nego', nego: 'nego', out: 'out' }; 
 
   /* v140 — 감춘 시스템의 건물 이름·설명은 화면에서 바꿔 단다.
      전술 연구소(훈련 교본·전술 조각)를 감추면 그 건물은 '감독실'(감독 스킬트리)로 남는다.
@@ -66,7 +69,6 @@
       if (featOff('tacticsLab')) { b.tactics.ico = '📐'; b.tactics.n = '감독실'; b.tactics.d = '감독 스킬트리 · 포메이션 숙련도'; }
     }
     if (b.training && featOff('morale')) { b.training.d = '특훈 · 롤 진화 · 2군실'; }
-    if (b.medical && featOff('morale')) { b.medical.d = '선수 컨디션 · 무료 휴식 · 팀 체력'; }
   }
   zoneFix();
 
@@ -86,6 +88,14 @@
   function ds(b) { return T(b.d); }
   function icoHTML(ico, cls) { return '<span class="' + (cls || 'cp-ico') + '">' + ico + '</span>'; }
 
+  /* v191 — 초반 단계 해금: 잠긴 건물(이적시장의 유소년 아카데미 = 3R)은 흐리게 + 잠금 배지 */
+  function isLocked(k) {
+    try { return !!(DS.Zone && DS.Zone.locked && DS.Zone.locked(k)); } catch (eLk) { return false; }
+  }
+  function gateOk(k) {
+    try { return !(DS.Zone && DS.Zone.gate && !DS.Zone.gate(k)); } catch (eGt) { return true; }
+  }
+
   /* ── 건물 카드 한 장 ── */
   function tileHTML(zone, k, small) {
     var b = bldg(zone, k);
@@ -96,7 +106,8 @@
     var art = b.img
       ? '<span class="cp-art" style="background-image:url(\'assets/buildings/' + b.img + '.webp?v=' + IMG_V + '\')"></span>'
       : '';
-    return '<button type="button" class="cp-b' + (small ? ' cp-sm' : '') + '" data-hub="' + zone + ':' + k + '" aria-label="' + esc(nm(b)) + '">' +
+    var lk = isLocked(k) ? ' cp-lock' : '';
+    return '<button type="button" class="cp-b' + (small ? ' cp-sm' : '') + lk + '" data-hub="' + zone + ':' + k + '" aria-label="' + esc(nm(b)) + '">' +
       art + '<span class="cp-scrim"></span>' + badge +
       '<span class="cp-tx"><span class="cp-nm"><b>' + icoHTML(b.ico) + ' ' + esc(nm(b)) + '</b><em>' + esc(ds(b)) + '</em></span>' +
       (small ? '' : '<span class="cp-go">' + esc(T('입장 ›')) + '</span>') + '</span></button>';
@@ -123,8 +134,8 @@
       row = z.rows[i];
       var cls = 'cp-row ' + (row.length >= 3 ? 'r2' : 'r1') + (row.length === 1 ? ' one' : '');
       var cells = '';
-      /* 짧은 카드(클럽 둘째 줄)에서만 '입장' 알약을 숨긴다 */
-      var small = (zone === 'club' && i === 1);
+      /* v191 — 클럽은 4채(2+1 줄 + 사무국 바) · 이적시장은 3채 한 줄이라 작은 카드 규칙을 쓰지 않는다 */
+      var small = false;
       for (j = 0; j < row.length; j++) { cells += tileHTML(zone, row[j], small); }
       rows += '<div class="' + cls + '">' + cells + '</div>';
     }
@@ -158,6 +169,12 @@
     DS.Zone.sheet(sheetTitle(b), '<div class="hb-body" data-hubbody="1">' + leadHTML(b) + bodyOf(zone, k) + '</div>', 'hb-sheet');
     global.setTimeout(function () { keepScroll(); }, 0);
     return true;
+  }
+  /* v191 — 잠금 확인을 거쳐 건물을 연다(막히면 game.js 가 안내 토스트를 띄운다) */
+  function go(zone, k) {
+    if (!bldg(zone, k)) { return false; }
+    if (!gateOk(k)) { return false; }
+    return open(zone, k);
   }
 
   /* 리스트를 보던 위치가 튀지 않게 */
@@ -207,7 +224,7 @@
     var hub = t.getAttribute('data-hub');
     if (hub) {
       var p = String(hub).split(':');
-      if (open(p[0], p[1])) {
+      if (go(p[0], p[1])) {
         /* game.js 쪽 탭 액션으로 새지 않게 */
         e.preventDefault();
         e.stopPropagation();
@@ -245,19 +262,27 @@
   DS.Hub = {
     on: function (zone) { return !!of(zone); },
     open: open,
+    /* v191 — 잠금 확인을 거쳐 건물을 여는 진입점(lobbygo·비서 이동에서 직접 호출) */
+    go: go,
     clubScreen: function () { return screenHTML('club'); },
     smatchScreen: function () { return screenHTML('smatch'); },
     shopScreen: function () { return screenHTML('shop'); },
-    /* 클럽 서브탭(lobby 타일·비서·가이드의 '유소년/기록' 이동)이 바뀌면 그 건물을 바로 연다 */
+    /* 서브탭(lobby 타일·비서·가이드의 '유소년/기록' 이동)이 바뀌면 그 건물을 바로 연다.
+       v191 — 유소년 아카데미가 클럽 → 이적시장으로 옮겨져 shop 도 같은 방식으로 받는다. */
     afterScreen: function (zone) {
-      if (zone !== 'club') { return; }
+      if (zone !== 'club' && zone !== 'shop') { return; }
       var sub = '';
       try { sub = (DS.Zone && DS.Zone.clubSub) ? DS.Zone.clubSub() : ''; } catch (e) { sub = ''; }
       if (lastSub === null) { lastSub = sub; return; }
       if (sub === lastSub) { return; }
       lastSub = sub;
-      var k = ALIAS[sub] || sub;
-      if (k && bldg('club', k)) { open('club', k); }
+      if (zone === 'club') {
+        var k = ALIAS[sub] || sub;
+        if (k && bldg('club', k)) { go('club', k); }
+      } else {
+        var ks = SHOP_ALIAS[sub] || sub;
+        if (ks && bldg('shop', ks)) { go('shop', ks); }
+      }
     },
     key: function () { return cur ? (cur.zone + ':' + cur.k) : ''; },
     close: function () { cur = null; if (DS.Zone && DS.Zone.close) { DS.Zone.close(); } }

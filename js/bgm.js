@@ -1026,12 +1026,11 @@
      · 음소거(OFF)·화면 숨김은 el.volume 으로 즉시 반영(즉시 정지).
      · 볼륨 0.35~0.45(효과음을 덮지 않는 선) · 효과음 순간 duck(0.34배). */
   var MP3 = {
-    /* v188 — al-office 공용 에셋 창고의 실제 BGM(자체 생성 · 루프 · 30초 안짝 · 300KB)으로 교체.
-       ogg 를 못 여는 브라우저(Safari 구버전 등)는 **alt 의 기존 mp3 로 한 번 갈아탄다** —
-       그도 실패하면 지금까지처럼 합성 BGM(begin)으로 폴백한다(무음 0). */
-    lobby: { url: 'assets/al/bgm/bgm_lobby_bright.ogg?v=189&b=220', vol: 0.42, alt: 'assets/bgm/lobby.mp3' },
-    match: { url: 'assets/al/bgm/bgm_sports_upbeat.ogg?v=189&b=220', vol: 0.40, alt: 'assets/bgm/match.mp3' },
-    bigmatch: { url: 'assets/al/bgm/bgm_battle_tense.ogg?v=189&b=220', vol: 0.40, alt: 'assets/bgm/match.mp3' }
+    /* v191 — v188 에서 바꾼 al-office ogg BGM 을 거두고, v187 까지 쓰던 기존 mp3 로 원복한다
+       (호진 님: 이전 BGM 이 낫다). 효과음 18종(js/v188.js)은 그대로 유지. */
+    lobby: { url: 'assets/bgm/lobby.mp3', vol: 0.42 },
+    match: { url: 'assets/bgm/match.mp3', vol: 0.40 },
+    bigmatch: { url: 'assets/bgm/match.mp3', vol: 0.40 }
   };
   var mp3 = { els: {}, want: '', cur: '', fails: {}, err: '', duckU: 0, duckF: 1, tick: null, blocked: 0, tries: 0, alt: {} };
 

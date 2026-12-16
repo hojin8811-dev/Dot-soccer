@@ -2939,17 +2939,17 @@
       /* v94 — 구단주 응원 팩(1회) 보유 뱃지 · 관리자 모드에서만 보이는 테스트 상점 진입 */
       (iapOwns('owner_pack') ? '<span class="tb-chip owner" title="구단주 응원 팩 보유 — 전용 엠블럼·유니폼 색 사용 가능">👑<em>구단주</em></span>' : '') +
       /* v188 — 화폐·상점·우편·쿠폰 아이콘을 al-office 2.5D 컬러 아이콘으로(선 아이콘 → 입체) */
-      (iapShopOn() ? '<button class="tb-chip tb-shop" data-act="iap" data-tab="sec" aria-label="구단 상점 열기" title="구단 상점 (테스트 기간 · 관리자 전용)"><img class="tb-al" src="assets/al/icons/chest_treasure.webp?v=189&b=220" alt="" width="15" height="15" draggable="false"><em>상점</em></button>' : '') +
-      '<button class="tb-chip gold" data-act="adsheet" title="보유 금화 · 광고 보고 지원금 (하루 3회)" aria-label="금화 — 광고 보고 지원금"><img class="tb-al" src="assets/al/icons/coins_pile.webp?v=189&b=220" alt="" width="15" height="15" draggable="false"><em>금화</em>' + fmt(S.money) +
+      (iapShopOn() ? '<button class="tb-chip tb-shop" data-act="iap" data-tab="sec" aria-label="구단 상점 열기" title="구단 상점 (테스트 기간 · 관리자 전용)"><img class="tb-al" src="assets/al/icons/chest_treasure.webp?v=191&b=222" alt="" width="15" height="15" draggable="false"><em>상점</em></button>' : '') +
+      '<button class="tb-chip gold" data-act="adsheet" title="보유 금화 · 광고 보고 지원금 (하루 3회)" aria-label="금화 — 광고 보고 지원금"><img class="tb-al" src="assets/al/icons/coins_pile.webp?v=191&b=222" alt="" width="15" height="15" draggable="false"><em>금화</em>' + fmt(S.money) +
       '<i class="tb-ad' + (adRewardLeft('gold') > 0 ? '' : ' hide') + '">📺</i></button>' +
-      '<span class="tb-chip" title="팬 수"><img class="tb-al" src="assets/al/icons/star_badge.webp?v=189&b=220" alt="" width="15" height="15" draggable="false"><em>팬</em>' + fmt(S.fans) + '</span>' +
+      '<span class="tb-chip" title="팬 수"><img class="tb-al" src="assets/al/icons/star_badge.webp?v=191&b=222" alt="" width="15" height="15" draggable="false"><em>팬</em>' + fmt(S.fans) + '</span>' +
       /* v142 — 📬 우편함 · 공지: 오픈 선물·운영 보상·공지 소식을 한 곳에서. 새 소식은 빨간 배지 */
       '<button class="tb-chip tb-mail" data-act="mailbox" aria-label="우편함 · 공지 열기" title="우편함 · 공지">' +
-      '<img class="tb-al" src="assets/al/icons/letter_dispatch.webp?v=189&b=220" alt="" width="15" height="15" draggable="false"><em>우편함</em>' +
+      '<img class="tb-al" src="assets/al/icons/letter_dispatch.webp?v=191&b=222" alt="" width="15" height="15" draggable="false"><em>우편함</em>' +
       '<i class="tb-gb' + (mbN ? '' : ' hide') + '">' + (mbN > 99 ? '99+' : mbN) + '</i></button>' +
       /* v151 — 🎟 쿠폰: 오픈 기념 쿠폰 코드 입력 창구(어느 탭에서든 상단바에서 연다 · 남은 쿠폰 수 배지) */
       '<button class="tb-chip tb-coupon" data-act="couponsheet" aria-label="' + esc(T('쿠폰')) + '" title="' + esc(T('쿠폰 등록')) + '">' +
-      '<img class="tb-al" src="assets/al/icons/stadium_ticket.webp?v=189&b=220" alt="" width="15" height="15" draggable="false"><em>' + esc(T('쿠폰')) + '</em>' +
+      '<img class="tb-al" src="assets/al/icons/stadium_ticket.webp?v=191&b=222" alt="" width="15" height="15" draggable="false"><em>' + esc(T('쿠폰')) + '</em>' +
       '<i class="tb-gb cpn' + (couponUsedList().length >= COUPON_CODES.length ? ' hide' : '') + '">' + (COUPON_CODES.length - couponUsedList().length) + '</i></button>' +
       /* v47 — 어느 탭에서든 한 번에 여는 초보 감독 도감 */
       /* v68 — 4단계 진행 배지(n/4)를 버튼 안에 접어 두고, 누르면 4단계 가이드 모달이 열린다 */
@@ -3413,13 +3413,13 @@
       return {
         k: 'ob3', t: '🎉 3R 해금 — 클럽 · S매치 · 유소년 전체 개방',
         say: '감독님, 클럽·유소년·S매치까지 모든 구단 기능이 열렸어요!',
-        b: '좌측 <b>클럽 · S매치</b> 탭과 로비의 <b>유소년 아카데미 · 명예의 전당</b>까지 모두 열렸어요. 이제 구단을 마음껏 키워 보세요!'
+        b: '좌측 <b>클럽 · S매치</b> 탭과 <b>이적시장</b>의 <b>유소년 아카데미</b>까지 모두 열렸어요. 이제 구단을 마음껏 키워 보세요!'
       };
     }
     return {
       k: 'ob2', t: '🎉 2R 해금 — 이적시장 · 스카우팅 · 전술 덱',
       say: '감독님, 이적시장과 전술 덱이 열렸어요! 선수를 영입하거나 전술 카드를 세팅해 보세요.',
-      b: '좌측 <b>이적시장</b> 탭과 로비의 <b>스카우팅 · 전술 덱</b> 버튼이 열렸어요. 첫 경기에서 아쉬웠던 자리를 채워 보세요!'
+      b: '좌측 <b>이적시장</b> 탭과 로비의 <b>상대 스카우트 · 전술 덱</b>이 열렸어요. 첫 경기에서 아쉬웠던 자리를 채워 보세요!'
     };
   }
   function onboardCutPanelHTML(stage) {
@@ -4645,8 +4645,9 @@
     }
     ga = (S.youth && S.youth.gradAsk) ? S.youth.gradAsk.length : 0;
     if (ga) {
+      /* v191 — 유소년 아카데미가 이적시장으로 이동 */
       out.push({ k: 'youth', ic: '🎓', t: '유소년 졸업 결정 ' + ga + '명 대기',
-        d: '승격·잔류·매각 중 골라 주십시오', act: 'lobbygo', tab: 'club', sub: 'youth' });
+        d: '승격·잔류·매각 중 골라 주십시오', act: 'lobbygo', tab: 'shop', sub: 'youth' });
     }
     bd = 0;
     if (S.boardGoals) { for (i = 0; i < S.boardGoals.length; i++) { if (boardDone(S.boardGoals[i])) { bd++; } } }
@@ -7933,6 +7934,111 @@
     return '<span class="tm-og"><i>' + esc(T('조')) + '</i>' + o.org + '<i>' + esc(T('전')) + '</i>' + o.pow + '</span>';
   }
 
+  /* ═════════════════ v191 — 로비 우측 구단 정보판 (다음 상대 스카우트 · 오늘 경기 미션 · 미니 순위표) ═════════════════
+     기존 2×2 타일(나의 팀·유소년·명예의 전당·이적시장)은 좌측 탭·이적시장 건물과 겹쳐 걷어내고,
+     경기 전에 실제로 쓸모 있는 세 카드로 바꾼다.
+     · 오늘 경기 미션은 match.js MISSION_POOL 에서 이번 라운드·대회 기준으로 결정적(시드 해시)으로 하나를
+       미리 골라 보여 주고, 경기 시작 cfg.v44.missionKey 로 같은 미션을 넘긴다(로비에 보인 미션 = 경기 미션). */
+  function v191MissionPool() {
+    try { if (DS.MISSION_POOL && DS.MISSION_POOL.length) { return DS.MISSION_POOL; } } catch (eMp) { /* 무시 */ }
+    return [];
+  }
+  function v191MissionKey(kind) {
+    var pool = v191MissionPool(), s1 = 'v191|' + S.season + '|' + (S.round || 0) + '|' + (kind || 'league'), h = 0, i;
+    for (i = 0; i < s1.length; i++) { h = (h * 31 + s1.charCodeAt(i)) >>> 0; }
+    if (pool.length) { return pool[h % pool.length].key; }
+    return ['corner3', 'clean60', 'switch6', 'sot4'][h % 4];
+  }
+  function v191MissionOf(kind) {
+    var pool = v191MissionPool(), k = v191MissionKey(kind), i;
+    for (i = 0; i < pool.length; i++) { if (pool[i].key === k) { return pool[i]; } }
+    return { key: k, label: '', hint: '', target: 1, reward: {} };
+  }
+  function v191MissionRewardText(m) {
+    var rw = v140StripItems(m && m.reward ? JSON.parse(JSON.stringify(m.reward)) : {}) || {}, out = [];
+    if (rw.book) { out.push(V42_ITEM_ICON.book + ' +' + rw.book); }
+    if (rw.shard) { out.push(V42_ITEM_ICON.shard + ' +' + rw.shard); }
+    if (rw.core) { out.push(V42_ITEM_ICON.core + ' +' + rw.core); }
+    return out.join(' ');
+  }
+  function v191PanelHTML(prepH, opp, isCup) {
+    var rank = ourRank(), i;
+    var totalTeams = (S.table && S.table.length) ? S.table.length : 20;
+    /* ① 다음 상대 스카우트 */
+    var scoutCard;
+    if (S.seasonOver) {
+      scoutCard = '<div class="lbp-card lbp-scout lbp-off">' +
+        '<div class="lbp-head"><img class="lbp-ic" src="assets/al/icons/magnifying_glass.webp?v=191&b=222" alt="" width="14" height="14" draggable="false">' +
+        '<b class="lbp-ttl">' + esc(T('다음 상대 스카우트')) + '</b></div>' +
+        '<div class="lbp-empty">' + esc(T('시즌이 끝났습니다 — 새 시즌 대진을 준비합니다')) + '</div></div>';
+    } else if (prepH && opp) {
+      var sc = prepH.scout || {}, d0 = (sc.danger && sc.danger[0]) ? sc.danger[0] : null;
+      var formTag = (sc.formationTag ? T(sc.formationTag) + ' ' : '') + oppFormation(opp);
+      var mu = (DS.matchupTips ? DS.matchupTips(S.formation, prepH.formation) : null);
+      var l1 = d0
+        ? T('경계: {pos} {name} (OVR {ovr}) · 주 루트 {lane}', { pos: d0.pos, name: shortName(d0.name), ovr: d0.ovr, lane: T(d0.laneKo) })
+        : T('상대 포메이션 {f}', { f: oppFormation(opp) });
+      var l2 = '';
+      if (mu) {
+        if (mu.mu && mu.mu.main) { l2 = T('약점: {tip}', { tip: T(mu.short) }); }
+        else if (DS.weakPointOf) { l2 = T('약점: {tip}', { tip: T('상대 약점({p})을 먼저 찌르세요', { p: T(DS.weakPointOf(prepH.formation)) }) }); }
+        else { l2 = T('약점: {tip}', { tip: mu.short }); }
+      }
+      scoutCard = '<button type="button" class="lbp-card lbp-scout" data-act="scrollto" data-to="home-scout" title="' + esc(T('상대 분석 · 전술 보기')) + '">' +
+        '<span class="lbp-head">' +
+          '<img class="lbp-ic" src="assets/al/icons/magnifying_glass.webp?v=191&b=222" alt="" width="14" height="14" draggable="false">' +
+          '<b class="lbp-ttl">' + esc(T('다음 상대 스카우트')) + '</b>' +
+          '<span class="lbp-opp"><b>' + esc(opp.short) + '</b><em>' + esc(T('전력 ' + effPowOf(opp))) + '</em></span>' +
+          '<span class="lbp-form">' + esc(formTag) + '</span>' +
+        '</span>' +
+        '<span class="lbp-box">' +
+          '<span class="lbp-line">' + esc(l1) + '</span>' +
+          (l2 ? '<span class="lbp-line">' + esc(l2) + '</span>' : '') +
+        '</span></button>';
+    } else {
+      scoutCard = '<div class="lbp-card lbp-scout lbp-off">' +
+        '<div class="lbp-head"><img class="lbp-ic" src="assets/al/icons/magnifying_glass.webp?v=191&b=222" alt="" width="14" height="14" draggable="false">' +
+        '<b class="lbp-ttl">' + esc(T('다음 상대 스카우트')) + '</b></div>' +
+        '<div class="lbp-empty">' + esc(T('대진표를 준비하고 있습니다')) + '</div></div>';
+    }
+    /* ② 오늘 경기 미션 — 이번 상대전에 실제로 배정되는 미션 + 보상 */
+    var missionCard;
+    if (S.seasonOver) {
+      missionCard = '<div class="lbp-card lbp-mission">' +
+        '<div class="lbp-head"><img class="lbp-ic" src="assets/al/icons/star_badge.webp?v=191&b=222" alt="" width="14" height="14" draggable="false">' +
+        '<b class="lbp-ttl">' + esc(T('오늘 경기 미션')) + '</b></div>' +
+        '<div class="lbp-empty">' + esc(T('새 시즌을 시작하면 배정됩니다')) + '</div></div>';
+    } else {
+      var md = v191MissionOf(isCup ? 'cup' : 'league'), mr = v191MissionRewardText(md);
+      missionCard = '<div class="lbp-card lbp-mission">' +
+        '<div class="lbp-head"><img class="lbp-ic" src="assets/al/icons/star_badge.webp?v=191&b=222" alt="" width="14" height="14" draggable="false">' +
+        '<b class="lbp-ttl">' + esc(T('오늘 경기 미션')) + '</b></div>' +
+        (md.hint ? '<div class="lbp-hint">' + esc(T(md.hint)) + '</div>' : '') +
+        '<div class="lbp-rows">' +
+          '<div class="lbp-row"><span class="lbp-mk">🎯 ' + esc(T(md.label)) + '</span>' + (mr ? '<b class="lbp-mv gold">' + esc(mr) + '</b>' : '') + '</div>' +
+          '<div class="lbp-row"><span class="lbp-mk">🔥 ' + esc(T('달성 시 모멘텀')) + '</span><b class="lbp-mv">+25</b></div>' +
+        '</div></div>';
+    }
+    /* ③ 리그 미니 순위표 — 우리 팀 기준 위아래 5팀 */
+    var zone = zoneOf(rank, totalTeams, S.division);
+    var ztxt = zone ? T(zone.name) : '';
+    var start = Math.max(0, Math.min(rank - 3, totalTeams - 5));
+    var srows = '';
+    for (i = start; i < Math.min(totalTeams, start + 5); i++) {
+      var rr = S.table[i];
+      if (!rr) { continue; }
+      var isMe2 = rr.id === 'me';
+      srows += '<span class="lbp-srow' + (isMe2 ? ' me' : '') + '"><i>' + (i + 1) + '</i>' +
+        '<b>' + esc(isMe2 ? S.club.name : rr.name) + '</b><em>' + rr.pts + '점</em></span>';
+    }
+    var rankCard = '<button type="button" class="lbp-card lbp-rank" data-act="scrollto" data-to="home-table" title="' + esc(T('전체 순위표 보기')) + '">' +
+      '<span class="lbp-head"><img class="lbp-ic" src="assets/al/icons/crown_imperial.webp?v=191&b=222" alt="" width="14" height="14" draggable="false">' +
+      '<b class="lbp-ttl">' + esc(T('{d} 순위', { d: T(divName(S.division)) })) + '</b>' +
+      '<span class="lbp-rk">' + rank + '위' + (ztxt ? ' · ' + esc(ztxt) : '') + '</span></span>' +
+      '<span class="lbp-srows">' + srows + '</span></button>';
+    return scoutCard + missionCard + rankCard;
+  }
+
   function renderHome() {
     var box = document.getElementById('screen-home');
     if (!box) { return; }
@@ -8055,20 +8161,20 @@
         tcMatchHTML(prepH) +
         nextUpHTML() +
         '</div><div class="lb-cta"><div class="lb-cta-row"><button class="lb-kickbtn' + (isCup ? ' cup' : '') + '" data-act="kickoff">' +
-        (isCup ? '<img class="lb-kb-ico" src="assets/al/icons/trophy_gold.webp?v=189&b=220" alt="" width="16" height="16" draggable="false">' : '<img class="lb-kb-ico" src="assets/al/icons/soccer_ball.webp?v=189&b=220" alt="" width="16" height="16" draggable="false">') +
+        (isCup ? '<img class="lb-kb-ico" src="assets/al/icons/trophy_gold.webp?v=191&b=222" alt="" width="16" height="16" draggable="false">' : '<img class="lb-kb-ico" src="assets/al/icons/soccer_ball.webp?v=191&b=222" alt="" width="16" height="16" draggable="false">') +
         (S.condition < COND_GATE ? '컨디션 회복 후 킥오프 · ' + S.condition : (isCup ? 'FA컵 ' + cupNx.round + ' 킥오프' : '킥오프')) + ' <i>›</i></button>' +
         condBarHTML() +
         '</div>' +
         '<div class="lb-mini">' +
-        '<button data-act="scrollto" data-to="home-schedule"><img class="lb-mi" src="assets/al/icons/hourglass_turn.webp?v=189&b=220" alt="" width="12" height="12" draggable="false">' + '통합 일정</button>' +
-        '<button data-act="scrollto" data-to="home-table"><img class="lb-mi" src="assets/al/icons/crown_imperial.webp?v=189&b=220" alt="" width="12" height="12" draggable="false">순위표</button>' +
-        '<button class="obn-mini' + (onboardLocked('scout') ? ' locked' : '') + '" data-act="scrollto" data-to="home-scout"><img class="lb-mi" src="assets/al/icons/magnifying_glass.webp?v=189&b=220" alt="" width="12" height="12" draggable="false">스카우팅' + onboardLockBadge('scout', 'lb-mlock') + '</button>' +
-        '<button class="obn-mini' + (onboardLocked('deck') ? ' locked' : '') + '" data-act="deck"><img class="lb-mi" src="assets/al/icons/scroll_tactic.webp?v=189&b=220" alt="" width="12" height="12" draggable="false">전술 덱' + onboardLockBadge('deck', 'lb-mlock') + '</button>' +
+        /* v191 — 말줄임(...) 0: 중복 버튼(스카우팅 → 정보판) 정리 · 짧은 라벨(일정 · 순위 · 전술 덱 · 광고 회복) */
+        '<button data-act="scrollto" data-to="home-schedule"><img class="lb-mi" src="assets/al/icons/hourglass_turn.webp?v=191&b=222" alt="" width="12" height="12" draggable="false">' + esc(T('일정')) + '</button>' +
+        '<button data-act="scrollto" data-to="home-table"><img class="lb-mi" src="assets/al/icons/crown_imperial.webp?v=191&b=222" alt="" width="12" height="12" draggable="false">' + esc(T('순위')) + '</button>' +
+        '<button class="obn-mini' + (onboardLocked('deck') ? ' locked' : '') + '" data-act="deck"><img class="lb-mi" src="assets/al/icons/scroll_tactic.webp?v=191&b=222" alt="" width="12" height="12" draggable="false">' + esc(T('전술 덱')) + onboardLockBadge('deck', 'lb-mlock') + '</button>' +
         (featOn('morale') && S.events && S.events.pending ? '<button class="ev" data-act="eventopen">🎉 라커룸</button>' : '') +
         (retireAskOf().length ? '<button class="ev" data-act="retireask">👋 은퇴 제안 ' + retireAskOf().length + '</button>' : '') +
         (ensureV78().story.pending ? '<button class="ev story" data-act="storyopen">📨 편지</button>' : '') +
         (S.condition < COND_WARN && restAvailable() ? '<button class="ev" data-act="rest">💚 휴식 +' + restGainNow() + '</button>' : '') +
-        (adRewardLeft('cond') > 0 ? '<button class="ev ad" data-act="adcond">📺 회복 +' + DS.V106.drinkGain + ' (' + adRewardLeft('cond') + '/3)</button>' : '') +
+        (adRewardLeft('cond') > 0 ? '<button class="ev ad" data-act="adcond">' + esc(T('광고 회복 +{n} ({a}/{m})', { n: DS.V106.drinkGain, a: adRewardLeft('cond'), m: adRewardMax('cond') })) + '</button>' : '') +
         '</div></div></div></div>';
     } else {
       heroHTML = '<div class="lb-hero"><div class="lb-hero-art"></div><div class="lb-hero-in">' +
@@ -8076,44 +8182,8 @@
         '<div class="lb-empty">대진표를 준비하고 있습니다</div></div></div>';
     }
 
-    /* 오른쪽 2×2 — 각 카드는 제목 · 한 줄 요약 · › 만 */
-    var yNow = (S.youth && S.youth.intake) ? S.youth.intake.length : 0;
-    var yPot = 0, yi;
-    if (yNow) { for (yi = 0; yi < S.youth.intake.length; yi++) { yPot = Math.max(yPot, DS.potOf(S.youth.intake[yi])); } }
-    var gradAskN = (S.youth && S.youth.gradAsk) ? S.youth.gradAsk.length : 0;
-    tileHTML =
-      '<button class="lb-tile t-squad" data-act="lobbygo" data-tab="squad">' +
-      '<i class="lb-art" style="background-image:url(assets/lobby/locker-tactics.webp)"></i>' +
-      '<span class="lb-shade"></span>' +
-      /* v188 — al-office 2.5D 아이콘(타일 구조·문구는 그대로, 모서리에만) */
-      '<i class="lb-ico"><img src="assets/al/icons/shield_emblem.webp?v=189&b=220" alt="" width="22" height="22" draggable="false"></i>' +
-      '<b class="lb-ttl">나의 팀 · 전술</b>' +
-      '<span class="lb-sub">' + S.formation + ' · 조직 ' + chem + '</span>' +
-      '<em class="lb-go">›</em></button>' +
-      '<button class="lb-tile t-youth' + (onboardLocked('youth') ? ' locked' : '') + '" data-act="lobbygo" data-tab="club" data-sub="youth">' +
-      '<i class="lb-art" style="background-image:url(assets/lobby/youth-night.webp)"></i>' +
-      '<span class="lb-shade"></span>' +
-      onboardLockBadge('youth') +
-      '<i class="lb-ico"><img src="assets/al/icons/soccer_ball.webp?v=189&b=220" alt="" width="22" height="22" draggable="false"></i>' +
-      '<b class="lb-ttl">유소년 아카데미</b>' +
-      '<span class="lb-sub">' + (gradAskN ? '졸업 대기 ' + gradAskN + '명' : '유망주 ' + yNow + '명' + (yPot ? ' · 잠재 ' + yPot : '')) + '</span>' +
-      '<em class="lb-go">›</em></button>' +
-      '<button class="lb-tile t-record' + (onboardLocked('record') ? ' locked' : '') + '" data-act="lobbygo" data-tab="club" data-sub="record">' +
-      '<i class="lb-art" style="background-image:url(assets/lobby/trophy-room.webp)"></i>' +
-      '<span class="lb-shade"></span>' +
-      onboardLockBadge('record') +
-      '<i class="lb-ico"><img src="assets/al/icons/trophy_gold.webp?v=189&b=220" alt="" width="22" height="22" draggable="false"></i>' +
-      '<b class="lb-ttl">명예의 전당 · 기록</b>' +
-      '<span class="lb-sub">' + divName(S.division) + ' ' + rank + '위 · 통산 ' + S.totals.matches + '경기</span>' +
-      '<em class="lb-go">›</em></button>' +
-      '<button class="lb-tile t-market' + (onboardLocked('shop') ? ' locked' : '') + '" data-act="lobbygo" data-tab="shop">' +
-      '<i class="lb-art" style="background-image:url(assets/lobby/transfer-stage.webp)"></i>' +
-      '<span class="lb-shade"></span>' +
-      onboardLockBadge('shop') +
-      '<i class="lb-ico"><img src="assets/al/icons/contract_scroll.webp?v=189&b=220" alt="" width="22" height="22" draggable="false"></i>' +
-      '<b class="lb-ttl">이적시장 · 스카우트</b>' +
-      '<span class="lb-sub">' + mktTileLabel() + '</span>' +
-      '<em class="lb-go">›</em></button>';
+    /* v191 — 오른쪽 2×2 타일 → 구단 정보판(상대 스카우트 · 오늘 경기 미션 · 미니 순위표) */
+    tileHTML = v191PanelHTML(prepH, (isCup ? opponentTeam(cupNx.opp) : (next ? opponentTeam(next.id) : null)), isCup);
 
     var lastHTML = '';
     if (S.lastResult && S.lastReport) {
@@ -8132,7 +8202,7 @@
        → 둘 다 한 줄(.lb-toprow)에 나란히 앉혀 세로 35px 로 묶는다(히어로가 제 높이를 지킨다). */
     box.innerHTML =
       '<div class="lb-toprow">' + obBar + secBar + wkBadgeHTML() + '</div>' +
-      '<div class="lobby">' + heroHTML + '<div class="lb-tiles">' + tileHTML + '</div></div>' +
+      '<div class="lobby">' + heroHTML + '<div class="lb-tiles lb-info">' + tileHTML + '</div></div>' +
       /* v94c — 로비는 첫 화면 한 장. 나머지 정보는 접이식 '구단 정보'로 내린다(칩을 누르면 자동으로 펼쳐진다). */
       '<div class="lobby-more' + (lobbyMoreOpen ? ' open' : '') + '">' +
       '<button type="button" class="lm-toggle" data-act="lobbyhome" aria-expanded="' + (lobbyMoreOpen ? 'true' : 'false') + '">' +
@@ -9559,7 +9629,7 @@
     if (!S.log) { S.log = []; }
     if (list.length) {
       S.log.push('S' + S.season + ' 유소년 졸업 대상 ' + list.length + '명 — 2군 잔류 / 방출 결정 대기');
-      toast('🎓 유소년 ' + list.length + '명이 21세가 되었습니다 · 클럽 > 유소년에서 잔류/방출을 정하세요');
+      toast('🎓 유소년 ' + list.length + '명이 21세가 되었습니다 · 이적시장 > 유소년 아카데미에서 잔류/방출을 정하세요');
     }
   }
   function youthGradFind(id) {
@@ -11019,8 +11089,7 @@
       '<div class="kpi"><b>' + Math.round(scoutDiscount() * 100) + '%</b><span>스카우터 할인</span></div>' +
       '</div>' +
       '<div class="tiny" style="color:rgba(233,244,221,.62)">매물은 창이 열릴 때 ' + MKT_SIZE + '명이 한 번 올라옵니다. [지금 갱신]은 파견 비용 ' + fmt(scoutCost(MKT_REROLL)) + '을 들이고, [광고 보고 무료 갱신]은 금화 없이 하루 ' + adRewardMax('scout') + '회까지 됩니다.</div>' +
-      '<button class="btn primary wide" style="margin-top:7px" data-act="mktrefresh" ' + ((!open || S.money < scoutCost(MKT_REROLL)) ? 'disabled' : '') + '>지금 갱신 · ' + fmt(scoutCost(MKT_REROLL)) + '</button>' +
-      '<button class="btn ghost wide mkt-adbtn" style="margin-top:6px" data-act="mktrefreshad" ' + ((!open || scoutAdLeft() <= 0) ? 'disabled' : '') + '>📺 ' + esc(T('광고 보고 무료 갱신')) + ' · ' + scoutAdLeft() + '/' + adRewardMax('scout') + '</button>' +
+      /* v191 — 갱신 버튼은 바로 위 이적시장 카드 한 곳에만 둔다(스카우트 사무소 중복 버튼 제거 = 영입 · 스카우트 통폐합) */
       (open ? '' : '<div class="tiny" style="margin-top:6px;color:rgba(233,244,221,.62)">마감 중 — ' + mktNextLabel() + ' 때 새 매물이 올라옵니다.</div>') +
       '</div>' +
       '<div class="card"><div class="card-head"><b>파견 보고</b><span class="meta">특급 ' + spList.length + '명</span></div>' +
@@ -11037,9 +11106,13 @@
       '<span class="sl-warn">선발을 내보내면 전력이 빠집니다</span></div>' +
       '<div class="sl-list">' + sellRows + '</div></div>';
 
-    if (hubSec === 'nego') { return secNego; }
-    if (hubSec === 'scout') { return secScout; }
+    /* v191 — '영입 · 스카우트' 한 건물(이적 협상실 + 스카우트 파견 보고) · 방출 · 유소년 아카데미(클럽에서 이동) */
+    if (hubSec === 'nego' || hubSec === 'scout') { return secNego + secScout; }
     if (hubSec === 'out') { return secOut; }
+    if (hubSec === 'youth') {
+      ensureYouth();
+      return youthHTML() + academyPanelHTML() + reserveHTML() + mentorPairsHTML() + auditionHTML();
+    }
     /* v114 — 이적시장 탭은 '이적 센터'(건물 진입형) 한 화면 */
     if (DS.Hub && DS.Hub.on('shop')) {
       box.innerHTML = DS.Hub.shopScreen();
@@ -13122,7 +13195,7 @@
             (r.v42.income.fanGate ? ' <span class="tiny" style="color:#3d6b12">팬 보너스 +' + Math.round(r.v42.income.fanGate * 100) + '% (' + fmt(r.v42.income.fanGateAmt) + ')</span>' : '') + '</b></div>' : '') +
           (r.v42.income.sponsor ? '<div class="rline"><span>스폰서 수당</span><b style="margin-left:auto">' + fmt(r.v42.income.sponsor) + '</b></div>' : '') : '') +
         (featOn('morale') && r.v42.mentor ? '<div class="rline"><span>멘토링 완료</span><b style="margin-left:auto">' + esc(r.v42.mentor.pupil) + ' · ' + esc(r.v42.mentor.msg) + '</b></div>' : '') +
-        (r.v42.audition ? '<div class="rline"><span>유소년 오디션</span><b style="margin-left:auto">클럽 &gt; 유소년에서 1명 지명</b></div>' : '') +
+        (r.v42.audition ? '<div class="rline"><span>유소년 오디션</span><b style="margin-left:auto">이적시장 &gt; 유소년 아카데미에서 1명 지명</b></div>' : '') +
         '</div>' : '') +
       '<div class="card tight" style="margin:0 0 8px"><div class="rline"><span>일시</span><b style="margin-left:auto">' + r.date + '</b></div>' +
       '<div class="rline"><span>장소</span><b style="margin-left:auto">' + esc(r.stadium) + '</b></div>' +
@@ -13176,7 +13249,7 @@
             (x.levels ? '<span class="rl-up">LV.' + x.level + ' ▲' + x.levels + '</span>' : '<span class="rl-lv">Lv.' + x.level + '</span>') +
             '</div>';
         }).join('') +
-        '<div class="tiny muted" style="margin-top:3px">2군 경기는 리그 라운드마다 자동으로 치러집니다. 클럽 > 유소년에서 확인하세요.</div></div>' : '') +
+        '<div class="tiny muted" style="margin-top:3px">2군 경기는 리그 라운드마다 자동으로 치러집니다. 이적시장 > 유소년 아카데미에서 확인하세요.</div></div>' : '') +
       '<div class="band">경력</div><div class="card tight" style="margin:0 0 8px">' +
       '<table class="tbl"><thead><tr><th>시즌</th><th>순위</th><th>경기</th><th>승</th><th>무</th><th>패</th><th>득실</th><th>승점</th></tr></thead><tbody>' + car + '</tbody></table></div>' +
       '<div class="row between rs-foot"><span class="tiny muted">' +
@@ -13194,7 +13267,7 @@
     m.className = 'on';
     m.setAttribute('data-report', '1');
     /* v188 — 결과서 제목 옆에 al-office 트로피 아이콘(주요 지점) */
-    m.innerHTML = '<div class="sheet"><div class="sheet-head"><img class="sh-ico" src="assets/al/icons/trophy_gold.webp?v=189&b=220" alt="" width="16" height="16" draggable="false"><b>경기 결과</b>' +
+    m.innerHTML = '<div class="sheet"><div class="sheet-head"><img class="sh-ico" src="assets/al/icons/trophy_gold.webp?v=191&b=222" alt="" width="16" height="16" draggable="false"><b>경기 결과</b>' +
       '<span class="tiny muted">시즌 ' + r.season + ' · ' + r.roundLabel + '</span>' +
       '<button class="x" data-act="closemodal">닫기 ✕</button></div>' +
       '<div class="sheet-body">' + reportHTML(r) + '</div></div>';
@@ -14027,6 +14100,8 @@
       v44: {
         baseMomentum: v44BaseMomentum(),
         mission: kind !== 'pvp' && !(global.__V44_NOMISSION),
+        /* v191 — 로비 '오늘 경기 미션'과 같은 미션을 배정(시드 고정) */
+        missionKey: v191MissionKey(kind),
         rival: !!(prep && prep.isRival),
         rivalName: (prep && prep.isRival) ? prep.team.name : ''
       },
@@ -19641,7 +19716,7 @@
       if (mktWindow() && v.audition.win !== mktWindowKey()) {
         auditionRoll(true);
         out.audition = true;
-        S.log.push('S' + S.season + ' ' + mktCurRound() + 'R ' + mktWindow().name + ' 유소년 스카우트 오디션 개최 — 클럽 > 유소년에서 1명 지명');
+        S.log.push('S' + S.season + ' ' + mktCurRound() + 'R ' + mktWindow().name + ' 유소년 스카우트 오디션 개최 — 이적시장 > 유소년 아카데미에서 1명 지명');
       }
     } else if (kind === 'cup') {
       out.mp = win ? 3 : 1;
@@ -19852,21 +19927,6 @@
         '<div class="tiny muted" style="margin-top:6px">감독 포인트 교환 — 스킬트리를 다 찍은 뒤 남는 MP를 재료로</div>' +
         mpExchangeHTML() + mpBoostHTML() + '</div>' +
         researchHTML();
-    } else if (cs === 'medical') {
-      /* v114 — 🏥 메디컬 센터: 라커룸 성향 + 팀/개인 체력 + 무료 휴식·광고 회복 + 처방 아이템 */
-      out += '<div class="card span2"><div class="card-head"><b>라커룸 성향 · 팀 체력</b><span class="meta">성향 · 연승/연패</span></div>' +
-        moodHTML() +
-        '<div class="tiny muted" style="margin-top:4px">선발 11명 성향: ' + lockSynText() + ' — 같은 성향 3명 이상이면 팀컬러 시너지가 붙습니다</div></div>' +
-        '<div class="card span2"><div class="card-head"><span class="dot"></span><b>팀 컨디션 · 회복</b><span class="meta">개인 컨디션 · 휴식</span></div>' +
-        conditionModalHTML(true) + '</div>' +
-        '<div class="card tight"><div class="card-head"><b>처방 아이템</b><span class="meta">드링크 · 회복 파티</span></div>' +
-        '<div class="row between" style="margin-bottom:5px"><span class="tiny muted">체력 드링크 · 체력 +' + DS.V106.drinkGain +
-        (drinksHeld() > 0 ? ' · <b style="color:#c8f169">보유 ' + drinksHeld() + '장</b>' : '') + '</span>' +
-        '<button class="btn sm" data-act="item" data-k="drink" ' + ((drinksHeld() > 0 || S.money >= DRINK_PRICE) ? '' : 'disabled') + '>' +
-        (drinksHeld() > 0 ? '사용' : fmt(DRINK_PRICE)) + '</button></div>' +
-        '<div class="row between"><span class="tiny muted">회복 파티 · 전원 컨디션 +12</span>' +
-        '<button class="btn sm" data-act="item" data-k="party" ' + (S.money < 900 ? 'disabled' : '') + '>900</button></div></div>' +
-        formDramaHTML() + rosterHTML();
     } else if (cs === 'training') {
       /* v114 — 🏋️ 훈련장 · 2군실: 특훈 코스 + 롤 진화 + 2군 관리 + 베테랑 플레잉 코치 + 은퇴 관리 */
       out += '<div class="card span2">' +
@@ -19899,11 +19959,25 @@
         lgRuleHTML() +
         lgRecordHTML('chapter') + raceCardHTML() +
         hofHTML(5, null, true);
-    } else if (cs === 'office') {
-      /* v114 — 🏛 구단 사무국: 구단 위상·보드진·스태프·스폰서·구장 프레스티지·스킨 상점·꾸미기·초기화 */
+    } else if (cs === 'office' || cs === 'medical') {
+      /* v114 — 🏛 구단 사무국: 구단 위상·보드진·스태프·스폰서·구장 프레스티지·스킨 상점·꾸미기·초기화
+         v191 — 메디컬 센터 통폐합: 라커룸 시너지 · 팀 컨디션/회복 · 처방 아이템 · 폼 드라마 · 선수단을 이 안으로 */
       out += repHTML() + boardHTML() +
         staffListHTML() +
         dealHTML() +
+        '<div class="card span2"><div class="card-head"><b>라커룸 성향 · 팀 체력</b><span class="meta">성향 · 연승/연패</span></div>' +
+        moodHTML() +
+        '<div class="tiny muted" style="margin-top:4px">선발 11명 성향: ' + lockSynText() + ' — 같은 성향 3명 이상이면 팀컬러 시너지가 붙습니다</div></div>' +
+        '<div class="card span2"><div class="card-head"><span class="dot"></span><b>팀 컨디션 · 회복</b><span class="meta">개인 컨디션 · 휴식</span></div>' +
+        conditionModalHTML(true) + '</div>' +
+        '<div class="card tight"><div class="card-head"><b>처방 아이템</b><span class="meta">드링크 · 회복 파티</span></div>' +
+        '<div class="row between" style="margin-bottom:5px"><span class="tiny muted">체력 드링크 · 체력 +' + DS.V106.drinkGain +
+        (drinksHeld() > 0 ? ' · <b style="color:#c8f169">보유 ' + drinksHeld() + '장</b>' : '') + '</span>' +
+        '<button class="btn sm" data-act="item" data-k="drink" ' + ((drinksHeld() > 0 || S.money >= DRINK_PRICE) ? '' : 'disabled') + '>' +
+        (drinksHeld() > 0 ? '사용' : fmt(DRINK_PRICE)) + '</button></div>' +
+        '<div class="row between"><span class="tiny muted">회복 파티 · 전원 컨디션 +12</span>' +
+        '<button class="btn sm" data-act="item" data-k="party" ' + (S.money < 900 ? 'disabled' : '') + '>900</button></div></div>' +
+        formDramaHTML() + rosterHTML() +
         ((DS.V107) ? v107ClubCardsHTML() : '') +
         '<div class="card span2"><div class="card-head"><b>구단 꾸미기</b><span class="meta">이름 · 유니폼 · 엠블럼</span></div>' +
         '<div class="row" style="margin-bottom:6px"><input id="club-name-input" maxlength="12" value="' + esc(S.club.name) + '" style="flex:1 1 auto;height:32px;border-radius:9px;border:1px solid var(--line);padding:0 8px;font-size:11px;font-weight:700">' +
@@ -20864,7 +20938,7 @@
     if (act === 'lobbygo') {
       var ltab = t.getAttribute('data-tab'), lsub = t.getAttribute('data-sub');
       /* v189 — 초반 단계별 해금: 잠긴 타일은 안내 토스트만 띄운다 */
-      var lobKey = ltab === 'shop' ? 'shop' : (ltab === 'smatch' ? 'smatch' : (ltab === 'club' ? (lsub === 'youth' ? 'youth' : (lsub === 'record' ? 'record' : 'club')) : ''));
+      var lobKey = ltab === 'shop' ? (lsub === 'youth' ? 'youth' : 'shop') : (ltab === 'smatch' ? 'smatch' : (ltab === 'club' ? (lsub === 'youth' ? 'youth' : (lsub === 'record' ? 'record' : 'club')) : ''));
       if (lobKey && onboardBlock(lobKey)) { return; }
       secClose();
       if (lsub) {
@@ -20875,6 +20949,14 @@
       }
       closeModal();
       if (ltab) { setTab(ltab); }
+      /* v191 — 유소년 아카데미가 이적시장으로 옮겨져도 lobbygo(비서·가이드 포함)가 해당 건물을 바로 연다.
+         (afterScreen 이 이미 열었으면 같은 건물이므로 건너뛴다) */
+      if (lsub && ltab && DS.Hub && DS.Hub.go) {
+        var hk = lsub;
+        if (ltab === 'club') { hk = lsub === 'record' ? 'hof' : ((lsub === 'team' || lsub === 'medical') ? 'office' : lsub); }
+        else if (ltab === 'shop') { hk = lsub === 'scout' ? 'nego' : lsub; }
+        if (DS.Hub.key() !== (ltab + ':' + hk)) { DS.Hub.go(ltab, hk); }
+      }
       return;
     }
     /* v94c — 로비 '구단 정보' 시트 접기/펼치기 */
@@ -23641,6 +23723,12 @@
         if (key === 'nego') { return { t: mktOpen() ? v114T('매물 {n}명', { n: t.listings.length }) : v114T('이적시장 마감'), tone: mktOpen() ? 'lime' : 'mute' }; }
         if (key === 'scout') { return { t: v114T('갱신 {v}', { v: fmt(scoutCost(MKT_REROLL)) }), tone: S.money >= scoutCost(MKT_REROLL) ? '' : 'mute' }; }
         if (key === 'out') { return { t: v114T('내 매물 {n}', { n: t.myListings.length }), tone: t.myListings.length > 0 ? 'gold' : 'mute' }; }
+        /* v191 — 클럽에서 옮겨 온 유소년 아카데미(3R 해금 유지) */
+        if (key === 'youth') {
+          if (onboardLocked('youth')) { return { t: '🔒 ' + T('{round} 개방', { round: '3R' }), tone: 'mute' }; }
+          var ny = (S.youth && S.youth.intake) ? S.youth.intake.length : 0;
+          return { t: v114T('유망주 {n}명', { n: ny }), tone: ny > 0 ? '' : 'mute' };
+        }
       }
       return null;
     },
@@ -23677,6 +23765,9 @@
       return m;
     },
     close: closeModal,
+    /* v191 — 건물 잠금(초반 단계 해금). locked 는 표시용, gate 는 막히면 안내 토스트를 띄우고 false */
+    locked: function (key) { return onboardLocked(key); },
+    gate: function (key) { return !onboardBlock(key); },
     clubSub: function (v) {
       if (v) { clubSub = v; if (S.v42) { S.v42.sub = v; } }
       return clubSub;
@@ -23685,6 +23776,21 @@
 
   DS.game = {
     state: function () { return S; },
+    /* ═════════ v191 QA — 로비 정보판 · 오늘 경기 미션 · 우편함 아이콘 · BGM · 통폐합 건물 ═════════ */
+    v191: {
+      missionKey: function (kind) { return v191MissionKey(kind || 'league'); },
+      mission: function (kind) { var m = v191MissionOf(kind || 'league'); return { key: m.key, label: T(m.label), hint: T(m.hint), target: m.target, reward: m.reward, rewardText: v191MissionRewardText(m) }; },
+      panel: function () {
+        var el = document.querySelector('#screen-home .lb-tiles');
+        if (!el) { return null; }
+        var cards = Array.prototype.map.call(el.querySelectorAll('.lbp-card'), function (c) {
+          return { cls: c.className, txt: (c.innerText || '').replace(/\n/g, ' | ') };
+        });
+        return { cards: cards, mini: Array.prototype.map.call(document.querySelectorAll('#screen-home .lb-mini button'), function (b) {
+          return { txt: (b.innerText || '').replace(/\n/g, ' '), cut: b.scrollWidth > b.clientWidth + 1, sw: b.scrollWidth, cw: b.clientWidth };
+        }) };
+      }
+    },
     /* ═════════ v190 QA — 컨디션 밸런스 상수(휴식 +8 · 경기 소모 W10~12/D13~15/L15~18) · 추천서 계산 ═════════ */
     v190: {
       cond: function () {

@@ -1396,6 +1396,8 @@
     { key: 'switch6', label: '사이드 전환 6회', hint: '반대편 폭으로 전환 패스를 6번 성공하세요', target: 6, reward: { shard: 1 } },
     { key: 'sot4', label: '유효슈팅 4회', hint: '골문으로 향하는 슈팅 4개를 만드세요', target: 4, reward: { shard: 1 } }
   ];
+  /* v191 — 로비 '오늘 경기 미션' 정보판이 같은 목록을 읽어 표시한다 */
+  try { DS.MISSION_POOL = MISSION_POOL; } catch (eMp) { /* 무시 */ }
   /* ── v47 — 초보 감독 승부처 전술 팁 ──
      초보가 '언제 전술을 건드려야 하는지'를 경기 안에서 배우게 하려고
      하프타임 1회 + 후반 68분 1회, 짧은 1줄 힌트를 띄운다(경기당 최대 2회).
@@ -6967,7 +6969,12 @@
     /* v106 — 비서 경기 중 제보 상태 초기화 */
     v106SecReset();
     if (v44cfg.mission !== false) {
-      var mp = MISSION_POOL[Math.floor(Math.random() * MISSION_POOL.length)];
+      /* v191 — 로비 정보판이 보여 준 missionKey 와 같은 미션을 배정(없으면 예전처럼 무작위) */
+      var mp = null, mpi;
+      if (v44cfg.missionKey) {
+        for (mpi = 0; mpi < MISSION_POOL.length; mpi++) { if (MISSION_POOL[mpi].key === v44cfg.missionKey) { mp = MISSION_POOL[mpi]; break; } }
+      }
+      if (!mp) { mp = MISSION_POOL[Math.floor(Math.random() * MISSION_POOL.length)]; }
       mission = { key: mp.key, label: mp.label, hint: mp.hint, target: mp.target, done: false, doneMin: 0, reward: mp.reward, half1: !!mp.half1 };
     }
     cutinHold = 0;
@@ -24237,6 +24244,7 @@
       pool: MISSION_POOL.map(function (m) { return m.key; }),
       cornersFirst: missionT.cornerFirst, switches: missionT.switch,
       baseMomentum: typeof v44cfg.baseMomentum === 'number' ? v44cfg.baseMomentum : 18,
+      missionKey: v44cfg.missionKey || '',
       rival: !!v44cfg.rival, handicap: v42cfg.handicap || 0
     };
   };

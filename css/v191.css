@@ -1,0 +1,131 @@
+/*! 꼬마일레븐 FC v191 — 로비 구단 정보판(상대 스카우트 · 오늘 경기 미션 · 미니 순위표) · 짧은 미니버튼 · 통폐합 건물 잠금
+   ─ 기존 2×2 타일(나의 팀·유소년·명예의 전당·이적시장)을 걷어내고 경기 전에 실제로 쓰는 세 카드로 교체.
+   ─ 에메랄드+골드 톤 유지(흰 둥근 카드 금지). 844×390 가로에서 히어로 옆 292×259 칸에 딱 맞춘다. */
+
+/* ══════════════ ① 로비 정보판 — 칸 배치 ══════════════ */
+.lb-tiles.lb-info {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 0.84fr) minmax(0, 1.16fr);
+  gap: 6px;
+  min-width: 0; min-height: 0;
+  align-content: stretch;
+}
+.lbp-card {
+  position: relative; display: flex; flex-direction: column;
+  min-width: 0; min-height: 0; margin: 0; overflow: hidden;
+  padding: 6px 8px 6px;
+  border: 1px solid rgba(242, 201, 106, .42);
+  border-radius: 12px;
+  background:
+    radial-gradient(120% 100% at 0% 0%, rgba(36, 114, 86, .42) 0%, rgba(6, 30, 23, 0) 58%),
+    linear-gradient(180deg, #0e3a2d 0%, #08271e 56%, #051a14 100%);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .36), inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 0 0 1px rgba(242, 201, 106, .10);
+  color: #eaf6e4; text-align: left; font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+button.lbp-card { cursor: pointer; }
+button.lbp-card:active { transform: translateY(1px); border-color: rgba(242, 201, 106, .70); }
+.lbp-card.lbp-scout { grid-column: 1 / -1; }
+
+.lbp-head { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 5px; min-width: 0; flex: 0 0 auto; }
+.lbp-ic {
+  width: 14px; height: 14px; object-fit: contain; flex: 0 0 auto;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .65));
+}
+.lbp-ttl { font-size: 9.8px; font-weight: 900; color: #f6d58f; letter-spacing: -.25px; line-height: 1.15; white-space: nowrap; }
+.lbp-opp { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; }
+.lbp-opp b { font-size: 10px; font-weight: 900; color: #fff7e2; letter-spacing: -.25px; white-space: nowrap; }
+.lbp-opp em { font-style: normal; font-size: 7.8px; font-weight: 800; color: #cfe4d6; white-space: nowrap; }
+.lbp-form {
+  margin-left: auto; display: inline-flex; align-items: center; height: 17px; padding: 0 6px;
+  border-radius: 9px; font-size: 7.8px; font-weight: 900; letter-spacing: -.2px; color: #ffe4a6; white-space: nowrap;
+  background: rgba(240, 193, 90, .11); border: 1px solid rgba(240, 193, 90, .55);
+}
+
+/* 상단 — 상대 스카우트 안쪽 어두운 박스 */
+.lbp-box {
+  margin-top: 4px; flex: 1 1 auto; min-height: 0; min-width: 0;
+  display: flex; flex-direction: column; justify-content: center; gap: 2px;
+  padding: 4px 7px; border-radius: 8px;
+  background: rgba(3, 18, 13, .58);
+  border: 1px solid rgba(242, 201, 106, .16);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .38);
+  overflow: hidden;
+}
+.lbp-line {
+  display: block; min-width: 0;
+  font-size: 7.9px; font-weight: 800; line-height: 1.32; letter-spacing: -.15px; color: #e3efe0;
+  white-space: normal; overflow-wrap: anywhere; word-break: keep-all;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.lbp-line + .lbp-line { color: #d6ead0; }
+
+/* 하단 좌 — 오늘 경기 미션 */
+.lbp-hint {
+  margin-top: 4px; min-width: 0;
+  font-size: 7.5px; font-weight: 700; line-height: 1.28; letter-spacing: -.1px; color: #b6d1c1;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+.lbp-rows { margin-top: auto; display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 0 0 auto; }
+.lbp-row {
+  display: flex; align-items: center; gap: 4px; min-width: 0;
+  padding: 3px 5px; border-radius: 6px;
+  background: rgba(3, 18, 13, .48); border: 1px solid rgba(255, 255, 255, .05);
+}
+.lbp-mk {
+  flex: 1 1 auto; min-width: 0;
+  font-size: 7.8px; font-weight: 800; line-height: 1.18; color: #e6f2e1; letter-spacing: -.15px;
+  white-space: normal; word-break: keep-all; overflow-wrap: anywhere;
+}
+.lbp-mv { flex: 0 0 auto; font-size: 7.8px; font-weight: 900; color: #cfe4d6; white-space: nowrap; }
+.lbp-mv.gold { color: #f6d58f; }
+
+/* 하단 우 — 미니 순위표 */
+.lbp-rk { margin-left: auto; font-size: 7.5px; font-weight: 800; color: #cfe4d6; white-space: nowrap; letter-spacing: -.15px; }
+.lbp-srows { margin-top: 4px; flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+.lbp-srow {
+  display: flex; align-items: center; gap: 4px; min-width: 0;
+  height: 16px; padding: 0 4px; border-radius: 5px;
+  font-size: 7.9px; font-weight: 800; color: #dcebd8; letter-spacing: -.15px;
+}
+.lbp-srow i { flex: 0 0 auto; width: 10px; text-align: center; font-style: normal; font-size: 7.4px; font-weight: 900; color: #9fb8a8; }
+.lbp-srow b { flex: 1 1 auto; min-width: 0; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lbp-srow em { flex: 0 0 auto; font-style: normal; font-size: 7.6px; font-weight: 900; color: #cfe4d6; white-space: nowrap; }
+.lbp-srow.me { background: rgba(200, 241, 105, .13); border: 1px solid rgba(200, 241, 105, .48); color: #f4ffdf; }
+.lbp-srow.me i { color: #c8f169; }
+.lbp-srow.me em { color: #f6d58f; }
+
+.lbp-card.lbp-off { opacity: .82; }
+.lbp-empty { margin: auto 0; font-size: 8.4px; font-weight: 800; line-height: 1.3; color: #b6d1c1; word-break: keep-all; }
+
+/* ══════════════ ② 로비 미니버튼 — 말줄임(...) 0 ══════════════
+   flex-shrink:0 + 내용 폭 기준: 남는 자리는 나눠 갖되 글자가 줄어들지 않는다.
+   버튼이 한 줄을 넘치면(이벤트 버튼이 여러 개 붙을 때) 가로 스크롤로 보여 준다. */
+#screen-home .lb-mini { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+#screen-home .lb-mini::-webkit-scrollbar { display: none; }
+#screen-home .lb-mini button {
+  flex: 1 0 auto; min-width: 0; padding: 0 8px;
+  text-overflow: clip; overflow: visible; white-space: nowrap;
+}
+#screen-home .lb-mini button.obn-mini.locked { overflow: visible; }
+
+/* ══════════════ ③ 통폐합 건물 — 잠긴 건물(이적시장 > 유소년 아카데미 = 3R) ══════════════ */
+.cp-b.cp-lock .cp-art { filter: grayscale(.86) brightness(.55) saturate(.45); }
+.cp-b.cp-lock .cp-scrim { background: linear-gradient(to top, rgba(3, 20, 14, .96) 8%, rgba(3, 20, 14, .62) 46%, rgba(3, 20, 14, .12) 100%); }
+.cp-b.cp-lock .cp-tx .cp-nm b { color: rgba(243, 248, 234, .72); }
+.cp-b.cp-lock .cp-go { opacity: .5; }
+
+/* ══════════════ ④ 좁은 화면(세로·소형) 보정 ══════════════ */
+@media (max-width: 700px) {
+  .lb-tiles.lb-info { grid-template-rows: 104px 138px; min-height: 0; }
+}
+@media (orientation: portrait) {
+  .lb-tiles.lb-info { grid-template-rows: 104px 138px; min-height: 0; }
+}
+@media (orientation: landscape) and (max-height: 375px) {
+  .lbp-card { padding: 5px 7px; }
+  .lbp-line { font-size: 7.4px; }
+  .lbp-srow { height: 14px; }
+}
