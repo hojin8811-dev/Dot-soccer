@@ -14596,6 +14596,8 @@
   function countShot(side, xgShown) {
     if (side === 'home') { goalStats.homeShots++; homeXg += xgShown; }
     else { goalStats.awayShots++; awayXg += xgShown; }
+    /* v196 ① — xG 타임라인(우리 팀). 개입 창(12분) 안의 xG만 정확히 떼어 내기 위해 필요하다. */
+    v196XgSample();
     /* v194 ⑦ — 가뭄 타이머는 실제 슛이 나간 순간 0으로 돌아간다 */
     v194t.lastShot[side] = simTime;
     v194t.shots[side] = (v194t.shots[side] || 0) + 1;
@@ -29398,7 +29400,8 @@
   var v196t = null;
   function v196Blank(cfg) {
     return {
-      marks: [], comm: [], scout: !!(cfg && cfg.v196 && cfg.v196.scout),
+      marks: [], comm: [], xgLog: [{ min: 0, xg: 0 }],
+      scout: !!(cfg && cfg.v196 && cfg.v196.scout),
       scoutLabel: (cfg && cfg.v196 && cfg.v196.scoutLabel) || ''
     };
   }
@@ -29415,6 +29418,25 @@
       return;
     }
     v196t.marks.push({ kind: kind, label: label || '', min: mn, xg: xg, n: 1 });
+  }
+  /* xG 타임라인 — 슛이 나간 순간의 (분, 우리 누적 xG)를 남긴다(최대 200개). */
+  function v196XgSample() {
+    if (!v196t) { return; }
+    var log = v196t.xgLog || (v196t.xgLog = [{ min: 0, xg: 0 }]);
+    var mn = Math.round(minute() * 10) / 10;
+    var xg = Math.round(safeXg(homeXg) * 1000) / 1000;
+    var last = log[log.length - 1];
+    if (last && mn <= last.min) { last.xg = xg; return; }
+    log.push({ min: mn, xg: xg });
+    while (log.length > 200) { log.shift(); }
+  }
+  /* 그 시각까지의 우리 누적 xG(계단 보간) */
+  function v196XgAt(t) {
+    var log = (v196t && v196t.xgLog) || [], i, out = 0;
+    for (i = 0; i < log.length; i++) {
+      if (log[i].min <= t) { out = log[i].xg; } else { break; }
+    }
+    return out;
   }
   function v196CommPush(text, kind, exp) {
     if (!v196t) { return; }
@@ -29446,9 +29468,12 @@
       : (endXg / Math.max(V196.baseMin, endMin));
     for (i = 0; i < marks.length; i++) {
       a = marks[i];
-      b = marks[i + 1] || { min: endMin, xg: endXg };
-      mins = Math.max(0.5, Math.min(V196.winMax, b.min - a.min));
-      xw = Math.max(0, b.xg - a.xg);
+      /* 창의 끝 = 개입 + winMax(90분 상한). 다음 개입이 그보다 이르면 거기서 끊는다. */
+      var winEnd = Math.min(endMin, a.min + V196.winMax);
+      b = marks[i + 1];
+      if (b && b.min < winEnd) { winEnd = b.min; }
+      mins = Math.max(0.5, winEnd - a.min);
+      xw = Math.max(0, v196XgAt(winEnd) - a.xg);
       exp = preRate * mins;
       contrib += xw - exp;
       wins.push({ kind: a.kind, label: a.label, min: a.min, span: Math.round(mins * 10) / 10,
