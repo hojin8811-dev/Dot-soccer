@@ -13366,7 +13366,7 @@
       esc(!parts.length
         ? T('이번 경기에는 개입이 없었습니다 · 경기 전체 xG {x}', { x: Number(xgAll).toFixed(2) })
         : (v.earlyOnly
-          ? T('킥오프 전에 적용한 전술이라 전후 비교 기준이 없습니다 · 경기 전체 xG {x}', { x: Number(xgAll).toFixed(2) })
+          ? T('경기 초반(개입 전 표본 부족)이라 전후 비교 기준이 없습니다 · 경기 전체 xG {x}', { x: Number(xgAll).toFixed(2) })
           : (v.baseKind === 'avg'
             ? T('경기 평균 페이스 {r} xG/분 기준 · 경기 전체 xG {x}', { r: (v.baseRate || 0).toFixed(3), x: Number(xgAll).toFixed(2) })
             : T('개입 전 페이스 {r} xG/분 vs 개입 뒤 {w}분 창 · 경기 전체 xG {x}', { r: (v.baseRate || 0).toFixed(3), w: v.winMax || 12, x: Number(xgAll).toFixed(2) })))) +

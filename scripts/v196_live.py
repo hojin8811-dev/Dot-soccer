@@ -252,17 +252,18 @@ def sec_L5(br):
     ck(on, 'L5-1 자동 로테이션 ON', str(on))
     before = pg.evaluate("() => DS.game.state().lineup.slice(0, 11)")
     pg.evaluate("() => { const b = document.querySelector('[data-act=\"kickoff\"]'); if (b) b.click(); }")
+    pg.wait_for_timeout(900)
+    # 로테이션으로도 자리를 못 찾은 저컨디션 선발이 남으면 점검 시트가 뜬다 → '그대로 킥오프'
+    if pg.evaluate("() => !!document.querySelector('#modal.on[data-lowxi=\"1\"]')"):
+        pg.evaluate("() => { const b = document.querySelector('#modal.on [data-act=\"lowxigo\"]'); if (b) b.click(); }")
+        pg.wait_for_timeout(1000)
     toastTxt = ''
-    for _ in range(8):
+    for _ in range(16):
         pg.wait_for_timeout(300)
         t = pg.evaluate("() => (document.querySelector('#toast') || {}).innerText || ''")
         if '교체' in t and '자동 로테이션' in t:
             toastTxt = t
             break
-    pg.wait_for_timeout(600)
-    if pg.evaluate("() => !!document.querySelector('#modal.on[data-lowxi=\"1\"]')"):
-        pg.evaluate("() => { const b = document.querySelector('#modal.on [data-act=\"lowxigo\"]'); if (b) b.click(); }")
-        pg.wait_for_timeout(1200)
     after = pg.evaluate("() => DS.game.state().lineup.slice(0, 11)")
     det = pg.evaluate("""() => { const S = DS.game.state(); const slots = (DS.FORMATIONS[S.formation] || { slots: [] }).slots;
       const bad = [], left = [], bench = S.squad.filter(p => p && S.lineup.indexOf(p.id) < 0);
@@ -301,10 +302,18 @@ def sec_L6(br):
     pg.on('pageerror', lambda e: errs.append(str(e)[:160]))
     pg.on('response', lambda r: herr.append('%d %s' % (r.status, r.url)) if r.status >= 400 and 'favicon' not in r.url else None)
     boot(pg, 'ko')
-    ok = enter_match(pg, 4)
+    ok = enter_match(pg, 2)
     ck(ok, 'L6-0 킥오프', str(ok))
-    pg.wait_for_timeout(1500)
+    # 개입 전 표본이 쌓이도록 12분까지 기다린 뒤 지시를 준다(초반 개입은 비교 기준이 없다)
+    for _ in range(60):
+        pg.wait_for_timeout(300)
+        if pg.evaluate("() => (DS.Match.clock || 0) >= 12"):
+            break
+    mk = pg.evaluate("() => Math.round((DS.Match.clock || 0) * 10) / 10")
     pg.evaluate("() => { try { DS.Match.setTouch('line', 'high'); } catch (e) {} }")
+    pg.wait_for_timeout(400)
+    pg.evaluate("() => { try { DS.Match.setSpeed(4); } catch (e) {} }")
+    print('   개입 시각', mk, flush=True)
     ended = play_to_end(pg)
     ck(ended, 'L6-1 풀타임 완주', str(ended))
     blk = pg.evaluate("""() => { const m = document.querySelector('#modal.on[data-report="1"]');

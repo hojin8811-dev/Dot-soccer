@@ -29393,7 +29393,7 @@
     on: true,
     winMax: 12,      /* 한 개입의 관찰 창(분). 길게 잡으면 기준 페이스가 증폭돼 터무니없는 수가 나온다 */
     minGap: 0.6,     /* 같은 종류 개입이 이 안에 겹치면 한 건으로 센다 */
-    baseMin: 4       /* 개입이 아주 이르면 기준선 계산에 쓰는 최소 분 */
+    baseMin: 8       /* '개입 전 페이스'를 믿으려면 최소 이만큼은 지나야 한다(초반 개입은 비교 불가) */
   };
   var v196t = null;
   function v196Blank(cfg) {
@@ -29439,8 +29439,9 @@
        개입이 너무 이르면(킥오프 직후) 경기 평균 페이스로 잰다.
        전자든 후전든 '개입 이후가 자기 기준 페이스보다 더 나온 xG'만 센다(공정한 해석). */
     var baseKind = (first && first.min >= V196.baseMin && first.xg > 0.05) ? 'pre' : 'avg';
-    /* 개입이 킥오프 전(0~3분)뿐이면 '전후 비교'가 성립하지 않는다 — 0.00을 기여처럼 보이게 하지 않는다 */
-    var earlyOnly = baseKind === 'avg' && !!first && first.min < 3;
+    /* 개입 전 표본이 없으면(킥오프 전·경기 초반) '전후 비교'가 성립하지 않는다 —
+       0.00을 기여처럼 보이거나, 초반 좋은 흐름을 개입 효과로 과대 계상하지 않는다. */
+    var earlyOnly = baseKind === 'avg' && (!first || first.min < V196.baseMin);
     var preRate = baseKind === 'pre' ? (first.xg / Math.max(V196.baseMin, first.min))
       : (endXg / Math.max(V196.baseMin, endMin));
     for (i = 0; i < marks.length; i++) {

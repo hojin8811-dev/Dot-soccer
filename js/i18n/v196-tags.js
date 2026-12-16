@@ -119,13 +119,13 @@
       'zh-TW': '本場沒有介入 · 全場 xG {x}', vi: 'Trận này không thay đổi · xG cả trận {x}',
       es: 'Sin cambios este partido · xG del partido {x}', pt: 'Sem mudanças neste jogo · xG do jogo {x}'
     },
-    '킥오프 전에 적용한 전술이라 전후 비교 기준이 없습니다 · 경기 전체 xG {x}': {
-      en: 'Tactics were set before kick-off, so there is no before/after baseline · match xG {x}',
-      ja: 'キックオフ前に適用した戦術なので前後比較の基準がありません · 試合xG {x}',
-      'zh-TW': '開球前就套用的戰術，沒有前後比較基準 · 全場 xG {x}',
-      vi: 'Chiến thuật áp dụng trước giao bóng nên không có mốc so sánh · xG cả trận {x}',
-      es: 'La táctica se aplicó antes del saque, sin base de comparación · xG del partido {x}',
-      pt: 'A tática foi aplicada antes do pontapé inicial, sem base de comparação · xG do jogo {x}'
+    '경기 초반(개입 전 표본 부족)이라 전후 비교 기준이 없습니다 · 경기 전체 xG {x}': {
+      en: 'Change came too early for a before/after baseline · match xG {x}',
+      ja: '序盤の介入で前後比較の基準がありません · 試合xG {x}',
+      'zh-TW': '介入太早，缺少前後比較基準 · 全場 xG {x}',
+      vi: 'Thay đổi quá sớm nên không có mốc so sánh · xG cả trận {x}',
+      es: 'El cambio llegó demasiado pronto para comparar · xG del partido {x}',
+      pt: 'A mudança veio cedo demais para comparar · xG do jogo {x}'
     },
 
     /* ── ⑦ 자동 로테이션 토글 ── */
