@@ -11,7 +11,8 @@
   DS.FEATURES = {
     morale: false,        /* ① 사기(라커룸 분위기) · 베테랑 멘토링(플레잉 코치) */
     tacticsLab: false,    /* ② 전술 연구소 — 훈련 교본 · 전술 조각 · 패시브 24종 */
-    awakening: false      /* ③ 각성(한계 돌파) — 각성 코어 */
+    awakening: false,     /* ③ 각성(한계 돌파) — 각성 코어 */
+    form: false           /* ④ v192 — 선수 폼/기복/폼 드라마 제거(세이브 p.form 은 호환용으로 보존, 판정·UI 미사용) */
   };
   DS.FEATURES_ON = function (k) { return !!(DS.FEATURES && DS.FEATURES[k]); };
 
@@ -1116,9 +1117,19 @@
       var sd = x2 < 34 ? 'left' : (x2 > 66 ? 'right' : 'center');
       g = posGroup(p.pos);
       var threat = ovr + (g === 'FW' ? 11 : (g === 'MF' ? 6 : 0)) + ((p.stats && p.stats.atk) ? p.stats.atk * 0.14 : 0);
+      /* v192 — 로비 스카우트 카드에 상대 에이스의 핵심 스탯/특기를 또렷하게 보여 준다. */
+      var subMap = DS.subStats ? DS.subStats(p) : null, topKey = '', topVal = -1, topName = '', tk;
+      if (subMap) {
+        for (tk in subMap) {
+          if (subMap.hasOwnProperty(tk) && typeof subMap[tk] === 'number' && subMap[tk] > topVal) { topVal = subMap[tk]; topKey = tk; }
+        }
+      }
+      if (topKey && DS.subStatOf) { topName = (DS.subStatOf(topKey) || {}).name || ''; }
+      var roleDef = (p.role && DS.roleOf) ? DS.roleOf(p.role) : null;
       cand.push({
-        name: p.name, pos: p.pos, foot: p.foot || '', role: p.role || '',
-        ovr: ovr, lane: sd, laneKo: LANE_KO[sd], threat: Math.round(threat * 10) / 10, x: x2
+        name: p.name, pos: p.pos, foot: p.foot || '', role: p.role || '', roleName: roleDef ? roleDef.name : '',
+        ovr: ovr, lane: sd, laneKo: LANE_KO[sd], threat: Math.round(threat * 10) / 10, x: x2,
+        skill: p.skill || '', topStat: topName ? { name: topName, val: topVal } : null
       });
     }
     cand.sort(function (a, b) { return b.threat - a.threat; });
@@ -7505,8 +7516,10 @@
     if (v >= DS.FORM_DEEP) { return 'slump'; }
     return 'deep';
   };
-  /* 폼 계수(경기 판정에 곱한다). 폼 데이터가 없으면 1.0 — 상대 AI·옛 세이브는 그대로. */
+  /* 폼 계수(경기 판정에 곱한다). v192 — 폼 컨텐츠 제거로 항상 1.0(중립).
+     옛 세이브의 p.form 필드는 읽을 수만 있고 경기 판정에는 반영하지 않는다. */
   DS.formK = function (p) {
+    if (DS.FEATURES && DS.FEATURES.form === false) { return 1; }
     var f = (p && p.form) ? p.form : null;
     if (!f || typeof f.v !== 'number' || !isFinite(f.v)) { return 1; }
     return Math.max(0.92, Math.min(1.09, 1 + DS.formState(DS.formStateKey(f)).d));
@@ -7536,6 +7549,7 @@
   DS.formShift = function (p, d, why) {
     if (!p || !d) { return DS.ensureForm(p); }
     var f = DS.ensureForm(p);
+    if (DS.FEATURES && DS.FEATURES.form === false) { return { p: p, from: f.v, to: f.v, fromSt: f.st, st: f.st, rev: f.rev || 0 }; }
     var was = f.v, wasSt = f.st, wasSlump = (was <= DS.FORM_SLUMP);
     f.v = Math.max(0, Math.min(100, Math.round(was + d)));
     if (wasSlump && f.v >= 55 && d >= 8) { f.rev = 2; }   /* 슬럼프 탈출 → 두 경기 부활 각성 */

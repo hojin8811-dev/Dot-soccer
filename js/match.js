@@ -3382,6 +3382,20 @@
   var SND = (function () {
     var A = null, master = null, ready = false, muted = false;
     var lim = null, out = null;            /* v150 — 출력 리미터·최종 게인 */
+    /* v192 — 카테고리별 볼륨 버스(전체 마스터 앞): sfx(경기 효과음) · bgm(합성 BGM) · touch(UI 터치음) */
+    var sfxGain = null, bgmGain = null, touchGain = null;
+    function mixAmt(kind) {
+      try { if (DS.AudioSettings && DS.AudioSettings.amount) { return DS.AudioSettings.amount(kind); } } catch (eMix) { /* 무시 */ }
+      return 1;
+    }
+    function applyMix() {
+      if (!A) { return; }
+      try {
+        if (sfxGain) { sfxGain.gain.value = mixAmt('sfx'); }
+        if (bgmGain) { bgmGain.gain.value = mixAmt('bgm'); }
+        if (touchGain) { touchGain.gain.value = mixAmt('touch'); }
+      } catch (eAp) { /* 무시 */ }
+    }
     var MASTER_GAIN = 1.0;                 /* v150 — 0.85 → 1.0 (모바일 스피커에서도 또렷하게) */
     var ambSrc = null, ambGain = null, amb2Src = null;
     var voices = [];                       /* v150 — 동시 발음 상한(배속에서 겹침·찢어짐 방지) */
@@ -3415,6 +3429,10 @@
       try { A = new AC(); } catch (e1) { A = null; return null; }
       master = A.createGain();
       master.gain.value = muted ? 0 : MASTER_GAIN;
+      /* v192 — 카테고리 버스: 효과음·합성 BGM·터치음을 각각 master 앞에서 개별 조절한다. */
+      sfxGain = A.createGain(); bgmGain = A.createGain(); touchGain = A.createGain();
+      sfxGain.connect(master); bgmGain.connect(master); touchGain.connect(master);
+      applyMix();
       /* v150 — 출력 게인을 키우고 **리미터(컴프레서)** 를 건다.
          배속(×2·×4)에서 슛·휘슬·함성이 겹쳐도 0dB 위로 치솟지 않아 찢어지지 않는다.
          BGM(bgm.js)도 이 master 로 들어와 같은 리미터를 지난다. */
@@ -3459,11 +3477,11 @@
         voices = voices.filter(function (v) { return v > now; });
       }
       if (voices.length >= VOICE_MAX) {
-        dead = A.createGain(); dead.gain.value = 0; dead.connect(dest || master);
+        dead = A.createGain(); dead.gain.value = 0; dead.connect(dest || sfxGain || master);
         v150t.voDrop += 1;
         return dead;
       }
-      var n = A.createGain(); n.connect(dest || master);
+      var n = A.createGain(); n.connect(dest || sfxGain || master);
       voices.push(now + 0.30);
       return n;
     }
@@ -3554,7 +3572,7 @@
         wg.gain.setValueAtTime(0.0001, now + 0.012);
         wg.gain.exponentialRampToValueAtTime(0.045 + s * 0.10, now + 0.055);
         wg.gain.exponentialRampToValueAtTime(0.0001, now + 0.21);
-        ws.connect(wbp); wbp.connect(wg); wg.connect(master);
+        ws.connect(wbp); wbp.connect(wg); wg.connect(sfxGain || master);
         ws.start(now + 0.012, Math.random() * 1.1); ws.stop(now + 0.22);
       }
     }
@@ -3636,7 +3654,7 @@
       lastUi = now;
       v150t.ui += 1;
       var soft = (kind === 'soft');
-      var o = A.createOscillator(), g = g2();
+      var o = A.createOscillator(), g = g2(touchGain || undefined);
       o.type = 'triangle';
       o.frequency.setValueAtTime(soft ? 780 : 1180, now);
       o.frequency.exponentialRampToValueAtTime(soft ? 520 : 1740, now + 0.045);
@@ -3650,7 +3668,7 @@
       ng.gain.setValueAtTime(0.0001, now);
       ng.gain.exponentialRampToValueAtTime(soft ? 0.030 : 0.065, now + 0.002);
       ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
-      ns.connect(hp); hp.connect(ng); ng.connect(master);
+      ns.connect(hp); hp.connect(ng); ng.connect(touchGain || master);
       ns.start(now, Math.random() * 1.2); ns.stop(now + 0.04);
     }
     /* v150 — 전역 버튼음: 게임 안 모든 버튼·탭·카드 클릭에 경쾌한 스포츠 UI 클릭음 */
@@ -3711,7 +3729,7 @@
           cg.gain.setValueAtTime(0.0001, ct);
           cg.gain.exponentialRampToValueAtTime(0.05 + s * 0.05, ct + 0.004);
           cg.gain.exponentialRampToValueAtTime(0.0001, ct + 0.09);
-          cs.connect(cbp); cbp.connect(cg); cg.connect(master);
+          cs.connect(cbp); cbp.connect(cg); cg.connect(sfxGain || master);
           cs.start(ct, Math.random() * 1.2); cs.stop(ct + 0.1);
         }
       }
@@ -3776,7 +3794,7 @@
       cg0.gain.setValueAtTime(0.0001, now - 0.06);
       cg0.gain.exponentialRampToValueAtTime(0.09 * s, now - 0.04);
       cg0.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
-      cr.connect(chp); chp.connect(cg0); cg0.connect(master);
+      cr.connect(chp); chp.connect(cg0); cg0.connect(sfxGain || master);
       cr.start(now - 0.06, Math.random() * 0.8); cr.stop(now + 1.2);
       var tp = A.createOscillator(), tg = g2();
       tp.type = 'sine';
@@ -3834,6 +3852,7 @@
       v150: function () {
         return {
           ready: ready, muted: muted, gain: master ? Math.round(master.gain.value * 100) / 100 : 0,
+          mix: { sfx: sfxGain ? Math.round(sfxGain.gain.value * 100) / 100 : 0, bgm: bgmGain ? Math.round(bgmGain.gain.value * 100) / 100 : 0, touch: touchGain ? Math.round(touchGain.gain.value * 100) / 100 : 0 },
           limiter: lim ? Math.round(lim.reduction * 10) / 10 : null,
           threshold: lim ? lim.threshold.value : null, ratio: lim ? lim.ratio.value : null,
           voiceMax: VOICE_MAX, voices: voices.length, drop: v150t.voDrop,
@@ -3847,11 +3866,13 @@
           ready: ready, muted: muted, matchOn: matchOn,
           amb: ambOn, ambSrc: !!ambSrc, amb2Src: !!amb2Src,
           ambGain: ambGain ? Math.round(ambGain.gain.value * 1000) / 1000 : 0,
-          ctx: A ? A.state : 'none', master: master ? Math.round(master.gain.value * 100) / 100 : 0
+          ctx: A ? A.state : 'none', master: master ? Math.round(master.gain.value * 100) / 100 : 0,
+          mix: { sfx: sfxGain ? Math.round(sfxGain.gain.value * 100) / 100 : 0, bgm: bgmGain ? Math.round(bgmGain.gain.value * 100) / 100 : 0, touch: touchGain ? Math.round(touchGain.gain.value * 100) / 100 : 0 }
         };
       },
       matchOn: function (v) { matchOn = !!v; },
-      bus: function () { return (ready && A) ? { ctx: A, dest: master } : null; },
+      bus: function () { return (ready && A) ? { ctx: A, dest: sfxGain || master, sfx: sfxGain, bgm: bgmGain, touch: touchGain, master: master } : null; },
+      applyMix: applyMix,
       isMuted: function () { return muted; },
       isReady: function () { return ready; }
     };
@@ -7442,6 +7463,8 @@
     var m = SND.setMuted(!SND.isMuted());
     return m;
   };
+  M.setMuted = function (v) { return SND.setMuted(!!v); };
+  M.applyMix = function () { SND.applyMix(); };
   M.isMuted = function () { return SND.isMuted(); };
   /* v148 ① — 시즌 시상식 팡파르·함성을 게임 UI(game.js)에서도 쓸 수 있게 내보낸다 */
   M.fanfare = function (vol, big) { try { SND.fanfare(vol, big); } catch (eF) { /* 무시 */ } };

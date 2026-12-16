@@ -13,7 +13,7 @@
   'use strict';
 
   var DS = global.DS = global.DS || {};
-  var VER = '?v=189&b=220';
+  var VER = '?v=192&b=223';
   var DIR = 'assets/al/sfx/';
 
   /* 이름 → 파일 · 기본 볼륨 */
@@ -42,9 +42,11 @@
     wkclaim: 'coin_burst', adgold: 'coin_burst', couponuse: 'coin_burst',
     evolve: 'levelup', nego: 'select', smatch: 'select', challenge: 'select'
   };
-  var ctx = null, dest = null;
+  /* v192 — 터치음(UI 클릭 계열)은 touch 버스, 나머지 효과음·카드·구매음은 sfx 버스로 보낸다. */
+  var CAT = { ui: 'touch', ui_confirm: 'touch', select: 'touch' };
+  var ctx = null, dest = null, dests = null;
   var buf = {}, loading = {}, dead = {}, lastAt = {};
-  var st = { played: 0, loaded: 0, fail: 0, miss: [], fb: 0 };
+  var st = { played: 0, loaded: 0, fail: 0, miss: [], fb: 0, by: { sfx: 0, touch: 0 } };
   var primed = false;
 
   function bus() {
@@ -52,11 +54,24 @@
     if (!DS.Match || !DS.Match.audioBus) { return null; }
     var b = null;
     try { b = DS.Match.audioBus(); } catch (e) { b = null; }
-    if (b && b.ctx && b.dest) { ctx = b.ctx; dest = b.dest; return ctx; }
+    if (b && b.ctx && b.dest) { ctx = b.ctx; dest = b.dest; dests = b; return ctx; }
     return null;
   }
   function muted() {
     try { return !!(DS.Match && DS.Match.isMuted && DS.Match.isMuted()); } catch (e) { return false; }
+  }
+  function catOf(name) { return CAT[name] || 'sfx'; }
+  function catOn(name) {
+    try {
+      if (DS.AudioSettings && DS.AudioSettings.amount) { return DS.AudioSettings.amount(catOf(name)) > 0; }
+    } catch (e) { /* 무시 */ }
+    return true;
+  }
+  function destOf(name) {
+    var c = catOf(name);
+    if (dests && c === 'touch' && dests.touch) { return dests.touch; }
+    if (dests && c === 'sfx' && dests.sfx) { return dests.sfx; }
+    return dest;
   }
   function unlock() {
     /* SND 컨텍스트를 만드는 유일한 경로 — 첫 제스처에서 한 번만 */
@@ -104,7 +119,7 @@
   /* 재생 — 성공하면 true, 아직 준비 안 됐거나 음소거면 false(부르는 쪽이 합성음으로 폴백) */
   function play(name, vol, opt) {
     if (!MAP[name]) { return false; }
-    if (muted()) { return false; }
+    if (muted() || !catOn(name)) { return false; }
     var c = bus();
     if (!c) { return false; }
     if (!buf[name]) { load(name); return false; }
@@ -118,11 +133,12 @@
       var g = c.createGain();
       var v = (vol === undefined || vol === null) ? (VOL[name] || 0.4) : vol;
       g.gain.value = Math.max(0, Math.min(1.2, v));
-      src.connect(g); g.connect(dest);
+      src.connect(g); g.connect(destOf(name));
       var at = now + ((opt && opt.delay) || 0);
       src.start(at);
       if (opt && opt.rate) { try { src.playbackRate.value = opt.rate; } catch (eR) { /* 무시 */ } }
       st.played += 1;
+      st.by[catOf(name)] = (st.by[catOf(name)] || 0) + 1;
       return true;
     } catch (e) {
       st.fail += 1;
@@ -176,7 +192,7 @@
     load: load,
     prime: prime,
     stats: function () {
-      return { played: st.played, loaded: st.loaded, fail: st.fail, miss: st.miss.slice(), ready: Object.keys(buf), primed: primed };
+      return { played: st.played, by: { sfx: st.by.sfx || 0, touch: st.by.touch || 0 }, loaded: st.loaded, fail: st.fail, miss: st.miss.slice(), ready: Object.keys(buf), primed: primed };
     }
   };
 })(typeof window !== 'undefined' ? window : this);

@@ -113,7 +113,7 @@
     var b = null;
     try { b = DS.Match.audioBus(); } catch (e2) { b = null; }
     if (!b || !b.ctx) { return false; }
-    A = b.ctx; dest = b.dest || b.ctx.destination;
+    A = b.ctx; dest = b.bgm || b.dest || b.ctx.destination;
     return true;
   }
 
@@ -1034,8 +1034,12 @@
   };
   var mp3 = { els: {}, want: '', cur: '', fails: {}, err: '', duckU: 0, duckF: 1, tick: null, blocked: 0, tries: 0, alt: {} };
 
+  function bgmAmt() {
+    try { if (DS.AudioSettings && DS.AudioSettings.amount) { return DS.AudioSettings.amount('bgm'); } } catch (eBgA) { /* 무시 */ }
+    return 1;
+  }
   function mp3Ok(name) { return !!MP3[name] && !mp3.fails[name]; }
-  function mp3VolOf(name) { return (MP3[name] || MP3.match).vol * (half ? 0.82 : 1); }
+  function mp3VolOf(name) { return (MP3[name] || MP3.match).vol * (half ? 0.82 : 1) * bgmAmt(); }
   function mp3AnyPlaying() {
     var ks = Object.keys(mp3.els), i, r;
     for (i = 0; i < ks.length; i++) {
@@ -1153,6 +1157,8 @@
     if (!unlocked) { return true; }               /* 첫 제스처 전: 예약만 */
     if (hidden) { return true; }
     if (DS.Match && DS.Match.isMuted && DS.Match.isMuted()) { rec.goal = 0; return true; }
+    /* v192 — BGM 토글 OFF/볼륨 0 이면 재생하지 않고 목표 볼륨만 0으로 둔다. */
+    if (!bgmAmt()) { rec.goal = 0; mp3.cur = name; return true; }
     var keys = Object.keys(mp3.els), i;
     for (i = 0; i < keys.length; i++) {
       if (mp3.els[keys[i]] !== rec) { mp3.els[keys[i]].goal = 0; }
@@ -1310,6 +1316,25 @@
       duckN.gain.linearRampToValueAtTime(1, now + hold + 0.35);
     } catch (e) { /* 무시 */ }
   }
+  /* v192 — 사운드 설정 팝업에서 BGM 볼륨/ON-OFF 를 바꾸면 MP3 목표 볼륨을 즉시 반영한다. */
+  function refreshVolume() {
+    if (DS.Match && DS.Match.isMuted && DS.Match.isMuted()) { return; }
+    if (mp3.cur && mp3Ok(mp3.cur)) {
+      var rec = mp3El(mp3.cur);
+      if (rec) {
+        rec.goal = mp3VolOf(mp3.cur);
+        if (rec.goal > 0 && rec.el.paused && unlocked && !hidden) {
+          var pr = null;
+          try { pr = rec.el.play(); } catch (eRv) { pr = null; }
+          if (pr && pr['catch']) { pr['catch'](function (err) { mp3PlayFail(mp3.cur, err); }); }
+        }
+        mp3Start();
+      }
+    }
+    if (A && bgN && playing) {
+      try { bgN.gain.setTargetAtTime(level(), A.currentTime, 0.04); } catch (eRv2) { /* 무시 */ }
+    }
+  }
   function refreshMute() {
     var muted = !!(DS.Match && DS.Match.isMuted && DS.Match.isMuted());
     if (muted) {
@@ -1388,6 +1413,7 @@
         t: Math.round((mEl.el.currentTime || 0) * 10) / 10, dur: Math.round((mEl.el.duration || 0) * 10) / 10,
         ready: mEl.el.readyState, loop: !!mEl.el.loop } : null,
       theme: want, playing: !!playing, half: !!half, muted: muted, intensity: inten ? 'climax' : 'normal',
+      bgmAmount: Math.round(bgmAmt() * 100) / 100,
       ctx: A ? A.state : 'none', gain: bgN ? Math.round(bgN.gain.value * 100) / 100 : 0,
       duck: duckN ? Math.round(duckN.gain.value * 100) / 100 : 0,
       step: step, notes: notes, unlocked: unlocked, hidden: hidden,
@@ -1426,7 +1452,7 @@
   }
 
   DS.Bgm = {
-    play: play, stop: stop, setHalf: setHalf, setIntensity: setIntensity, duck: duck, refreshMute: refreshMute,
+    play: play, stop: stop, setHalf: setHalf, setIntensity: setIntensity, duck: duck, refreshMute: refreshMute, refreshVolume: refreshVolume,
     unlock: unlock, onHide: onHide, onShow: onShow, state: state, meter: meter, score: score,
     /* v150 QA — 실제 MP3 레이어 상태(엘리먼트별 재생·볼륨·준비상태·오류) */
     v150: function () {

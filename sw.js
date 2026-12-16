@@ -1,5 +1,5 @@
 /*! 꼬마일레븐 FC v182 — 버그 4건(방출 차익·음수 표기·하프타임 클릭·버전 표기). v180 이전 — 경기력 체감 UP: 완급 대비·역할 연쇄 콤보·리드 패스·대형 변신·0.8초 태그. 축구 구단 경영 RPG 서비스워커(오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v191-20261216-1';
+var CACHE = 'dot-soccer-v192-20261216-1';
 /* v151d — 마이팀 힌트·헤더 겹침, 방출 시트 하단, 창단 국가 16개, 결과서 폼 배지, 이적시장 표기, 포메이션 재배치 */
 self.addEventListener('install', function (e) {
   e.waitUntil(
@@ -85,6 +85,9 @@ self.addEventListener('install', function (e) {
         './css/v190.css?v=190&b=221',
         './css/v191.css?v=191&b=222',
         './js/i18n/v191-tags.js?v=191&b=222',
+        './css/v192.css?v=192&b=223',
+        './js/i18n/v192-tags.js?v=192&b=223',
+        './js/v192.js?v=192&b=223',
         './js/i18n/v180-en.js?v=180&b=211',
         './css/v181.css?v=181&b=212',
         './css/v182.css?v=182&b=213',
