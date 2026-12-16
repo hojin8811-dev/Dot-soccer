@@ -1,0 +1,182 @@
+/*! 꼬마일레븐 FC v189 — 단계별 해금(1R→2R→3R) · 창단 뽑기 긴장감 연출 · 배속/튜토리얼 UI
+   ─ 겉모습만 더한다(게임 로직·밸런스 수치는 js/game.js·js/match.js 의 v189 주석 참고).
+   · 잠금 배지: 좌측 탭(.tb-lock) · 로비 타일(.lb-lock) · 작은 버튼(.lb-mlock / .in-lock)
+   · 해금 축하 배너(.obn-banner) · 잠금 카드(.obn-lockcard)
+   · 창단 뽑기: 등급 금빛 글로우 · 에이스 보랏빛 글로우 + "✨ 에이스 발탁!" 배지 · 딜인/공개 애니메이션 */
+
+/* ══════════════ ① 초반 단계별 해금 — 잠금 표시 ══════════════ */
+.tabbar button.locked .tb-ico,
+#tabbar button.locked .tb-ico {
+  filter: grayscale(.9) brightness(.55);
+  opacity: .72;
+  box-shadow: none;
+}
+.tabbar button.locked span,
+#tabbar button.locked span { color: rgba(226, 240, 214, .55); }
+.tabbar button.locked.on,
+#tabbar button.locked.on {
+  box-shadow: inset 0 0 0 1.5px rgba(242, 201, 106, .35);
+  background: rgba(12, 34, 27, .6);
+}
+.tabbar button .tb-lock {
+  position: absolute; top: 0; right: -3px; z-index: 2;
+  display: inline-flex; align-items: center; gap: 1px;
+  font-style: normal; font-size: 6.5px; font-weight: 900; line-height: 1.1;
+  letter-spacing: -.25px; white-space: nowrap; pointer-events: none;
+  color: #ffe6a8; background: rgba(6, 22, 17, .94);
+  border: 1px solid rgba(242, 201, 106, .62); border-radius: 6px;
+  padding: 2px 3px; box-shadow: 0 2px 5px rgba(0, 0, 0, .55);
+}
+
+/* 로비 타일 — 잠금 */
+#screen-home .lb-tile.locked .lb-art { filter: grayscale(.88) brightness(.52) saturate(.4); }
+#screen-home .lb-tile.locked .lb-shade { background: linear-gradient(180deg, rgba(3, 12, 10, .62) 0%, rgba(3, 12, 10, .34) 44%, rgba(2, 9, 8, .90) 100%); }
+#screen-home .lb-tile.locked .lb-ico { filter: grayscale(.9) brightness(.65) drop-shadow(0 2px 4px rgba(0, 0, 0, .75)); opacity: .7; }
+#screen-home .lb-tile.locked .lb-ttl { color: rgba(255, 248, 230, .58); }
+#screen-home .lb-tile.locked .lb-sub { color: rgba(226, 241, 212, .50); }
+#screen-home .lb-tile.locked .lb-go { opacity: .45; }
+#screen-home .lb-tile .lb-lock {
+  position: absolute; left: 8px; top: 50%; transform: translateY(-42%); z-index: 2;
+  display: inline-flex; align-items: center; gap: 2px;
+  font-style: normal; font-size: 9px; font-weight: 900; letter-spacing: -.2px; white-space: nowrap;
+  color: #ffe6a8; background: rgba(6, 22, 17, .90);
+  border: 1px solid rgba(242, 201, 106, .66); border-radius: 99px;
+  padding: 2px 7px; box-shadow: 0 2px 7px rgba(0, 0, 0, .5);
+}
+
+/* 로비 히어로 작은 버튼(스카우팅 · 전술 덱) — 2R 개방 */
+#screen-home .lb-mini button.obn-mini.locked { color: rgba(255, 248, 230, .52); box-shadow: inset 0 0 0 1.5px rgba(184, 142, 54, .30); }
+#screen-home .lb-mini button.obn-mini.locked img.lb-mi { filter: grayscale(1) opacity(.5); }
+#screen-home .lb-mini button.obn-mini { position: relative; }
+#screen-home .lb-mini button.obn-mini.locked { overflow: visible; }
+#screen-home .lb-mini button .lb-mlock {
+  position: absolute; top: 1px; right: 2px; z-index: 2; margin: 0;
+  display: inline-flex; align-items: center; font-style: normal;
+  font-size: 6.5px; font-weight: 900; letter-spacing: -.2px; white-space: nowrap;
+  color: #ffe6a8; background: rgba(6, 22, 17, .92);
+  border: 1px solid rgba(242, 201, 106, .60); border-radius: 99px;
+  padding: 1px 4px; box-shadow: 0 1px 4px rgba(0, 0, 0, .5);
+}
+.btn .in-lock {
+  display: inline-flex; align-items: center; font-style: normal;
+  font-size: 7px; font-weight: 900; letter-spacing: -.2px; white-space: nowrap;
+  color: #ffe6a8; background: rgba(6, 22, 17, .90);
+  border: 1px solid rgba(242, 201, 106, .60); border-radius: 99px;
+  padding: 1px 4px; margin-left: 3px; vertical-align: 1px;
+}
+.btn.locked { opacity: .62; }
+
+/* 구단 정보 — 잠긴 스카우팅 카드 */
+.obn-lockcard {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  border-color: rgba(242, 201, 106, .35);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, .015));
+}
+.obn-lockcard b { font-size: 11px; font-weight: 900; color: #ffe6a8; }
+.obn-lockcard span { font-size: 9.5px; font-weight: 700; color: #a9b9ae; }
+
+/* 해금 축하 배너(로비 윗줄) */
+#screen-home .lb-toprow > .obn-banner {
+  flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 5px;
+  margin: 0 0 5px; padding: 0 9px; min-height: 27px;
+  border-radius: 9px; border: 1px solid rgba(226, 184, 255, .62);
+  background: linear-gradient(90deg, rgba(112, 62, 196, .55), rgba(18, 74, 56, .88));
+  color: #fff3d6; font: inherit; cursor: pointer; white-space: nowrap; overflow: hidden;
+  box-shadow: 0 0 14px rgba(170, 110, 255, .28), inset 0 1px 0 rgba(255, 255, 255, .12);
+  animation: v189-bannerIn .45s cubic-bezier(.2, .8, .25, 1) both;
+}
+#screen-home .lb-toprow > .obn-banner b { font-size: 10px; font-weight: 900; color: #ffe08a; flex: 0 0 auto; }
+#screen-home .lb-toprow > .obn-banner span { font-size: 9px; font-weight: 800; color: #eaf3e6; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#screen-home .lb-toprow > .obn-banner em { font-style: normal; font-size: 8.5px; font-weight: 900; color: #c8f169; margin-left: 2px; flex: 0 0 auto; }
+@keyframes v189-bannerIn {
+  from { opacity: 0; transform: translateY(-6px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+@media (max-width: 700px), (max-height: 375px) {
+  #screen-home .lb-toprow > .obn-banner span { display: none; }
+}
+
+/* ══════════════ ② 창단 뽑기(3/3) 긴장감 연출 ══════════════ */
+/* 카드 등장 — 한 장씩 살짝 늦게 떨어진다 */
+@keyframes v189-deal {
+  from { opacity: 0; transform: translateY(14px) scale(.93); }
+  to { opacity: 1; transform: none; }
+}
+#m-sec .fdd-grid .fdd-card { animation: v189-deal .36s cubic-bezier(.2, .8, .25, 1) backwards; }
+#m-sec .fdd-grid .fdd-card:nth-child(2) { animation-delay: .05s; }
+#m-sec .fdd-grid .fdd-card:nth-child(3) { animation-delay: .10s; }
+#m-sec .fdd-grid .fdd-card:nth-child(4) { animation-delay: .15s; }
+#m-sec .fdd-grid .fdd-card:nth-child(5) { animation-delay: .20s; }
+
+/* 뒷면 — 누르고 싶어지는 숨쉬는 금빛 ? */
+@keyframes v189-backPulse {
+  0%, 100% { box-shadow: inset 0 0 0 1px rgba(240, 193, 90, .22), 0 0 6px rgba(240, 193, 90, .10); }
+  50% { box-shadow: inset 0 0 0 1px rgba(255, 217, 124, .55), 0 0 14px rgba(240, 193, 90, .30); }
+}
+#m-sec .fdd-card:not(.on) .fdd-back { animation: v189-backPulse 1.9s ease-in-out infinite; }
+#m-sec .fdd-card:not(.on):active { transform: scale(.97); }
+#m-sec .fdd-card.on { cursor: default; }
+
+/* 앞면 — 금급 카드는 금빛 호흡 글로우, 에이스는 보랏빛+금빛 글로우 */
+#m-sec .fdd-front { position: relative; }
+@keyframes v189-goldGlow {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(255, 217, 124, .85), 0 0 12px rgba(240, 193, 90, .45), inset 0 1px 0 rgba(255, 255, 255, .14); }
+  50% { box-shadow: 0 0 0 1px rgba(255, 232, 160, 1), 0 0 22px rgba(255, 205, 90, .72), inset 0 0 16px rgba(255, 214, 120, .16); }
+}
+#m-sec .fdd-card.on.geum .fdd-front {
+  border-color: #ffd97c;
+  animation: v189-goldGlow 2.1s ease-in-out infinite;
+}
+@keyframes v189-aceGlow {
+  0%, 100% { box-shadow: 0 0 0 1.5px rgba(226, 184, 255, .90), 0 0 16px rgba(176, 104, 255, .60), inset 0 0 14px rgba(226, 184, 255, .16); }
+  50% { box-shadow: 0 0 0 2px rgba(255, 224, 150, .95), 0 0 28px rgba(196, 120, 255, .85), 0 0 44px rgba(255, 205, 100, .35), inset 0 0 20px rgba(226, 184, 255, .24); }
+}
+#m-sec .fdd-card.on.ace .fdd-front {
+  border-color: #e2b8ff;
+  background: linear-gradient(180deg, #2a1b45, #1a1230 60%, #0b2822);
+  animation: v189-aceGlow 1.7s ease-in-out infinite;
+}
+#m-sec .fdd-card.on.ace .fdd-in { transform: rotateY(180deg) scale(1.035); }
+/* 공개 순간 — 밝게 번쩍이며 떠오른다 */
+@keyframes v189-reveal {
+  0% { filter: brightness(2.4) saturate(1.3); }
+  100% { filter: none; }
+}
+@keyframes v189-revealPop {
+  0% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-5px) scale(1.05); }
+  100% { transform: translateY(0) scale(1); }
+}
+#m-sec .fdd-card.reveal .fdd-front { animation: v189-reveal .5s ease-out; }
+#m-sec .fdd-card.reveal { animation: v189-revealPop .42s cubic-bezier(.2, .8, .25, 1); }
+#m-sec .fdd-card.on.ace.reveal .fdd-front { animation: v189-aceGlow 1.7s ease-in-out infinite, v189-reveal .5s ease-out; }
+
+/* "✨ 에이스 발탁!" 배지 */
+#m-sec .fdd-ace {
+  position: absolute; left: 50%; top: 4px; z-index: 3;
+  transform: translateX(-50%) rotate(-3deg);
+  font-style: normal; font-size: 7.5px; font-weight: 900; letter-spacing: -.25px; white-space: nowrap;
+  color: #2a103f; padding: 2px 5px; border-radius: 99px;
+  background: linear-gradient(100deg, #ffe08a, #ffc857 45%, #d9a4ff);
+  border: 1px solid rgba(255, 244, 204, .95);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .5), 0 0 12px rgba(214, 150, 255, .65);
+  animation: v189-aceBadge 1.5s ease-in-out infinite alternate;
+}
+@keyframes v189-aceBadge {
+  from { transform: translateX(-50%) rotate(-3deg) scale(1); }
+  to { transform: translateX(-50%) rotate(-3deg) scale(1.07); }
+}
+@media (max-width: 800px), (max-height: 375px) {
+  #m-sec .fdd-ace { font-size: 6.5px; padding: 1px 4px; top: 3px; }
+}
+
+/* 완료 화면 미니 카드 — 에이스 자리 표시(반짝) */
+#m-sec .fdd-mini.ace {
+  border-color: #d9a4ff;
+  box-shadow: 0 0 12px rgba(180, 110, 255, .45), inset 0 0 10px rgba(226, 184, 255, .12);
+  position: relative;
+}
+#m-sec .fdd-mini.ace::after {
+  content: '✨'; position: absolute; top: 2px; right: 4px; font-size: 10px;
+  filter: drop-shadow(0 0 4px rgba(255, 220, 140, .8));
+}

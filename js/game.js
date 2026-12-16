@@ -719,6 +719,8 @@
       season: 1,
       round: 0,
       seasonOver: false,
+      /* v189 — 초반 라운드 단계별 해금(1R → 2R → 3R). 새 구단은 1R(공식전+마이팀)부터 */
+      onboard: { stage: 1, seen: 1, toasted: 1, cut: 1, skip: false },
       /* v133 — 파산 위기: 리그 경기 주급을 전액 못 주면 +1, 전액 지급하면 0.
          3회째에 파산 시트가 뜼다(1~3시즌 보호 · 4시즌부터 실제 파산). */
       bankruptStreak: 0,
@@ -1173,6 +1175,20 @@
       if (!d.facilities) { d.facilities = { training: 0, medical: 0, shop: 0, fanclub: 0, cafe: 0 }; }
       if (!d.dex) { d.dex = { players: {}, emblems: {}, kits: {} }; }
       if (!d.totals) { d.totals = { matches: 0, wins: 0, draws: 0, losses: 0, goals: 0, conceded: 0 }; }
+      /* v189 — 초반 단계별 해금 상태. 기존 세이브는 진행도(라운드·경기 수·시즌)에 맞춰 열어 두고
+         이미 지나온 단계의 축하 배너는 다시 띄우지 않는다(진행 중이던 유저를 막지 않는다). */
+      (function () {
+        var ob = (d.onboard && typeof d.onboard === 'object') ? d.onboard : (d.onboard = {});
+        var r0 = d.round || 0, m0 = (d.totals && d.totals.matches) || 0;
+        var earned = (r0 >= 2 || m0 >= 2 || (d.season || 1) > 1) ? 3 : ((r0 >= 1 || m0 >= 1) ? 2 : 1);
+        if (typeof ob.stage !== 'number' || !isFinite(ob.stage) || ob.stage < 1 || ob.stage > 3) { ob.stage = earned; }
+        if (ob.stage < earned) { ob.stage = earned; }
+        if (typeof ob.seen !== 'number' || ob.seen < 1 || ob.seen > 3) { ob.seen = ob.stage; }
+        if (typeof ob.toasted !== 'number' || ob.toasted < 1 || ob.toasted > 3) { ob.toasted = ob.stage; }
+        if (typeof ob.cut !== 'number' || ob.cut < 1 || ob.cut > 3) { ob.cut = ob.stage; }
+        if (ob.cut < ob.stage) { ob.cut = ob.stage; }
+        if (typeof ob.skip !== 'boolean') { ob.skip = false; }
+      })();
       if (!d.career) { d.career = []; }
       if (!d.combos) { d.combos = []; }
       if (!d.deck || !d.deck.length) { d.deck = DS.DEFAULT_DECK.slice(); }
@@ -2321,6 +2337,140 @@
     return Math.round(clamp(f.metrics.press * 0.10 + f.metrics.tempo * 0.075 + 2, 5, 26));
   }
 
+  /* ═════════════ v189 — 초반 라운드 단계별 해금 (1R → 2R → 3R) ═════════════
+     1R(첫 리그 경기 전): 공식전(킥오프) + 마이팀만 개방.
+     2R(첫 경기 완료 후): 이적시장 · 스카우팅 · 전술 덱 개방.
+     3R(두 경기 완료 후): 클럽 · S매치 · 유소년 · 전체 기능 개방.
+     기존 세이브·관리자(?admin=1)·[모두 열기]·?unlock=1 은 막지 않는다. */
+  var ONBOARD_URL_SKIP = /(?:^|[?&])(?:onboard=skip|unlock=1)(?:&|$)/.test((global.location && global.location.search) || '');
+  var ONBOARD_LOCKS = {
+    shop: { stage: 2, label: '이적시장' },
+    scout: { stage: 2, label: '스카우팅' },
+    deck: { stage: 2, label: '전술 덱' },
+    club: { stage: 3, label: '클럽' },
+    smatch: { stage: 3, label: 'S매치' },
+    youth: { stage: 3, label: '유소년 아카데미' },
+    record: { stage: 3, label: '명예의 전당 · 기록' }
+  };
+  var ONBOARD_TABKEY = { shop: 'shop', club: 'club', smatch: 'smatch' };
+  function onboardState() {
+    if (!S) { return { stage: 3, seen: 3, toasted: 3, cut: 3, skip: false }; }
+    if (!S.onboard || typeof S.onboard !== 'object') { S.onboard = {}; }
+    var o = S.onboard;
+    if (typeof o.stage !== 'number' || !isFinite(o.stage) || o.stage < 1 || o.stage > 3) { o.stage = 1; }
+    if (typeof o.seen !== 'number' || !isFinite(o.seen) || o.seen < 1 || o.seen > 3) { o.seen = o.stage; }
+    if (typeof o.toasted !== 'number' || !isFinite(o.toasted) || o.toasted < 1 || o.toasted > 3) { o.toasted = o.stage; }
+    if (typeof o.cut !== 'number' || !isFinite(o.cut) || o.cut < 1 || o.cut > 3) { o.cut = o.stage; }
+    if (typeof o.skip !== 'boolean') { o.skip = false; }
+    return o;
+  }
+  function onboardEarnedStage() {
+    if (!S) { return 3; }
+    var r = S.round || 0;
+    if (r >= 2) { return 3; }
+    if (r >= 1) { return 2; }
+    return 1;
+  }
+  function onboardRealStage() {
+    if (!S) { return 3; }
+    var o = onboardState();
+    return Math.max(1, Math.min(3, Math.max(o.stage, onboardEarnedStage())));
+  }
+  function onboardStage() {
+    if (!S) { return 3; }
+    var o = onboardState();
+    if (o.skip || ONBOARD_URL_SKIP) { return 3; }
+    try { if (adminOn()) { return 3; } } catch (eObA) { /* 무시 */ }
+    return onboardRealStage();
+  }
+  function onboardCutPending() {
+    if (!S) { return 0; }
+    var o = onboardState();
+    if (o.skip || ONBOARD_URL_SKIP) { return 0; }
+    try { if (adminOn()) { return 0; } } catch (eObC) { /* 무시 */ }
+    var st = onboardRealStage();
+    return (st >= 2 && st > o.cut) ? st : 0;
+  }
+  function onboardLocked(key) {
+    var L = ONBOARD_LOCKS[key];
+    if (!L) { return false; }
+    return onboardStage() < L.stage;
+  }
+  function onboardWhenText(stage) {
+    return T(stage >= 3 ? '두 경기를 마치면 개방' : '첫 경기를 마치면 개방');
+  }
+  function onboardLockText(key) {
+    var L = ONBOARD_LOCKS[key] || { stage: 2, label: key };
+    return T('🔒 {name} — {round}에 열려요 ({when})', {
+      name: T(L.label), round: L.stage + 'R', when: onboardWhenText(L.stage)
+    });
+  }
+  function onboardBlock(key) {
+    if (!onboardLocked(key)) { return false; }
+    toast(onboardLockText(key));
+    return true;
+  }
+  function onboardSync() {
+    if (!S) { return 0; }
+    var o = onboardState(), e = onboardEarnedStage();
+    if (e > o.stage && !o.skip) { o.stage = e; }
+    return onboardStage();
+  }
+  function onboardBannerHTML() {
+    if (!S) { return ''; }
+    var o = onboardState();
+    if (o.skip || ONBOARD_URL_SKIP) { return ''; }
+    var st = onboardRealStage();
+    if (st <= o.seen || st <= 1) { return ''; }
+    var head = st >= 3 ? '3R 해금' : '2R 해금';
+    var desc = st >= 3 ? '클럽 · S매치 · 유소년 · 전체 기능 개방' : '이적시장 · 스카우팅 · 전술 덱 개방';
+    return '<button class="obn-banner" data-act="onboardok" title="' + esc(T('확인')) + '">' +
+      '<b>🎉 ' + esc(T(head)) + '</b><span>' + esc(T(desc)) + '</span><em>' + esc(T('확인')) + ' ✓</em></button>';
+  }
+  function onboardCelebrateToast() {
+    if (!S) { return false; }
+    var o = onboardState();
+    if (o.skip || ONBOARD_URL_SKIP) { return false; }
+    var st = onboardRealStage();
+    if (st <= o.toasted || st <= 1) { return false; }
+    o.toasted = st;
+    save();
+    var msg = st >= 3 ? '🎉 3R 해금 — 클럽 · S매치 · 유소년까지 모두 열렸습니다!'
+                      : '🎉 2R 해금 — 이적시장 · 스카우팅 · 전술 덱이 열렸습니다!';
+    toast(T(msg));
+    return true;
+  }
+  function onboardLockBadge(key, cls) {
+    if (!onboardLocked(key)) { return ''; }
+    var L = ONBOARD_LOCKS[key] || { stage: 2 };
+    return '<em class="' + (cls || 'lb-lock') + '">🔒 ' + esc(T('{round} 개방', { round: L.stage + 'R' })) + '</em>';
+  }
+  function onboardLockCardHTML(key) {
+    var L = ONBOARD_LOCKS[key] || { stage: 2, label: key };
+    return '<div class="card tight obn-lockcard"><b>🔒 ' + esc(T(L.label)) + '</b>' +
+      '<span>' + esc(T('{round}에 열려요 — {when}', { round: L.stage + 'R', when: onboardWhenText(L.stage) })) + '</span></div>';
+  }
+  function paintOnboardLocks() {
+    if (!S) { return; }
+    var st = onboardStage(), btns = document.querySelectorAll('#tabbar button[data-tab]'), i, b, key, L, locked, badge;
+    for (i = 0; i < btns.length; i++) {
+      b = btns[i]; key = ONBOARD_TABKEY[b.getAttribute('data-tab')];
+      L = key ? ONBOARD_LOCKS[key] : null;
+      locked = !!(L && st < L.stage);
+      b.classList.toggle('locked', locked);
+      badge = b.querySelector('.tb-lock');
+      if (locked) {
+        if (!badge) { badge = document.createElement('em'); badge.className = 'tb-lock'; b.appendChild(badge); }
+        badge.textContent = '🔒 ' + T('{round} 개방', { round: L.stage + 'R' });
+        badge.setAttribute('title', T('{round} 개방', { round: L.stage + 'R' }));
+        b.setAttribute('aria-disabled', 'true');
+      } else {
+        if (badge && badge.parentNode) { badge.parentNode.removeChild(badge); }
+        b.removeAttribute('aria-disabled');
+      }
+    }
+  }
+
   /* ═════════════════  헤더 ═════════════════ */
   function paintEmblems(root) {
     var list = (root || document).querySelectorAll('canvas[data-emblem]'), i, c, parts;
@@ -2789,17 +2939,17 @@
       /* v94 — 구단주 응원 팩(1회) 보유 뱃지 · 관리자 모드에서만 보이는 테스트 상점 진입 */
       (iapOwns('owner_pack') ? '<span class="tb-chip owner" title="구단주 응원 팩 보유 — 전용 엠블럼·유니폼 색 사용 가능">👑<em>구단주</em></span>' : '') +
       /* v188 — 화폐·상점·우편·쿠폰 아이콘을 al-office 2.5D 컬러 아이콘으로(선 아이콘 → 입체) */
-      (iapShopOn() ? '<button class="tb-chip tb-shop" data-act="iap" data-tab="sec" aria-label="구단 상점 열기" title="구단 상점 (테스트 기간 · 관리자 전용)"><img class="tb-al" src="assets/al/icons/chest_treasure.webp?v=188&b=219" alt="" width="15" height="15" draggable="false"><em>상점</em></button>' : '') +
-      '<button class="tb-chip gold" data-act="adsheet" title="보유 금화 · 광고 보고 지원금 (하루 3회)" aria-label="금화 — 광고 보고 지원금"><img class="tb-al" src="assets/al/icons/coins_pile.webp?v=188&b=219" alt="" width="15" height="15" draggable="false"><em>금화</em>' + fmt(S.money) +
+      (iapShopOn() ? '<button class="tb-chip tb-shop" data-act="iap" data-tab="sec" aria-label="구단 상점 열기" title="구단 상점 (테스트 기간 · 관리자 전용)"><img class="tb-al" src="assets/al/icons/chest_treasure.webp?v=189&b=220" alt="" width="15" height="15" draggable="false"><em>상점</em></button>' : '') +
+      '<button class="tb-chip gold" data-act="adsheet" title="보유 금화 · 광고 보고 지원금 (하루 3회)" aria-label="금화 — 광고 보고 지원금"><img class="tb-al" src="assets/al/icons/coins_pile.webp?v=189&b=220" alt="" width="15" height="15" draggable="false"><em>금화</em>' + fmt(S.money) +
       '<i class="tb-ad' + (adRewardLeft('gold') > 0 ? '' : ' hide') + '">📺</i></button>' +
-      '<span class="tb-chip" title="팬 수"><img class="tb-al" src="assets/al/icons/star_badge.webp?v=188&b=219" alt="" width="15" height="15" draggable="false"><em>팬</em>' + fmt(S.fans) + '</span>' +
+      '<span class="tb-chip" title="팬 수"><img class="tb-al" src="assets/al/icons/star_badge.webp?v=189&b=220" alt="" width="15" height="15" draggable="false"><em>팬</em>' + fmt(S.fans) + '</span>' +
       /* v142 — 📬 우편함 · 공지: 오픈 선물·운영 보상·공지 소식을 한 곳에서. 새 소식은 빨간 배지 */
       '<button class="tb-chip tb-mail" data-act="mailbox" aria-label="우편함 · 공지 열기" title="우편함 · 공지">' +
-      '<img class="tb-al" src="assets/al/icons/letter_dispatch.webp?v=188&b=219" alt="" width="15" height="15" draggable="false"><em>우편함</em>' +
+      '<img class="tb-al" src="assets/al/icons/letter_dispatch.webp?v=189&b=220" alt="" width="15" height="15" draggable="false"><em>우편함</em>' +
       '<i class="tb-gb' + (mbN ? '' : ' hide') + '">' + (mbN > 99 ? '99+' : mbN) + '</i></button>' +
       /* v151 — 🎟 쿠폰: 오픈 기념 쿠폰 코드 입력 창구(어느 탭에서든 상단바에서 연다 · 남은 쿠폰 수 배지) */
       '<button class="tb-chip tb-coupon" data-act="couponsheet" aria-label="' + esc(T('쿠폰')) + '" title="' + esc(T('쿠폰 등록')) + '">' +
-      '<img class="tb-al" src="assets/al/icons/stadium_ticket.webp?v=188&b=219" alt="" width="15" height="15" draggable="false"><em>' + esc(T('쿠폰')) + '</em>' +
+      '<img class="tb-al" src="assets/al/icons/stadium_ticket.webp?v=189&b=220" alt="" width="15" height="15" draggable="false"><em>' + esc(T('쿠폰')) + '</em>' +
       '<i class="tb-gb cpn' + (couponUsedList().length >= COUPON_CODES.length ? ' hide' : '') + '">' + (COUPON_CODES.length - couponUsedList().length) + '</i></button>' +
       /* v47 — 어느 탭에서든 한 번에 여는 초보 감독 도감 */
       /* v68 — 4단계 진행 배지(n/4)를 버튼 안에 접어 두고, 누르면 4단계 가이드 모달이 열린다 */
@@ -2904,6 +3054,7 @@
       '<div class="gd-foot2"><button class="btn primary sm gd-book bk-entry" data-act="guidebook">📖 구단 백과사전 열기</button>' +
       '<button class="btn sm gd-book" data-act="sectreplay">👩 비서 브리핑 다시 보기</button>' +
       '<button class="btn sm gd-book" data-act="opening">▶ 오프닝 다시 보기</button>' +
+      (onboardStage() < 3 ? '<button class="btn sm gd-book" data-act="onboardall" title="1R→3R 단계 잠금을 바로 모두 엽니다">🔓 모두 열기 (단계 건너뛰기)</button>' : '') +
       '<span>' + (pg.done >= pg.total ? '모두 끝냈습니다. 이제 원하는 대로 즐기세요' : '막히면 이 가이드 · 비서 브리핑 — 전술·컨디션·육성 공략이 한곳에') + '</span></div>',
       'gd-sheet');
   }
@@ -3085,7 +3236,7 @@
         bkSec('⏱', '경기 운영', '90분을 어떻게 쓰는가') +
         bkCards([
           ['교체 5명', '경기당 최대 <b>5명</b>. 하프타임 추천서는 체력 <b>62%</b>·후반 예상 55% 기준으로 같은 자리(◎) 벤치를 먼저, 없으면 비슷한 자리(○)·인접 자리(△) 미출전 벤치를 1:1로 제안합니다.'],
-          ['[자동] · 배속', '[자동]을 켜 두면 다음 경기도 켜진 채 시작합니다. 배속 <b>×1/×2/×4</b> — ×1·×2 는 무료, ×4 는 30일 감독 패스에서 열립니다(×1에서 90분 = 168초).'],
+          ['[자동] · 배속', '[자동]을 켜 두면 다음 경기도 켜진 채 시작합니다. 배속 <b>×1/×2/×4</b> — ×1·×2 는 무료, ×4 는 30일 감독 패스에서 열립니다(×1에서 90분 = 140초). 직전 경기에서 고른 배속은 다음 경기에도 기억됩니다(최초 ×2).'],
           ['전술 카드', '모멘텀을 쓰는 승부처 카드 <b>27종</b>(보급형 3 + 해금 24), 지속 <b>10~32초</b>. 새 구단은 <b>보급형 3장</b>만 보유하고, 나머지는 <b>전술 덱 편성</b>에서 금화로 해금합니다 — <b>1장째 6,000 · 2장째 10,000 · 3장째부터 15,000</b>. 경기당 개입은 감독 등급이 정합니다 — <b>동 3 · 은 4 · 금 5 · 레전드 6회</b>. 손패는 덱 6장에서 3장, <b>수동은 쿨타임 없음</b>. [자동]은 등급 간격(동 28 · 은 21 · 금 17 · 레 14분)으로 나눠 쏩니다.'],
           ['하프타임 팀 토크', '자동 개입 중이거나 지난 경기에서도 교체창·추천서의 회색 상자를 누르면 열립니다. 고른 한마디는 하프타임 창에 표시.'],
           ['승부처 전술 팁', '하프타임·후반에 한 줄 힌트를 띄웁니다(경기당 최대 2회). 이 백과사전 하단의 토글로 끄고 켭니다.']
@@ -3244,39 +3395,51 @@
             → 중간 이동 링크(secjump)를 걷어내고, 다음 › 로만 1/N → N/N → 시작(secTutFinish)까지
               설명만 이어지게 한다. 브리핑 안을 눌러도 화면이 튕겨 나가지 않는다.
      이미 브리핑을 마친 세이브(x.tut.done)에는 다시 뜨지 않고, 상단 [? 가이드] · 비서실에서 다시 본다. */
+  /* v189 — 첫 브리핑을 긴 6단계에서 **짧은 3단계**로 압축(텍스트 벽 해소).
+     자세한 규칙은 그대로 상단 [? 가이드] · 📖 구단 백과사전 · 비서실 '첫 브리핑 다시 보기'에서 본다. */
   function secTutDef() {
     if (SEC_TUT_CACHE) { return SEC_TUT_CACHE; }
+    /* v189 — 6단계 장문 → 1컷. 기능은 해금 순간마다 onboardCutDef 1컷으로 가르친다 */
     SEC_TUT_CACHE = [
     { k: 'hello', t: '감독님, 취임을 진심으로 축하드려요!',
       say: '감독님! 구단 비서 {name}입니다. 만나서 정말 반가워요!',
-      b: '감독님, 취임 첫 브리핑이에요! 꼭 챙기셔야 할 것 <b>다섯 가지만</b> 제가 차례대로 짚어 드릴게요. ' +
-        '아래 <b>다음 ›</b>을 누르면 한 단계씩 넘어가요 — 끝까지 쭉 들어보세요!' },
-    { k: 'squad', t: '① 선수는 제자리에 — 적성 8 이상',
-      say: '감독님, 좋은 선수도 자리를 잘못 잡으면 반값이에요.',
-      b: '<b>[마이팀]</b>에서 포메이션과 선발 11명을 볼 수 있어요. 주 포지션 <b>적성 8~9</b>면 능력이 그대로 나오고, 옆자리(적성 7)부터는 패스·슛이 살짝 흔들려요. 헷갈리면 <b>[자동 배치]</b> 한 번이면 끝! 포지션 변경은 선수 상세창의 <b>🔄 포지션 변경</b>, 경기 중에는 <b>교체 5명</b>까지 쓸 수 있어요.' },
-    { k: 'cond', t: '② 컨디션은 돈보다 시간, 첫 경기는 [킥오프]',
-      say: '감독님, 컨디션이 ' + COND_GATE + ' 아래면 킥오프가 잠겨요.',
-      /* 수치(REST_GAIN · DRINK_PRICE)는 아래쪽에서 정의되므로 카드를 그릴 때 읽는다 */
-      b: function () {
-        return '경기마다 컨디션이 빠져요(' + condCostText() + '). 공식전 첫 화면의 <b>💚 컨디션 회복</b>을 누르면 이번 라운드 <b>무료 회복(+' + REST_GAIN +
-          ')</b>, 이미 썼다면 <b>드링크 ' + fmt(DRINK_PRICE) + '</b>(+' + DS.V106.drinkGain + ')가 열려요. 급할 땐 선수 상세창의 <b>💚 컨디션 회복</b>으로 한 명만 <b>' + fmt(HEAL_PRICE) + '</b>에 +' + HEAL_GAIN + ' 회복할 수도 있어요. <b>[킥오프]</b>를 누르면 90분이 시작되고, 화면 위 <b>×1 · ×2 · ×3</b>으로 빨리 감을 수 있어요.';
-      } },
-    { k: 'market', t: '③ 이적시장은 창이 열릴 때만, 유소년은 미래의 주전',
-      say: '감독님, 급하게 사지 않아도 돼요. 때가 있어요.',
-      b: function () {
-        var a = MKT_WINDOWS[0], c = MKT_WINDOWS[1];
-        return '이적시장은 <b>' + a.short + ' ' + a.from + '~' + a.to + '라운드</b>와 <b>' + c.short + ' ' + c.from + '~' + c.to +
-          '라운드</b>에만 열려요. 그 밖에는 마감이라 영입·협상이 잠깁니다. 대신 <b>클럽 &gt; 유소년</b>에서 유망주를 키워 보세요 — <b>U-18 2군 리그</b>에서 1군보다 20% 더 빠르게 자라고, 크면 <b>1군 승격</b>으로 바로 쓸 수 있어요.';
-      } },
-    { k: 'smatch', t: '④ 리그 밖에도 성장 루트가 있어요',
-      say: '감독님, 리그만 뛰면 성장이 조금 아쉬워요.',
-      b: '<b>[S매치]</b>에서 <b>친선 경기 · 챌린지 매치(보상 2배) · 유저 대전</b>을 돌려 보상과 경험을 챙기세요. 시즌 중 <b>FA컵</b>은 단판 승부(무승부는 승부차기)라 보상이 큽니다. 리그 일정과 별개라 부담 없이 도전하셔도 돼요.' },
-    { k: 'ready', t: '⑤ 이제 첫 경기만 남았어요',
-      say: '감독님, 준비는 끝났어요. 저는 벤치에서 응원할게요!',
-      b: '막히면 상단 <b>[? 가이드]</b>의 <b>📖 구단 백과사전</b>과 <b>비서실</b>의 <b>첫 브리핑 다시 보기</b>를 열어 보세요. ' +
-        '이제 <b>[공식전]</b>에서 <b>킥오프</b>를 누르면 첫 경기가 시작돼요 — 저는 벤치에서 응원하고 있을게요, 감독님!' }
+      b: '지금은 <b>[마이팀]</b>에서 선수만 확인하고, 바로 <b>[공식전] → [킥오프]</b>만 누르시면 됩니다! 더 자세한 규칙은 상단 <b>[? 가이드]</b>에 있어요.' }
   ];
     return SEC_TUT_CACHE;
+  }
+  /* v189 — 2R·3R 해금 순간의 비서 1컷 안내 */
+  function onboardCutDef(stage) {
+    if (stage >= 3) {
+      return {
+        k: 'ob3', t: '🎉 3R 해금 — 클럽 · S매치 · 유소년 전체 개방',
+        say: '감독님, 클럽·유소년·S매치까지 모든 구단 기능이 열렸어요!',
+        b: '좌측 <b>클럽 · S매치</b> 탭과 로비의 <b>유소년 아카데미 · 명예의 전당</b>까지 모두 열렸어요. 이제 구단을 마음껏 키워 보세요!'
+      };
+    }
+    return {
+      k: 'ob2', t: '🎉 2R 해금 — 이적시장 · 스카우팅 · 전술 덱',
+      say: '감독님, 이적시장과 전술 덱이 열렸어요! 선수를 영입하거나 전술 카드를 세팅해 보세요.',
+      b: '좌측 <b>이적시장</b> 탭과 로비의 <b>스카우팅 · 전술 덱</b> 버튼이 열렸어요. 첫 경기에서 아쉬웠던 자리를 채워 보세요!'
+    };
+  }
+  function onboardCutPanelHTML(stage) {
+    var s = onboardCutDef(stage), sec = secCur();
+    return '<div class="st-head">' +
+        '<div class="st-who"><span class="st-face" style="' + secFaceBg(sec) + '"></span><b class="st-nm">' + esc(sec.name) + '</b>' +
+        '<span class="st-role">' + esc(sec.role) + '</span></div>' +
+        '<div class="st-step"><em>' + (stage >= 3 ? '3R' : '2R') + ' 해금</em></div></div>' +
+      '<h1 class="st-title">' + esc(T(s.t)) + '</h1>' +
+      '<div class="st-say">“' + esc(T(s.say)) + '”</div>' +
+      '<div class="st-txt">' + s.b + '</div>' +
+      '<div class="st-foot"><span class="st-hint">' + esc(T('자세한 규칙은 [? 가이드]에서')) + '</span>' +
+        '<div class="st-btns"><button class="st-btn go" data-act="onboardcutok">' + esc(T('확인')) + ' ›</button></div></div></div>';
+  }
+  function onboardCutOpen(stage) {
+    if (!document.getElementById('m-sec')) { return false; }
+    stage = stage || onboardCutPending();
+    if (!stage) { return false; }
+    secStagePaint('a', onboardCutPanelHTML(stage));
+    return true;
   }
 
   function secArt(sec) { return (sec && sec.art) || 'assets/secretaries/sec_haneul.webp'; }
@@ -3472,22 +3635,14 @@
   }
   function secTutFinish() {
     var x = secState(), g = guideState();
-    /* v127 — 아직 백과사전을 보지 않은 **새 구단**이면, 첫 브리핑(또는 건너뛰기)을 닫고
-       곧바로 📖 구단 백과사전을 연다. 한 번 본 뒤에는 다시 자동으로 열지 않고,
-       기존 구단이 비서실에서 '첫 브리핑 다시 보기'를 끝낸 경우에도 열지 않는다(runs > 0). */
-    var firstBook = !g.bookSeen && !(x.tut.runs > 0);
+    /* v189 — 첫 브리핑이 1컷으로 줄어서 백과사전을 자동으로 열지 않는다(읽을 것을 몰아 주지 않는다).
+       상세 규칙은 [? 가이드] · 비서실에서 원할 때 열어 본다. */
     x.tut.done = true; x.tut.step = 0; x.tut.runs = (x.tut.runs || 0) + 1;
     save();
     secAnimatedClose(function () {
       renderHeader();
       if (currentTab === 'home') { renderHome(); }
-      if (firstBook) {
-        g.bookSeen = 1; save();
-        guideBookModal('grow');
-        toast('📖 구단 백과사전 — 첫 브리핑에서 다 못 담은 규칙은 여기서 확인하세요');
-      } else {
-        toast('비서 브리핑 완료 · 언제든 [👩 비서]에서 다시 볼 수 있습니다');
-      }
+      toast(T('비서 브리핑 완료 · 자세한 규칙은 [? 가이드]에서 볼 수 있어요'));
       giftTryOpen();        /* v141b — 창단식·브리핑을 마치고 로비로 나오는 순간 오픈 선물 */
     });
   }
@@ -4113,6 +4268,18 @@
     for (i = 0; i < fdDraftFlips.length; i++) { if (fdDraftFlips[i]) { n++; } }
     return n;
   }
+  /* v189 — 에이스 = 카드 다섯 장 중 가장 높은 OVR(동점이면 잠재력) 선수 한 명 */
+  function fdDraftAceIndex() {
+    if (!fdDraftCards || !fdDraftCards.length) { return -1; }
+    var i, p, sc, best = -1, bs = -1e9;
+    for (i = 0; i < fdDraftCards.length; i++) {
+      p = fdDraftCards[i] && fdDraftCards[i].p;
+      if (!p) { continue; }
+      sc = DS.ratingOf(p) * 100 + (DS.potOf(p) || 0);
+      if (sc > bs) { bs = sc; best = i; }
+    }
+    return best;
+  }
   /* v168c ② — 창단 선수 뽑기가 정원 18명을 넘지 않도록 '누가 자리를 비우는지'를 미리 계산한다.
      fdSignPlayer 와 똑같은 규칙(같은 포지션 그룹의 최약체 · 선발이면 선발부터)을 가상 명단에서 돌린다.
      v169 ⑤ — 방금 뽑힌 카드는 후보에서 빼고, 창단 전부터 있던 선수만 자리를 비운다.
@@ -4162,11 +4329,13 @@
      v168b까지는 `?` 뒷면 뒤에 앞면이 그대로 들어 있어 요소 검사로 미리 읽혔다. */
   function fdDraftCardInner(c, i, plan) {
     var p = c.p, R = DS.RARITY[p.rarity], ovr = DS.ratingOf(p), on = !!(fdDraftFlips && fdDraftFlips[i]);
+    var ace = (i === fdDraftAceIndex());
     return '<span class="fdd-in">' +
       '<span class="fdd-face fdd-back"><b class="fdd-q">?</b><em>' + c.pos + '</em><i>눌러서 확인</i></span>' +
       (on
         ? '<span class="fdd-face fdd-front">' +
             '<span class="fdd-art" style="background-image:url(\'' + DS.Art.portraitSrc(p) + '\')">' + fdDraftSwapTag(i, plan) + '</span>' +
+            (ace ? '<em class="fdd-ace">' + esc(T('✨ 에이스 발탁!')) + '</em>' : '') +
             '<span class="fdd-rar" style="color:' + R.color + '">' + R.name + '</span>' +
             '<b class="fdd-nm">' + esc(p.name) + '</b>' +
             '<span class="fdd-meta"><i class="fdd-pos">' + p.pos + '</i><b class="fdd-ov">' + ovr + '</b>' +
@@ -4177,8 +4346,9 @@
       '</span>';
   }
   function fdDraftCardHTML(c, i, plan) {
-    var p = c.p;
-    return '<button class="fdd-card' + (p.rarity === 'geum' ? ' geum' : (p.rarity === 'eun' ? ' eun' : '')) + (fdDraftFlips[i] ? ' on' : '') + '" data-act="fddflip" data-i="' + i + '">' +
+    var p = c.p, ace = (i === fdDraftAceIndex());
+    return '<button class="fdd-card' + (p.rarity === 'geum' ? ' geum' : (p.rarity === 'eun' ? ' eun' : '')) +
+      (fdDraftFlips[i] ? ' on' : '') + (ace && fdDraftFlips[i] ? ' ace' : '') + '" data-act="fddflip" data-i="' + i + '">' +
       fdDraftCardInner(c, i, plan) + '</button>';
   }
   /* v168 ④ — 뽑기 안내 한 줄을 한 곳에서 만든다.
@@ -4215,22 +4385,37 @@
   }
   function fdDraftOpen() {
     if (!document.getElementById('m-sec')) { return false; }
+    /* v189 — 뽑기 연출용 효과음 미리 디코드 */
+    try { if (DS.Sfx188) { DS.Sfx188.load('card_flip'); DS.Sfx188.load('fanfare'); DS.Sfx188.load('victory'); } } catch (eDsnd) { /* 무시 */ }
     secStagePaint('f', fdDraftHTML(), false);
     return true;
   }
   function fdDraftFlip(i, el) {
-    var n;
+    var n, isAce;
     i = parseInt(i, 10);
     if (!fdDraftCards || i < 0 || i >= fdDraftCards.length || fdDraftFlips[i]) { return; }
     fdDraftFlips[i] = true;
+    isAce = (i === fdDraftAceIndex());
     fdDraftPersist();            /* v176 ⑦ — 뒤집은 카드는 새로고침해도 그대로 */
     if (el) {
       /* v168c ②(P2) — 뒤집는 순간에만 앞면을 만든다. 뒤집기 전 DOM 에는 이름·OVR·잠재가 없다. */
       el.innerHTML = fdDraftCardInner(fdDraftCards[i], i, fdDraftPlan());
       void el.offsetWidth;        /* 앞면을 넣은 뒤 리플로우를 한 번 강제 — 회전 애니메이션이 살아 있다 */
       el.classList.add('on');
+      if (isAce) { el.classList.add('ace'); }
+      el.classList.add('reveal');
+      /* v189 — 공개 연출 사운드(v188 al-office 효과음): 카드 뒤집기 · 에이스는 팡파르 */
+      try {
+        if (DS.Sfx188 && DS.Sfx188.play) {
+          DS.Sfx188.play('card_flip');
+          if (isAce) { DS.Sfx188.play('fanfare', 0.62, { delay: 0.14 }); }
+        }
+      } catch (eDs1) { /* 무시 */ }
     }
     n = fdDraftFlipCount();
+    if (n >= 5) {
+      try { if (DS.Sfx188 && DS.Sfx188.play) { DS.Sfx188.play('victory', 0.5, { delay: 0.22 }); } } catch (eDs2) { /* 무시 */ }
+    }
     var btn = document.getElementById('fdd-done');
     if (btn) { if (n >= 5) { btn.removeAttribute('disabled'); } else { btn.setAttribute('disabled', 'disabled'); } }
     var hint = document.querySelector('#m-sec .st-hint');
@@ -4391,11 +4576,15 @@
         '<button class="st-btn go" data-act="fddcommit">' + esc(T('이대로 시작하기')) + '</button></div></div></div>';
   }
   function fdDraftDoneHTML() {
-    var i, cards = '', p, R, outs = [];
+    var i, cards = '', p, R, outs = [], aceIdx = -1, aceBest = -1e9, aceSc;
+    for (i = 0; i < fdDraftAdded.length; i++) {
+      aceSc = DS.ratingOf(fdDraftAdded[i]) * 100 + (DS.potOf(fdDraftAdded[i]) || 0);
+      if (aceSc > aceBest) { aceBest = aceSc; aceIdx = i; }
+    }
     for (i = 0; i < fdDraftAdded.length; i++) {
       p = fdDraftAdded[i]; R = DS.RARITY[p.rarity];
       if (p.replaced) { outs.push(esc(p.replaced) + (p.replacedOvr ? ' OVR ' + p.replacedOvr : '')); }
-      cards += '<span class="fdd-mini ' + p.rarity + '"><span class="fdd-art" style="background-image:url(\'' + DS.Art.portraitSrc(p) + '\')"></span>' +
+      cards += '<span class="fdd-mini ' + p.rarity + (i === aceIdx ? ' ace' : '') + '"><span class="fdd-art" style="background-image:url(\'' + DS.Art.portraitSrc(p) + '\')"></span>' +
         '<b>' + esc(p.name) + '</b><span><i>' + p.pos + '</i><em style="color:' + R.color + '">' + R.name + '</em><u>OVR ' + DS.ratingOf(p) + '</u><em class="fdd-age">' + (p.age || 0) + '세</em></span></span>';
     }
     return '<div class="fdw-wrap"><div class="st-head"><div class="st-who"><span class="st-face" style="' + secFaceBg(secCur()) + '"></span>' +
@@ -7336,7 +7525,7 @@
           '<div class="nm">' + d.name + '</div>' +
           '<div class="mt">코스트 <em>' + d.cost + '</em></div></div>';
       }).join('') + '</div>' +
-      '<button class="btn ghost sm wide" style="margin-top:5px" data-act="deck">덱 편성 · 6장 선택</button></div>';
+      '<button class="btn ghost sm wide' + (onboardLocked('deck') ? ' locked' : '') + '" style="margin-top:5px" data-act="deck">덱 편성 · 6장 선택' + onboardLockBadge('deck', 'in-lock') + '</button></div>';
   }
 
   /* v85 — 챌린지 매치 카드. 공식전 홈에 있던 것을 'S매치(스페셜·대전 중심)' 탭으로 옮겼다. */
@@ -7412,6 +7601,24 @@
   /* v144 — 배속 ×4 는 30일 감독 패스(예전 고속 배속·감독 편의 패스 포함) 보유 시 열린다 */
   function speedPassOn() {
     try { return !!(DS.IAP && DS.IAP.pass && DS.IAP.pass.speed4()); } catch (e) { return false; }
+  }
+  /* v189 — 직전 경기에서 고른 배속 기억(localStorage · 기기 단위). 최초 기본값은 ×2.
+     ×4 는 잠긴 배속이면 기억하지 않고 ×2 로 떨어진다. UI 에서 ×1 로 낮추면 다음 경기도 ×1. */
+  var SPEED_KEY = 'dot-soccer-match-speed-v1';
+  function speedSaved() {
+    var v = 2;
+    try {
+      var raw = global.localStorage ? global.localStorage.getItem(SPEED_KEY) : null;
+      var sv = parseInt(raw, 10);
+      if (sv === 1 || sv === 2 || sv === 4) { v = sv; }
+    } catch (eSpv) { v = 2; }
+    if (v >= 4 && !speedPassOn()) { v = 2; }
+    return v;
+  }
+  function speedRemember(v) {
+    if (v !== 1 && v !== 2 && v !== 4) { return; }
+    if (v >= 4 && !speedPassOn()) { return; }
+    try { if (global.localStorage) { global.localStorage.setItem(SPEED_KEY, String(v)); } } catch (eSpr) { /* 무시 */ }
   }
   function speedLockSheet() {
     var pub = !!(DS.IAP && DS.IAP.state && DS.IAP.state().public);
@@ -7744,7 +7951,8 @@
     }
     if (S.seasonOver && !S.seasonReview) { ensureSeasonReview(); }
     var secBar = secBannerHTML();
-    box.classList.toggle('has-brief', !!secBar);
+    var obBar = onboardBannerHTML();          /* v189 — 2R·3R 해금 축하 배너 */
+    box.classList.toggle('has-brief', !!(secBar || obBar));
     var power = teamPower(), chem = chemistry(), rank = ourRank();
     var next = currentOpponent();
     sortRows(S.table); sortRows(S.otherTable);
@@ -7847,15 +8055,15 @@
         tcMatchHTML(prepH) +
         nextUpHTML() +
         '</div><div class="lb-cta"><div class="lb-cta-row"><button class="lb-kickbtn' + (isCup ? ' cup' : '') + '" data-act="kickoff">' +
-        (isCup ? '<img class="lb-kb-ico" src="assets/al/icons/trophy_gold.webp?v=188&b=219" alt="" width="16" height="16" draggable="false">' : '<img class="lb-kb-ico" src="assets/al/icons/soccer_ball.webp?v=188&b=219" alt="" width="16" height="16" draggable="false">') +
+        (isCup ? '<img class="lb-kb-ico" src="assets/al/icons/trophy_gold.webp?v=189&b=220" alt="" width="16" height="16" draggable="false">' : '<img class="lb-kb-ico" src="assets/al/icons/soccer_ball.webp?v=189&b=220" alt="" width="16" height="16" draggable="false">') +
         (S.condition < COND_GATE ? '컨디션 회복 후 킥오프 · ' + S.condition : (isCup ? 'FA컵 ' + cupNx.round + ' 킥오프' : '킥오프')) + ' <i>›</i></button>' +
         condBarHTML() +
         '</div>' +
         '<div class="lb-mini">' +
-        '<button data-act="scrollto" data-to="home-schedule"><img class="lb-mi" src="assets/al/icons/hourglass_turn.webp?v=188&b=219" alt="" width="12" height="12" draggable="false">' + '통합 일정</button>' +
-        '<button data-act="scrollto" data-to="home-table"><img class="lb-mi" src="assets/al/icons/crown_imperial.webp?v=188&b=219" alt="" width="12" height="12" draggable="false">순위표</button>' +
-        '<button data-act="scrollto" data-to="home-scout"><img class="lb-mi" src="assets/al/icons/magnifying_glass.webp?v=188&b=219" alt="" width="12" height="12" draggable="false">스카우팅</button>' +
-        '<button data-act="deck"><img class="lb-mi" src="assets/al/icons/scroll_tactic.webp?v=188&b=219" alt="" width="12" height="12" draggable="false">전술 덱</button>' +
+        '<button data-act="scrollto" data-to="home-schedule"><img class="lb-mi" src="assets/al/icons/hourglass_turn.webp?v=189&b=220" alt="" width="12" height="12" draggable="false">' + '통합 일정</button>' +
+        '<button data-act="scrollto" data-to="home-table"><img class="lb-mi" src="assets/al/icons/crown_imperial.webp?v=189&b=220" alt="" width="12" height="12" draggable="false">순위표</button>' +
+        '<button class="obn-mini' + (onboardLocked('scout') ? ' locked' : '') + '" data-act="scrollto" data-to="home-scout"><img class="lb-mi" src="assets/al/icons/magnifying_glass.webp?v=189&b=220" alt="" width="12" height="12" draggable="false">스카우팅' + onboardLockBadge('scout', 'lb-mlock') + '</button>' +
+        '<button class="obn-mini' + (onboardLocked('deck') ? ' locked' : '') + '" data-act="deck"><img class="lb-mi" src="assets/al/icons/scroll_tactic.webp?v=189&b=220" alt="" width="12" height="12" draggable="false">전술 덱' + onboardLockBadge('deck', 'lb-mlock') + '</button>' +
         (featOn('morale') && S.events && S.events.pending ? '<button class="ev" data-act="eventopen">🎉 라커룸</button>' : '') +
         (retireAskOf().length ? '<button class="ev" data-act="retireask">👋 은퇴 제안 ' + retireAskOf().length + '</button>' : '') +
         (ensureV78().story.pending ? '<button class="ev story" data-act="storyopen">📨 편지</button>' : '') +
@@ -7878,28 +8086,31 @@
       '<i class="lb-art" style="background-image:url(assets/lobby/locker-tactics.webp)"></i>' +
       '<span class="lb-shade"></span>' +
       /* v188 — al-office 2.5D 아이콘(타일 구조·문구는 그대로, 모서리에만) */
-      '<i class="lb-ico"><img src="assets/al/icons/shield_emblem.webp?v=188&b=219" alt="" width="22" height="22" draggable="false"></i>' +
+      '<i class="lb-ico"><img src="assets/al/icons/shield_emblem.webp?v=189&b=220" alt="" width="22" height="22" draggable="false"></i>' +
       '<b class="lb-ttl">나의 팀 · 전술</b>' +
       '<span class="lb-sub">' + S.formation + ' · 조직 ' + chem + '</span>' +
       '<em class="lb-go">›</em></button>' +
-      '<button class="lb-tile t-youth" data-act="lobbygo" data-tab="club" data-sub="youth">' +
+      '<button class="lb-tile t-youth' + (onboardLocked('youth') ? ' locked' : '') + '" data-act="lobbygo" data-tab="club" data-sub="youth">' +
       '<i class="lb-art" style="background-image:url(assets/lobby/youth-night.webp)"></i>' +
       '<span class="lb-shade"></span>' +
-      '<i class="lb-ico"><img src="assets/al/icons/soccer_ball.webp?v=188&b=219" alt="" width="22" height="22" draggable="false"></i>' +
+      onboardLockBadge('youth') +
+      '<i class="lb-ico"><img src="assets/al/icons/soccer_ball.webp?v=189&b=220" alt="" width="22" height="22" draggable="false"></i>' +
       '<b class="lb-ttl">유소년 아카데미</b>' +
       '<span class="lb-sub">' + (gradAskN ? '졸업 대기 ' + gradAskN + '명' : '유망주 ' + yNow + '명' + (yPot ? ' · 잠재 ' + yPot : '')) + '</span>' +
       '<em class="lb-go">›</em></button>' +
-      '<button class="lb-tile t-record" data-act="lobbygo" data-tab="club" data-sub="record">' +
+      '<button class="lb-tile t-record' + (onboardLocked('record') ? ' locked' : '') + '" data-act="lobbygo" data-tab="club" data-sub="record">' +
       '<i class="lb-art" style="background-image:url(assets/lobby/trophy-room.webp)"></i>' +
       '<span class="lb-shade"></span>' +
-      '<i class="lb-ico"><img src="assets/al/icons/trophy_gold.webp?v=188&b=219" alt="" width="22" height="22" draggable="false"></i>' +
+      onboardLockBadge('record') +
+      '<i class="lb-ico"><img src="assets/al/icons/trophy_gold.webp?v=189&b=220" alt="" width="22" height="22" draggable="false"></i>' +
       '<b class="lb-ttl">명예의 전당 · 기록</b>' +
       '<span class="lb-sub">' + divName(S.division) + ' ' + rank + '위 · 통산 ' + S.totals.matches + '경기</span>' +
       '<em class="lb-go">›</em></button>' +
-      '<button class="lb-tile t-market" data-act="lobbygo" data-tab="shop">' +
+      '<button class="lb-tile t-market' + (onboardLocked('shop') ? ' locked' : '') + '" data-act="lobbygo" data-tab="shop">' +
       '<i class="lb-art" style="background-image:url(assets/lobby/transfer-stage.webp)"></i>' +
       '<span class="lb-shade"></span>' +
-      '<i class="lb-ico"><img src="assets/al/icons/contract_scroll.webp?v=188&b=219" alt="" width="22" height="22" draggable="false"></i>' +
+      onboardLockBadge('shop') +
+      '<i class="lb-ico"><img src="assets/al/icons/contract_scroll.webp?v=189&b=220" alt="" width="22" height="22" draggable="false"></i>' +
       '<b class="lb-ttl">이적시장 · 스카우트</b>' +
       '<span class="lb-sub">' + mktTileLabel() + '</span>' +
       '<em class="lb-go">›</em></button>';
@@ -7920,7 +8131,7 @@
        '다음 경기' 히어로가 짜부라지고, 팀 이름 줄이 킥오프 버튼 뒤로 말려 들어갔다.
        → 둘 다 한 줄(.lb-toprow)에 나란히 앉혀 세로 35px 로 묶는다(히어로가 제 높이를 지킨다). */
     box.innerHTML =
-      '<div class="lb-toprow">' + secBar + wkBadgeHTML() + '</div>' +
+      '<div class="lb-toprow">' + obBar + secBar + wkBadgeHTML() + '</div>' +
       '<div class="lobby">' + heroHTML + '<div class="lb-tiles">' + tileHTML + '</div></div>' +
       /* v94c — 로비는 첫 화면 한 장. 나머지 정보는 접이식 '구단 정보'로 내린다(칩을 누르면 자동으로 펼쳐진다). */
       '<div class="lobby-more' + (lobbyMoreOpen ? ' open' : '') + '">' +
@@ -7929,10 +8140,11 @@
       '<div class="lm-body">' +
       '<div class="lm-item" id="home-secretary">' + secLobbyCardHTML() + '</div>' +
       (prepH ? '<div class="lm-item" id="home-scout">' +
+        (onboardLocked('scout') ? onboardLockCardHTML('scout') :
         /* v141 — 빅매치(숙적 더비·리그 최종전·FA컵 결승) 출정 배너 — 스카우팅 리포트 위에 깔린다 */
         ((cupNx ? (cupNx.round === '결승') : bigMatchInfo('league', prepH).big)
           ? storyBannerHTML('bigmatch', { label: cupNx ? 'FA컵 결승 출정' : bigMatchInfo('league', prepH).why, title: '오늘, 트로피까지 90분' }) : '') +
-        scoutHTML(prepH) + '</div>' : '') +
+        scoutHTML(prepH)) + '</div>' : '') +
       scheduleHTML() +
       eventHTML() + storyCardHTML() +
       '<div class="card lm-item" id="home-table">' +
@@ -7961,6 +8173,7 @@
       '</div></div>';
 
     paintEmblems(box);
+    paintOnboardLocks();
     /* v144 — '구단 정보'를 펼친 동안에는 로비 본문(#screen-home.lm-open)이 flex 로 짜부라지지 않게
        클래스를 함께 내려 준다(접힘 상태에서는 지금처럼 로비가 화면을 꽉 채운다). */
     if (box && box.id === 'screen-home') { box.classList.toggle('lm-open', !!lobbyMoreOpen); }
@@ -10862,6 +11075,9 @@
          보고는 로비 배너('보고 보기')에서 원할 때 연다 — 보고 내용은 그대로다. */
       global.setTimeout(function () {
         try {
+          /* v189 — 경기 후 단계 해금(2R·3R): 비서 1컷 안내가 뜰 차례면 토스트는 미룬다 */
+          if (onboardCutPending()) { return; }
+          if (onboardCelebrateToast()) { return; }
           if (secBriefPending()) { toast('👩 ' + secCur().name + ' 보고 — 로비 배너에서 확인할 수 있습니다'); }
         } catch (eSB) { /* 무시 */ }
       }, 300);
@@ -12974,7 +13190,7 @@
     m.className = 'on';
     m.setAttribute('data-report', '1');
     /* v188 — 결과서 제목 옆에 al-office 트로피 아이콘(주요 지점) */
-    m.innerHTML = '<div class="sheet"><div class="sheet-head"><img class="sh-ico" src="assets/al/icons/trophy_gold.webp?v=188&b=219" alt="" width="16" height="16" draggable="false"><b>경기 결과</b>' +
+    m.innerHTML = '<div class="sheet"><div class="sheet-head"><img class="sh-ico" src="assets/al/icons/trophy_gold.webp?v=189&b=220" alt="" width="16" height="16" draggable="false"><b>경기 결과</b>' +
       '<span class="tiny muted">시즌 ' + r.season + ' · ' + r.roundLabel + '</span>' +
       '<button class="x" data-act="closemodal">닫기 ✕</button></div>' +
       '<div class="sheet-body">' + reportHTML(r) + '</div></div>';
@@ -14098,6 +14314,8 @@
     pendingOpp = null;                       /* 이 상대는 소모됐다 — 다음 경기는 새로 뽑는다 */
     curMatchKind = kind;                     /* v178 [P2-3] — 중단 안내에서 종목(이용권 소모)을 알기 위해 */
     var cfg = buildMatchCfg(prep, kind, lineup);
+    /* v189 — 직전 경기 배속 기억을 이번 경기 시작 배속으로 넘긴다(최초 ×2) */
+    if (cfg) { cfg.initialSpeed = speedSaved(); }
     /* v145 — 이 경기에 실린 승부처 부스트는 여기서 1회 소모한다(다음 경기에는 안 남는다) */
     if (cfg && cfg.v42 && cfg.v42.mpBoost) { mpBoostConsume(); }
     global.setTimeout(function () {
@@ -14105,8 +14323,9 @@
         DS.Match.start(cfg);
         /* v124 — 저장된 [자동] 상태로 시작 */
         if (DS.Match.setAutoState) { DS.Match.setAutoState(matchAutoSaved()); }
-        /* v144 — 새 경기는 ×1 로 시작하되, 선택값과 버튼 표시를 한 곳에서 맞춘다 */
-        matchSpeedSel = 1;
+        /* v189 — 새 경기도 직전에 고른 배속으로 시작한다(최초 기본 ×2) */
+        matchSpeedSel = speedSaved();
+        if (DS.Match.setSpeed) { DS.Match.setSpeed(matchSpeedSel); }
         paintSpeeds();
       }
       /* v79 — 관리자 모드 스킵: 엔진이 뜨면 바로 90분을 돌린다 */
@@ -14586,6 +14805,8 @@
     };
     if (S.log.length > 20) { S.log.shift(); }
     S.log.push('S' + S.season + ' ' + report.roundLabel + ' ' + oppTeam.short + ' ' + gf + ':' + ga);
+    /* v189 — 라운드가 넘어가면 다음 단계 해금(2R·3R)을 열어 둔다. 축하 배너·토스트는 결과서를 닫을 때 */
+    try { onboardSync(); } catch (eObs) { /* 무시 */ }
 
     save();
     renderHeader();
@@ -20269,6 +20490,8 @@
   function setTab(tab) {
     var sec = document.getElementById('screen-' + tab);
     if (!sec) { return; }
+    /* v189 — 초반 단계별 해금: 잠긴 탭은 열지 않고 안내 토스트만 띄운다 */
+    if (ONBOARD_TABKEY[tab] && onboardBlock(ONBOARD_TABKEY[tab])) { return; }
     toastClear();
     currentTab = tab;
     var i, secs = document.querySelectorAll('.screen'), btns = document.querySelectorAll('.tabbar button');
@@ -20303,6 +20526,8 @@
     else if (currentTab === 'match') { renderMatchIdle(); }
     /* v79 — 렌더 뒤 그리드 빈 칸을 재고 긴 카드를 전체 폭으로 편다 */
     scheduleBalance();
+    /* v189 — 단계별 해금: 좌측 탭 잠금 배지 표시 */
+    paintOnboardLocks();
   }
 
   /* ═════════════════  액션 ═════════════════ */
@@ -20553,6 +20778,9 @@
         if (awFirst) { S.seasonReview.awSeen = 1; }
         save();
         global.setTimeout(awFirst ? openAwardCeremony : openSeasonReview, 200);
+      } else if (onboardCutPending()) {
+        /* v189 — 2R·3R 해금 순간: 해금 알림과 함께 비서가 해당 기능만 1컷으로 안내 */
+        global.setTimeout(function () { onboardCutOpen(); }, 240);
       } else if (featOn('morale') && S.events && S.events.pending && S.events.auto !== S.round) {
         /* v41 — 결과서를 닫으면 대기 중인 라커룸 이벤트를 이어서 보여준다(한 번만)
            v89 — 비서 보고가 뜰 차례면 비서가 먼저 보고하고, 그 [확인] 뒤에 이어진다 */
@@ -20595,6 +20823,9 @@
     /* v68 — 로비 벤토 카드 → 탭(선택한 클럽 서브탭 포함) 이동 */
     if (act === 'lobbygo') {
       var ltab = t.getAttribute('data-tab'), lsub = t.getAttribute('data-sub');
+      /* v189 — 초반 단계별 해금: 잠긴 타일은 안내 토스트만 띄운다 */
+      var lobKey = ltab === 'shop' ? 'shop' : (ltab === 'smatch' ? 'smatch' : (ltab === 'club' ? (lsub === 'youth' ? 'youth' : (lsub === 'record' ? 'record' : 'club')) : ''));
+      if (lobKey && onboardBlock(lobKey)) { return; }
       secClose();
       if (lsub) {
         clubSub = lsub;
@@ -20621,6 +20852,8 @@
     /* v68 — 히어로 보조 버튼: 아래 '구단 정보' 섬의 순위표·스카우팅 카드로 부드럽게 이동 */
     if (act === 'scrollto') {
       var scId = t.getAttribute('data-to'), scEl = scId ? document.getElementById(scId) : null;
+      /* v189 — 스카우팅은 2R 개방 */
+      if (scId === 'home-scout' && onboardBlock('scout')) { return; }
       var scMain = document.getElementById('main');
       /* v94c — 접힌 시트 안의 카드로 가는 칩은 먼저 시트를 펼친다 */
       var lmBox = document.querySelector('#screen-home .lobby-more');
@@ -20642,6 +20875,7 @@
     /* v21b ⑥ — 초보자 가이드: 열기 / 접기 / 다시 보지 않기 */
     if (act === 'guidego') {
       var gtab = t.getAttribute('data-tab'), gmk = t.getAttribute('data-k');
+      if (gtab && ONBOARD_TABKEY[gtab] && onboardBlock(ONBOARD_TABKEY[gtab])) { return; }
       if (gmk) { guideMark(gmk); }
       if (gtab) { closeModal(); setTab(gtab); }
       return;
@@ -20959,7 +21193,28 @@
       var sp = byId(id); if (sp) { playerModal(sp); } return;
     }
 
-    if (act === 'deck') { deckDraft = S.deck.slice(); deckModal(); return; }
+    if (act === 'deck') { if (onboardBlock('deck')) { return; } deckDraft = S.deck.slice(); deckModal(); return; }
+    if (act === 'onboardok') {
+      var obk = onboardState(); obk.seen = Math.max(obk.seen, onboardRealStage()); save(); renderHome(); return;
+    }
+    if (act === 'onboardcutok') {
+      var obc = onboardState(), stc = onboardRealStage();
+      if (obc.cut < stc) { obc.cut = stc; }
+      if (obc.seen < stc) { obc.seen = stc; }
+      if (obc.toasted < stc) { obc.toasted = stc; }
+      save();
+      secAnimatedClose(function () {
+        renderHeader();
+        if (currentTab === 'home') { renderHome(); }
+        giftTryOpen();
+      });
+      return;
+    }
+    if (act === 'onboardall') {
+      var oba = onboardState(); oba.skip = true; oba.stage = 3; oba.seen = 3; oba.toasted = 3; oba.cut = 3; save();
+      secClose(); renderAll();
+      toast(T('🔓 모든 기능을 열었습니다')); return;
+    }
     if (act === 'mudex') { muDexSheet(); return; }
     if (act === 'deckpick') {
       if (!deckDraft) { deckDraft = S.deck.slice(); }
@@ -21455,6 +21710,7 @@
       if (v >= 4) { t.classList.remove('locked'); t.textContent = '×4'; }   /* 구매 직후에도 🔒 표기를 바로 갱신 */
       if (DS.Match) { DS.Match.setSpeed(v); }
       matchSpeedSel = v;                     /* v144 — 이 경기의 배속 기억(후반·툴바 조작 뒤에도 유지) */
+      speedRemember(v);                      /* v189 — 다음 경기에도 이 배속으로 시작 */
       paintSpeeds();
       return;
     }
@@ -25741,6 +25997,17 @@
     });
   }
 
+
+  /* v189 — QA 훅(단계 해금 · 배속 기억) */
+  DS.V189 = {
+    stage: function () { return onboardStage(); },
+    realStage: function () { return onboardRealStage(); },
+    earned: function () { return onboardEarnedStage(); },
+    locked: function (k) { return onboardLocked(k); },
+    saved: function () { return onboardState(); },
+    speed: function () { return speedSaved(); },
+    cutPending: function () { return onboardCutPending(); }
+  };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', boot);

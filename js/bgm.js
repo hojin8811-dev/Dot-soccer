@@ -1029,9 +1029,9 @@
     /* v188 — al-office 공용 에셋 창고의 실제 BGM(자체 생성 · 루프 · 30초 안짝 · 300KB)으로 교체.
        ogg 를 못 여는 브라우저(Safari 구버전 등)는 **alt 의 기존 mp3 로 한 번 갈아탄다** —
        그도 실패하면 지금까지처럼 합성 BGM(begin)으로 폴백한다(무음 0). */
-    lobby: { url: 'assets/al/bgm/bgm_lobby_bright.ogg?v=188&b=219', vol: 0.42, alt: 'assets/bgm/lobby.mp3' },
-    match: { url: 'assets/al/bgm/bgm_sports_upbeat.ogg?v=188&b=219', vol: 0.40, alt: 'assets/bgm/match.mp3' },
-    bigmatch: { url: 'assets/al/bgm/bgm_battle_tense.ogg?v=188&b=219', vol: 0.40, alt: 'assets/bgm/match.mp3' }
+    lobby: { url: 'assets/al/bgm/bgm_lobby_bright.ogg?v=189&b=220', vol: 0.42, alt: 'assets/bgm/lobby.mp3' },
+    match: { url: 'assets/al/bgm/bgm_sports_upbeat.ogg?v=189&b=220', vol: 0.40, alt: 'assets/bgm/match.mp3' },
+    bigmatch: { url: 'assets/al/bgm/bgm_battle_tense.ogg?v=189&b=220', vol: 0.40, alt: 'assets/bgm/match.mp3' }
   };
   var mp3 = { els: {}, want: '', cur: '', fails: {}, err: '', duckU: 0, duckF: 1, tick: null, blocked: 0, tries: 0, alt: {} };
 

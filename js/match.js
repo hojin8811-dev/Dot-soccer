@@ -48,8 +48,8 @@
   var PACE = PITCH_K;               /* v97 — 월드가 길어진 만큼(1.283배) 선수·공의 왕복 시간이 늘어 경기 호흡이
                                     느려지지 않도록 기본 발놀림을 12% 올린다(전 구간을 그대로 1.283배 하면 v96과
                                     똑같아져 '넓어진 중원'이 사라진다). */
-  var MATCH_SECONDS = 168;     /* v15 — ×1 배속에서 168초(2분 48초)에 90분 경기: 패스·침투·세트피스를 지켜보는 호흡 */
-  var PER_MIN = MATCH_SECONDS / 90;   /* 경기 1분에 해당하는 시뮬레이션 초 (≈1.87초) */
+  var MATCH_SECONDS = 140;     /* v189 — ×1 배속에서 140초(2분 20초)에 90분 경기: 패스·침투·세트피스를 지켜보는 호흡(가볍게 한 판) */
+  var PER_MIN = MATCH_SECONDS / 90;   /* 경기 1분에 해당하는 시뮬레이션 초 (≈1.56초) */
   var MAX_SUBS = 5;
   var HAND_SIZE = 3;
   var CARD_LIMIT = 6;          /* 경기당 전술 카드 개입 최대 횟수 — v131 부터 감독 등급이 정한다(동3/은4/금5/레6) */
@@ -6752,7 +6752,18 @@
     M.subsLeft = MAX_SUBS;
     M.paused = false;
     M.halftime = false;
-    M.speed = 1;                  /* v17 — 새 경기는 항상 ×1로 시작 (이전 경기 배속이 남지 않게) */
+    /* v189 — 직전 경기에서 고른 배속을 기억한다(×1·×2·×4, 잠긴 ×4 는 game.js 가 걸러 cfg.initialSpeed 로 넘긴다).
+       최초 기본값은 ×2 — 처음 시작한 유저도 답답하지 않게. v17 처럼 매번 ×1 로 되돌리지 않는다. */
+    (function () {
+      var sp0 = 2;
+      try {
+        var raw = global.localStorage ? global.localStorage.getItem('dot-soccer-match-speed-v1') : null;
+        var sv = parseInt(raw, 10);
+        if (sv === 1 || sv === 2 || sv === 4) { sp0 = sv; }
+      } catch (eSp0) { sp0 = 2; }
+      if (cfg && (cfg.initialSpeed === 1 || cfg.initialSpeed === 2 || cfg.initialSpeed === 4)) { sp0 = cfg.initialSpeed; }
+      M.speed = sp0;
+    })();
     simTime = 0; acc = 0;
     /* v149 ③ — 프레임 일련번호도 경기마다 0부터. 예전엔 앞 경기의 값이 이어져
        simFrame 을 '차이'로 비교하는 판정(블록 캐시 키·v50 재배치 표시 등)이 새 경기에서 어긋났다. */
@@ -8761,7 +8772,7 @@
     try {
       if (global.Image) {
         v188TurfImg = new global.Image();
-        v188TurfImg.src = 'assets/al/textures/grass_turf.webp?v=188&b=219';
+        v188TurfImg.src = 'assets/al/textures/grass_turf.webp?v=189&b=220';
       }
     } catch (eV) { v188TurfImg = null; }
     return v188TurfImg;
@@ -8836,7 +8847,7 @@
     try {
       if (global.Image) {
         v188Img = new global.Image();
-        v188Img.src = 'assets/al/vfx/levelup_ring.png?v=188&b=219';
+        v188Img.src = 'assets/al/vfx/levelup_ring.png?v=189&b=220';
       }
     } catch (eI) { v188Img = null; }
     return v188Img;
@@ -28944,5 +28955,7 @@
   M.qaPoss = possPct;
   M.qaMinuteOf = matchMinuteOf;
   M.qaMatchSeconds = MATCH_SECONDS;
+  /* v189 — 배속 기억·경기 시간 QA 훅 */
+  M.v189 = function () { return { seconds: MATCH_SECONDS, speed: M.speed, perMin: Math.round(PER_MIN * 1000) / 1000 }; };
 
 })(window);

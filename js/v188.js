@@ -13,7 +13,7 @@
   'use strict';
 
   var DS = global.DS = global.DS || {};
-  var VER = '?v=188&b=219';
+  var VER = '?v=189&b=220';
   var DIR = 'assets/al/sfx/';
 
   /* 이름 → 파일 · 기본 볼륨 */
@@ -35,6 +35,7 @@
   var ACT = {
     kickoff: 'whistle', cupstart: 'whistle', quicksim: 'whistle',
     playcard: 'card_place', deck: 'card_flip', deckpick: 'card_flip', cardunlock: 'card_place',
+    fddflip: 'card_flip', fddraftdone: 'ui_confirm',
     report: 'applause', seasonreview: 'applause', youthceremony: 'applause', goldgift: 'coin_burst',
     sign: 'purchase', conddrink: 'coin', condheal: 'coin', researchbatch: 'purchase',
     skillbuy: 'purchase', passbuy: 'purchase', speedbuy: 'purchase', mktrefresh: 'coin',
