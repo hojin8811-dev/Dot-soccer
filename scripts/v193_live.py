@@ -6,7 +6,7 @@ import os, sys, json
 os.environ.setdefault('LD_LIBRARY_PATH', '/workspace/.libs/root/usr/lib/x86_64-linux-gnu:/workspace/.libs/root/lib/x86_64-linux-gnu')
 from playwright.sync_api import sync_playwright
 
-LIVE = 'https://hojin8811-dev.github.io/Dot-soccer/index.html?v=193&b=224'
+LIVE = 'https://hojin8811-dev.github.io/Dot-soccer/index.html?v=193&b=224&lang=ko'
 OUT = os.environ.get('OUT', '/workspace/downloads/v193-live')
 os.makedirs(OUT, exist_ok=True)
 PASS, FAIL = [], []
