@@ -1634,7 +1634,19 @@
      잘린 선수는 명단(방출·상세)에서 그대로 찾을 수 있고, 화면에는 '· 초과 N' 으로 표시한다. */
   function benchPlayers() {
     var out = [], i, p, seen = {}, normN = 0, spN = 0;
+    /* v193 ① — 교체 명단은 **스쿼드에 실제로 있는 인원**을 넘을 수 없다.
+       (경기 엔진 cfg.bench · 교체창 · 결과서 '벤치 N명' 이 모두 이 목록 하나를 본다)
+       선발에 선 id 는 세지 않고, 같은 id 는 한 번만 센다. */
+    var inXI = {}, xiN = 0, squadIds = {}, squadN = 0;
+    for (i = 0; i < S.lineup.length; i++) { if (S.lineup[i] && !inXI[S.lineup[i]]) { inXI[S.lineup[i]] = 1; xiN += 1; } }
+    for (i = 0; i < S.squad.length; i++) {
+      p = S.squad[i];
+      if (!p || squadIds[p.id]) { continue; }
+      squadIds[p.id] = 1; squadN += 1;
+    }
+    var roomLeft = Math.max(0, squadN - xiN);          /* 선발 밖에 실제로 남은 인원 */
     function room(q) {
+      if (out.length >= roomLeft) { return false; }
       if (q && q.openLegend) { return spN < 1; }
       return normN < BENCH_SIZE;
     }
@@ -1644,16 +1656,60 @@
     }
     for (i = 0; i < S.bench.length; i++) {
       p = byId(S.bench[i]);
-      if (p && S.lineup.indexOf(p.id) < 0 && !seen[p.id] && room(p)) { take(p); }
+      if (p && !inXI[p.id] && !seen[p.id] && room(p)) { take(p); }
     }
     /* v143 — BUG-18: 벤치 7석이 꽉 찬 채로 특별 자리(오픈 선물 등)가 들어온 옛 세이브는
        19번째 선수가 마이팀 화면 어디에도 안 보였다. 명단·교체에 반드시 남도록 뒤에 붙인다. */
     for (i = 0; i < S.squad.length; i++) {
       p = S.squad[i];
-      if (!p || seen[p.id] || S.lineup.indexOf(p.id) >= 0 || !room(p)) { continue; }
+      if (!p || seen[p.id] || inXI[p.id] || !room(p)) { continue; }
       take(p);
     }
     return out;
+  }
+
+  /* ═════════════ v193 ① — 1군 인원 장부(단일 출처) ═════════════
+     호진 님 제보(수치 정합성): "결과서 출전+미출전 인원 합계가 스쿼드 18명을 넘어 19명으로 나온다".
+     원인은 화면마다 인원을 **다른 목록**에서 세던 것이다(마이팀은 선발 11 + 벤치 7,
+     결과서 '뛴 N + 벤치 M' 은 비출전 전원, 교체창은 특별 자리까지 8명).
+     이제 인원을 말하는 모든 화면이 이 함수 하나를 읽는다:
+       · squad   = 이름 있는 1군 인원(id 중복 제거)
+       · xi      = 선발 11(id 중복 제거)
+       · bench   = 교체 명단(선발 제외 · 일반 7 + 특별 1 이하 · 스쿼드 밖 인원 없음)
+       · special = 교체 명단 안의 특별 자리(오픈 선물) 인원
+       · outside = 선발·벤치 어디에도 없는 1군(정원 초과 옛 세이브)
+     불변식: xi + bench + outside === squad (항상) */
+  function squadLedger() {
+    var i, p, ids = {}, squadN = 0, xiIds = {}, xiN = 0, xiList = [], bench = benchPlayers(), bIds = {}, sp = 0, outside = 0;
+    for (i = 0; i < S.squad.length; i++) {
+      p = S.squad[i];
+      if (!p || ids[p.id]) { continue; }
+      ids[p.id] = 1; squadN += 1;
+    }
+    for (i = 0; i < S.lineup.length; i++) {
+      p = byId(S.lineup[i]);
+      if (!p || xiIds[p.id]) { continue; }
+      xiIds[p.id] = 1; xiN += 1; xiList.push(p.id);
+    }
+    for (i = 0; i < bench.length; i++) {
+      p = bench[i];
+      if (!p || bIds[p.id] || xiIds[p.id]) { continue; }
+      bIds[p.id] = 1;
+      if (p.openLegend) { sp += 1; }
+    }
+    var benchN = Object.keys(bIds).length;
+    outside = Math.max(0, squadN - xiN - benchN);
+    return { squad: squadN, xi: xiN, bench: benchN, special: sp, outside: outside,
+      xiIds: xiList, benchIds: Object.keys(bIds), n: squadN };
+  }
+  /* 화면용 한 줄 — 모든 인원 표기가 같은 숫자를 말하게 한다 */
+  function squadCountText() {
+    var L = squadLedger();
+    var normal = Math.max(0, L.squad - L.special);
+    var base = T('1군 {n}명', { n: L.squad });
+    if (L.special) { base += ' · ' + T('일반 {a} + 특별 {b}', { a: normal, b: L.special }); }
+    if (L.outside) { base += ' · ' + T('초과 {k}', { k: L.outside }); }
+    return base;
   }
   /* 표기용 — 정원을 넘긴 일반 인원 수(정상 세이브는 0) */
   function benchOverflowN() {
@@ -1742,6 +1798,28 @@
       sum += ov; n++;
     }
     return n ? sum / n : 0;
+  }
+
+  /* ═════════════ v193 ③ — 구단 수치 단일 출처 ═════════════
+     호진 님 제보(수치 정합성): "조직력·MP 화면마다 다름".
+     조직력(chemistry) · 전력(teamPower) · 실전(livePower) · MP(mpNow) · 컨디션(S.condition)을
+     한 번에 읽는 창구를 하나 두고, 로비·마이팀·순위표·클럽·감독실·스킬트리가 모두 이걸 쓴다.
+     (같은 순간에 화면마다 다른 숫자가 나올 자리를 없앤다) */
+  function teamStats() {
+    var L = squadLedger(), ms = null;
+    try { ms = (DS.V107 && DS.V107.mpState) ? DS.V107.mpState(S) : null; } catch (eMs) { ms = null; }
+    return {
+      org: chemistry(), power: teamPower(), live: livePower(), cond: S.condition,
+      mp: mpNow(), rep: repNow(), mpCap: ms ? ms.cap : 0, mpEarned: ms ? ms.earned : 0,
+      formation: S.formation, xi: L.xi, bench: L.bench, squad: L.squad, special: L.special
+    };
+  }
+  /* 화면 공통 MP 칩 — 숫자 하나(mpNow)와 시즌 상한(툴팁)을 같이 단다 */
+  function mpChipHTML(extraCls, withSeason) {
+    var ts = teamStats();
+    var tip = T('감독 포인트 · 이번 시즌 적립 {a}/{b}', { a: ts.mpEarned, b: ts.mpCap });
+    return '<span class="chip gold' + (extraCls ? ' ' + extraCls : '') + '" title="' + esc(tip) + '">MP ' + ts.mp +
+      (withSeason ? ' <em class="mp-season">' + ts.mpEarned + '/' + ts.mpCap + '</em>' : '') + '</span>';
   }
 
   function chemistry() {
@@ -7936,7 +8014,7 @@
   /* 순위표 한 줄의 조직력·전력 */
   function rowOrgPow(r) {
     if (!r) { return null; }
-    if (r.id === 'me') { return { org: chemistry(), pow: teamPower() }; }
+    if (r.id === 'me') { var tsR = teamStats(); return { org: tsR.org, pow: tsR.power }; }
     var pow = null;
     try { pow = strengthOf(r.id); } catch (eRP) { pow = null; }
     var org = aiOrgOf(r.id);
@@ -8097,7 +8175,7 @@
     var secBar = secBannerHTML();
     var obBar = onboardBannerHTML();          /* v189 — 2R·3R 해금 축하 배너 */
     box.classList.toggle('has-brief', !!(secBar || obBar));
-    var power = teamPower(), chem = chemistry(), rank = ourRank();
+    var tsHome = teamStats(), power = tsHome.power, chem = tsHome.org, rank = ourRank();
     var next = currentOpponent();
     sortRows(S.table); sortRows(S.otherTable);
     var view = viewDivision();
@@ -8181,10 +8259,11 @@
         '<b>' + esc(opp.short) + '</b><span>전력 ' + effPowOf(opp) + '</span></div>' +
         '</div>' +
         '<div class="lb-badges">' +
-        '<span class="b-gold">전력 <b>' + power + '</b>' + livePowerTagHTML('bd') + '</span>' +
-        '<span class="b-lime">조직력 <b>' + chem + '</b></span>' +
+        '<span class="b-gold" data-pow="' + power + '">전력 <b>' + power + '</b>' + livePowerTagHTML('bd') + '</span>' +
+        '<span class="b-lime" data-org="' + chem + '">조직력 <b>' + chem + '</b></span>' +
         '<span>' + S.formation + '</span>' +
         '<span class="' + (S.condition < COND_WARN ? 'b-coral' : '') + '">컨디션 <b>' + S.condition + '</b></span>' +
+
         /* v145 — 승부처 부스트를 켜 두었으면 다음 경기 카드에 배지로 알린다 */
         (mpBoostArmed() ? '<span class="b-gold lb-boost">🔥 ' + esc(T('부스트')) + '</span>' : '') +
         /* v173 ③ — 드링크 버프가 다음 1경기에 걸려 있다는 것을 로비에서 바로 보이게 */
@@ -8196,7 +8275,7 @@
         muHeroHTML(prepH) +
         tcMatchHTML(prepH) +
         nextUpHTML() +
-        '</div><div class="lb-cta"><div class="lb-cta-row"><button class="lb-kickbtn' + (isCup ? ' cup' : '') + '" data-act="kickoff">' +
+        '</div><div class="lb-cta">' + lowXiCtaHTML() + '<div class="lb-cta-row"><button class="lb-kickbtn' + (isCup ? ' cup' : '') + '" data-act="kickoff">' +
         (isCup ? '<img class="lb-kb-ico" src="assets/al/icons/trophy_gold.webp?v=191&b=222" alt="" width="16" height="16" draggable="false">' : '<img class="lb-kb-ico" src="assets/al/icons/soccer_ball.webp?v=191&b=222" alt="" width="16" height="16" draggable="false">') +
         (S.condition < COND_GATE ? '컨디션 회복 후 킥오프 · ' + S.condition : (isCup ? 'FA컵 ' + cupNx.round + ' 킥오프' : '킥오프')) + ' <i>›</i></button>' +
         condBarHTML() +
@@ -8667,7 +8746,7 @@
       '<button data-act="uimode" data-v="basic" class="' + (master ? '' : 'on') + '">기본</button>' +
       '<button data-act="uimode" data-v="master" class="' + (master ? 'on' : '') + '">마스터</button></div>' +
       '<span class="modehint">' + (master ? '세부 포지션 · 롤 · xG' : '세부 포지션 · 핵심 전력') + '</span>' +
-      '<span class="sq-org">' + S.formation + ' · 조직력 <em>' + chemistry() + '</em> · 전력 <em>' + teamPower() + '</em>' + livePowerTagHTML() + '</span>' +
+      '<span class="sq-org" data-org="' + teamStats().org + '" data-pow="' + teamStats().power + '">' + S.formation + ' · 조직력 <em>' + teamStats().org + '</em> · 전력 <em>' + teamStats().power + '</em>' + livePowerTagHTML() + '</span>' +
       '</div>' +
       /* v123 — 주급 칩은 첫 줄에서 내려 둘째 줄(팀컬러 바 오른쪽)에 앉힌다.
          호진님 제보: "주급을 한칸내려 전력이 안보여" — 첫 줄은 포메이션·조직력·전력만 쓰고,
@@ -8677,18 +8756,17 @@
       '</div>' +
       '<div class="pitch sq-pitch" id="pitch-squad">' +
       '<canvas id="pitch-bg"></canvas>' + toks + '</div>' +
-      '<div class="sq-bench"><span class="sqb-lbl">' + (function () {
+      '<div class="sq-bench"><span class="sqb-lbl" data-ledger="' + squadLedger().squad + '">' + (function () {
         /* v168b ③ — 벤치 표기는 **일반 벤치 칸(7)** 만 세고, 특별 자리(오픈 선물)는 따로 적는다.
            '벤치 8/7' 처럼 정원을 넘긴 것처럼 보이지 않게. */
         /* v186 ⑥ — 일반 벤치 칸은 **최대 7** 로 강제한다(옛 세이브·정원 초과 상태에서 '벤치 8/7' 로 보이던 것).
            초과 인원은 따로 적어 숨기지 않는다. */
-        var spN = 0, xi, normalN = 0;
-        for (xi = 0; xi < bench.length; xi++) {
-          if (bench[xi] && bench[xi].openLegend) { spN += 1; } else { normalN += 1; }
-        }
-        var overN = benchOverflowN();
-        return '벤치 ' + Math.min(normalN, BENCH_SIZE) + '/' + BENCH_SIZE + (spN ? ' · 특별 ' + spN : '') +
-          (overN ? ' · 초과 ' + overN : '');
+        /* v193 ① — 인원은 장부(squadLedger) 하나에서 센다: 선발 11 + 벤치 N (+특별) = 1군 K. */
+        var L = squadLedger();
+        var normalN = Math.max(0, L.bench - L.special);
+        var overN = L.outside;
+        return '선발 ' + L.xi + ' · 벤치 ' + Math.min(normalN, BENCH_SIZE) + '/' + BENCH_SIZE + (L.special ? ' · 특별 ' + L.special : '') +
+          (overN ? ' · 초과 ' + overN : '') + ' · ' + squadCountText();
       })() + '</span>' + benchHTML + '</div>' +
       '</div>' +
 
@@ -9252,6 +9330,12 @@
     p.cond = clamp(Math.round(p.cond), 8, 100);
     return p.cond;
   }
+  /* v193 ③ — 컨디션을 **선수 id 로만** 읽는다. 마이팀·선수 상세·하프타임 추천서·교체창·결과서가
+     모두 이 함수(또는 같은 byId 경로)를 써서, 같은 선수가 화면마다 다른 숫자로 보이는 일을 없앤다. */
+  function condOfId(id) {
+    var p = id ? byId(id) : null;
+    return p ? condOf(p) : null;
+  }
   function setCond(p, v) {
     if (!p) { return; }
     p.cond = clamp(Math.round(v), 8, 100);
@@ -9393,7 +9477,8 @@
      같은/비슷한 자리 벤치와 1:1로 바꿔 준다(포지션 붕괴 없이). 바꾸면 바로
      S.condition(선발 평균)을 다시 계산해, 게이트를 넘기면 [이 컨디션으로 킥오프]가 열린다. */
   var ROTATE_AT = 55;          /* 이 아래로 떨어진 선발이 교체 후보 */
-  function rotateLineup() {
+  function rotateLineup(at) {
+    var limit = (typeof at === 'number' ? at : ROTATE_AT);
     var form = DS.FORMATIONS[S.formation] || DS.FORMATIONS['4-4-2'];
     var slots = form.slots, out = S.lineup.slice(), done = [], used = {}, i, k, p, b, best, bs, ap, bc, sc, fv;
     var inXI = {};
@@ -9402,7 +9487,7 @@
     for (i = 0; i < out.length && i < slots.length; i++) {
       p = byId(out[i]);
       if (!p) { continue; }
-      if (condOf(p) >= ROTATE_AT) { continue; }
+      if (condOf(p) >= limit) { continue; }
       best = null; bs = -1e9;
       for (k = 0; k < pool.length; k++) {
         b = pool[k];
@@ -9431,6 +9516,81 @@
     save();
     return done;
   }
+
+  /* ═════════════ v193 ④ — 컨디션 낮은 선발 경고 + 원클릭 최적 로테이션 ═════════════
+     호진 님 제보(v191 실플레이): "컨디션 8인 선발 2명 그대로, 킥오프 전 경고 없음".
+     기존 게이트(COND_GATE 30)는 **선발 평균**만 봐서, 평균 43에 컨디션 8 선수가 둘 끼어 있어도 그냥 킥오프됐다.
+     이제 선발 **한 명 단위**로 본다(LOW_XI 35 이하). 막지 않고 알린다 —
+     ① 로비 배지(⚠ 컨디션 낮은 선발 N명) ② 킥오프를 누를 때 1회 안내 시트(원클릭 최적 로테이션/그대로/취소).
+     빠른 진행·관리자 스킵(자동 진행)에는 안 뜬다(openLowXi 가드). */
+  var LOW_XI = 35;
+  function lowXIList() {
+    var st = starters(), out = [], i;
+    for (i = 0; i < st.length; i++) { if (st[i] && condOf(st[i]) <= LOW_XI) { out.push(st[i]); } }
+    out.sort(function (a, b) { return condOf(a) - condOf(b); });
+    return out;
+  }
+  /* 선발 한 명의 최적 대체 벤치 후보 — rotateLineup 과 같은 잣대(포지션·적성·컨디션) */
+  function lowXiAlt(p, used) {
+    var slots = (DS.FORMATIONS[S.formation] || DS.FORMATIONS['4-4-2']).slots;
+    var slot = null, i, pool = benchPlayers(), best = null, bs = -1e9, k, b, ap, sc, fv;
+    for (i = 0; i < S.lineup.length; i++) { if (S.lineup[i] === p.id) { slot = slots[i]; break; } }
+    if (!slot) { return null; }
+    for (k = 0; k < pool.length; k++) {
+      b = pool[k];
+      if (!b || (used && used[b.id]) || S.lineup.indexOf(b.id) >= 0) { continue; }
+      ap = DS.aptPenalty(b, slot.pos);
+      if (ap.gkMix || ap.tier > 2) { continue; }
+      if (condOf(b) < condOf(p) + 10) { continue; }
+      fv = ap.tier === 0 ? 70 : (ap.tier === 1 ? 56 : 26);
+      sc = fv + condOf(b) * 0.8 + DS.ratingOf(b) * 0.6 + ap.apt * 1.5;
+      if (sc > bs) { bs = sc; best = b; }
+    }
+    return best ? { p: best, cond: condOf(best), slot: slot.pos } : null;
+  }
+  /* v193 ④ — 로비 킥오프 버튼 바로 위 경고 띠(넘침 없이 한 줄, 누르면 점검 시트) */
+  function lowXiCtaHTML() {
+    var n = lowXIList().length;
+    if (!n) { return ''; }
+    return '<button class="lb-lowxi" data-act="lowxi" title="' + esc(T('컨디션 {n} 이하 선발이 있습니다 — 원클릭 최적 로테이션', { n: LOW_XI })) + '">' +
+      '⚠ ' + esc(T('컨디션 낮은 선발 {n}명', { n: n })) + ' · ' + esc(T('원클릭 최적 로테이션')) + '</button>';
+  }
+  function lowXiBodyHTML() {
+    var list = lowXIList(), rows = '', i, alt, used = {};
+    if (!list.length) {
+      return '<div class="lowxi ok"><b>' + esc(T('선발 전원 컨디션 양호')) + '</b><span>' + esc(T('컨디션 {n} 이하 선발이 없습니다.', { n: LOW_XI })) + '</span></div>';
+    }
+    for (i = 0; i < list.length; i++) {
+      alt = lowXiAlt(list[i], used);
+      if (alt) { used[alt.p.id] = 1; }
+      rows += '<div class="lowxi-row">' +
+        '<span class="lx-pos">' + esc(list[i].pos) + '</span>' +
+        '<span class="lx-nm">' + esc(shortName(list[i].name)) + '</span>' +
+        '<b class="lx-c' + (condOf(list[i]) <= LOW_XI ? ' hot' : '') + '">' + condOf(list[i]) + '</b>' +
+        '<span class="lx-ar">' + (alt ? '→' : '') + '</span>' +
+        (alt ? '<span class="lx-inn">' + esc(shortName(alt.p.name)) + ' <em>' + esc(alt.slot) + '</em></span><b class="lx-c2">' + alt.cond + '</b><span class="lx-ov">OVR ' + DS.ratingOf(alt.p) + '</span>'
+          : '<span class="lx-none">' + esc(T('같은 자리 벤치 후보 없음')) + '</span>') +
+        '</div>';
+    }
+    return '<div class="lowxi"><div class="lowxi-head"><b>⚠ ' + esc(T('컨디션 낮은 선발 {n}명', { n: list.length })) + '</b>' +
+      '<span>' + esc(T('컨디션 {n} 이하 — 뛰면 다음 경기까지 무너집니다', { n: LOW_XI })) + '</span></div>' +
+      '<div class="lowxi-list">' + rows + '</div>' +
+      '<div class="tiny muted" style="margin-top:5px">' + esc(T('원클릭 최적 로테이션은 같은 자리·적성·컨디션이 더 좋은 벤치와 1:1로 바꿉니다(포지션 붕괴 없음).')) + '</div></div>';
+  }
+  function openLowXiModal(kind, opt) {
+    pendingStart = (kind ? { kind: kind, opt: opt || {} } : null);
+    var can = lowXIList().length > 0;
+    var foot = '<div class="lowxi-foot">' +
+      '<button class="btn primary grow cf" data-act="lowxirot"' + (can ? '' : ' disabled') + '>🔄 ' + esc(T('원클릭 최적 로테이션')) + '</button>' +
+      (kind ? '<button class="btn dark grow cf" data-act="lowxigo">' + esc(T('그대로 킥오프')) + '</button>'
+            : '<button class="btn ghost grow cf" data-act="closemodal">' + esc(T('닫기')) + '</button>') +
+      '</div>';
+    setSheet(T('선발 컨디션 점검'), lowXiBodyHTML(), 'narrow', null, foot);
+    var m = document.getElementById('modal');
+    if (m) { m.setAttribute('data-lowxi', '1'); }
+  }
+  /* 자동 진행(빠른 진행·관리자 스킵)은 이 안내를 건너뛴다 */
+  function lowXiAuto(opt) { return !!(opt && (opt.quickSim || opt.adminSkip || opt.noLowXi || opt.auto)); }
   /* v177 ① — 컨디션 게이트 팝업의 회복 수단을 한 덩어리로 만든다.
      2사이클 QA P1: 844×390 에서 [🔄 벤치 로테이션]·[팀 휴식]·[컨디션 드링크]가
      본문 아래쪽에 있어 하단 고정 [킥오프] 버튼(condgo)에 가려 눌리지 않았다
@@ -13161,7 +13321,7 @@
       '<div class="kpi"><b>' + r.cards + '</b><span>전술 카드</span></div>' +
       '</div>' +
       coachOneLine(r) +
-      (r.wage ? '<div class="band">주급 정산 <span>1군 ' + r.wage.count + '명 · 라운드당 주급</span></div>' +
+      (r.wage ? '<div class="band">주급 정산 <span>' + esc(r.wage.squadText || ('1군 ' + r.wage.count + '명')) + ' · 라운드당 주급</span></div>' +
         '<div class="card tight wage-set" data-wage="' + r.wage.bill + '" style="margin:0 0 8px">' +
         '<div class="rline"><span>경기 수입</span><b class="w-in" style="margin-left:auto">+' + fmt(r.reward) + '</b></div>' +
         '<div class="rline"><span>선수단 주급</span><b class="w-out" style="margin-left:auto">-' + fmt(r.wage.bill) + '</b></div>' +
@@ -13229,7 +13389,10 @@
         '</div>' : '') +
       (r.v42 ? '<div class="card tight" style="margin:0 0 8px">' +
         '<div class="rline"><span>구단 명성 · 감독 포인트</span><b style="margin-left:auto">' +
-        (r.v42.rep ? '+' + r.v42.rep + ' 명성' : '명성 —') + ' · ' + (r.v42.mp ? '+' + r.v42.mp + ' MP' : 'MP —') + '</b></div>' +
+        (r.v42.rep ? '+' + r.v42.rep + ' 명성' : '명성 —') + ' · ' +
+        (r.v42.mp ? '+' + r.v42.mp + ' MP' : (r.v42.mpAsked ? 'MP 0 (' + T('시즌 상한') + ' ' + r.v42.mpCap + ')' : 'MP —')) +
+        (r.v42.mpAsked && r.v42.mpAsked > (r.v42.mp || 0) ? ' <span class="tiny muted">' + T('시즌 상한 {n}', { n: r.v42.mpCap }) + ' — ' + r.v42.mpAsked + ' → ' + (r.v42.mp || 0) + '</span>' : '') +
+        '</b></div>' +
         (r.v42.formXp ? '<div class="rline"><span>포메이션 숙련도</span><b style="margin-left:auto">' + S.formation + ' +' + r.v42.formXp + 'xp</b></div>' : '') +
         (r.v42.items && (r.v42.items.book || r.v42.items.shard) ? '<div class="rline"><span>연구 재료</span><b style="margin-left:auto">' +
           (r.v42.items.book ? '📘 +' + r.v42.items.book + ' ' : '') + (r.v42.items.shard ? '🧩 +' + r.v42.items.shard : '') + '</b></div>' : '') +
@@ -13259,6 +13422,9 @@
           ? ' <span class="tiny muted">고별전 — 체력 소모 없음 · 뛴 ' + r.cond.played + '명 −0 · 벤치 ' + r.cond.rested + '명도 그대로</span>'
           : ' <span class="tiny muted">' + (r.cond.result === 'W' ? '승리 — 소모 완화' : (r.cond.result === 'D' ? '무승부 — 보통' : '패배 — 기본 피로')) +
             (r.cond.played ? ' · 뛴 ' + r.cond.played + '명 −' + r.cond.cost + ' · 벤치 ' + r.cond.rested + '명 +' + r.cond.benchRecover : '') +
+            /* v193 ① — 합계를 같이 적는다: 뛴 N + 벤치 M = 1군 K (특별 자리 포함) */
+            (typeof r.cond.total === 'number' ? ' · ' + T('합계 {n}명', { n: r.cond.total }) +
+              (r.cond.squadText ? ' (' + r.cond.squadText + ')' : '') : '') +
             (r.cond.buff ? ' · 🧃 ' + T('드링크 버프 -{p}% 적용', { p: r.cond.buff }) : '') + '</span>') +
         '</b></div>' : '') +
       '<div class="rline"><span>MVP</span><b style="margin-left:auto">' + esc(r.mvp.name) + ' (' + r.mvpRating.toFixed(1) + ')</b></div></div>' +
@@ -14404,6 +14570,17 @@
       openConditionModal(kind, opt);
       return;
     }
+    /* v193 ④ — 선발 **한 명**의 컨디션이 LOW_XI 이하이면, 막지 않고 한 번 안내한다.
+       (평균은 넘었지만 컨디션 8 선수가 둘 끼어 있는 경우 → 호진 님 제보)
+       자동 진행·스킵 경로(quickSim·adminSkip)에는 뜨지 않는다. */
+    if (!lowXiAuto(opt) && !(opt && opt.__lowXiChecked) && kind !== 'farewell' && kind !== 'worldcup' && lowXIList().length) {
+      var lxo = {}, lxk;
+      opt = opt || {};
+      for (lxk in opt) { if (Object.prototype.hasOwnProperty.call(opt, lxk)) { lxo[lxk] = opt[lxk]; } }
+      lxo.__lowXiChecked = 1;
+      openLowXiModal(kind, lxo);
+      return;
+    }
 
     /* v25c (C1) — 이용권은 '실제로 킥오프까지 간' 경기에서만 1장 차감한다.
        예전에는 체력 모달·라인업 부족으로 되돌아가는 경로에서도 먼저 빠져,
@@ -14641,10 +14818,11 @@
     var gkCondK = (DS.Match && DS.Match.v168b) ? DS.Match.v168b().gkMatchCond : 0.33;
     var rsList = (res && res.ratings) || [];
     for (ri = 0; ri < rsList.length; ri++) { if (rsList[ri] && rsList[ri].id) { playedIds[rsList[ri].id] = 1; } }
-    var medK = facValue('medical') + (DS.V107 ? secSubV('recover') : 0), played = 0, rested = 0, dropped = [], minsOut = [];
+    var medK = facValue('medical') + (DS.V107 ? secSubV('recover') : 0), played = 0, rested = 0, dropped = [], minsOut = [], seenSq = {};
     for (ri = 0; ri < S.squad.length; ri++) {
       rp = S.squad[ri];
-      if (!rp) { continue; }
+      if (!rp || seenSq[rp.id]) { continue; }     /* v193 ① — 같은 id 는 한 번만 센다(출전+벤치 = 1군 인원) */
+      seenSq[rp.id] = 1;
       if (playedIds[rp.id]) {
         /* v130 — 출전 시간 비례: 90분 풀타임 기준 소모량을 '뛴 분 / 90' 만큼만 뺀다.
            전반 45분만 뛰고 나간 선수·후반 투입 선수는 절반, 15~20분 뛴 선수는 1/5 수준. */
@@ -14670,7 +14848,10 @@
     var condOut = { before: condBefore, after: S.condition, delta: S.condition - condBefore,
       cost: condCost, medical: medK, result: win ? 'W' : (draw ? 'D' : 'L'),
       buff: drinkUsed ? DRINK_BUFF_PCT : 0,
-      played: played, rested: rested, benchRecover: DS.V106.benchRecover, tired: dropped.slice(0, 4),
+      /* v193 ① — 합계를 결과서에 함께 적어 '뛴 N + 벤치 M = 1군 K' 가 눈으로 맞아떨어지게 */
+      played: played, rested: rested, total: played + rested,
+      squad: squadLedger().squad, special: squadLedger().special, squadText: squadCountText(),
+      benchRecover: DS.V106.benchRecover, tired: dropped.slice(0, 4),
       noCost: noCond,
       partial: minsOut.filter(function (x) { return x.min < 90; }).slice(0, 6) };
     S.money = moneyAdd(reward);
@@ -14683,7 +14864,7 @@
       var bill = moneySafe(wageBill());
       var pay = Math.min(bill, Math.max(0, moneySafe(S.money)));
       S.money = Math.max(0, moneySafe(S.money) - bill);
-      wageOut = { bill: bill, paid: pay, short: bill - pay, net: reward - bill, count: wageSquad().length, balance: moneySafe(S.money) };
+      wageOut = { bill: bill, paid: pay, short: bill - pay, net: reward - bill, count: wageSquad().length, balance: moneySafe(S.money), ledger: squadLedger(), squadText: squadCountText() };
       /* v133 — 파산 위기 카운터. 1~2회는 경고 루트, 3회째는 결과서를 닫을 때 파산 시트. */
       if (typeof S.bankruptStreak !== 'number' || !isFinite(S.bankruptStreak) || S.bankruptStreak < 0) { S.bankruptStreak = 0; }
       if (wageOut.short > 0) {
@@ -16483,7 +16664,7 @@
         '<span class="sr">' + it.rating + '</span></button>';
     }
     ov.innerHTML = '<div class="sub-panel">' +
-      '<div class="sub-head"><b>선수 교체</b><span>남은 교체 ' + st.subsLeft + '/' + (st.subsMax || 5) + '회 · 최대 5회 · 벤치 ' + st.bench.length + '명' + (halftime ? ' · 하프타임' : '') + '</span></div>' +
+      '<div class="sub-head"><b>선수 교체</b><span>남은 교체 ' + st.subsLeft + '/' + (st.subsMax || 5) + '회 · 최대 5회 · 필드 ' + st.onPitch.length + '명 + 교체 가능 ' + st.bench.length + '명 = ' + (st.onPitch.length + st.bench.length) + '명 · ' + squadCountText() + (halftime ? ' · 하프타임' : '') + '</span></div>' +
       '<div class="sub-min">현재 ' + st.minute + '분 · 스코어 ' + st.score + ' · <b>체</b> 경기 중 체력 · <b>컨</b> 컨디션</div>' +
       /* v39 — 지금까지의 교체 기록 (인/아웃이 패널에서도 보인다) */
       ((st.subs && st.subs.length) ? '<div class="sub-log">' + st.subs.map(function (s2) {
@@ -16614,9 +16795,14 @@
     /* v190 ③ — 남은 교체 횟수(subsLeft)를 넘는 추천은 내지 않는다(예: 남은 1회면 최대 1건).
        한 번에 원클릭 교체를 연달아 누르면 횟수가 바닥나 버튼만 [횟수 소진]으로 남던 문제. */
     var maxRows = Math.max(0, Math.min(ADV.maxRows, (typeof st.subsLeft === 'number') ? st.subsLeft : ADV.maxRows));
-    if (!maxRows) { return { rows: rows, blocked: false, maxRows: 0 }; }
+    if (!maxRows) { return { rows: rows, blocked: false, maxRows: 0, done: advDone.length }; }
+    /* v193 ② — 이번 하프타임에 이미 아웃된 선수·이미 투입된 선수는 절대 다시 추천하지 않는다. */
+    for (i = 0; i < advDone.length; i++) { taken[advDone[i].inId] = 1; }
+    var goneOut = {};
+    for (i = 0; i < advDone.length; i++) { goneOut[advDone[i].outId] = 1; }
     for (i = 0; i < on.length; i++) {
       if (on[i].pos === 'GK') { continue; }          /* v190 ③ — 골키퍼 제외 */
+      if (goneOut[on[i].id]) { continue; }           /* v193 ② — 교체 아웃된 선수 제외 */
       rts.push(on[i].rating);
     }
     if (rts.length) {
@@ -16626,6 +16812,7 @@
     for (i = 0; i < on.length; i++) {
       p = on[i];
       if (p.pos === 'GK') { continue; }
+      if (goneOut[p.id]) { continue; }               /* v193 ② — 교체 아웃된 선수는 추천 대상에서 제외 */
       t = advTagsOf(p, lowCut, st.minute);
       if (!t.tags.length) { continue; }
       cands.push({ p: p, tags: t.tags, score: t.score, flags: t.flags });
@@ -16642,7 +16829,7 @@
       taken[pick.b.id] = 1;
       rows.push({ out: cands[i].p, bench: pick.b, fit: pick.fit, tags: cands[i].tags, score: cands[i].score });
     }
-    return { rows: rows, blocked: cands.length > 0 && rows.length === 0, maxRows: maxRows };
+    return { rows: rows, blocked: cands.length > 0 && rows.length === 0, maxRows: maxRows, done: advDone.length };
   }
 
   function advTagHTML(tags) {
@@ -16681,15 +16868,17 @@
   }
 
   function advDoneHTML(d) {
-    return '<div class="adv-row done">' +
-      '<div class="adv-who adv-out"><div class="adv-l1">' + posBadge(d.outPos) +
-        '<span class="adv-name">' + esc(d.outName) + '</span></div>' +
-        '<div class="adv-l2"><span class="adv-tag t9">' + (d.reason || '교체') + '</span></div></div>' +
-      '<div class="adv-ar">→</div>' +
-      '<div class="adv-who adv-in"><div class="adv-l1">' + posBadge(d.inPos) +
-        '<span class="adv-name">' + esc(d.inName) + '</span></div>' +
-        '<div class="adv-l2"><span class="adv-ovr">투입 완료</span></div></div>' +
-      '<span class="adv-ok">✅ 교체 완료</span></div>';
+    return '<span class="adv-done-item">🔄 ' + esc(d.reason || '교체') + ' · ' + esc(d.outName) + ' → ' + esc(d.inName) + '</span>';
+  }
+  /* v193 ② — 이미 마친 교체는 **한 줄 띠**로 접는다.
+     예전에는 마친 교체마다 추천 행(.adv-row)과 같은 카드를 그려, 교체 2건을 하면
+     '추천 3행 + 마친 2행 = 5행' 으로 추천이 3→5행으로 늘어난 것처럼 보였다(호진 님 제보).
+     이제 추천 행은 항상 Math.min(3, 남은 교체) 이하이고, 마친 교체는 접힌 띠 한 줄만 쓴다. */
+  function advDoneStripHTML() {
+    if (!advDone.length) { return ''; }
+    var out = '', i;
+    for (i = 0; i < advDone.length; i++) { out += advDoneHTML(advDone[i]); }
+    return '<div class="adv-done-strip" data-done="' + advDone.length + '"><b>✅ ' + T('교체 완료 {n}명', { n: advDone.length }) + '</b>' + out + '</div>';
   }
 
   /* v47 — 하프타임 패널·경기 중 힌트 바에 쓰는 1줄 전술 팁 카드 */
@@ -16729,13 +16918,25 @@
   function v186LiveConds(st) {
     if (!st) { return st; }
     var i, q;
-    for (i = 0; i < (st.onPitch || []).length; i++) {
-      q = byId(st.onPitch[i].id);
-      if (q && typeof q.cond === 'number' && isFinite(q.cond)) { st.onPitch[i].cond = Math.round(q.cond); }
+    /* v193 ③ — 세이브에 없는 선수(옛 스냅샷·다른 경기 잔여)는 목록에서 뺀다.
+       다른 선수의 컨디션이 그 자리에 남아 '뒤바뀐 것처럼' 보이던 경로를 막는다. */
+    if (st.onPitch) {
+      st.onPitch = st.onPitch.filter(function (x) {
+        if (!x || !x.id) { return false; }
+        var p0 = byId(x.id);
+        if (!p0) { return false; }
+        x.cond = condOf(p0); x.condSrc = 'save';
+        return true;
+      });
     }
-    for (i = 0; i < (st.bench || []).length; i++) {
-      q = byId(st.bench[i].id);
-      if (q && typeof q.cond === 'number' && isFinite(q.cond)) { st.bench[i].cond = Math.round(q.cond); }
+    if (st.bench) {
+      st.bench = st.bench.filter(function (x) {
+        if (!x || !x.id) { return false; }
+        var p0 = byId(x.id);
+        if (!p0) { return false; }
+        x.cond = condOf(p0); x.condSrc = 'save';
+        return true;
+      });
     }
     return st;
   }
@@ -16755,9 +16956,9 @@
         '<button class="x adv-x" data-act="advstart" aria-label="' + esc(T('닫기 — 그대로 후반 시작')) + '" title="' + esc(T('닫기 — 그대로 후반 시작')) + '">✕</button></div>' +
       '<div class="adv-sub">' + esc(T('컨디션 우선 · 경기 중 체력·평점·경고를 함께 봐 최대 {n}명 · 같은 자리(◎) 벤치를 먼저, 없으면 비슷한 자리(○)·인접 자리(△) 미출전 벤치를 1:1로 붙였습니다', { n: Math.max(1, Math.min(ADV.maxRows, (typeof st.subsLeft === 'number' ? st.subsLeft : ADV.maxRows))) })) + '</div>' +
       '<div class="adv-scroll">';
-    for (i = 0; i < advDone.length; i++) { html += advDoneHTML(advDone[i]); }
+    html += advDoneStripHTML();
     if (rows.length) {
-      html += '<div class="adv-rows">';
+      html += '<div class="adv-rows" data-advrows="' + rows.length + '">';
       for (i = 0; i < rows.length; i++) { html += advRowHTML(rows[i], st); }
       html += '</div>';
     } else if (plan.blocked) {
@@ -17878,7 +18079,7 @@
     return '<div class="mpb-card' + (on ? ' on' : '') + '">' +
       '<div class="mpb-head"><b>' + esc(T('승부처 부스트')) + '</b><span class="mpb-tag">' + (on ? esc(T('켜짐 · 다음 1경기')) : esc(T('1경기'))) + '</span></div>' +
       '<div class="mpb-desc">' + esc(T('남는 MP를 다음 1경기에 씁니다 — 시작 모멘텀 +{a} · 전술 카드 코스트 −{b}. 경기를 시작하면 1회 발동 후 사라집니다.', { a: MP_BOOST.mom, b: MP_BOOST.cardCost })) + '</div>' +
-      '<div class="mpb-foot"><span class="chip gold">MP ' + mpNow() + '</span>' +
+      '<div class="mpb-foot"><span class="chip gold">MP ' + teamStats().mp + '</span>' +
       '<button class="btn sm ' + (on ? 'ghost' : (can ? 'primary' : 'ghost')) + ' grow" data-act="mpboost"' +
       (!on && !can ? ' disabled title="' + esc(T('MP {n} 필요 · 지금 MP {m}', { n: MP_BOOST.cost, m: mpNow() })) + '"' : '') + '>' +
       (on ? esc(T('켜짐 — 해제하고 MP {n} 돌려받기', { n: MP_BOOST.cost }))
@@ -18036,7 +18237,7 @@
     return '<div class="club-sub">' + btns + '</div>' +
       '<div class="club-sum">' +
       '<span class="chip" style="background:' + t.color + '26;color:' + t.color + '">명성 ' + t.name + ' · ' + repNow() + '</span>' +
-      '<span class="chip gold">MP ' + mpNow() + '</span>' +
+      mpChipHTML('', true) +
       (featOn('tacticsLab') || featOn('awakening') ? '<span class="chip">' +
         (featOn('tacticsLab') ? V42_ITEM_ICON.book + ' ' + V42_ITEM_ICON.shard + ' ' : '') +
         (featOn('awakening') ? V42_ITEM_ICON.core + ' ' : '') +
@@ -19543,7 +19744,7 @@
         '<div class="sk-h">' + br.icon + ' ' + br.name + (br.style ? '<em class="sk-tag">전용</em>' : '') + '</div>' + rows +
         (allOwn ? '<div class="tiny muted">계열 완성 ✓</div>' : '') + '</div>';
     }
-    setSheet('감독 스킬트리 · MP ' + mpNow(),
+    setSheet(T('감독 스킬트리') + ' · MP ' + teamStats().mp,
       '<div class="tiny muted" style="margin-bottom:6px">경기·트로피·시즌 결산으로 <b>감독 포인트(MP)</b>를 얻습니다. ' +
       '이번 시즌 적립 <b>' + ms.earned + '/' + ms.cap + '</b> — 시즌이 깊어질수록 상한이 늘고, ' +
       '1~4단은 <b>시즌 ' + (DS.V107 ? DS.V107.NODE_SEASON.join('·') : '') + '</b>, 다섯 번째 계열은 <b>시즌 ' +
@@ -19897,7 +20098,7 @@
         managerHTML('club') +
         formationLvHTML() +
         '<div class="row between" style="margin-top:7px;gap:6px">' +
-        '<span class="chip gold">MP ' + mpNow() + '</span></div>' +
+        mpChipHTML('', true) + '</div>' +
         '<div class="row" style="margin-top:5px;gap:5px">' +
         mgrFormBtnHTML() + '</div>' +
         mgrFormNoteHTML() +
@@ -19963,7 +20164,7 @@
         managerHTML('club') +
         formationLvHTML() +
         '<div class="row between" style="margin-top:7px;gap:6px">' +
-        '<span class="chip gold">MP ' + mpNow() + '</span></div>' +
+        mpChipHTML('', true) + '</div>' +
         '<div class="row" style="margin-top:5px;gap:5px">' +
         mgrFormBtnHTML() + '</div>' +
         mgrFormNoteHTML() +
@@ -21510,6 +21711,33 @@
       pendingStart = null;
       closeModal();
       startMatch(ps.kind, ps.opt);
+      return;
+    }
+    /* ── v193 ④ — 컨디션 낮은 선발: 배지 → 점검 시트, 원클릭 최적 로테이션 → 바로 킥오프 ── */
+    if (act === 'lowxi') { openLowXiModal(null, null); return; }
+    if (act === 'lowxirot') {
+      var lxKind = pendingStart ? pendingStart.kind : null, lxOpt = pendingStart ? pendingStart.opt : null;
+      var lxBefore = S.condition, lxDone = rotateLineup(LOW_XI);
+      if (!lxDone.length) {
+        toast(T('로테이션할 적합한 벤치 후보가 없습니다 — 직접 교체를 써 보세요.'));
+        openLowXiModal(lxKind, lxOpt);
+        renderAll();
+        return;
+      }
+      toast(T('원클릭 최적 로테이션 — {n}명 교체 · 선발 평균 {a} → {b}', { n: lxDone.length, a: lxBefore, b: S.condition }));
+      renderAll();
+      openLowXiModal(lxKind, lxOpt);
+      return;
+    }
+    if (act === 'lowxigo') {
+      if (!pendingStart) { closeModal(); return; }
+      var lps = pendingStart, lpo = {}, lpk;
+      pendingStart = null;
+      closeModal();
+      var lsrc = lps.opt || {};
+      for (lpk in lsrc) { if (Object.prototype.hasOwnProperty.call(lsrc, lpk)) { lpo[lpk] = lsrc[lpk]; } }
+      lpo.noLowXi = 1; lpo.__lowXiChecked = 1;
+      startMatch(lps.kind, lpo);
       return;
     }
 
@@ -23764,7 +23992,7 @@
       if (zone === 'club') {
         var v = v114Items();
         return '<span class="cp-chip">' + esc(v114T('명성 {v}', { v: repNow() })) + '</span>' +
-          '<span class="cp-chip gold">MP ' + mpNow() + '</span>' +
+          '<span class="cp-chip gold" data-mp="' + teamStats().mp + '">MP ' + teamStats().mp + '</span>' +
           (featOn('tacticsLab') ? '<span class="cp-chip">' + V42_ITEM_ICON.book + ' ' + v.book + ' · ' + V42_ITEM_ICON.shard + ' ' + v.shard + '</span>' : '');
       }
       if (zone === 'smatch') {
@@ -23840,6 +24068,51 @@
       },
       audio: function () { return DS.AudioSettings ? DS.AudioSettings.state() : null; }
     },
+    /* ═════════ v193 QA — 수치 정합성(인원 장부 · 컨디션 단일 출처 · 조직력/MP 단일 출처 · 컨디션 로테이션) ═════════ */
+    v193: {
+      ledger: function () {
+        var L = squadLedger();
+        var domLbl = document.querySelector('.sq-org');
+        return { squad: L.squad, xi: L.xi, bench: L.bench, special: L.special, outside: L.outside,
+          sum: L.xi + L.bench + L.outside, text: squadCountText(),
+          benchLabel: ((document.querySelector('.sqb-lbl') || {}).innerText || ''),
+          org: L.xi ? teamStats().org : null };
+      },
+      stat: function () { return teamStats(); },
+      mp: function () {
+        var dom = Array.from(document.querySelectorAll('.cp-chip.gold, .chip.gold')).map(function (e) { return (e.innerText || '').trim(); });
+        var ts = teamStats();
+        return { mp: ts.mp, earned: ts.mpEarned, cap: ts.mpCap, chips: dom };
+      },
+      cond: function (id) { return condOfId(id); },
+      condTable: function () {
+        var out = {}, i, p;
+        for (i = 0; i < S.squad.length; i++) { p = S.squad[i]; if (p) { out[p.id] = { name: p.name, pos: p.pos, cond: condOf(p) }; } }
+        return out;
+      },
+      lowXi: function () {
+        var l = lowXIList();
+        return { threshold: LOW_XI, n: l.length, list: l.map(function (p) { return { id: p.id, name: p.name, pos: p.pos, cond: condOf(p) }; }),
+          badge: document.querySelectorAll('#screen-home .lb-lowxi').length,
+          sheet: !!document.querySelector('#modal.on[data-lowxi="1"]'),
+          badgeText: ((document.querySelector('#screen-home .lb-lowxi') || {}).innerText || '') };
+      },
+      rotate: function () {
+        var before = S.condition, d = rotateLineup(LOW_XI);
+        return { n: d.length, before: before, after: S.condition,
+          done: d.map(function (x) { return { out: x.out.name, outPos: x.slot, from: x.from, in: x.inn.name, to: x.to }; }),
+          ledger: squadLedger() };
+      },
+      report: function () {
+        var r = S.lastReport;
+        if (!r) { return null; }
+        return { cond: r.cond, wage: r.wage, ratingsN: (r.ratings || []).length, expN: (r.expGain || []).length,
+          ids: (r.ratings || []).map(function (x) { return { id: x.id, name: x.name, subIn: !!x.subIn, out: !!x.subbedOut }; }) };
+      },
+      adv: function () { return DS.game.v190.adv(); },
+      setCond: function (id, v) { var p = byId(id); if (!p) { return null; } setCond(p, v); syncTeamCond(); save(); return condOf(p); },
+      rotationReady: function () { return { org: teamStats().org, power: teamStats().power, live: teamStats().live }; }
+    },
     /* ═════════ v190 QA — 컨디션 밸런스 상수(휴식 +8 · 경기 소모 W10~12/D13~15/L15~18) · 추천서 계산 ═════════ */
     v190: {
       cond: function () {
@@ -23850,7 +24123,8 @@
         var st = DS.Match && DS.Match.adviceState ? DS.Match.adviceState() : null;
         if (!st) { return null; }
         var plan = advRows(st);
-        return { subsLeft: st.subsLeft, maxRows: plan.maxRows, n: plan.rows.length, blocked: !!plan.blocked,
+        return { subsLeft: st.subsLeft, maxRows: plan.maxRows, n: plan.rows.length, blocked: !!plan.blocked, done: advDone.length,
+          doneRows: advDone.map(function (d) { return { out: d.outId, in: d.inId, reason: d.reason }; }),
           rows: plan.rows.map(function (r) { return { out: r.out.id, outName: r.out.name, outPos: r.out.pos, in: r.bench.id, inName: r.bench.name, inPos: r.bench.pos }; }),
           bench: st.bench.map(function (b) { return b.id; }), onPitch: st.onPitch.map(function (p) { return p.id; }) };
       },

@@ -1,0 +1,115 @@
+/*! 꼬마일레븐 FC v193 — 🔢 수치 정합성 패스(인원 합계 · 컨디션 로테이션 · 조직력/MP 단일 출처)
+   ─ 에메랄드+골드 2.5D 톤 유지. 흰 둥근 카드 금지. 844×390 가로에서 시트가 넘치지 않게. */
+
+/* ══════════════ ① 로비 — 컨디션 낮은 선발 경고 띠(킥오프 바로 위) ══════════════ */
+#screen-home .lb-cta .lb-lowxi {
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  width: 100%; height: 18px; margin: 0 0 4px; padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(240, 138, 96, .85);
+  background: linear-gradient(180deg, #b04a2e, #7d2e1c);
+  color: #ffe9da; font-size: 9px; font-weight: 900; letter-spacing: -.25px;
+  box-shadow: inset 0 1px 0 rgba(255, 214, 186, .45), 0 1px 3px rgba(0, 0, 0, .38);
+  cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  animation: lbLowXiPulse 1.6s ease-in-out infinite;
+}
+#screen-home .lb-cta .lb-lowxi:active { transform: translateY(1px); }
+@keyframes lbLowXiPulse {
+  0%, 100% { box-shadow: inset 0 1px 0 rgba(255, 214, 186, .45), 0 0 0 rgba(240, 138, 96, 0); }
+  50% { box-shadow: inset 0 1px 0 rgba(255, 214, 186, .55), 0 0 7px rgba(240, 138, 96, .55); }
+}
+html[lang="en"] #screen-home .lb-cta .lb-lowxi,
+html[lang="ja"] #screen-home .lb-cta .lb-lowxi,
+html[lang="zh-TW"] #screen-home .lb-cta .lb-lowxi,
+html[lang="vi"] #screen-home .lb-cta .lb-lowxi,
+html[lang="es"] #screen-home .lb-cta .lb-lowxi,
+html[lang="pt"] #screen-home .lb-cta .lb-lowxi { font-size: 8.2px; letter-spacing: -.35px; }
+
+/* ══════════════ ② 컨디션 점검 시트(원클릭 최적 로테이션) ══════════════ */
+#modal[data-lowxi="1"] .sheet { width: min(560px, 94vw); height: auto; }
+#modal[data-lowxi="1"] .sheet-body { padding-top: 6px; flex: 0 0 auto; overflow: visible; }
+
+.lowxi { display: flex; flex-direction: column; gap: 6px; }
+.lowxi-head {
+  display: flex; align-items: baseline; gap: 7px;
+  padding: 6px 8px; border-radius: 9px;
+  background: linear-gradient(180deg, rgba(168, 68, 44, .34), rgba(88, 32, 20, .30));
+  border: 1px solid rgba(226, 122, 88, .55);
+  box-shadow: inset 0 1px 0 rgba(255, 208, 178, .22);
+}
+.lowxi-head b { color: #ffd9c6; font-size: 12px; font-weight: 900; }
+.lowxi-head span { color: #f0c3b1; font-size: 9px; font-weight: 700; }
+
+.lowxi-list { display: flex; flex-direction: column; gap: 4px; }
+.lowxi-row {
+  display: grid;
+  grid-template-columns: 30px minmax(52px, 1fr) 26px 12px minmax(52px, 1fr) 26px 44px;
+  align-items: center; gap: 4px;
+  padding: 4px 7px; border-radius: 8px;
+  background: var(--card2, rgba(8, 52, 40, .82));
+  border: 1px solid rgba(218, 184, 108, .22);
+}
+.lowxi-row .lx-pos {
+  font-size: 8px; font-weight: 900; color: #0b3b2b; text-align: center;
+  background: linear-gradient(#e6d093, #c8a659); border-radius: 5px; padding: 1px 0;
+}
+.lowxi-row .lx-nm { font-size: 10.5px; font-weight: 800; color: #f2fbe6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lowxi-row .lx-c {
+  font-size: 12px; font-weight: 900; text-align: right; color: #ffd9a0;
+  font-variant-numeric: tabular-nums;
+}
+.lowxi-row .lx-c.hot { color: #ff9a76; }
+.lowxi-row .lx-c2 { font-size: 11.5px; font-weight: 900; color: #c8f169; text-align: right; font-variant-numeric: tabular-nums; }
+.lowxi-row .lx-ar { font-size: 10px; color: #d9b968; text-align: center; }
+.lowxi-row .lx-inn { font-size: 10px; font-weight: 800; color: #e7f6d6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lowxi-row .lx-inn em { font-style: normal; font-size: 8px; color: #9dc79b; margin-left: 3px; }
+.lowxi-row .lx-ov { font-size: 8px; font-weight: 800; color: #b9d7a6; text-align: right; font-variant-numeric: tabular-nums; }
+.lowxi-row .lx-none { grid-column: 5 / span 3; font-size: 8.6px; color: #d8a99a; font-weight: 700; }
+
+.lowxi.ok {
+  padding: 10px 10px; border-radius: 9px;
+  background: var(--card2, rgba(8, 52, 40, .82));
+  border: 1px solid rgba(140, 200, 110, .35);
+  display: flex; flex-direction: column; gap: 3px;
+}
+.lowxi.ok b { color: #d6f5b4; font-size: 12px; }
+.lowxi.ok span { color: #a9c9a0; font-size: 9.5px; }
+
+#modal .sheet .lowxi-foot { display: flex; flex-direction: row; gap: 6px; width: 100%; }
+#modal .sheet .lowxi-foot .btn { min-height: 30px; flex: 1 1 0; }
+
+/* ══════════════ ③ 하프타임 추천서 — 마친 교체는 접힌 띠 한 줄 ══════════════ */
+#m-overlay .adv-done-strip,
+.adv-done-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
+  margin: 0 0 6px; padding: 4px 7px;
+  border-radius: 8px;
+  background: rgba(200, 241, 105, .10);
+  border: 1px solid rgba(140, 190, 60, .40);
+}
+.adv-done-strip > b {
+  font-size: 8.6px; font-weight: 900; color: #d8f5a8; letter-spacing: -.2px;
+  white-space: nowrap;
+}
+.adv-done-item {
+  font-size: 8.4px; font-weight: 700; color: #cfe6ba;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px;
+}
+
+/* ══════════════ ④ MP 시즌 적립 표기(단일 출처 칩) ══════════════ */
+.chip.gold .mp-season {
+  font-style: normal; font-size: 7.6px; font-weight: 800;
+  color: #7a5a1c; margin-left: 3px; opacity: .9;
+}
+
+/* ══════════════ ⑤ 844×390 가로 마감 ══════════════ */
+@media (max-height: 460px) {
+  .lowxi-row { grid-template-columns: 26px minmax(44px, 1fr) 24px 10px minmax(44px, 1fr) 24px 38px; padding: 3px 6px; }
+  .lowxi-row .lx-nm { font-size: 10px; }
+  .lowxi-head b { font-size: 11px; }
+  .lowxi-foot .btn { font-size: 10.5px; }
+}
+@media (max-height: 400px) {
+  .lowxi-list { gap: 3px; }
+  .lowxi-row { padding: 2px 5px; }
+}

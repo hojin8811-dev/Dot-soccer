@@ -6057,9 +6057,12 @@
 
   function initRatings() {
     ratings = [];
-    var i;
+    var i, seen = {};
     for (i = 0; i < players.length; i++) {
       if (players[i].side !== 'home') { continue; }
+      /* v193 ③ — 필드에 같은 id 가 둘 있으면(옛 세이브·선발 중복) 평점 행은 하나만 만든다. */
+      if (seen[players[i].player.id]) { continue; }
+      seen[players[i].player.id] = 1;
       ratings.push({
         id: players[i].player.id, name: players[i].name, role: players[i].role,
         pos: players[i].pos, goals: 0, assists: 0, rating: 6.0, mvp: false
@@ -7551,9 +7554,12 @@
   }
   M.subState = function () {
     if (!M.running) { return null; }
-    var onPitch = [], bench = [], i;
+    var onPitch = [], bench = [], i, seen = {};
     for (i = 0; i < players.length; i++) {
       if (players[i].side !== 'home') { continue; }
+      /* v193 ③ — 같은 선수(id)가 필드 목록에 두 번 들어가지 않게 한다(교체·퇴장 엇갈림 방지) */
+      if (seen[players[i].player.id]) { continue; }
+      seen[players[i].player.id] = 1;
       onPitch.push({
         id: players[i].player.id, name: players[i].name, role: players[i].role,
         pos: players[i].pos, rating: DS.ratingOf(players[i].player), off: players[i].off,
@@ -7590,7 +7596,7 @@
      경기 평점(ratings[]의 누적 평점 — OVR과 다르다) · 체력 · 경고 · 슬롯 적성 · 벤치 OVR. */
   M.adviceState = function () {
     if (!M.running) { return null; }
-    var onPitch = [], bench = [], i, q, rq, bw, k, best;
+    var onPitch = [], bench = [], i, q, rq, bw, k, best, seenA = {};
     function bestApt(map) {
       var v = 0;
       for (k in map) {
@@ -7601,6 +7607,8 @@
     for (i = 0; i < players.length; i++) {
       q = players[i];
       if (q.side !== 'home' || q.off) { continue; }
+      if (seenA[q.player.id]) { continue; }        /* v193 ③ — 같은 선수 id 는 한 번만 */
+      seenA[q.player.id] = 1;
       rq = ratingOf(q);
       best = bestApt((q.player.apt && typeof q.player.apt === 'object') ? q.player.apt : {});
       onPitch.push({
@@ -7980,13 +7988,25 @@
         ratings[i].subbedOut = true;
       }
     }
-    ratings.push({
-      id: inB.player.id, name: inB.player.name, role: outP.role, pos: outP.pos,
-      goals: 0, assists: 0, rating: 6.0, mvp: false,
-      /* v168b ⑥ — 교체 투입 표식. 벤치 EXP 를 '대기 40% · 교체 75% · 선발 100%' 로 나누려면
-         이 선수가 선발인지 교체인지 결과서(rating) 단계에서 구분돼야 한다. */
-      subIn: true
-    });
+    /* v193 ③ — 같은 선수(id)의 평점 행이 이미 있으면 새로 넣지 않고 투입 표식만 단다.
+       (한 선수가 두 번 잡히면 결과서 '선수 평점' 인원이 스쿼드보다 많아지고,
+        컨디션 소모도 한 선수에 두 번 적용되는 식으로 뒤바뀃다) */
+    var rIn = null;
+    for (i = 0; i < ratings.length; i++) {
+      if (ratings[i].id === inB.player.id) { rIn = ratings[i]; }
+    }
+    if (rIn) {
+      rIn.subIn = true;
+      if (!rIn.role) { rIn.role = outP.role; }
+    } else {
+      ratings.push({
+        id: inB.player.id, name: inB.player.name, role: outP.role, pos: outP.pos,
+        goals: 0, assists: 0, rating: 6.0, mvp: false,
+        /* v168b ⑥ — 교체 투입 표식. 벤치 EXP 를 '대기 40% · 교체 75% · 선발 100%' 로 나누려면
+           이 선수가 선발인지 교체인지 결과서(rating) 단계에서 구분돼야 한다. */
+        subIn: true
+      });
+    }
     if (ball.carrier === outP) { ball.carrier = null; ball.kind = 'idle'; ball.x = outP.x; ball.y = outP.y; }
     for (i = 0; i < players.length; i++) {
       if (players[i].mark === outP) { players[i].mark = null; }
