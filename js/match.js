@@ -6873,6 +6873,7 @@
     v180t = blankV180();                         /* v180 — 완급·연쇄·리드패스·태그 계측 초기화 */
     v183t = blankV183();                         /* v183 — 레스트·추월·박스·마중·지터 계측 초기화 */
     v186t = blankV186();                         /* v186 — 세트피스 박스·후방 커버·슬라이드·모멘텀 계측 초기화 */
+    v194t = blankV194();                         /* v194 — 슛 가뭄 타이머·가뭄 하한 발동 계측 초기화 */
     v183dbg = [];
     play.v180cd = {}; play.v180SwitchT = -99;
     v50t = blankV50();                           /* v50 — 공 물리·트래핑·루즈볼 계측 초기화 */
@@ -7586,6 +7587,10 @@
     }
     return {
       onPitch: onPitch, bench: bench, subsLeft: M.subsLeft, subsMax: MAX_SUBS,
+      /* v194 ④ — 교체 아웃으로 벤치로 내려간 인원(이미 투입된 선수는 벤치 목록에서 뻈지지만,
+         '필드 + 교체 가능 + 교체 아웃 = 1군 총원'이 눈으로 맞아떨어지게 따로 센다).
+         교체 1회 = 아웃 1명이라 교체 기록(subLog) 길이를 그대로 쓴다. */
+      usedN: subLog.length,
       minute: minute(), score: M.homeScore + ' : ' + M.awayScore, halftime: M.paused,
       subs: subLog.map(function (s2) { return { min: s2.min, out: s2.out, inn: s2.inn, pos: s2.pos }; })
     };
@@ -13845,11 +13850,25 @@
     if (p.side === 'home' && buffOf('atk') > 0) { shootRange += 4; }
     if (invW) { shootRange += 5; }                       /* 하프스페이스에서 바로 때릴 수 있다 */
     shootRange *= PITCH_K;                               /* v97 — 위 값들은 120월드 기준(골문까지 거리)이다 */
+    /* v194 ⑦ — 슛이 오래 없는 팀은 조금 더 먼 거리에서도 슛을 고려한다(여러 각도에서 때리는 경기) */
+    if (V194.on) {
+      var v194dm0 = v194DroughtMin(p.side);
+      if (v194dm0 >= V194.droughtMin) { shootRange += V194.rangePlus1; }
+      if (v194dm0 >= V194.droughtMin2) { shootRange += V194.rangePlus2; }
+    }
 
     var inBox = dist < V54.boxD;
     var inSix = dist < V54.sixD;
     var pbD = pbOf(p);
     v48t.diag.dec += 1;
+    /* v194 ⑦ — 최종 3분의 1·박스 앞 의사결정 수(가뭄이 풀리는지 판단하는 지표) */
+    if (V194.on) {
+      var v194pr0 = progressOf(p.side, p.y);
+      if (v194pr0 <= 0.34) { v194t.decOwn = (v194t.decOwn || 0) + 1; }
+      else if (v194pr0 <= 0.66) { v194t.decMid = (v194t.decMid || 0) + 1; }
+      if (v194pr0 > 0.66) { v194t.decFinal = (v194t.decFinal || 0) + 1; }
+      if (v194pr0 > 0.80) { v194t.decBox = (v194t.decBox || 0) + 1; }
+    }
     if (inBox) { v48t.diag.boxDec += 1; } else if (distOld < 24) { v48t.diag.nearDec += 1; }
 
     /* ═════════ v128 — 사이드 전환 롱패스 ═════════
@@ -13971,8 +13990,9 @@
     if (distOld >= V48.penMin && !inBox && dist < shootRange && pressure >= V48.penPress &&
         !longCard && !longMaster && !openFree &&
         !(V96D.on && soloNow && distOld <= V96D.soloSureD) &&   /* v96d — 단독 찬스는 치고 들어가기보다 슛 */
-        chance(clamp(V48.penK * (0.85 + dribbleSkill(p) * 0.4) * (distOld < 20 ? 1.55 : 1), 0.18, 0.90))) {
+        chance(clamp(V48.penK * (0.85 + dribbleSkill(p) * 0.4) * (distOld < 20 ? 1.55 : 1) * v194DroughtPenK(p.side), 0.18, 0.94))) {
       v48t.penetrateTry += 1;
+      if (V194.on && v194DroughtMin(p.side) >= V194.droughtMin) { v194t.pen[p.side] = (v194t.pen[p.side] || 0) + 1; }
       if (penetrate(p, dist, pressure, opp)) { return; }
     }
     /* v65 ④ — 받자마자 2:1: 박스 부근에서 공을 받았고 곁에 동료가 있으면 벽패스로 수비를 지운다 */
@@ -14149,6 +14169,18 @@
         pShot = Math.max(pShot, V96D.openShot);
         v96dt.openShot += 1;
       }
+      /* v194 ⑦ — 슛 가뭄·점유 우위 하한을 마지막에 앉힌다.
+         (공을 오래 쥐고도 슛이 없으면 박스 안·공격 3분의 1에서 과감히 때린다) */
+      if (V194.on) {
+        var v194dm = v194DroughtMin(p.side);
+        if (v194dm > (v194t.maxDrought[p.side] || 0)) { v194t.maxDrought[p.side] = v194dm; }
+        if (progressOf(p.side, p.y) > 0.60 && v194dm >= V194.droughtMin) {
+          var v194fl = v194dm >= V194.droughtMin2 ? V194.floor2 : V194.floor1;
+          if (inBox) { v194fl = Math.max(v194fl, V194.boxFloor); }
+          if (v194PossShare(p.side) >= V194.possShare) { v194fl += V194.possAdd; }
+          if (v194fl > pShot) { pShot = v194fl; v194t.boost += 1; }
+        }
+      }
       v48t.shotTry[p.side] += 1;
       if (inBox) { v48t.diag.boxShotTry += 1; }
       if (chance(pShot)) {
@@ -14157,6 +14189,35 @@
         if (openChance) { v39t.openShots[p.side] += 1; }
         v39t.act[p.side].shot += 1;
         shoot(p, dist);
+        return;
+      }
+    }
+    /* ═════════ v194 ⑦ — 가뭄 푸시: 슛이 오랬도록 없으면 중원에서 공을 앞으로 민다 ═════════
+       (전진 패스·드라이브 우선 — 점유만 높고 박스에 못 들어가 슛이 묶이던 흐름을 끊는다) */
+    if (V194.on && !cz && !inBox) {
+      var v194pg = progressOf(p.side, p.y), v194dm2 = v194DroughtMin(p.side);
+      if (v194dm2 >= V194.droughtMin && v194pg > V194.pushProg0 && v194pg < V194.pushProg1 && chance(V194.pushK)) {
+        v194t.push[p.side] = (v194t.push[p.side] || 0) + 1;
+        /* ① 박스로 달리는 동료에게 바로 투입(수비 라인 뒤 공간) — 결정적인 입구 */
+        var v194bt = boxRunTarget(p, 0.60);
+        if (v194bt && v194pg > 0.45 && chance(0.55) && kickPass(p, v194bt, 'through')) {
+          var v194gx = clamp(v194bt.x + range(-4, 4), 28, 72);
+          var v194gy = clamp(attackGoalY(p.side) - goalDir(p.side) * range(7, 11), 4, WORLD_H - 4);
+          v194bt.runTo = { x: v194gx, y: v194gy };
+          v194bt.runT = 1.35;
+          v194bt.throughRun = { x: v194gx, y: v194gy, t: 1.35 };
+          v48t.boxPass += 1;
+          actionTimer = 0.15;
+          return;
+        }
+        /* ② 전방 동료에게 전진 빌드업 ③ 없으면 몰고 간다 */
+        var v194ft = forwardTarget(p);
+        if (v194ft && kickPass(p, v194ft, 'progressive')) {
+          actionTimer = 0.16;
+          return;
+        }
+        driveForward(p, dist);
+        actionTimer = 0.18;
         return;
       }
     }
@@ -14320,9 +14381,53 @@
   function dispXgCalc(onP, goalP) {
     return clamp(clamp(onP, 0.02, 0.99) * clamp(goalP, 0.004, 0.80), V141B.min, V141B.max);
   }
+  /* ═════════════ v194 ⑦ — 슛 가뭄 완화 ═════════════
+     라떼 QA(12/16): "점유 95%여도 8~25분 슈팅 0 · 경기당 2~3슛" → 90분 8~12슛 목표.
+     공을 오래 쥐고도 슛이 없는 구간에는 ① 박스 침투 확률 ② 슛 선택 하한을 함께 올린다.
+     점유 70% 이상으로 계속 몰아붙이는 팀은 하한을 한 번 더 올려 '패스만 돌리다 끝나는' 경기를 막는다.
+     득점 밸런스는 scripts/v194_shots.py(같은 시드 A/B)로 확인한다. */
+  var V194 = {
+    on: true,
+    droughtMin: 6,      /* 경기 분 — 이 시간 동안 슛이 없으면 가뭄 */
+    droughtMin2: 11,    /* 더 오래 가뭄이면 두 번째 단계 */
+    floor1: 0.45,       /* 가뭄 1단계 슛 선택 하한 */
+    floor2: 0.65,       /* 가뭄 2단계 */
+    boxFloor: 0.90,     /* 박스 안에서 가뭄이면 거의 확정 */
+    possShare: 0.70,    /* 점유 70% 이상이면 하한 가산 */
+    possAdd: 0.08,
+    penK1: 1.50,        /* 가뭄 1단계 — 치고 들어가기·박스 침투 확률 배율 */
+    penK2: 1.90,
+    pushK: 0.70,        /* 가뭄 중 중원에서 전진 패스·드라이브로 밀어붙이는 확률 */
+    pushProg0: 0.24,    /* 푸시 구간 시작(진행도 — 0.5=하프라인) */
+    pushProg1: 0.72,
+    rangePlus1: 3,      /* 가뭄 1단계 — 슛 사거리를 이만큼 늘린다(월드) */
+    rangePlus2: 6       /* 가뭄 2단계 */
+  };
+  function blankV194() {
+    return { lastShot: { home: 0, away: 0 }, boost: 0, pen: { home: 0, away: 0 },
+      push: { home: 0, away: 0 }, shots: { home: 0, away: 0 }, maxDrought: { home: 0, away: 0 } };
+  }
+  var v194t = blankV194();
+  function v194DroughtMin(side) {
+    return Math.max(0, (simTime - (v194t.lastShot[side] || 0)) / PER_MIN);
+  }
+  function v194PossShare(side) {
+    var t = possession.home + possession.away;
+    if (!(t > 0)) { return 0.5; }
+    return possession[side] / t;
+  }
+  function v194DroughtPenK(side) {
+    if (!V194.on) { return 1; }
+    var m = v194DroughtMin(side);
+    if (m > (v194t.maxDrought[side] || 0)) { v194t.maxDrought[side] = m; }
+    return m >= V194.droughtMin2 ? V194.penK2 : (m >= V194.droughtMin ? V194.penK1 : 1);
+  }
   function countShot(side, xgShown) {
     if (side === 'home') { goalStats.homeShots++; homeXg += xgShown; }
     else { goalStats.awayShots++; awayXg += xgShown; }
+    /* v194 ⑦ — 가뭄 타이머는 실제 슛이 나간 순간 0으로 돌아간다 */
+    v194t.lastShot[side] = simTime;
+    v194t.shots[side] = (v194t.shots[side] || 0) + 1;
     hudStatEvent();                       /* v190 ④ — '슛!' 해설과 같은 프레임에 우측 슈팅·xG 반영 */
   }
   function shoot(p, dist, fin) {
@@ -24435,6 +24540,29 @@
     var k;
     for (k in (tune || {})) { if (tune.hasOwnProperty(k) && V186[k] != null) { V186[k] = tune[k]; } }
     return { on: V186.on, cfg: V186 };
+  };
+
+  /* ═════════ v194 검수 훅 — 슛 가뭄 완화 계측(가뭄 중 하한 발동·최대 무슛 구간) ═════════ */
+  M.v194 = function () {
+    return {
+      on: V194.on, cfg: V194,
+      shots: { home: goalStats.homeShots, away: goalStats.awayShots },
+      maxDroughtMin: { home: Math.round((v194t.maxDrought.home || 0) * 10) / 10,
+        away: Math.round((v194t.maxDrought.away || 0) * 10) / 10 },
+      boost: v194t.boost, pen: { home: v194t.pen.home || 0, away: v194t.pen.away || 0 },
+      push: { home: v194t.push.home || 0, away: v194t.push.away || 0 },
+      decFinal: v194t.decFinal || 0, decBox: v194t.decBox || 0,
+      decOwn: v194t.decOwn || 0, decMid: v194t.decMid || 0,
+      poss: { home: Math.round(v194PossShare('home') * 100), away: Math.round(v194PossShare('away') * 100) },
+      minute: minute(), score: [M.homeScore, M.awayScore],
+      xg: [Math.round(safeXg(homeXg) * 100) / 100, Math.round(safeXg(awayXg) * 100) / 100]
+    };
+  };
+  M.qaV194 = function (on, tune) {
+    if (typeof on === 'boolean') { V194.on = on; }
+    var k;
+    for (k in (tune || {})) { if (tune.hasOwnProperty(k) && V194[k] != null) { V194[k] = tune[k]; } }
+    return { on: V194.on, cfg: V194 };
   };
 
   /* v48 — 슈팅 거리 · 치고 들어가기 · 인플레이 공중 크로스 마무리 계측 (QA 전용) */

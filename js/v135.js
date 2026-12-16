@@ -197,6 +197,11 @@
     } catch (eSeen) { /* 무시 */ }
     lsSet(LS_SEEN, '1');
     openedShown = true;
+    /* v194 — 첫 진입에 [영입 확정] 버튼이 비활성으로 보이던 문제(라떼 QA).
+       시트는 이미 첫 후보(강태양)를 기본으로 보여 주고 이름까지 채우면서, picked 는 0 이라
+       버튼만 disabled 였다. 이제 **세이브에 고른 후보가 있으면 그 선수, 없으면 첫 후보**를
+       고른 상태로 열린다(후보를 바꾸면 그대로 다시 칠해진다). */
+    if (!picked) { picked = candOf(st.pick) ? st.pick : CANDS[0].pic; }
     paint();
     return true;
   }

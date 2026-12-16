@@ -1695,7 +1695,17 @@
       p = bench[i];
       if (!p || bIds[p.id] || xiIds[p.id]) { continue; }
       bIds[p.id] = 1;
-      if (p.openLegend) { sp += 1; }
+    }
+    /* v194 ④ — 특별(금카드 openLegend)은 **선발로 올라가도** '특별 1' 로 센다.
+       예전에는 교체 명단 안에서만 세어, 특별 선수가 선발이 되면 마이팀 표기에서 '특별'이 사라졌다. */
+    var spIds = {}, spP;
+    for (i = 0; i < S.lineup.length; i++) {
+      spP = byId(S.lineup[i]);
+      if (spP && spP.openLegend && !spIds[spP.id]) { spIds[spP.id] = 1; sp += 1; }
+    }
+    for (i = 0; i < bench.length; i++) {
+      spP = bench[i];
+      if (spP && spP.openLegend && !spIds[spP.id]) { spIds[spP.id] = 1; sp += 1; }
     }
     var benchN = Object.keys(bIds).length;
     outside = Math.max(0, squadN - xiN - benchN);
@@ -7719,7 +7729,7 @@
     setSheet('⚡ 배속 — ×1 · ×2 · ×4',
       '<div class="tiny" style="line-height:1.6">×1·×2 는 누구나 무료입니다. <b>×4 배속</b>은 <b>30일 감독 패스(3,900원)</b> 를 보유하면 열립니다. ' +
       '패스는 <b>30일 기간제 · 자동 갱신 없음</b>이고, 무제한 빠른 진행 · 전면 광고 제거 · 전술 프리셋 3칸도 함께 옵니다.' +
-      (pub ? '' : '<br><span class="tiny muted">지금은 테스트 기간이라 상점이 관리자 모드에서만 열립니다.</span>') + '</div>' +
+      (pub ? '' : '<br><span class="tiny muted">' + T('구단 상점은 정식 오픈과 함께 열립니다 — 그때까지 배속 ×1·×2로 경기를 진행해 주세요') + '</span>') + '</div>' +
       '<div class="row" style="gap:6px;margin-top:8px">' +
       (pub ? '<button class="btn primary grow" data-act="speedbuy" data-id="pass_30d">30일 감독 패스 · 3,900</button>' : '') +
       '<button class="btn ghost grow" data-act="closemodal">닫기</button></div>', 'speed-sheet');
@@ -7972,6 +7982,11 @@
   }
   function wkSettleMaybe() {
     if (!DS.V113 || !S || !S.wkdiv) { return false; }
+    /* v194 — 창단식(0~3단계)·첫 브리핑이 도는 동안은 주간 정산 시트를 띄우지 않는다.
+       라떼 QA: 첫 로드에 창단식 위로 주간 정산 모달이 겹쳐 닫기 ✕가 화면 밖으로 밀렸다.
+       정산은 소모하지 않고 미루었다가, 창단을 마치고 로비가 그려질 때 한 번 뜨게 된다. */
+    try { if (fdFlowStep() !== 'tut') { return false; } } catch (eFd) { /* 창단 흐름 밖이면 그냥 진행 */ }
+    if (document.querySelector('#modal.on') || document.querySelector('#m-overlay.on')) { return false; }
     DS.V113.ensure(S);
     var sum = DS.V113.takeSettle(S);
     if (!sum) { return false; }
@@ -13282,16 +13297,23 @@
   }
   function reportHTML(r) {
     var i, goals = '', caut = '', pts = '', car = '';    if (!r.goals.length) { goals = '<div class="rline empty">득점 없음</div>'; }
+    /* v194 ⑥ — 득점·경고에 **어느 팀 선수인지**를 붙인다.
+       라떼 QA: 상대 선수 이름이 우리 선수와 구별 없이 섮여 나와 누가 골을 넣었는지 알 수 없었다. */
+    var myTag = '<span class="rs-side home">' + esc(T('우리 팀')) + '</span>';
+    var opTag = '<span class="rs-side away">' + esc(r.awayShort || T('상대')) + '</span>';
     for (i = 0; i < r.goals.length; i++) {
       var g = r.goals[i];
       goals += '<div class="rline ' + (g.side === 'away' ? 'away' : '') + '">' +
+        (g.side === 'away' ? opTag : myTag) +
         '<b>' + esc(g.name) + '</b><span class="min">' + halfLabelOf(g) + halfMinOf(g) + '분</span>' +
         (g.assist ? '<span class="min" style="margin-left:4px">도움 ' + esc(g.assist) + '</span>' : '') + '</div>';
     }
     if (!r.cautions.length) { caut = '<div class="rline empty">경고 없음</div>'; }
     for (i = 0; i < r.cautions.length; i++) {
       var c = r.cautions[i];
-      caut += '<div class="rline ' + (c.side === 'away' ? 'away' : '') + '"><b>' + esc(c.name) + '</b>' +
+      caut += '<div class="rline ' + (c.side === 'away' ? 'away' : '') + '">' +
+        (c.side === 'away' ? opTag : myTag) +
+        '<b>' + esc(c.name) + '</b>' +
         '<span class="min">' + halfLabelOf(c) + halfMinOf(c) + '분 · ' + (c.type === 'red' ? '퇴장' : '경고') +
         (c.reason ? ' · ' + esc(c.reason) : '') + '</span></div>';
     }
@@ -13398,10 +13420,29 @@
         (r.v42.formXp ? '<div class="rline"><span>포메이션 숙련도</span><b style="margin-left:auto">' + S.formation + ' +' + r.v42.formXp + 'xp</b></div>' : '') +
         (r.v42.items && (r.v42.items.book || r.v42.items.shard) ? '<div class="rline"><span>연구 재료</span><b style="margin-left:auto">' +
           (r.v42.items.book ? '📘 +' + r.v42.items.book + ' ' : '') + (r.v42.items.shard ? '🧩 +' + r.v42.items.shard : '') + '</b></div>' : '') +
-        (r.v42.income && (r.v42.income.mday || r.v42.income.sponsor) ?
-          (r.v42.income.mday ? '<div class="rline"><span>매치데이 수익</span><b style="margin-left:auto">' + fmt(r.v42.income.mday) +
-            (r.v42.income.fanGate ? ' <span class="tiny" style="color:#3d6b12">팬 보너스 +' + Math.round(r.v42.income.fanGate * 100) + '% (' + fmt(r.v42.income.fanGateAmt) + ')</span>' : '') + '</b></div>' : '') +
-          (r.v42.income.sponsor ? '<div class="rline"><span>스폰서 수당</span><b style="margin-left:auto">' + fmt(r.v42.income.sponsor) + '</b></div>' : '') : '') +
+        /* v194 ③ — 수입 내역 카드: 항목 합계 = 실제 입금액(reward). ×0.58·상한 보정 반영값이다 */
+        (r.v42.income && (typeof r.v42.income.total === 'number' || r.v42.income.mday || r.v42.income.sponsor) ?
+          (function (inc) {
+            var out2 = '';
+            if (typeof inc.total === 'number') {
+              if (inc.base) { out2 += '<div class="rline rs-inc"><span>' + esc(T('기본 수입')) + '</span><b style="margin-left:auto">' + fmt(inc.base) + '</b></div>'; }
+              if (inc.tv) { out2 += '<div class="rline rs-inc"><span>' + esc(T('중계권')) + '</span><b style="margin-left:auto">' + fmt(inc.tv) + '</b></div>'; }
+              if (inc.mday) {
+                out2 += '<div class="rline rs-inc"><span>' + esc(T('매치데이 수익')) + '</span><b style="margin-left:auto">' + fmt(inc.mday) +
+                  (inc.fanGate ? ' <span class="tiny" style="color:#3d6b12">' + esc(T('팬 보너스 +{p}%', { p: Math.round(inc.fanGate * 100) })) + ' (' + fmt(inc.fanGateAmt) + ')</span>' : '') + '</b></div>';
+              }
+              if (inc.sponsor) { out2 += '<div class="rline rs-inc"><span>' + esc(T('스폰서 수당')) + '</span><b style="margin-left:auto">' + fmt(inc.sponsor) + '</b></div>'; }
+              out2 += '<div class="rline rs-inc total"><span>' + esc(T('수입 합계')) + '</span><b style="margin-left:auto">' + fmt(inc.total) +
+                ' <span class="tiny muted">' + esc(T('×{k} 반영', { k: inc.k })) + '</span></b></div>';
+            } else {
+              if (inc.mday) {
+                out2 += '<div class="rline"><span>매치데이 수익</span><b style="margin-left:auto">' + fmt(inc.mday) +
+                  (inc.fanGate ? ' <span class="tiny" style="color:#3d6b12">팬 보너스 +' + Math.round(inc.fanGate * 100) + '% (' + fmt(inc.fanGateAmt) + ')</span>' : '') + '</b></div>';
+              }
+              if (inc.sponsor) { out2 += '<div class="rline"><span>스폰서 수당</span><b style="margin-left:auto">' + fmt(inc.sponsor) + '</b></div>'; }
+            }
+            return out2;
+          })(r.v42.income) : '' ) +
         (featOn('morale') && r.v42.mentor ? '<div class="rline"><span>멘토링 완료</span><b style="margin-left:auto">' + esc(r.v42.mentor.pupil) + ' · ' + esc(r.v42.mentor.msg) + '</b></div>' : '') +
         (r.v42.audition ? '<div class="rline"><span>유소년 오디션</span><b style="margin-left:auto">이적시장 &gt; 유소년 아카데미에서 1명 지명</b></div>' : '') +
         '</div>' : '') +
@@ -13860,7 +13901,34 @@
     return '<div class="card"><div class="card-head"><b>내 PvP 전적</b><span class="meta">최근 5경기</span></div>' + hc + '</div>';
   }
   /* ═════════════════  경기 ═════════════════ */
+  /* ═════════════ v194 ② — 원정 스쿼드를 '구단 + 시즌 + 라운드' 시드로 고정 ═════════════
+     라떼 QA 제보: 상대 스카우트의 '에이스'가 새로고침마다 바뀐다(박태양→안예준→권지후).
+     원인은 buildAwaySquad 가 Math.random 으로 매번 새 스쿼드를 만드는 것 — pendingOpp 캐시는
+     새로고침·경기 시작 뒤에 비워지므로 같은 라운드인데도 다른 11명이 만들어졌다.
+     이제 (구단 id · 시즌 · 라운드 · 포메이션) 해시 시드로 **같은 판을 다시 만든다**:
+     새로고침해도 에이스·전력·레인 비중이 그대로이고, 시즌이 바뀌면 새로 뽑힌다.
+     Math.random 을 이 함수가 도는 동안만 갈아 끼우므로 다른 코드의 난수에는 영향이 없다. */
+  function v194Seeded(key, fn) {
+    var saved = Math.random, r = lcg(h32(String(key)) || 1);
+    Math.random = r;
+    try { return fn(); } finally { Math.random = saved; }
+  }
+  function v194AwaySeed(team, formation) {
+    return 'away|' + ((team && (team.id || team.short || team.name)) || '') + '|' + (formation || '') +
+      '|S' + ((S && S.season) || 1) + '|R' + ((S && typeof S.round === 'number') ? S.round : 0) +
+      '|D' + ((S && S.division) || 0);
+  }
   function buildAwaySquad(team, formation) {
+    return v194Seeded(v194AwaySeed(team, formation), function () { return buildAwaySquadRaw(team, formation); });
+  }
+  /* v194 ② — 원정 11명의 이름도 (구단·포메이션·자리) 해시로 고정한다.
+     이름을 randName 에 맡기면 '이미 쓴 이름' 집합(USED) 때문에 뽑기 횟수가 세션마다 달라져
+     난수 흐름이 밀리고, 결국 같은 라운드에서도 다른 스쿼드·다른 에이스가 나왔다.
+     이름을 직접 넘기면 그 경로가 사라져 스쿼드 전체가 같은 판으로 재현된다. */
+  function v194SquadName(team, formation, i) {
+    return aiPosName(h32(v194AwaySeed(team, formation) + '|n' + i) || 1);
+  }
+  function buildAwaySquadRaw(team, formation) {
     /* v39c — 표시 전력(team.strength)과 실제 평균 OVR의 괴리 교정.
        v39b까지는 `sc*1.04` + 반올림 때문에 표기 60인 팀이 실제로는 65~69로 나왔다
        (유저 제보: "내 80 vs 상대 60인데 이게 맞나?"). 이제 3~4회 보정 루프로
@@ -13877,7 +13945,7 @@
     for (pass = 0; pass < 6; pass++) {
       out = [];
       for (i = 0; i < f.slots.length; i++) {
-        p = DS.makePlayer({ pos: f.slots[i].pos, rarity: 'eun' });
+        p = DS.makePlayer({ pos: f.slots[i].pos, rarity: 'eun', name: v194SquadName(team, formation, i) });
         base = Math.max(30, DS.ratingOf(p));
         k = sc * (adj + U.irange(-2, 2)) / base;
         p.s = clamp(Math.round(p.s * k), 1, 10);
@@ -14786,6 +14854,38 @@
       else { pvpFree = true; reward = 0; pvpDailyOut = { used: pvd.used, limit: pvd.limit, left: 0 }; }
     }
 
+    /* ═════════ v194 ③ — 수입 내역을 '실제 입금액'과 같은 잣대로 (라떼 QA ②) ═════════
+       제보: 주급 정산은 ×INCOME_K(0.58) 적용된 +2,094 인데 아래 내역 카드는 원금 2,311(적용 전)을 보여 주었다.
+       이제 내역 카드의 항목 합계가 **정확히 reward 와 같다**: 각 항목을 실제 입금 비율로 나누고
+       반올림 차이는 가장 큰 항목에 엺어 합계를 맞춘다(합계 줄과 경기 수입 줄이 같은 숫자). */
+    var incReal = null;
+    if (kind !== 'farewell') {
+      var incParts = [
+        { k: 'base', raw: Math.max(0, base) + Math.max(0, facValue('shop')) },
+        { k: 'tv', raw: Math.max(0, tv) },
+        { k: 'mday', raw: Math.max(0, (v42in && v42in.mday) || 0) },
+        { k: 'sponsor', raw: Math.max(0, (v42in && v42in.sponsor) || 0) }
+      ];
+      var incRawSum = 0, ip, incAcc = 0, incBig = 0, incRealSum = Math.max(0, reward);
+      for (ip = 0; ip < incParts.length; ip++) {
+        incRawSum += incParts[ip].raw;
+        incParts[ip].real = incRawSum > 0 ? 0 : 0;
+      }
+      for (ip = 0; ip < incParts.length; ip++) {
+        incParts[ip].real = incRawSum > 0 ? Math.round(incParts[ip].raw / incRawSum * incRealSum) : 0;
+        incAcc += incParts[ip].real;
+        if (incParts[ip].real > incParts[incBig].real) { incBig = ip; }
+      }
+      if (incRawSum > 0 && incAcc !== incRealSum) { incParts[incBig].real += (incRealSum - incAcc); }
+      incReal = {
+        k: INCOME_K, raw: incRawSum, total: incRealSum,
+        base: incParts[0].real, tv: incParts[1].real, mday: incParts[2].real, sponsor: incParts[3].real,
+        baseRaw: incParts[0].raw, tvRaw: incParts[1].raw, mdayRaw: incParts[2].raw, sponsorRaw: incParts[3].raw,
+        fanGate: (v42in && v42in.fanGate) || 0,
+        fanGateAmt: (incRawSum > 0 && v42in && v42in.fanGateAmt) ? Math.round(v42in.fanGateAmt / incRawSum * incRealSum) : 0
+      };
+    }
+
     var fanGain = win ? U.irange(40, 90) : (draw ? U.irange(10, 30) : -U.irange(10, 30));
     if (win) { fanGain = Math.round(fanGain * (1 + facValue('fanclub') / 100)); }
     /* v107 — 비서 서브(팬) + 구장 프레스티지(팬) — 승리·무승부 때만 더해진다 */
@@ -14973,7 +15073,7 @@
 
     /* v42 — 명성·감독 포인트·재료·숙련도·타워·멘토링·오디션·대륙 보상 */
     var v42Out = v42After(kind, gf, ga, win, draw, meta);
-    if (v42Out) { v42Out.income = v42in; }
+    if (v42Out) { v42Out.income = incReal || v42in; }
     /* v44 — 미션 보상 · 숙적전 전적/보상 */
     var v44Out = v44After(kind, gf, ga, win, draw, meta, res);
     var stadiums = ['도트 파크', '에메랄드 아레나', '한강 경기장', '벽산 스타디움'];
@@ -16667,8 +16767,12 @@
     }
     ov.innerHTML = '<div class="sub-panel">' +
       '<div class="sub-head"><b>선수 교체</b><span>' + T('남은 교체 {a}/{b}회 · 최대 5회', { a: st.subsLeft, b: (st.subsMax || 5) }) + ' · ' +
-        T('필드 {a}명 + 교체 가능 {b}명 = {c}명', { a: st.onPitch.length, b: st.bench.length, c: st.onPitch.length + st.bench.length }) +
-        ' · ' + squadCountText() + (halftime ? ' · ' + T('하프타임') : '') + '</span></div>' +
+        /* v194 ④ — 교체 아웃 인원까지 더해야 1군 총원과 맞는다(예: 11 + 6 + 1 = 18). */
+        (function () {
+          var usedN = st.usedN || 0;
+          if (!usedN) { return T('필드 {a}명 + 교체 가능 {b}명 = {c}명', { a: st.onPitch.length, b: st.bench.length, c: st.onPitch.length + st.bench.length }); }
+          return T('필드 {a}명 + 교체 가능 {b}명 + 교체 아웃 {c}명 = {d}명', { a: st.onPitch.length, b: st.bench.length, c: usedN, d: st.onPitch.length + st.bench.length + usedN });
+        })() + ' · ' + squadCountText() + (halftime ? ' · ' + T('하프타임') : '') + '</span></div>' +
       '<div class="sub-min">현재 ' + st.minute + '분 · 스코어 ' + st.score + ' · <b>체</b> 경기 중 체력 · <b>컨</b> 컨디션</div>' +
       /* v39 — 지금까지의 교체 기록 (인/아웃이 패널에서도 보인다) */
       ((st.subs && st.subs.length) ? '<div class="sub-log">' + st.subs.map(function (s2) {
@@ -16713,6 +16817,9 @@
     condW: 0.85,        /* 컨디션 1점당 교체 점수(체력 1점당 0.55보다 무겁게 — 컨디션 우선) */
     dropForm: 2,        /* 부진 교체는 OVR -2까지 (더 약한 선수로 바꿔 팀을 약화시키지 않는다) */
     dropUrgent: 5,      /* 체력·경고처럼 어쩔 수 없는 교체는 OVR -5까지 */
+    /* v194 ① — 벤치 후보 컨디션 하한. 로비 저컨디션 경고(LOW_XI 35)와 같은 잣대다.
+       "컨디션 35 이하인 선수를 하프타임에 투입"하던 추천을 없엔다. */
+    benchCondMin: 35,
     maxRows: 3
   };
   var advDone = [];     /* 이번 하프타임에 원클릭으로 마친 교체 */
@@ -16776,8 +16883,8 @@
   /* 벤치 후보 1:1 매칭 — 미출전 · 같은/비슷한 자리 · OVR · 적성 순.
      maxDrop: 선발보다 이만큼 약한 후보까지만 추천한다(체력·경고로 어쩔 수 없을 땐 넓힌다).
      맞는 자리가 없으면 null — 골키퍼 자리에 필드플레이어를 넣지는 않는다. */
-  function advBestBench(outP, st, taken, maxDrop) {
-    var best = null, i, b, fit, val;
+  function advBestBench(outP, st, taken, maxDrop, meta) {
+    var best = null, i, b, fit, val, bc;
     for (i = 0; i < st.bench.length; i++) {
       b = st.bench[i];
       if (b.used || taken[b.id]) { continue; }
@@ -16785,6 +16892,13 @@
       if (outP.ovr - b.ovr > maxDrop) { continue; }   /* 너무 약한 후보로 바꿔 팀을 약화시키지 않는다 */
       fit = advFit(b.pos, outP.pos);
       if (!fit.score) { continue; }              /* 골키퍼↔필드플레이어처럼 자리가 안 맞으면 추천하지 않는다 */
+      /* v194 ① — 컨디션 35 이하 벤치는 어떤 이유로도 추천하지 않는다(로비 경고와 같은 기준).
+         대신 '왜 빈 추천인지'를 화면이 말할 수 있게 meta.lowCond 에 센다. */
+      bc = (typeof b.cond === 'number') ? b.cond : 100;
+      if (bc <= ADV.benchCondMin) {
+        if (meta) { meta.lowCond = (meta.lowCond || 0) + 1; }
+        continue;
+      }
       /* v130 — 벤치 후보는 컨디션이 넉넉한 선수·올라운더(ALL)를 먼저 본다 */
       val = fit.score + (fit.m === '◎' ? 12 : (fit.m === '○' ? 4 : 0)) + b.ovr * 0.9 + ((b.apt && b.apt[outP.pos]) || 1) * 1.2 +
         ((typeof b.cond === 'number' ? b.cond : 100) - 70) * 0.35 + (b.allRounder ? 8 : 0);
@@ -16826,14 +16940,27 @@
       if (a.p.rating !== b.p.rating) { return a.p.rating - b.p.rating; }
       return a.p.stam - b.p.stam;
     });
+    var lowN = 0, i2, bq;
+    for (i2 = 0; i2 < st.bench.length; i2++) {
+      bq = st.bench[i2];
+      if (!bq || bq.used) { continue; }
+      if ((typeof bq.cond === 'number' ? bq.cond : 100) <= ADV.benchCondMin) { lowN += 1; }
+    }
+    var lowMeta = { lowCond: 0 };
     for (i = 0; i < cands.length && rows.length < maxRows; i++) {
       var drop = (cands[i].flags.stam || cands[i].flags.card || cands[i].flags.cond) ? ADV.dropUrgent : ADV.dropForm;
-      var pick = advBestBench(cands[i].p, st, taken, drop);
-      if (!pick) { continue; }
+      var mt = { lowCond: 0 };
+      var pick = advBestBench(cands[i].p, st, taken, drop, mt);
+      if (!pick) {
+        /* v194 ① — 자리는 맞지만 컨디션이 35 이하라 뻬진 후보가 있었는지 기록(빈 추천 안내에 쓴다) */
+        if (!rows.length && mt.lowCond > lowMeta.lowCond) { lowMeta.lowCond = mt.lowCond; }
+        continue;
+      }
       taken[pick.b.id] = 1;
       rows.push({ out: cands[i].p, bench: pick.b, fit: pick.fit, tags: cands[i].tags, score: cands[i].score });
     }
-    return { rows: rows, blocked: cands.length > 0 && rows.length === 0, maxRows: maxRows, done: advDone.length };
+    return { rows: rows, blocked: cands.length > 0 && rows.length === 0, maxRows: maxRows, done: advDone.length,
+      lowCond: lowMeta.lowCond, benchLow: lowN };
   }
 
   function advTagHTML(tags) {
@@ -16966,8 +17093,14 @@
       for (i = 0; i < rows.length; i++) { html += advRowHTML(rows[i], st); }
       html += '</div>';
     } else if (plan.blocked) {
-      html += '<div class="adv-none"><b>추천할 선발은 있지만 지금 벤치에 넣을 만한 후보가 없습니다</b>' +
-        '<span>그대로 후반을 시작하거나, 직접 교체에서 다른 선수를 고르세요.</span></div>';
+      /* v194 ① — 후보가 '컨디션 35 이하'라서 뻬진 경우에는 그 이유를 그대로 적는다(빈 추천 금지). */
+      if (plan.lowCond || plan.benchLow) {
+        html += '<div class="adv-none adv-low"><b>' + esc(T('벤치 후보 컨디션이 {n} 이하여서 넣지 않았습니다', { n: ADV.benchCondMin })) + '</b>' +
+          '<span>' + esc(T('컨디션 {n} 이하 선수를 투입하면 다음 경기까지 무너집니다 · 그대로 후반을 시작하거나 직접 교체에서 다른 선수를 고르세요', { n: ADV.benchCondMin })) + '</span></div>';
+      } else {
+        html += '<div class="adv-none"><b>추천할 선발은 있지만 지금 벤치에 넣을 만한 후보가 없습니다</b>' +
+          '<span>그대로 후반을 시작하거나, 직접 교체에서 다른 선수를 고르세요.</span></div>';
+      }
     } else if (!advDone.length) {
       if (st.subsLeft <= 0) {
         html += '<div class="adv-none"><b>교체 횟수를 모두 사용했습니다.</b></div>';
@@ -19931,7 +20064,9 @@
       out.first = true;
       out.reward = v140StripItems(fl.reward);
       S.money += fl.reward.money;
-      addMp(fl.reward.mp, '챌린지 타워 ' + fl.n + '층');
+      /* v194 ③ — 타워 보상도 실제 적립 MP 를 적는다(시즌 상한 반영) */
+      out.reward.mpAsked = fl.reward.mp;
+      out.reward.mp = addMp(fl.reward.mp, '챌린지 타워 ' + fl.n + '층');
       addItems({ book: fl.reward.book, shard: fl.reward.shard, core: fl.reward.core });
       repAdd(4 + n * 2, '타워 ' + n + '층 클리어');
       v.tower.best = Math.max(v.tower.best || 0, n);
@@ -19983,7 +20118,13 @@
       out.mp = win ? 1 : 0;
     }
     if (out.rep) { repAdd(out.rep, V42_KIND_NAME[kind] || kind); }
-    if (out.mp) { addMp(out.mp, '경기 보상'); }
+    /* v194 ③ — MP 는 **요청값과 실제 적립값을 함께** 보고한다.
+       시즌 상한에 걸리면 결과서는 '+0 MP (상한 90)'처럼 모순 없이 적는다. */
+    if (out.mp) {
+      out.mpAsked = out.mp;
+      out.mp = addMp(out.mp, '경기 보상');
+      out.mpCap = (DS.V107 && DS.V107.mpCap) ? DS.V107.mpCap(S.season) : 0;
+    }
     addItems(out.items, '');
     return out;
   }
@@ -24116,6 +24257,103 @@
       adv: function () { return DS.game.v190.adv(); },
       setCond: function (id, v) { var p = byId(id); if (!p) { return null; } setCond(p, v); syncTeamCond(); save(); return condOf(p); },
       rotationReady: function () { return { org: teamStats().org, power: teamStats().power, live: teamStats().live }; }
+    },
+    /* ═════════ v194 QA — QA 마감 패스(추천 컨디션 하한 · 인원 합계 · 수입 내역 · 스카우트 시드 · 결과서 태그) ═════════ */
+    v194: {
+      /* ① 벤치 컨디션 35 이하 하한 — 추천에 뻐졌는지 */
+      advLow: function () {
+        var st = DS.Match && DS.Match.adviceState ? DS.Match.adviceState() : null;
+        if (!st) { return null; }
+        var plan = advRows(st);
+        return { threshold: ADV.benchCondMin, rows: plan.rows.length, blocked: !!plan.blocked,
+          lowCond: plan.lowCond || 0, benchLow: plan.benchLow || 0,
+          rowsInLow: plan.rows.filter(function (r) { return (typeof r.bench.cond === 'number' ? r.bench.cond : 100) <= ADV.benchCondMin; }).length,
+          bench: st.bench.map(function (b) { return { id: b.id, name: b.name, cond: b.cond }; }) };
+      },
+      /* ② 상대 스카우트 에이스 — 새로고침 전/후 같은가 */
+      ace: function () {
+        var o = prepareOpp('league');
+        if (!o || !o.scout) { return null; }
+        var d = (o.scout.danger || [])[0] || null;
+        return { team: o.team ? o.team.short : '', id: o.id || '', key: o.key || '',
+          name: d ? d.name : '', pos: d ? d.pos : '', ovr: d ? d.ovr : 0, threat: d ? d.threat : 0,
+          seed: v194AwaySeed(o.team, o.formation) };
+      },
+      /* ③ 결과서 수입 내역 = 실제 입금액 · MP 실제 적립 */
+      econ: function () {
+        var r = S.lastReport;
+        if (!r) { return null; }
+        var inc = (r.v42 && r.v42.income) || null;
+        var parts = inc ? [inc.base || 0, inc.tv || 0, inc.mday || 0, inc.sponsor || 0] : [];
+        var sum = 0, i;
+        for (i = 0; i < parts.length; i++) { sum += parts[i]; }
+        return { reward: r.reward, income: inc, incSum: sum,
+          mp: r.v42 ? r.v42.mp : null, mpAsked: r.v42 ? r.v42.mpAsked : null, mpCap: r.v42 ? r.v42.mpCap : null,
+          k: INCOME_K, text: ((document.getElementById('modal') || {}).innerText || '').replace(/\n/g, ' ') };
+      },
+      /* ④ 인원 장부 — 특별(금카드) 선발 포함 */
+      ledger: function () {
+        var L = squadLedger();
+        return { squad: L.squad, xi: L.xi, bench: L.bench, special: L.special, outside: L.outside,
+          sum: L.xi + L.bench + L.outside, text: squadCountText() };
+      },
+      /* ⑤ 창단식 중 주간 정산 차단 상태 */
+      settle: function () {
+        return { step: (function () { try { return fdFlowStep(); } catch (eS1) { return '?'; } })(),
+          open: !!document.querySelector('#modal.on .wk-sheet'),
+          modalOn: !!document.querySelector('#modal.on'),
+          ceremony: !!document.querySelector('#m-overlay.on') || !!(document.getElementById('m-sec') && document.getElementById('m-sec').classList.contains('on')) };
+      },
+      /* ⑥ 금카드(오픈 선물) 첫 진입 — 영입 확정 버튼이 살아 있는가 */
+      gift: function () {
+        var m = document.getElementById('modal');
+        var btn = m ? m.querySelector('.v135-claim') : null;
+        return { open: !!(m && m.getAttribute('data-v135') === '1'),
+          disabled: btn ? !!btn.disabled : null,
+          off: btn ? /(^|\s)off(\s|$)/.test(btn.className) : null,
+          cards: m ? m.querySelectorAll('.v135-card.on').length : 0,
+          name: (function () { var i2 = document.getElementById('v135-name'); return i2 ? i2.value : ''; })() };
+      },
+      /* ⑦ 결과서 득점·경고 팀 태그 */
+      tags: function () {
+        var m = document.getElementById('modal');
+        if (!m) { return null; }
+        return { goalTags: m.querySelectorAll('.rs-side').length,
+          homeTags: m.querySelectorAll('.rs-side.home').length,
+          awayTags: m.querySelectorAll('.rs-side.away').length,
+          texts: Array.prototype.map.call(m.querySelectorAll('.rs-side'), function (e) { return (e.innerText || '').trim(); }).slice(0, 12) };
+      },
+      /* ⑧ 슛 가뭄 계측(match.js v194 훅) */
+      shots: function () { try { return DS.Match && DS.Match.v194 ? DS.Match.v194() : null; } catch (eS2) { return null; } },
+      /* ⑨ ×4 배속 잠금 안내 시트(검수용 — 실제 시트를 그대로 연다) */
+      lockSheet: function () {
+        speedLockSheet();
+        var m = document.getElementById('modal');
+        var t = m ? (m.innerText || '').replace(/\n/g, ' ') : '';
+        return { on: !!(m && m.classList.contains('on')), text: t.slice(0, 300),
+          internal: /테스트 기간|관리자 모드|개발자/.test(t) };
+      },
+      /* ⑩ 결과서 MP 표기 미리보기 — 시즌 상한에 걸린 값을 그대로 그려 본다(검수 전용) */
+      mpPreview: function (mp, asked, cap) {
+        var r = S.lastReport;
+        if (!r || !r.v42) { return null; }
+        r.v42.mp = mp; r.v42.mpAsked = asked; r.v42.mpCap = cap;
+        showReport(r);
+        var m = document.getElementById('modal');
+        var t = m ? (m.innerText || '').replace(/\n/g, ' ') : '';
+        var i = t.indexOf('명성');
+        return { text: t.slice(Math.max(0, i - 10), i + 90), mp: mp, asked: asked, cap: cap };
+      },
+      lowXiSheetFit: function () {
+        var m = document.querySelector('#modal.on[data-lowxi="1"]');
+        if (!m) { return null; }
+        var foot = m.querySelector('.sheet-foot .btn');
+        var r = foot ? foot.getBoundingClientRect() : null;
+        return { rows: m.querySelectorAll('.lowxi-row').length,
+          footBottom: r ? Math.round(r.bottom) : null, vh: global.innerHeight,
+          footVisible: r ? (r.bottom <= global.innerHeight + 1 && r.top >= -1 && r.height > 8) : false,
+          bodyScroll: (function () { var b = m.querySelector('.sheet-body'); return b ? { sh: b.scrollHeight, ch: b.clientHeight } : null; })() };
+      }
     },
     /* ═════════ v190 QA — 컨디션 밸런스 상수(휴식 +8 · 경기 소모 W10~12/D13~15/L15~18) · 추천서 계산 ═════════ */
     v190: {

@@ -1132,7 +1132,14 @@
         skill: p.skill || '', topStat: topName ? { name: topName, val: topVal } : null
       });
     }
-    cand.sort(function (a, b) { return b.threat - a.threat; });
+    /* v194 ② — 동점일 때 순서를 고정한다(위협도 → OVR → 이름).
+       예전에는 threat 만 비교해, 같은 값이면 배열 순서에 따라 '에이스'가 달라 보였다. */
+    cand.sort(function (a, b) {
+      if (b.threat !== a.threat) { return b.threat - a.threat; }
+      if (b.ovr !== a.ovr) { return b.ovr - a.ovr; }
+      var an = String(a.name || ''), bn = String(b.name || '');
+      return an < bn ? -1 : (an > bn ? 1 : 0);
+    });
     var danger = cand.slice(0, 2);
     /* 팁 3줄 — ⑴ 포메이션 운영 + 실제 주 루트 ⑵ 전술 카운터 ⑶ 경계 선수 저격 */
     var tips = [];

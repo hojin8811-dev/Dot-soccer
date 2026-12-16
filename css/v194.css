@@ -1,0 +1,88 @@
+/*! 꼬마일레븐 FC v194 — ⚙ QA 마감 패스
+   ─ 하프타임 추천/로비/결과서 정합성 · 844×390 가로 잘림 마감 · 결과서 상대 선수 표기.
+   에메랄드+골드 2.5D 톤 유지(흰 둥근 카드 금지). */
+
+/* ══════════════ ① 컨디션 점검 시트 — 8명 이상이어도 [원클릭 최적 로테이션] 이 화면 안 ══════════════
+   라떼 QA: 저컨디션 선발이 8명 이상이면 시트 본문이 길어져 하단 버튼이 화면 아래로 잘렸다.
+   → 시트 높이를 뷰포트에 묶고 본문만 스크롤, 하단 액션 바(.sheet-foot)는 항상 보이게. */
+#modal[data-lowxi="1"] .sheet {
+  display: flex; flex-direction: column;
+  height: auto; max-height: calc(100vh - 10px); max-height: calc(100dvh - 10px);
+  overflow: hidden;
+}
+#modal[data-lowxi="1"] .sheet-body {
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding-top: 4px; padding-bottom: 2px;
+}
+#modal[data-lowxi="1"] .sheet-foot { flex: 0 0 auto; }
+@media (max-height: 460px) {
+  #modal[data-lowxi="1"] .lowxi { gap: 4px; }
+  #modal[data-lowxi="1"] .lowxi-row { padding: 2px 6px; }
+  #modal[data-lowxi="1"] .lowxi-head { padding: 4px 7px; }
+}
+
+/* ══════════════ ② 하프타임 추천서 — 컨디션 35 이하 후보를 뺀 이유 안내 ══════════════ */
+.adv-none.adv-low { border-color: rgba(226, 122, 88, .55); }
+.adv-none.adv-low b { color: #ffd9c6; }
+.adv-none.adv-low span { color: #f0c3b1; }
+
+/* ══════════════ ③ 결과서 — 득점·경고의 팀 구분 태그 ══════════════ */
+#modal .rs .rline .rs-side {
+  flex: 0 0 auto; margin-right: 5px; padding: 0 5px;
+  border-radius: 5px; font-size: 8px; font-weight: 900; letter-spacing: -.2px;
+  line-height: 14px; height: 14px; white-space: nowrap;
+}
+#modal .rs .rline .rs-side.home {
+  color: #0b3b2b; background: linear-gradient(#c8f169, #8fc23a);
+  border: 1px solid rgba(140, 190, 60, .75);
+}
+#modal .rs .rline .rs-side.away {
+  color: #ffe3d8; background: linear-gradient(#a5452f, #7d2e1c);
+  border: 1px solid rgba(226, 122, 88, .6);
+}
+#modal .rs .rline.away .rs-side.away { box-shadow: inset 0 1px 0 rgba(255, 214, 186, .35); }
+
+/* 결과서 수입 내역 — 합계 줄은 금색 실선으로 '이 숫자가 입금액'임을 보인다 */
+#modal .rs .rline.rs-inc.total {
+  margin-top: 2px; padding-top: 3px;
+  border-top: 1px dashed rgba(218, 184, 108, .45);
+}
+#modal .rs .rline.rs-inc.total b { color: #ffe7a4; }
+
+/* ══════════════ ④ 로비 상단 한 줄 — 배너 2개 + 주간 배지가 겹쳐도 배지가 3줄로 찢기지 않게 ══════════════ */
+#screen-home .lb-toprow { flex-wrap: nowrap; }
+#screen-home .lb-toprow > .wk-badge {
+  flex: 0 0 auto; max-width: 46%; min-width: 84px;
+  white-space: nowrap; overflow: hidden;
+}
+#screen-home .lb-toprow > .wk-badge > * { white-space: nowrap; flex: 0 0 auto; }
+#screen-home .lb-toprow > .wk-badge .wk-b-go { margin-left: auto; }
+@media (max-width: 760px) {
+  #screen-home .lb-toprow > .wk-badge { max-width: 44%; min-width: 74px; padding: 0 5px; gap: 3px; }
+  #screen-home .lb-toprow > .wk-badge .wk-b-n { font-size: 10px; }
+}
+
+/* ══════════════ ⑤ 마이팀 '팀 컨디션' 카드 — 하단이 잘리지 않게 ══════════════
+   라떼 QA: 성향·컨디션 탭에서 '팀 컨디션' 카드 하단(값·테두리)이 화면 아래로 잘렸다.
+   칸 높이(844×390 에서 166px)에 두 카드가 들어가게 가로 화면에서만 밀도를 올린다.
+   — 성향 칩 범례(.syn-fx)와 '전술 시너지·무료 휴식' 중복 줄(.md-mult)은 접고,
+     칩·버튼·여백을 줄인다(정보는 성향 칩 본문·휴식 버튼·백과사전에 그대로 있다). */
+#screen-squad .sq-mood { overflow: visible; }
+#screen-squad .sq-mood .card-head { margin-bottom: 2px; }
+#screen-squad .sq-pane-body[data-pane="team"] { gap: 3px; padding-bottom: 2px; }
+@media (max-height: 460px) {
+  #screen-squad .sq-pane-body[data-pane="team"] .sq-syn { padding: 4px 7px 4px; }
+  #screen-squad .sq-pane-body[data-pane="team"] .sq-syn .syn-fx { display: none; }
+  #screen-squad .sq-pane-body[data-pane="team"] .sq-syn .lchip {
+    height: 13px; margin: 0 2px 1px 0; padding: 0 4px; font-size: 7px;
+  }
+  #screen-squad .sq-pane-body[data-pane="team"] .sq-syn .lchip b { font-size: 7.5px; }
+  #screen-squad .sq-pane-body[data-pane="team"] .sq-syn > .btn {
+    height: 16px; min-height: 16px; font-size: 7.5px; margin-top: 2px !important;
+  }
+  #screen-squad .sq-pane-body[data-pane="team"] .sq-mood { padding: 4px 7px 4px; }
+  #screen-squad .sq-pane-body[data-pane="team"] .sq-mood .md-mult { display: none; }
+  #screen-squad .sq-pane-body[data-pane="team"] .sq-mood .cond-bar { margin-top: 2px !important; }
+  #screen-squad .sq-pane-body[data-pane="team"] .sq-mood .md-form { margin-top: 2px !important; }
+}
