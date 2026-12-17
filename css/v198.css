@@ -1,0 +1,24 @@
+/*! 꼬마일레븐 FC v198 — 결과서 EXP 태그(MOM) · 상대 카드 포메이션 라벨 · S매치 보상 표기
+   ※ 새 규칙은 전부 js/game.js 한 곳에서 나오고, 이 파일은 표기 폭만 다듬는다(레이아웃 전용). */
+
+/* 결과서 경험치 목록 — MOM 태그(금색)가 벤치·유소년 태그와 같은 줄에서 잘리지 않게 */
+.ex-row .ex-tag.mom {
+  background: linear-gradient(180deg, #e7c064, #c1932f);
+  color: #2a1d00;
+  border-color: rgba(255, 233, 138, .55);
+  font-weight: 900;
+}
+
+/* 상대 카드의 포메이션 칩 — '3-2-4-1D · 박스 미드필더·안정' 처럼 길어져도 한 줄 유지 */
+.lbp-scout .lbp-form,
+.lbp-form {
+  max-width: 132px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* S매치 카드의 보상 줄 — '승리 시 기본 1,029 (1:0 승리 기준 · …)' 이 두 줄로 접혀도 잘리지 않게 */
+.match-card .tiny.muted {
+  line-height: 1.35;
+}
