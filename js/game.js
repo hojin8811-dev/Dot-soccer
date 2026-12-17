@@ -1767,7 +1767,7 @@
     }
     if (!list.length) { return false; }
     S.squad = list;
-    S.lineup = snap.lineup.slice(0, (DS.FORMATIONS[S.formation] || {}).slots ? DS.FORMATIONS[S.formation].slots.length : snap.lineup.length);
+    S.lineup = snap.lineup.slice(0, DS.FORMATIONS[S.formation] ? DS.FORMATIONS[S.formation].slots.length : snap.lineup.length);
     S.bench = snap.bench.slice();
     S.log = S.log || [];
     S.log.push('S' + (S.season || 1) + ' ' + (S.round + 1) + 'R 로테이션 정합성 복구 — ' + (why || '') + ' · 1군 ' + S.squad.length + '명');
@@ -1812,7 +1812,10 @@
     if (bn.length !== S.bench.length) { S.bench = bn; }
     var hole = false, hi;
     for (hi = 0; hi < S.lineup.length; hi++) { if (!S.lineup[hi]) { hole = true; } }
-    if (hole || !S.lineup.length) { S.lineup = fillHoleLineup(S.lineup.slice(), S.squad, S.formation); fix.push('선발 빈자리 채움'); }
+    if (hole || !S.lineup.length) {
+      var useF = DS.FORMATIONS[S.formation] ? S.formation : '4-4-2';
+      S.lineup = fillHoleLineup(S.lineup.slice(), S.squad, useF); fix.push('선발 빈자리 채움');
+    }
     return fix;
   }
   function backups() {
