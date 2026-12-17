@@ -2559,8 +2559,8 @@
      1R(첫 리그 경기 전): 공식전(킥오프) + 마이팀만 개방.
      2R(첫 경기 완료 후): 이적시장 · 스카우팅 · 전술 덱 개방.
      3R(두 경기 완료 후): 클럽 · S매치 · 유소년 · 전체 기능 개방.
-     기존 세이브·관리자(?admin=1)·[모두 열기]·?unlock=1 은 막지 않는다. */
-  var ONBOARD_URL_SKIP = /(?:^|[?&])(?:onboard=skip|unlock=1)(?:&|$)/.test((global.location && global.location.search) || '');
+     v208 — `?unlock=1` · `?onboard=skip` URL 해금도 잠갔다(오픈 빌드). 단계는 경기로만 오른다. */
+  var ONBOARD_URL_SKIP = false;
   var ONBOARD_LOCKS = {
     shop: { stage: 2, label: '이적시장' },
     scout: { stage: 2, label: '스카우팅' },
@@ -2718,30 +2718,32 @@
     }
   }
 
-  /* ═════════════════  v79 — 관리자 모드 (구단 로고 5번 연속 터치로 ON/OFF)  ═════════════════
-     호진님: "관리자 모드 만들어주고 거기에 스킵 만들어, 경기."
-     · 기본 OFF. 세이브(S.admin)에 남아 새로고침해도 유지되고, 5번 더 터치하면 바로 꺼진다.
-     · ON 이면 헤더에 '🔧 관리자' 배지, 경기 화면 상단 바와 홈 '다음 경기' 카드에 '⏭ 스킵' 버튼이 뜬다.
-     · 스킵은 가짜 점수가 아니라 실제 엔진(js/match.js)을 90분 끝까지 돌린다 — 골·평점·폼·
-       결과서·승점·FA컵 진출이 정상 경기와 꼭같이 처리된다. */
-  var ADMIN_TAP_NEED = 5, ADMIN_TAP_WINDOW = 2600;
-  /* v142c — ?admin=1 은 세이브가 새로 만들어져도(창단 첫 진입) 계속 켜져 있어야 한다.
-     예전에는 ensureAdmin() 이 기본값 {on:false} 를 만들고 부팅 때 한 번만 true 로 바꿔서,
-     창단이 새 세이브를 만들면 플래그가 사라지고 body.admin-on 클래스만 남았다(상점 진입 불가). */
-  var ADMIN_URL = /(?:^|[?&])admin=1(?:&|$)/.test((global.location && global.location.search) || '');
+  /* ═════════════════  v79 — 관리자 모드 (v208 오픈 빌드에서 완전 잠금)  ═════════════════
+     호진님 지시(2026-12-17): "관리자모드 없애고 상점열어서 오픈준비".
+     · 어떤 길로도 켜지지 않는다 — `?admin=1` 쿼리 · 구단 로고 5연타 · 콘솔 훅(DS.game.admin.set).
+     · 옛 세이브(S.admin.on)에 켜진 채 남아 있던 관리자 권한도 부팅에서 회수한다.
+     · 그래서 관리자 전용 UI(🔧 관리자 배지 · ⏭ 스킵 · 전체 해금 · 테스트 상점 안내)는
+       일반 유저 화면에 0건이다(스킵은 실제 경기 엔진을 90분 돌리는 관리자 전용 기능이었다). */
+  var ADMIN_LOCKED = true;     /* 오픈 빌드 — 되돌리려면 이 한 줄과 adminOn() 만 손보면 된다 */
+  var ADMIN_TAP_NEED = 5, ADMIN_TAP_WINDOW = 2600;   /* 잠금 전 5연타 판정값(잠금 중에는 쓰이지 않는다) */
   function ensureAdmin() {
     if (!S.admin || typeof S.admin !== 'object') { S.admin = { on: false, taps: 0, at: 0 }; }
     if (typeof S.admin.on !== 'boolean') { S.admin.on = false; }
     if (typeof S.admin.taps !== 'number') { S.admin.taps = 0; }
-    if (ADMIN_URL) { S.admin.on = true; }
+    if (typeof S.admin.at !== 'number') { S.admin.at = 0; }
+    /* v208 — 잠금: 옛 세이브에 켜져 있었어도 지금은 항상 OFF */
+    if (ADMIN_LOCKED && S.admin.on !== false) { S.admin.on = false; }
     return S.admin;
   }
-  function adminOn() { return !!ensureAdmin().on; }
+  /* v208 — 잠금 중에도 ensureAdmin() 을 지나간다: 옛 세이브에 켜진 플래그를 화면이 그려질 때마다 회수 */
+  function adminOn() { var a = ensureAdmin(); return ADMIN_LOCKED ? false : !!a.on; }
   function applyAdminClass() {
     if (!document.body) { return; }
     document.body.classList.toggle('admin-on', adminOn());
   }
   function adminTap() {
+    /* v208 — 5연타 진입 잠금: 아무 반응 없이 끝난다(토스트도 띄우지 않는다) */
+    if (ADMIN_LOCKED) { return false; }
     var a = ensureAdmin(), now = Date.now();
     if (!a.at || now - a.at > ADMIN_TAP_WINDOW) { a.taps = 0; }
     a.at = now;
@@ -2820,6 +2822,8 @@
     else { toast(T('방금 스킵한 경기의 결과서를 확인하세요 — 연타로 다음 경기까지 넘어가지 않습니다.')); }
   }
   function adminSkipNext() {
+    /* v208 — 관리자 모드가 잠겨 관리자 스킵은 어떤 경로로도 동작하지 않는다 */
+    if (ADMIN_LOCKED) { return false; }
     /* v176 ⑩ — 승부차기 무대(방향 탭)에서는 [⏭ 스킵]이 동작하지 않는다(버튼만 보이고 무반응이던 자리).
        무대가 열렸을 때는 문구로 안내하고, 버튼 자체는 pkSoOpen 이 숨긴다. */
     if (DS.Match && DS.Match.pkOn && DS.Match.pkOn()) {
@@ -2840,7 +2844,9 @@
     return true;
   }
 
-  /* ═════════════════  v94 — 테스트용 구단 상점(인앱결제) 연결  ═════════════════
+  /* ═════════════════  v94 — 구단 상점(인앱결제) 연결  ═════════════════
+     v208 — 정식 오픈: 상점이 모든 유저에게 열렸다(iap.js 의 IAP_PUBLIC = true).
+     관리자 모드(로고 5연타 · ?admin=1)는 잠겼으므로 테스트 전용 진입로는 없다.
      상품표·권한 저장·결제 브리지·상점 UI 는 js/iap.js 가 맡고, 게임 상태에 닿는 효과만 여기서 처리한다.
        · 스페셜 비서 해금        → S.secretary.unlocked
        · 구단주 응원 팩(1회)     → 지원금 3,000 (세이브당 1번) + 헤더 👑 뱃지
@@ -3146,17 +3152,17 @@
     var mbN = 0;
     try { mbN = (DS.Mail && DS.Mail.badge) ? DS.Mail.badge() : 0; } catch (eMb) { mbN = 0; }
     h.innerHTML =
-      '<div class="tb-club" data-act="admintap" role="button">' +
+      '<div class="tb-club">' +
       '<canvas class="tb-emblem" data-emblem="' + S.club.emblem + '" data-kit="' + S.club.kit.shirt + '|' + S.club.kit.trim + '" width="30" height="34"></canvas>' +
       '<div class="tb-txt"><div class="tb-name">' + esc(S.club.name) + '<em class="tb-ver" title="' + esc(T('빌드 버전')) + '">' + esc(DS_VER.label) + '</em></div>' +
       '<div class="tb-sub">' + (DS.Country ? DS.Country.flag(S.country) + ' ' : '') + '시즌 ' + S.season + ' · ' + divName(S.division) + ' · ' + roundLabel() + ' · ' + ourRank() + '위 · ' + S.formation + '</div></div>' +
       '</div>' +
       '<div class="tb-chips">' +
-      (adminOn() ? '<span class="tb-chip admin" data-act="admintap" title="관리자 모드 켜짐">🔧 관리자</span>' : '') +
-      /* v94 — 구단주 응원 팩(1회) 보유 뱃지 · 관리자 모드에서만 보이는 테스트 상점 진입 */
+      /* v208 — 🔧 관리자 배지는 오픈 빌드에서 사라졌다(관리자 모드 잠금) */
+      /* v94 — 구단주 응원 팩(1회) 보유 뱃지 · v208 부터 누구나 보이는 상점 진입 */
       (iapOwns('owner_pack') ? '<span class="tb-chip owner" title="구단주 응원 팩 보유 — 전용 엠블럼·유니폼 색 사용 가능">👑<em>구단주</em></span>' : '') +
       /* v188 — 화폐·상점·우편·쿠폰 아이콘을 al-office 2.5D 컬러 아이콘으로(선 아이콘 → 입체) */
-      (iapShopOn() ? '<button class="tb-chip tb-shop" data-act="iap" data-tab="sec" aria-label="구단 상점 열기" title="구단 상점 (테스트 기간 · 관리자 전용)"><img class="tb-al" src="assets/al/icons/chest_treasure.webp?v=191&b=222" alt="" width="15" height="15" draggable="false"><em>상점</em></button>' : '') +
+      (iapShopOn() ? '<button class="tb-chip tb-shop" data-act="iap" data-tab="sec" aria-label="구단 상점 열기" title="구단 상점"><img class="tb-al" src="assets/al/icons/chest_treasure.webp?v=191&b=222" alt="" width="15" height="15" draggable="false"><em>상점</em></button>' : '') +
       '<button class="tb-chip gold" data-act="adsheet" title="보유 금화 · 광고 보고 지원금 (하루 3회)" aria-label="금화 — 광고 보고 지원금"><img class="tb-al" src="assets/al/icons/coins_pile.webp?v=191&b=222" alt="" width="15" height="15" draggable="false"><em>금화</em>' + fmt(S.money) +
       '<i class="tb-ad' + (adRewardLeft('gold') > 0 ? '' : ' hide') + '">📺</i></button>' +
       '<span class="tb-chip" title="팬 수"><img class="tb-al" src="assets/al/icons/star_badge.webp?v=191&b=222" alt="" width="15" height="15" draggable="false"><em>팬</em>' + fmt(S.fans) + '</span>' +
@@ -8495,7 +8501,6 @@
           '<span class="lb-venue">' + (homeV ? '홈' : '원정') + ' · ' + nextLabel() + '</span></div>';
       heroHTML = '<div class="lb-hero' + (isCup ? ' cup' : '') + '">' +
         '<div class="lb-hero-art"></div><div class="lb-hero-fig"></div>' +
-        (adminOn() ? '<button class="lb-adm" data-act="adminskip" title="관리자 모드 · 90분 경기를 즉시 시뮬레이션">⏭ 스킵</button>' : '') +
         (!adminOn() && quickSimEligible(isCup ? 'cup' : 'league') ? '<button class="lb-adm lb-qs' + (skipPass() || skipTickets() > 0 ? '' : ' zero') + '" data-act="quicksim" title="' + esc(quickBtnTitle()) + '">' + quickBtnLabel() + '</button>' : '') +
         '<div class="lb-hero-in"><div class="lb-hero-copy">' +
         topHTML +
@@ -16745,7 +16750,7 @@
           (on ? '' : ' title="×4 배속 — 30일 감독 패스(3,900원 · 30일)" aria-disabled="true"') + '>×4' + (on ? '' : '🔒') + '</button>';
       })() + '</div>' +
       '<button class="tbtn ico" data-act="pause" id="m-pause">Ⅱ</button>' +
-      '<button class="tbtn danger m-skip" data-act="adminskip" id="m-skip" title="관리자 모드 — 90분을 실제 엔진으로 즉시 시뮬레이션하고 결과서로 갑니다">⏭ 스킵</button>' +
+      /* v208 — 관리자 전용 [⏭ 스킵] 은 오픈 빌드에서 뺐다 */
       /* v94 — 30일 감독 패스: 이 경기가 빠른 진행 대상이면 언제든 90분 시뮬 (무과금은 스킵권)
          v168c ④ — 관리자 모드일 때는 [⏭ 스킵]과 나란히 붙이지 않는다(로비 '다음 경기' 카드와 같은 규칙).
          스킵권 0장이면 똑같은 붉은 버튼 대신 '광고로 받기' 상태(회색 zero)로 그린다. */
@@ -22785,11 +22790,11 @@
       return;
     }
     /* ── v79 — 관리자 모드(로고 5번 터치) · 경기 스킵 ── */
-    if (act === 'admintap') { adminTap(); return; }
+    if (act === 'admintap') { return; }    /* v208 — 로고 5연타 잠금 */
     /* v94 — 구단 상점(테스트 기간 · 관리자 모드에서만) */
     if (act === 'iap') {
       if (!DS.IAP) { toast('상점을 불러오지 못했습니다.'); return; }
-      if (!DS.IAP.visible()) { toast(adminOn() ? '상점은 테스트 기간 동안 관리자 모드에서만 열립니다.' : '상점은 아직 열리지 않았습니다.'); return; }
+      if (!DS.IAP.open) { toast('상점을 열 수 없습니다.'); return; }
       DS.IAP.open(t.getAttribute('data-tab') || 'sec', t.getAttribute('data-id') || null);
       return;
     }
@@ -22852,12 +22857,7 @@
       if (DS.IAP && DS.IAP.open) { DS.IAP.open('pass', 'pass_30d'); } else { toast('상점을 열 수 없습니다.'); }
       return;
     }
-    if (act === 'adminskip') {
-      if (!adminOn()) { toast('관리자 모드가 꺼져 있습니다.'); return; }
-      closeModal();
-      adminSkipNext();
-      return;
-    }
+    if (act === 'adminskip') { return; }   /* v208 — 관리자 스킵 버튼 자체가 없다 */
     if (act === 'challenge') { startMatch('challenge'); return; }
     /* ── v24 — 유저 대전 (비동기 PvP) ── */
     if (act === 'pvpmycode') { pvpMyCodeModal(); return; }
@@ -23513,12 +23513,8 @@
     try { if (DS.V113) { DS.V113.ensure(S); } } catch (eV113) { if (!global.__DS_V113_ERR) { global.__DS_V113_ERR = String(eV113); } }
     ensureFormsAll();
     ensureAdmin();
-    /* v94 — ?admin=1 로도 관리자 모드를 켠다(로고 5연타와 같은 상태). 상점 테스트용 진입로. */
-    try {
-      if (/(?:^|[?&])admin=1(?:&|$)/.test((global.location && global.location.search) || '')) {
-        ensureAdmin().on = true; save();
-      }
-    } catch (eAdm) { /* 무시 */ }
+    /* v208 — ?admin=1 진입로 폐지(관리자 모드 잠금). 옛 세이브의 관리자 플래그는 ensureAdmin 이 끈다. */
+    try { if (S.admin && S.admin.on) { S.admin.on = false; save(); } } catch (eAdm) { /* 무시 */ }
     applyAdminClass();
     /* v79 — 엔진의 경기 스킵(M.skipToEnd)은 언제 불려도 하프타임 패널을 먼저 닫는다 */
     if (DS.Match && DS.Match.skipToEnd && !DS.Match.__v79skip) {
@@ -27129,15 +27125,10 @@
     },
     scheduleHTML: function () { return scheduleHTML(); },
     admin: {
+      /* v208 — 오픈 빌드: 켜는 길은 전부 막고 상태만 읽을 수 있다(검수용) */
       on: function () { return adminOn(); },
-      tap: function (n) { var i, v = adminOn(); for (i = 0; i < (n || 1); i++) { v = adminTap(); } return v; },
-      set: function (on) {
-        var a = ensureAdmin(); a.on = !!on; a.taps = 0; a.at = 0; save();
-        applyAdminClass(); renderHeader();
-        if (currentTab === 'home') { renderHome(); }
-        if (!a.on && DS.IAP && DS.IAP.close) { DS.IAP.close(); }
-        return a.on;
-      },
+      tap: function () { adminTap(); return false; },
+      set: function () { adminTap(); return false; },
       skip: function () { return adminSkipNext(); }
     },
     /* v144 — 스킵권 QA 훅(읽기·검수용) */

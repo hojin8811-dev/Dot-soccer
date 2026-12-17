@@ -1,8 +1,10 @@
-/*! 꼬마일레븐 FC v94 — 테스트용 관리자 상점 · 인앱결제(IAP) 구조
+/*! 꼬마일레븐 FC v208 — 구단 상점 정식 공개 · 인앱결제(IAP) 구조
    ─────────────────────────────────────────────────────────────────────────────
-   호진님 지시(2026-12-05) — "아직은 테스트기간이니 관리자모드로만 상점열리게 세팅"
-   · 일반 유저에게는 상점이 **전혀 보이지 않는다**. 관리자 모드(구단 로고 5연타 · ?admin=1)에서만
-     상점 진입 버튼과 상점 모달이 열린다. 출시할 때는 아래 IAP_PUBLIC = true 한 줄이면 전체 공개.
+   호진님 지시(2026-12-17): "관리자모드 없애고 상점열어서 오픈준비" · "스킨 900원이야"
+   · v208 정식 오픈 — IAP_PUBLIC = true 로 **모든 유저에게 상점이 공개**된다.
+   · **결제 안전장치(중요)**: 스토어 브리지(Android WebView · Play TWA)가 붙지 않은 일반 웹에서는
+     유료 상품을 **절대 지급하지 않는다** — 예전 `IAP_TEST` 의 0.55초 '테스트 결제 성공' 시뮬레이션이
+     공짜 지급 구멍이었다. 지금은 안내 문구만 띄우고 지급·해금 0.
    · 상품은 **확정 상품만** — 확률형 뽑기/가챠 없음.
        ① 스페셜 비서 13명 단품 2,200원 통일(v175 — 이전 1,900원 · v141 신규 2명 2,500원)
           — DS.SECRETARIES 의 잠금 슬롯과 1:1 · v122 한하늘 포함
@@ -23,8 +25,8 @@
 
   var DS = global.DS = global.DS || {};
 
-  var IAP_PUBLIC = false;          /* ← 출시: true 한 줄이면 모든 유저에게 상점 공개 */
-  var IAP_TEST = true;             /* 테스트 기간 — 실제 청구 없는 '테스트 결제' 시뮬레이션 허용 */
+  var IAP_PUBLIC = true;           /* v208 정식 오픈 — 모든 유저에게 상점 공개 */
+  var IAP_TEST = false;            /* v208 — 테스트 결제(공짜 지급 시뮬레이션) 폐지 */
   var KEY = 'dot-soccer-iap-v1';
   var WON = '원';
   var TAB_ORDER = ['gold', 'sec', 'pass', 'skin', 'club'];
@@ -431,7 +433,7 @@
     },
     label: function () {
       var k = this.kind();
-      return k === 'webview' ? 'Android 결제' : (k === 'twa' ? 'Play 스토어 결제' : '테스트 결제');
+      return k === 'webview' ? 'Android 결제' : (k === 'twa' ? 'Play 스토어 결제' : '스토어 결제');
     },
     /* cb({ok, cancel, token, error}) */
     purchase: function (id, cb) {
@@ -464,8 +466,9 @@
         fin({ ok: false, error: 'twa_confirm_needed' });
         return;
       }
-      /* 테스트 — 실제 청구 없음. 0.55초 뒤 성공 */
-      global.setTimeout(function () { fin({ ok: true, token: 'TEST-' + id + '-' + Date.now().toString(36) }); }, 550);
+      /* v208 — 브리지 없음(일반 웹) = **지급 없음**. 예전엔 0.55초 뒤 성공 처리해 공짜로 지급됐다. */
+      fin({ ok: false, error: 'no_bridge' });
+      return;
     },
     restore: function (cb) {
       var k = this.kind();
@@ -565,7 +568,7 @@
     root.setAttribute('data-built', '1');
     root.innerHTML =
       '<div class="iad-card">' +
-        '<div class="iad-top"><span class="iad-tag">AD · 광고</span><span class="iad-test">테스트 광고 — 실제 광고가 아닙니다</span></div>' +
+        '<div class="iad-top"><span class="iad-tag">AD · 광고</span></div>' +
         '<div class="iad-body"><div class="iad-art"><b>⚽</b><span class="iad-count">5초</span></div>' +
         '<div class="iad-txt"><b>리그 3경기마다 나오는 전면 광고 자리입니다</b>' +
         '<span>5초가 지나면 [건너뛰기]가 열립니다. 30일 감독 패스를 보유하면 이 화면이 나오지 않습니다.</span>' +
@@ -629,7 +632,7 @@
     root.setAttribute('data-built', '1');
     root.innerHTML =
       '<div class="iad-card rw-card">' +
-        '<div class="iad-top"><span class="iad-tag">AD · 보상형 광고</span><span class="iad-test">테스트 광고 — 실제 광고가 아닙니다</span></div>' +
+        '<div class="iad-top"><span class="iad-tag">AD · 보상형 광고</span></div>' +
         '<div class="iad-body"><div class="iad-art rw-art"><b>📺</b><span class="iad-count rw-count">5초</span></div>' +
         '<div class="iad-txt"><b class="rw-title">광고를 보는 중…</b>' +
         '<span class="rw-sub">5초가 지나면 [보상 받기]가 열립니다. 그 전에 닫으면 보상은 지급되지 않습니다.</span>' +
@@ -810,6 +813,16 @@
     try { return !!(DS.game && DS.game.admin && DS.game.admin.on && DS.game.admin.on()); } catch (e) { return false; }
   }
   function visible() { return IAP_PUBLIC || admin(); }
+  /* ═════════════ v208 — 결제 가드 ═════════════
+     실제 스토어 브리지(Android WebView · Play TWA)가 붙었을 때만 결제를 시작한다.
+     브리지가 없으면(일반 웹 브라우저) 안내 문구만 띄우고 상품 지급·해금은 0 — 공짜 구매 구멍을 막는다. */
+  function payable() {
+    var k = Bridge.kind();
+    return k === 'webview' || k === 'twa';
+  }
+  function noticeStore() {
+    toast(tr('스토어 앱(Google Play) 정식 결제 연동 중입니다'));
+  }
 
   function build() {
     var root = el('m-iap');
@@ -820,7 +833,7 @@
         '<div class="iap-head">' +
           '<span class="iap-crest">🛒</span>' +
           '<div class="iap-tt"><b>구단 상점</b><span>확정 상품만 판매합니다 · 확률형 뽑기 없음</span></div>' +
-          '<span class="iap-gate">' + (IAP_PUBLIC ? '정식 운영' : '테스트 기간 · 관리자 전용') + '</span>' +
+          '<span class="iap-gate">' + tr('정식 오픈') + '</span>' +
           '<div class="iap-head-r"><span class="iap-own" id="iap-own">보유 0</span>' +
           '<button type="button" class="iap-x" data-iap="close" aria-label="상점 닫기">✕</button></div>' +
         '</div>' +
@@ -837,7 +850,7 @@
 
   function open(tab, focusId) {
     if (!visible()) {
-      toast('상점은 테스트 기간 동안 관리자 모드에서만 열립니다');
+      toast(tr('상점을 열 수 없습니다'));
       return false;
     }
     build();
@@ -865,7 +878,7 @@
     var root = el('m-iap');
     if (!root) { return; }
     var own = root.querySelector('#iap-own');
-    if (own) { own.textContent = '보유 ' + ownedCount(); }
+    if (own) { own.textContent = tr('보유') + ' ' + ownedCount(); }
     var tabs = root.querySelectorAll('.iap-tab'), i;
     for (i = 0; i < tabs.length; i++) {
       tabs[i].classList.toggle('on', tabs[i].getAttribute('data-tab') === UI.tab);
@@ -909,9 +922,8 @@
   /* v128 — 스킨 탭: 폭죽 4종 · 엠블럼 4종 단품 900원 통일(비소모성 · 영구) */
   function skinTabHTML() {
     var list = productsOf('skin'), i, p, h = '';
-    h += '<div class="iap-note"><b>폭죽 · 엠블럼 스킨</b> — 골 연출과 구단 문장을 바꾸는 꾸밈 상품입니다. ' +
-      '<b>단품 ' + won(900) + ' 통일</b> · 한 번 사면 <b>영구 보유</b>(새 게임·다른 슬롯에서도 그대로). ' +
-      '무료는 기본 <b>폭죽</b>과 <b>클래식</b> 엠블럼뿐 — <b>황금 불꽃</b>도 900원 상품입니다. 이미 보유한 스킨은 그대로 쓸 수 있습니다.</div>';
+    h += '<div class="iap-note"><b>' + esc(tr('폭죽 · 엠블럼 스킨')) + '</b><br>' +
+      esc(tr('골 연출과 구단 문장을 바꾸는 꾸밈 상품입니다. 단품 900원 통일 · 한 번 사면 영구 보유(새 게임·다른 슬롯에서도 그대로). 무료는 기본 폭죽과 클래식 엠블럼뿐 — 황금 불꽃도 900원 상품입니다. 이미 보유한 스킨은 그대로 쓸 수 있습니다.')) + '</div>';
     h += '<div class="iap-grid kskin">';
     for (i = 0; i < list.length; i++) {
       p = list[i];
@@ -938,9 +950,10 @@
       (owns(sp.id) ? '<span class="ib-ownpin">' + esc(tr('보유 완료')) + '</span>' : '<span class="ib-ownpin once">' + esc(tr('계정당 1회')) + '</span>') + '</div>' +
       '<ul class="ib-feats">' + sp.feats.map(function (f) { return '<li>' + esc(tr(f)) + '</li>'; }).join('') + '</ul>' +
       '<div class="ib-row">' + stateBtn(sp) + '<span class="ib-term">' + esc(tr(owns(sp.id) ? '구매 완료 · 재구매 불가' : '1회 결제 · 계정 귀속')) + '</span></div></div></div>';
-    h += '<div class="iap-note gold-note"><b>💰 금화 충전</b> — ' + esc(GOLD_NOTE) + '. ' +
-      '결제가 끝나면 <b>지금 열려 있는 구단</b>에 바로 들어가고 세이브에 저장됩니다(세이브 슬롯을 바꾸면 그 구단의 금화만 오갑니다). ' +
-      '큰 단계일수록 1원당 금화가 많습니다.</div>';
+    /* v208 — 긴 안내문은 문장 하나를 통째로 tr() 에 넘긴다(문장 중간 <b> 가 문장을 토막내
+       6개 언어에서 로마자로 떨어지던 자리). 굵게 보이던 라벨은 줄머리로 뺐다. */
+    h += '<div class="iap-note gold-note"><b>💰 ' + esc(tr('금화 충전')) + '</b><br>' +
+      esc(tr('지금 열려 있는 구단에 바로 들어가는 소모성 상품입니다 — 반복 구매할 수 있습니다. 결제가 끝나면 지금 구단의 금화가 늘고 세이브에 저장됩니다. 세이브 슬롯을 바꾸면 그 구단의 금화만 오갑니다. 큰 단계일수록 1원당 금화가 많습니다.')) + '</div>';
     h += '<div class="iap-grid kgold">';
     for (i = 0; i < list.length; i++) {
       p = list[i];
@@ -950,11 +963,11 @@
         '<div class="ib-gold-top"><span class="ib-gold-ico">' + p.ico + '</span>' +
         '<div class="ib-tt"><b>' + num(p.gold) + ' 금화</b><span>' + esc(p.tag) + ' · ' + won(p.price) + '</span></div></div>' +
         '<div class="ib-gold-bar"><i style="width:' + Math.round(p.gold / GOLD_PACKS[GOLD_PACKS.length - 1].gold * 100) + '%"></i></div>' +
-        '<div class="ib-gold-per">1원당 <b>' + per.toFixed(2) + '</b> 금화</div>' +
-        '<div class="ib-row">' + stateBtn(p) + '<span class="ib-term">소모성 · 반복 구매</span></div></div>';
+        '<div class="ib-gold-per">' + esc(tr('1원당')) + ' <b>' + per.toFixed(2) + '</b> ' + esc(tr('금화')) + '</div>' +
+        '<div class="ib-row">' + stateBtn(p) + '<span class="ib-term">' + esc(tr('소모성')) + ' · ' + esc(tr('반복 구매')) + '</span></div></div>';
     }
     h += '</div>';
-    h += '<div class="iap-note">현재 보유 금화 <b>' + num(goldNow()) + '</b> — 충전하면 이 구단에 더해집니다.</div>';
+    h += '<div class="iap-note">' + esc(tr('현재 보유 금화')) + ' <b>' + num(goldNow()) + '</b> — ' + esc(tr('충전하면 이 구단에 더해집니다.')) + '</div>';
     return h;
   }
   function goldNow() {
@@ -965,9 +978,8 @@
   function secTabHTML() {
     var list = productsOf('sec'), i, p, h = '';
     var b = bundleProduct(), own = secOwnInfo();
-    h += '<div class="iap-note"><b>' + tr('스페셜 비서 13명') + '</b> — ' +
-      tr('비서실 잠금 슬롯과 그대로 연결됩니다. 사면 그 자리에서 해금되고, 보고·브리핑 대사와 일러스트가 바뀝니다. 누구나 경기 수익 +5%가 늘 켜지고 저마다 개성 효과가 붙습니다(포메이션 조건 없음 · 신규 2명은 +8%에 개성 2줄). 인당 ') +
-      won(SEC_PRICE) + tr(' · 13명 번들 ') + won(BUNDLE_PRICE) + tr(' · 기본 비서(강준호)는 무료.') + '</div>';
+    h += '<div class="iap-note"><b>' + esc(tr('스페셜 비서 13명')) + '</b><br>' +
+      esc(tr('비서실 잠금 슬롯과 그대로 연결됩니다. 사면 그 자리에서 해금되고, 보고·브리핑 대사와 일러스트가 바뀝니다. 누구나 경기 수익 +5%가 늘 켜지고 저마다 개성 효과 1줄이 붙습니다(포메이션 조건 없음). 인당 2,200원 · 13명 번들 19,900원 · 기본 비서(강준호)는 무료입니다.')) + '</div>';
     /* v175 — 13명 전원 번들 카드(비서 탭 맨 위) */    h += '<div class="iap-grid kbundle">' +
       '<div class="ib-card kpass bundle' + (owns(b.id) || secAllOwned() ? ' have' : '') + '" data-pid="' + b.id + '">' +
       '<div class="ib-pass-top"><span class="ib-ico">' + b.ico + '</span>' +
@@ -1037,12 +1049,11 @@
         '<div class="ib-row">' + stateBtn(p) + '<span class="ib-term">30일 기간제 · 자동 갱신 없음</span></div>' +
         (act ? '<div class="tiny v144pass-note">남은 기간 <b>D-' + left + '</b> · ' + dayText(passUntil()) + ' 까지 — 끝나면 자동으로 잠기고, 같은 상품을 다시 살 수 있습니다.</div>' :
           (exp ? '<div class="tiny v144pass-note">지난번 패스가 끝났습니다 — 다시 구매하면 오늘부터 30일입니다.</div>' :
-            '<div class="tiny v144pass-note">결제일부터 30일 · 자동 갱신 없음 · 끝나면 잠금이 그대로 풀립니다.</div>')) +
+            '<div class="tiny v144pass-note">' + esc(tr('결제일부터 30일 · 자동 갱신 없음 · 끝나면 잠금이 그대로 풀립니다.')) + '</div>')) +
         '</div>';
     }
     h += '</div>';
-    h += '<div class="iap-note">30일 감독 패스의 [⏭ 빠른 진행]은 <b>실제 경기 엔진</b>으로 90분을 끝까지 진행합니다. 골·평점·폼·결과서·승점이 정상 경기와 똑같이 남습니다. ' +
-      '<b>무과금</b>이면 광고 1회로 스킵권 3장(하루 3회 · 최대 9경기)을 받아 같은 [⏭ 빠른 진행]을 씁니다.</div>';
+    h += '<div class="iap-note">' + esc(tr('30일 감독 패스의 [⏭ 빠른 진행]은 실제 경기 엔진으로 90분을 끝까지 진행합니다. 골·평점·폼·결과서·승점이 정상 경기와 똑같이 남습니다. 무과금이면 광고 1회로 스킵권 3장(하루 3회 · 최대 9경기)을 받아 같은 [⏭ 빠른 진행]을 씁니다.')) + '</div>';
     return h;
   }
 
@@ -1056,20 +1067,20 @@
       '<div class="ib-row">' + stateBtn(once) + '<span class="ib-term">1회 결제 · 계정 귀속</span></div></div>';
 
     h += '<div class="ib-card slots"><div class="ib-pass-top"><span class="ib-ico">💾</span>' +
-      '<div class="ib-tt"><b>세이브 슬롯</b><span>1번 무료 · 2~5번 ' + won(1900) + ' / 슬롯</span></div></div>';
+      '<div class="ib-tt"><b>' + esc(tr('세이브 슬롯')) + '</b><span>' + esc(tr('1번 무료')) + ' · ' + esc(tr('2~5번 1,900원 / 슬롯')) + '</span></div></div>';
     for (i = 1; i <= 5; i++) {
       meta = slotMeta(i);
       rows += '<div class="ib-slot' + (meta.cur ? ' cur' : '') + (ownsSlot(i) ? '' : ' lock') + '">' +
         '<span class="ib-slot-n">' + i + '</span>' +
-        '<span class="ib-slot-tx">' + (meta.locked ? '잠김 · 상점에서 개방' :
+        '<span class="ib-slot-tx">' + (meta.locked ? esc(tr('잠김')) + ' · ' + esc(tr('상점에서 개방')) :
           (meta.empty ? '비어 있음' : esc(meta.club) + ' · 시즌 ' + meta.season + ' · ' + num(meta.money) + '원 · ' + meta.round + 'R')) + '</span>' +
         (meta.locked ?
           '<button type="button" class="ib-mini buy" data-iap="buy" data-id="slot_' + i + '">' + won(1900) + '</button>' :
-          '<button type="button" class="ib-mini" data-iap="slot-save" data-n="' + i + '"' + (meta.cur ? ' title="지금 플레이 중인 세이브"' : '') + '>저장</button>' +
-          (meta.cur || meta.empty ? '' : '<button type="button" class="ib-mini" data-iap="slot-load" data-n="' + i + '">불러오기</button>')) +
+          '<button type="button" class="ib-mini" data-iap="slot-save" data-n="' + i + '"' + (meta.cur ? ' title="' + esc(tr('지금 플레이 중인 세이브')) + '"' : '') + '>' + esc(tr('저장')) + '</button>' +
+          (meta.cur || meta.empty ? '' : '<button type="button" class="ib-mini" data-iap="slot-load" data-n="' + i + '">' + esc(tr('불러오기')) + '</button>')) +
         '</div>';
     }
-    rows += '<div class="ib-slot-note">불러오면 그 슬롯의 구단으로 바로 이동합니다 — 지금 진행은 지금 슬롯에 그대로 남습니다</div>';
+    rows += '<div class="ib-slot-note">' + esc(tr('불러오면 그 슬롯의 구단으로 바로 이동합니다 — 지금 진행은 지금 슬롯에 그대로 남습니다')) + '</div>';
     h += rows + '</div></div>';
     return h;
   }
@@ -1086,7 +1097,6 @@
     if (!UI.confirm) { c.classList.remove('on'); c.setAttribute('aria-hidden', 'true'); c.innerHTML = ''; return; }
     var p = productOf(UI.confirm.id);
     if (!p) { UI.confirm = null; return renderConfirm(); }
-    var test = Bridge.kind() === 'test';
     c.classList.add('on');
     c.setAttribute('aria-hidden', 'false');
     c.innerHTML =
@@ -1098,19 +1108,19 @@
       (p.kind === 'starter' ? '<em class="ic-gold">금화 ' + num(p.gold) + ' + 드링크 ' + p.drinks + '장이 지금 열려 있는 구단에 바로 들어갑니다 · 계정당 1회</em>' : '') +
       (p.kind === 'bundle' ? '<div class="ic-names">' + esc((p.names || []).join(' · ')) + '</div>' : '') +
       /* v144 — 30일 기간제는 결제 확인 시트에도 기간·자동 갱신 없음·만료일을 적는다 */
-      (p.kind === 'pass' && p.days ? '<em class="ic-term">30일 기간제 · 자동 갱신 없음</em>' +
-        '<div class="ic-days">결제일부터 <b>30일</b> · 만료 예정 <b>' + dayText(Date.now() + p.days * 86400000) +
-        '</b> — 끝나면 자동으로 잠기고 다시 구매할 수 있습니다.</div>' : '') +
+      (p.kind === 'pass' && p.days ? '<em class="ic-term">' + esc(tr('30일 기간제 · 자동 갱신 없음')) + '</em>' +
+        '<div class="ic-days">' + esc(tr('결제일부터 30일')) + ' · ' + esc(tr('만료 예정')) + ' <b>' + dayText(Date.now() + p.days * 86400000) +
+        '</b> — ' + esc(tr('끝나면 자동으로 잠기고 다시 구매할 수 있습니다.')) + '</div>' : '') +
       ((p.buffs && p.buffs.length) ? '<div class="ic-buffs">' +
         p.buffs.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>' : '') +
-      (test ? '<em class="ic-test">테스트 결제 · 실제로 청구되지 않습니다</em>' :
-        '<em class="ic-test real">' + Bridge.label() + ' · 실제 결제가 진행됩니다</em>') + '</div></div>' +
+      '<em class="ic-test real">' + esc(tr(Bridge.label())) + ' · ' + esc(tr('실제 결제가 진행됩니다')) + '</em>' + '</div></div>' +
       '<div class="ic-foot"><button type="button" class="ic-no" data-iap="ccancel">취소</button>' +
       '<button type="button" class="ic-yes" data-iap="cyes" data-id="' + p.id + '">' + won(p.price) + ' 결제</button></div></div>';
   }
 
   function askBuy(id) {
     if (!visible()) { return false; }
+    if (!payable()) { noticeStore(); return false; }   /* v208 — 브리지 없으면 결제 자체를 시작하지 않는다 */
     var prod = productOf(id);
     if (prod && prod.kind === 'gold') {
       /* 소모성 — 보유 검사를 건너뛴다 */
@@ -1125,6 +1135,8 @@
   }
 
   function doBuy(id) {
+    /* v208 — 이중 가드: 확인 시트를 거치지 않고 직접 불려도 브리지가 없으면 지급 0 */
+    if (!payable()) { UI.confirm = null; renderConfirm(); noticeStore(); return false; }
     var p = productOf(id);
     if (!p) { return false; }
     UI.confirm = null;
@@ -1136,6 +1148,7 @@
       if (!r || !r.ok) {
         render();
         if (r && r.cancel) { toast('결제를 취소했습니다'); }
+        else if (r && r.error === 'no_bridge') { noticeStore(); }   /* v208 — 브리지 없음: 안내만 */
         else if (r && r.error === 'twa_confirm_needed') { toast('Play 결제 시트에서 결제를 마친 뒤 [구매 복원]을 눌러 주세요'); }
         else { toast('결제를 마치지 못했습니다 · ' + ((r && r.error) || '알 수 없는 오류')); }
         return;
@@ -1144,17 +1157,17 @@
       render();
       if (g.ok) {
         if (p.kind === 'gold') {
-          toast('✅ 금화 ' + num(g.gold) + ' 충전 완료' + (g.money != null ? ' — 보유 ' + num(g.money) : '') + (Bridge.kind() === 'test' ? ' (테스트 결제)' : ''));
+          toast('✅ 금화 ' + num(g.gold) + ' 충전 완료' + (g.money != null ? ' — 보유 ' + num(g.money) : ''));
         } else if (p.kind === 'starter') {
-          toast('✅ 입문 팩 — 금화 ' + num(g.gold) + ' + 드링크 ' + g.drinks + '장' + (g.money != null ? ' · 보유 금화 ' + num(g.money) : '') + (Bridge.kind() === 'test' ? ' (테스트 결제)' : ''));
+          toast('✅ 입문 팩 — 금화 ' + num(g.gold) + ' + 드링크 ' + g.drinks + '장' + (g.money != null ? ' · 보유 금화 ' + num(g.money) : ''));
         } else if (p.kind === 'bundle') {
-          toast('✅ 비서 13명 번들 — ' + (g.added || 0) + '명 해금 (총 ' + (g.total || 13) + '명 보유)' + (Bridge.kind() === 'test' ? ' (테스트 결제)' : ''));
+          toast('✅ 비서 13명 번들 — ' + (g.added || 0) + '명 해금 (총 ' + (g.total || 13) + '명 보유)');
         } else if (p.kind === 'ticket') {
-          toast('✅ ' + p.name + ' ' + (g.count != null ? g.count : 1) + '장 보유' + (Bridge.kind() === 'test' ? ' (테스트 결제)' : '') + ' — [사용하기]로 선수를 고르세요');
+          toast('✅ ' + p.name + ' ' + (g.count != null ? g.count : 1) + '장 보유 — [사용하기]로 선수를 고르세요');
         } else if (p.kind === 'pass' && p.days) {
-          toast('✅ 30일 감독 패스 시작 — D-' + passDaysLeft() + ' · 무제한 빠른 진행 · ×4 배속 · 광고 제거 · 프리셋 3칸' + (Bridge.kind() === 'test' ? ' (테스트 결제)' : ''));
+          toast('✅ 30일 감독 패스 시작 — D-' + passDaysLeft() + ' · 무제한 빠른 진행 · ×4 배속 · 광고 제거 · 프리셋 3칸');
         } else {
-          toast('✅ ' + p.name + ' 해금 완료' + (Bridge.kind() === 'test' ? ' (테스트 결제)' : ''));
+          toast('✅ ' + p.name + ' 해금 완료');
         }
       } else if (p.kind === 'gold') {
         toast('금화 충전에 실패했습니다 · ' + ((g && g.error) || '알 수 없는 오류'));
@@ -1166,6 +1179,7 @@
 
   function restore() {
     if (!visible()) { return false; }
+    if (!payable()) { noticeStore(); return false; }   /* v208 — 브리지 없으면 복원도 스토어 앱에서만 */
     Bridge.restore(function (r) {
       if (!r || !r.ok) { toast('구매 복원에 실패했습니다 · ' + ((r && r.error) || '')); return; }
       var list = r.list || [], i, id, n = 0, miss = 0;
@@ -1179,8 +1193,7 @@
         if (grant(id, 'restore', list[i].token || '').ok) { n += 1; }
       }
       render();
-      if (r.test && !list.length) { toast('테스트 결제 모드 — 복원할 스토어 구매가 없습니다'); }
-      else if (!n) { toast(list.length ? '이미 모두 복원되어 있습니다' : '복원할 구매가 없습니다'); }
+      if (!n) { toast(list.length ? '이미 모두 복원되어 있습니다' : '복원할 구매가 없습니다'); }
       else { toast('구매 복원 — ' + n + '개 상품을 다시 열었습니다'); }
       if (miss) { global.__DS_IAP_RESTORE_MISS = miss; }
     });
@@ -1274,6 +1287,8 @@
   DS.IAP = {
     PUBLIC: IAP_PUBLIC,
     TEST: IAP_TEST,
+    PUBLIC_NO_BRIDGE: true,       /* v208 — 브리지 없는 웹에서는 유료 지급 0(검수용 표식) */
+    payable: payable,
     KEY: KEY,
     TAB_NAME: TAB_NAME,
     products: allProducts,
@@ -1355,7 +1370,7 @@
     },
     state: function () {
       return {
-        visible: visible(), admin: admin(), public: IAP_PUBLIC, bridge: Bridge.kind(),
+        visible: visible(), admin: admin(), public: IAP_PUBLIC, bridge: Bridge.kind(), payable: payable(),
         owns: Object.keys(store().owns), owned: ownedCount(),
         ad: store().ad, presetSlots: presetsOn() ? 3 : 1,
         pass: { active: passActive(), daysLeft: passDaysLeft(), until: passUntil(), expired: passExpired(),

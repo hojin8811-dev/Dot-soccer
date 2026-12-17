@@ -1,0 +1,26 @@
+/*! 꼬마일레븐 FC v208 — 정식 오픈: 구단 상점 6개 언어 잘림 0px 보정
+   · 비서 카드 이름·직함: 한 줄 nowrap+말줄임이 ja/vi/es/pt 에서 'カン・イデ…' 처럼 잘렸다 →
+     카드 안에서 2줄까지 자연스럽게 접히게 한다(카드 높이는 목록이 스크롤로 받는다).
+   · 구단주 응원 팩 설명: en/ja/es/pt 에서 40~119px 잘림 → 2줄 클램프로 푼다. */
+
+.ib-card.ksec .ib-tt { flex-wrap: wrap; row-gap: 1px; }
+.ib-card.ksec .ib-tt b,
+.ib-card.ksec .ib-tt span {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.12;
+  word-break: keep-all;
+}
+.ib-card.ksec .ib-tt span { text-align: center; }
+
+.ib-card.kpass .ib-tt span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow: hidden;
+  text-overflow: clip;
+  line-height: 1.2;
+  word-break: keep-all;
+}
