@@ -134,8 +134,11 @@ def main():
            json.dumps({'rows': d['lastRowInList'], 'list': d['listScroll']} if d else None, ensure_ascii=False))
         pg.screenshot(path=os.path.join(OUT, 'v205-L2-cond-ko.png'))
         pg.evaluate("() => { try { DS.game.act('closemodal'); } catch (e) {} }")
-        # 실경기 1회(관리자 스킵 = 실제 판정)
-        pg.evaluate("() => { const S = DS.game.state(); S.seasonOver = false; S.round = 0; }")
+        # 실경기 1회(관리자 스킵 = 실제 판정) — 컨디션을 정상으로 돌려 회복 시트를 피한다
+        pg.evaluate("""() => { const S = DS.game.state(); S.seasonOver = false; S.round = 0; S.condition = 85;
+          S.squad.forEach(p => { p.cond = 85; }); DS.game.renderAll();
+          document.querySelectorAll('#modal.on').forEach(m => m.classList.remove('on')); }""")
+        pg.wait_for_timeout(500)
         pg.evaluate("() => DS.game.act('adminskip')")
         rep = None
         for _ in range(16):
