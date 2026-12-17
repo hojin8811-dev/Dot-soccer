@@ -4762,6 +4762,9 @@
     healGain: 10,
     tiredAt: 45,
     div2Boost: 5,
+    /* v201 ② — 보상형 광고(컨디션) 회복량. 무료 휴식(+5)보다 크고 드링크(+10)·비서(회복 +1~3)보다 작게 둔다.
+       하루 횟수는 js/iap.js REWARD_DEFS.cond.perDay(2)가 정한다. */
+    adCondGain: 7,
     agingStart: 33
   };
 

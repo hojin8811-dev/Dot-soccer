@@ -1,0 +1,217 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   v201 — 사용자 실플레이 UI 3건
+   ① 마이팀 하단 벤치: 카드 폭 확보(56px) + 가로 스크롤 + 컨디션 바·숫자를 **사진 위**로
+      (이름 '남…' 잘림 · 컨디션 바/OVR 숫자가 이름에 가려 안 보이던 문제)
+   ② 로비 `현재 2위 · 이기면 최대 1위` 아래 잘림 0px (줄높이·여백)
+   ③ 로비 회복/자동 로테이션/광고 회복 세로 정돈: 회복 +N → 자동 로테이션 → 광고 회복
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── ① 벤치 카드 ─────────────────────────────────────────────────────── */
+#screen-squad .sq-bench {
+  position: relative;
+  padding: 19px 6px 4px;
+  gap: 5px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.sq-bench::-webkit-scrollbar { display: none; }
+/* 인원 장부는 카드 줄 위 캡션 한 줄로 올려 카드 폭을 내준다 */
+.sq-bench .sqb-lbl {
+  position: absolute;
+  left: 8px;
+  top: 2px;
+  right: 8px;
+  height: 9px;
+  line-height: 9px;
+  font-size: 7px;
+  letter-spacing: .2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: rgba(233, 244, 221, .78);
+}
+.sq-bench .pcard-wrap {
+  flex: 0 0 auto;
+  width: 56px;
+  min-width: 56px;
+}
+.sq-bench .pcard {
+  flex: 0 0 auto;
+  width: 56px;
+  min-width: 56px;
+  padding: 2px 2px 3px;
+  position: relative;
+}
+.sq-bench .pcard .ph { width: 36px; height: 36px; margin: 0 auto 2px; }
+.sq-bench .pcard .pn { font-size: 8px; line-height: 1.15; }
+.sq-bench .pcard .pm { font-size: 6.5px; gap: 2px; margin-top: 0; }
+.sq-bench .pcard .ov { font-size: 8.5px; }
+/* 컨디션: 사진 위(아래 모서리 바 + 왼쪽 위 숫자) — 이름과 완전히 분리 */
+.sq-bench .pcstam {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 3px;
+  height: 36px;
+  pointer-events: none;
+}
+.sq-bench .pcstam .pc-stam {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 1px;
+  width: auto;
+  height: 3.5px;
+  margin: 0;
+  border-radius: 2px;
+  background: rgba(4, 20, 15, .62);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .35);
+  overflow: hidden;
+}
+.sq-bench .pcstam .pc-stam > i { display: block; height: 100%; border-radius: 2px; transition: width .25s; }
+.sq-bench .pcstam .pc-stam.hi > i { background: #7fe06a; }
+.sq-bench .pcstam .pc-stam.mid > i { background: #f2c94c; }
+.sq-bench .pcstam .pc-stam.lo > i { background: #ef5b45; }
+.sq-bench .pcstam .pc-cv {
+  position: absolute;
+  right: 0;
+  left: auto;
+  top: auto;
+  bottom: 5px;
+  min-width: 11px;
+  padding: 0 2px;
+  font-size: 6.5px;
+  font-weight: 900;
+  line-height: 9px;
+  text-align: center;
+  border-radius: 5px;
+  background: rgba(6, 28, 21, .9);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .18);
+}
+.sq-bench .pcstam .pc-cv.hi { color: #b8f0a0; }
+.sq-bench .pcstam .pc-cv.mid { color: #ffd970; }
+.sq-bench .pcstam .pc-cv.lo { color: #ff9a86; }
+/* 유망주·코치·ALL 배지는 사진 위쪽을 피해 오른쪽 아래에 */
+.sq-bench .pcard .pc-yt, .sq-bench .pcard .pc-vet, .sq-bench .pcard .pc-ar { z-index: 2; }
+.sq-bench .pcard-wrap .pinfo { z-index: 4; }
+
+/* 낮은 가로 화면(844×390)에서도 이름이 잘리지 않게 최소 폭 유지 */
+@media (orientation: landscape) and (max-height: 430px) {
+  .sq-bench .pcard-wrap, .sq-bench .pcard { width: 56px; min-width: 56px; max-width: none; }
+  .sq-bench .pcard .ph { width: 36px; height: 36px; }
+}
+
+/* ── ② 로비 순위 한 줄 — 아래 잘림 0px ─────────────────────────────── */
+.lb-rankchg {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 4px;
+  padding: 2px 8px 3px;
+  line-height: 1.35;
+  min-height: 18px;
+  overflow: visible;
+  white-space: nowrap;
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .lb-rankchg { padding: 2px 7px 3px; font-size: 9px; min-height: 17px; }
+}
+
+/* ── ③ 로비 회복 · 자동 로테이션 · 광고 회복 세로 정돈 ────────────────
+   [킥오프 | 회복 +N] / [일정·순위·전술 덱 | 자동 로테이션] / [휴식 +N | 광고 회복 +N]
+   = 오른쪽 열이 회복 → 자동 로테이션 → 광고 회복 순으로 곧게 내려간다(겹침 0). */
+.lb-cta.v201cta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 6px;
+  align-items: stretch;
+  margin-top: auto;
+}
+.lb-cta.v201cta > .lowxi-cta,
+.lb-cta.v201cta > .lb-lowxi { grid-column: 1 / span 2; grid-row: 1; }
+.lb-cta.v201cta > .v201c-events {
+  grid-column: 1 / span 2;
+  grid-row: 5;
+  display: flex;
+  gap: 4px;
+}
+.lb-cta.v201cta > .v201c-events button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 26px;
+  min-height: 26px;
+  padding: 0 5px;
+  border-radius: 8px;
+  border: 1px solid rgba(242, 201, 106, .45);
+  background: rgba(242, 201, 106, .12);
+  color: #ffe4a6;
+  font-size: 8.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lb-cta.v201cta > .lb-kickbtn { grid-column: 1; grid-row: 2; width: 100%; min-width: 0; }
+.lb-cta.v201cta > .lb-cond { grid-column: 2; grid-row: 2; }
+.lb-cta.v201cta > .v201c-mini {
+  grid-column: 1;
+  grid-row: 3;
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+.lb-cta.v201cta > .v201c-ar { grid-column: 2; grid-row: 3; display: flex; min-width: 0; }
+.lb-cta.v201cta > .v201c-rest { grid-column: 1; grid-row: 4; min-width: 0; }
+.lb-cta.v201cta > .v201c-ad { grid-column: 2; grid-row: 4; min-width: 0; }
+.lb-cta.v201cta .v201c-mini button,
+.lb-cta.v201cta > .v201c-rest,
+.lb-cta.v201cta > .v201c-ad {
+  min-height: 30px;
+  height: 30px;
+  padding: 0 5px;
+  border-radius: 9px;
+  border: 1px solid rgba(242, 201, 106, .22);
+  background: rgba(255, 255, 255, .055);
+  color: #dfeada;
+  font-size: 9px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.lb-cta.v201cta .v201c-mini button { flex: 1 1 0; min-width: 0; }
+.lb-cta.v201cta > .v201c-rest.ev, .lb-cta.v201cta > .v201c-ad.ev {
+  border-color: rgba(242, 201, 106, .55);
+  color: #ffe4a6;
+  background: rgba(242, 201, 106, .14);
+}
+.lb-cta.v201cta .v201c-ar .lb-autorot {
+  width: 100%;
+  height: 30px;
+  min-height: 30px;
+  justify-content: center;
+  border-radius: 9px;
+  margin: 0;
+  /* 이웃 칩(일정·순위·전술 덱)과 같은 결로 — 히어로 그림 위에 떠 있는 알약처럼 보이지 않게 */
+  border: 1px solid rgba(242, 201, 106, .34);
+  background: rgba(6, 28, 21, .62);
+  color: #dfeada;
+  font-size: 9px;
+}
+.lb-cta.v201cta .v201c-ar .lb-autorot b { font-size: 9px; color: rgba(223, 234, 218, .72); }
+.lb-cta.v201cta .v201c-ar .lb-autorot.on {
+  border-color: rgba(200, 241, 105, .62);
+  background: linear-gradient(180deg, rgba(200, 241, 105, .20), rgba(200, 241, 105, .08));
+  color: #e9ffc2;
+}
+.lb-cta.v201cta .v201c-ar .lb-autorot.on b { color: #c8f169; }
+@media (orientation: landscape) and (max-height: 430px) {
+  .lb-cta.v201cta { gap: 3px 6px; }
+  .lb-cta.v201cta .v201c-mini button,
+  .lb-cta.v201cta > .v201c-rest,
+  .lb-cta.v201cta > .v201c-ad,
+  .lb-cta.v201cta .v201c-ar .lb-autorot { height: 28px; min-height: 28px; font-size: 8.5px; }
+}

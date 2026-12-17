@@ -588,10 +588,11 @@
        (v145 에서 내렸던 500 값 — 광고 시트·버튼·백과사전·사전 6개 언어까지 같은 값을 쓴다). */
     gold: { key: 'gold', name: '금화 지원금', ico: '💰', amount: 500, perDay: 3,
       line: '광고를 끝까지 보면 금화 500을 받습니다' },
-    /* v126 — 회복량은 팀 드링크와 같은 DS.V106.drinkGain(+10). 버튼 문구·로비 바·광고 보상이 한 값으로 움직인다 */
+    /* v201 ② — 광고 회복: 하루 2회 · +7. 무료 휴식(+5)·드링크(+10) 사이에 두어
+       '광고만으로 컨디션 80+ 유지' 되던 구멍(+10 × 3회)을 없앨다. */
     cond: { key: 'cond', name: '팀 컨디션 회복', ico: '💚',
-      amount: (global.DS && global.DS.V106 && global.DS.V106.drinkGain) || 10, perDay: 3,
-      line: '광고를 끝까지 보면 팀 컨디션 +' + ((global.DS && global.DS.V106 && global.DS.V106.drinkGain) || 10) },
+      amount: (global.DS && global.DS.V106 && global.DS.V106.adCondGain) || 7, perDay: 2,
+      line: '광고를 끝까지 보면 팀 컨디션 +' + ((global.DS && global.DS.V106 && global.DS.V106.adCondGain) || 7) },
     /* v138 — 스카우트 사무소·이적시장 [광고 보고 무료 갱신] — 하루 3회 · 금화 차감 없음.
        지급은 game.js applyAdReward('scout') 이 매물 8명을 새로 뽑는다(금화 0). */
     scout: { key: 'scout', name: '스카우트 무료 갱신', ico: '🔭', amount: 0, perDay: 3,

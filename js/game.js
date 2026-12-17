@@ -72,7 +72,8 @@
   var SQUAD_FULL_MSG = '1군(선발+벤치 18명)이 가득 찼습니다. 선수를 방출/매각한 뒤 승격하세요.';
   var BENCH_SIZE = 7;
   var DIV_SIZE = 20;              /* 1부 · 2부 각 20팀 */
-  var DIV_TV = { 1: 500, 2: 240 }; /* 리그별 경기당 중계권 수입
+  /* v201 ③ — 2부 중계권 240 → 215 (1시즌 마감 후 금화가 4만 원대까지 남던 것 완화) */
+  var DIV_TV = { 1: 500, 2: 215 }; /* 리그별 경기당 중계권 수입
      v27 — 2부 90→120. v103 — 2부 120→180 · 1부 260→320.
      v114 — 장기 밸런스: 1부 320→500 · 2부 180→240. 15시즌 실측에서 중계권이 리그·순위와
      무관하게 평평해 '성장할수록 적자'가 고정됐다. cash() ×0.70 를 거쳐 실효 +126/경기(1부). */
@@ -121,7 +122,7 @@
        · 2부 리그 준우승(2위) 1,200원 — 2부 우승(8,000 → INCOME_K 0.58 = 4,600) 대비 소액 보너스.
          새 시즌 시작 때 다른 시즌 보상과 함께 입금하고, 결산 화면 '시즌 보상'에 줄로 보여 준다. */
   var CUP_RUNNER = 3800;
-  var DIV2_RUNNER = 1200;
+  var DIV2_RUNNER = 1000;   /* v201 ③ — 2부 준우승 보너스 1,200 → 1,000 */
   var CUP_TIERS = ['32강', '16강', '8강', '4강', '결승 진출', '우승'];
 
   var S = null;
@@ -2406,9 +2407,33 @@
        2부 : 표시 70~79 → want 62~71 (성장·변동 뒤에도 최대 79)
        1부 : 표시 80~89 → want 72~81, 잠재 최상위 1~2팀만 89~91 → want 81~83
      리그 밖(S매치·챌린지 타워·대륙·국대·PvP)은 그 구단의 strength 를 그대로 쓴다. */
+  /* v201 ① — 2부 난이도 상향. 1시즌 승점 91 대 2위 68(23점 차)처럼 상위 AI 가 따라오지 못하던 것을
+     승격 경쟁 2~3팀이 바짝 붙는 거리로 좁힌다.
+       · 하위권(8위 이하)·중위권 창은 그대로 [62.5, 71]  → 표시 70.5~79
+       · 3~7위(전력 상위) 창 상한 74.5                     → 표시 82.5
+       · 상위 2팀 창 상한 76                               → 표시 84
+     하위권을 같이 올리면 리그 전체가 평평해져 1위 승점이 오히려 내려간다(모델 실측) — 그래서
+     '상위만 올리고 하위는 그대로' 두는 것이 승점 격차를 벌리는 길이다. */
   var AI_WIN = { 1: [72.5, 81], 2: [62.5, 71] };
-  function aiWindowClamp(raw, div, top2) {
+  var AI_D2_TIER = { top: 76, high: 73.5 };   /* 2부 상위 2팀 · 3~7위 상한 */
+  /* 2부 전력 순위(1부터) — 상위 몇 팀인지 */
+  function aiDiv2Rank(teamId) {
+    var list = [], i, t;
+    for (i = 0; i < DS.TEAMS.length; i++) {
+      t = DS.TEAMS[i];
+      if (teamDiv(t.id) === 2) { list.push(t); }
+    }
+    list.sort(function (a, b) { return (b.strength || 0) - (a.strength || 0); });
+    for (i = 0; i < list.length; i++) { if (list[i].id === teamId) { return i + 1; } }
+    return 99;
+  }
+  function aiWindowClamp(raw, div, top2, rank) {
     var w = AI_WIN[div === 2 ? 2 : 1], hi = (div === 1 && top2) ? 83 : w[1];
+    if (div === 2) {
+      var r = rank || 99;
+      if (top2 || r <= 2) { hi = AI_D2_TIER.top; }
+      else if (r <= 7) { hi = AI_D2_TIER.high; }
+    }
     return Math.max(w[0], Math.min(hi, raw));
   }
   function aiInLeague(team) {
@@ -2434,7 +2459,14 @@
        부(部) 창(2부 62.5~71 → 표시 71~79)이 상한을 잡는다. 즉 2부는 창 천장(79)까지 오르고
        그 위로는 가지 않는다. */
     var raw = s + div2K(team) + aiScaleK(team);
-    return aiWindowClamp(raw, div, div === 1 && !!aiTopTwo(1)[team.id]);
+    /* v201 ① — 2부는 상위권만 실제로 올린다(창 상한만 열면 raw 가 낮아 그대로 79 에 머문다).
+       상위 2팀 +5 → 표시 84 · 3~7위 +2.5 → 표시 81.5 */
+    if (div === 2) {
+      var d2r = aiDiv2Rank(team.id);
+      if (d2r <= 2) { raw += 5; }
+      else if (d2r <= 7) { raw += 2.5; }
+    }
+    return aiWindowClamp(raw, div, !!aiTopTwo(div)[team.id], div === 2 ? aiDiv2Rank(team.id) : 0);
   }
   function aiPowOfId(id, fallback) {
     var i;
@@ -2450,7 +2482,7 @@
     for (i = 0; i < DS.TEAMS.length; i++) {
       t = DS.TEAMS[i];
       d = teamDiv(t.id);
-      t.strength = aiWindowClamp(t.strength, d, d === 1 && !!top1[t.id]);
+      t.strength = aiWindowClamp(t.strength, d, d === 1 && !!top1[t.id], d === 2 ? aiDiv2Rank(t.id) : 0);
     }
   }
   function strengthOf(id) {
@@ -3436,7 +3468,7 @@
           ['무료 팀 휴식', '라운드당 <b>1회</b> · 전원 <b>+' + REST_GAIN + '</b>'],
           ['팀 컨디션 드링크', '<b>600원</b> · 전원 <b>+10</b> (컨디션 40 미만은 <b>+13</b>) · <b>다음 1경기 선수 체력 소모 -15%</b> 버프(경기 후 사라짐)'],
           ['개인 컨디션 회복', '<b>60원</b> · 그 선수만 <b>+10</b> (상한 100)'],
-          ['광고 회복', '하루 <b>3회</b> · <b>+10</b>']
+          ['광고 회복', '하루 <b>' + adRewardMax('cond') + '회</b> · <b>+' + adCondGain() + '</b>'],
         ]) +
         '<div class="bk-note"><b>팀 컨디션</b> = 선발 11명 평균 — 킥오프 게이트·xG가 이 값을 따릅니다. 벤치 선수를 개인 회복해도 선발 평균은 그대로입니다. 컨디션 30 미만이면 출전할 수 없고, 55 아래면 주의 · 70 이상이면 최상입니다.</div>' +
         bkSec('⚡', '경기 중 체력 (컨디션과 다른 값)', '시작 체력 N → N분에 빨강 · 주황 −10% · 빨강 −20%') +
@@ -3469,7 +3501,7 @@
           ['구단주 응원 팩', '<b>1,900원</b> (1회) — 👑 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 <b>3,000</b> + <b>매 시즌 시작 1,500</b>. 오픈 이벤트(2027-01-10)가 끝난 뒤에도 <b>특별 금카드 1명 영입</b>이 함께 들어옵니다(구단마다 1회 · OVR 69 · 주급 0원).'],
           ['폭죽·엠블럼 스킨', '단품 <b>900원</b> 통일(비소모성 · 영구). 골 폭죽 5종 · 엠블럼 5종 중 기본 2종(<b>황금 불꽃</b>·<b>클래식</b>)은 무료. 득점 연출 색·모양과 구단 문장 테두리가 바뀌고, 이미 보유한 스킨은 그대로 쓸 수 있습니다.'],
           ['금화 충전', '구단 상점 <b>금화 충전</b> 탭 — <b>1,200원 5,000 · 3,300원 17,500 · 5,500원 35,000 · 9,900원 75,000</b>. <b>소모성(반복 구매)</b>이고 결제 즉시 <b>현재 열려 있는 구단</b>에 들어가 세이브에 저장됩니다(다른 슬롯 구단에는 가지 않습니다).'],
-          ['보상형 광고 금화', '하루 <b>3회</b> · 1회 <b>금화 500</b>(하루 최대 1,500). 팀 컨디션 회복(+10)도 같은 3회 안에서 고릅니다.'],
+          ['보상형 광고 금화', '하루 <b>' + adRewardMax('gold') + '회</b> · 1회 <b>금화 ' + adGoldAmt() + '</b>. 팀 컨디션 회복(+' + adCondGain() + ')은 따로 하루 ' + adRewardMax('cond') + '회입니다.'],
           ['파산 보호', '<b>1~3시즌</b>은 주급을 3번 연속 못 줘도 파산하지 않습니다 — <b>[구단 이어가기]</b>를 누르면 긴급 구제 지원금 <b>1,500금화</b>가 지금 구단에 들어옵니다. <b>4시즌부터</b>는 같은 상황이 실제 파산이라 <b>[새 구단으로 재도전]</b>만 남습니다(지금 슬롯 리셋). 주급을 한 번이라도 전액 지급하면 위기 횟수는 0으로 돌아갑니다.']
         ]) +
         '<div class="bk-note">수입 = 중계권(1부 500 · 2부 240, ×0.62 반영) + 홈 매치데이 + 스폰서 + 상금. 지출 = 1군 18명 주급 + 영입·특훈·드링크. 2군·유소년은 주급이 없습니다.</div>';
@@ -7742,12 +7774,19 @@
   /* ═════════ v98 ⑩ · ⑪ — 보상형 광고(하루 3회) ═════════
      호진님: "하루３번 광고보고 돈 수급하게" · "체력도 보상형 광고"
      · 금화 지원금 500(v169 ① — v168 의 600 을 지시대로 원복 · 하루 3회 · 최대 1,500) · 팀 체력 +10(v126 — DS.V106.drinkGain), 각각 하루 3회(iap.js 가 로컬 날짜로 센다).
+     v201 ② — 컨디션 광고는 하루 2회 · +7(DS.V106.adCondGain) 로 조였다(무료 휴식 +5 · 드링크 +10 사이).
      · 유저가 직접 누를 때만 열린다 — 자동 전면 광고(AD_ON)와는 별개다. */
   function adRewardLeft(kind) {
     try { return (DS.IAP && DS.IAP.rewardLeft) ? DS.IAP.rewardLeft(kind) : 0; } catch (e) { return 0; }
   }
   function adRewardMax(kind) {
     try { return (DS.IAP && DS.IAP.rewardDefs) ? DS.IAP.rewardDefs()[kind].perDay : 3; } catch (e) { return 3; }
+  }
+  /* v201 ② — 광고 회복량은 드링크(+10)보다 작다(+7). 무료/광고 회복만으로 컨디션이 80+ 로 유지되면
+     유료 드링크·구단 비서(회복 +1~3)를 살 이유가 없어서, 광고 회복을 한 단계 낮춘다.
+     값은 한 곳(DS.V106.adCondGain)에서 읽어 버튼·광고 시트·백과사전이 같은 숫자를 쓴다. */
+  function adCondGain() {
+    return (DS.V106 && DS.V106.adCondGain) || (DS.V106 && DS.V106.drinkGain) || 7;
   }
   /* v128 — 보상형 광고 금화 지원금 액수(iap.js REWARD_DEFS.gold.amount). 문구가 코드와 따로 놀지 않게 한 곳에서 읽는다 */
   function adGoldAmt() {
@@ -7889,24 +7928,21 @@
   }
   function adSheet() {
     var g = adRewardLeft('gold'), c = adRewardLeft('cond');
-    /* 테스트(모의) 광고 문구는 관리자 모드에서만 — 일반 유저에게는 실제 광고 안내만 보인다 */
-    /* v143 — BUG-4: '하루 3회'가 두 보상에 각각 3회(금화 3 + 컨디션 3 = 6회)라는 걸 문구에 명시한다.
-       BUG-11: 내부·테스트 문구('테스트 기간에는 5초 테스트 광고…')는 관리자 모드에서만 남긴다.
-       v181 ⑥ — <b> 로 쪼개져 로마자로 떨어지던 문구를 **문장 단위 번역 키**로 모아, 6개 언어가
-       한 번에 번역된다('Gwanggo Bosang — Keum Hwa ×3' 제거). */
+    var gMax = adRewardMax('gold'), cMax = adRewardMax('cond');
+    /* v201 ② — 횟수·회복량을 하드코딩하지 않는다: 금화 3회 / 컨디션 2회(+7) 는 iap.js REWARD_DEFS 가 정한다. */
     var adNote = T('원할 때 직접 누르는 보상형 광고입니다.') + ' <b>' +
-      T('금화 {g}회 · 컨디션 {c}회, 각각 하루 3회', { g: 3, c: 3 }) + '</b>' +
-      T('까지 쓸 수 있고 자정(0시)에 다시 충전됩니다 — 하루 최대 6회(금화 3 + 컨디션 3)입니다.') + ' ' +
+      T('금화 하루 {a}회 · 컨디션 하루 {b}회', { a: gMax, b: cMax }) + '</b> ' +
+      T('— 하루 한도까지 쓸 수 있고 자정(0시)에 다시 충전됩니다.') + ' ' +
       (adminOn() ? T('테스트 기간에는 5초 테스트 광고가 뜨고, 5초를 다 보면 보상이 들어옵니다.') : T('광고를 끝까지 보면 보상이 들어옵니다.'));
-    var gold = adGoldAmt(), gain = DS.V106.drinkGain;
-    setSheet(T('광고 보상 — 금화 {n}회', { n: 3 }) + ' · ' + T('컨디션 {n}회 (하루)', { n: 3 }),
+    var gold = adGoldAmt(), gain = adCondGain();
+    setSheet(T('광고 보상 — 금화 {n}회', { n: gMax }) + ' · ' + T('컨디션 {n}회 (하루)', { n: cMax }),
       '<div class="tiny muted" style="margin-bottom:8px">' + adNote + '</div>' +
       '<div class="card tight" style="margin:0 0 8px">' +
-      '<div class="rline"><span>💰 ' + T('금화 지원금') + '</span><b style="margin-left:auto">' + gold + '</b><em class="tiny muted" style="margin-left:6px">' + T('오늘 {n}/3 사용', { n: 3 - g }) + '</em></div>' +
-      '<div class="rline"><span>💚 ' + T('팀 컨디션 회복') + '</span><b style="margin-left:auto">+' + gain + '</b><em class="tiny muted" style="margin-left:6px">' + T('오늘 {n}/3 사용', { n: 3 - c }) + '</em></div></div>' +
-      '<button class="btn primary wide" data-act="adgold"' + (g > 0 ? '' : ' disabled') + '>📺 ' + T('광고 보고 지원금 · {n}', { n: gold }) + ' (' + g + '/3)</button>' +
-      '<button class="btn dark wide" style="margin-top:5px" data-act="adcond"' + (c > 0 ? '' : ' disabled') + '>📺 ' + T('광고 보고 컨디션 +{n}', { n: gain }) + ' (' + c + '/3)</button>' +
-      (g > 0 || c > 0 ? '' : '<div class="tiny muted" style="margin-top:6px">' + T('오늘 보상은 모두 받았습니다 — 내일 0시에 다시 3/3 으로 찼니다.') + '</div>') +
+      '<div class="rline"><span>💰 ' + T('금화 지원금') + '</span><b style="margin-left:auto">' + gold + '</b><em class="tiny muted" style="margin-left:6px">' + T('오늘 {n}/{m} 사용', { n: gMax - g, m: gMax }) + '</em></div>' +
+      '<div class="rline"><span>💚 ' + T('팀 컨디션 회복') + '</span><b style="margin-left:auto">+' + gain + '</b><em class="tiny muted" style="margin-left:6px">' + T('오늘 {n}/{m} 사용', { n: cMax - c, m: cMax }) + '</em></div></div>' +
+      '<button class="btn primary wide" data-act="adgold"' + (g > 0 ? '' : ' disabled') + '>📺 ' + T('광고 보고 지원금 · {n}', { n: gold }) + ' (' + g + '/' + gMax + ')</button>' +
+      '<button class="btn dark wide" style="margin-top:5px" data-act="adcond"' + (c > 0 ? '' : ' disabled') + '>📺 ' + T('광고 보고 컨디션 +{n}', { n: gain }) + ' (' + c + '/' + cMax + ')</button>' +
+      (g > 0 || c > 0 ? '' : '<div class="tiny muted" style="margin-top:6px">' + T('오늘 보상은 모두 받았습니다 — 내일 0시에 다시 찹니다.') + '</div>') +
       '<button class="btn ghost wide" style="margin-top:6px" data-act="closemodal">' + T('닫기') + '</button>');
   }
 
@@ -8420,24 +8456,32 @@
         muHeroHTML(prepH) +
         tcMatchHTML(prepH) +
         nextUpHTML() +
-        '</div><div class="lb-cta">' + lowXiCtaHTML() + '<div class="lb-cta-row"><button class="lb-kickbtn' + (isCup ? ' cup' : '') + '" data-act="kickoff">' +
+        '</div><div class="lb-cta v201cta">' + lowXiCtaHTML() +
+        /* v201 ③ — 회복 → 자동 로테이션 → 광고 회복이 오른쪽 열로 곱게 내려간다(겹침 0).
+           예전에는 자동 로테이션 칩이 히어로 그림 위에 떠 있고 광고 회복이 아래 줄에 있어
+           '회복 +8 아래에 자동 로테이션이 겹쳐 보이는' 자리였다. */
+        '<button class="lb-kickbtn' + (isCup ? ' cup' : '') + '" data-act="kickoff">' +
         (isCup ? '<img class="lb-kb-ico" src="assets/al/icons/trophy_gold.webp?v=191&b=222" alt="" width="16" height="16" draggable="false">' : '<img class="lb-kb-ico" src="assets/al/icons/soccer_ball.webp?v=191&b=222" alt="" width="16" height="16" draggable="false">') +
         (S.condition < COND_GATE ? '컨디션 회복 후 킥오프 · ' + S.condition : (isCup ? 'FA컵 ' + cupNx.round + ' 킥오프' : '킥오프')) + ' <i>›</i></button>' +
         condBarHTML() +
-        '</div>' +
-        /* v196 ② — 자동 로테이션 토글(킥오프 바로 아래 한 줄 · 기본 OFF) */
-        '<div class="lb-cta-ar">' + autoRotChipHTML() + '</div>' +
-        '<div class="lb-mini">' +
-        /* v191 — 말줄임(...) 0: 중복 버튼(스카우팅 → 정보판) 정리 · 짧은 라벨(일정 · 순위 · 전술 덱 · 광고 회복) */
+        '<div class="v201c-mini">' +
+        /* v191 — 말줄임(...) 0: 중복 버튼(스카우팅 → 정보판) 정리 · 짧은 라벨(일정 · 순위 · 전술 덱) */
         '<button data-act="scrollto" data-to="home-schedule"><img class="lb-mi" src="assets/al/icons/hourglass_turn.webp?v=191&b=222" alt="" width="12" height="12" draggable="false">' + esc(T('일정')) + '</button>' +
         '<button data-act="scrollto" data-to="home-table"><img class="lb-mi" src="assets/al/icons/crown_imperial.webp?v=191&b=222" alt="" width="12" height="12" draggable="false">' + esc(T('순위')) + '</button>' +
         '<button class="obn-mini' + (onboardLocked('deck') ? ' locked' : '') + '" data-act="deck"><img class="lb-mi" src="assets/al/icons/scroll_tactic.webp?v=191&b=222" alt="" width="12" height="12" draggable="false">' + esc(T('전술 덱')) + onboardLockBadge('deck', 'lb-mlock') + '</button>' +
-        (featOn('morale') && S.events && S.events.pending ? '<button class="ev" data-act="eventopen">🎉 라커룸</button>' : '') +
-        (retireAskOf().length ? '<button class="ev" data-act="retireask">👋 은퇴 제안 ' + retireAskOf().length + '</button>' : '') +
-        (ensureV78().story.pending ? '<button class="ev story" data-act="storyopen">📨 편지</button>' : '') +
-        (S.condition < COND_WARN && restAvailable() ? '<button class="ev" data-act="rest">💚 휴식 +' + restGainNow() + '</button>' : '') +
-        (adRewardLeft('cond') > 0 ? '<button class="ev ad" data-act="adcond">' + esc(T('광고 회복 +{n} ({a}/{m})', { n: DS.V106.drinkGain, a: adRewardLeft('cond'), m: adRewardMax('cond') })) + '</button>' : '') +
-        '</div></div></div></div>';
+        '</div>' +
+        /* v196 ② — 자동 로테이션 토글: 회복 버튼 바로 아래(오른쪽 열) */
+        '<div class="v201c-ar">' + autoRotChipHTML() + '</div>' +
+        (S.condition < COND_WARN && restAvailable() ? '<button class="ev v201c-rest" data-act="rest">💚 휴식 +' + restGainNow() + '</button>' : '') +
+        (adRewardLeft('cond') > 0 ? '<button class="ev ad v201c-ad" data-act="adcond">' + esc(T('광고 회복 +{n} ({a}/{m})', { n: adCondGain(), a: adRewardLeft('cond'), m: adRewardMax('cond') })) + '</button>' : '') +
+        ((featOn('morale') && S.events && S.events.pending) || retireAskOf().length || ensureV78().story.pending
+          ? '<div class="v201c-events">' +
+            (featOn('morale') && S.events && S.events.pending ? '<button class="ev" data-act="eventopen">🎉 라커룸</button>' : '') +
+            (retireAskOf().length ? '<button class="ev" data-act="retireask">👋 은퇴 ' + retireAskOf().length + '</button>' : '') +
+            (ensureV78().story.pending ? '<button class="ev story" data-act="storyopen">📨 편지</button>' : '') +
+            '</div>'
+          : '') +
+        '</div></div></div>';
     } else {
       heroHTML = '<div class="lb-hero"><div class="lb-hero-art"></div><div class="lb-hero-in">' +
         '<div class="lb-top"><span class="lb-kick">다음 경기</span></div>' +
@@ -8808,8 +8852,11 @@
         /* v143 — BUG-23: 벤치 카드에도 선발과 같은 등급(동·은·금·레전드) 원 테두리 색을 준다 */
         benchHTML += '<div class="pcard-wrap"><button class="pcard r-' + (b.rarity || 'dong') + ' ' + (selId === b.id ? 'sel' : '') + (DS.isYouthOrigin(b) ? ' yth' : '') + '" data-act="bench" data-id="' + b.id + '">' +
           '<span class="ph"><img src="' + DS.Art.headSrc(b) + '" alt=""></span>' +
+          /* v201 ① — 컨디션 바·숫자는 **사진 위**로 올려 이름과 자리를 다투지 않게 한다.
+             (제보: 카드가 좁아 이름이 '남…' 로 잘리고 컨디션 바·OVR 숫자가 이름에 가려 안 보였다) */
+          '<span class="pcstam"><span class="stambar pc-stam ' + condClass(condOf(b)) + '" title="컨디션 ' + condOf(b) + '"><i style="width:' + condOf(b) + '%"></i></span>' +
+          '<b class="pc-cv ' + condClass(condOf(b)) + '">' + condOf(b) + '</b></span>' +
           '<span class="pn">' + esc(shortName(b.name)) + '</span>' +
-          '<span class="stambar pc-stam ' + condClass(condOf(b)) + '" title="컨디션 ' + condOf(b) + '"><i style="width:' + condOf(b) + '%"></i></span>' +
           '<span class="pm">' + posBadge(b.pos, master ? b.pos : DS.posGroup(b.pos)) + '<span class="ov">' + DS.ratingOf(b) + '</span>' +
           roleTagsOf(b).chips + '</span>' +
           (DS.isYouthOrigin(b) ? '<em class="pc-yt">유망주 ×' + DS.YOUTH_EXP_MULT.toFixed(2) + '</em>' : '') +
@@ -9476,7 +9523,10 @@
      같은 선발로 시즌을 돌리면 몇 라운드 만에 평균 38대까지 추락해 8인으로 뛰어야 했다(마감 QA).
      라운드 무료 휴식을 +8(광고 회복 +10과 조화) · 패배 소모만 -15~18로 낮춰, 승리 위주 팀은
      같은 11명으로도 유지되고(100 고정은 안 됨), 무·패가 많으면 로테이션·회복을 써야 하는 선을 지킨다. */
-  var REST_GAIN = 8;
+  /* v201 ② — 무료 휴식 8 → 5. 무료 휴식(+5)·광고 회복(+7×2/일)만으로 컨디션이 80+ 로 유지되면
+     유료 드링크(600원 · +10 · 다음 경기 -15%)와 구단 비서(회복 +1~2)를 살 이유가 없어진다.
+     이제 '휴식만으로는 부족하고, 드링크·비서가 실제로 체감'되는 선을 만든다(파산 안전선은 38R 실측). */
+  var REST_GAIN = 5;
   /* v126 — 값은 DS.V106 한 곳에서 읽는다(숫자가 두 곳에 적혀 어긋나는 일 방지) */
   var DRINK_PRICE = (DS.V106 && DS.V106.drinkPrice) || 600;   /* 팀 체력 드링크 1회 가격(전원 +10) */
   var HEAL_PRICE = (DS.V106 && DS.V106.healPrice) || 60;      /* 개인 체력 회복 1회 가격(1명 +10) */
@@ -9787,7 +9837,7 @@
         '🧃 ' + (drinksHeld() > 0 ? T('드링크 사용') + ' (' + drinksHeld() + ')' : T('컨디션 드링크') + ' · ' + fmt(DRINK_PRICE)) + '</button>' +
       '</div>' +
       (adRewardLeft('cond') > 0
-        ? '<button class="btn ghost cf cf-ad" data-act="adcond">📺 ' + T('광고 보고 회복') + ' +' + DS.V106.drinkGain +
+        ? '<button class="btn ghost cf cf-ad" data-act="adcond">📺 ' + T('광고 보고 회복') + ' +' + adCondGain() +
           ' (' + adRewardLeft('cond') + '/3)</button>'
         : '');
   }
@@ -15043,7 +15093,10 @@
     /* v42 — 스폰서 계약(승리 수당·관중 수익) + 홈구장 매치데이 수익 */
     var v42in = v42Income(kind, meta, win);
     /* v137 — 고별전은 입장 수익(fwGate)을 그대로 준다. 나머지 경기는 기존처럼 INCOME_K 를 곱한다. */
-    var reward = (kind === 'farewell') ? fwGate : cash(base + tv + facValue('shop') + v42in.money);
+    /* v201 ③ — 2부 리그 경기 수당·승리 보너스를 8% 조인다(1부·컵·S매치 등은 그대로).
+       2부에서 1시즌(38R) 마감 후 금화가 4만 원대까지 남던 것을 '다음 이적·재계약을 고민할' 선으로 내린다. */
+    var divK = (kind === 'league' && S.division === 2) ? 0.92 : 1;
+    var reward = (kind === 'farewell') ? fwGate : cash(Math.round((base + tv + facValue('shop') + v42in.money) * divK));
     if (kind === 'smatch' && S.smatchStreak >= 3) { reward = Math.round(reward * 1.25); }
     /* v198 ⑤ — S매치 승리 하한: 이용권(800)보다 보상이 낮아 '이겨도 적자'가 나던 구간을 없앤다 */
     if (kind === 'smatch' && win) { reward = Math.max(reward, SMATCH_WIN_FLOOR); }
@@ -15948,7 +16001,8 @@
   function seasonPrize(div, rank) {
     var r = Math.min(20, Math.max(1, rank || 20));
     /* v114 — 1부 1위 9,000→18,000 · 2부 1위 4,700→8,000 (15시즌 실측: 우승 상금 실효 8,060원) */
-    var top = div === 1 ? 18000 : 8000, low = div === 1 ? 1800 : 900;
+    /* v201 ③ — 2부 시즌 상금 8,000/900 → 6,600/800 (2부 1시즌 순흑자 완화) */
+    var top = div === 1 ? 18000 : 6600, low = div === 1 ? 1800 : 800;
     var v = top + (low - top) * ((r - 1) / 19);
     /* v169b — 1부 상위권만 사선으로 깎는다(1위 0.62 → 20위 1.00). 우승 보너스는 인하율을 곱하지 않고 따로 더한다. */
     if (div === 1) { v *= (0.62 + 0.38 * ((r - 1) / 19)); }
@@ -24646,6 +24700,58 @@
       rotationReady: function () { return { org: teamStats().org, power: teamStats().power, live: teamStats().live }; }
     },
     /* ═════════════ v199 QA — 한국어 잘림 5곳 · 콜아웃 `지시 ›` 칩 · 해금 배너 1컷 흡수 ═════════════ */
+    /* ═════════ v201 QA — 벤치 카드 · 로비 순위/C TA · 2부 난이도 · 회복/경제 밸런스 ═════════ */
+    v201: {
+      /* 2부 AI 표시 전력(상위부터) — 상위 2팀은 84, 3~7위는 82 상한 */
+      aiPow: function (div) {
+        var d = div || 2, out = [], i, t;
+        for (i = 0; i < DS.TEAMS.length; i++) {
+          t = DS.TEAMS[i];
+          if (teamDiv(t.id) === d) { out.push({ id: t.id, name: t.short, strength: t.strength, pow: effPowOf(t) }); }
+        }
+        out.sort(function (a, b) { return b.pow - a.pow; });
+        return out;
+      },
+      /* 회복·경제 상수 한눈에 */
+      cfg: function () {
+        return {
+          rest: REST_GAIN, restNow: restGainNow(), gate: COND_GATE, tiredAt: TIRED_AT,
+          drink: DRINK_PRICE, drinkGain: DS.V106.drinkGain, adCondGain: adCondGain(), adCondMax: adRewardMax('cond'),
+          adGoldMax: adRewardMax('gold'), condCost: COND_COST, incomeK: INCOME_K,
+          divTv: DIV_TV[2], divMatchK: 0.92, prizeTop2: 6600, prizeLow2: 800, div2Runner: DIV2_RUNNER
+        };
+      },
+      /* 마이팀 벤치 카드 실측 — 이름/포지션/컨디션이 겹치지 않는지 */
+      bench: function () {
+        var cards = Array.prototype.map.call(document.querySelectorAll('.sq-bench .pcard'), function (c) {
+          var nm = c.querySelector('.pn'), pm = c.querySelector('.pm'), cv = c.querySelector('.pc-cv'), st = c.querySelector('.pc-stam'), ph = c.querySelector('.ph');
+          var R = function (e) { return e ? e.getBoundingClientRect() : null; };
+          var rn = R(nm), rp = R(pm), rc = R(cv), rs = R(st), rph = R(ph);
+          return { name: nm ? nm.innerText : '', nameCut: nm ? nm.scrollWidth - nm.clientWidth : null,
+            nameW: rn ? Math.round(rn.width) : null, cond: cv ? cv.innerText : null,
+            cardW: Math.round(c.getBoundingClientRect().width),
+            overlapNameBar: (rn && rs) ? Math.max(0, Math.round(Math.min(rn.bottom, rs.bottom) - Math.max(rn.top, rs.top))) : null,
+            overlapNamePm: (rn && rp) ? Math.max(0, Math.round(Math.min(rn.bottom, rp.bottom) - Math.max(rn.top, rp.top))) : null,
+            barInPhoto: (rph && rs) ? (rs.top >= rph.top - 1 && rs.bottom <= rph.bottom + 1) : null };
+        });
+        return { n: cards.length, cards: cards, scrollW: (function () { var e = document.querySelector('.sq-bench'); return e ? e.scrollWidth - e.clientWidth : null; })() };
+      },
+      /* 로비 CTA — 회복 → 자동 로테이션 → 광고 회복이 오른쪽 열로 곧게 내려가는지 */
+      cta: function () {
+        var b = function (sel) { var e = document.querySelector(sel); if (!e) { return null; } var r = e.getBoundingClientRect();
+          return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), cut: e.scrollWidth > e.clientWidth + 1, txt: (e.innerText || '').replace(/\n/g, ' ') }; };
+        var hero = document.querySelector('#screen-home .lb-hero');
+        var hb = hero ? hero.getBoundingClientRect() : null;
+        var kid = Array.prototype.map.call(document.querySelectorAll('#screen-home .lb-cta > *'), function (e) {
+          var r = e.getBoundingClientRect();
+          return { cls: e.className, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height),
+            cut: e.scrollWidth > e.clientWidth + 1, txt: (e.innerText || '').replace(/\n/g, ' ') };
+        });
+        return { rank: b('.lb-rankchg'), kick: b('.lb-kickbtn'), cond: b('.lb-cond'), ar: b('.lb-v201ar .lb-autorot, .v201c-ar .lb-autorot'),
+          rest: b('.v201c-rest'), ad: b('.v201c-ad'), ctaBottom: kid.length ? Math.max.apply(null, kid.map(function (k) { return k.y + k.h; })) : null,
+          heroBottom: hb ? Math.round(hb.bottom) : null, kids: kid };
+      }
+    },
     v199: {
       /* 로비 해금 배너가 사라졌는지(빈 문자열이어야 한다) */
       banner: function () { return onboardBannerHTML(); },
