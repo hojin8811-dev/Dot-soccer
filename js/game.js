@@ -806,6 +806,8 @@
       /* v145 — 최초 2부 승격 금카드(1회 한정 · v162부터 2부 승격 확정 시) · 다음 1경기 MP 부스트 */
       goldGiftDone: 0,
       goldGiftPlayer: null,
+      goldGiftSeason: 0,       /* v202 ② — 지급 시즌(결산 재노출 방지) */
+      goldGiftCarry: 0,        /* v202 ② — 미수령 이월 횟수 */
       mpBoost: { armed: 0 },
       /* v174 — 감독 승급 자격(조건 달성만 · 감독실에서 비용 지불) · 코치진 3슬롯(1부 승격 시 영구 해금) */
       mgrReady: {},
@@ -1215,6 +1217,10 @@
       if (typeof d.goldGiftDone !== 'number') { d.goldGiftDone = 0; }
       if (!d.goldGiftPlayer || typeof d.goldGiftPlayer !== 'object' || !d.goldGiftPlayer.id) { d.goldGiftPlayer = null; }
       if (d.goldGiftPlayer) { EXTRA[d.goldGiftPlayer.id] = d.goldGiftPlayer; }
+      if (typeof d.goldGiftSeason !== 'number') { d.goldGiftSeason = 0; }
+      if (typeof d.goldGiftCarry !== 'number') { d.goldGiftCarry = 0; }
+      /* v202 ② — 옛 세이브의 미수령 카드는 '지난 시즌 것'으로 본다(결산 카드 재노출 방지) */
+      if (d.goldGiftPlayer && !d.goldGiftSeason) { d.goldGiftSeason = Math.max(1, d.season || 1); }
       if (!d.mpBoost || typeof d.mpBoost !== 'object') { d.mpBoost = { armed: 0 }; }
       if (typeof d.mpBoost.armed !== 'number' || !isFinite(d.mpBoost.armed)) { d.mpBoost.armed = 0; }
       /* v23 — 기존 세이브의 매물도 롤이 비어 있으면 포지션·등급에 맞춰 보정 */
@@ -8398,7 +8404,7 @@
       var w = S.table[0];
       var rv = S.seasonReview;
       var outcome = rv ? rv.outcome : (S.division === 2 ? '잔류' : '잔류');
-      var outCls = outcome === '승격' ? 'lime' : (outcome === '강등' ? 'coral' : '');
+      var outCls = outcome === '승격' ? 'lime' : (outcome === '강등' ? 'coral' : (outcome === '우승' ? 'gold' : ''));
       heroHTML = '<div class="lb-hero season">' +
         '<div class="lb-hero-art"></div><div class="lb-hero-fig"></div>' +
         '<div class="lb-hero-in"><div class="lb-hero-copy">' +
@@ -11558,6 +11564,8 @@
   function closeModal() {
     var m = document.getElementById('modal');
     if (!m) { return; }
+    /* v202 ③ — 결산·시트를 닫은 직후, 아직 고르지 않은 감독 계약 오퍼를 띄운다(시즌 1회) */
+    if (S && !S.seasonOver) { try { global.setTimeout(lgOfferEnsureNow, 60); } catch (eOC) { /* 무시 */ } }
     var wasReport = m.getAttribute('data-report') === '1';
     m.className = '';
     m.innerHTML = '';
@@ -15803,6 +15811,7 @@
     if (!S || div !== 2 || outcome !== '승격') { return null; }
     if (S.goldGiftDone) { return null; }
     S.goldGiftDone = 1;
+    S.goldGiftSeason = S.season;      /* v202 ② — 지급 시즌(결산마다 같은 카드가 다시 뜨지 않게) */
     var how = rank === 1 ? '2부 리그 우승' : (rank === 2 ? '2부 리그 2위 승격' : '2부 승격 플레이오프 승리');
     var p = makeGoldGiftPlayer();
     S.goldGiftPlayer = p;
@@ -15817,10 +15826,10 @@
     if (squadGate({ kind: 'goldgift', id: p.id })) { return; }
     claimGoldGift();
   }
-  function claimGoldGift() {
+  function claimGoldGift(silent) {
     var p = S.goldGiftPlayer;
-    if (!p) { toast('받을 금카드가 없습니다.'); return; }
-    if (squadGate({ kind: 'goldgift', id: p.id })) { return; }
+    if (!p) { if (!silent) { toast('받을 금카드가 없습니다.'); } return; }
+    if (!silent && squadGate({ kind: 'goldgift', id: p.id })) { return; }
     S.goldGiftPlayer = null;
     p.exp = p.exp || 0;
     p.pot = DS.fitPot(p, p.pot || 88);
@@ -15834,14 +15843,37 @@
     S.log.push('S' + (S.season || 1) + ' 금카드 영입 — ' + p.name + ' (' + p.pos + ' · OVR ' + DS.ratingOf(p) + ') · 2부 승격 보상');
     save();
     renderAll();
+    if (silent) { return p; }           /* v202 ② — 새 시즌 자동 정리(연출 없이 선수단에 합류) */
     toast('🎁 금카드 영입 — ' + p.name + ' (' + p.pos + ' · OVR ' + DS.ratingOf(p) + ')');
     openSignScene('player', p, 0, 0);
     return p;
+  }
+  /* v202 ② — 미미 리포트: 2부 승격 금카드를 받지 않은 채 시즌이 넘어가면 결산마다 같은 선수가
+     '미수령'으로 다시 떴다. 새 시즌 시작에서 정리한다:
+       · 1군 자리가 있으면 그 자리로 바로 영입(수령 완료)
+       · 정원이 꽉 차 있으면 카드는 남겨 두되 '이월'로 표시하고 결산 화면에는 다시 띄우지 않는다. */
+  function goldGiftRollover() {
+    var p = S.goldGiftPlayer;
+    if (!p) { return null; }
+    if (S.goldGiftSeason && S.goldGiftSeason >= S.season) { return null; }
+    if (!squadFull()) {
+      var got = claimGoldGift(true);
+      if (got) {
+        S.log.push('S' + S.season + ' 금카드 자동 영입 — ' + got.name + ' (지난 시즌 미수령분)');
+        save();
+      }
+      return got;
+    }
+    S.goldGiftCarry = (S.goldGiftCarry || 0) + 1;
+    save();
+    return null;
   }
   /* 결산·홈에 쓰는 한 줄 카드 — 받을 카드가 있을 때만 */
   function goldGiftHTML() {
     var p = S.goldGiftPlayer;
     if (!p) { return ''; }
+    /* v202 ② — 지난 시즌에 받지 못한 카드는 결산 카드로 다시 띄우지 않는다(이월 · 로비 버튼으로 받는다) */
+    if (S.goldGiftSeason && S.goldGiftSeason < S.season) { return ''; }
     return '<div class="rv-sec v145gold"><div class="rv-h">' + esc(T('🎁 2부 승격 보상')) + ' <span>' + esc(T('최초 1회 · 금카드 1명')) + '</span></div>' +
       '<div class="gift-card"><span class="gift-face">' + (DS.Art && DS.Art.portraitSrc ? '<img src="' + DS.Art.portraitSrc(p) + '" alt="">' : '') + '</span>' +
       '<div class="gift-id"><b>' + tierDot(p) + ' ' + esc(p.name) + '</b>' +
@@ -15863,8 +15895,9 @@
     var relegated = [r1[r1.length - 3], r1[r1.length - 2], r1[r1.length - 1]];
     var myRank = 0, i, outcome = '잔류', mine = S.division === 1 ? r1 : r2;
     for (i = 0; i < mine.length; i++) { if (mine[i].id === 'me') { myRank = i + 1; } }
+    /* v202 ④ — 1부 1위가 '잔류'로 기록되던 버그(미미 리포트). 연대기·결산·커리어가 함께 읽는다. */
     if (S.division === 1) {
-      outcome = myRank >= 18 ? '강등' : '잔류';
+      outcome = myRank >= 18 ? '강등' : (myRank === 1 ? '우승' : '잔류');
     } else if (myRank <= 2) {
       outcome = '승격';
     } else if (myRank >= 3 && myRank <= 6) {
@@ -16105,6 +16138,8 @@
     S.season++;
     S.seasonOver = false;
     S.round = 0;
+    /* v202 ② — 지난 시즌 미수령 금카드 정리(시즌 넘김 1회) */
+    try { goldGiftRollover(); } catch (eGG) { /* 무시 */ }
     /* v125 — 구단주 응원 팩: **매 시즌 개막 지원금 +1,500** (호진님 확정).
        최초 지원금 3,000(구매 시)과 별개로, 시즌이 바뀔 때마다 소소하게 보탠다. */
     if (iapOwns('owner_pack')) {
@@ -16250,7 +16285,7 @@
     }
     for (i = 0; i < rv.promoted.length; i++) { proHTML += '<span class="chip lime">' + esc(rv.promoted[i].name) + '</span>'; }
     for (i = 0; i < rv.relegated.length; i++) { relHTML += '<span class="chip coral">' + esc(rv.relegated[i].name) + '</span>'; }
-    var outCls = rv.outcome === '승격' ? 'lime' : (rv.outcome === '강등' ? 'coral' : '');
+    var outCls = rv.outcome === '승격' ? 'lime' : (rv.outcome === '강등' ? 'coral' : (rv.outcome === '우승' ? 'gold' : ''));
     var bHTML = '', bArr = rv.board || [], bi;
     for (bi = 0; bi < bArr.length; bi++) {
       var bg = bArr[bi];
@@ -16295,6 +16330,8 @@
         label: rv.rank === 1 ? divName(rv.division) + ' 우승' : '1부 승격',
         title: rv.rank === 1 ? '시즌 챔피언 — 트로피를 들다' : '승격 — 더 높은 무대로'
       }) : '') +
+      /* v202 ③ — 감독 계약 만료: 결산에서 반드시 선택 */
+      lgContractAskHTML() +
       /* v145 — 최초 2부 승격 금카드 무료 영입(받을 카드가 남아 있을 때만) — 2단 위 전폭 */
       goldGiftHTML() +
       '<div class="rv-hero"><span class="rv-out ' + outCls + '">' + rv.outcome + '</span>' +
@@ -19426,16 +19463,33 @@
        승 45% / 무 25% / 패 30%의 기본금 + 중계권(매 경기) + 홈 매치데이(절반 라운드) + 스폰서(승리 수) → ×INCOME_K.
      정확한 예측이 아니라 '내 주급이 수입의 몇 %인지'를 보이기 위한 축적이다. */
   var WAGE_WARN = 0.70;
+  /* v202 ① — 미미 리포트: 실측은 흑자인데 '주급 94%' 경고가 떴다.
+     원인: 예전 추정식은 실제 지급식(finishMatch → matchBaseOf + facValue('shop') + tv + v42Income)
+     에서 **시설 보너스(facValue('shop'))**·**2부 라운드 수당 ×0.92(v201)**·**팬 입장료(fanGate)**·
+     **프레스티지·비서 서브 가산**을 빼고 계산해 수입을 20~30% 낮게 잡았다.
+     이제 승/무/패 × 홈/원정 6가지 라운드를 실제 지급 재료로 계산해 평균한다(부수효과 없음). */
   function leagueRoundIncomeEst(div) {
-    var shop = facLv('shop'), tier = repTier(), fan = facLv('fanclub'), pf = prestigeNow();
-    var win = 580 + 60 * 1.7 + 40 * 1.2, draw = 210 + 60, loss = 110 + 30;
-    var base = win * 0.45 + draw * 0.25 + loss * 0.30;
-    var mday = (1400 + shop * 130 + tier.lv * 260) * (1 + fan * 0.015) * (1 + (pf.mday || 0)) * 0.5;
-    var spon = (900 + tier.lv * 300 + shop * 45) * (1 + fan * 0.02) * 0.45;
-    var raw = base + (DIV_TV[div] || 0) + mday + spon;
-    /* v174 ⑥ — 승격 첫 시즌 중계권 ×1.5 를 실제 지급식(finishMatch)과 같게 반영한다 */
-    if (div === 1 && S.promoFirst === S.season) { raw += Math.round((DIV_TV[1] || 0) * 0.5); }
-    return Math.round(raw * INCOME_K);
+    var d = (div === 1 || div === 2) ? div : S.division;
+    var cases = [
+      { gf: 1, ga: 0 }, { gf: 1, ga: 1 }, { gf: 0, ga: 1 }
+    ];
+    var shopBonus = Math.max(0, facValue('shop'));
+    var tv = DIV_TV[d] || 0;
+    /* v174 ⑥ — 승격 첫 시즌 중계권 ×1.5 (finishMatch 와 같은 식) */
+    if (d === 1 && S.promoFirst === S.season) { tv = Math.round(tv * 1.5); }
+    /* v201 ③ — 2부 리그 경기 수당·승리 보너스 8% 인하 */
+    var divK = (d === 2) ? 0.92 : 1;
+    var sum = 0, i, c, base, v42, home, away;
+    for (i = 0; i < cases.length; i++) {
+      c = cases[i];
+      base = matchBaseOf('league', c.gf, c.ga, {});
+      /* 홈 = 매치데이(관중·팬 입장료) 있음 / 원정 = 스폰서 승리 수당만 해당될 수 있음 */
+      home = v42IncomeCalc('league', { venueHome: true }, c.gf > c.ga);
+      away = v42IncomeCalc('league', { venueHome: false }, c.gf > c.ga);
+      sum += cash(Math.round((base + tv + shopBonus + home.money) * divK));
+      sum += cash(Math.round((base + tv + shopBonus + away.money) * divK));
+    }
+    return Math.round(sum / (cases.length * 2));
   }
   function wageRatioNow() {
     var inc = leagueRoundIncomeEst(S.division);
@@ -19462,7 +19516,7 @@
       '<button class="x" data-act="closemodal">' + esc(T('닫기')) + ' ✕</button></div>' +
       '<div class="sheet-body">' +
       '<div class="card"><b style="font-size:12px">' + esc(T('주급 비율')) + ' ' + pct + '%</b>' +
-      '<div class="tiny" style="margin-top:4px;line-height:1.5">' + esc(T('이번 시즌 리그 한 라운드 수입(중계권 + 홈 매치데이 + 스폰서) 대비 1군 주급 총액의 비율입니다. 70%부터 상단 바에 표시되고, 100%를 넘으면 라운드마다 적자입니다.')) + '</div>' +
+      '<div class="tiny" style="margin-top:4px;line-height:1.5">' + esc(T('이번 시즌 리그 한 라운드 수입(경기 수당 + 시설 보너스 + 중계권 + 홈 매치데이 + 스폰서) 대비 1군 주급 총액의 비율입니다. 승·무·패와 홈·원정 6가지를 평균해 계산합니다. 70%부터 상단 바에 표시되고, 100%를 넘으면 라운드마다 적자입니다.')) + '</div>' +
       '<div class="tiny muted" style="margin-top:6px;line-height:1.5">' + esc(T('한 라운드 수입 약')) + ' <b>' + fmt(inc) + '</b> · ' + esc(T('1군 주급')) + ' <b>' + fmt(bill) + '</b></div>' +
       '<div class="tiny muted" style="margin-top:4px;line-height:1.5">' + esc(T('주급은 선수의 OVR로 정해지고 2군·유소년은 받지 않습니다. 주급이 부담되면 방출·이적으로 1군 정원을 줄이세요.')) + '</div></div>' +
       '<button class="btn wide" data-act="closemodal" style="margin-top:8px">' + esc(T('닫기')) + '</button>' +
@@ -20406,8 +20460,10 @@
     var step = Math.floor(Math.max(0, S.fans || 0) / FAN_GATE.per) + 1;
     return step * FAN_GATE.per;
   }
-  function v42Income(kind, meta, win) {
-    var v = ensureV42(), out = { money: 0, mday: 0, sponsor: 0, items: {}, fanGate: 0, fanGateAmt: 0 };
+  /* v202 ① — 라운드 수입 계산의 '순수' 부분(저장 카운터를 건드리지 않는다).
+     v42Income 은 이 결과에 매치데이 집계만 얹는다 — 주급 배지 추정도 같은 식을 쓴다. */
+  function v42IncomeCalc(kind, meta, win) {
+    var v = ensureV42(), out = { money: 0, mday: 0, sponsor: 0, items: {}, fanGate: 0, fanGateAmt: 0, homeMatch: 0 };
     if (!v) { return out; }
     var tier = repTier(), shop = facLv('shop'), fan = facLv('fanclub');
     var deal = (v.deal && v.deal.key) ? DS.sponsorDealOf(v.deal.key) : null;
@@ -20424,8 +20480,7 @@
       out.mday = Math.round(base * (1 + fan * 0.015) * (1 + fanGate));
       out.fanGate = fanGate;
       out.fanGateAmt = fanGate ? out.mday - Math.round(base * (1 + fan * 0.015)) : 0;
-      v.mday.matches += 1;
-      v.mday.revenue += out.mday;
+      out.homeMatch = 1;
     }
     if (deal && deal.k === 'youth') { out.items.book = 1; }
     out.money = out.sponsor + out.mday;
@@ -20436,6 +20491,15 @@
       if (out.mday) { out.mday = Math.round(out.mday * (1 + addIn + (pf.mday || 0))); }
       if (out.sponsor) { out.sponsor = Math.round(out.sponsor * (1 + addSp + (pf.sponsor || 0))); }
       out.money = out.sponsor + out.mday;
+    }
+    return out;
+  }
+  function v42Income(kind, meta, win) {
+    var out = v42IncomeCalc(kind, meta, win);
+    var v = ensureV42();
+    if (v && out.homeMatch) {
+      v.mday.matches += 1;
+      v.mday.revenue += out.mday;
     }
     return out;
   }
@@ -23806,6 +23870,32 @@
     var L = ensureLong(), ct = L.contract;
     return Math.max(0, (ct.end || 0) - S.season + 1);
   }
+  /* v202 ③ — 미미 리포트: 계약 만료 뒤 '만료 — 오퍼 대기'로 수 시즌 방치됐다.
+     원인: 오퍼 시트가 결산·유소년 시트에 가려 lgLaterAsk 재시도(3회×2.6초)가 모두 실패하면
+     그 시즌엔 다시 뜨지 않았다. 이제 ⑴ 재시도를 늘리고 ⑵ 결산 화면에 [계약 선택] 카드를 세우고
+     ⑶ 어떤 모달이든 닫히는 순간 아직 고르지 않았으면 오퍼 시트를 연다(시즌 1회 자동). */
+  var lgOfferAutoSeason = 0;
+  function lgOfferEnsureNow() {
+    if (!lgOfferPending()) { return false; }
+    if (anyOverlayOpen()) { return false; }
+    if (lgOfferAutoSeason === S.season) { return false; }
+    lgOfferAutoSeason = S.season;
+    global.setTimeout(function () {
+      if (!lgOfferPending() || anyOverlayOpen()) { return; }
+      lgOfferModal();
+      toast('📝 감독 계약이 만료되었습니다 — 재계약 또는 새 구단 오퍼를 선택하세요');
+    }, 320);
+    return true;
+  }
+  /* 결산 화면에 세우는 카드 — 시트가 가려도 여기서 바로 열 수 있다 */
+  function lgContractAskHTML() {
+    if (!lgOfferPending()) { return ''; }
+    var L = ensureLong(), ct = L.contract;
+    return '<div class="rv-sec v202contract"><div class="rv-h">📝 감독 계약 만료 <span>' +
+      'S' + (ct.start || 1) + '~' + (ct.end || 3) + '</span></div>' +
+      '<div class="tiny muted" style="margin:2px 0 6px">3년 계약이 끝났습니다. <b>재계약</b>하거나 <b>새 구단 오퍼</b>를 골라야 다음 챕터가 열립니다(명성·스킬·연대기는 그대로 이어집니다).</div>' +
+      '<button class="btn gold wide" data-act="lgoffer">재계약 · 이적 오퍼 보기</button></div>';
+  }
   function lgContractCheck() {
     var L = ensureLong(), ct = L.contract;
     if (!ct || !ct.end) { return false; }
@@ -23927,7 +24017,7 @@
         fn();
       }, delay);
     }
-    if (lgContractCheck()) { lgLaterAsk(lgOfferModal, 900, 3); }
+    if (lgContractCheck()) { lgLaterAsk(lgOfferModal, 900, 6); }
     if (L.ruleAsk) { lgLaterAsk(lgRuleModal, 1800, 3); }
   }
 
@@ -24085,7 +24175,7 @@
       rows += '<div class="lg-row"><span class="s">S' + e.s + '</span><span class="t">' + divName(e.div) + ' ' + e.rank + '위' +
         (e.champ ? ' · 🏆 ' + esc(e.champ) : '') + (e.contMe ? ' · 대륙 🏆' : '') + (e.cupMe ? ' · FA 🏆' : '') +
         (e.top ? ' · 득점왕 ' + esc(e.top.name) : '') + '</span>' +
-        '<span class="v ' + (e.rank === 1 ? 'gold' : (e.out === '승격' ? 'lime' : (e.out === '강등' ? 'coral' : ''))) + '">' + esc(e.out || '') + '</span></div>';
+        '<span class="v ' + (e.rank === 1 ? 'gold' : (e.out === '승격' ? 'lime' : (e.out === '강등' ? 'coral' : (e.out === '우승' ? 'gold' : '')))) + '">' + esc(e.out || '') + '</span></div>';
     }
     var nn = (L.legacy.numbers || []).slice().reverse();
     for (i = 0; i < nn.length; i++) {
@@ -24701,6 +24791,107 @@
     },
     /* ═════════════ v199 QA — 한국어 잘림 5곳 · 콜아웃 `지시 ›` 칩 · 해금 배너 1컷 흡수 ═════════════ */
     /* ═════════ v201 QA — 벤치 카드 · 로비 순위/C TA · 2부 난이도 · 회복/경제 밸런스 ═════════ */
+    /* ═════════════ v202 QA — 수비 구조(경기) · 미미 리포트 버그 4건 ═════════════ */
+    v202: {
+      /* ① 주급 배지 — 실제 지급 재료로 계산한 라운드 수입 */
+      wage: function () {
+        return { bill: wageBill(), income: leagueRoundIncomeEst(S.division), ratio: Math.round(wageRatioNow() * 1000) / 1000,
+          warn: WAGE_WARN, tag: wageBadgeTag().length, text: (wageBadgeTag() || '').replace(/<[^>]*>/g, '').trim(), div: S.division };
+      },
+      /* v201 식(과장) 재현 — 수정 전후 비교용(검수 전용) */
+      wageOld: function (div) {
+        var d = (div === 1 || div === 2) ? div : S.division;
+        var shop = facLv('shop'), tier = repTier(), fan = facLv('fanclub'), pf = prestigeNow();
+        var win = 580 + 60 * 1.7 + 40 * 1.2, draw = 210 + 60, loss = 110 + 30;
+        var base = win * 0.45 + draw * 0.25 + loss * 0.30;
+        var mday = (1400 + shop * 130 + tier.lv * 260) * (1 + fan * 0.015) * (1 + (pf.mday || 0)) * 0.5;
+        var spon = (900 + tier.lv * 300 + shop * 45) * (1 + fan * 0.02) * 0.45;
+        var raw = base + (DIV_TV[d] || 0) + mday + spon;
+        if (d === 1 && S.promoFirst === S.season) { raw += Math.round((DIV_TV[1] || 0) * 0.5); }
+        var inc = Math.round(raw * INCOME_K);
+        return { income: inc, ratio: Math.round((wageBill() / Math.max(1, inc)) * 1000) / 1000 };
+      },
+      /* 수입 내역 — base/tv/shop/mday/sponsor 로 나눠 본다(추정식 검산용) */
+      incomeParts: function (div) {
+        var d = (div === 1 || div === 2) ? div : S.division;
+        var one = function (home, gf, ga) {
+          var base = matchBaseOf('league', gf, ga, {});
+          var tv = DIV_TV[d] || 0;
+          if (d === 1 && S.promoFirst === S.season) { tv = Math.round(tv * 1.5); }
+          var v42 = v42IncomeCalc('league', { venueHome: home }, gf > ga);
+          var divK = (d === 2) ? 0.92 : 1;
+          var shop = Math.max(0, facValue('shop'));
+          return { base: base, tv: tv, shop: shop, mday: v42.mday || 0, sponsor: v42.sponsor || 0,
+            real: cash(Math.round((base + tv + shop + v42.money) * divK)) };
+        };
+        return { homeWin: one(true, 1, 0), homeDraw: one(true, 1, 1), awayWin: one(false, 1, 0),
+          homeLoss: one(true, 0, 1), avg: leagueRoundIncomeEst(d) };
+      },
+      /* ② 금카드 — 지급 시즌·이월·결산 카드 노출 */
+      gold: function () {
+        var p = S.goldGiftPlayer;
+        return { season: S.goldGiftSeason || 0, cur: S.season, carry: S.goldGiftCarry || 0, done: S.goldGiftDone || 0,
+          pending: p ? { id: p.id, name: p.name, pos: p.pos, ovr: DS.ratingOf(p) } : null,
+          html: goldGiftHTML().length, squad: S.squad.length, full: squadFull() };
+      },
+      goldAward: function (season) {
+        if (season && typeof season === 'number') { S.season = season; }
+        var p = awardGoldGift(2, 1, '승격');
+        save();
+        return p ? { id: p.id, name: p.name, ovr: DS.ratingOf(p), season: S.goldGiftSeason } : null;
+      },
+      goldRoll: function () { var p = goldGiftRollover(); save(); return { got: p ? p.name : null, state: this.gold() }; },
+      /* ③ 감독 계약 — 만료 상태 · 결산 카드 · 오퍼 시트 */
+      contract: function () {
+        var L = ensureLong();
+        return { start: L.contract.start, end: L.contract.end, season: S.season, left: lgContractYearsLeft(),
+          pending: lgOfferPending(), askHtml: lgContractAskHTML().length,
+          offers: (L.offers && L.offers.list) ? L.offers.list.length : 0, offersSeason: (L.offers && L.offers.season) || 0 };
+      },
+      contractExpire: function () {
+        if (S.season < 4) { S.season = 4; }
+        var L = ensureLong();
+        L.contract.start = S.season - 3; L.contract.end = S.season - 1; L.offers = null;
+        save();
+        return this.contract();
+      },
+      contractCheck: function () { var r = lgContractCheck(); save(); return r; },
+      contractSheet: function () { lgOfferModal(); return true; },
+      /* 임의 순위(1~20)로 결산 — 강등 경계(18위) 검증용 */
+      outcomeRank: function (div, rank) {
+        var d = (div === 2) ? 2 : 1, want = Math.max(1, Math.min(20, rank || 1));
+        S.division = d;
+        S.table = makeTable(d, true);
+        S.otherTable = makeTable(3 - d, false);
+        S.fixtures = makeFixtures(d, true);
+        S.otherFixtures = makeFixtures(3 - d, false);
+        S.round = (S.fixtures && S.fixtures.length) ? S.fixtures.length : 38;
+        var me = null, i, others = [];
+        for (i = 0; i < S.table.length; i++) { if (S.table[i].id === 'me') { me = S.table[i]; } else { others.push(S.table[i]); } }
+        others.forEach(function (x, k) { x.pts = 120 - k * 4; x.p = 38; x.w = 18; x.d = 2; x.l = 18; x.gf = 60 - k; x.ga = 30 + k; x.gd = (60 - k) - (30 + k); });
+        if (me) {
+          me.pts = want <= others.length ? (120 - (want - 2) * 4) - 0 : 0;
+          if (want === 1) { me.pts = 122; }
+          else if (want > others.length) { me.pts = 0; }
+          else { me.pts = others[want - 2].pts - 1; }
+          me.p = 38; me.w = 1; me.d = 18; me.l = 19; me.gf = 30; me.ga = 60; me.gd = -30;
+        }
+        S.seasonOver = true;
+        S.seasonReview = null;
+        var rv = ensureSeasonReview();
+        save();
+        var last = S.career[S.career.length - 1] || null;
+        return { review: S.seasonReview ? S.seasonReview.outcome : null, rank: S.seasonReview ? S.seasonReview.rank : null, career: last };
+      },
+      /* ④ 1부 우승 연대기 — 결산 경로(ensureSeasonReview)로 만들고 커리어·연대기를 읽는다 */
+      outcome: function (div, rank) {
+        var p = DS.game.v145.leagueTitle(div || 1, rank || 1);
+        var last = S.career[S.career.length - 1] || null;
+        var L = ensureLong();
+        var al = L.almanac.length ? L.almanac[L.almanac.length - 1] : null;
+        return { review: S.seasonReview ? S.seasonReview.outcome : null, career: last, almanac: al ? { s: al.s, div: al.div, rank: al.rank, out: al.out } : null, rv: p };
+      }
+    },
     v201: {
       /* 2부 AI 표시 전력(상위부터) — 상위 2팀은 84, 3~7위는 82 상한 */
       aiPow: function (div) {

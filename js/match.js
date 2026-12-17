@@ -6912,6 +6912,7 @@
     v195t = blankV195();                         /* v195 — 박스 침투·크로스·슛 물량 계측 초기화 */
     v197t = blankV197();                         /* v197 — 박스 진입·턴오버 구역 계측 초기화 */
     v200t = blankV200();                         /* v200 — 중원 돌파·28m 진입 계측 초기화 */
+    v202t = blankV202();                         /* v202 — 28m·박스 진입·블록 깊이 계측 초기화 */
     v183dbg = [];
     play.v180cd = {}; play.v180SwitchT = -99;
     v50t = blankV50();                           /* v50 — 공 물리·트래핑·루즈볼 계측 초기화 */
@@ -10448,6 +10449,20 @@
       var v180a = v180AtkShape(p, tx, ty, st, carrierV);
       tx = v180a.x; ty = v180a.y;
     }
+    /* ═════════ v202 ③ — 최전방 라인 대기: 상대 블록이 내려선 만큼 공격수도 그 라인에 붙는다 ═════════
+       v201 까지는 상대 블록이 26~28m에 있어도 최전방이 진행도 0.60(하프라인 부근)에 머물러
+       두 줄 사이 20~30m가 늘 비었다 — 공을 받을 사람이 그 구간에 없으니 28m 진입이 안 됐다.
+       이제 수비 라인이 내려선 자리(온사이드 끝자락)까지 내려와 서서, 20~28m에서 공을 받는다. */
+    if (V202.on && V202.fwHoldK > 0 && p !== carrierV && !isGK(p) && play.phase === 'play' &&
+        (isFwdGroup(p) || p.pos === 'LWF' || p.pos === 'RWF' || p.pos === 'AM') &&
+        (st === 'mid' || st === 'wide' || st === 'final') && ball.carrier && ball.carrier.side === p.side &&
+        p.runT <= 0.15 && progressOf(p.side, ball.y) > 0.32) {
+      var v202ln = supportLineY(p.side);
+      var v202hy = v202ln - z.dir * V202.margin;
+      var v202hw = V202.fwHoldK * (p.pos === 'AM' ? 0.45 : 0.62);
+      ty = ty * (1 - v202hw) + v202hy * v202hw;
+      v202t.fwHold = (v202t.fwHold || 0) + 1;
+    }
     /* ═════════ v183 — 풀백 실제 추월 · 크로스 전 박스 선진입 · 패스 후 지원 유지 ═════════ */
     if (V183.on) {
       var v183a = v183AtkShape(p, tx, ty, st, carrierV);
@@ -10510,7 +10525,16 @@
     /* v67 ① — 블록 깊이도 전술별 상한(47 / 총공세 50)까지만. 공을 잡고 밀고 올라가더라도
        최후방 라인이 하프라인까지 무작정 올라오지 않는다. */
     var blkCap = effTactic(side) === 'allout' ? V67.blockCapAllout : V67.blockCap;
-    depth = clamp(depth + (0.34 - threat) * 11 * PITCH_K, 6 * PITCH_K, blkCap);
+    if (V202.on) {
+      /* v202 ① — 공이 우리 골문 쪽으로 들어올수록 블록 전체가 내려서고, 멀어지면 올라선다.
+         v67 상한(blkCap)은 그대로 지킨다 — 최후방 라인이 하프라인까지 올라오지 않는다. */
+      var own202 = !!(ball.carrier && ball.carrier.side === side);
+      var adj202 = (V202.pivot - threat) * V202.blockK * (own202 ? V202.ownK : 1) * PITCH_K;
+      adj202 = clamp(adj202, -V202.maxDeep * PITCH_K, V202.maxHigh * PITCH_K);
+      depth = clamp(depth + adj202, Math.max(V202.deepFloor * PITCH_K, 6 * PITCH_K), blkCap);
+    } else {
+      depth = clamp(depth + (0.34 - threat) * 11 * PITCH_K, 6 * PITCH_K, blkCap);
+    }
     if (play.counterT > 0 && play.counterSide !== side) { depth -= 4; }      /* 역습 대비 라인 하강 */
     if (play.recoverT > 0 && play.recoverSide === side) { depth -= 3; }     /* 볼을 잃고 되돌아오는 중 */
     /* v146 ① — 수비형(5백·질식역습·수비 지시)은 블록을 한 칸 더 내린다 */
@@ -14040,6 +14064,7 @@
     }
     /* v195 ③ — 기본 사거리도 조금 넓힌다(중거리 슛이 실제로 나오게) */
     if (V195.on) { shootRange += V195.rangeAdd; }
+    if (V202.on && V202.rangeCap > 0) { shootRange = Math.min(shootRange, V202.rangeCap * PITCH_K); }
 
     var inBox = dist < V54.boxD;
     var inSix = dist < V54.sixD;
@@ -14398,7 +14423,8 @@
       if (V194.on) {
         var v194dm = v194DroughtMin(p.side);
         if (v194dm > (v194t.maxDrought[p.side] || 0)) { v194t.maxDrought[p.side] = v194dm; }
-        if (progressOf(p.side, p.y) > 0.60 && v194dm >= v195DM1()) {
+        if (progressOf(p.side, p.y) > 0.60 && v194dm >= v195DM1() &&
+            !(V202.on && V202.droughtBoxOnly && distOld >= V202.droughtRange)) {
           var v194fl = v194dm >= v195DM2() ? V194.floor2 : V194.floor1;
           if (inBox) { v194fl = Math.max(v194fl, V194.boxFloor); }
           if (v194PossShare(p.side) >= V194.possShare) { v194fl += V194.possAdd; }
@@ -14418,6 +14444,12 @@
         else if (distOld >= 30) { pShot *= V200.farShotK; }
         else if (distOld >= 26) { pShot *= V200.midShotK; }
         else if (distOld >= 18.9) { pShot *= V200.edgeShotK; }
+      }
+      if (V202.on) {
+        if (!inBox) {
+          if (distOld >= 25) { pShot *= V202.mid25K; }
+          else if (distOld >= 18.9) { pShot *= V202.edgeK; }
+        } else { pShot *= V202.boxK2; }
       }
       v48t.shotTry[p.side] += 1;
       v195t.shotGate = (v195t.shotGate || 0) + 1;
@@ -14977,6 +15009,97 @@
       v200t.snaps.push(sn);
     }
   }
+  /* ═════════════ v202 — 수비 라인·블록 깊이·오프사이드 경계 구조 개편 ═════════════
+     v201 30경기 실측: 팀당 슛 7.4 · 28m 진입 3.3 · 박스 진입 1.7 · 득점 2.9(박스 35% / 28m 밖 24%).
+     snap 을 뜨면 상대 블록이 자기 골문 26~28m에 벽처럼 서 있고(수비 라인 진행도 0.75~0.83),
+     공격 팀 최전방은 하프라인(0.50)에 머물러 두 줄 사이 30m가 늘 비어 있다 —
+     공은 중원에서만 돌고, 마무리는 26~30m 중거리 슛이 된다.
+     V202 는 ⑴ 수비 블록이 '공 위치'에 따라 크게 오르내리게(자기 골문 26m ↔ 14m) 하고
+     ⑵ 그 블록에 맞춰 오프사이드 경계가 함께 내려가 20~28m 구간을 열며
+     ⑶ 최전방이 그 구간에서 공을 받도록 대기·침투를 조정한다.
+     V202.on=false 면 v201 동작 그대로(같은 빌드 A/B). */
+  var V202 = {
+    on: true,
+    /* ① 수비 블록 깊이 — threat(공이 우리 골문에 가까울수록 1)로 라인 전체가 오르내린다 */
+    pivot: 0.40,        /* 이 진행도에서 블록 깊이는 기준값 그대로 */
+    blockK: 80,         /* (pivot - threat) × blockK × PITCH_K 만큼 라인 깊이 보정(월드) */
+    maxDeep: 24,        /* 최대 내려서는 폭(월드) */
+    maxHigh: 12,        /* 최대 올라서는 폭(월드) */
+    ownK: 0.35,         /* 공을 가진 팀 쪽 블록은 덜 출렁이게 */
+    deepFloor: 12,      /* 우리 골문에서 이보다 가까이 내려서지 않는다(월드) */
+    /* ② 오프사이드 경계 — 최후방이 내려선 만큼 공격수 대기선도 함께 내려간다 */
+    margin: 2.2,        /* 라인 앞 안전 마진(월드, v39c 2.2) */
+    /* ③ 최전방 대기·침투 */
+    fwHoldK: 1.5,       /* 최전방이 라인에 붙어 대기하는 비율(1 = 라인 끝자락) */
+    leadK: 1.0,         /* v145b 공-최전방 간격 계수 */
+    /* ④ 마무리 구역 */
+    rangeCap: 33,       /* 슛 사거리 상한(m) — 가뭄 연장으로 50m 밖 슛이 나가던 것을 막는다 */
+    mid25K: 1.5,        /* 25m 밖 슛 선택 배율 */
+    edgeK: 2.6,         /* 18.9~25m(박스 앞) 슛 선택 배율 */
+    boxK2: 1.3,         /* 박스 안 슛 선택 배율 */
+    droughtBoxOnly: true, /* 가뭄 하한은 droughtRange 안에서만 — 멀리서 억지 슛 금지 */
+    droughtRange: 31,     /* 가뭄 하한 허용 거리(m) */
+    farXg2: 0.55,       /* 25m 밖 슛 xG 배율 — 슛은 허용하되 득점 비중은 낮게 */
+    boxDriveK: 1.0,     /* 박스 안으로 몰고 들어가는(치고 들어가기) 배율 */
+    midCutK: 1.0        /* 26m 밖 슛 선택 배율 */
+  };
+  /* 계측 — 모드와 무관하게 항상 센다(v201/v202 같은 잣대) */
+  function blankV202() {
+    return {
+      ent28: { home: 0, away: 0 }, entBox: { home: 0, away: 0 }, band: { home: 0, away: 0 },
+      shotD: { home: [0, 0, 0, 0, 0], away: [0, 0, 0, 0, 0] },
+      goalD: { home: [0, 0, 0, 0, 0], away: [0, 0, 0, 0, 0] },
+      lineSum: { home: 0, away: 0 }, lineN: { home: 0, away: 0 },
+      frames: 0, f28: 0, fbox: 0, fback: 0,
+      gapSum: 0, gapN: 0
+    };
+  }
+  var v202t = blankV202();
+  var V202_D = [11, 16.5, 25, 30];    /* 슛·골 거리 구간(m): 6야드 · 박스 · 25m · 30m */
+  function v202Bucket(distM) {
+    var i;
+    for (i = 0; i < V202_D.length; i++) { if (distM < V202_D[i]) { return i; } }
+    return 4;
+  }
+  function v202Frame() {
+    /* ⑴ 28m·박스 진입 — 공을 몬 선수가 실제로 그 구역에 들어간 순간(프레임 단위) */
+    var c = ball.carrier;
+    if (c && !isGK(c) && (play.phase === 'play' || play.phase === 'setpiece')) {
+      var sd = c.side, dd = Math.abs(c.y - attackGoalY(sd)) / PITCH_K;
+      var b = dd < 16.5 ? 2 : (dd < 28 ? 1 : 0);
+      var pv = v202t.band[sd];
+      if (b > pv) {
+        if (pv < 1 && b >= 1) { v202t.ent28[sd] += 1; }
+        if (pv < 2 && b === 2) { v202t.entBox[sd] += 1; }
+      }
+      v202t.band[sd] = b;
+      if (sd === 'home') { v202t.band.away = 0; } else { v202t.band.home = 0; }
+    } else {
+      /* 공이 공중·패스 중이면 구간 유지(다음 캐리어가 이어받는다) */
+      v202t.band.home = v202t.band.home; v202t.band.away = v202t.band.away;
+    }
+    /* ⑵ 공이 최종 3분의 1·박스 안에 머문 프레임 비율 */
+    if (ball.carrier && play.phase === 'play') {
+      var cp = play.atkSide || (ball.carrier.side);
+      var cd2 = Math.abs(ball.y - attackGoalY(cp)) / PITCH_K;
+      v202t.frames = (v202t.frames || 0) + 1;
+      if (cd2 < 28) { v202t.f28 = (v202t.f28 || 0) + 1; }
+      if (cd2 < 16.5) { v202t.fbox = (v202t.fbox || 0) + 1; }
+      if (cd2 >= 41) { v202t.fback = (v202t.fback || 0) + 1; }
+    }
+    /* ⑵ 수비 블록 라인 깊이(m) — 수비 중인 팀만, 0.5초마다 표본 */
+    if ((simFrame & 31) === 0) {
+      var si, side;
+      for (si = 0; si < 2; si++) {
+        side = si ? 'away' : 'home';
+        if (ball.carrier && ball.carrier.side === side) { continue; }
+        var bb = blockOf(side);
+        v202t.lineSum[side] += Math.abs(bb.dfY - ownGoalY(side)) / PITCH_K;
+        v202t.lineN[side] += 1;
+      }
+    }
+  }
+
   /* ① 박스 침투 설정 — V195 가 꺼져 있으면 v183 값을 그대로 쓴다(같은 빌드 A/B용) */
   function v195BoxCfg() {
     return V195.on
@@ -15000,6 +15123,7 @@
   function shoot(p, dist, fin) {
   var distOld = dist / PITCH_K;   /* v97 — 판단 거리는 120월드 기준으로 환산해 기존 문턱값 그대로 */
     if (V200.on && !isGK(p)) { v200t.shotZ[p.side][v197Zone(p)] += 1; }
+    v202t.shotD[p.side][v202Bucket(Math.abs(p.y - attackGoalY(p.side)) / PITCH_K)] += 1;
     /* v98 ⑦ — 키패스: 슛으로 이어진 패스(크로스·스루·컷백)를 준 선수에게 기여를 남긴다 */
     if (ball.assist && ball.assist !== p && ball.assist.rt) { ball.assist.rt.kp += 1; }
     var gy = attackGoalY(p.side);
@@ -15286,6 +15410,7 @@
     if (V197.on && V197.xgK !== 1) { xg *= V197.xgK * (dist < V54.boxD ? V197.boxXgK : 1); }
     if (V200.on && V200.xgK !== 1) { xg *= V200.xgK; }
     if (V200.on && distOld >= 19 && V200.farXgK !== 1) { xg *= V200.farXgK; }
+    if (V202.on && distOld >= 25 && V202.farXg2 !== 1) { xg *= V202.farXg2; }
     var goalRoll = chance(clamp(xg * V103.finK * V105.finK, 0.01, 0.66));
     /* v141b — 표시용 xG(dispXg). 골 추첨에 쓴 xg 는 빗나간 슛에 0.12 배가 걸린 '골 확률'이라,
        그대로 적으면 슈팅이 있는데도 결과서가 0.0 이 됐다(호진님 제보).
@@ -15300,6 +15425,7 @@
     var postHit = V84.on && !onTarget && chance(V84.postK);
     var isGoal = onTarget && !postHit && goalRoll;
     if (V200.on && isGoal && !isGK(p)) { v200t.goalZ[p.side][v197Zone(p)] += 1; }
+    if (isGoal && !isGK(p)) { v202t.goalD[p.side][v202Bucket(Math.abs(p.y - attackGoalY(p.side)) / PITCH_K)] += 1; }
     if (qaShotForce) {
       if (typeof qaShotForce.post === 'boolean') { postHit = !!qaShotForce.post && !onTarget; }
       if (typeof qaShotForce.isGoal === 'boolean') { isGoal = !!qaShotForce.isGoal && onTarget && !postHit; }
@@ -18915,6 +19041,7 @@
        v186 ⑥ — 시간당 상승을 점유·점수에 따라 계산한다(패배·저점유 경기에서 100 고정 방지).
        경기 시간(step 의 dt) 기준으로 한 번만 계산한다. */
     v186Momentum(dt);
+    v202Frame();                  /* v202 — 28m·박스 진입 · 블록 깊이 계측 */
     if (autoCards || autoPlan.on) {
       /* v131 — 예정된 분(nextSec)에 정확히 발동한다(간격 유지 · 몰아 쓰기 없음) */
       if (autoPlan.on && simTime >= autoPlan.nextSec - 0.0001) { fireAutoCard(); }
@@ -25234,6 +25361,23 @@
       runs: v200t.runs, runPass: v200t.runPass, through: v200t.through, throughOk: v200t.throughOk,
       throughLine: v200t.throughLine, lineTry: v200t.lineTry, lineOk: v200t.lineOk, snaps: v200t.snaps,
       shots: { home: v195t.shots.home || 0, away: v195t.shots.away || 0 } };
+  };
+  M.v202 = function () {
+    return { on: V202.on, cfg: V202,
+      ent28: v202t.ent28, entBox: v202t.entBox, shotD: v202t.shotD, goalD: v202t.goalD,
+      lineAvg: { home: v202t.lineN.home ? Math.round(v202t.lineSum.home / v202t.lineN.home * 10) / 10 : 0,
+                 away: v202t.lineN.away ? Math.round(v202t.lineSum.away / v202t.lineN.away * 10) / 10 : 0 },
+      lineN: v202t.lineN,
+      time: { n: v202t.frames, in28: v202t.f28, inBox: v202t.fbox, back41: v202t.fback,
+              p28: v202t.frames ? Math.round(v202t.f28 / v202t.frames * 1000) / 10 : 0,
+              pbox: v202t.frames ? Math.round(v202t.fbox / v202t.frames * 1000) / 10 : 0,
+              pback: v202t.frames ? Math.round(v202t.fback / v202t.frames * 1000) / 10 : 0 } };
+  };
+  M.qaV202 = function (on, tune) {
+    if (typeof on === 'boolean') { V202.on = on; }
+    var k;
+    for (k in (tune || {})) { if (tune.hasOwnProperty(k) && V202[k] != null) { V202[k] = tune[k]; } }
+    return { on: V202.on, cfg: V202 };
   };
   M.qaV200 = function (on, tune) {
     if (typeof on === 'boolean') { V200.on = on; }
