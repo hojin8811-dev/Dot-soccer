@@ -28,8 +28,10 @@
     if (!s.syn || typeof s.syn !== 'object') { s.syn = {}; }
     if (!s.fire || typeof s.fire !== 'object') { s.fire = {}; }
     if (!s.fire.owned || typeof s.fire.owned.length !== 'number') { s.fire.owned = []; }
-    if (s.fire.owned.indexOf('gold') < 0) { s.fire.owned.unshift('gold'); }
-    if (typeof s.fire.on !== 'string' || !s.fire.on) { s.fire.on = 'gold'; }
+    if (s.fire.owned.indexOf('basic') < 0) { s.fire.owned.unshift('basic'); }
+    if (typeof s.fire.on !== 'string' || !s.fire.on) { s.fire.on = 'basic'; }
+    /* v207 — 황금 불꽃 1시즌 체험권(GOLDFIRE1). { key:'gold', season:N } — 그 시즌에만 유효 */
+    if (s.fire.pass && (typeof s.fire.pass !== 'object' || !s.fire.pass.key)) { s.fire.pass = null; }
     if (!s.emb || typeof s.emb !== 'object') { s.emb = {}; }
     if (!s.emb.owned || typeof s.emb.owned.length !== 'number') { s.emb.owned = []; }
     if (s.emb.owned.indexOf('classic') < 0) { s.emb.owned.unshift('classic'); }
@@ -322,14 +324,14 @@
     sec_chaerin: { own: { k: 'youth', v: 0.05, label: '유소년 성장 +5%' } },
     /* ═════════ v141 신규 2명 — v175 2,200원으로 13명 통일(원래 2,500원 단품). 공통 경기 수익 +8%(기존 +5%) + 개성 2줄 ═════════
        common 으로 그 비서만의 공통 줄을 갈아끼울 수 있다(없으면 SEC_COMMON = +5%). */
-    /* 후생·멘탈 매니저 — 회복·훈련(무료 휴식 +2 는 data.js fx.rest 로 restGainNow 가 읽는다) */
-    sp_11: { common: { k: 'income', v: 0.08, label: '경기 수익 +8%' },
-             own: { k: 'recover', v: 2, label: '경기 후 컨디션 회복 +2' },
-             own2: { k: 'train', v: 0.06, label: '훈련 성장 +6%' } },
-    /* 수석 협상 실장 — 이적 협상·팬 */
-    sp_12: { common: { k: 'income', v: 0.08, label: '경기 수익 +8%' },
-             own: { k: 'nego', v: 0.08, label: '이적 영입 할인 8%' },
-             own2: { k: 'fans', v: 0.10, label: '팬 획득 +10%' } }
+    /* v207 — 호진 님 지시 "김다정 차유나 가격내렸으니 능력조정":
+       다른 2,200원 스페셜 비서와 같은 '공통 경기 수익 +5% + 고유 특기 1줄'로 맞췄다.
+       sp_11 은 회복 +2 를 빼고 훈련 성장 +8%(구 +6%), sp_12 는 이적 할인 8% 를 빼고 팬 획득 +12%(구 +10%).
+       (구 +8% 공통줄·개성 2줄은 v207 에서 폐기 — common 을 두지 않아 SEC_COMMON +5% 를 쓴다) */
+    /* 후생·멘탈 매니저 — 훈련 성장 */
+    sp_11: { own: { k: 'train', v: 0.08, label: '훈련 성장 +8%' } },
+    /* 수석 협상 실장 — 팬 */
+    sp_12: { own: { k: 'fans', v: 0.12, label: '팬 획득 +12%' } }
   };
   V.SEC_COMMON = SEC_COMMON;
   V.SEC = SEC;
@@ -364,10 +366,14 @@
   /* 골 폭죽 스킨은 match.js 의 V105.skins 에 합쳐진다(aurora·galaxy 는 v107 신규). */
   /* v128 — 폭죽·엠블럼 스킨 8종을 **인앱 과금 단품 900원 통일**로 전환 (호진님: "폭죽 엠블럼 스킨도 과금으로" · "단품 900 통일").
      · `iap: 900` = 상점(iap.js) 단품 가격. 비소모성 · 계정(기기) 영구 보유 → 새 게임·다른 슬롯에서도 그대로.
-     · 기본 2종(`황금 불꽃` · `클래식`)은 0원 그대로.
+     · v207 — 기본 무료는 `기본` 폭죽 · `클래식` 엠블럼뿐. `황금 불꽃`·`오로라`는 900원 상품(황금 불꽃만 1시즌 체험권).
      · v127까지 **금화로 산 스킨은 세이브(v.fire.owned / v.emb.owned)에 남아 있으므로 계속 장착**할 수 있다(호환 보호). */
+  /* v207 — 호진 님 지시 "황금불꽃 오로라도 과금으로하고 쿠폰으로 1시즌 선물로 주자" · "스킨 900 원이야".
+     기본 무료 골 폭죽은 '기본' 1종만 남기고, 황금 불꽃·오로라는 상점 [폭죽 · 문장] 탭에서 900원.
+     황금 불꽃은 체험권 쿠폰(GOLDFIRE1)으로 1시즌만 쓸 수 있다(오로라는 체험권 없음). */
   V.FIRE = {
-    gold: { key: 'gold', name: '황금 불꽃', price: 0, iap: 0, desc: '기본 지급 — 금빛 스파크' },
+    basic: { key: 'basic', name: '기본', price: 0, iap: 0, desc: '기본 지급 — 은은한 흰 스파크' },
+    gold: { key: 'gold', name: '황금 불꽃', price: 0, iap: 900, desc: '금빛 스파크가 골망을 수놓는다' },
     ember: { key: 'ember', name: '불씨', price: 0, iap: 900, desc: '주황 불티가 천천히 흩날린다' },
     lightning: { key: 'lightning', name: '번개', price: 0, iap: 900, desc: '푸른 번개가 골망을 가른다' },
     aurora: { key: 'aurora', name: '오로라', price: 0, iap: 900, desc: '초록·보라 커튼이 물결친다' },

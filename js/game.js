@@ -1776,6 +1776,9 @@
     S.squad = list;
     S.lineup = snap.lineup.slice(0, DS.FORMATIONS[S.formation] ? DS.FORMATIONS[S.formation].slots.length : snap.lineup.length);
     S.bench = snap.bench.slice();
+    /* v207 ① — 로테이션 롤백 뒤에는 선발 평균(S.condition)도 되돌린 선발로 다시 계산한다.
+       v206 까지는 바뀐 숫자만 남아 로비·킥오프 게이트가 되돌린 선발과 어긋났다. */
+    try { syncTeamCond(); } catch (eSCr) { /* 무시 */ }
     S.log = S.log || [];
     S.log.push('S' + (S.season || 1) + ' ' + (S.round + 1) + 'R 로테이션 정합성 복구 — ' + (why || '') + ' · 1군 ' + S.squad.length + '명');
     return true;
@@ -3502,10 +3505,10 @@
         bkCards([
           ['기본 비서', '<b>강준호</b> (무료). 스페셜 13명은 상점에서 1명 <b>2,200원</b> · 13명 전원 번들 <b>19,900원</b>.'],
           ['첫 구매 입문 팩', '<b>900원</b> (계정당 1회) — 금화 <b>5,000</b> + 컨디션 드링크 <b>3장</b>. 한 번 사면 다시 살 수 없습니다.'],
-          ['스페셜 비서 13명', '공통 <b>경기 수익 +5%</b>(신규 2명 +8%) + 개성 — 경기 EXP +6% · 스폰서 +4% · 팬 +10% · 상대 결정력 −2% · 훈련 +5% · 시즌 상금 +3% · 스카우트 +1명 · 카드 코스트 −2 · 이적 4% 할인 · 경기 후 컨디션 +1 · 유소년 +5%. 신규 2명(김다정·차유나)은 개성 2줄 — 회복 +2·훈련 +6% / 이적 8% 할인·팬 +10%. <b>포메이션 조건 없이 상시</b>. <b>13명 전원 번들 19,900원</b>은 단품 13명(28,600원)보다 약 30% 싸다.'],
+          ['스페셜 비서 13명', '공통 <b>경기 수익 +5%</b> + 개성 — 경기 EXP +6% · 스폰서 +4% · 팬 +10% · 상대 결정력 −2% · 훈련 +5% · 시즌 상금 +3% · 스카우트 +1명 · 카드 코스트 −2 · 이적 4% 할인 · 경기 후 컨디션 +1 · 유소년 +5%. 김다정(훈련 성장 +8%)·차유나(팬 획득 +12%)도 다른 2,200원 비서와 같이 공통 +5% + 개성 1줄이다. <b>포메이션 조건 없이 상시</b>. <b>13명 전원 번들 19,900원</b>은 단품 13명(28,600원)보다 약 30% 싸다.'],
           ['비서 보유 누적 보너스', '스페셜 비서를 <b>보유한 수만큼</b> 경기 수익 <b>+2%</b> · 경기 EXP <b>+2%</b>가 상시 누적됩니다(1명 +2% / 전지 ' + secPremiumCount() + '명 <b>+' + Math.round(secPremiumCount() * SEC_OWN_PER * 100) + '%</b>). <b>장착(모신) 비서의 효과(공통 +5%)와 별개</b>로 더해집니다. 현재 수치는 <b>비서실</b>과 상점 <b>스페셜 비서</b> 탭 상단에서 같은 값으로 볼 수 있습니다.'],
           ['구단주 응원 팩', '<b>1,900원</b> (1회) — 👑 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 <b>3,000</b> + <b>매 시즌 시작 1,500</b>. 오픈 이벤트(2027-01-10)가 끝난 뒤에도 <b>특별 금카드 1명 영입</b>이 함께 들어옵니다(구단마다 1회 · OVR 69 · 주급 0원).'],
-          ['폭죽·엠블럼 스킨', '단품 <b>900원</b> 통일(비소모성 · 영구). 골 폭죽 5종 · 엠블럼 5종 중 기본 2종(<b>황금 불꽃</b>·<b>클래식</b>)은 무료. 득점 연출 색·모양과 구단 문장 테두리가 바뀌고, 이미 보유한 스킨은 그대로 쓸 수 있습니다.'],
+          ['폭죽·엠블럼 스킨', '단품 <b>900원</b> 통일(비소모성 · 영구). 골 폭죽은 <b>기본</b> 1종, 엠블럼은 <b>클래식</b> 1종이 무료이고 <b>황금 불꽃</b>·<b>오로라</b>를 포함한 나머지는 900원입니다. 득점 연출 색·모양과 구단 문장 테두리가 바뀌고, 이미 보유한 스킨은 그대로 쓸 수 있습니다.'],
           ['금화 충전', '구단 상점 <b>금화 충전</b> 탭 — <b>1,200원 5,000 · 3,300원 17,500 · 5,500원 35,000 · 9,900원 75,000</b>. <b>소모성(반복 구매)</b>이고 결제 즉시 <b>현재 열려 있는 구단</b>에 들어가 세이브에 저장됩니다(다른 슬롯 구단에는 가지 않습니다).'],
           ['보상형 광고 금화', '하루 <b>' + adRewardMax('gold') + '회</b> · 1회 <b>금화 ' + adGoldAmt() + '</b>. 팀 컨디션 회복(+' + adCondGain() + ')은 따로 하루 ' + adRewardMax('cond') + '회입니다.'],
           ['파산 보호', '<b>1~3시즌</b>은 주급을 3번 연속 못 줘도 파산하지 않습니다 — <b>[구단 이어가기]</b>를 누르면 긴급 구제 지원금 <b>1,500금화</b>가 지금 구단에 들어옵니다. <b>4시즌부터</b>는 같은 상황이 실제 파산이라 <b>[새 구단으로 재도전]</b>만 남습니다(지금 슬롯 리셋). 주급을 한 번이라도 전액 지급하면 위기 횟수는 0으로 돌아갑니다.']
@@ -5115,7 +5118,7 @@
   /* v125 — 스페셜 비서의 '정체성 2줄'
      ① 공통 경기 수익 +5% ② 각자 개성 효과 1줄 — 포메이션 조건 없이 **항상** 켜져 있다.
      비서 시트·로스터·상점 카드·경기 결과서가 같은 배열(V107.secLines)을 읽어 화면과 실제 효과가 어긋나지 않는다. */
-  /* v141 — 줄이 3개인 비서(신규 2명: 공통 +8% · 개성 1 · 개성 2)도 같은 배열로 그린다 */
+  /* v141 — 줄이 3개인 비서도 같은 배열로 그린다 — v207 부터 13명 전원 '공통 + 개성 1줄'이다 */
   function secLinesOf(id) {
     var list = DS.V107 ? DS.V107.secLines(id) : null;
     if (!list || !list.length) { return null; }
@@ -5173,7 +5176,7 @@
       '<div class="sec-h4"><b>비서 교체</b><span>기본 ' + secBasicIds().length + '명 무료 · 스페셜 ' + (DS.SECRETARIES.length - secBasicIds().length) + '명' + (iapShopOn() ? '은 상점에서 해금' : '') + '</span></div>' +
       '<div class="sec-roster">' + secRosterHTML() + '</div>' +
       '<div class="tiny muted" style="margin-top:6px">' +
-      esc(T('스페셜 비서는 누구나 경기 수익 +5%(신규 2명은 +8%)가 늘 켜지고, 저마다 개성 효과가 붙습니다(신규 2명은 2줄). 포메이션과 상관없이 항상 적용됩니다. 보유한 스페셜 비서 수만큼 경기 수익·경기 EXP가 한 명당 +2%씩 더 누적됩니다(장착한 비서와 별개). 기본 비서(강준호)는 무료입니다.')) +
+      esc(T('스페셜 비서는 누구나 경기 수익 +5%가 늘 켜지고, 저마다 개성 효과가 한 줄씩 붙습니다. 포메이션과 상관없이 항상 적용됩니다. 보유한 스페셜 비서 수만큼 경기 수익·경기 EXP가 한 명당 +2%씩 더 누적됩니다(장착한 비서와 별개). 기본 비서(강준호)는 무료입니다.')) +
       (iapShopOn() ? ' ' + T('스페셜 비서는 상점에서 1명 2,200원 · 13명 전원 번들 19,900원입니다.') : '') + '</div>',
       'sec-sheet');
   }
@@ -7715,6 +7718,8 @@
     ensureV78();
     ensureV80();          /* v80 — 스태프·고별전 상태 */
     ensureFormsAll();
+    /* v207 ⑤ — 시즌이 넘어가면 골 폭죽 체험권(GOLDFIRE1 · 1시즌)을 만료시키고 기본 폭죽으로 돌린다 */
+    try { firePassRollover(); } catch (eFP) { /* 무시 */ }
     var vc = S.v42.cont;
     if (!vc.init || vc.season !== S.season) {
       if (vc.season !== S.season) { contInit(); }
@@ -8229,15 +8234,41 @@
     }
     return T('추천: {tip}', { tip: core });
   }
-  /* ═════════════ v195 — 스카우트 추천 대응 → 원클릭 전술 세팅 ═════════════
-     호진님: 로비 `다음 상대 스카우트`의 추천 대응 옆에서 한 번에 세팅하기.
-     추천 값의 출처는 상성 스크립트(DS.MU_SCRIPT) — 마이팀 포메이션 가족별로
-     공격 성향·라인·압박·공격 루트의 1순위 값을 그대로 쓴다(마이팀 전술의 5단계 값과 1:1). */
+  /* ═════════════ v195 — 스카우트 추천 대응 → 원클릭 전술 세팅 (v207 실연동) ═════════════
+     v206까지는 상대 약점이 아니라 **우리 포메이션 고정값**(DS.MU_SCRIPT[key])만 비교해서,
+     '뒷공간 침투' 같은 추천이 떠도 지시는 그대로인데 칩만 ✓ 적용됨으로 켜지는 버그가 있었다.
+     v207 — 추천의 출처를 상대 약점·스카우트(DS.matchupOf 의 main 축)로 바꾸고, 그 축에 맞는
+     터치라인 지시(성향·라인·압박·루트)를 세팅하며, 그 축의 전술 카드도 덮에 넣는다(미보유면 지시만). */
   var V195_MEN_KO = { defensive: '수비적', balanced: '균형', attacking: '공격적', allout: '총공세' };
   var V195_LINE_KO = { 25: '라인 낮게', 50: '라인 표준', 75: '라인 높게' };
   var V195_PRESS_KO = { 25: '압박 낮게', 50: '압박 보통', 75: '전방 압박' };
   var V195_WIDE_KO = { 25: '중앙 집중', 50: '양쪽 루트', 75: '측면' };
-  function v195Rec() {
+  /* 상대 약점 축 → 실제 지시 + 그 축의 전술 카드
+     (wide 25 = 중앙 집중 · 50 = 양쪽 · 75 = 측면 / 라인·압박은 25·50·75 세 단계) */
+  var V195_AXIS_TAC = {
+    wing:          { line: 50, press: 75, wide: 75, m: 'attacking',  card: 'sideover' },
+    space:         { line: 75, press: 75, wide: 50, m: 'attacking',  card: 'linebreak' },
+    block:         { line: 50, press: 75, wide: 50, m: 'balanced',   card: 'bguard' },
+    counter:       { line: 25, press: 25, wide: 50, m: 'defensive',  card: 'counter' },
+    center:        { line: 50, press: 50, wide: 25, m: 'attacking',  card: 'halfspace' },
+    flankWall:     { line: 25, press: 25, wide: 50, m: 'defensive',  card: 'parkbus' },
+    siege:         { line: 25, press: 25, wide: 50, m: 'defensive',  card: 'parkbus' },
+    wingLocked:    { line: 50, press: 50, wide: 25, m: 'balanced',   card: 'boxcut' },
+    centerBlocked: { line: 50, press: 50, wide: 75, m: 'balanced',   card: 'sideover' }
+  };
+  /* 다음 상대 포메이션 — 인자로 받으면 그걸, 아니면 지금 대진표에서 꺼낸다(prepareOpp 는 캐시) */
+  function v195OppForm(p) {
+    var f = '';
+    if (typeof p === 'string') { f = p; }
+    else if (p && p.formation) { f = p.formation; }
+    if (f) { return f; }
+    try {
+      var nx = currentOpponent(), cupNx = cupOpenNow();
+      var o = cupNx ? prepareOpp('cup') : (nx ? prepareOpp('league') : null);
+      return (o && o.formation) || '';
+    } catch (e195) { return ''; }
+  }
+  function v195Rec(prep) {
     var key = (DS.familyOf ? DS.familyOf(S.formation) : S.formation);
     var sc = (DS.MU_SCRIPT && DS.MU_SCRIPT[key]) || null;
     if (!sc) { return null; }
@@ -8245,20 +8276,43 @@
     var press = sc.press[0] === 'high' ? 75 : (sc.press[0] === 'low' ? 25 : 50);
     var fc = sc.focus[0];
     var wide = fc === 'center' ? 25 : ((fc === 'left' || fc === 'right') ? 75 : 50);
-    return { line: line, press: press, wide: wide, m: sc.mentality[0] || 'balanced' };
+    var out = { line: line, press: press, wide: wide, m: sc.mentality[0] || 'balanced', axis: null, card: '' };
+    /* 상대 약점 축이 있으면 그 축의 지시로 갈아끼운다 — 이게 '추천'의 실제 내용이다 */
+    var oppForm = v195OppForm(prep);
+    var mu = (oppForm && DS.matchupOf) ? DS.matchupOf(S.formation, oppForm) : null;
+    var ax = mu && mu.main;
+    var tac = ax ? V195_AXIS_TAC[ax] : null;
+    if (tac) {
+      out.line = tac.line; out.press = tac.press; out.wide = tac.wide; out.m = tac.m;
+      out.axis = ax; out.card = tac.card;
+    }
+    return out;
   }
+  /* 실제 상태 판정 — 지시 4축이 같고, 그 축의 카드를 보유 중이면 덮에까지 들어 있어야 '적용됨' */
   function v195TacSame(r) {
     if (!r) { return false; }
-    return ctacVal('line') === r.line && ctacVal('press') === r.press && ctacVal('wide') === r.wide &&
-      (((S.touch && S.touch.mentality) || 'balanced') === r.m);
+    if (!(ctacVal('line') === r.line && ctacVal('press') === r.press && ctacVal('wide') === r.wide &&
+      (((S.touch && S.touch.mentality) || 'balanced') === r.m))) { return false; }
+    if (r.card && cardUnlocked(r.card) && (S.deck || []).indexOf(r.card) < 0) { return false; }
+    return true;
+  }
+  /* 그 축의 전술 카드를 덮에 넣는다 — 'added' 새로 편성 · 'have' 이미 있음 · 'full' 자리 없음 · '' 미보유 */
+  function v195DeckCard(r) {
+    if (!r || !r.card) { return ''; }
+    if (!cardUnlocked(r.card)) { return ''; }
+    if (!Array.isArray(S.deck)) { S.deck = []; }
+    if (S.deck.indexOf(r.card) >= 0) { return 'have'; }
+    if (S.deck.length >= 6) { return 'full'; }
+    S.deck.push(r.card);
+    return 'added';
   }
   function v195TacLabel(r) {
     return T(V195_MEN_KO[r.m] || '균형') + ' · ' + T(V195_LINE_KO[r.line] || '라인 표준') +
       ' · ' + T(V195_PRESS_KO[r.press] || '압박 보통') + ' · ' + T(V195_WIDE_KO[r.wide] || '양쪽 루트');
   }
-  function v195TacChipHTML() {
+  function v195TacChipHTML(prepH) {
     if (S.seasonOver) { return ''; }
-    var r = v195Rec();
+    var r = v195Rec(prepH);
     if (!r) { return ''; }
     var on = v195TacSame(r);
     return '<span class="lbp-tac' + (on ? ' on' : '') + '" data-act="v195tac" title="' +
@@ -8303,7 +8357,7 @@
           '<span class="lbp-srow2 ace" data-srow="ace"' + (d0 ? ' data-ace-pos="' + esc(d0.pos) + '" data-ace-name="' + esc(aceName) + '" data-ace-ovr="' + d0.ovr + '" data-ace-stat="' + esc(statTx) + '"' : '') + '>' +
             '<i class="lbp-si">⭐</i><span class="lbp-st">' + aceTxt + '</span></span>' +
           (weakTxt ? '<span class="lbp-srow2 weak" data-srow="weak"><i class="lbp-si">⚠</i><span class="lbp-st">' + esc(weakTxt) + '</span></span>' : '') +
-          (tipTxt ? '<span class="lbp-srow2 tip" data-srow="tip"><i class="lbp-si">💡</i><span class="lbp-st">' + esc(tipTxt) + '</span>' + v195TacChipHTML() + '</span>' : '') +
+          (tipTxt ? '<span class="lbp-srow2 tip" data-srow="tip"><i class="lbp-si">💡</i><span class="lbp-st">' + esc(tipTxt) + '</span>' + v195TacChipHTML(prepH) + '</span>' : '') +
         '</span></button>';
     } else {
       scoutCard = '<div class="lbp-card lbp-scout lbp-off">' +
@@ -9752,10 +9806,18 @@
     }
     if (!done.length) { return done; }
     S.lineup = out;
-    S.bench = autoBench(S.squad, S.lineup);
+    /* v207 ① — 1:1 스왑은 벤치 자리에서 그대로 맞바꾼다.
+       v206 까지는 S.bench = autoBench(...) 로 통째 재편성해, 특별(openLegend) 선수가 벤치 목록에서
+       빠지거나 벤치 8번째 자리가 바뀌면 squadVerify 가 '구성원이 달라졌다'로 보고 전부 롤백했다.
+       그러면 지친 선발이 있는데도 '교체 0명'이 되고, S.condition 만 바뀐 채 선발만 되돌아가는 모순이 났다. */
+    for (i = 0; i < done.length; i++) {
+      var bIdx = S.bench.indexOf(done[i].inn.id);
+      if (bIdx >= 0) { S.bench[bIdx] = done[i].out.id; }
+      else { S.bench.push(done[i].out.id); }
+    }
     syncTeamCond();
     /* v198 ② — 교체는 교체일 뿐: 인원·선발 id 집합이 달라졌으면 직전 상태로 되돌린다 */
-    squadVerify(snap, 'rot' + limit);
+    if (!squadVerify(snap, 'rot' + limit)) { return []; }
     save();
     return done;
   }
@@ -11638,6 +11700,24 @@
       }, 300);
     }
   }
+  /* v207 ② — 결과서·시트(#modal)가 열리면 비서 무대(#m-sec, z 58)가 그 위에 남아
+     상단 우측 [닫기 ✕]을 덮어 터치가 막혔다(경기 결과·결산 등).
+     모달이 열린 동안만 body.sec-modal 을 켜고, css/v207.css 가 #modal 을 비서 무대 위로 올린다.
+     #modal 의 class 를 바꾸는 곳이 여러 파일(v135·v142·game.js)이라 MutationObserver 하나로 받는다. */
+  function secModalLayerWatch() {
+    var m = document.getElementById('modal');
+    if (!m) { return false; }
+    var sync = function () {
+      if (!document.body) { return; }
+      document.body.classList.toggle('sec-modal', m.classList.contains('on'));
+    };
+    sync();
+    if (global.MutationObserver) {
+      global.__DS_MODAL_MO = new global.MutationObserver(sync);
+      global.__DS_MODAL_MO.observe(m, { attributes: true, attributeFilter: ['class'] });
+    }
+    return true;
+  }
   function setSheet(title, body, cls, cast, foot) {
     var m = document.getElementById('modal');
     if (!m) { return; }
@@ -11659,20 +11739,18 @@
     if (DS.AudioSettings.bind) { DS.AudioSettings.bind(document.getElementById('modal')); }
   }
 
-  /* ═════════════════ v151 — 쿠폰 코드 (오픈 기념 4종) ═════════════════
-     호진님 지시서 [쿠폰 입력창 및 오픈 기념 쿠폰 4종].
-       · COUPON_CODES 배열 하나로 코드·보상을 등록한다 — 줄을 더하면 화면·지급·번역이 함께 따라온다.
-       · 보상 종류는 이 게임에 실제로 있는 것만 쓴다(없는 키를 지어내지 않는다):
-           money  → S.money (금화 · 상단바 금화 칩과 같은 값)
-           drink  → S.drinks (드링크 보유 장수 · 컨디션 드링크 버튼이 보유분을 먼저 쓴다)
-           ticket → DS.IAP.ticketCount('personality') (성향 변경권 · v138 상점 990원 상품과 같은 장부)
-       · 사용 기록은 세이브(S.usedCoupons)에 남긴다 — 같은 구단에서 같은 코드를 두 번 받을 수 없다.
-       · 대소문자·앞뒤 공백은 무시한다(trim().toUpperCase()). */
+  /* ═════════════════ v151 — 쿠폰 코드 (v207 — 공개 4종 폐지 · 운영 배포용 4종) ═════════════════
+     호진 님 지시(2026-12-17): "그리고 쿠폰 다 빼뇬" · "오픈기념. 체험권 1황금불꽃, 드링크3개,금화,성향변경권 각 1개씩 따로 배포할거야" · "오로라는 빼".
+       · 화면(모달 오른쪽)에 늘어놓던 공개 쿠폰 카드 4종(오픈 기념·감독 스타일·망고 클럽·웰컴 팬)을 **전부 없앴다** —
+         이제 코드 직접 입력창만 남고, 코드는 호진 님이 외부(커뮤니티·메시지)에 따로 배포한다.
+       · 배포용 4종(구단마다 각 1회): GOLDFIRE1(황금 불꽃 1시즌 체험권) · DRINKPACK3(드링크 3장) ·
+         GOLDBOOST1000(금화 1,000원) · STYLECARD1(성향 변경권 1장). 오로라 체험권은 만들지 않는다(상점 유료 전용).
+       · 사용 기록은 세이브(S.usedCoupons)에 남긴다 — 같은 구단에서 같은 코드를 두 번 받을 수 없다. */
   var COUPON_CODES = [
-    { code: 'ELEVENOPEN', tag: '오픈 기념', rewards: [{ k: 'drink', n: 3 }, { k: 'money', n: 1000 }] },
-    { code: 'COACHSTYLE', tag: '감독 스타일', rewards: [{ k: 'ticket', key: 'personality', n: 1 }, { k: 'drink', n: 1 }] },
-    { code: 'MANGOCLUB',  tag: '망고 클럽',  rewards: [{ k: 'drink', n: 2 }, { k: 'money', n: 800 }] },
-    { code: 'WELCOMEFAN', tag: '웰컴 팬',   rewards: [{ k: 'money', n: 1200 }] }
+    { code: 'GOLDFIRE1',     tag: '오픈 기념', rewards: [{ k: 'firepass', key: 'gold', n: 1 }] },
+    { code: 'DRINKPACK3',    tag: '오픈 기념', rewards: [{ k: 'drink', n: 3 }] },
+    { code: 'GOLDBOOST1000', tag: '오픈 기념', rewards: [{ k: 'money', n: 1000 }] },
+    { code: 'STYLECARD1',    tag: '오픈 기념', rewards: [{ k: 'ticket', key: 'personality', n: 1 }] }
   ];
   function couponNorm(raw) { return String(raw == null ? '' : raw).replace(/\s+/g, '').toUpperCase(); }
   function couponUsedList() {
@@ -11698,6 +11776,7 @@
       if (r.k === 'money') { out.push(T('금화 {n}', { n: fmt(r.n) })); }
       else if (r.k === 'drink') { out.push(T('드링크 {n}장', { n: r.n })); }
       else if (r.k === 'ticket') { out.push(T('성향 변경권 {n}장', { n: r.n })); }
+      else if (r.k === 'firepass') { out.push(T('황금 불꽃 {n}시즌 체험권', { n: r.n || 1 })); }
     }
     return out.join(' + ');
   }
@@ -11708,6 +11787,16 @@
       r = c.rewards[i];
       if (r.k === 'money') { S.money = moneySafe(S.money) + r.n; got.money += r.n; }
       else if (r.k === 'drink') { S.drinks = drinksHeld() + r.n; got.drinks += r.n; }
+      /* v207 — 골 폭죽 1시즌 체험권: 입력한 시즌(S.season)에만 유효하고 바로 장착한다 */
+      else if (r.k === 'firepass') {
+        var fv = v107(), fk = r.key || 'gold';
+        if (fv && fv.fire) {
+          fv.fire.pass = { key: fk, season: S.season };
+          fv.fire.on = fk;
+          got.firepass = 1;
+          got.firepassKey = fk;
+        }
+      }
       else if (r.k === 'ticket') {
         try {
           add = (DS.IAP && DS.IAP.ticketAdd) ? DS.IAP.ticketAdd(r.key || 'personality', r.n) : 0;
@@ -11718,26 +11807,15 @@
     }
     return got;
   }
-  function couponChipHTML(c) {
-    var done = couponUsed(c.code);
-    return '<button type="button" class="cpn-card' + (done ? ' done' : '') + '" data-act="couponfill" data-code="' + c.code + '"' +
-      (done ? ' aria-disabled="true"' : '') + '>' +
-      '<span class="cpn-code">' + c.code + '</span>' +
-      '<span class="cpn-tag">' + esc(T(c.tag)) + '</span>' +
-      '<span class="cpn-rw">' + esc(couponRewardText(c.rewards)) + '</span>' +
-      '<em class="cpn-st">' + (done ? esc(T('사용 완료')) : '›') + '</em></button>';
-  }
   function couponSheetHTML(msg, tone) {
-    var i, cards = '', used = couponUsedList().length;
-    for (i = 0; i < COUPON_CODES.length; i++) { cards += couponChipHTML(COUPON_CODES[i]); }
-    return '<div class="cpn-lead">' + esc(T('오픈 기념 쿠폰 4종 — 코드를 눌러 넣거나 직접 입력하세요(대소문자 구분 없음)')) + '</div>' +
+    var used = couponUsedList().length;
+    return '<div class="cpn-lead">' + esc(T('배포된 쿠폰 코드를 입력하세요')) + '</div>' +
       '<div class="cpn-form">' +
       '<input id="cp-input" class="cpn-input" type="text" maxlength="20" autocomplete="off" autocapitalize="characters"' +
       ' spellcheck="false" enterkeyhint="done" placeholder="' + esc(T('쿠폰 코드 입력')) + '" aria-label="' + esc(T('쿠폰 코드 입력')) + '">' +
       '<button type="button" class="btn primary cpn-go" data-act="couponuse">' + esc(T('사용')) + '</button></div>' +
       (msg ? '<div class="cpn-msg ' + (tone || 'ok') + '">' + msg + '</div>' : '') +
-      '<div class="cpn-list">' + cards + '</div>' +
-      '<div class="cpn-foot">' + esc(T('사용한 쿠폰 {u}/{n}', { u: used, n: COUPON_CODES.length })) +
+      '<div class="cpn-foot">' + esc(T('사용한 쿠폰 {u}장', { u: used })) +
       ' · ' + esc(T('쿠폰은 구단마다 한 번씩 쓸 수 있습니다')) + '</div>';
   }
   function openCouponSheet(msg, tone) {
@@ -14693,7 +14771,7 @@
       v107: (function () {
         var vv = v107();
         return {
-          fireSkin: (vv && vv.fire && vv.fire.on) || 'gold',
+          fireSkin: (vv && vv.fire && vv.fire.on) || 'basic',
           /* v125 — 비서 메인(포메이션 조건) 폐지: 상시 버프 2줄만 남았다 */
           syn: synNow(),
           aiBonus: DS.V107.aiBonus(S)
@@ -14992,7 +15070,7 @@
     var cfg = buildMatchCfg(prep, kind, lineup);
     /* v196 ① — 이 경기가 '스카우트 추천 전술'로 시작했는지 결과서 인과 블록에 남긴다 */
     if (cfg) {
-      var v196Rec = v195Rec();
+      var v196Rec = v195Rec(prep);
       cfg.v196 = { scout: !!(v196Rec && v195TacSame(v196Rec)), scoutLabel: v196Rec ? v195TacLabel(v196Rec) : '' };
     }
     /* v189 — 직전 경기 배속 기억을 이번 경기 시작 배속으로 넘긴다(최초 ×2) */
@@ -21051,7 +21129,7 @@
       (campLeft <= 0 ? '이번 시즌 전지훈련 완료' : '전지훈련 보내기 · ' + fmt(DS.V107.CAMP.cost)) + '</button></div>';
   }
 
-  /* 골 폭죽 · 엠블럼 스킨 (v128 — 인앱 과금 단품 900원 · 기본 2종 무료)
+  /* 골 폭죽 · 엠블럼 스킨 (v128 — 인앱 과금 단품 900원 · v207 기본 폭죽 'basic' 1종 무료)
      v139 — 호진님 지적: "구단 사무국에 900원 유료 스킨이 왜 있냐 — 과금 상점으로 가야 한다".
        · 구단 사무국은 **이미 보유한 스킨(기본 포함)의 장착·해제만** 다룬다(가격·구매 카드 없음).
        · 유료 스킨 구매는 상점(iap.js)의 [폭죽 · 문장] 탭에서만 한다.
@@ -21059,20 +21137,82 @@
   function skinOwnedIap(kind, key) {
     try { return !!(DS.IAP && DS.IAP.owns && DS.IAP.owns('skin_' + kind + '_' + key)); } catch (e) { return false; }
   }
+  /* ═════════════ v207 ⑤ — 골 폭죽 유료화(황금 불꽃 · 오로라 900원) + 황금 불꽃 1시즌 체험권
+     · 무료 폭죽은 '기본'(basic) 하나. iap>0 스킨은 구매(IAP 장부) · 금화 보유 목록 · 체험권 중 하나로만 쓸 수 있다.
+     · 체험권은 쿠폰 GOLDFIRE1 로 { key:'gold', season:그 시즌 } 만 받는다 — 시즌이 넘어가면 자동 만료되고 기본으로 돌아간다. */
+  function firePassInfo() {
+    var v = (DS.V107 && S) ? DS.V107.ensure(S) : null;
+    var p = v && v.fire && v.fire.pass;
+    if (!p || !p.key) { return null; }
+    if (typeof p.season !== 'number' || p.season !== S.season) { return null; }
+    return p;
+  }
+  function firePassActive(key) {
+    var p = firePassInfo();
+    return !!(p && p.key === key);
+  }
+  function fireUsable(key) {
+    var def = DS.V107 && DS.V107.FIRE ? DS.V107.FIRE[key] : null;
+    if (!def) { return false; }
+    if ((def.iap || 0) <= 0) { return true; }
+    var v = (DS.V107 && S) ? DS.V107.ensure(S) : null;
+    if (v && v.fire && v.fire.owned.indexOf(key) >= 0) { return true; }
+    if (skinOwnedIap('fire', key)) { return true; }
+    return firePassActive(key);
+  }
+  /* v207 — 옛 세이브에 무료로 들어 있던 '황금 불꽃'을 내린다(구매·체험권이 아니면).
+     이 게임은 아직 정식 출시 전(IAP_PUBLIC=false)이라 지급 이력은 관리자 테스트분뿐이다. */
+  function fireOwnedPurge() {
+    var v = (DS.V107 && S) ? DS.V107.ensure(S) : null;
+    if (!v || !v.fire || !Array.isArray(v.fire.owned)) { return false; }
+    var changed = false, keep = [], i, k;
+    for (i = 0; i < v.fire.owned.length; i++) {
+      k = v.fire.owned[i];
+      var def = DS.V107.FIRE[k];
+      if (!def) { continue; }
+      if ((def.iap || 0) > 0 && !skinOwnedIap('fire', k) && !firePassActive(k)) { changed = true; continue; }
+      keep.push(k);
+    }
+    if (keep.indexOf('basic') < 0) { keep.unshift('basic'); changed = true; }
+    v.fire.owned = keep;
+    if (v.fire.on !== 'basic' && keep.indexOf(v.fire.on) < 0) { v.fire.on = 'basic'; changed = true; }
+    return changed;
+  }
+  /* 시즌이 바뀌면 체험권 만료 — 끼고 있던 폭죽은 기본으로 돌린다 */
+  function firePassRollover() {
+    var v = (DS.V107 && S) ? DS.V107.ensure(S) : null;
+    var p = v && v.fire && v.fire.pass;
+    if (!p || !p.key) { return false; }
+    if (typeof p.season === 'number' && p.season === S.season) { return false; }
+    var key = p.key;
+    v.fire.pass = null;
+    if (v.fire.on === key && !skinOwnedIap('fire', key) && v.fire.owned.indexOf(key) < 0) {
+      v.fire.on = 'basic';
+      if (v.fire.owned.indexOf('basic') < 0) { v.fire.owned.unshift('basic'); }
+    }
+    S.log = S.log || [];
+    S.log.push('S' + S.season + ' 골 폭죽 ' + ((DS.V107.FIRE[key] && DS.V107.FIRE[key].name) || key) + ' 체험권 만료 — 기본 폭죽으로 복귀');
+    toast(T('🎆 {n} 체험권이 끝나 기본 폭죽으로 돌아왔습니다', { n: T((DS.V107.FIRE[key] && DS.V107.FIRE[key].name) || key) }));
+    return true;
+  }
   function skinShopOpen() {
     try { return !!(DS.IAP && DS.IAP.visible && DS.IAP.visible()); } catch (e) { return false; }
   }
   function v107SkinHTML() {
     var v = v107(), i, k, f, e, fire = '', emb = '', nFire = 0, nEmb = 0;
     if (!v || !DS.V107) { return ''; }
-    var keys = ['gold', 'ember', 'lightning', 'aurora', 'galaxy'];
+    var keys = ['basic', 'gold', 'ember', 'lightning', 'aurora', 'galaxy'];
     for (i = 0; i < keys.length; i++) {
       k = keys[i]; f = DS.V107.FIRE[k];
       if (!f) { continue; }
-      var own = v.fire.owned.indexOf(k) >= 0 || skinOwnedIap('fire', k), on = v.fire.on === k;
+      var own = fireUsable(k), on = v.fire.on === k;
       if (!own) { continue; }                 /* v139 — 미보유 유료 스킨은 사무국에 세우지 않는다 */
       var tag = on ? '장착 중 · 눌러서 기본으로' : '장착하기';
-      if (k === 'gold') { tag = on ? '장착 중 (기본)' : '기본으로'; }
+      if (k === 'basic') { tag = on ? '장착 중 (기본)' : '기본으로'; }
+      /* v207 — 체험권으로 끼고 있으면 사무국 카드에 남은 기간을 적는다 */
+      if (k !== 'basic' && firePassActive(k) && !skinOwnedIap('fire', k) && v.fire.owned.indexOf(k) < 0) {
+        tag = T('체험권 · S{n} 종료까지', { n: S.season });
+      }
       fire += '<button class="sk-skin' + (on ? ' on' : '') + '" data-act="v107fire" data-k="' + k + '">' +
         '<span class="sk-chip fire-' + k + '"></span><b>' + esc(f.name) + '</b>' +
         '<em>' + esc(tag) + '</em></button>';
@@ -21100,7 +21240,7 @@
   }
   /* v181 ⑬ — <b> 로 쪼개져 조각번역되던 안내문을 한 문장 키로 옮긴다. */
   function skinNoteHTML() {
-    return T('장착 중인 스킨을 한 번 더 누르면 <b>기본(황금 불꽃 · 클래식)</b>으로 돌아갑니다.' +
+    return T('장착 중인 스킨을 한 번 더 누르면 <b>기본(기본 폭죽 · 클래식)</b>으로 돌아갑니다.' +
       (skinShopOpen() ? ' 다른 스킨은 <b>구단 상점 → 폭죽 · 문장</b> 탭에서 삽니다.' : ''));
   }
 
@@ -21248,12 +21388,13 @@
       var box = isFire ? v.fire : v.emb, def = table[key];
       if (!def) { return true; }
       var pid = DS.V107.skinProductId ? DS.V107.skinProductId(isFire ? 'fire' : 'emb', key) : '';
-      /* v139 — 구단 사무국은 보유 스킨 장착·해제만. 미보유(유료) 스킨은 여기서 팔지 않는다. */
-      if (box.owned.indexOf(key) < 0 && !skinOwnedIap(isFire ? 'fire' : 'emb', key)) {
+      /* v139 — 구단 사무국은 보유 스킨 장착·해제만. 미보유(유료) 스킨은 여기서 팔지 않는다.
+         v207 — 체험권(GOLDFIRE1)으로 끼고 있는 폭죽도 '쓸 수 있음'으로 본다 */
+      if (isFire ? !fireUsable(key) : (box.owned.indexOf(key) < 0 && !skinOwnedIap('emb', key))) {
         toast('보유하지 않은 스킨입니다 · 구매는 상점에서');
         return true;
       }
-      var baseKey = isFire ? 'gold' : 'classic';
+      var baseKey = isFire ? 'basic' : 'classic';
       if (box.on === key && key !== baseKey) {
         /* 장착 중인 스킨을 한 번 더 → 해제(기본으로) */
         box.on = baseKey;
@@ -22128,8 +22269,13 @@
       var r195 = v195Rec();
       if (!r195) { return; }
       if (v195TacSame(r195)) { toast(T('이미 추천 전술이 적용되어 있습니다')); return; }
+      /* v207 ③ — 보유 중인 그 축의 전술 카드도 덮에 함께 넣는다(미보유면 지시만) */
+      var dk = v195DeckCard(r195), cdf = r195.card ? DS.cardOf(r195.card) : null;
+      var tail = dk === 'added' ? ' · ' + T('카드 {n} 덮 편성', { n: (cdf && cdf.name) || '' }) :
+        (dk === 'full' ? ' · ' + T('덮이 가득 차 카드는 그대로') :
+          ((r195.card && !cardUnlocked(r195.card)) ? ' · ' + T('카드 미보유 — 지시만 반영') : ''));
       ctacApply({ line: r195.line, press: r195.press, wide: r195.wide, m: r195.m },
-        T('추천 전술 적용 · {a}', { a: v195TacLabel(r195) }));
+        T('추천 전술 적용 · {a}', { a: v195TacLabel(r195) }) + tail);
       if (currentTab === 'home') { try { renderHome(); } catch (eV195a) { /* 무시 */ } }
       return;
     }
@@ -22380,6 +22526,9 @@
     /* v172 ① — 벤치 로테이션: 지친 선발을 컨디션 좋은 같은/비슷한 자리 벤치와 자동 교체 */
     if (act === 'condrotate') {
       var rot = rotateLineup();
+      /* v207 ① — 시트만 다시 그리고 renderAll() 이 빠져, 로비의 컨디션·선발·킥오프 게이트가
+         옛 상태로 남아 "로테이션했는데 로비는 그대로"로 보였다. */
+      renderAll();
       openConditionModal(pendingStart ? pendingStart.kind : 'league', pendingStart ? pendingStart.opt : {});
       if (!rot.length) {
         toast(T('🔄 바꿀 만큼 지친 선발이 없거나, 벤치에 더 건강한 같은 자리 선수가 없습니다.'));
@@ -23343,6 +23492,8 @@
     } catch (eSlot) { ACTIVE_SLOT = 1; }
     var saved = load();
     if (saved) { S = saved; } else { defaultState(); save(); }
+    /* v207 ⑤ — 예전에 무료로 들어 있던 유료 폭죽(황금 불꽃)을 내린다(구매·체험권이 아니면) */
+    try { if (S && fireOwnedPurge()) { save(); } } catch (eFP2) { /* 무시 */ }
     /* v198 ② — 부팅 때 선수 배열 정합성: 중복 id · 선수단에 없는 벤치/선발 id(유령) · 선발 슬롯 초과만 정리한다.
        (선수를 새로 만들거나 지우지 않는다 — 진행 중인 세이브는 그대로. 고친 게 있으면 한 번 저장) */
     try { if (squadAudit().length) { save(); } } catch (eAud) { if (!global.__DS_AUDIT_ERR) { global.__DS_AUDIT_ERR = String((eAud && eAud.stack) || eAud); } }
@@ -23388,6 +23539,8 @@
     }
     renderHeader();
     setTab('home');
+    /* v207 ② — 모달이 열린 동안 비서 무대를 아래로 내려 [닫기 ✕] 터치를 살린다 */
+    try { secModalLayerWatch(); } catch (eML) { /* 무시 */ }
     /* v89 — 새 구단이면 기본 비서가 첫 브리핑을 연다(이미 경기를 치른 세이브는 건너뛰다). */
     secTutMaybeStart();
     /* v133 — 파산 시트를 띄우지 않은 채로 앱을 꺼다면 다음 접속에서 다시 보여 준다 */
@@ -25084,6 +25237,46 @@
         var b = bookBody('club'), i = b.indexOf('수입 =');
         return i < 0 ? '' : b.slice(i, i + 200).replace(/<[^>]+>/g, '');
       }
+    },
+    /* ═════════════ v207 QA — 로테이션 반영 · 모달/비서 z · 추천 전술 실연동 · 폭죽 유료화/체험권 · 쿠폰 ═════════════ */
+    v207: {
+      /* ① 로테이션 전후 — 선발·벤치 구성, S.condition 이 선발 평균과 같은가 */
+      rot: function (n) {
+        var before = { cond: S.condition, xi: S.lineup.slice(), bench: S.bench.slice(), squad: S.squad.length, bill: wageBill() };
+        var d = rotateLineup(typeof n === 'number' ? n : TIRED_AT);
+        var st = starters(), sum = 0, cnt = 0, i;
+        for (i = 0; i < st.length; i++) { if (st[i]) { sum += condOf(st[i]); cnt += 1; } }
+        return { n: d.length, done: d.map(function (x) { return x.out.name + '(' + x.from + ')' + '→' + x.inn.name + '(' + x.to + ')'; }),
+          before: before, after: { cond: S.condition, xi: S.lineup.slice(), bench: S.bench.slice(), squad: S.squad.length, bill: wageBill() },
+          avgXI: cnt ? Math.round(sum / cnt) : null, condMatchesXI: (cnt ? Math.round(sum / cnt) : S.condition) === S.condition,
+          guard: (global.__DS_SQUAD_GUARD || []).length };
+      },
+      /* ② 모달이 열렸을 때 z 순서(모달 > 비서 무대) */
+      layers: function () {
+        var m = document.getElementById('modal'), sec = document.getElementById('m-sec');
+        var gz = function (e) { return e ? global.getComputedStyle(e).zIndex : null; };
+        return { modalOn: !!(m && m.classList.contains('on')), secOn: !!(sec && sec.classList.contains('on')),
+          bodySecModal: document.body.classList.contains('sec-modal'), zModal: gz(m), zSec: gz(sec) };
+      },
+      /* ③ 스카우트 추천 전술 — 추천 값·실제 지시·카드 보유/덮 편성 */
+      tac: function () {
+        var r = v195Rec(), cd = r && r.card ? DS.cardOf(r.card) : null;
+        return { rec: r, label: r ? v195TacLabel(r) : '', same: v195TacSame(r),
+          now: { line: ctacVal('line'), press: ctacVal('press'), wide: ctacVal('wide'), m: (S.touch && S.touch.mentality) || 'balanced' },
+          card: r && r.card ? { key: r.card, name: cd ? cd.name : '', owned: cardUnlocked(r.card), inDeck: (S.deck || []).indexOf(r.card) >= 0, deckN: (S.deck || []).length } : null };
+      },
+      /* ④ 폭죽 스킨 — 쓸 수 있는지·체험권 상태·장착 */
+      fire: function () {
+        var v = v107();
+        return { on: v.fire.on, owned: v.fire.owned.slice(), pass: firePassInfo(),
+          usable: { basic: fireUsable('basic'), gold: fireUsable('gold'), aurora: fireUsable('aurora'), ember: fireUsable('ember') },
+          iap: { gold: skinOwnedIap('fire', 'gold'), aurora: skinOwnedIap('fire', 'aurora') } };
+      },
+      /* ⑤ 쿠폰 — 공개 목록 0건 · 코드 지급·사용 기록 */
+      coupons: function () { return COUPON_CODES.map(function (c) { return { code: c.code, tag: c.tag, rw: couponRewardText(c.rewards) }; }); },
+      coupon: function (code) { return couponApply(code); },
+      couponUsed: function () { return couponUsedList().slice(); },
+      couponSheet: function () { openCouponSheet('', 'ok'); return couponSheetHTML('', 'ok').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 220); }
     },
     /* ═════════ v194 QA — QA 마감 패스(추천 컨디션 하한 · 인원 합계 · 수입 내역 · 스카우트 시드 · 결과서 태그) ══════════ */
     /* ═════════════ v198 QA — 로테이션 인원·주급 불변 · 상대 정보 단일 출처 · 지친 기준 하나 · S매치 표기=지급 · MOM EXP ═════════════ */

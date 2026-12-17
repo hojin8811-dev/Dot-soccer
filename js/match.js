@@ -1971,8 +1971,15 @@
        아래 두 값은 추격 세기를 다시 조절할 때 쓰는 예비 게이트로, 지금 코드는 읽지 않는다. */
     looseChaseR: 34,        /* (예비) 이 거리 밖은 포기하게 만들 때 쓸 반경 */
     looseOwnZone: 0.55,     /* (예비) 자기 진영 판정 문턱(진행도 0~0.55) */
-    skin: 'gold',
+    skin: 'basic',
     skins: {
+      /* v207 — 기본 무료 폭죽. 황금 불꽃(gold)은 900원 유료 상품이 되어 기본에서 내려왔다 */
+      basic: {
+        key: 'basic', name: '기본', shape: 'spark',
+        cols: ['#ffffff', '#eaf4ec', '#cfe3d4', '#f6fbf2', '#ffffff', '#dfeee2'],
+        edge: 'rgba(232,245,236,0.95)', glow: 'rgba(210,235,220,',
+        popA: '#ffffff', popB: '#cfe3d4'
+      },
       gold: {
         key: 'gold', name: '황금 불꽃', shape: 'spark',
         cols: ['#ffe28a', '#ffd23f', '#fff3c4', '#ffb01f', '#ffffff', '#ff9f8a'],
@@ -2013,7 +2020,7 @@
     late:     { word: '🔥 극장골!!',   word2: '실점', ic: '🔥', a: '#fff0cc', b: '#ff5f2e', vig: 'rgba(80,26,6,' },
     hattrick: { word: '🎩 HAT-TRICK!!', word2: '실점', ic: '🎩', a: '#ffe9ff', b: '#c86bff', vig: 'rgba(48,10,64,' }
   };
-  function v105Skin() { return V105.skins[V105.skin] || V105.skins.gold; }
+  function v105Skin() { return V105.skins[V105.skin] || V105.skins.basic; }
 
   /* ═════════ v48 — 슈팅 거리 밸런스 · 인플레이 공중 크로스(헤더/발리/아크로바틱) ═════════
      v47 실측(62v62 · 30경기): 슈팅 5.2개 중 박스 안(11.5m 이내) 1.9%, 14~30m가 94%였다.

@@ -1,0 +1,18 @@
+/*! 꼬마일레븐 FC v207 — 모달·비서 무대 z 순서 · 기본 폭죽 칩 · 쿠폰 시트(코드 직접 입력만)
+   index.html 에서 css/v206.css 뒤에 로드된다. */
+
+/* ── v207 ② — 모달이 열린 동안 비서 무대(#m-sec, z 58)가 위에 남아
+   결과서·결산의 오른쪽 위 [닫기 ✕]을 덮어 터치가 막히던 문제.
+   #modal(40) < #m-overlay(55) < #m-sec(58) 이던 순서에서, 모달이 열린 동안만
+   body.sec-modal 이 붙고 #modal 을 비서 무대 위로 올린다(비서 무대는 뒤로 내려간다).
+   모달을 닫으면 클래스가 풀려 원래 순서로 돌아간다 — 비서 보고 화면은 그대로다. */
+body.sec-modal #modal { z-index: 60; }
+body.sec-modal #m-sec { z-index: 36; }
+
+/* ── v207 ⑤ — 기본 골 폭죽 칩(흰 스파크) ── */
+.sk-chip.fire-basic { background: linear-gradient(90deg, #ffffff, #dfeee2, #b9d6c4); }
+
+/* ── v207 ⑥ — 쿠폰 시트는 코드 입력창 하나만 남는다(공개 목록 없음) ── */
+.cpn-sheet .cpn-lead { margin-bottom: 8px; }
+.cpn-sheet .cpn-form { margin-bottom: 8px; }
+.cpn-sheet .cpn-foot { margin-top: 2px; }

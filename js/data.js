@@ -2539,7 +2539,8 @@
       line: '감독님, 이번 시즌 기록이 명예의 전당 기준에 닿았습니다.',
       fx: {} },
     /* ═════════════ v141 — 신규 스페셜 비서 2종 (호진 님 확정 시안 · v175 2,200원 통일 · 각 전신 5컷) ═════════════
-       다른 스페셜과 값이 같아졌지만(2,200원) 공통 경기 수익 +8%(기존 +5%) + 개성 2줄이 붙는다.
+       v207 — 호진 님 지시 "김다정 차유나 가격내렸으니 능력조정": 다른 2,200원 비서와 같은
+       '공통 경기 수익 +5% + 고유 특기 1줄'로 내렸다(v107.js SEC 주석 참고).
        일러스트는 시안 그대로 — 푸근한 체형(sp_11) · 센 언니(sp_12). 누끼는 마젠타 크로마키(v141_key.py). */
     { id: 'sp_11', name: '김다정', role: '후생·멘탈 매니저', tier: 'special', premium: true, price: 2200,
       art: 'assets/secretaries/sp_11.webp',
@@ -2548,10 +2549,10 @@
                  'assets/secretaries/sp_11_full_3.webp', 'assets/secretaries/sp_11_full_4.webp',
                  'assets/secretaries/sp_11_full_5.webp',
                  'assets/secretaries/sp_11_full_6.webp', 'assets/secretaries/sp_11_full_7.webp'],
-      tag: '푸근한 웃음으로 선수단 기를 살리는 후생·멘탈 매니저 — 무료 휴식 회복 +2',
+      tag: '푸근한 웃음으로 선수단 기를 살리는 후생·멘탈 매니저 — 훈련 성장 +8%',
       hello: '감독님, 오늘 선수들 표정부터 봤어요. 다들 괜찮아 보여요!',
       line: '감독님, 힘들 때는 제가 다독일게요. 오늘 한 번 쉬어 가시죠.',
-      fx: { rest: 2 } },
+      fx: {} },
     { id: 'sp_12', name: '차유나', role: '수석 협상 실장', tier: 'special', premium: true, price: 2200,
       art: 'assets/secretaries/sp_12.webp',
       fullArt: 'assets/secretaries/sp_12_full_1.webp',
@@ -2559,7 +2560,7 @@
                  'assets/secretaries/sp_12_full_3.webp', 'assets/secretaries/sp_12_full_4.webp',
                  'assets/secretaries/sp_12_full_5.webp',
                  'assets/secretaries/sp_12_full_6.webp', 'assets/secretaries/sp_12_full_7.webp'],
-      tag: '협상 테이블에서 한 발도 안 물러서는 수석 협상 실장 — 이적료를 먼저 깎고 들어온다',
+      tag: '협상 테이블에서 한 발도 안 물러서는 수석 협상 실장 — 팬 획득 +12%',
       hello: '감독님, 협상은 제가 나갑니다. 값은 제가 깎아 올게요.',
       line: '감독님, 상대가 먼저 지쳤습니다. 지금 밀면 값이 내려갑니다.',
       fx: {} }
