@@ -1,0 +1,56 @@
+/*! 꼬마일레븐 FC v205 — ② 회복 시트 본문 하단 가림 해소 (레이아웃·색만 바꾼다)
+   ① 마이팀 커스텀 전술 카드 문구는 js/i18n/v205-tags.js(손번역)가 맡는다 — 이 파일은 CSS만.
+
+   ── 회복(컨디션) 시트, 844×390 실측(v204) ─────────────────────────────
+   시트 367px · 본문 164px(스크롤 249px) · 하단 고정 바 144px.
+   본문이 85px 넘쳐 스크롤됐고, 스크롤 경계(본문 바닥 = 고정 바 윗선)에서
+   `경기에 뛴 선수만 …` 안내 줄이 **가로로 반쯤 잘린 채** 보였다(QA 제보:
+   "본문 마지막 줄이 하단 고정 액션 바에 반쯤 가려진다"). 스크롤을 내려야만
+   마지막 줄(회복 수단 안내)을 읽을 수 있었다.
+
+   고친 방식 — 글자 줄은 모두 제자리에 두고 **지친 선수 목록만** 스크롤한다:
+     · .sheet-body 를 세로 flex 로 두고 overflow: hidden (본문 바닥에서 글자가 잘리지 않는다)
+     · .ct-list 만 flex: 1 1 auto + overflow-y: auto (선수 줄이 넘칠 때만 스크롤)
+     · 안내 두 줄은 v205에서 짧게 정리(중복된 '무료 휴식 가능 · 킥오프 게이트'는
+       바로 아래 고정 바 버튼이 같은 말을 하므로 시트 안에서만 뺀다)
+   결과: 처음 열었을 때(=초기 스크롤) 마지막 안내 줄까지 온전히 보이고,
+        목록을 끝까지 내렸을 때도 마지막 선수 줄이 잘리지 않는다. */
+
+#modal .sheet.cond-gate .sheet-body {
+  display: flex; flex-direction: column; overflow: hidden;
+  padding: 8px 13px 7px;
+}
+#modal .sheet.cond-gate .condbox {
+  display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto;
+}
+#modal .sheet.cond-gate .cond-row,
+#modal .sheet.cond-gate .cond-bar,
+#modal .sheet.cond-gate .cond-buff { flex: 0 0 auto; }
+#modal .sheet.cond-gate .cond-bar { margin-bottom: 1px; }
+/* 지친 선수 목록 — 여기만 스크롤한다(줄 단위로 멈춰 반쯤 걸친 줄이 남지 않게) */
+#modal .sheet.cond-gate .ct-list {
+  flex: 1 1 auto; min-height: 0; margin-top: 3px;
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+  scroll-snap-type: y proximity;
+  scrollbar-width: none;
+}
+#modal .sheet.cond-gate .ct-list::-webkit-scrollbar { width: 0; height: 0; }
+#modal .sheet.cond-gate .ct-row {
+  flex: 0 0 auto; min-height: 17px; padding: 1px 0;
+  scroll-snap-align: start;
+}
+/* 목록이 넘칠 때만 목록 바닥을 부드럽게 지운다(안 넘치면 그대로 — 마지막 줄을 흐리지 않는다) */
+#modal .sheet.cond-gate .ct-list.ct-more {
+  mask-image: linear-gradient(180deg, #000 calc(100% - 9px), rgba(0, 0, 0, .15) 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 9px), rgba(0, 0, 0, .15) 100%);
+}
+/* 글자 줄은 늘 제자리 — 처음 열었을 때 마지막 줄까지 온전히 보인다 */
+#modal .sheet.cond-gate .cond-rot-note { flex: 0 0 auto; margin: 2px 0 3px; }
+#modal .sheet.cond-gate .cond-meta {
+  flex: 0 0 auto; margin: 1px 0 2px !important;
+  font-size: 8.5px; line-height: 1.35; word-break: keep-all;
+}
+#modal .sheet.cond-gate .cond-rec-hint {
+  flex: 0 0 auto; margin: 0; padding: 3px 7px;
+  font-size: 9px; line-height: 1.3;
+}

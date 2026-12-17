@@ -8955,7 +8955,7 @@
       '</div>';
     var paneTac =
       '<div class="sq-card sq-kpi">' + kpiHTML + '</div>' +
-      '<div class="sq-card sq-ctac"><div class="card-head"><b>커스텀 전술 지시</b><span class="meta">경기 엔진 연동</span></div>' + ctacHTML() + '</div>';
+      '<div class="sq-card sq-ctac"><div class="card-head"><b>' + esc(T('커스텀 전술 지시')) + '</b><span class="meta">' + esc(T('경기 엔진 연동')) + '</span></div>' + ctacHTML() + '</div>';
     var paneDeck = deckCardHTML();
     var paneTeam =
       '<div class="sq-card sq-syn"><div class="card-head"><b>라커룸 성향 · 팀컬러</b><span class="meta">7종 · 3명↑</span></div>' + synHTML +
@@ -9868,7 +9868,7 @@
   function conditionModalHTML(inClub, footActs) {
     return '<div class="condbox">' +
       '<div class="cond-row"><span>선발 평균 컨디션</span><b class="' + (S.condition < COND_WARN ? 'coral' : 'lime') + '">' + S.condition + '</b>' +
-      '<span class="tiny muted" style="margin-left:auto">지친 선수 ' + tiredCount() + '명</span></div>' +
+      '<span class="tiny muted" style="margin-left:auto">' + esc(T('지친 선수 {n}명', { n: tiredCount() })) + '</span></div>' +
       '<div class="cond-bar"><i class="' + (S.condition < COND_WARN ? 'low' : '') + '" style="width:' + clamp(S.condition, 0, 100) + '%"></i></div>' +
       /* v173 ③ — 드링크 버프가 걸려 있으면 선발 평균 바로 아래에 한 줄로 보여 준다 */
       (drinkBuffOn()
@@ -9878,14 +9878,22 @@
       '<div class="ct-list">' + condTiredRowsHTML(footActs ? 3 : 4) + '</div>' +
       /* v172 ① — 회복만이 아니라 '벤치로 돌리는' 길을 바로 옆에 둔다 */
       '<div class="cond-rot-note">' + T('지친 선발은 컨디션 좋은 벤치 멤버와 교체하거나 회복하세요.') + '</div>' +
-      '<div class="tiny muted" style="margin:6px 0 6px">' +
-      T('경기에 뛴 선수만 컨디션이 줄고, 벤치에서 쉰 선수는 다음 경기 전에 +{n} 회복합니다.', { n: DS.V106.benchRecover }) + ' · ' +
-      T('경기 후 {cost}', { cost: condCostText() }) + ' · ' +
-      T('메디컬룸 +{n}', { n: facValue('medical') }) + ' · ' +
-      (restAvailable() ? T('무료 휴식 가능') : T('무료 휴식 사용함')) + ' · ' +
-      T('킥오프 게이트 {n}', { n: COND_GATE }) + '</div>' +
+      /* v205 ② —회복 시트(고정 바 있음)는 844×390 에서 본문이 85px 넘쳐 스크롤됐고,
+         그 경계에서 마지막 안내 줄이 하단 고정 바에 반쯤 잘려 보였다(QA 제보).
+         → 시트 안에서는 같은 정보를 두 줄로 줄이고(무료 휴식·킥오프 게이트는 바로 아래 버튼이 말해 준다),
+            지친 선수 목록만 스크롤되게 만든다(css/v205.css .cond-gate). 안내 문구는 한 줄로 줄인다. */
+      '<div class="tiny muted cond-meta" style="margin:6px 0 6px">' +
       (footActs
-        ? '<div class="tiny cond-rec-hint">' + T('회복 수단은 아래 고정 바에서 바로 누를 수 있습니다 — 벤치 로테이션 · 팀 휴식 · 드링크') + '</div>'
+        ? esc(T('경기에 뛴 선수만 감소 · 벤치 +{n} · 경기 후 -{a}~{b} · 메디컬룸 +{m}',
+            { n: DS.V106.benchRecover, a: COND_COST.W[0], b: COND_COST.L[1], m: facValue('medical') }))
+        : T('경기에 뛴 선수만 컨디션이 줄고, 벤치에서 쉰 선수는 다음 경기 전에 +{n} 회복합니다.', { n: DS.V106.benchRecover }) + ' · ' +
+          T('경기 후 {cost}', { cost: condCostText() }) + ' · ' +
+          T('메디컬룸 +{n}', { n: facValue('medical') }) + ' · ' +
+          (restAvailable() ? T('무료 휴식 가능') : T('무료 휴식 사용함')) + ' · ' +
+          T('킥오프 게이트 {n}', { n: COND_GATE })) + '</div>' +
+      (footActs
+        ? ''   /* v205 ② — '회복 수단은 아래 고정 바에서…' 안내 줄은 뺐다(바로 아래 고정 바 버튼이 같은 말을 하고,
+                  그 한 줄 때문에 지친 선수 3명 중 1명이 목록 스크롤 밑으로 숨었다) */
         : condRecoveryHTML() +
           '<div class="tiny muted" style="margin-top:3px">' +
             T('(전원 +{n} · 🧃 다음 1경기 -{p}%)', { n: String(DS.V106.drinkGain), p: DRINK_BUFF_PCT }) + '</div>') +
@@ -9902,8 +9910,22 @@
        본문이 길어 스크롤돼도 회복 버튼과 킥오프가 서로를 덮지 않는다. */
     var foot = '<div class="condfoot">' + condRecoveryHTML() +
       '<button class="btn ' + (canStart ? 'primary' : 'ghost') + ' grow cf-go" data-act="condgo" ' + (canStart ? '' : 'disabled') + '>' +
-      (canStart ? '이 컨디션으로 킥오프' : '선발 평균 ' + COND_GATE + ' 이상이어야 킥오프할 수 있습니다') + '</button></div>';
-    setSheet('선발 평균 컨디션 ' + S.condition + ' — 회복하고 킥오프', conditionModalHTML(false, true), 'narrow', null, foot);
+      (canStart ? T('이 컨디션으로 킥오프') : esc(T('선발 평균 {n} 이상이어야 킥오프할 수 있습니다', { n: COND_GATE }))) + '</button></div>';
+    setSheet(esc(T('선발 평균 컨디션 {n} — 회복하고 킥오프', { n: S.condition })), conditionModalHTML(false, true), 'narrow cond-gate', null, foot);
+    /* v205 ② — 지친 선수 목록이 실제로 넘칠 때만 바닥을 부드럽게 지운다.
+       안 넘치면 그대로 두어 마지막 선수 줄을 흐리지 않고, 끝까지 내리면 지움을 걷어
+       마지막 줄이 또렷하게 보이게 한다(css/v205.css .ct-list.ct-more). */
+    var ctl = document.querySelector('#modal .sheet.cond-gate .ct-list');
+    if (ctl) {
+      var syncCtl = function () {
+        var more = ctl.scrollHeight > ctl.clientHeight + 2 && (ctl.scrollTop + ctl.clientHeight) < ctl.scrollHeight - 2;
+        if (more) { ctl.classList.add('ct-more'); } else { ctl.classList.remove('ct-more'); }
+      };
+      syncCtl();
+      /* 폰트·레이아웃이 늦게 앉는 경우가 있어 한 번 더 본다(넘친 적이 없는데 페이드가 남지 않게) */
+      setTimeout(syncCtl, 300);
+      ctl.addEventListener('scroll', syncCtl, { passive: true });
+    }
   }
 
   /* ═════════════════  유소년 아카데미 (v21) ═════════════════
@@ -12466,19 +12488,23 @@
     S.ctacSaves[n - 1] = v;
     if (n === 1) { S.ctacSave = v; }
   }
+  /* v205 — 커스텀 전술 문구를 T() 로 감싸 사전에서 직접 읽는다.
+     v204까지는 이 카드의 라벨이 DOM 자동번역(기계번역)에만 기대고 있어
+     ja '選手費逆襲'(선수비 역습) · vi 'báo chí cao'(하이프레스) · en 'Lateral deployment proportion' ·
+     ja '空のカーン'(빈 칸) 같은 오역이 그대로 나왔다. 손번역은 js/i18n/v205-tags.js. */
   function ctacSlotsHTML() {
     var nSlot = (DS.IAP && DS.IAP.presetSlots) ? DS.IAP.presetSlots() : 1;
     var i, v, h = '';
     for (i = 1; i <= nSlot; i++) {
       v = ctacSlotGet(i);
       h += '<div class="ctac-slot' + (v ? ' has' : '') + '"><b>' + i + '</b>' +
-        '<button class="ctac-sv-btn" data-act="ctacsave" data-n="' + i + '" title="슬롯 ' + i + '에 지금 전술 저장">💾</button>' +
-        '<button class="ctac-sv-btn' + (v ? '' : ' off') + '" data-act="ctacload" data-n="' + i + '"' + (v ? '' : ' disabled') + ' title="슬롯 ' + i + ' 불러오기">↩</button>' +
-        '<em>' + (v ? (v.touch && v.touch.mentality ? MEN_KO[v.touch.mentality] + ' · ' : '') +
-          '라인 ' + v.line + ' · 압박 ' + v.press + ' · 측면 ' + v.wide : '빈 칸') + '</em></div>';
+        '<button class="ctac-sv-btn" data-act="ctacsave" data-n="' + i + '" title="' + esc(T('슬롯 {n}에 지금 전술 저장', { n: i })) + '">💾</button>' +
+        '<button class="ctac-sv-btn' + (v ? '' : ' off') + '" data-act="ctacload" data-n="' + i + '"' + (v ? '' : ' disabled') + ' title="' + esc(T('슬롯 {n} 불러오기', { n: i })) + '">↩</button>' +
+        '<em>' + (v ? (v.touch && v.touch.mentality ? esc(T(MEN_KO[v.touch.mentality] || '균형')) + ' · ' : '') +
+          esc(T('라인 {a} · 압박 {b} · 측면 {c}', { a: v.line, b: v.press, c: v.wide })) : esc(T('빈 칸'))) + '</em></div>';
     }
     if (nSlot < 3) {
-      h += '<div class="ctac-slot lock" title="30일 감독 패스로 3칸까지 늘립니다"><b>2·3</b><span>30일 감독 패스로 3칸</span>' +
+      h += '<div class="ctac-slot lock" title="' + esc(T('30일 감독 패스로 3칸까지 늘립니다')) + '"><b>2·3</b><span>' + esc(T('30일 감독 패스로 3칸')) + '</span>' +
         (iapShopOn() ? '<button class="ctac-sv-btn up" data-act="iap" data-tab="pass">🛒</button>' : '') + '</div>';
     }
     return h;
@@ -12493,19 +12519,19 @@
     for (i = 0; i < TOUCH_GROUPS.length; i++) { if (TOUCH_GROUPS[i].k === 'mentality') { mg = TOUCH_GROUPS[i]; } }
     if (mg) {
       for (j = 0; j < mg.opts.length; j++) {
-        if (mg.opts[j][0] === men) { menLb = mg.opts[j][1]; }
+        if (mg.opts[j][0] === men) { menLb = T(mg.opts[j][1]); }
         menBtns += '<button class="' + (mg.opts[j][0] === men ? 'on' : '') + '" data-act="ctactouch" data-k="mentality" data-v="' +
-          mg.opts[j][0] + '" aria-label="공격 성향 ' + mg.opts[j][1] + '">' + mg.opts[j][1] + '</button>';
+          mg.opts[j][0] + '" aria-label="' + esc(T('공격 성향') + ' ' + T(mg.opts[j][1])) + '">' + esc(T(mg.opts[j][1])) + '</button>';
       }
-      html += '<div class="ctac-row ctac-men"><div class="ctac-lb"><span>공격 성향</span><b>' + (menLb || '균형') + '</b></div>' +
+      html += '<div class="ctac-row ctac-men"><div class="ctac-lb"><span>' + esc(T('공격 성향')) + '</span><b>' + esc(menLb || T('균형')) + '</b></div>' +
         '<div class="ctac-men-seg">' + menBtns + '</div></div>';
     }
     for (i = 0; i < CTAC_ROWS.length; i++) {
       r = CTAC_ROWS[i]; cur = ctacIdx(r.k);
-      html += '<div class="ctac-row"><div class="ctac-lb"><span>' + r.name + '</span><b>' + r.opts[cur] + '</b></div>' +
+      html += '<div class="ctac-row"><div class="ctac-lb"><span>' + esc(T(r.name)) + '</span><b>' + esc(T(r.opts[cur])) + '</b></div>' +
         '<div class="ctac-seg" data-ctac="' + r.k + '">';
       for (j = 0; j < 5; j++) {
-        html += '<button class="' + (j === cur ? 'on' : '') + '" data-act="ctac" data-k="' + r.k + '" data-v="' + (j * 25) + '" aria-label="' + r.name + ' ' + r.opts[j] + '">' +
+        html += '<button class="' + (j === cur ? 'on' : '') + '" data-act="ctac" data-k="' + r.k + '" data-v="' + (j * 25) + '" aria-label="' + esc(T(r.name) + ' ' + T(r.opts[j])) + '">' +
           '<i></i></button>';
       }
       html += '</div></div>';
@@ -12514,12 +12540,12 @@
       r = CTAC_PRESETS[i];
       var isOn = (ctacVal('line') === r.v.line && ctacVal('press') === r.v.press && ctacVal('wide') === r.v.wide &&
         ((S.touch && S.touch.mentality) || 'balanced') === r.m);
-      pre += '<button class="ctac-pre-btn' + (isOn ? ' on' : '') + '" data-act="ctacpreset" data-k="' + r.k + '">' + r.name + '</button>';
+      pre += '<button class="ctac-pre-btn' + (isOn ? ' on' : '') + '" data-act="ctacpreset" data-k="' + r.k + '" title="' + esc(T(r.name)) + '">' + esc(T(r.name)) + '</button>';
     }
     return html +
-      '<div class="ctac-pre"><span class="ctac-pre-lb">원터치 프리셋</span><div class="ctac-pre-row">' + pre + '</div></div>' +
+      '<div class="ctac-pre"><span class="ctac-pre-lb">' + esc(T('원터치 프리셋')) + '</span><div class="ctac-pre-row">' + pre + '</div></div>' +
       '<div class="ctac-sv">' + ctacSlotsHTML() + '</div>' +
-      '<div class="tiny muted" style="margin-top:3px">경기 중에 바꿔도 즉시 반영됩니다 · 세이브에 저장됩니다</div>';
+      '<div class="tiny muted" style="margin-top:3px">' + esc(T('경기 중에 바꿔도 즉시 반영됩니다 · 세이브에 저장됩니다')) + '</div>';
   }
   /* v106 — '팀 분위기(사기)' 카드를 '팀 체력' 카드로 바꿨다. 사기 수치·결정력 배지는 없앴다. */
   function moodHTML(compact) {
@@ -14910,7 +14936,7 @@
     if (lineup.length < 8) { toast('선발 선수가 부족합니다.'); return; }
     if (S.condition < COND_GATE && kind !== 'farewell' && kind !== 'worldcup') {
       /* v25 — 조용히 막지 않고, 바로 회복하고 이어갈 수 있게 모달을 연다 */
-      toast('선발 평균 컨디션 ' + S.condition + ' — 회복이 필요합니다. 휴식이나 드링크를 고르세요.');
+      toast(T('선발 평균 컨디션 {n} — 회복이 필요합니다. 휴식이나 드링크를 고르세요.', { n: S.condition }));
       openConditionModal(kind, opt);
       return;
     }
@@ -22080,7 +22106,7 @@
         save();
         renderSquad();
         var rowName = ck3 === 'line' ? '수비 라인' : (ck3 === 'press' ? '압박 강도' : '측면 전개');
-        toast(rowName + ' 지시 저장 · 경기 엔진에 바로 반영');
+        toast(T('{a} 지시 저장 · 경기 엔진에 바로 반영', { a: T(rowName) }));
       }
       return;
     }
@@ -22094,7 +22120,7 @@
         save();
         if (DS.Match && DS.Match.running && DS.Match.setTouch) { DS.Match.setTouch('mentality', tv2); }
         renderSquad();
-        toast('공격 성향 · ' + MEN_KO[tv2] + ' 저장 · 경기 엔진에 바로 반영');
+        toast(T('공격 성향 · {m} 저장 · 경기 엔진에 바로 반영', { m: T(MEN_KO[tv2] || '균형') }));
       }
       return;
     }
@@ -22113,12 +22139,12 @@
     if (act === 'ctacpreset') {
       var pk = t.getAttribute('data-k'), pr = null, pi;
       for (pi = 0; pi < CTAC_PRESETS.length; pi++) { if (CTAC_PRESETS[pi].k === pk) { pr = CTAC_PRESETS[pi]; } }
-      if (pr) { ctacApply({ line: pr.v.line, press: pr.v.press, wide: pr.v.wide, m: pr.m }, '[' + pr.name + '] 프리셋 적용 · 경기 엔진에 바로 반영'); }
+      if (pr) { ctacApply({ line: pr.v.line, press: pr.v.press, wide: pr.v.wide, m: pr.m }, T('[{n}] 프리셋 적용 · 경기 엔진에 바로 반영', { n: T(pr.name) })); }
       return;
     }
     if (act === 'ctacsave') {
       var cn1 = parseInt(t.getAttribute('data-n'), 10) || 1;
-      if (cn1 > 1 && !(DS.IAP && DS.IAP.presetSlots && DS.IAP.presetSlots() >= cn1)) { toast('슬롯 ' + cn1 + '은 30일 감독 패스가 필요합니다'); return; }
+      if (cn1 > 1 && !(DS.IAP && DS.IAP.presetSlots && DS.IAP.presetSlots() >= cn1)) { toast(T('슬롯 {n}은 30일 감독 패스가 필요합니다', { n: cn1 })); return; }
       ctacTouchSync();          /* v123 — 저장 직전에 터치라인 지시도 맞춰 둔다 */
       ctacSlotSet(cn1, { line: ctacVal('line'), press: ctacVal('press'), wide: ctacVal('wide'),
         touch: { line: (S.touch && S.touch.line) || null, pressing: (S.touch && S.touch.pressing) || null,
@@ -22126,14 +22152,14 @@
         at: Date.now() });
       save();
       renderSquad();
-      toast('현재 전술을 ' + cn1 + '번 칸에 담았습니다');
+      toast(T('현재 전술을 {n}번 칸에 담았습니다', { n: cn1 }));
       return;
     }
     if (act === 'ctacload') {
       var cn2 = parseInt(t.getAttribute('data-n'), 10) || 1;
       var csv = ctacSlotGet(cn2);
-      if (!csv) { toast('저장된 전술이 없습니다.'); return; }
-      ctacApply(csv, cn2 + '번 칸 전술 불러오기 · 경기 엔진에 바로 반영');
+      if (!csv) { toast(T('저장된 전술이 없습니다')); return; }
+      ctacApply(csv, T('{n}번 칸 전술 불러오기 · 경기 엔진에 바로 반영', { n: cn2 }));
       return;
     }
     if (act === 'tutnext') { var ts1 = tutState(); if (ts1.step >= TUT_STEPS.length - 1) { tutFinish(true); toast('가이드 완료 · 경기를 시작합니다'); } else { tutOpen(ts1.step + 1); } return; }
