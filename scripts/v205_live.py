@@ -9,6 +9,7 @@ from playwright.sync_api import sync_playwright
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.environ.get('OUT', '/workspace/downloads/v205-live')
+STATE = os.environ.get('STATE', '/workspace/downloads/v189/state-2r.json')
 os.makedirs(OUT, exist_ok=True)
 BASE = 'https://hojin8811-dev.github.io/Dot-soccer/'
 PASS, FAIL = [], []
@@ -45,7 +46,7 @@ def md5_remote(rel):
 
 
 def boot(pg, lang='ko'):
-    pg.goto(BASE + 'index.html?v=205&b=236&noopening=1&lang=' + lang + '&admin=1', wait_until='load')
+    pg.goto(BASE + 'index.html?v=205&b=236&noopening=1&lang=' + lang + '&admin=1&unlock=1', wait_until='load')
     pg.wait_for_timeout(2000)
     pg.evaluate("() => { const b = document.querySelector('#title-start'); if (b) b.click(); }")
     pg.wait_for_timeout(1800)
@@ -79,6 +80,11 @@ CTAC = """() => {
 
 
 def cond_measure(pg):
+    # 라이브 첫 방문(세이브 없음)이면 창단 시트가 떠 있다 — 닫고 화면을 정리한 뒤 시트를 연다
+    pg.evaluate("""() => { document.querySelectorAll('#modal.on').forEach(m => m.classList.remove('on'));
+      ['#opening','#op','.op-wrap','#op-card','#iad','.iad-wrap','#title','#screen-title','#m-sec'].forEach(s => {
+        document.querySelectorAll(s).forEach(e => e.style.setProperty('display','none','important')); }); }""")
+    pg.wait_for_timeout(300)
     pg.evaluate("""() => { const S = DS.game.state(); S.squad.forEach(p => { p.cond = 25; });
       S.lineup.forEach(id => { const p = S.squad.find(q => q.id === id); if (p) { p.cond = 25; } });
       if (S.squad[0]) { S.squad[0].cond = 12; } DS.game.renderAll(); }""")
@@ -109,7 +115,8 @@ def main():
     errs, herr = [], []
     with sync_playwright() as pw:
         br = pw.chromium.launch(args=['--disable-dev-shm-usage'])
-        ctx = br.new_context(viewport={'width': 844, 'height': 390}, device_scale_factor=2, service_workers='block')
+        ctx = br.new_context(viewport={'width': 844, 'height': 390}, device_scale_factor=2, service_workers='block',
+                             storage_state=STATE if os.path.exists(STATE) else None)
         pg = ctx.new_page()
         pg.on('console', lambda m: errs.append(m.text[:160]) if m.type == 'error' else None)
         pg.on('pageerror', lambda e: errs.append('pageerror: ' + str(e)[:160]))
@@ -132,7 +139,11 @@ def main():
         ck(bool(d) and d['overlapFoot'] == 0, 'L6 라이브 시트·고정 바 겹침 0', d['overlapFoot'] if d else None)
         ck(bool(d) and d['lastRowInList'] is True, 'L7 라이브 지친 선수 목록 마지막 줄 보임',
            json.dumps({'rows': d['lastRowInList'], 'list': d['listScroll']} if d else None, ensure_ascii=False))
-        pg.screenshot(path=os.path.join(OUT, 'v205-L2-cond-ko.png'))
+        el = pg.query_selector('#modal.on .sheet.cond-gate')
+        if el:
+            el.screenshot(path=os.path.join(OUT, 'v205-L2-cond-ko.png'))
+        else:
+            pg.screenshot(path=os.path.join(OUT, 'v205-L2-cond-ko.png'))
         pg.evaluate("() => { try { DS.game.act('closemodal'); } catch (e) {} }")
         # 실경기 1회(관리자 스킵 = 실제 판정) — 컨디션을 정상으로 돌려 회복 시트를 피한다
         pg.evaluate("""() => { const S = DS.game.state(); S.seasonOver = false; S.round = 0; S.condition = 85;
@@ -155,7 +166,8 @@ def main():
         # 커스텀 전술 카드 6개 언어(라이브)
         for L in LANGS:
             ere, hre = [], []
-            ctx = br.new_context(viewport={'width': 844, 'height': 390}, device_scale_factor=2, service_workers='block')
+            ctx = br.new_context(viewport={'width': 844, 'height': 390}, device_scale_factor=2, service_workers='block',
+                                 storage_state=STATE if os.path.exists(STATE) else None)
             pg = ctx.new_page()
             pg.on('console', lambda m, e2=ere: e2.append(m.text[:160]) if m.type == 'error' else None)
             pg.on('pageerror', lambda e, e2=ere: e2.append('pageerror: ' + str(e)[:160]))
