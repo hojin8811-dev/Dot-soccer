@@ -2594,15 +2594,13 @@
     return onboardStage();
   }
   function onboardBannerHTML() {
-    if (!S) { return ''; }
-    var o = onboardState();
-    if (o.skip || ONBOARD_URL_SKIP) { return ''; }
-    var st = onboardRealStage();
-    if (st <= o.seen || st <= 1) { return ''; }
-    var head = st >= 3 ? '3R 해금' : '2R 해금';
-    var desc = st >= 3 ? '클럽 · S매치 · 유소년 · 전체 기능 개방' : '이적시장 · 스카우팅 · 전술 덱 개방';
-    return '<button class="obn-banner" data-act="onboardok" title="' + esc(T('확인')) + '">' +
-      '<b>🎉 ' + esc(T(head)) + '</b><span>' + esc(T(desc)) + '</span><em>' + esc(T('확인')) + ' ✓</em></button>';
+    /* v199 — 2R·3R 해금 축하 배너를 **비서 1컷으로 흡수**했다(QA 아이디어).
+       844×390 로비 윗줄에서 `이적시장 · 스카…` 로 잘려 읽히지 않았고, 같은 순간에 이미 비서 1컷
+       (onboardCutOpen)이 떠서 같은 소식을 두 번 알리던 중복이었다. 이제 로비 윗줄에는 배너를 그리지 않고
+       **결과서를 닫는 순간의 비서 1컷 + 해금 토스트(onboardCelebrateToast)** 가 안내를 맡는다.
+       잠금 배지(🔒 2R 개방)와 잠금 카드는 그대로 남아 무엇이 언제 열리는지 계속 보인다.
+       (되돌리려면 이 함수가 예전 배너 HTML 을 돌려주게 하면 된다 — css/v189.css .obn-banner 규칙은 그대로 있다.) */
+    return '';
   }
   function onboardCelebrateToast() {
     if (!S) { return false; }
@@ -16638,7 +16636,11 @@
         var msig = mfx2.key + '|' + mfx2.tag + '|' + (mfx2.text || '');
         if (mchip.getAttribute('data-sig') !== msig) {
           mchip.setAttribute('data-sig', msig);
-          mchip.innerHTML = '<b>' + esc(mfx2.tag) + '</b><span>' + esc(mfx2.text || '') + '</span>';
+          mchip.innerHTML = '<b>' + esc(mfx2.tag) + '</b><span>' + esc(mfx2.text || '') + '</span>' +
+            /* v199 — 콜아웃 원터치 `지시 ›` 칩: 이 순간 바꾸고 싶은 지시로 바로 들어간다(7개 언어) */
+            '<button type="button" class="mu-go" data-act="touchdrawer" title="' +
+            esc(T('터치라인 지시 열기')) + '" aria-label="' + esc(T('터치라인 지시 열기')) + '">' +
+            esc(T('지시')) + ' ›</button>';
         }
         mchip.className = 'm-matchup on';
       } else if (mchip.className !== 'm-matchup') {
@@ -22649,6 +22651,11 @@
       var openNow = !tdr.classList.contains('on');
       tdr.classList.toggle('on', openNow);
       if (tstrip) { tstrip.classList.toggle('on', openNow); }
+      /* v199 ③ — 오터치 방지: 경기 중 드로어를 열면 닫는 법과 즉시 적용을 한 줄로 알린다.
+         (콜아웃의 `지시 ›` 칩·[지시] 줄 모두 이 액션을 쓴다. 닫을 때는 짧게만.) */
+      if (document.body.classList.contains('in-match')) {
+        toast(openNow ? T('지시는 바로 적용됩니다 · 실수로 열었다면 ✕ 로 닫으세요') : T('지시를 닫았습니다'));
+      }
       return;
     }
     if (act === 'touch') {
@@ -22657,6 +22664,8 @@
         DS.Match.setTouch(tk, tv);
         var stT = DS.Match.touchState ? DS.Match.touchState() : null;
         if (stT) { updateTouchHud(stT); }
+        /* v199 ③ — 적용 피드백: 바꾼 항목이 바로 걸렸다는 것을 토스트로 확인시킨다 */
+        toast(T('✔ 지시 적용 — 다음 플레이부터 바로 반영됩니다'));
         /* v84 — 마지막 지시를 세이브에 남긴다 */
         var stS = DS.Match.touchState ? DS.Match.touchState() : null;
         if (stS) {
@@ -24636,7 +24645,31 @@
       setCond: function (id, v) { var p = byId(id); if (!p) { return null; } setCond(p, v); syncTeamCond(); save(); return condOf(p); },
       rotationReady: function () { return { org: teamStats().org, power: teamStats().power, live: teamStats().live }; }
     },
-    /* ═════════ v194 QA — QA 마감 패스(추천 컨디션 하한 · 인원 합계 · 수입 내역 · 스카우트 시드 · 결과서 태그) ═════════ */
+    /* ═════════════ v199 QA — 한국어 잘림 5곳 · 콜아웃 `지시 ›` 칩 · 해금 배너 1컷 흡수 ═════════════ */
+    v199: {
+      /* 로비 해금 배너가 사라졌는지(빈 문자열이어야 한다) */
+      banner: function () { return onboardBannerHTML(); },
+      /* 비서 1컷을 직접 열어 본다(해금 배너 대신 이게 안내를 맡는다) */
+      cut: function (stage) { return onboardCutOpen(stage || 2); },
+      cutPending: function () { return onboardCutPending(); },
+      /* 경기 하단 콜아웃(전술 상성 칩) — `지시 ›` 칩을 포함하는가 */
+      matchup: function () {
+        var e = document.getElementById('m-matchup');
+        if (!e) { return null; }
+        var go = e.querySelector('.mu-go'), sp = e.querySelector('span');
+        return { on: e.classList.contains('on'), hasGo: !!go, goTxt: go ? (go.innerText || '') : '',
+          txt: (e.innerText || '').replace(/\n/g, ' '), clip: sp ? Math.max(0, sp.scrollWidth - sp.clientWidth) : null,
+          clamped: sp ? sp.scrollHeight - sp.clientHeight : null };
+      },
+      /* 지시 드로어 열림 여부 · 마지막 토스트 */
+      touch: function () {
+        var d = document.getElementById('m-touch');
+        return { on: d ? d.classList.contains('on') : null,
+          chips: (document.getElementById('m-tl-chips') || {}).innerText || '' };
+      },
+      toast: function () { var b = document.getElementById('toast'); return b ? { on: b.classList.contains('on'), text: b.textContent } : null; }
+    },
+    /* ═════════ v194 QA — QA 마감 패스(추천 컨디션 하한 · 인원 합계 · 수입 내역 · 스카우트 시드 · 결과서 태그) ══════════ */
     /* ═════════════ v198 QA — 로테이션 인원·주급 불변 · 상대 정보 단일 출처 · 지친 기준 하나 · S매치 표기=지급 · MOM EXP ═════════════ */
     v198: {
       /* ① 로테이션 전후 인원·주급 (같아야 한다) */

@@ -1,0 +1,101 @@
+/*! 꼬마일레븐 FC v199 — 2026-12-17 실플레이 QA 한국어 잘림 5곳 + 콜아웃 `지시 ›` 칩 (844×390 기준 잘림 0)
+   ※ index.html 에서 v198.css 뒤에 로드된다. 레이아웃만 손대고 수치·밸런스는 건드리지 않는다.
+   ① 로비 비서 배너 .sb-tx — 두 줄 허용(10px→9.5px, line-clamp 2, 배너 높이 30px 그대로)
+   ② 마이팀 감독 띠 .mgr-sub — 두 줄 허용(`시너지 ON` 이 잘리지 않게)
+   ③ 전술 카드 덱 카드 머리 .meta — 폭 55%→64% + 두 줄 허용(16px 잘림 해소)
+   ④ 경기 하단 콜아웃 .m-matchup — 폭 확대 + 두 줄 + `지시 ›` 원터치 칩
+   ⑤ 2R/3R 해금 배너는 JS(onboardBannerHTML)에서 비서 1컷으로 흡수 — 이 파일에는 규칙 없음
+   ※ 잘림 판정: scrollWidth > clientWidth(가로) 그리고 scrollHeight > clientHeight(세로 클램프) 둘 다 0 */
+
+/* ═══════════ ① 로비 윗줄 비서 배너 — 두 줄까지 보여 준다 ═══════════
+   제보(844×390): `강준호 직전 2:1 승리 · 컨디션 100 · 🟢 여름 이적시장 1~4R 개장` 이
+   한 줄 nowrap 이라 63~108px 가 잘렸다. 해금 배너를 1컷으로 흡수해 폭도 넓어졌지만,
+   긴 보고(이적시장·체력 경고)도 잘리지 않게 두 줄을 허용한다. */
+#screen-home .lb-toprow > .sec-banner .sb-tx,
+.sec-banner .sb-tx {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: clip;
+  word-break: break-word;
+  font-size: 9.5px;
+  line-height: 1.12;
+  max-height: 22px;
+}
+#screen-home .lb-toprow > .sec-banner { align-items: center; }
+#screen-home .lb-toprow > .sec-banner .sb-go,
+#screen-home .lb-toprow > .sec-banner .sb-x { align-self: center; }
+
+/* ═══════════ ② 마이팀 감독 띠 — `.mgr-sub` 두 줄 ═══════════
+   제보: `균형 · 4-4-2D 외 2 · 측면 플랫 시…` 로 `시너지 ON` 이 통째로 잘렸다(19~46px).
+   띠는 .sq-right 안에서 flex-shrink:0 이라 두 줄로 늘어나도 아래 카드를 밀지 않는다. */
+.mgr-sub {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: clip;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-height: 1.18;
+}
+.mgr-sub .sync { white-space: nowrap; }
+#screen-squad .mgr .mgr-sub { line-height: 1.15; }
+
+/* ═══════════ ③ 전술 카드 덱 머리 메타 — `3장 편성 · 보유 3/27 · 손패 3장 · 3회` ═══════════
+   v114 의 max-width:55% + nowrap 이라 16px 가 잘렸다. 폭을 조금 넓히고 두 줄까지 허용. */
+#screen-squad .sq-pane-body .card-head .meta {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: clip;
+  max-width: 64%;
+  line-height: 1.28;
+  word-break: keep-all;
+}
+#screen-squad .sq-deck .card-head { align-items: flex-start; }
+#screen-squad .sq-deck .card-head b { padding-top: 1px; }
+
+/* ═══════════ ④ 경기 하단 콜아웃(전술 상성 칩) — 잘림 0 + `지시 ›` 원터치 ═══════════
+   제보: `장규민이 반대편 폭에서 공을 잡았습니다 — 압박을 통째…` 54px 잘림(nowrap·234px).
+   폭을 min(88%, 470px)로 넓히고 두 줄을 허용한 뒤, 오른쪽 끝에 `지시 ›` 칩을 붙인다.
+   칩만 pointer-events:auto — 콜아웃 본문은 그대로 터치를 통과시켜 피치 조작을 막지 않는다. */
+.m-matchup.on {
+  max-width: min(88%, 470px);
+  align-items: center;
+  padding: 3px 6px 3px 8px;
+}
+.m-matchup span {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: clip;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+  max-height: 22px;
+}
+.m-matchup .mu-go {
+  flex: 0 0 auto; pointer-events: auto; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 1px; appearance: none; -webkit-appearance: none;
+  height: 17px; padding: 0 6px; border-radius: 7px;
+  border: 1px solid rgba(200, 241, 105, .62);
+  background: linear-gradient(180deg, rgba(200, 241, 105, .30), rgba(200, 241, 105, .14));
+  color: #eaffc4; font-family: inherit; font-style: normal; font-size: 8.5px; font-weight: 900; letter-spacing: -.1px;
+  line-height: 1; white-space: nowrap;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .10) inset;
+}
+.m-matchup .mu-go:active { transform: translateY(1px); }
+/* 아주 낮은 가로 화면(높이 340 이하)은 한 단계 더 조인다 */
+@media (orientation: landscape) and (max-height: 340px) {
+  .m-matchup.on { max-width: 94%; }
+  .m-matchup span { font-size: 8.6px; max-height: 19px; }
+  .m-matchup .mu-go { height: 16px; font-size: 8px; }
+}
