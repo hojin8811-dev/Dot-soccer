@@ -8861,11 +8861,13 @@
       if (b) {
         /* v143 — BUG-23: 벤치 카드에도 선발과 같은 등급(동·은·금·레전드) 원 테두리 색을 준다 */
         benchHTML += '<div class="pcard-wrap"><button class="pcard r-' + (b.rarity || 'dong') + ' ' + (selId === b.id ? 'sel' : '') + (DS.isYouthOrigin(b) ? ' yth' : '') + '" data-act="bench" data-id="' + b.id + '">' +
-          '<span class="ph"><img src="' + DS.Art.headSrc(b) + '" alt=""></span>' +
-          /* v201 ① — 컨디션 바·숫자는 **사진 위**로 올려 이름과 자리를 다투지 않게 한다.
-             (제보: 카드가 좁아 이름이 '남…' 로 잘리고 컨디션 바·OVR 숫자가 이름에 가려 안 보였다) */
-          '<span class="pcstam"><span class="stambar pc-stam ' + condClass(condOf(b)) + '" title="컨디션 ' + condOf(b) + '"><i style="width:' + condOf(b) + '%"></i></span>' +
-          '<b class="pc-cv ' + condClass(condOf(b)) + '">' + condOf(b) + '</b></span>' +
+          /* v206 — 벤치 카드: 초상화와 컨디션 표시(세로 바 · 숫자)를 한 상자(.pc-face)에 묶었다.
+             호진님: "내가 체력바를 옆이나 위로 올리자고 했던거 같은데" — v201 은 바를 사진 위에 얹었지만
+             실기기에서 사진 높이와 어긋나 바가 이름(하지호·하태민)을 가로질렀다.
+             이제 바는 초상화 왼쪽(세로), 숫자는 초상화 오른쪽에 세로 가운데로 놓여 이름 줄과 절대 닿지 않는다. */
+          '<span class="pc-face"><span class="ph"><img src="' + DS.Art.headSrc(b) + '" alt=""></span>' +
+          '<span class="pcstam"><span class="stambar pc-stam ' + condClass(condOf(b)) + '" title="컨디션 ' + condOf(b) + '"><i style="width:' + condOf(b) + '%;height:' + condOf(b) + '%"></i></span>' +
+          '<b class="pc-cv ' + condClass(condOf(b)) + '">' + condOf(b) + '</b></span></span>' +
           '<span class="pn">' + esc(shortName(b.name)) + '</span>' +
           '<span class="pm">' + posBadge(b.pos, master ? b.pos : DS.posGroup(b.pos)) + '<span class="ov">' + DS.ratingOf(b) + '</span>' +
           roleTagsOf(b).chips + '</span>' +
@@ -20899,22 +20901,17 @@
         hofHTML(5, null, true);
     } else if (cs === 'office' || cs === 'medical') {
       /* v114 — 🏛 구단 사무국: 구단 위상·보드진·스태프·스폰서·구장 프레스티지·스킨 상점·꾸미기·초기화
-         v191 — 메디컬 센터 통폐합: 라커룸 시너지 · 팀 컨디션/회복 · 처방 아이템 · 폼 드라마 · 선수단을 이 안으로 */
+         v191 — 메디컬 센터 통폐합: 라커룸 시너지 · 팀 컨디션/회복 · 처방(드링크·파티) · 선수단을 이 안으로
+         v206 — 사무국에서 컨디션·회복 블록과 처방 블록을 뺐다(호진님 "2개다 없애") */
       out += repHTML() + boardHTML() +
         staffListHTML() +
         dealHTML() +
         '<div class="card span2"><div class="card-head"><b>라커룸 성향 · 팀 체력</b><span class="meta">성향 · 연승/연패</span></div>' +
         moodHTML() +
         '<div class="tiny muted" style="margin-top:4px">선발 11명 성향: ' + lockSynText() + ' — 같은 성향 3명 이상이면 팀컬러 시너지가 붙습니다</div></div>' +
-        '<div class="card span2"><div class="card-head"><span class="dot"></span><b>팀 컨디션 · 회복</b><span class="meta">개인 컨디션 · 휴식</span></div>' +
-        conditionModalHTML(true) + '</div>' +
-        '<div class="card tight"><div class="card-head"><b>처방 아이템</b><span class="meta">드링크 · 회복 파티</span></div>' +
-        '<div class="row between" style="margin-bottom:5px"><span class="tiny muted">체력 드링크 · 체력 +' + DS.V106.drinkGain +
-        (drinksHeld() > 0 ? ' · <b style="color:#c8f169">보유 ' + drinksHeld() + '장</b>' : '') + '</span>' +
-        '<button class="btn sm" data-act="item" data-k="drink" ' + ((drinksHeld() > 0 || S.money >= DRINK_PRICE) ? '' : 'disabled') + '>' +
-        (drinksHeld() > 0 ? '사용' : fmt(DRINK_PRICE)) + '</button></div>' +
-        '<div class="row between"><span class="tiny muted">회복 파티 · 전원 컨디션 +12</span>' +
-        '<button class="btn sm" data-act="item" data-k="party" ' + (S.money < 900 ? 'disabled' : '') + '>900</button></div></div>' +
+        /* v206 — 호진님: "구단사무국에 컨디션과 처방이 필요한가?" → "2개다 없애"
+           컨디션·회복 블록과 처방(드링크·파티) 블록을 구단 사무국에서 뺐다.
+           사무국을 열면 1군 로스터가 바로 위에 온다. 회복 입구는 로비 CTA·킥오프 컨디션 시트 그대로. */
         formDramaHTML() + rosterHTML() +
         ((DS.V107) ? v107ClubCardsHTML() : '') +
         '<div class="card span2"><div class="card-head"><b>구단 꾸미기</b><span class="meta">이름 · 유니폼 · 엠블럼</span></div>' +
