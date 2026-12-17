@@ -167,6 +167,8 @@ def main():
         for tab in ('gold', 'sec', 'pass', 'skin', 'club'):
             pg.evaluate("(t) => DS.IAP.open(t)", tab)
             pg.wait_for_timeout(500)
+        pg.evaluate("() => DS.IAP.open('gold')")
+        pg.wait_for_timeout(600)
         en = pg.evaluate("""() => { const r = document.getElementById('m-iap');
           return { tabs: [...r.querySelectorAll('.iap-tab')].map(t => t.innerText.trim()),
             head: (r.querySelector('.iap-gate') || {}).innerText || '',

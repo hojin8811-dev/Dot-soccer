@@ -158,7 +158,7 @@ def main():
         tags = open(os.path.join(REPO, 'js/i18n/v208-tags.js'), encoding='utf-8').read()
         ck(idx.count('v=208&b=239') >= 340, 'A1 index.html 쿼리 v=208&b=239', idx.count('v=208&b=239'))
         ck('v=207&b=238' not in idx, 'A2 옛 쿼리(v=207&b=238) 0')
-        ck("dot-soccer-v208-20261217-1" in sw, 'A3 sw CACHE v208')
+        ck("dot-soccer-v208-20261217-2" in sw, 'A3 sw CACHE v208')
         ck('v=208&b=239' in man, 'A4 manifest v208')
         ck('css/v208.css?v=208&b=239' in idx and 'js/i18n/v208-tags.js?v=208&b=239' in idx, 'A5 v208.css·v208-tags.js 로드')
         ck(idx.index('v207.css') < idx.index('v208.css') and idx.index('v207-tags.js') < idx.index('v208-tags.js'),

@@ -125,6 +125,38 @@
       es: 'La recarga se suma a este club.',
       pt: 'A recarga é somada a este clube.'
     },
+    '가볍게': {
+      en: 'Light',
+      ja: 'ライト',
+      'zh-TW': '小額',
+      vi: 'Nhẹ',
+      es: 'Ligero',
+      pt: 'Leve'
+    },
+    '인기': {
+      en: 'Popular',
+      ja: '人気',
+      'zh-TW': '熱門',
+      vi: 'Phổ biến',
+      es: 'Popular',
+      pt: 'Popular'
+    },
+    '넉넉히': {
+      en: 'Large',
+      ja: 'たっぷり',
+      'zh-TW': '大容量',
+      vi: 'Nhiều',
+      es: 'Grande',
+      pt: 'Grande'
+    },
+    '최대': {
+      en: 'Max',
+      ja: '最大',
+      'zh-TW': '最大',
+      vi: 'Tối đa',
+      es: 'Máximo',
+      pt: 'Máximo'
+    },
     '1원당': {
       en: 'Per won',
       ja: '1ウォン当たり',
