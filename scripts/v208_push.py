@@ -50,7 +50,7 @@ FILES = [
     'scripts/v208_push.py',
 ]
 if DOCS:
-    FILES = ['HANDOFF.md', 'scripts/v208_live.py']
+    FILES = ['HANDOFF.md', 'scripts/v208_live.py', 'scripts/v208_live_match.py', 'scripts/v208_check.py', 'scripts/v208_push.py']
 
 
 def gh(args, payload=None):
