@@ -3510,7 +3510,7 @@
           ['보상형 광고 금화', '하루 <b>' + adRewardMax('gold') + '회</b> · 1회 <b>금화 ' + adGoldAmt() + '</b>. 팀 컨디션 회복(+' + adCondGain() + ')은 따로 하루 ' + adRewardMax('cond') + '회입니다.'],
           ['파산 보호', '<b>1~3시즌</b>은 주급을 3번 연속 못 줘도 파산하지 않습니다 — <b>[구단 이어가기]</b>를 누르면 긴급 구제 지원금 <b>1,500금화</b>가 지금 구단에 들어옵니다. <b>4시즌부터</b>는 같은 상황이 실제 파산이라 <b>[새 구단으로 재도전]</b>만 남습니다(지금 슬롯 리셋). 주급을 한 번이라도 전액 지급하면 위기 횟수는 0으로 돌아갑니다.']
         ]) +
-        '<div class="bk-note">수입 = 중계권(1부 500 · 2부 240, ×0.62 반영) + 홈 매치데이 + 스폰서 + 상금. 지출 = 1군 18명 주급 + 영입·특훈·드링크. 2군·유소년은 주급이 없습니다.</div>';
+        '<div class="bk-note">수입 = 중계권(1부 500 · 2부 215, 2부 리그 경기 ×0.92) + 홈 매치데이 + 스폰서 + 상금. 경기 수입 합계에는 자금 배율 ×0.58이 붙습니다. 지출 = 1군 18명 주급 + 영입·특훈·드링크. 2군·유소년은 주급이 없습니다.</div>';
     }
     /* ── ⑤ 대회·감독 ─────────────────────────────────── */
     if (k === 'tour') {
@@ -5220,7 +5220,7 @@
   function tutDoneNow() { return !!tutState().done; }
   function tutClose() {
     var ov = document.getElementById('m-overlay');
-    if (ov) { ov.classList.remove('on'); ov.innerHTML = ''; }
+    if (ov) { ov.classList.remove('on'); ov.innerHTML = ''; ov.style.zIndex = ''; }
     if (S && S.tut) { S.tut.step = 0; }
   }
   function tutFinish(resume) {
@@ -5243,6 +5243,13 @@
     var t = tutState(), n = TUT_STEPS.length, i;
     step = clamp(step, 0, n - 1);
     t.step = step;
+    /* v204 ④ — 가이드 카드는 반드시 눌린다: 비서 무대(#m-sec, z 58)가 혹시 함께 떠 있어도
+       가이드(#m-overlay, z 55)가 그 위로 올라와 `건너뛰기/다음` 터치를 먹히지 않는다.
+       (v203 라이브 QA: 가이드가 떠 있는 동안 진행이 막힌 것처럼 보이는 경우가 있었다) */
+    try {
+      var secOv = document.getElementById('m-sec');
+      ov.style.zIndex = (secOv && secOv.classList.contains('on')) ? '59' : '';
+    } catch (eZ) { /* 무시 */ }
     var s = TUT_STEPS[step], el = document.querySelector(s.sel);
     var ar = app.getBoundingClientRect(), r, pad = 7;
     var hl = { x: ar.width * 0.12, y: ar.height * 0.28, w: ar.width * 0.76, h: ar.height * 0.44 };
@@ -8462,7 +8469,10 @@
         muHeroHTML(prepH) +
         tcMatchHTML(prepH) +
         nextUpHTML() +
-        '</div><div class="lb-cta v201cta">' + lowXiCtaHTML() +
+        /* v204 ① — ⚠ 낮은 컨디션 띠는 따로 한 행을 차지하지 않고 은퇴/편지 줄과 같은 행에 앉는다.
+           v201~v203 은 띠가 그리드 1행을 더 먹어 히어로 복사 영역이 21px 줄어들었고, 그래서
+           `현재 N위 · 이기면 최대 N위` 줄이 아래 14px 이 잘렸다(라이브 QA 제보). */
+        '</div><div class="lb-cta v201cta">' +
         /* v201 ③ — 회복 → 자동 로테이션 → 광고 회복이 오른쪽 열로 곱게 내려간다(겹침 0).
            예전에는 자동 로테이션 칩이 히어로 그림 위에 떠 있고 광고 회복이 아래 줄에 있어
            '회복 +8 아래에 자동 로테이션이 겹쳐 보이는' 자리였다. */
@@ -8480,13 +8490,7 @@
         '<div class="v201c-ar">' + autoRotChipHTML() + '</div>' +
         (S.condition < COND_WARN && restAvailable() ? '<button class="ev v201c-rest" data-act="rest">💚 휴식 +' + restGainNow() + '</button>' : '') +
         (adRewardLeft('cond') > 0 ? '<button class="ev ad v201c-ad" data-act="adcond">' + esc(T('광고 회복 +{n} ({a}/{m})', { n: adCondGain(), a: adRewardLeft('cond'), m: adRewardMax('cond') })) + '</button>' : '') +
-        ((featOn('morale') && S.events && S.events.pending) || retireAskOf().length || ensureV78().story.pending
-          ? '<div class="v201c-events">' +
-            (featOn('morale') && S.events && S.events.pending ? '<button class="ev" data-act="eventopen">🎉 라커룸</button>' : '') +
-            (retireAskOf().length ? '<button class="ev" data-act="retireask">👋 은퇴 ' + retireAskOf().length + '</button>' : '') +
-            (ensureV78().story.pending ? '<button class="ev story" data-act="storyopen">📨 편지</button>' : '') +
-            '</div>'
-          : '') +
+        lobbyEventRowHTML() +
         '</div></div></div>';
     } else {
       heroHTML = '<div class="lb-hero"><div class="lb-hero-art"></div><div class="lb-hero-in">' +
@@ -9786,11 +9790,25 @@
     return best ? { p: best, cond: condOf(best), slot: slot.pos } : null;
   }
   /* v193 ④ — 로비 킥오프 버튼 바로 위 경고 띠(넘침 없이 한 줄, 누르면 점검 시트) */
-  function lowXiCtaHTML() {
+  function lowXiCtaHTML(short) {
     var n = lowXIList().length;
     if (!n) { return ''; }
-    return '<button class="lb-lowxi" data-act="lowxi" title="' + esc(T('컨디션 {n} 이하 선발이 있습니다 — 원클릭 최적 로테이션', { n: LOW_XI })) + '">' +
-      '⚠ ' + esc(T('컨디션 낮은 선발 {n}명', { n: n })) + ' · ' + esc(T('원클릭 최적 로테이션')) + '</button>';
+    /* v204 ① — 은퇴/편지 칩과 같은 행에 앉을 때(short)는 앞머리만 남긴다(말줄임 0). */
+    return '<button class="lb-lowxi' + (short ? ' short' : '') + '" data-act="lowxi" title="' +
+      esc(T('컨디션 {n} 이하 선발이 있습니다 — 원클릭 최적 로테이션', { n: LOW_XI })) + '">' +
+      '⚠ ' + esc(T('컨디션 낮은 선발 {n}명', { n: n })) +
+      (short ? '' : ' · ' + esc(T('원클릭 최적 로테이션'))) + '</button>';
+  }
+  /* v204 ① — 로비 CTA 마지막 행: ⚠ 낮은 컨디션 띠 + 은퇴/편지/라커룸 칩을 한 행에 모은다.
+     행을 따로 두면 히어로 복사 영역이 줄어 `현재 N위` 줄이 잘린다(v201~v203 14px). */
+  function lobbyEventRowHTML() {
+    var lx = lowXiCtaHTML(true), ev = '';
+    if (featOn('morale') && S.events && S.events.pending) { ev += '<button class="ev" data-act="eventopen">🎉 ' + esc(T('라커룸')) + '</button>'; }
+    if (retireAskOf().length) { ev += '<button class="ev" data-act="retireask">👋 ' + esc(T('은퇴')) + ' ' + retireAskOf().length + '</button>'; }
+    if (ensureV78().story.pending) { ev += '<button class="ev story" data-act="storyopen">📨 ' + esc(T('편지')) + '</button>'; }
+    if (!lx && !ev) { return ''; }
+    return '<div class="v201c-events' + (lx && ev ? ' withlow' : '') + '">' + lx +
+      (ev ? '<span class="v201c-evbox">' + ev + '</span>' : '') + '</div>';
   }
   function lowXiBodyHTML() {
     var list = lowXIList(), rows = '', i, alt, used = {};
@@ -9844,7 +9862,7 @@
       '</div>' +
       (adRewardLeft('cond') > 0
         ? '<button class="btn ghost cf cf-ad" data-act="adcond">📺 ' + T('광고 보고 회복') + ' +' + adCondGain() +
-          ' (' + adRewardLeft('cond') + '/3)</button>'
+          ' (' + adRewardLeft('cond') + '/' + adRewardMax('cond') + ')</button>'
         : '');
   }
   function conditionModalHTML(inClub, footActs) {
@@ -16415,6 +16433,49 @@
     paintEmblems(box);
   }
 
+  /* ── v204 ⑤ — 지시 스트립 약어(비한국어 6종). 좁은 두 줄 스트립에 네 값을 넣기 위한 것뿐이고,
+     드로어·마이팀에서는 정식 번역 라벨을 그대로 쓴다. 키는 지시 라벨의 한국어 원문. ── */
+  var TOUCH_ABBR = {
+    en: {
+      '수비적': 'Def', '균형': 'Bal', '공격적': 'Atk', '총공세': 'All',
+      '소극': 'Pass', '낮음': 'Low', '표준': 'Std', '강함': 'High', '전방압박': 'Press',
+      '아주 낮게': 'V.deep', '낮게': 'Deep', '높게': 'High', '아주 높게': 'V.high',
+      '밸런스': 'Bal', '좌측': 'Left', '중앙': 'Mid', '우측': 'Right'
+    },
+    ja: {
+      '수비적': '守備', '균형': '均衡', '공격적': '攻撃', '총공세': '総攻',
+      '소극': '消極', '낮음': '低', '표준': '標準', '강함': '強', '전방압박': '全プ',
+      '아주 낮게': '最低', '낮게': '低', '높게': '高', '아주 높게': '最高',
+      '밸런스': '均衡', '좌측': '左', '중앙': '中', '우측': '右'
+    },
+    'zh-TW': {
+      '수비적': '守', '균형': '衡', '공격적': '攻', '총공세': '全攻',
+      '소극': '消極', '낮음': '低', '표준': '標準', '강함': '強', '전방압박': '全壓',
+      '아주 낮게': '最低', '낮게': '低', '높게': '高', '아주 높게': '最高',
+      '밸런스': '衡', '좌측': '左', '중앙': '中', '우측': '右'
+    },
+    vi: {
+      '수비적': 'Thủ', '균형': 'Cân', '공격적': 'Công', '총공세': 'Toàn',
+      '소극': 'Thụ', '낮음': 'Thấp', '표준': 'C.bản', '강함': 'Mạnh', '전방압박': 'Ép',
+      '아주 낮게': 'R.thấp', '낮게': 'Thấp', '높게': 'Cao', '아주 높게': 'R.cao',
+      '밸런스': 'Cân', '좌측': 'Trái', '중앙': 'Giữa', '우측': 'Phải'
+    },
+    es: {
+      '수비적': 'Def', '균형': 'Equi', '공격적': 'Ofe', '총공세': 'Todo',
+      '소극': 'Pas', '낮음': 'Baja', '표준': 'Est', '강함': 'Alta', '전방압박': 'Pres',
+      '아주 낮게': 'M.atr', '낮게': 'Atr', '높게': 'Adel', '아주 높게': 'M.adel',
+      '밸런스': 'Equi', '좌측': 'Izq', '중앙': 'Cen', '우측': 'Der'
+    },
+    pt: {
+      '수비적': 'Def', '균형': 'Equi', '공격적': 'Ofe', '총공세': 'Tudo',
+      '소극': 'Pass', '낮음': 'Baixa', '표준': 'Pad', '강함': 'Forte', '전방압박': 'Pres',
+      '아주 낮게': 'M.rec', '낮게': 'Rec', '높게': 'Adia', '아주 높게': 'M.adi',
+      '밸런스': 'Equi', '좌측': 'Esq', '중앙': 'Meio', '우측': 'Dir'
+    }
+  };
+  function touchLang() {
+    try { return (DS.I18N && DS.I18N.lang) || 'ko'; } catch (e) { return 'ko'; }
+  }
   /* ── v20 ① — 라이브 터치라인 지시 UI (컴팩트 바 + 드로어) ── */
   var TOUCH_GROUPS = [
     { k: 'mentality', label: '공격 성향', opts: [['defensive', '수비적'], ['balanced', '균형'], ['attacking', '공격적'], ['allout', '총공세']] },
@@ -16457,15 +16518,25 @@
        스트립 폭이 좁아 라벨은 짧게, 배율은 한 번만 보여 준다. */
     var shotK = { defensive: 0.84, balanced: 1, attacking: 1.15, allout: 1.30 }[cur.mentality];
     if (typeof shotK !== 'number') { shotK = 1; }
-    var head = shotK === 1 ? '슛 100%' : ('슛×' + shotK.toFixed(2).replace(/0$/, ''));
+    var head = shotK === 1 ? T('슛 100%') : T('슛×{k}', { k: shotK.toFixed(2).replace(/0$/, '') });
     /* v141b — 압박 5단계의 접근 속도(%) — 엔진 TOUCH_CHASE 와 같은 값 */
     var ch = { passive: -12, low: -6, normal: 0, high: 5, gegen: 10 }[cur.pressing] || 0;
-    if (ch) { head += ' 접근' + (ch > 0 ? '+' : '') + ch + '%'; }
+    if (ch) { head += ' ' + T('접근{v}', { v: (ch > 0 ? '+' : '') + ch + '%' }); }
+    /* v204 ⑤ — 스트립은 폭 130~145px 두 줄이라 네 값을 한 줄에 넣어야 한다.
+       한국어는 화면용 줄임말(전방·아주낮게·양쪽·기본), 다른 6개 언어는 아래 약어표를 쓴다.
+       (드로어 안에서는 정식 라벨을 그대로 보여 준다 — 약어는 스트립 전용) */
     var short = { '전방압박': '전방', '아주 낮게': '아주낮게', '밸런스': '양쪽', '표준': '기본' };
-    var lab = function (k, v) { var s = touchLabelOf(k, v); return short[s] || s; };
+    var ko = koLang();
+    var abbr = TOUCH_ABBR[touchLang()] || null;
+    var lab = function (k, v) {
+      var s = touchLabelOf(k, v);
+      if (ko) { return short[s] || s; }
+      return (abbr && abbr[s]) || T(s);
+    };
     /* v97b ③ — 4항목은 구분자 좁게(가운데점 공백 없이) 붙여 한 줄에 들어가게 한다 */
-    var vals = lab('mentality', cur.mentality) + '·' + lab('pressing', cur.pressing) + '·' +
-      lab('line', cur.line) + '·' + lab('focus', cur.focus);
+    var sep = ko ? '·' : ' · ';
+    var vals = lab('mentality', cur.mentality) + sep + lab('pressing', cur.pressing) + sep +
+      lab('line', cur.line) + sep + lab('focus', cur.focus);
     return { head: head, vals: vals };
   }
   function touchSummary(cur) {
@@ -16479,17 +16550,17 @@
   }
   function touchDrawerHTML() {
     var cur = touchInit(), html = '', i, j, g;
-    html += '<div class="mt-head"><b>터치라인 지시</b><button class="mt-x" data-act="touchdrawer" aria-label="닫기">✕</button></div>';
+    html += '<div class="mt-head"><b>' + esc(T('터치라인 지시')) + '</b><button class="mt-x" data-act="touchdrawer" aria-label="' + esc(T('닫기')) + '">✕</button></div>';
     html += '<div class="mt-groups">';
     for (i = 0; i < TOUCH_GROUPS.length; i++) {
       g = TOUCH_GROUPS[i];
-      html += '<div class="mt-g" data-n="' + g.opts.length + '"><span class="mt-lbl">' + g.label + '</span><div class="mt-opts">';
+      html += '<div class="mt-g" data-n="' + g.opts.length + '"><span class="mt-lbl">' + esc(T(g.label)) + '</span><div class="mt-opts">';
       for (j = 0; j < g.opts.length; j++) {
-        html += '<button data-act="touch" data-k="' + g.k + '" data-v="' + g.opts[j][0] + '" class="' + (cur[g.k] === g.opts[j][0] ? 'on' : '') + '">' + g.opts[j][1] + '</button>';
+        html += '<button data-act="touch" data-k="' + g.k + '" data-v="' + g.opts[j][0] + '" class="' + (cur[g.k] === g.opts[j][0] ? 'on' : '') + '">' + esc(T(g.opts[j][1])) + '</button>';
       }
       html += '</div></div>';
     }
-    html += '</div><div class="mt-foot">바꾸면 침투 인원 · 슈팅 시도 · 압박 속도 · 박스 밀집도가 즉시 달라집니다</div>';
+    html += '</div><div class="mt-foot">' + esc(T('바꾸면 침투 인원 · 슈팅 시도 · 압박 속도 · 박스 밀집도가 즉시 달라집니다')) + '</div>';
     return html;
   }
   function updateTouchHud(st) {
@@ -16499,7 +16570,7 @@
     /* v29 ③ — 하단 감독 줄: 감독 성향이 아니라 지금 내가 내린 지시(성향)를 실시간으로 보여 준다 */
     var cs = document.getElementById('m-tk-style');
     if (cs && st.mentality) {
-      var lab = touchLabelOf('mentality', st.mentality);
+      var lab = T(touchLabelOf('mentality', st.mentality));
       if (cs.textContent !== lab) {
         cs.textContent = lab;
         cs.className = 'tk-style flash tone-' + st.mentality;
@@ -16627,7 +16698,7 @@
       '<div class="cmt-body" id="m-comm-body" data-act="commlog" role="button" tabindex="0" aria-label="경기 해설 기록 펼치기"></div>' +
       '<button class="tk-more" data-act="commlog" aria-label="경기 해설 기록 펼치기">로그</button>' +
       '<span class="tk-mgr">👔 ' + esc(mgr().name) + ' · <b class="tk-style" id="m-tk-style">' +
-        esc(touchLabelOf('mentality', touchInit().mentality)) + '</b> · ' + esc(S.formation) + '</span>' +
+        esc(T(touchLabelOf('mentality', touchInit().mentality))) + '</b> · ' + esc(S.formation) + '</span>' +
       '</div>';
     paintEmblems(box);
     var hand = document.getElementById('m-hand');
@@ -24965,6 +25036,31 @@
           chips: (document.getElementById('m-tl-chips') || {}).innerText || '' };
       },
       toast: function () { var b = document.getElementById('toast'); return b ? { on: b.classList.contains('on'), text: b.textContent } : null; }
+    },
+    /* ═════════ v204 QA — 로비 가림 0px · 회복 팝업 (n/2) · 백과사전 수입 문구 · 지시 약어 ═════════ */
+    v204: {
+      /* 로비 CTA 마지막 행(⚠ 낮은 컨디션 띠 + 은퇴/편지/라커룸 칩) */
+      lobbyRow: function () { return lobbyEventRowHTML(); },
+      /* ⚠ 띠만(줄임말) — 은퇴/편지 칩과 같은 행에 앉을 때 쓰는 형태 */
+      lowXiRow: function () { return lowXiCtaHTML(true); },
+      /* 회복 팝업 하단 광고 회복 버튼 문구 — 분모가 adRewardMax('cond') 인지 */
+      condRecovery: function () { return condRecoveryHTML(); },
+      adCond: function () { return { left: adRewardLeft('cond'), max: adRewardMax('cond'), gain: adCondGain() }; },
+      /* 지시 드로어 라벨·약어 — 화면 언어로 */
+      touch: function () {
+        var g = [], i, j;
+        for (i = 0; i < TOUCH_GROUPS.length; i++) {
+          var opts = [];
+          for (j = 0; j < TOUCH_GROUPS[i].opts.length; j++) { opts.push({ v: TOUCH_GROUPS[i].opts[j][0], ko: TOUCH_GROUPS[i].opts[j][1], t: T(TOUCH_GROUPS[i].opts[j][1]) }); }
+          g.push({ k: TOUCH_GROUPS[i].k, ko: TOUCH_GROUPS[i].label, t: T(TOUCH_GROUPS[i].label), opts: opts });
+        }
+        return { lang: touchLang(), groups: g, abbr: TOUCH_ABBR[touchLang()] || null, strip: touchSummary() };
+      },
+      /* 백과사전 '구단' 탭 수입 문구 길이 검사용(문자열 그대로) */
+      bookIncome: function () {
+        var b = bookBody('club'), i = b.indexOf('수입 =');
+        return i < 0 ? '' : b.slice(i, i + 200).replace(/<[^>]+>/g, '');
+      }
     },
     /* ═════════ v194 QA — QA 마감 패스(추천 컨디션 하한 · 인원 합계 · 수입 내역 · 스카우트 시드 · 결과서 태그) ══════════ */
     /* ═════════════ v198 QA — 로테이션 인원·주급 불변 · 상대 정보 단일 출처 · 지친 기준 하나 · S매치 표기=지급 · MOM EXP ═════════════ */

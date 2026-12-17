@@ -1,0 +1,63 @@
+/*! 꼬마일레븐 FC v204 — 로비 가림 0px (⚠ 낮은 컨디션 띠 ↔ `현재 N위` 줄)
+   ─ 에메랄드+골드 2.5D 톤 유지. 844×390 가로 기준. */
+
+/* ══════════════ ① 로비 CTA 마지막 행 — ⚠ 낮은 컨디션 띠 + 은퇴/편지/라커룸 칩 ══════════════
+   v201~v203: 띠가 그리드 1행(grid-row 1)을 따로 차지해 CTA 가 21px 높아졌고,
+   그만큼 히어로 복사 영역(.lb-hero-copy, overflow:hidden)이 줄어
+   `📊 현재 N위 · 이기면 최대 N위` 줄의 아래 14px 이 잘렸다(라이브 QA 제보).
+   v204: 띠와 칩을 같은 행에 앉혀 CTA 높이를 v201 그대로 둔다(가림 0px).
+   ※ v193 의 `#screen-home .lb-cta .lb-lowxi`(ID 선택자)가 height 18px·margin-bottom 4px 을
+     걸고 있어 같은 ID 사슬로 덮어써야 행 높이가 26px 로 돌아온다. */
+#screen-home .lb-cta.v201cta > .v201c-events { align-items: center; }
+#screen-home .lb-cta.v201cta > .v201c-events > .lb-lowxi {
+  flex: 1 1 100%;
+  min-width: 0;
+  height: 26px;
+  min-height: 26px;
+  margin: 0;
+  padding: 0 8px;
+  justify-content: center;
+  font-size: 8.5px;
+}
+/* 칩과 함께 앉을 때는 띠가 조금 넓게(1.6:1), 칩은 남는 폭을 나눠 쓴다 */
+#screen-home .lb-cta.v201cta > .v201c-events.withlow > .lb-lowxi { flex: 1.6 1 0; }
+#screen-home .lb-cta.v201cta > .v201c-events > .v201c-evbox {
+  display: flex;
+  gap: 4px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+html[lang="en"] #screen-home .lb-cta.v201cta > .v201c-events > .lb-lowxi,
+html[lang="ja"] #screen-home .lb-cta.v201cta > .v201c-events > .lb-lowxi,
+html[lang="zh-TW"] #screen-home .lb-cta.v201cta > .v201c-events > .lb-lowxi,
+html[lang="vi"] #screen-home .lb-cta.v201cta > .v201c-events > .lb-lowxi,
+html[lang="es"] #screen-home .lb-cta.v201cta > .v201c-events > .lb-lowxi,
+html[lang="pt"] #screen-home .lb-cta.v201cta > .v201c-events > .lb-lowxi { font-size: 8px; letter-spacing: -.3px; }
+
+/* ══════════════ ② 경기 화면 지시 스트립 · 드로어 — 비한국어 라벨(스페인어·포르투갈어가 가장 길다)이
+   잘리지 않게: 스트립은 글자를 조금 죽이고, 드로어 버튼은 두 줄을 허용한다. ══════════════ */
+html[lang="en"] #m-tl-chips .tl-vals,
+html[lang="ja"] #m-tl-chips .tl-vals,
+html[lang="zh-TW"] #m-tl-chips .tl-vals,
+html[lang="vi"] #m-tl-chips .tl-vals,
+html[lang="es"] #m-tl-chips .tl-vals,
+html[lang="pt"] #m-tl-chips .tl-vals { font-size: 7.6px; letter-spacing: -.25px; }
+html[lang="en"] #m-tl-chips .tl-num,
+html[lang="ja"] #m-tl-chips .tl-num,
+html[lang="zh-TW"] #m-tl-chips .tl-num,
+html[lang="vi"] #m-tl-chips .tl-num,
+html[lang="es"] #m-tl-chips .tl-num,
+html[lang="pt"] #m-tl-chips .tl-num { font-size: 7.4px; letter-spacing: -.2px; }
+html[lang="en"] .mt-opts button,
+html[lang="ja"] .mt-opts button,
+html[lang="zh-TW"] .mt-opts button,
+html[lang="vi"] .mt-opts button,
+html[lang="es"] .mt-opts button,
+html[lang="pt"] .mt-opts button {
+  font-size: 8.5px;
+  line-height: 1.06;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  padding: 0 2px;
+}
