@@ -9149,6 +9149,7 @@
       p = players[i];
       if (p.side !== defSide || isGK(p) || p.off) { continue; }
       d = d2(p, ball);
+      if (V211.on && p.pressNow) { d *= V211.pressHold214; } /* v214 압박 담당 유지(히스테리시스) */
       if (d < nd) { nd = d; near = { p: p, d: d }; }
       if (d <= pc.radius) { cand.push({ p: p, d: d }); }
     }
@@ -9541,6 +9542,14 @@
     }
     /* v180 ④ — 압박 군집: 2·3번째 압박수는 좌우 45도에서 에워싼다 */
     if (V180.on) { var v180p = v180PressOffset(p, tx, ty); tx = v180p.x; ty = v180p.y; }
+    /* v214 — 압박 스탠드오프: 공 중심이 아니라 골문 쪽을 막는 지점까지만 붙는다 */
+    if (V211.on && V211.pressStand214 > 0) {
+      var sdx = p.x - ball.x, sdy = p.y - ball.y, sd = Math.hypot(sdx, sdy);
+      if (sd > 0.01 && sd < V211.pressStand214 * 2.2) {
+        tx = ball.x + sdx / sd * V211.pressStand214;
+        ty = ball.y + sdy / sd * V211.pressStand214;
+      }
+    }
     p.tx = tx; p.ty = ty; p.kind = 'chase';
   }
 
@@ -11556,7 +11565,7 @@
     /* v143 — BUG-12: 세트피스에서 GK 보호를 껐더니 코너·프리킥에서 GK가 골문 밖으로 밀렸다.
        세트피스에서도 절반 반경으로는 지킨다(문전 혼전은 허용하면서 골키퍼 자리는 남긴다). */
     var guardOn = true;
-    var gkNeed = 1.6 * 2 * SPR_H * TOKEN_R;
+    var gkNeed = 1.6 * 2 * SPR_H * TOKEN_R * (V211.on ? V211.gkGuardScale214 : 1);
     var gkNeedSet = gkNeed * 0.5;
     /* v147 ⑤ — separate() 전체 보정의 프레임당 누적 상한용 시작 좌표 */
     if (V147.on) {
@@ -11599,7 +11608,7 @@
           /* v67 ② — 공을 몬 선수와의 쌍은 간격을 조금 풀어 준다. 그래야 수비수가 실제로
              붙어 압박·태클을 할 수 있고(공 소유자에게 닿는 거리 유지), 나머지 쌍은
              넓게 벌려 22명이 몰려 보이지 않는다. */
-          var sepNow = (a === ball.carrier || b === ball.carrier) ? V67.carrierSepK : SEP_K;
+          var sepNow = ((a === ball.carrier || b === ball.carrier) ? V67.carrierSepK * (V211.on ? V211.carrierSepScale214 : 1) : SEP_K * (V211.on ? V211.sepScale214 : 1));
           /* v158 ⑥ 계측 — 공 소유자와 상대(비GK)의 화면 거리를 토큰 지름 배수로 남긴다 */
           if (ball.carrier && (a === ball.carrier || b === ball.carrier)) {
             var v158o = (a === ball.carrier) ? b : a;
@@ -11946,6 +11955,7 @@
       if (actionTimer < 0.16) { actionTimer = 0.16; }
     }
     if (!isGK(p) && progressOf(p.side, p.y) < 0.62) { actionTimer *= V211.tempo213; } /* v213 빌드업·중원 판단 가속=패스 수 증가 */
+    else if (!isGK(p) && V211.on) { actionTimer *= V211.tempo214; } /* v214 파이널 서드 판단도 가속 */
     /* v82 ④ — 윙어·측면 자원이 터치라인에서 공을 잡으면 같은 쪽 풀백이 터치라인으로 올라간다
        v146 ② — 측면 오버래핑 성향이면 발동 폭·확률을 뚜렷이 올린다(지시서: 오버래핑 0.1~0.7회 → 실제 빈도) */
     if (V82.on && !isGK(p) && play.phase === 'play' &&
@@ -12564,6 +12574,8 @@
       }
       /* v49 ③ — 오버래핑 중인 풀백·윙백을 먼저 본다 */
       if (q.overlapT > 0) { score += 16; }
+      /* v214 — 받는 선수의 질: 좋은 선수가 공을 더 자주 받는다 */
+      if (V211.on && !isGK(q)) { score += (DS.subK(q.player, 'fin', 0.40) + DS.subK(q.player, 'drb', 0.40) - 2) * V211.recvQ214; }
       /* v180 ②-D — 전환 창에서는 반대편 넓은 동료에게 크게 뿌리는 패스를 먼저 본다 */
       if (V180.on && V180.chain && play.v180SwitchT > simTime && !isGK(q) && Math.abs(q.x - p.x) > 28) {
         score += 14; v180t.trig.swScore += 1;
@@ -14605,6 +14617,11 @@
       }
       if (!inBox && distOld >= 16.5 && distOld <= 30) { pShot *= V211.midShotK213; } /* v213 중거리 선택 상향 */
       if (V209.on && p.v209cK) { pShot *= p.v209cK; p.v209cK = 0; v209t.cKick = (v209t.cKick || 0) + 1; }
+      /* v214 — 능력치가 슛 '선택'에도 반영: 결정력 높은 선수가 더 때리고, 슛 라인이 막히면 덜 때린다 */
+      if (V211.on) {
+        pShot *= 1 + (DS.subK(p.player, 'fin', 0.50) - 1) * V211.finShot214;
+        if (typeof laneV84 !== 'undefined' && laneV84 && !laneV84.clear && !inSix) { pShot *= 1 - V211.laneShot214 * 0.5; }
+      }
       v48t.shotTry[p.side] += 1;
       v195t.shotGate = (v195t.shotGate || 0) + 1;
       if (inBox) { v48t.diag.boxShotTry += 1; }
@@ -14837,7 +14854,7 @@
       actionTimer = 0.22;
       return;
     }
-    if (pressure < 6 || chance(V211.passP213)) { /* v213 패스 체인 */
+    if (pressure < 6 || chance(V211.passP213 - (V211.on ? Math.max(0, dribbleSkill(p) - 0.45) * V211.dribbleSel214 : 0))) { /* v213 패스 체인 · v214 드리블 좋은 선수는 더 몬아간다 */
       if (passBall(p)) { v39t.act[p.side].pass += 1; return; }
     }
     /* 4) 드리블 */
@@ -15466,7 +15483,11 @@
     midLockLo: 18, midLockHi: 26, midLockP: 0.55, midLockOpen: 5,
     /* v213 — 득점 루트 다양화+빌드업: 중거리 선택·전환, 크로스/컷백, 패스 체인, GK 선방 완화 */
     penK213: 0.92, midShotK213: 1.10, midXgK213: 1.60, crossK213: 2.60, cutK213: 2.20,
-    passP213: 0.90, tempo213: 0.72, gkK213: 1.20, airProg213: 0.52  /* 잠금 중 공간 열린 19~25m 제한적 중거리 허용 확률 */       /* 코너 공중볼 경합 승률 배율(공격팀) */
+    passP213: 0.90, tempo213: 0.72, gkK213: 1.20, airProg213: 0.52,
+    /* v214 — 축구다움 대수술: 분리 간격을 실제 토큰 크기에 맞춤·압박 유지·능력치 선택 반영 */
+    sepScale214: 0.55, carrierSepScale214: 0.75, gkGuardScale214: 0.55,
+    pressHold214: 0.62, pressStand214: 1.1, finShot214: 0.55, laneShot214: 0.15,
+    recvQ214: 6.0, dribbleSel214: 0.35, tempo214: 0.65  /* 잠금 중 공간 열린 19~25m 제한적 중거리 허용 확률 */       /* 코너 공중볼 경합 승률 배율(공격팀) */
   };
   function blankV211() {
     return {
