@@ -1,4 +1,4 @@
-/*! 꼬마일레븐 FC v208 — 구단 상점 정식 공개 · 인앱결제(IAP) 구조
+/*! 꼬마일레븐 FC v219 — 구단 상점 정식 공개 · 인앱결제(IAP) 구조 · TWA(Play Billing) 결제 연결
    ─────────────────────────────────────────────────────────────────────────────
    호진님 지시(2026-12-17): "관리자모드 없애고 상점열어서 오픈준비" · "스킨 900원이야"
    · v208 정식 오픈 — IAP_PUBLIC = true 로 **모든 유저에게 상점이 공개**된다.
@@ -17,6 +17,10 @@
        ⑤ (v144 통합) 예전 영구 패스 2종(감독 편의 패스 · 광고 제거 패스)은 상점에서 내렸다 — 이미 산 세이브만 인정
    · 결제 브리지는 어댑터 한 곳(Bridge)에 모은다 — Android WebView(window.AndroidBilling) ·
      TWA(navigator.getDigitalGoodsService) · 테스트(시뮬레이션). 실제 청구는 브리지가 없으면 없다.
+   · v219 — TWA(Play 스토어 앱) 결제를 실제로 연다: PaymentRequest('https://play.google.com/billing') 로
+     Play 결제 시트를 띄우고 purchaseToken 을 받는다. 영구 상품은 앱 셸(BillingAck)이 acknowledgePurchase() 를
+     맡고, 소모성(금화 4종 · 성향 변경권)과 30일 감독 패스만 여기서 service.consume(token) 으로 소비해
+     다시 살 수 있게 한다. [구매 복원] 은 listPurchases() 로 영구 상품 · 진행 중인 패스 · 미소비 소모성을 확인한다.
    · 구매(권한)는 세이브와 분리해 localStorage['dot-soccer-iap-v1'] 에 남긴다 — 세이브 슬롯을
      바꾸거나 게임을 초기화해도 산 상품은 그대로다(비소모성 상품의 정석).
    ───────────────────────────────────────────────────────────────────────────── */
@@ -250,7 +254,7 @@
   }
 
   /* ═════════════════════════ 2. 권한 저장 (세이브와 분리) ═════════════════════════ */
-  function blank() { return { v: 1, owns: {}, ad: { n: 0, shown: 0, last: -1 }, log: [], tk: { personality: 0 } }; }  var ST = null;
+  function blank() { return { v: 1, owns: {}, ad: { n: 0, shown: 0, last: -1 }, log: [], tk: { personality: 0 }, rw: { day: '', gold: 0, cond: 0, scout: 0, skip: 0 } }; }  var ST = null;
   function store() {
     if (ST) { return ST; }
     try {
@@ -304,6 +308,14 @@
     for (k in o) { if (o.hasOwnProperty(k) && o[k] && o[k].on !== false) { c++; } }
     return c;
   }
+  /* v219 — 이 Play 구매 토큰으로 이미 상품을 지급했는지(복원 때 같은 소모성 토큰을 두 번 주지 않게) */
+  function tokenSeen(token) {
+    if (!token) { return false; }
+    var l = store().log || [], o = store().owns || {}, i, k;
+    for (i = 0; i < l.length; i++) { if (l[i] && l[i].token === token) { return true; } }
+    for (k in o) { if (o.hasOwnProperty(k) && o[k] && o[k].token === token) { return true; } }
+    return false;
+  }
   function grant(id, src, token) {
     var p = productOf(id), st = store(), t = Date.now();
     if (!p) { return { ok: false, error: 'unknown_product' }; }
@@ -318,7 +330,7 @@
     /* v138 — 이용권도 소모성: 장수만 늘리고 owns 에는 남기지 않는다 */
     if (p.kind === 'ticket') {
       var stT = store();
-      stT.log.push({ t: t, id: id, k: 'ticket', src: src || 'test', n: 1 });
+      stT.log.push({ t: t, id: id, k: 'ticket', src: src || 'test', n: 1, token: token || '' });
       while (stT.log.length > 60) { stT.log.shift(); }
       persist();
       var cnt = ticketAdd(p.tk, 1);
@@ -383,7 +395,7 @@
      여기서는 구매 이력만 남긴다(소모성 · 반복 구매). */
   function grantGold(p, src, token) {
     var st = store(), t = Date.now(), out = { ok: true, product: p, consumable: true, gold: p.gold || 0 };
-    st.log.push({ t: t, id: p.id, k: 'gold', src: src || 'test', gold: p.gold || 0 });
+    st.log.push({ t: t, id: p.id, k: 'gold', src: src || 'test', gold: p.gold || 0, token: token || '' });
     while (st.log.length > 60) { st.log.shift(); }
     try {
       if (DS.game && DS.game.iap && DS.game.iap.goldCharge) {
@@ -421,8 +433,76 @@
        window.AndroidBilling.purchase(sku)  → 'ok' | 'cancel' | 'fail'  (동기로 돌려주거나)
        window.DS_IAP_RESULT(ok, sku, token, err)  ← 비동기 콜백(있으면 이쪽을 먼저 쓴다)
        window.AndroidBilling.restore()      → JSON 문자열 [{sku, token}, ...]
-     Play TWA — navigator.getDigitalGoodsService('https://play.google.com/billing')
-       .listPurchases() 로 복원, 결제는 Play 결제 시트가 맡는다(여기서는 확인만). */
+     Play TWA — v219: PaymentRequest(supportedMethods 'https://play.google.com/billing', data.sku) 로
+       Play 결제 시트를 띄워 purchaseToken 을 받고, 소모성·기간제만 service.consume(token) 으로 소비한다.
+       복원은 navigator.getDigitalGoodsService('https://play.google.com/billing').listPurchases(). */
+  var TWA_STORE = 'https://play.google.com/billing';
+  /* v219 — Play TWA 에서 결제 뒤 반드시 서비스가 consume(token) 해야 하는 상품(다시 팔 수 있어야 하는 것):
+       금화 4종 · 성향 변경권 = 소모성(반복 구매) · pass_30d = 30일 뒤 만료되어 재구매해야 하는 기간제.
+     영구 상품(비서 단품·번들·입문 팩·구단주 팩·슬롯·스킨)은 앱 셸(BillingAck)이 acknowledgePurchase() 만 하고
+     여기서 consume 하지 않는다 — consume 하면 다시 살 수 있는 상품이 되어 버린다. */
+  var TWA_CONSUME = {
+    gold_1200: 1, gold_3300: 1, gold_5500: 1, gold_9900: 1,
+    personality_ticket: 1,
+    pass_30d: 1
+  };
+  function twaConsumable(id) { return !!TWA_CONSUME[id]; }
+  function twaConsumeSkus() {
+    var out = [], k;
+    for (k in TWA_CONSUME) { if (TWA_CONSUME.hasOwnProperty(k)) { out.push(k); } }
+    return out;
+  }
+  function twaService() {
+    if (!(global.navigator && typeof global.navigator.getDigitalGoodsService === 'function')) {
+      return global.Promise ? global.Promise.reject(new Error('no_digital_goods')) : null;
+    }
+    return global.navigator.getDigitalGoodsService(TWA_STORE);
+  }
+  /* Play 에서 구매 토큰을 소비한다(다시 살 수 있게). 성공 cb(true) · 실패 cb(false, 이유) */
+  function twaConsume(token, cb) {
+    cb = cb || function () {};
+    if (!token) { return cb(false, 'no_token'); }
+    if (!global.Promise) { return cb(false, 'no_promise'); }
+    try {
+      twaService().then(function (svc) {
+        if (!svc || typeof svc.consume !== 'function') { return cb(false, 'no_consume'); }
+        return svc.consume(token).then(function () { cb(true); });
+      }).catch(function (e) { cb(false, String((e && e.message) || e || 'consume_fail')); });
+    } catch (e2) { cb(false, String(e2)); }
+  }
+  /* Play 결제 시트(PaymentRequest + Digital Goods API) — 결과는 fin({ok, token, sku, cancel, error}) */
+  function twaPay(id, fin) {
+    var p = productOf(id), PR = global.PaymentRequest;
+    if (!p) { fin({ ok: false, error: 'unknown_product' }); return; }
+    if (typeof PR !== 'function' || !global.Promise) { fin({ ok: false, error: 'play_billing_unavailable' }); return; }
+    var req;
+    try {
+      req = new PR(
+        [{ supportedMethods: TWA_STORE, data: { sku: id } }],
+        { total: { label: (p.name || '꼬마일레븐 FC'), amount: { currency: 'KRW', value: String(p.price) } } }
+      );
+    } catch (e1) { fin({ ok: false, error: 'play_billing_unavailable' }); return; }
+    var can = true;
+    try { can = req.canMakePayment ? req.canMakePayment() : true; } catch (e2) { can = true; }
+    global.Promise.resolve(can).then(function (able) { return able !== false; }, function () { return true; }).then(function (able) {
+      if (!able) { fin({ ok: false, error: 'play_billing_unavailable' }); return; }
+      return req.show().then(function (resp) {
+        var det = (resp && resp.details) || {};
+        var token = det.purchaseToken || det.token || '';
+        var sku = det.itemId || det.sku || id;
+        try { if (resp && resp.complete) { resp.complete('success'); } } catch (e3) { /* 무시 */ }
+        global.__DS_IAP_TWA_LAST = { sku: sku, token: token ? (String(token).slice(0, 10) + '…') : '' };
+        if (!token) { fin({ ok: false, error: 'no_token' }); return; }
+        if (sku && sku !== id) { fin({ ok: false, error: 'sku_mismatch' }); return; }
+        fin({ ok: true, token: token, sku: sku });
+      });
+    }).catch(function (e4) {
+      var nm = String((e4 && (e4.name || e4.code)) || '');
+      var msg = String((e4 && e4.message) || e4 || '');
+      if (/abort/i.test(nm) || /abort|cancel/i.test(msg)) { fin({ ok: false, cancel: true }); return; }
+      fin({ ok: false, error: 'play_billing_failed: ' + (msg || nm || 'error') });
+    });
+  }
   var Bridge = {
     kind: function () {
       try {
@@ -461,9 +541,9 @@
         return;
       }
       if (k === 'twa') {
-        /* TWA: 실제 결제는 Play 결제 시트가 뜬다 — 여기서는 결제 후 권한 확인만 한다.
-           (웹에서 결제 시트를 띄우는 API 는 없으므로, 앱이 결제를 마치고 돌아오면 listPurchases 로 확인) */
-        fin({ ok: false, error: 'twa_confirm_needed' });
+        /* v219 — TWA: PaymentRequest('https://play.google.com/billing') 로 Play 결제 시트를 띄운다.
+           결제가 끝나면 response.details.purchaseToken 을 돌려받아 fin({ok:true, token}) → doBuy 가 지급·consume. */
+        twaPay(id, fin);
         return;
       }
       /* v208 — 브리지 없음(일반 웹) = **지급 없음**. 예전엔 0.55초 뒤 성공 처리해 공짜로 지급됐다. */
@@ -482,12 +562,12 @@
       }
       if (k === 'twa') {
         try {
-          global.navigator.getDigitalGoodsService('https://play.google.com/billing').then(function (svc) {
-            if (!svc || !svc.listPurchases) { return cb({ ok: false, list: [], error: 'no_service' }); }
+          twaService().then(function (svc) {
+            if (!svc || !svc.listPurchases) { return cb({ ok: false, list: [], error: 'play_billing_unavailable' }); }
             return svc.listPurchases().then(function (arr) {
               cb({ ok: true, list: (arr || []).map(function (x) { return { sku: x.itemId || x.sku, token: x.purchaseToken || '' }; }) });
             });
-          }).catch(function (e3) { cb({ ok: false, list: [], error: String(e3) }); });
+          }).catch(function (e3) { cb({ ok: false, list: [], error: 'play_billing_unavailable' }); });
         } catch (e4) { cb({ ok: false, list: [], error: String(e4) }); }
         return;
       }
@@ -1153,11 +1233,23 @@
         if (r && r.cancel) { toast('결제를 취소했습니다'); }
         else if (r && r.error === 'no_bridge') { noticeStore(); }   /* v208 — 브리지 없음: 안내만 */
         else if (r && r.error === 'twa_confirm_needed') { toast('Play 결제 시트에서 결제를 마친 뒤 [구매 복원]을 눌러 주세요'); }
+        /* v219 — TWA 결제 실패를 유저 말로 */
+        else if (r && r.error === 'play_billing_unavailable') { toast('Play 스토어 결제를 시작할 수 없습니다 · Play 스토어 앱과 계정을 확인해 주세요'); }
+        else if (r && r.error === 'no_token') { toast('결제 정보를 받지 못했습니다 · 잠시 뒤 [구매 복원]을 눌러 주세요'); }
+        else if (r && r.error === 'sku_mismatch') { toast('결제한 상품 정보가 맞지 않습니다 · [구매 복원]으로 확인해 주세요'); }
         else { toast('결제를 마치지 못했습니다 · ' + ((r && r.error) || '알 수 없는 오류')); }
         return;
       }
       var g = grant(id, Bridge.kind(), r.token);
       render();
+      if (g.ok && Bridge.kind() === 'twa' && r.token && twaConsumable(id)) {
+        /* v219 — TWA 소모성(금화·성향 변경권)·30일 패스는 지급 뒤 Play 에서 소비해야 다시 살 수 있다.
+           실패해도 지급은 이미 끝났고, 같은 토큰은 [구매 복원] 이 다시 찾아 consume 한다. */
+        twaConsume(r.token, function (okC, errC) {
+          global.__DS_IAP_CONSUME_LAST = okC ? 'ok' : String(errC || 'fail');
+          if (!okC) { toast('결제는 완료됐지만 상품 마무리가 늦어지고 있습니다 · 잠시 뒤 [구매 복원]을 눌러 주세요'); }
+        });
+      }
       if (g.ok) {
         if (p.kind === 'gold') {
           toast('✅ 금화 ' + num(g.gold) + ' 충전 완료' + (g.money != null ? ' — 보유 ' + num(g.money) : ''));
@@ -1184,20 +1276,35 @@
     if (!visible()) { return false; }
     if (!payable()) { noticeStore(); return false; }   /* v208 — 브리지 없으면 복원도 스토어 앱에서만 */
     Bridge.restore(function (r) {
-      if (!r || !r.ok) { toast('구매 복원에 실패했습니다 · ' + ((r && r.error) || '')); return; }
-      var list = r.list || [], i, id, n = 0, miss = 0;
+      if (!r || !r.ok) {
+        if (r && r.error === 'play_billing_unavailable') { toast('구매 복원을 할 수 없습니다 · Play 스토어 앱과 계정을 확인해 주세요'); return; }
+        toast('구매 복원에 실패했습니다 · ' + ((r && r.error) || '')); return;
+      }
+      var list = r.list || [], i, id, tok, pd0, n = 0, miss = 0, consumeList = [];
+      var isTwa = (Bridge.kind() === 'twa');
       for (i = 0; i < list.length; i++) {
         id = list[i] && (list[i].sku || list[i].id || list[i].itemId);
+        tok = (list[i] && list[i].token) || '';
         if (!id || !productOf(id)) { miss += 1; continue; }
-        /* v131 — 금화 충전(소모성)은 스토어 구매 복원 대상이 아니다(다시 지급하면 두 배) */
-        var pd0 = productOf(id);
-        if (pd0 && pd0.kind === 'gold') { continue; }
+        pd0 = productOf(id);
+        /* v219 — TWA 에 아직 남아 있는 소모성(금화·성향 변경권)·기간제 패스(30일) 구매 = 결제는 됐는데
+           지급/소비(consume)를 마치지 못한 건. 같은 토큰을 이미 지급했으면 다시 주지 않고 consume 만 한다. */
+        if (isTwa && twaConsumable(id)) {
+          if (tok && !tokenSeen(tok) && grant(id, 'twa_restore', tok).ok) { n += 1; }
+          if (tok) { consumeList.push(tok); }
+          continue;
+        }
+        /* v131 — 소모성(금화 충전·성향 변경권)은 스토어 구매 복원 대상이 아니다(다시 지급하면 두 배) */
+        if (pd0 && (pd0.kind === 'gold' || pd0.kind === 'ticket')) { continue; }
         if (owns(id)) { continue; }
-        if (grant(id, 'restore', list[i].token || '').ok) { n += 1; }
+        if (grant(id, 'restore', tok).ok) { n += 1; }
       }
       render();
       if (!n) { toast(list.length ? '이미 모두 복원되어 있습니다' : '복원할 구매가 없습니다'); }
       else { toast('구매 복원 — ' + n + '개 상품을 다시 열었습니다'); }
+      for (i = 0; i < consumeList.length; i++) {
+        twaConsume(consumeList[i], function (okC, errC) { global.__DS_IAP_CONSUME_LAST = okC ? 'ok' : String(errC || 'fail'); });
+      }
       if (miss) { global.__DS_IAP_RESTORE_MISS = miss; }
     });
     return true;
@@ -1334,6 +1441,8 @@
     askBuy: askBuy,
     buy: doBuy,
     bridge: Bridge,
+    /* v219 — TWA(Play Billing) 소모성 SKU 목록(검수·Console 등록 대조용) */
+    twaConsumables: twaConsumeSkus,
     /* 광고 제어 — game.js 가 리그 경기 시작 때 부른다 */
     adDue: adDue,
     adShow: adShow,

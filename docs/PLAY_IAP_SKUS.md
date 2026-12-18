@@ -1,4 +1,4 @@
-# 《꼬마일레븐 FC》 Google Play 인앱 상품 ID 표 (v175)
+# 《꼬마일레븐 FC》 Google Play 인앱 상품 ID 표 (v175 · TWA 결제 갱신 v219)
 
 Google Play Console 에 등록하는 상품 ID 는 **앱 안의 상품 id 와 똑같이** 쓴다.
 `js/iap.js` 의 `allProducts()` 가 만드는 id 가 그대로 Play `productId` / `sku` 이고,
@@ -61,4 +61,18 @@ Google Play Console 에 등록하는 상품 ID 는 **앱 안의 상품 id 와 �
 2. `sec_bundle`·`starter_900`·비서 단품 13종은 **비소모성(한 번 구매 후 재구매 불가)** 으로 등록한다.
    - 앱은 구매 권한을 `localStorage['dot-soccer-iap-v1'].owns` 에 남기고, 이미 보유하면 구매 버튼을 비활성(`보유 완료`)으로 바꾼다.
 3. `gold_*`·`personality_ticket` 은 소모성이라 구매 복원(`restore`) 대상에서 제외된다(중복 지급 방지).
-4. 테스트 결제는 `IAP_TEST = true` 이고 결제 브리지가 없으면 실제 청구가 없다. 출시 때 `IAP_PUBLIC = true` 한 줄로 상점을 공개한다.
+4. 상점 공개는 `IAP_PUBLIC = true`(v208~), 테스트 결제 시뮬레이션(`IAP_TEST`)은 폐지됐다 — 스토어 브리지가 없으면 지급 0.
+
+## 5. Play TWA(스토어 앱) 결제 동작 — v219
+
+TWA(`kr.moonji.elevenfc`) 안에서는 `PaymentRequest('https://play.google.com/billing', data: { sku })` 로 Play 결제 시트를 띄우고,
+결제가 끝나면 `response.details.purchaseToken` 을 받아 지급한다. Play Console 의 **인앱 상품(일회성)** 으로 등록한다(구독 상품 아님).
+
+| 구분 | Play 상품 ID | 결제 뒤 Play 처리 |
+|---|---|---|
+| **소모성 (TWA 에서 `service.consume(token)`)** | `gold_1200` · `gold_3300` · `gold_5500` · `gold_9900` · `personality_ticket` · `pass_30d` | 앱(JS)이 지급 직후 소비 → 같은 상품을 다시 살 수 있다. `pass_30d` 는 30일 만료 뒤 재구매를 위해 소비한다. |
+| **영구 (consume 안 함)** | `sec_bundle` · `starter_900` · 비서 단품 13종 · `owner_pack` · `slot_2`~`slot_5` · 스킨 8종 | 앱 셸(`BillingAck`)이 `acknowledgePurchase()` 만 한다 → `listPurchases()` 에 남아 [구매 복원] 으로 되살아난다. |
+
+- 소모성 목록은 `js/iap.js` 의 `TWA_CONSUME` 한 곳에서만 정한다(`DS.IAP.twaConsumables()` 로 읽는다).
+- [구매 복원] 은 `service.listPurchases()` 를 읽어 ① 영구 상품·진행 중인 30일 패스를 권한에 복원하고 ② 아직 소비되지 않은 소모성(결제는 됐는데 consume 이 실패한 건)은 같은 토큰이면 한 번만 지급하고 다시 `consume()` 한다.
+- `pass_30d` 는 소모성으로 등록해야 한다 — 영구 상품으로 등록하면 만료 뒤 다시 살 수 없다.

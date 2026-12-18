@@ -974,7 +974,9 @@ main {
   border: 1px solid rgba(200, 241, 105, .3);
   color: #eaffd0; font-size: 11px; font-weight: 700; text-align: center;
   box-shadow: 0 10px 24px rgba(0,0,0,.4);
-  opacity: 0; pointer-events: none; z-index: 60;
+  opacity: 0; pointer-events: none;
+  /* v219 — 상점 모달(#m-iap 240)·광고(#m-iap-ad 245 · #m-iap-rw 246) 위에 뜨게. 타이틀(250)·가로 회전 안내(300) 아래 */
+  z-index: 248;
   transition: opacity .18s ease, transform .18s ease;
 }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
