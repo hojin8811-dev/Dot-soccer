@@ -4754,7 +4754,8 @@
      · bench: 33세+ 노쇠 시작 나이(DS.AGING_START) */
   DS.V106 = {
     staminaMax: 100,
-    benchRecover: 16,
+    /* v210 — 벤치 회복 16 → 18: 컨디션 45 하한 고착·저컨디션 게이트 과다 완화(호진님 v208 3시즌 QA P0). */
+    benchRecover: 18,
     gate: 30,
     drinkPrice: 600,
     drinkGain: 10,

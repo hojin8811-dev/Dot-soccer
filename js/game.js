@@ -77,6 +77,13 @@
      v27 — 2부 90→120. v103 — 2부 120→180 · 1부 260→320.
      v114 — 장기 밸런스: 1부 320→500 · 2부 180→240. 15시즌 실측에서 중계권이 리그·순위와
      무관하게 평평해 '성장할수록 적자'가 고정됐다. cash() ×0.70 를 거쳐 실효 +126/경기(1부). */
+  /* v210 — P0 2부 경제·컨디션 완화 스위치(A/B 검수용, v209 P1/P2 와 같은 방식).
+     on=false 면 v209 값(2부 계수 0.92 · 소모 10~12/13~15/15~18 · 벤치 16)으로 되돌린다.
+     2부 리그 경기 수당 배율: v201 0.92 인하 → **1.15**. v208 3시즌 QA 실측에서 2부 라운드
+     수입−주급이 0원 안팎(S1 +1 · S2 −125 · S3 −99)이라 시즌 상금 없이 영입·드링크가 막혔다.
+     1부는 기존 균형 유지(배율 1) — 2부 중위권(주급 1,200~1,400) 기준 라운드당 +150~+350원 흑자.
+     0.92 → 1.15 는 수입 ×1.25 로, v208 실측 라운드 수입 1,140~1,320 → 1,420~1,650 이 된다. */
+  var V210 = { on: true, div2K: 1.15, condCost: { W: [9, 11], D: [11, 13], L: [13, 16] }, benchRecover: 18 };
   /* ═════════ v98 ⑨ — 경제 긴축 ═════════
      호진님: "돈 버는건 좀더 쪼였으면해 너무 잘벌려" (시즌 2 시작에 5만+)
      경기 수입·시즌/컵 상금 등 주요 현금 유입을 35% 줄인다(×0.65).
@@ -2561,6 +2568,9 @@
      3R(두 경기 완료 후): 클럽 · S매치 · 유소년 · 전체 기능 개방.
      v208 — `?unlock=1` · `?onboard=skip` URL 해금도 잠갔다(오픈 빌드). 단계는 경기로만 오른다. */
   var ONBOARD_URL_SKIP = false;
+  /* v210 ③ — 경기·하프타임 중에는 2R/3R 해금 비서 1컷(onboardCutOpen)을 열지 않고 보류했다가
+     로비로 돌아오면 띄운다(미미 점검: 경기 위에 해금 시트가 겹침). */
+  var ONBOARD_CUT_PENDING = false;
   var ONBOARD_LOCKS = {
     shop: { stage: 2, label: '이적시장' },
     scout: { stage: 2, label: '스카우팅' },
@@ -3185,7 +3195,7 @@
       /* v26 — 로비에서도 BGM·소리를 바로 끄고 켜는 토글 */
       '<button class="tb-chip tb-snd" data-act="soundsheet" aria-label="' + esc(T('사운드 설정')) + '" title="' + esc(T('사운드 설정')) + '"></button>' +
       /* v108 — 언어 바꾸기(7개국). 어느 화면에서든 상단바에서 연다 */
-      '<button class="tb-chip tb-lang" data-iabtn="1" aria-label="' + DS.I18N.t('언어 바꾸기') + '" title="' + DS.I18N.t('언어 바꾸기') + '">🌐<em>' + DS.I18N.lang + '</em></button>' +
+      '<button class="tb-chip tb-lang" data-iabtn="1" aria-label="' + T('언어 바꾸기') + '" title="' + T('언어 바꾸기') + '">🌐<em>' + ((DS.I18N && DS.I18N.lang) || 'ko') + '</em></button>' +
       '</div>';
     paintSndChip(h);
     paintEmblems(h);
@@ -3477,7 +3487,7 @@
         bkSec('💚', '컨디션 규칙', '선발 평균이 게이트를 정한다') +
         bkRows([
           ['경기 후 소모 (뛴 선수)', '승 <b>−' + COND_COST.W[0] + '~' + COND_COST.W[1] + '</b> · 무 <b>−' + COND_COST.D[0] + '~' + COND_COST.D[1] + '</b> · 패 <b>−' + COND_COST.L[0] + '~' + COND_COST.L[1] + '</b>'],
-          ['벤치 (안 뛴 7명)', '다음 경기 전 <b>+16</b> 자동 회복'],
+          ['벤치 (안 뛴 7명)', '다음 경기 전 <b>+' + DS.V106.benchRecover + '</b> 자동 회복'],
           ['메디컬 센터', '경기 후 <b>+4</b> (고정 Lv.2)'],
           ['킥오프 게이트', '선발 평균 <b>30</b> 미만이면 킥오프가 잠깁니다 — 휴식·드링크로 30 이상을 채우면 열립니다.'],
           ['무료 팀 휴식', '라운드당 <b>1회</b> · 전원 <b>+' + REST_GAIN + '</b>'],
@@ -3519,7 +3529,7 @@
           ['보상형 광고 금화', '하루 <b>' + adRewardMax('gold') + '회</b> · 1회 <b>금화 ' + adGoldAmt() + '</b>. 팀 컨디션 회복(+' + adCondGain() + ')은 따로 하루 ' + adRewardMax('cond') + '회입니다.'],
           ['파산 보호', '<b>1~3시즌</b>은 주급을 3번 연속 못 줘도 파산하지 않습니다 — <b>[구단 이어가기]</b>를 누르면 긴급 구제 지원금 <b>1,500금화</b>가 지금 구단에 들어옵니다. <b>4시즌부터</b>는 같은 상황이 실제 파산이라 <b>[새 구단으로 재도전]</b>만 남습니다(지금 슬롯 리셋). 주급을 한 번이라도 전액 지급하면 위기 횟수는 0으로 돌아갑니다.']
         ]) +
-        '<div class="bk-note">수입 = 중계권(1부 500 · 2부 215, 2부 리그 경기 ×0.92) + 홈 매치데이 + 스폰서 + 상금. 경기 수입 합계에는 자금 배율 ×0.58이 붙습니다. 지출 = 1군 18명 주급 + 영입·특훈·드링크. 2군·유소년은 주급이 없습니다.</div>';
+        '<div class="bk-note">수입 = 중계권(1부 500 · 2부 215, 2부 리그 경기 ×' + V210.div2K + ') + 홈 매치데이 + 스폰서 + 상금. 경기 수입 합계에는 자금 배율 ×0.58이 붙습니다. 지출 = 1군 18명 주급 + 영입·특훈·드링크. 2군·유소년은 주급이 없습니다.</div>';
     }
     /* ── ⑤ 대회·감독 ─────────────────────────────────── */
     if (k === 'tour') {
@@ -3659,8 +3669,11 @@
   }
   function onboardCutOpen(stage) {
     if (!document.getElementById('m-sec')) { return false; }
+    /* v210 ③ — 경기 화면·하프타임 시트가 떠 있는 동안에는 열지 않고 보류한다(로비 복귀 때 renderHome 이 이어서 연다) */
+    if (secTutBlockedByMatch()) { ONBOARD_CUT_PENDING = true; return false; }
     stage = stage || onboardCutPending();
     if (!stage) { return false; }
+    ONBOARD_CUT_PENDING = false;
     secStagePaint('a', onboardCutPanelHTML(stage));
     return true;
   }
@@ -4007,17 +4020,17 @@
         '<span class="fdc-f">' + c.flag + '</span>' +
         '<b class="fdc-n">' + esc(nm) + '</b>' +
         '<em class="fdc-k">' + c.code + '</em>' +
-        '<span class="fdc-l">' + DS.I18N.t('1·2부 리그 39팀') + '</span></button>';
+        '<span class="fdc-l">' + T('1·2부 리그 39팀') + '</span></button>';
     }
     return '<div class="fdw-wrap fdc-wrap">' +
       '<div class="st-head"><div class="st-who"><span class="st-face" style="' + secFaceBg(secCur()) + '"></span>' +
         '<b class="st-nm">' + esc(secCur().name) + '</b><span class="st-role">' + esc(secCur().role) + '</span></div>' +
-        '<div class="st-step"><i class="on"></i><em>' + DS.I18N.t('창단식') + '</em></div></div>' +
-      '<h1 class="st-title">' + DS.I18N.t('감독님, 어느 나라에서 첫 휘슬을 불까요?') + '</h1>' +
-      '<div class="st-say">“' + DS.I18N.t('국기 하나만 골라 주세요. 그 나라 1·2부 리그와 선수 이름이 자동으로 만들어집니다. 나중에 새 게임을 시작할 때 다시 고를 수 있습니다.') + '”</div>' +
+        '<div class="st-step"><i class="on"></i><em>' + T('창단식') + '</em></div></div>' +
+      '<h1 class="st-title">' + T('감독님, 어느 나라에서 첫 휘슬을 불까요?') + '</h1>' +
+      '<div class="st-say">“' + T('국기 하나만 골라 주세요. 그 나라 1·2부 리그와 선수 이름이 자동으로 만들어집니다. 나중에 새 게임을 시작할 때 다시 고를 수 있습니다.') + '”</div>' +
       '<div class="fdc-grid">' + cards + '</div>' +
-      '<div class="st-foot"><span class="st-hint">' + DS.I18N.t('구단·선수 이름은 모두 창작이라 실존 팀·선수와 관계없습니다') + '</span>' +
-        '<div class="st-btns"><button class="st-btn" data-act="fdcountry" data-c="KR">' + DS.I18N.t('한국으로 시작') + '</button></div></div></div>';
+      '<div class="st-foot"><span class="st-hint">' + T('구단·선수 이름은 모두 창작이라 실존 팀·선수와 관계없습니다') + '</span>' +
+        '<div class="st-btns"><button class="st-btn" data-act="fdcountry" data-c="KR">' + T('한국으로 시작') + '</button></div></div></div>';
   }
   function fdCountryOpen() {
     if (!document.getElementById('m-sec')) { return false; }
@@ -4068,7 +4081,7 @@
         '<div class="st-step"><i class="on"></i><em>창단식</em></div></div>' +
       /* v181 ② — 제목을 **한 문장 키**로 옮긴다. 예전에는 '감독님, 우리' 조각만 사전에 있어
          'Director, we clubis founded' 처럼 조각번역으로 깨졌다. */
-      '<h1 class="st-title">' + DS.I18N.t('감독님, 우리 <b>구단</b>을 창단합니다') + '</h1>' +
+      '<h1 class="st-title">' + T('감독님, 우리 <b>구단</b>을 창단합니다') + '</h1>' +
       '<div class="st-say">“감독님, 지갑은 얇아도 이름은 길게 짓는 게 좋습니다. 우리 구단 이름과 유니폼부터 정하고 시작하실까요?”</div>' +
       '<div class="fdw-body"><div class="fdw-left">' +
         '<div class="fdw-field"><label for="fdw-name">구단명</label>' +
@@ -4605,7 +4618,7 @@
         '<b class="st-nm">' + esc(secCur().name) + '</b><span class="st-role">' + esc(secCur().role) + '</span></div>' +
         '<div class="st-step"><i class="on"></i><i class="on"></i><i></i><em>3 / 3</em></div></div>' +
       '<h1 class="st-title">창단 선수 뽑기 — 카드 다섯 장을 뒤집어 보세요</h1>' +
-      '<div class="st-say">“' + DS.I18N.t('{n} 감독님과 함께할 다섯 명을 모셨습니다. 뽑기는 운이지만, 키우는 건 실력입니다. 직접 뒤집어 주세요!', { n: esc(T(m.name)) }) + '”</div>' +
+      '<div class="st-say">“' + T('{n} 감독님과 함께할 다섯 명을 모셨습니다. 뽑기는 운이지만, 키우는 건 실력입니다. 직접 뒤집어 주세요!', { n: esc(T(m.name)) }) + '”</div>' +
       '<div class="fdd-grid">' + cards + '</div>' +
       '<div class="st-foot"><span class="st-hint">' + fdDraftHintHTML(n, hasCF) + '</span>' +
         '<div class="st-btns">' +
@@ -7749,7 +7762,7 @@
     html += '<div class="mu-dex-top"><b>' + esc(S.formation) + '</b><span>' +
       esc((DS.FORMATIONS[S.formation] || {}).tag || '') + ' · ' + esc(DS.formationLineup(S.formation)) + '</span></div>' +
       /* v181 ⑬ — <b> 로 쪼개져 조각번역되던 문단을 한 문장 키로(값에 <b> 포함). */
-      '<div class="mu-dex-lead">' + DS.I18N.t('상대 포메이션별 유불리입니다. <b>⚡ 우위</b>면 그 포메이션으로 나가고, <b>⚠ 열세</b>면 지시(라인·압박·루트)를 바꿔 상대 약점을 찌르세요.') + '</div>';
+      '<div class="mu-dex-lead">' + T('상대 포메이션별 유불리입니다. <b>⚡ 우위</b>면 그 포메이션으로 나가고, <b>⚠ 열세</b>면 지시(라인·압박·루트)를 바꿔 상대 약점을 찌르세요.') + '</div>';
     for (i = 0; i < keys.length; i++) {
       k = keys[i];
       if (k === DS.familyOf(S.formation)) { continue; }
@@ -7762,7 +7775,7 @@
         '<div class="mu-dex-t">' + esc(tp.short) + '<em>' + esc(tp.short2) + '</em></div>' +
         '</div>';
     }
-    html += '<div class="mu-dex-note">' + DS.I18N.t('상성 1점 ≈ OVR 5점. 단, 지시가 포메이션 문법과 맞아야 보정이 온전히 붙습니다 (궁합 100% = 상성 100%, 25% 미만이면 상성 보너스 0).') + '</div>';
+    html += '<div class="mu-dex-note">' + T('상성 1점 ≈ OVR 5점. 단, 지시가 포메이션 문법과 맞아야 보정이 온전히 붙습니다 (궁합 100% = 상성 100%, 25% 미만이면 상성 보너스 0).') + '</div>';
     setSheet('포메이션 상성 도감', html, 'mu-sheet');
   }
 
@@ -8424,6 +8437,11 @@
     if (SEC_TUT_PENDING && !secTutBlockedByMatch()) {
       SEC_TUT_PENDING = false;
       try { global.setTimeout(function () { secTutMaybeStart(); }, 700); } catch (eSt2) { /* 무시 */ }
+    }
+    /* v210 ③ — 경기·하프타임 중이라 보류한 2R·3R 해금 1컷은 로비로 돌아온 뒤에 띄운다 */
+    if (ONBOARD_CUT_PENDING && onboardCutPending() && !secTutBlockedByMatch() && !document.querySelector('#modal.on')) {
+      ONBOARD_CUT_PENDING = false;
+      try { global.setTimeout(function () { onboardCutOpen(); }, 420); } catch (eObP) { /* 무시 */ }
     }
     if (S.seasonOver && !S.seasonReview) { ensureSeasonReview(); }
     var secBar = secBannerHTML();
@@ -9776,6 +9794,9 @@
      같은/비슷한 자리 벤치와 1:1로 바꿔 준다(포지션 붕괴 없이). 바꾸면 바로
      S.condition(선발 평균)을 다시 계산해, 게이트를 넘기면 [이 컨디션으로 킥오프]가 열린다. */
   var ROTATE_AT = TIRED_AT;    /* v198 ③ — '지친' 기준 하나(45). 예전 55 는 추천서 기준과 달랐다 */
+  /* 스냅샷 전의 대상 판정: 목록(lowXIList)은 `≤ LOW_XI`, 로테이션은 `≤ limit` 로 같은 경계를 쓴다.
+     v210 ① — v208 QA B1: 45(하한)에 멈춘 선발을 목록엔 보여 주면서 `>= limit` 로 건너뛰어
+     [원클릭 최적 로테이션]이 "후보 없음"으로 0명 교체하던 경계 버그(45 >= 45 → skip) 수정. */
   function rotateLineup(at) {
     var snap = squadSnap();
     var limit = (typeof at === 'number' ? at : ROTATE_AT);
@@ -9787,7 +9808,7 @@
     for (i = 0; i < out.length && i < slots.length; i++) {
       p = byId(out[i]);
       if (!p) { continue; }
-      if (condOf(p) >= limit) { continue; }
+      if (condOf(p) > limit) { continue; }
       best = null; bs = -1e9;
       for (k = 0; k < pool.length; k++) {
         b = pool[k];
@@ -10232,8 +10253,8 @@
         '<span>' + (p.pos || '') + ' · ' + (p.age || YOUTH_GRAD_AGE) + '세 · OVR ' + DS.ratingOf(p) + ' · 잠재 ' + (p.pot || 0) + '</span></div>' +
         '<div class="yg-fee"><span class="tiny muted">방출</span><b>이적료 없음</b></div>' +
         '<div class="yg-btns">' +
-        '<button class="btn sm" data-act="ygrad" data-k="keep" data-id="' + esc(p.id) + '">2군 잔류 · 계속 키우기</button>' +
-        '<button class="btn primary sm" data-act="ygrad" data-k="sell" data-id="' + esc(p.id) + '">방출 &amp; 새 유소년</button>' +
+        '<button class="btn sm" id="yg-keep-' + esc(p.id) + '" data-act="ygrad" data-k="keep" data-id="' + esc(p.id) + '" aria-label="' + esc(T('2군 잔류 · 계속 키우기')) + '">2군 잔류 · 계속 키우기</button>' +
+        '<button class="btn primary sm" id="yg-sell-' + esc(p.id) + '" data-act="ygrad" data-k="sell" data-id="' + esc(p.id) + '" aria-label="' + esc(T('방출 & 새 유소년')) + '">방출 &amp; 새 유소년</button>' +
         '</div></div>';
     }
     return rows;
@@ -14997,6 +15018,20 @@
       if (!prep) { toast('이번 시즌 일정이 끝났습니다.'); return; }
     }
     var oppTeam = prep.team, oppId = prep.id, venueHome = prep.venueHome;
+    /* v210 ② — 자동 로테이션 ON: 어느 킥오프 경로(로비 킥오프·FA컵·게이트 시트의 [킥오프])든
+       엔진에 선발을 넘기기 전에 컨디션 LOW_XI 이하 선발만 같은 자리·적성 벤치로 바꾸고,
+       이어지는 저컨디션 안내 시트(lowxi)는 띄우지 않는다 → 교체 후 바로 킥오프.
+       (종전에는 kickoff 액션에서만 교체했고, 교체 뒤 남은 45 이하 선발 때문에 lowxi 시트가
+        다시 떠서 [그대로 킥오프]를 한 번 더 눌러야 했다 — v208 QA B2.) */
+    if (S.autoRotate && !opt.__autoRotDone && (kind === 'league' || kind === 'cup') && !opt.quickSim && !opt.adminSkip) {
+      opt.__autoRotDone = 1;
+      var arDone2 = v196AutoRotate();
+      if (arDone2.length) {
+        renderHeader();
+        v196RotMsg = T('자동 로테이션 — 컨디션 {n} 이하 선발 {k}명 교체 (같은 자리·적성 벤치)', { n: LOW_XI, k: arDone2.length });
+      }
+      opt.noLowXi = 1;
+    }
     var lineup = matchLineup();
     /* v138 — 대표팀 차출 중인 선수는 이 경기에 나올 수 없다: 같은 포지션 후보로 임시 대체 */
     if (lineup.length) { lineup = natFillLineup(lineup); }
@@ -15162,7 +15197,10 @@
      v105 (B2) — 화면에 쓰는 안내 숫자는 전부 이 표와 condCostText()만 읽는다.
        사탕 리포트(P: "가이드는 -8~-12, 실제 소모는 -12~-16")처럼 가이드와 엔진이
        서로 다른 숫자를 보여 주던 자리를 한 곳으로 모안다. */
-  var COND_COST = { W: [10, 12], D: [13, 15], L: [15, 18] };   /* v138 — 호진님: "경기당 체력 소모량 상향" · v190 ⑤ — 패배만 15~18 로 완화 */
+  /* v210 — 컨디션 소모 소폭 완화(선발): v208 3시즌 QA에서 45 하한 고착·저컨디션 게이트 과다
+     (선발 45 이하 경고 시트가 라운드 많게는 60%에서 발생). 승·무·패 모두 1~2씩 내렸고
+     벤치 회복은 DS.V106.benchRecover 16→18 로 보강했다(메디컬 +4는 그대로). */
+  var COND_COST = V210.condCost;   /* v138 — "경기당 체력 소모량 상향" · v190 ⑤ 패배 15~18 완화 · v210 소폭 완화 */
   function condCostOf(result) {
     var r = COND_COST[result === 'W' ? 'W' : (result === 'D' ? 'D' : 'L')];
     return U.irange(r[0], r[1]);
@@ -15232,7 +15270,7 @@
     /* v137 — 고별전은 입장 수익(fwGate)을 그대로 준다. 나머지 경기는 기존처럼 INCOME_K 를 곱한다. */
     /* v201 ③ — 2부 리그 경기 수당·승리 보너스를 8% 조인다(1부·컵·S매치 등은 그대로).
        2부에서 1시즌(38R) 마감 후 금화가 4만 원대까지 남던 것을 '다음 이적·재계약을 고민할' 선으로 내린다. */
-    var divK = (kind === 'league' && S.division === 2) ? 0.92 : 1;
+    var divK = (kind === 'league' && S.division === 2) ? V210.div2K : 1;
     var reward = (kind === 'farewell') ? fwGate : cash(Math.round((base + tv + facValue('shop') + v42in.money) * divK));
     if (kind === 'smatch' && S.smatchStreak >= 3) { reward = Math.round(reward * 1.25); }
     /* v198 ⑤ — S매치 승리 하한: 이용권(800)보다 보상이 낮아 '이겨도 적자'가 나던 구간을 없앤다 */
@@ -16519,7 +16557,12 @@
       '<div class="mgr-wrap" data-act="mgrmodal">' + managerHTML('strip') +
       '<span class="mgr-go">감독실 ›</span></div>';
     if (S.seasonOver) {
-      html += '<div class="card"><div class="card-head"><b>시즌 종료</b></div><div class="tiny muted">공식전 탭에서 새 시즌을 시작하세요.</div></div>';
+      /* v210 — v208 QA B4: 공식전 탭이 '시즌 종료 안내만 있고 시작 버튼이 없는' 막다른 길이었다.
+         로비와 같은 [새 시즌 시작]·[시즌 결산 보기]를 여기에도 두어 어느 탭에서도 다음 시즌으로 간다. */
+      html += '<div class="card"><div class="card-head"><b>시즌 ' + S.season + ' 종료</b><span class="meta">FINAL</span></div>' +
+        '<div class="tiny muted" style="margin-bottom:8px">시즌이 끝났습니다 — [새 시즌 시작]으로 다음 시즌 1라운드를 연다.</div>' +
+        '<div class="row" style="gap:6px"><button class="btn primary grow" data-act="newseason">새 시즌 시작</button>' +
+        '<button class="btn ghost" data-act="seasonreview">결산 보기</button></div></div>';
     } else if (next) {
       var opp = opponentTeam(next.id);
       var prep = prepareOpp('league');
@@ -17734,6 +17777,19 @@
     ov.innerHTML = html;
     ov.classList.add('on');
     try { if (document.body) { document.body.classList.add('v182-mdlg'); } } catch (eDl2) { /* 무시 */ }
+    /* v210 ⑤ — v208 QA B8: 하프타임에 시계가 멈춘 채 패널이 안 뜨는 경우를 막는다.
+       추천서를 띄운 뒤에도 오버레이가 없으면 교체창을 열고, 그것도 안 되면 후반을 자동으로 시작한다. */
+    global.setTimeout(function () {
+      try {
+        if (!DS.Match || !DS.Match.running || !DS.Match.halftime) { return; }
+        var o2 = document.getElementById('m-overlay');
+        if (o2 && o2.classList.contains('on')) { return; }
+        openSubs(true);
+        var o3 = document.getElementById('m-overlay');
+        if (o3 && o3.classList.contains('on')) { return; }
+        DS.Match.resume(true);
+      } catch (eHt3) { /* 무시 */ }
+    }, 450);
   }
 
   /* ═════════════════  탭 · 렌더 ═════════════════ */
@@ -18375,7 +18431,9 @@
     }
     var p = L ? listingPlayer(L) : byId(pending.id);
     if (!p) { return null; }
-    var fee = L ? marketFee(L.fee) : Math.round(DS.marketValue(p));
+    /* v210 ④ — v208 QA B6: 정원 18/18 시트의 이적료가 구단별 할인(fromId: 국대 인연·비서)을 빼고
+       시장가로 보여 목록 카드 가격과 달랐다 → 실제로 낼 값과 같은 식(marketFee(L.fee, L.fromId))으로 맞춘다. */
+    var fee = L ? marketFee(L.fee, L.fromId) : Math.round(DS.marketValue(p));
     return { kind: 'sign', name: p.name, pos: p.pos, ovr: DS.ratingOf(p), age: p.age,
       price: fee, feeNote: L && L.special ? '특급 매물 · 이적료' : '이적료' };
   }
@@ -19659,8 +19717,8 @@
     var tv = DIV_TV[d] || 0;
     /* v174 ⑥ — 승격 첫 시즌 중계권 ×1.5 (finishMatch 와 같은 식) */
     if (d === 1 && S.promoFirst === S.season) { tv = Math.round(tv * 1.5); }
-    /* v201 ③ — 2부 리그 경기 수당·승리 보너스 8% 인하 */
-    var divK = (d === 2) ? 0.92 : 1;
+    /* v210 — 2부 리그 경기 수당 배율(V210.div2K 1.15 · v201 0.92 인하 되돌림 + 상향) */
+    var divK = (d === 2) ? V210.div2K : 1;
     var sum = 0, i, c, base, v42, home, away;
     for (i = 0; i < cases.length; i++) {
       c = cases[i];
@@ -21975,7 +22033,9 @@
         global.setTimeout(awFirst ? openAwardCeremony : openSeasonReview, 200);
       } else if (onboardCutPending()) {
         /* v189 — 2R·3R 해금 순간: 해금 알림과 함께 비서가 해당 기능만 1컷으로 안내 */
-        global.setTimeout(function () { onboardCutOpen(); }, 240);
+        /* v210 ③ — 경기 화면·하프타임(in-match) 중이면 열지 않고 보류 → 로비 복귀(renderHome)에서 노출 */
+        if (secTutBlockedByMatch()) { ONBOARD_CUT_PENDING = true; }
+        else { global.setTimeout(function () { onboardCutOpen(); }, 240); }
       } else if (featOn('morale') && S.events && S.events.pending && S.events.auto !== S.round) {
         /* v41 — 결과서를 닫으면 대기 중인 라커룸 이벤트를 이어서 보여준다(한 번만)
            v89 — 비서 보고가 뜰 차례면 비서가 먼저 보고하고, 그 [확인] 뒤에 이어진다 */
@@ -22419,6 +22479,7 @@
     }
     if (act === 'onboardcutok') {
       var obc = onboardState(), stc = onboardRealStage();
+      ONBOARD_CUT_PENDING = false;
       if (obc.cut < stc) { obc.cut = stc; }
       if (obc.seen < stc) { obc.seen = stc; }
       if (obc.toasted < stc) { obc.toasted = stc; }
@@ -22432,7 +22493,7 @@
     }
     if (act === 'onboardall') {
       var oba = onboardState(); oba.skip = true; oba.stage = 3; oba.seen = 3; oba.toasted = 3; oba.cut = 3; save();
-      secClose(); renderAll();
+      ONBOARD_CUT_PENDING = false; secClose(); renderAll();
       toast(T('🔓 모든 기능을 열었습니다')); return;
     }
     if (act === 'mudex') { muDexSheet(); return; }
@@ -22765,18 +22826,22 @@
     if (act === 'kickoff') {
       /* v17 — 첫 사용자 터치에서 오디오 문을 연다 (모바일 자동재생 정책) */
       if (DS.Match && DS.Match.audioUnlock) { DS.Match.audioUnlock(); }
+      /* v210 — v208 QA B4: 시즌 종료 상태(seasonOver)에서 킥오프가 무반응처럼 보이던 길.
+         안내와 함께 시즌 결산(또는 시상식)을 열어 [새 시즌 시작]으로 바로 이어지게 한다. */
+      if (S.seasonOver) {
+        var srvK = ensureSeasonReview();
+        if (srvK) {
+          if (!srvK.seen) { srvK.seen = 1; srvK.awSeen = 1; save(); openAwardCeremony(); }
+          else { openSeasonReview(); }
+        }
+        return;
+      }
       /* v68 — 가이드 모달 등 시트에서 바로 킥오프해도 경기 화면을 가리지 않게 */
       closeModal();
-      /* v196 ② — 자동 로테이션 ON: 킥오프 직전에 컨디션 35 이하 선발만 자동 교체 */
-      if (S.autoRotate) {
-        var arDone = v196AutoRotate();
-        if (arDone.length) {
-          var arMsg = T('자동 로테이션 — 컨디션 {n} 이하 선발 {k}명 교체 (같은 자리·적성 벤치)', { n: LOW_XI, k: arDone.length });
-          renderHeader();
-          /* 경기 화면 진입(setTab)이 토스트를 걷어 가므로, 엔진 시작 콜백에서 띄운다 */
-          v196RotMsg = arMsg;
-        }
-      }
+      /* v210 ② — v208 QA B2: 자동 로테이션 ON 이면 킥오프 직전에 자동 교체한 뒤
+         저컨디션 안내 시트(lowxi)로 한 번 더 멈추지 않고 바로 킥오프한다.
+         (수정 전: 교체가 끝나도 45 이하 선발이 남으면 매번 '그대로 킥오프'를 또 눌러야 했다.)
+         교체 자체는 startMatch 안(모든 킥오프 경로 공통)에서 이뤄진다. */
       /* v79 — FA컵 게이트가 열렸으면 기본 킥오프가 FA컵으로 간다 */
       startMatch(nextMatchKind() === 'cup' ? 'cup' : 'league'); return;
     }
@@ -25062,7 +25127,7 @@
           var tv = DIV_TV[d] || 0;
           if (d === 1 && S.promoFirst === S.season) { tv = Math.round(tv * 1.5); }
           var v42 = v42IncomeCalc('league', { venueHome: home }, gf > ga);
-          var divK = (d === 2) ? 0.92 : 1;
+          var divK = (d === 2) ? V210.div2K : 1;
           var shop = Math.max(0, facValue('shop'));
           return { base: base, tv: tv, shop: shop, mday: v42.mday || 0, sponsor: v42.sponsor || 0,
             real: cash(Math.round((base + tv + shop + v42.money) * divK)) };
@@ -25152,7 +25217,7 @@
           rest: REST_GAIN, restNow: restGainNow(), gate: COND_GATE, tiredAt: TIRED_AT,
           drink: DRINK_PRICE, drinkGain: DS.V106.drinkGain, adCondGain: adCondGain(), adCondMax: adRewardMax('cond'),
           adGoldMax: adRewardMax('gold'), condCost: COND_COST, incomeK: INCOME_K,
-          divTv: DIV_TV[2], divMatchK: 0.92, prizeTop2: 6600, prizeLow2: 800, div2Runner: DIV2_RUNNER
+          divTv: DIV_TV[2], divMatchK: V210.div2K, prizeTop2: 6600, prizeLow2: 800, div2Runner: DIV2_RUNNER
         };
       },
       /* 마이팀 벤치 카드 실측 — 이름/포지션/컨디션이 겹치지 않는지 */
@@ -25233,6 +25298,55 @@
         var b = bookBody('club'), i = b.indexOf('수입 =');
         return i < 0 ? '' : b.slice(i, i + 200).replace(/<[^>]+>/g, '');
       }
+    },
+    /* ═════════════ v210 QA — 2부 경제(라운드 수입) · 컨디션 소모/회복 · 자동 로테이션 · 해금 1컷 보류 ═════════════ */
+    v210: {
+      cfg: function () {
+        return { on: V210.on, div2K: V210.div2K, tv2: DIV_TV[2], tv1: DIV_TV[1], condCost: COND_COST,
+          benchRecover: DS.V106.benchRecover, med: facValue('medical'), lowXi: LOW_XI, gate: COND_GATE,
+          rest: REST_GAIN, tiredAt: TIRED_AT, incomeK: INCOME_K, div: S.division, round: S.round,
+          wage: wageBill(), incomeEst: leagueRoundIncomeEst(S.division), autoRotate: !!S.autoRotate };
+      },
+      /* A/B 검수용 — on=false 면 v209 값(2부 0.92 · 소모 10~12/13~15/15~18 · 벤치 16)으로 되돌린다 */
+      switch: function (on) {
+        V210.on = !!on;
+        V210.div2K = V210.on ? 1.15 : 0.92;
+        var src = V210.on ? { W: [9, 11], D: [11, 13], L: [13, 16] } : { W: [10, 12], D: [13, 15], L: [15, 18] };
+        var c = V210.condCost;
+        ['W', 'D', 'L'].forEach(function (k) { c[k][0] = src[k][0]; c[k][1] = src[k][1]; });
+        DS.V106.benchRecover = V210.on ? 18 : 16;
+        return this.cfg();
+      },
+      /* 자동 로테이션 1회 실행(킥오프와 같은 함수) — 교체 결과 */
+      autoRotate: function () {
+        var before = S.lineup.slice(), c0 = S.condition;
+        var d = v196AutoRotate();
+        return { n: d.length, before: c0, after: S.condition, after2: S.lineup.slice(),
+          done: d.map(function (x) { return { out: x.out.name, in: x.inn.name, slot: x.slot, from: x.from, to: x.to }; }) };
+      },
+      /* 로테이션 경계 — limit(기본 LOW_XI 45) 과 같은 값(45) 선발이 실제로 교체되는지 */
+      rotateAt: function (n) {
+        var c0 = S.condition, d = rotateLineup(typeof n === 'number' ? n : LOW_XI);
+        return { n: d.length, before: c0, after: S.condition,
+          done: d.map(function (x) { return { out: x.out.name, outPos: x.slot, from: x.from, in: x.inn.name, to: x.to }; }) };
+      },
+      gate: function () {
+        return { cond: S.condition, condGate: S.condition < COND_GATE, lowXiN: lowXIList().length,
+          autoRotate: !!S.autoRotate, lowXiSheet: !!document.querySelector('#modal.on[data-lowxi="1"]'),
+          condSheet: !!document.querySelector('#modal.on .cond-gate'), inMatch: document.body.classList.contains('in-match'),
+          cutPending: onboardCutPending(), cutDeferred: ONBOARD_CUT_PENDING };
+      },
+      /* 컨디션 분포 — 선발 11명 + 전체 18명 */
+      conds: function () {
+        var by = {}, i, p, xi = [], all = [];
+        for (i = 0; i < S.squad.length; i++) { p = S.squad[i]; by[p.id] = p; all.push(condOf(p)); }
+        for (i = 0; i < S.lineup.length; i++) { p = by[S.lineup[i]]; if (p) { xi.push(condOf(p)); } }
+        var stat = function (a) { var s = 0, m = 101, x = 0; for (var k = 0; k < a.length; k++) { s += a[k]; if (a[k] < m) { m = a[k]; } if (a[k] > x) { x = a[k]; } }
+          return { n: a.length, avg: a.length ? Math.round(s / a.length * 10) / 10 : 0, min: m, max: x }; };
+        return { xi: stat(xi), all: stat(all), xs: xi.slice(), sorted: all.slice().sort(function (a, b) { return a - b; }) };
+      },
+      /* 해금 1컷 보류 — 경기 중(onboardCutOpen 호출)일 때 열리지 않고 보류되는지 */
+      cutTry: function () { return onboardCutOpen(); }
     },
     /* ═════════════ v207 QA — 로테이션 반영 · 모달/비서 z · 추천 전술 실연동 · 폭죽 유료화/체험권 · 쿠폰 ═════════════ */
     v207: {
@@ -27825,12 +27939,22 @@
     cutPending: function () { return onboardCutPending(); }
   };
 
+  /* v210 ⑥ — 부팅 중 예외가 나도 반사름 죽은 화면(클릭조차 안 듣는) 대신 [다시 불러오기] 안내를 띄운다.
+     v208 QA B3: js/i18n.js 가 503 으로 못 설리면 renderHeader 의 DS.I18N.t 가 던져 boot 가
+     클릭 위임 등록 앞에서 멈췄다 → 로비는 절반 그려지고 빚오프가 무반응이었다. */
+  function bootSafe() {
+    try { boot(); }
+    catch (eBS) {
+      global.__DS_BOOT_ERR = String((eBS && eBS.stack) || eBS);
+      try { if (global.__DS_BOOT_GUARD_SHOW) { global.__DS_BOOT_GUARD_SHOW(); } } catch (eBG) { /* 무시 */ }
+    }
+  }
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot);
+    document.addEventListener('DOMContentLoaded', bootSafe);
     document.addEventListener('DOMContentLoaded', titleInit);
     document.addEventListener('DOMContentLoaded', opInit);
   } else {
-    boot();
+    bootSafe();
     titleInit();
     opInit();
   }

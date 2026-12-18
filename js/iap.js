@@ -635,10 +635,11 @@
         '<div class="iad-top"><span class="iad-tag">AD · 보상형 광고</span></div>' +
         '<div class="iad-body"><div class="iad-art rw-art"><b>📺</b><span class="iad-count rw-count">5초</span></div>' +
         '<div class="iad-txt"><b class="rw-title">광고를 보는 중…</b>' +
-        '<span class="rw-sub">5초가 지나면 [보상 받기]가 열립니다. 그 전에 닫으면 보상은 지급되지 않습니다.</span>' +
+        /* v210 ⑥ — v208 QA B9: 5초 전에 닫으면 보상이 없다는 안내가 작은 회색 글씨뿐이었다 → 눈에 띄게 */
+        '<span class="rw-sub" style="color:#ffd98a !important;font-weight:800;font-size:9.5px">5초가 지나면 [보상 받기]가 열립니다. 그 전에 닫으면 보상은 지급되지 않습니다.</span>' +
         '<div class="iad-bar"><i class="rw-bar"></i></div></div></div>' +
         '<div class="iad-foot">' +
-        '<button type="button" class="iad-skip rw-close" data-iap="rw-close">닫기</button>' +
+        '<button type="button" class="iad-skip rw-close" data-iap="rw-close">닫기 · 보상 없음</button>' +
         '<button type="button" class="iad-buy rw-claim" data-iap="rw-claim" disabled>보상 받기</button>' +
         '</div></div>';
   }
@@ -646,10 +647,12 @@
     var root = rwEl('m-iap-rw');
     if (!root) { return; }
     var b = root.querySelector('.rw-claim'), t = root.querySelector('.rw-count'), bar = root.querySelector('.rw-bar');
+    var cbtn = root.querySelector('.rw-close');
     var ready = RW.left <= 0;
     /* v102b — '__free' 는 시청 확인용 광고(창단식 리롤) — 버튼 문구만 [광고 완료 · 적용] */
     var lab = RW.kind === '__free' ? '광고 완료 · 적용' : '보상 받기';
     if (t) { t.textContent = ready ? '완료' : RW.left + '초'; }
+    if (cbtn) { cbtn.textContent = ready ? '닫기' : '닫기 · 보상 없음'; }   /* v210 ⑥ — 닫으면 보상이 없다는 걸 버튼에 적는다 */
     if (b) {
       b.disabled = !ready;
       b.textContent = ready ? lab : (lab + ' (' + RW.left + ')');
