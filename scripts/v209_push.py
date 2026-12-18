@@ -3,7 +3,7 @@
 origin/main 최신(v208 docs 19140fdc) 위에 v209 변경 파일만 얹는다.
 
   python3 scripts/v209_push.py                 # 본체 커밋(엔진 + 버전)
-  PUSH_DOCS=1 python3 scripts/v209_push.py     # HANDOFF 커밋
+  PUSH_DOCS=1 python3 scripts/v209_push.py     # HANDOFF·검수 스크립트 커밋
 """
 import base64, json, os, subprocess
 
@@ -48,7 +48,7 @@ FILES = [
     'scripts/v209_push.py',
 ]
 if DOCS:
-    FILES = ['HANDOFF.md', 'scripts/v209_sim.py', 'scripts/v209_check.py', 'scripts/v209_push.py']
+    FILES = ['HANDOFF.md', 'scripts/v209_sim.py', 'scripts/v209_check.py', 'scripts/v209_live.py', 'scripts/v209_push.py']
 
 
 def gh(args, payload=None):
