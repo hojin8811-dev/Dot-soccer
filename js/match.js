@@ -618,8 +618,7 @@
     kickCam(1.4, 0.18);
     crowdUp(0.24);
     if (V211.on) {
-      v211t.blockSecond[atkSide] += 1;
-      v211LiveSecond(atkSide, defSide, s, 'block');
+      if (v211LiveSecond(atkSide, defSide, s, 'block')) { v211t.blockSecond[atkSide] += 1; }
     } else if (!v49t.reb) {
       v49t.reb = { t: 1.4, atk: atkSide, gkSide: defSide, min: minute(), x: ball.x, y: ball.y, tag: 'block' };
     }
@@ -6402,7 +6401,7 @@
   function v200SaveCutin(gk) {
     if (!V200.on || !v62t.on || v62t.suppress !== 0 || v200CutinDone) { return false; }
     var sh = v62t.shot;
-    if (!(sh && (sh.pk || sh.xg >= 0.26))) { return false; }
+    if (!(sh && (sh.pk || sh.xg >= (typeof V211 !== 'undefined' ? V211.superSaveXg : 0.42)))) { return false; }
     var ok = webtoonCutin('save', (sh.pk ? 'PK 선방' : '슈퍼세이브') + ' · ' + minute() + "'", { name: short(gk.name) });
     if (ok) { v200CutinDone = true; }
     return ok;
@@ -13998,7 +13997,10 @@
       return;
     }
     /* v211 — 25m 밖에서 스루를 받은 선수는 즉시 슛 금지: 박스 돌파 또는 컷백 연결 */
-    if (V211.on && p.v211Lock && v211LockDrive(p)) { return; }
+    if (V211.on && p.v211Lock) {
+      var v212d = Math.abs(p.y - attackGoalY(p.side)) / PITCH_K;
+      if (!(v212d >= V211.midLockLo && v212d <= V211.midLockHi && nearestOpponent(p, 30).dist > 7) && v211LockDrive(p)) { return; }
+    }
     /* v159 ⑨ — 문전 혼전 세컨볼: 박스 안에서 잡았으면 망설이지 않고 바로 때린다 */
     if (V159.on && p.rebShotT && simTime < p.rebShotT) {
       p.rebShotT = 0;
@@ -15429,32 +15431,37 @@
     beatRange: 9.5, beatK: 1.30, beatCool: 0.8, /* 돌파 중 1:1 제치기 */
     lockTackleK: 0.30,    /* 잠금 돌파 중 상대 태클 성공 확률 배율 */
     /* B. 세컨드볼·코너 */
-    parry: 0.30, parryMax: 5, parryCool: 9,
-    parryCornerP: 0.45,
-    saveRebP: 0.95,       /* 클린 선방 뒤 박스 안 라이브 세컨드볼 비율 */
-    cornerSaveP: 0.88,
-    cornerBlockP: 0.76,
-    cornerOffP: 0.68,
-    cornerGodP: 0.86,
-    cornerClearP: 0.45,
-    cornerClaimP: 0.46,
-    postReb: 0.80,
-    rebAtkShare: 0.72,    /* 세컨드볼 경합에서 공격팀이 먼저 닿을 보정 확률 */
-    rebShotP: 0.95,       /* 세컨드볼을 잡은 공격수의 즉시 재슈팅 확률 */
+    parry: 0.22, parryMax: 4, parryCool: 11,
+    parryCornerP: 0.55,
+    saveRebP: 0.72,       /* 클린 선방 뒤 박스 안 라이브 세컨드볼 비율 */
+    cornerSaveP: 0.72,
+    cornerBlockP: 0.45,
+    cornerOffP: 0.50,
+    cornerGodP: 0.60,
+    cornerClearP: 0.35,
+    cornerClaimP: 0.35,
+    postReb: 0.55,
+    rebAtkShare: 0.55,    /* 세컨드볼 경합에서 공격팀이 먼저 닿을 보정 확률 */
+    rebShotP: 0.85,       /* 세컨드볼을 잡은 공격수의 즉시 재슈팅 확률 */
     rebShotD: 22,         /* 재슈팅 허용 거리(m) */
-    nextShotP: 0.95,      /* rebShotT 창의 원터치 재슈팅 확률 */
-    rebClearCornerP: 0.28,/* 수비가 걷어낼 공이 자기 골라인 뒤로 → 코너 재공격 */
-    spSecondSaveP: 0.84,  /* 세트피스 헤더 선방 뒤 secondBall() */
-    spSecondMissP: 0.74,  /* 세트피스 헤더 빗나감 뒤 secondBall() */
+    nextShotP: 0.82,      /* rebShotT 창의 원터치 재슈팅 확률 */
+    rebClearCornerP: 0.18,/* 수비가 걷어낼 공이 자기 골라인 뒤로 → 코너 재공격 */
+    spSecondSaveP: 0.72,  /* 세트피스 헤더 선방 뒤 secondBall() */
+    spSecondMissP: 0.62,  /* 세트피스 헤더 빗나감 뒤 secondBall() */
     /* C. 늘어난 슛에 맞춘 득점 밸런스 */
     xgK: 0.18,
     mid25XgK: 0.90, rebXgK: 0.85,
     headGoalK: 0.60,
     followSec: 5.0,
-    rebPlace: true,        /* 세컨드볼을 가장 가까운 공격수 발앞에 떨어뜨려 쇄도 */
-    gkClaimK: 0.50,        /* 코너·크로스 공중볼 GK 캐칭 확률 배율 */
-    cornerAtkBonus: 10,    /* 코너 공중볼 경합 공격팀 가산 */
-    cornerAtkK: 1.30       /* 코너 공중볼 경합 승률 배율(공격팀) */
+    rebPlace: false,        /* 세컨드볼을 가장 가까운 공격수 발앞에 떨어뜨려 쇄도 */
+    gkClaimK: 0.85,        /* 코너·크로스 공중볼 GK 캐칭 확률 배율 */
+    cornerAtkBonus: 5,    /* 코너 공중볼 경합 공격팀 가산 */
+    cornerAtkK: 1.15,
+    /* v212 — 세컨드볼 과잉·슈퍼세이브 남발·중거리 소멸 보정 */
+    rebChainMax: 3,       /* 한 공격에서 라이브 세컨드볼 연속 상한(초과 시 코너/골킥으로 끊는다) */
+    rebChainWin: 7.0,     /* 연속 판정 창(초) */
+    superSaveXg: 0.42,    /* 슈퍼세이브 문구·컷인·평점 가점은 이 xG 이상 선방만 */
+    midLockLo: 19, midLockHi: 25, midLockP: 0.50  /* 잠금 중 공간 열린 19~25m 제한적 중거리 허용 확률 */       /* 코너 공중볼 경합 승률 배율(공격팀) */
   };
   function blankV211() {
     return {
@@ -15579,11 +15586,19 @@
   }
   /* 선방·블록 뒤 박스 안/앞 라이브 세컨드볼 — 공격팀이 먼저 달려들어 재슈팅한다 */
   function v211LiveSecond(atkSide, gkSide, s, tag) {
+    /* v212 — 같은 공격에서 세컨드볼이 끝없이 이어지지 않게 연속 상한을 둔다 */
+    var ch = play.v212RebChain;
+    if (!ch || ch.side !== atkSide || simTime - ch.t > V211.rebChainWin) {
+      ch = play.v212RebChain = { side: atkSide, n: 0, t: simTime };
+    }
+    if (ch.n >= V211.rebChainMax) { return false; }
+    ch.n += 1; ch.t = simTime;
     var dir = goalDir(atkSide), gy = attackGoalY(atkSide);
     var ox = (s && typeof s.ox === 'number') ? s.ox : 50;
-    var rx = clamp(ox + range(-7, 7), 30, 70);
-    var ry = clamp(gy - dir * range(6, 12) * PITCH_K, 8, WORLD_H - 8);
-    if (V211.rebPlace) {
+    /* v212 — 슈터 발앞 배치를 없애고 넓게 흩뿌린다(수비 클리어·GK 캐칭 여지) */
+    var rx = clamp(ox + range(-17, 17), 16, 84);
+    var ry = clamp(gy - dir * range(7, 18) * PITCH_K, 8, WORLD_H - 8);
+    if (V211.rebPlace) { /* v211 A/B 재현용 — 기본값 false */ 
       var bx = clamp(ox, 32, 68), by0 = gy - dir * 10 * PITCH_K;
       var rbA = null, rbD = 999, rbi, rbq, rbd;
       for (rbi = 0; rbi < players.length; rbi++) {
@@ -15602,11 +15617,11 @@
     v49LiveRebound(atkSide, gkSide, rx, ry, tag || 'save');
     v211t.liveSecond[atkSide] += 1;
     if (tag === 'save') { v211t.saveReb[atkSide] += 1; }
-    play.rebSurgeT = Math.max(play.rebSurgeT || 0, 1.3);
+    play.rebSurgeT = Math.max(play.rebSurgeT || 0, 1.0);
     tacCall('⚡ 세컨드볼!', '#9fe8ff');
     say('⚡ 막힌 공이 박스 안에 살아 있습니다 — 세컨드볼 재공격 기회!', 'shot');
+    return true;
   }
-
   function v203BandOf(side, y) {
     var pr = progressOf(side, y);
     return pr > 0.66 ? 2 : (pr > 0.34 ? 1 : 0);
@@ -15787,9 +15802,15 @@
       if (simTime >= p.v211Lock.until) {
         p.v211Lock = null; v211t.lockExpire[p.side] += 1;
       } else if (distOld >= V211.lockBox) {
-        v211t.lockBlock += 1;
-        v211LockDrive(p);
-        return;
+        /* v212 — 공간이 열린 19~25m에서는 제한적으로 중거리 슛을 허용한다 */
+        var v212open = nearestOpponent(p, 30).dist;
+        if (distOld >= V211.midLockLo && distOld <= V211.midLockHi && v212open > 7 && chance(V211.midLockP)) {
+          p.v211Lock = null; v211t.lockExpire[p.side] += 1;
+        } else {
+          v211t.lockBlock += 1;
+          v211LockDrive(p);
+          return;
+        }
       } else {
         p.v211Lock = null; p.v211BoxShotT = simTime + V211.boxShotWindow; v211t.lockEnter[p.side] += 1;
       }
@@ -16306,7 +16327,7 @@
     /* v19 ③ — 세트피스 헤더가 막혔어도 세컨볼이 살아 있으면 후속 슛 기회를 만든다 */
     if (s.second && chance(V211.on ? V211.spSecondSaveP : 0.62)) { secondBall(s); return; }
     /* v211 B — 클린 선방 뒤에도 박스 안 라이브 세컨드볼로 공을 살린다(곧바로 골킥 금지) */
-    if (V211.on && chance(V211.saveRebP)) { v211LiveSecond(p.side, defSide, s, 'save'); return; }
+    if (V211.on && chance(V211.saveRebP) && v211LiveSecond(p.side, defSide, s, 'save')) { return; }
     /* v147 ④ — 선방·쳐내기 뒤 코너 비율 상향(0.30 → 0.55). 전반 코너 3개 미션이 달성 가능해진다. */
     if (chance(V147.on ? (V211.on ? V211.cornerSaveP : V147.cornerSaveP) : 0.3)) { doCorner(p.side, 'save'); } else { goalKick(defSide); }
   }
@@ -16872,14 +16893,15 @@
     if (gk.v130) { gk.v130.sv += 1; }
     /* v98 ⑦ — 선방 가점을 낮추고(0.55 → 0.18) 포지션별 보너스가 골키퍼 평점을 만든다.
        v97c는 선방 한 번에 +0.55 라, 선방 5개면 평점이 10 에 붙어 늘 GK가 MVP 였다. */
-    addRating(gk, (V98.on && V98.rateOn) ? 0.18 : 0.55);
+    var v212Super = !!(v62t.shot && (v62t.shot.pk || v62t.shot.xg >= V211.superSaveXg));
+    addRating(gk, ((V98.on && V98.rateOn) ? 0.18 : 0.55) * (v212Super ? 1 : 0.45));
     if (gk.side === 'home') { charge(V186.on ? V186.momSave : 2.2); }
     /* v45 — 수비 카드가 켜진 동안 골문을 닫아낸 장면은 '잠금' 콜아웃으로 체감시킨다 */
     if (gk.side === 'home' && (buffOf('parkbus') > 0 || buffOf('def') > 0)) {
       v45t.lockSave += 1;
       tacCall('🛡️ 잠금!', '#9fc4e8');
     }
-    bubble(gk, parry ? '🧤 쳐냅니다!' : '🧤 슈퍼 세이브!', '#9fe8ff', 1.6);
+    bubble(gk, parry ? '🧤 쳐냅니다!' : (v212Super ? '🧤 슈퍼 세이브!' : '🧤 선방!'), '#9fe8ff', 1.6);
     fxRing(gk, '#9fe8ff', 1.15);
     /* v25 ② — 선방 성공: 방패/섬광 링 + 글러브 섬광 */
     fxShieldRing(gk);
@@ -16899,7 +16921,7 @@
     /* v62 ② — 슈퍼세이브·PK 선방 순간에만 웹툰 컷인(모든 선방에 띄우지 않는다)
        v200 ② — SUPER SAVE 컷인은 '확실히 막아낸 클린 세이브'에만. 쳐내기(parry)는 결과(코너킥 아웃/
        라이브 리바운드)를 본 뒤 v49Parry 에서만 띄우고, 세컨볼 슛이 이어지는 클린 세이브(v200SaveHold)는 띄우지 않는다. */
-    if (v62t.on && v62t.suppress === 0 && (parry || (v62t.shot && (v62t.shot.pk || v62t.shot.xg >= 0.30)))) {
+    if (v62t.on && v62t.suppress === 0 && (parry || v212Super)) {
       if (!V200.on) {
         webtoonCutin('save', (v62t.shot && v62t.shot.pk ? 'PK 선방' : (parry ? '쳐냈다' : '슈퍼세이브')) + ' · ' + minute() + "'",
           { name: short(gk.name) });
@@ -16917,7 +16939,7 @@
     }
     say(parry
       ? '🧤 ' + U.josa(short(gk.name), '이/가') + ' 공을 잡지 않고 옆으로 쳐냅니다!'
-      : '🧤 ' + U.josa(short(gk.name), '이/가') + ' 슈퍼 세이브! ' + fxPick([
+      : '🧤 ' + U.josa(short(gk.name), '이/가') + (v212Super ? ' 슈퍼 세이브! ' : ' 선방! ') + fxPick([
         '새끼손가락으로 쳐냅니다!', '몸을 날려 막아냅니다!', '반사 신경이 미쳤습니다!', '골문을 닫아버립니다!'
       ]), 'save');
     sayExp(fxPick([
@@ -17011,7 +17033,7 @@
     var rx = right ? range(60, 74) : range(26, 40);
     var ry = gy - dir * range(6, 12);
     v49t.parry[gk.side] += 1;
-    if (V211.on) { v211LiveSecond(atkSide, gk.side, s, 'parry'); } else { v49LiveRebound(atkSide, gk.side, rx, ry, 'parry'); }
+    if (V211.on) { if (!v211LiveSecond(atkSide, gk.side, s, 'parry')) { doCorner(atkSide, 'parry'); return; } } else { v49LiveRebound(atkSide, gk.side, rx, ry, 'parry'); }
     kickCam(1.5, 0.2);
     fxRing(gk, '#9fe8ff', 1.0);
     fxSparks(gk.x, gk.y, 6, '#9fe8ff', 7);
