@@ -61,7 +61,7 @@ FILES = [
     'scripts/v210_push.py',
 ]
 if DOCS:
-    FILES = ['HANDOFF.md', 'scripts/v210_season.py', 'scripts/v210_check.py', 'scripts/v210_play.py',
+    FILES = ['HANDOFF.md', 'scripts/v210_season.py', 'scripts/v210_check.py', 'scripts/v210_play.py', 'scripts/v210_live.py',
              'scripts/v210_push.py', 'probe210.py', 'probe210b.py', 'probe210c.py', 'probe210d.py']
 
 
