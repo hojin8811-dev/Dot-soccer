@@ -9047,6 +9047,8 @@
        같은 문구가 4초 안에 반복되면 한 번만 말한다(층 충돌·잔존 방지). */
     if (V216 && V216.on && V216.commSync219) {
       if (who === 'exp' && bannerT > 0) { if (v216t) { v216t.commDrop++; } return; }
+      /* v221 — 배너가 떠 있으면 캐스터 라인도 겹치지 않는다(큰 사건은 배너가 말한다) */
+      if (V216.commSingle221 && bannerT > 0 && kind !== 'big') { if (v216t) { v216t.commDrop++; } return; }
       if (text === lastSay219.text && simTime - lastSay219.at < 4) { return; }
       lastSay219 = { text: text, at: simTime };
     }
@@ -9060,7 +9062,7 @@
     line.innerHTML = '<span class="cmt-who' + (exp ? ' exp' : '') + '">' + (exp ? '🎧' : '🎙') + '</span>' +
       '<span class="cmt-min">' + minute() + "'</span>" + text;
     body.appendChild(line);
-    while (body.children.length > 4) { body.removeChild(body.firstChild); }
+    while (body.children.length > ((V216 && V216.on && V216.commSingle221) ? 2 : 4)) { body.removeChild(body.firstChild); }
     body.scrollTop = body.scrollHeight;
     /* 2인 중계 — 지금 말하는 쪽 라벨을 밝힌다 */
     var lc = document.getElementById('m-tk-cast');
@@ -9094,6 +9096,8 @@
       play.sitKey = ''; play.sitHold = 0;
       if (cmtQ.length && v216t) { v216t.commDrop += cmtQ.length; }
       cmtQ.length = 0;
+      /* v221 — 배너 1개만: 떠 있던 필드 라벨도 함께 걷는다 */
+      if (V216.commSingle221) { for (var bi221 = 0; bi221 < players.length; bi221++) { players[bi221].bubble = null; } }
     }
     el.className = 'goal-banner on' + (cls ? ' ' + cls : '');
     el.innerHTML = '<div class="gb-text">' + text + '</div>' + (sub ? '<div class="gb-sub">' + sub + '</div>' : '');
@@ -11603,6 +11607,13 @@
       /* v219 — 225초 연장 경기 체력 재조정: 소모를 낮춰 하프타임 전원 50% 이하 붕괴를 막는다.
          (기존 곡선은 시작 90도 하프타임 ~55, 시작 80은 ~45까지 떨어졌다) */
       if (V216 && V216.on) { drain *= V216.drainK219; }
+      /* v221 — 컨디션 60대 기준 재조정: 시작 체력이 낮을수록 소모를 더 눌러
+         보통 플레이(컨디션 60대 선발)에서도 후반 붕괴가 기본값이 되지 않게 한다.
+         컨디션 80+ 는 기존 곡선 그대로(로테이션·드링크 가치 유지). */
+      if (V216 && V216.on && V216.drainLow221 !== 1) {
+        var s0221 = (typeof p.stam0 === 'number') ? p.stam0 : 90;
+        if (s0221 < 78) { drain *= 1 - (1 - V216.drainLow221) * clamp((78 - s0221) / 28, 0, 1); }
+      }
       p.stam = clamp(p.stam - drain * dt, 3, 100);
       /* v130 — 체력 구간 진입 계측(빨강으로 처음 들어간 분을 남긴다) */
       var t130 = tierOf(p);
@@ -11807,6 +11818,14 @@
     if (V216 && V216.on && V216.commSync219 && bannerT > 0) {
       if (v216t) { v216t.bubbleSkip++; }
       return;
+    }
+    /* v221 — 필드 라벨은 동시 1개만, 상황 배너 중에는 겹치지 않는다 */
+    if (V216 && V216.on && V216.commSingle221) {
+      for (var qi221 = 0; qi221 < players.length; qi221++) {
+        if (players[qi221] !== p && players[qi221].bubble && players[qi221].bubble.t > 0.25) {
+          if (v216t) { v216t.bubbleSkip++; } return;
+        }
+      }
     }
     /* 같은 팀 같은 문구는 1.6초에 한 번만 (중복 말풍선 방지) */
     if (!bubbleGateOK(p.side, 'txt:' + text, 1.6)) { return; }
@@ -14128,7 +14147,13 @@
     midBackPen219: 0.28, /* 중원 무압박 후진 패스 감점(무찬스 점유 해소) */
     entryBonus219: 0.22, /* 진행도 0.62 넘는 전진 패스 가산(파이널 서드 진입) */
     throughK219: 1.15,   /* 스루 효용 배율 */
-    driveK219: 0.20      /* 중원~파이널 서드 전진 드리블 효용 가산 */
+    driveK219: 0.20,     /* 중원~파이널 서드 전진 드리블 효용 가산 */
+    /* v221 — 자막 단일화·xG 하향·컨디션 60대 체력·무균 점유(전부 qaV216 tune 중립화 가능) */
+    commSingle221: 1,    /* 배너 1개만: 배너 중 캐스터/해설/상황/필드 라벨 전부 억제, 말풍선 동시 1개, 해설 표시 2줄 */
+    xgK221: 0.74,        /* 양팀 xG 합 과잉(경기당 4.2) 보정 — 골 확률·표시 xG 동시 하향 */
+    drainLow221: 0.48,   /* 컨디션 60대 이하 추가 소모 완화(보통 플레이 후반 붕괴 해소) */
+    htLow221: 1.80,      /* 컨디션 낮을수록 하프타임 회복 가산 배율 */
+    sterile221: 0.34     /* 무균 점유: 중원 횡·후진 순환 추가 감점 + 전진 가산 */
   };
   function blankV216() {
     return { dec: { home: 0, away: 0 },
@@ -14224,6 +14249,11 @@
       if (prog > 0.34 && prog <= 0.62 && fwd < -2 && pressure >= 6) { u -= V216.midBackPen219; }
       if (qProg > 0.62 && fwd > 0) { u += V216.entryBonus219; }
       if (qProg > 0.72 && fwd > 0) { u += V216.entryBonus; }
+      /* v221 — 무균 점유 해소: 중원에서 횡·후진 순환은 더 깎고, 라인 깨는 전진은 더 준다 */
+      if (V216.sterile221 && prog > 0.30 && prog < 0.70) {
+        if (fwd < 2 && pressure >= 6) { u -= V216.sterile221; }
+        if (fwd > 9) { u += V216.sterile221 * 0.8; }
+      }
       add('pass', u + V216.passBase, q);
       /* 스루: 받는 선수 앞 공간으로 — 라인 뒤 공간이 실제로 열렸을 때만 */
       if (!isGK(q) && qProg > 0.42 && fwd > 2) {
@@ -16668,6 +16698,8 @@
     }
     /* v218 — 경기 시간 연장으로 늘어난 이벤트만큼 득점 합계를 유지 */
     if (V216.on) { xg *= V216.goalK218; }
+    /* v221 — xG 과잉 보정(표시 xG도 같은 값에서 나와 함께 내려간다) */
+    if (V216.on && V216.xgK221 !== 1) { xg *= V216.xgK221; }
     var goalRoll = chance(clamp(xg * V103.finK * V105.finK, 0.01, 0.66));
     /* v141b — 표시용 xG(dispXg). 골 추첨에 쓴 xg 는 빗나간 슛에 0.12 배가 걸린 '골 확률'이라,
        그대로 적으면 슈팅이 있는데도 결과서가 0.0 이 됐다(호진님 제보).
@@ -17161,6 +17193,7 @@
       var xg = clamp(0.34 * Math.exp(-dist / 10) + 0.02, 0.04, 0.30) * (ct.type === 'corner' ? 1 : 0.86);
       xg = clamp((xg + ct.xg * 0.35) * qualityK(side), 0.02, 0.40) * V105.xgK;
       if (V211.on) { xg *= V211.headGoalK; }
+      if (V216.on && V216.xgK221 !== 1) { xg *= V216.xgK221; } /* v221 */
       var onTp = clamp(0.56 + (atkBest.player.stats.atk - 60) * 0.004 + cq * 0.09, 0.24, 0.86);
       var onTarget = chance(onTp);
       var headGoalP = clamp(xg, 0.03, 0.5);
@@ -20570,7 +20603,13 @@
            "시작 체력 N = N분에 빨강" 곡선이 깨졌다. */
         /* v219 — 하프타임 회복도 소모 완화에 맞춰 소폭 상향(drainK219=1 중립화 시 기존값) */
         var htK219 = (V216 && V216.on) ? (1 + (1 - V216.drainK219) * 0.7) : 1;
-        players[hi].stam = clamp(players[hi].stam + clamp(Math.round((players[hi].stam0 || 100) * V130.htShare * htK219), 4, 15), 3, 100);
+        /* v221 — 컨디션 낮은 선수일수록 하프타임 회복을 더 준다(상한 15→19) */
+        var ht221 = htK219, htCap221 = 15;
+        if (V216 && V216.on && V216.htLow221 !== 1) {
+          var hs221 = players[hi].stam0 || 100;
+          if (hs221 < 78) { ht221 *= 1 + (V216.htLow221 - 1) * clamp((78 - hs221) / 28, 0, 1); htCap221 = 19; }
+        }
+        players[hi].stam = clamp(players[hi].stam + clamp(Math.round((players[hi].stam0 || 100) * V130.htShare * ht221), 4, htCap221), 3, 100);
       }
       hudDirty = true; hudEvt = true;
       pushHud();
