@@ -9102,8 +9102,11 @@
     }
     el.className = 'sit on tone-' + meta.tone;
     el.innerHTML = '<i></i><b>' + meta.label + '</b><span>' + team + (extra || meta.sub) + '</span>';
-    /* v25 — 같은 상황 문구가 20초 넘게 붙어 있지 않게 스스로 닫힌다 */
-    play.sitHold = 7.5;
+    /* v25 — 같은 상황 문구가 20초 넘게 붙어 있지 않게 스스로 닫힌다.
+       v217 — 국면 배너(build/mid/wide/final/press)는 볼 위치와 어긋나지 않게 짧게(2.8초),
+       이벤트 배너(골·세트피스 등)만 길게 유지한다. */
+    var stageSit = (key === 'build' || key === 'mid' || key === 'wide' || key === 'final' || key === 'press');
+    play.sitHold = stageSit ? 2.8 : 7.5;
   }
 
   function tickSit(dt) {
@@ -9112,8 +9115,9 @@
       if (play.sitHold <= 0) {
         var el = document.getElementById('m-sit');
         if (el) { el.className = 'sit off'; }
-        /* sitKey 는 그대로 둔다 — 같은 상황이 계속되면 다시 튀어나오지 않고,
-           상황이 바뀌었을 때만 새 문구로 다시 열린다. */
+        /* v217 — 만료 시 sitKey를 비운다. 옛 키가 남아 반대 국면 배너가
+           갱신되지 않거나 같은 국면 재진입 때 안 뜨는 문제를 막는다. */
+        play.sitKey = '';
       }
     }
   }
@@ -14033,23 +14037,32 @@
   var V216 = {
     on: true,
     /* 판단 효용 가중 */
-    wShot: 16.0,          /* 슛 효용 = xG추정 × wShot */
+    wShot: 22.0,          /* 슛 효용 = xG추정 × wShot */
     shotFloor: 0.18,     /* 이 효용 아래 슛은 후보 제외(억지 중거리 방지) */
     wPassProg: 1.7,     /* 패스 전진 가치 */
     wPassOpen: 0.055,    /* 받는 선수 개방도 */
     wPassLane: 0.10,     /* 패스 길목 개방도 */
     wPassRisk: 0.85,     /* 차단 위험 감점 */
     wThrough: 1.05,      /* 스루(공간으로) 가산 배율 */
-    wCross: 2.4,        /* 크로스 효용 배율(×crossBias) */
-    wCut: 4.0,          /* 컷백 효용 배율 */
-    wDribble: 1.2,      /* 드리블/전진 효용 배율 */
+    wCross: 3.2,        /* 크로스 효용 배율(×crossBias) */
+    wCut: 6.0,          /* 컷백 효용 배율 */
+    wDribble: 0.60,      /* 드리블/전진 효용 배율 */
     temp: 0.12,          /* 소프트맥스 온도(능력 높을수록 낮아짐) */
     /* 오프더볼 공간 목표 */
     targetW: 0.75,       /* 공간 목표 블렌드 가중 */
     widthK: 1.0,         /* 전술 폭 반영 배율 */
     shiftK: 0.34,        /* 볼 쪽으로 팀 전체 이동 비율 */
     lineK: 0.55,         /* 볼 진행도에 따른 라인 전진 비율 */
-    pressDist: 1.15      /* 압박 스탠드오프(월드) */
+    pressDist: 1.15,     /* 압박 스탠드오프(월드) */
+    /* v217 — 파이널 서드 진입/슛 볼륨 회복(전부 qaV216 tune으로 중립화 가능) */
+    shotCloseK: 1.55,    /* 25m 안 슛 효용 배율 */
+    shotFarK: 0.70,      /* 30m 밖 슛 효용 배율(억지 중거리 방지) */
+    finalBackPen: 0.42,  /* 파이널 서드 후진 패스 감점(압박 탈출 제외) */
+    entryBonus: 0.30,    /* 박스 근처(qProg>0.72) 전진 패스 가산 */
+    throughOpenMin: 4.2, /* 스루 공간 개방 최소(기존 5.5) */
+    dribbleFinalK: 1.25, /* 파이널 서드 돌파 효용 배율 */
+    sitSync: 1,          /* v217 자막·배너 동기화 on/off */
+    passBase: -0.90      /* v217 패스 기본 효용(슛·돌파 대비 균형) */
   };
   function blankV216() {
     return { dec: { home: 0, away: 0 },
@@ -14108,7 +14121,7 @@
       if (p.rebShotT && simTime < p.rebShotT) { xg *= 1.5; }
       if (p.oneShotT && simTime < p.oneShotT) { xg *= 1.45; }
       if (p.arcShotT && simTime < p.arcShotT) { xg *= 1.3; }
-      var uShot = xg * V216.wShot * (sty.shootBias || 1);
+      var uShot = xg * V216.wShot * (sty.shootBias || 1) * (distM < 25 ? V216.shotCloseK : (distM > 30 ? V216.shotFarK : 1));
       if (uShot > V216.shotFloor) { add('shot', uShot); }
     }
     /* ── 패스 전원 + 스루(공간) ── */
@@ -14137,14 +14150,16 @@
       if (fwd < -4) { u += (pressure < 7 ? 0.30 : -0.22) + (sty.key === 'tikitaka' ? 0.14 : 0); }
       /* 반대편 전환: 약측이 비었으면 공간 가치가 그대로 효용이 된다 */
       if (Math.abs(q.x - p.x) > 30 && qOpen > 9) { u += 0.34; }
-      add('pass', u - 0.75, q);
+      if (prog > 0.60 && fwd < -2 && pressure >= 6) { u -= V216.finalBackPen; }
+      if (qProg > 0.72 && fwd > 0) { u += V216.entryBonus; }
+      add('pass', u + V216.passBase, q);
       /* 스루: 받는 선수 앞 공간으로 — 라인 뒤 공간이 실제로 열렸을 때만 */
       if (!isGK(q) && qProg > 0.42 && fwd > 2) {
         var spX = clamp(q.x + (q.x - 50) * 0.12, 5, 95);
         var spY = clamp(q.y + dir * 11, 4, WORLD_H - 4);
         var spOpen = nearestOpponent({ side: side, x: spX, y: spY }, 30).dist;
         var spLane = v216LaneOpen(p, spX, spY);
-        if (spOpen > 5.5 && spLane > 2.2) {
+        if (spOpen > V216.throughOpenMin && spLane > 2.2) {
           var uTh = u * 0.55 + (v216Xg(q, spX, spY) * 2.6 + 0.30) * V216.wThrough
             * (sty.throughBias || 1) * (0.7 + vis * 0.6)
             - clamp(1.1 - spLane / 5, 0, 1) * 0.5;
@@ -14182,7 +14197,7 @@
     var aheadY = clamp(p.y + dir * 13, 4, WORLD_H - 4);
     var aheadOpen = v216LaneOpen(p, aheadX, aheadY);
     var uDrib = (0.16 + clamp(aheadOpen / 9, 0, 1) * 0.52 + prog * 0.22)
-      * V216.wDribble * (0.62 + drb * 0.85)
+      * V216.wDribble * (prog > 0.60 ? V216.dribbleFinalK : 1) * (0.62 + drb * 0.85)
       - (pressure < 4.5 ? 0.20 : 0);
     add('dribble', uDrib);
     if (!opts.length) { return false; }
@@ -20583,7 +20598,17 @@
 
   function updateStage(dt) {
     var c = ball.carrier;
-    if (!c) { return; }
+    /* v217 — 캐리어가 없는 순간(패스·슛 비행 중)에도 볼 위치로 국면을 갱신한다.
+       이전에는 옛 배너가 그대로 남아 볼은 상대 박스인데 '후방 빌드업'이 떴다. */
+    if (!c) {
+      if (play.phase === 'play' && play.atkSide) {
+        var bp = progressOf(play.atkSide, ball.y);
+        var bst = bp < 0.34 ? 'build' : (bp < 0.62 ? 'mid' : ((ball.x < 22 || ball.x > 78) && bp < 0.87 ? 'wide' : 'final'));
+        if (bst !== play.stage) { play.stage = bst; play.stageT = 0; }
+        if (play.counterT <= 0) { setSit(bst); }
+      }
+      return;
+    }
     var prog = progressOf(c.side, c.y);
     var sideLane = (c.x < 22 || c.x > 78);
     var st;
