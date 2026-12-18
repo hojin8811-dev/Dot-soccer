@@ -9498,6 +9498,52 @@
     v143TargetPass();
     /* v183 ③ — 박스 선진입·레스트 잠금을 마지막에 한 번 더(다른 시스템이 덮어써도 살아남게) */
     v183LatePass();
+    /* ═════════ v215 ② — 롤 최종 보정 + 오프더볼 목표 스무딩 ═════════
+       롤 패턴(인버티드 윙어·오버래핑 풀백·타겟맨·포처)은 attackTarget 중간에 잡히지만
+       v180 대형 변신(윙어 터치라인 강제)·v183 전진 유지가 뒤에서 덮어써 묻혔다.
+       모든 레이어가 끝난 여기서 롤 목표를 다시 블렌드하고, 목표가 프레임마다 튀지 않게
+       지수 스무딩한다(캐리어·압박·세트피스·리시버는 즉시 반응 유지). */
+    if (V211.on && play.phase === 'play' && (V211.roleW215 > 0 || V211.smooth215 > 0)) {
+      var smA = V211.smooth215 > 0 ? 1 - Math.exp(-Math.max(dt, 0.001) / V211.smooth215) : 1;
+      for (var i215 = 0; i215 < players.length; i215++) {
+        var p215 = players[i215];
+        if (p215.off || isGK(p215) || p215 === carrier || p215.setPos) { continue; }
+        if (p215.side === atk && V211.roleW215 > 0 && p215.runT <= 0.15 && ball.receiver !== p215) {
+          var dir215 = goalDir(p215.side), gy215 = attackGoalY(p215.side);
+          var mr215 = mroleOf(p215), rx215 = null, ry215 = null;
+          if (isWingerPos(p215) && isInverted(p215) && play.stage !== 'build') {
+            rx215 = p215.pos === 'LWF' ? 36 : 64;
+            ry215 = gy215 - dir215 * 17;
+          } else if ((p215.pos === 'LB' || p215.pos === 'RB' || isWingbackPos(p215)) &&
+              Math.abs(ball.x - 50) > 18 && isLeftLane(p215) === (ball.x < 50) &&
+              progressOf(p215.side, ball.y) > 0.45) {
+            rx215 = ball.x < 50 ? 3.4 : 96.6;               /* 오버래핑: 터치라인으로 앞질러 */
+            ry215 = clamp(ball.y + dir215 * 3.5, 4, WORLD_H - 4);
+            p215.overlapT = Math.max(p215.overlapT || 0, 0.35);
+          } else if (mr215 === 'target') {
+            rx215 = 50 + (p215.baseX - 50) * 0.26 + (ball.x - 50) * 0.10;
+            ry215 = gy215 - dir215 * 12.5;
+          } else if (mr215 === 'poacher') {
+            rx215 = 50 + (p215.baseX - 50) * 0.36;
+            ry215 = supportLineY(p215.side) - dir215 * 1.0;
+          }
+          if (rx215 !== null) {
+            var w215 = V211.roleW215;
+            p215.tx = p215.tx * (1 - w215) + rx215 * w215;
+            p215.ty = p215.ty * (1 - w215) + clamp(ry215, 3, WORLD_H - 3) * w215;
+          }
+        }
+        if (V211.smooth215 > 0 && !p215.pressNow && ball.receiver !== p215 && p215.kind !== 'chase') {
+          if (p215.sx215 == null || Math.hypot(p215.tx - p215.sx215, p215.ty - p215.sy215) > 20) {
+            p215.sx215 = p215.tx; p215.sy215 = p215.ty;   /* 큰 전환(침투·박스)은 스냅 */
+          } else {
+            p215.sx215 += (p215.tx - p215.sx215) * smA;
+            p215.sy215 += (p215.ty - p215.sy215) * smA;
+            p215.tx = p215.sx215; p215.ty = p215.sy215;
+          }
+        } else { p215.sx215 = p215.tx; p215.sy215 = p215.ty; }
+      }
+    }
     /* ═════════ v75 — 인플레이 수비 질서(안전장치) ═════════
        호진님 지적: "공이 박스로 들어오면 골키퍼는 골라인을 떠나 앞으로 나오는데,
        수비수들은 골키퍼 등 뒤로 내려가 수비한다." 실제 축구에 그런 그림은 없다.
@@ -11954,7 +12000,7 @@
       actionTimer *= V209.tempoK * (v209pr >= 0.62 ? V209.finalTempoK : 1);
       if (actionTimer < 0.16) { actionTimer = 0.16; }
     }
-    if (!isGK(p) && progressOf(p.side, p.y) < 0.62) { actionTimer *= V211.tempo213; } /* v213 빌드업·중원 판단 가속=패스 수 증가 */
+    if (!isGK(p) && progressOf(p.side, p.y) < 0.62) { actionTimer *= V211.tempo213 * V211.passTempo215; } /* v213+v215 빌드업·중원 판단 가속=패스 수 증가 */
     else if (!isGK(p) && V211.on) { actionTimer *= V211.tempo214; } /* v214 파이널 서드 판단도 가속 */
     /* v82 ④ — 윙어·측면 자원이 터치라인에서 공을 잡으면 같은 쪽 풀백이 터치라인으로 올라간다
        v146 ② — 측면 오버래핑 성향이면 발동 폭·확률을 뚜렷이 올린다(지시서: 오버래핑 0.1~0.7회 → 실제 빈도) */
@@ -14358,6 +14404,29 @@
         }
       }
     }
+    /* ═════════════ v215 ① — 측면 크로스 우선 게이트 ═════════════
+       v214에서 압박이 실제로 붙자 측면 캐리어가 크로스 분기(침투·슛·패스 뒤)에 닿기 전에
+       공을 잃어 크로스가 1.0→0.17/경기로 무너졌다. 실제 축구처럼 측면 깊이 들어간
+       전통 윙어·풀백·윙백은 박스 타깃이 있으면 먼저 올릴지 판단한다(인버티드는 접는 쪽). */
+    if (V211.on && V211.crossPri215 > 0 && !cz && play.phase === 'play' &&
+        Math.abs(p.x - 50) > 20 && progressOf(p.side, p.y) > 0.48 && distOld < 46 &&
+        (isWingerPos(p) || isWingbackPos(p) || p.pos === 'LB' || p.pos === 'RB' || p.pos === 'LM' || p.pos === 'RM') &&
+        !(Math.abs(p.x - 50) > 34 && chance(0.55)) &&   /* 골라인 깊숙하면 컷백 분기에 양보 */
+        simTime > (p.crossCool215 || 0)) {
+      var v215ct = boxRunTarget(p, 0.50) || bestBoxTarget(p.side);
+      if (v215ct) {
+        var v215cp = V211.crossPri215 * (tradW ? 1.25 : (invW ? 0.45 : 1)) * clamp(sty.crossBias, 0.7, 1.5);
+        if (chance(clamp(v215cp, 0.05, 0.92))) {
+          p.crossCool215 = simTime + 7;
+          if (kickPass(p, v215ct, 'cross')) {
+            v35t.cross[p.side] += 1; v195t.cross[p.side] = (v195t.cross[p.side] || 0) + 1;
+            bubble(p, p.x < 50 ? '→ 크로스!' : '← 크로스!', '#ffd98a', 1.2);
+            actionTimer = 0.18;
+            return;
+          }
+        } else { p.crossCool215 = simTime + 2.2; }
+      }
+    }
     /* v54 — 포처: 박스 안에서 공을 받으면 주우지 않고 원터치로 때린다(골문 앞에서만 사는 공격수) */
     if (mroleOf(p) === 'poacher' && distOld < 13.5 && !cz && chance(0.62)) {
       v54t.poachShot[p.side] += 1;
@@ -14854,7 +14923,7 @@
       actionTimer = 0.22;
       return;
     }
-    if (pressure < 6 || chance(V211.passP213 - (V211.on ? Math.max(0, dribbleSkill(p) - 0.45) * V211.dribbleSel214 : 0))) { /* v213 패스 체인 · v214 드리블 좋은 선수는 더 몬아간다 */
+    if (pressure < 6 || chance(V211.passP213 + V211.passAdd215 - (V211.on ? Math.max(0, dribbleSkill(p) - 0.45) * V211.dribbleSel214 : 0))) { /* v213 패스 체인 · v214 드리블 좋은 선수는 더 몬아간다 */
       if (passBall(p)) { v39t.act[p.side].pass += 1; return; }
     }
     /* 4) 드리블 */
@@ -15487,7 +15556,14 @@
     /* v214 — 축구다움 대수술: 분리 간격을 실제 토큰 크기에 맞춤·압박 유지·능력치 선택 반영 */
     sepScale214: 0.55, carrierSepScale214: 0.75, gkGuardScale214: 0.55,
     pressHold214: 0.62, pressStand214: 1.1, finShot214: 0.55, laneShot214: 0.15,
-    recvQ214: 6.0, dribbleSel214: 0.35, tempo214: 0.65  /* 잠금 중 공간 열린 19~25m 제한적 중거리 허용 확률 */       /* 코너 공중볼 경합 승률 배율(공격팀) */
+    recvQ214: 6.0, dribbleSel214: 0.35, tempo214: 0.65,
+    /* v215 — 축구다움 대수술 2단계: 측면 크로스 복구·오프더볼 롤 최종 보정·목표 스무딩·패스 볼륨 */
+    crossPri215: 0.78,   /* 측면 깊은 진입 시 크로스 우선 판정 확률(전통 윙어 가산·인버티드 감산) */
+    flankShield215: 0.45,/* 터치라인 보호: 측면 캐리어 태클 성공 배율(수비수가 바깥에서 못 들어옴) */
+    smooth215: 0.38,     /* 오프더볼 목표 스무딩 시상수(초) — 0이면 끔 */
+    roleW215: 0.78,      /* 롤 최종 보정 블렌드 가중 — 0이면 끔 */
+    passTempo215: 0.76,  /* 빌드업·중원 판단 추가 가속(패스 볼륨) */
+    passAdd215: 0.05     /* 패스 선택 확률 가산 */  /* 잠금 중 공간 열린 19~25m 제한적 중거리 허용 확률 */       /* 코너 공중볼 경합 승률 배율(공격팀) */
   };
   function blankV211() {
     return {
@@ -18013,6 +18089,10 @@
     if (buffOf('build') > 0 && carrier.side === 'home') { pT *= V45.buildKeep; }
     if (V197.on && progressOf(carrier.side, ball.y) > 0.50) { pT *= V197.tackleK; }  /* v197 ① — 공격 지역 수비 과밀 완화 */
     if (V211.on && carrier.v211Lock) { pT *= V211.lockTackleK; }
+    /* v215 ① — 터치라인 보호: 측면에 붙은 캐리어는 바깥쪽이 라인이라 수비수가 한쪽에서만
+       들어올 수 있고 몸으로 가릴 수 있다. 크로스 전에 공을 잃던 패턴을 완화한다. */
+    if (V211.on && V211.flankShield215 !== 1 && Math.abs(carrier.x - 50) > 23 &&
+        progressOf(carrier.side, carrier.y) > 0.48) { pT *= V211.flankShield215; }
     var tackleOK98 = chance(pT);
     if (!tackleOK98) { return; }
     if (defender.v130) {
