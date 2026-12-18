@@ -10,7 +10,7 @@ sys.path.insert(0, '/workspace/ds-v208-10s')
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-LIVE = os.environ.get('V210_LIVE') == '1'
+LIVE = os.environ.get('V211_LIVE') == '1'
 PORT = int(os.environ.get('DS_PORT', '9912'))
 OUT = os.environ.get('OUT', '/workspace/downloads/v211-live')
 PROF = os.environ.get('V211_PROF', '/workspace/ds-v211-work/.v211play')

@@ -33,7 +33,7 @@ DOCS = os.environ.get('PUSH_DOCS') == '1'
 FILES = ['index.html', 'sw.js', 'manifest.webmanifest', 'js/match.js',
          'scripts/v211_sim.py', 'scripts/v211_check.py', 'scripts/v211_play.py', 'scripts/v211_push.py']
 if DOCS:
-    FILES = ['HANDOFF.md', 'scripts/v211_live.py']
+    FILES = ['HANDOFF.md', 'scripts/v211_live.py', 'scripts/v211_play.py', 'scripts/v211_push.py']
 
 def gh(args, payload=None):
     cmd = ['gh', 'api'] + args
