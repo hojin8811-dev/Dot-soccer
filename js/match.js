@@ -48,7 +48,9 @@
   var PACE = PITCH_K;               /* v97 — 월드가 길어진 만큼(1.283배) 선수·공의 왕복 시간이 늘어 경기 호흡이
                                     느려지지 않도록 기본 발놀림을 12% 올린다(전 구간을 그대로 1.283배 하면 v96과
                                     똑같아져 '넓어진 중원'이 사라진다). */
-  var MATCH_SECONDS = 140;     /* v189 — ×1 배속에서 140초(2분 20초)에 90분 경기: 패스·침투·세트피스를 지켜보는 호흡(가볍게 한 판) */
+  var MATCH_SECONDS = 225;     /* v218 — 140→225초(×1 3분45초·기본 ×2 약 1분53초+컷인): 이벤트 밀도를 낮춰
+                                    빌드업·측면 전개·압박 흐름이 축구처럼 이어지게 한다. 배속 ×1·×2·×4 유지라
+                                    급하면 빠르게 볼 수 있고, 늘어난 이벤트만큼 득점 전환은 goalK218로 보정. */
   var PER_MIN = MATCH_SECONDS / 90;   /* 경기 1분에 해당하는 시뮬레이션 초 (≈1.56초) */
   var MAX_SUBS = 5;
   var HAND_SIZE = 3;
@@ -14062,12 +14064,26 @@
     throughOpenMin: 4.2, /* 스루 공간 개방 최소(기존 5.5) */
     dribbleFinalK: 1.25, /* 파이널 서드 돌파 효용 배율 */
     sitSync: 1,          /* v217 자막·배너 동기화 on/off */
-    passBase: -0.90      /* v217 패스 기본 효용(슛·돌파 대비 균형) */
+    passBase: -0.90,     /* v217 패스 기본 효용(슛·돌파 대비 균형) */
+    /* v218 — 컷백 게이트·루트 다양성·폭·압박 접촉(전부 qaV216 tune 중립화 가능).
+       목표는 슛 숫자 부풀리기가 아니라 지루한 구간 없이 루트가 골고루 보이는 체감. */
+    crossEarlyK: 0.42,   /* 얕은 측면 얼리 크로스 효용 하한 배율(깊어질수록 1.1) */
+    crossLoadedN: 3,     /* 박스에 이만큼 차 있으면 얼리 크로스도 허용 */
+    cutGateDist: 34,     /* 컷백 후보가 열리는 골문 거리(m) — 기존 prog 게이트보다 넓게 */
+    cutDeepDist: 13,     /* 이 거리 안이면 컷백 가치 최대(골라인 근처) */
+    bylineBonus: 0.90,   /* 측면 캐리어가 골라인까지 몰고 가는 효용 가산 */
+    widthAtkK: 1.16,     /* 공격 팀 폭 배율(터치라인 사용) */
+    weakShiftK: 0.32,    /* 약측 와이드 선수는 볼 쪽 이동을 줄여 폭 유지 */
+    pressK218: 1.45,     /* 압박 접촉 시 태클 성공 배율(태클 빈도 현실화) */
+    pressDist218: 0.92,  /* 압박 스탠드오프(기존 pressDist 1.15보다 몸을 붙임) */
+    goalK218: 0.88       /* 경기 시간 연장(140→225초)으로 늘어난 슛만큼 득점 전환 보정 */
   };
   function blankV216() {
     return { dec: { home: 0, away: 0 },
       pick: { home: {}, away: {} },
-      util: { home: 0, away: 0 } };
+      util: { home: 0, away: 0 },
+      cand: { cross: 0, cutback: 0, byline: 0 },
+      widthSum: 0, widthN: 0, pressClose: 0, pressN: 0 };
   }
   var v216t = blankV216();
   /* 점-선분 거리 */
@@ -14167,29 +14183,56 @@
         }
       }
     }
-    /* ── 크로스·컷백: 측면 위치 + 박스 안 숫자에서 효용 발생 ── */
+    /* ── 크로스·컷백: 측면 위치 + 박스 안 숫자에서 효용 발생 ──
+       v218: 크로스가 얕은 측면에서 일찍 터지면 골라인까지 가는 장면 자체가
+       사라져 컷백 후보가 안 생겼다(크로스↔컷백 트레이드오프의 원인).
+       크로스 효용에 깊이 가중을 걸어 박스가 차 있지 않으면 골라인까지
+       몰고 가는 선택(아래 byline 가산)이 이기게 하고, 컷백 게이트는
+       진행도가 아니라 골문 거리 기준으로 넓힌다. */
     var wide = Math.abs(p.x - 50);
-    if (prog > 0.52 && wide > 17 && distM < 42) {
-      var boxN = 0, boxQ = 0;
+    var bylineU = 0;
+    if (prog > 0.50 && wide > 16 && distM < 44) {
+      var boxN = 0, boxQ = 0, cutQ = 0;
       for (i = 0; i < players.length; i++) {
         q = players[i];
         if (q.side !== side || q.off || q === p || isGK(q)) { continue; }
+        var qDistM = Math.abs(q.y - gy) / PITCH_K;
         if (Math.abs(q.y - gy) < V54.boxD + 6 && Math.abs(q.x - 50) < 30) {
           boxN++; boxQ += v216Xg(q, q.x, q.y);
+        }
+        /* 컷백 받을 자리: 박스 중앙·아크 정면에서 열린 동료의 질 */
+        if (qDistM > 5 && qDistM < 27 && Math.abs(q.x - 50) < 24) {
+          var qOpen2 = nearestOpponent(q, 24).dist;
+          var cq = v216Xg(q, q.x, q.y) * clamp(qOpen2 / 7, 0.25, 1.15);
+          if (cq > cutQ) { cutQ = cq; }
         }
       }
       var tradW = isWingerPos(p) && !isInverted(p);
       var invW = isWingerPos(p) && isInverted(p);
+      var depthF = clamp(V216.crossEarlyK + (prog - 0.50) / 0.30 * (1.10 - V216.crossEarlyK),
+        V216.crossEarlyK, 1.10);
+      if (boxN >= V216.crossLoadedN) { depthF = Math.max(depthF, 0.88); }
       if (boxN > 0) {
         var uCross = (0.30 + boxQ * 1.15 + boxN * 0.10) * V216.wCross
           * clamp(sty.crossBias || 1, 0.5, 2.3) * (tradW ? 1.22 : (invW ? 0.55 : 1))
-          * clamp(wide / 30, 0.6, 1.25);
+          * clamp(wide / 30, 0.6, 1.25) * depthF;
         add('cross', uCross);
-        /* 컷백: 골라인 깊이 들어갈수록, 박스 중앙 동료가 열릴수록 가치 상승 */
-        var deep = clamp((prog - 0.72) / 0.26, 0, 1);
-        if (deep > 0.15) {
-          add('cutback', (0.34 + boxQ * 1.5) * V216.wCut * (0.45 + deep) * (invW ? 1.15 : 1));
-        }
+        v216t.cand.cross++;
+      }
+      /* 컷백: 골문 거리 게이트 — 가까울수록, 받는 동료가 열릴수록 가치 상승 */
+      if (distM < V216.cutGateDist && cutQ > 0.015) {
+        var deep = clamp((V216.cutGateDist - distM) /
+          Math.max(1, V216.cutGateDist - V216.cutDeepDist), 0, 1);
+        add('cutback', (0.30 + cutQ * 2.1 + boxQ * 0.7) * V216.wCut
+          * (0.35 + deep * 0.85) * (invW ? 1.12 : 1)
+          * clamp(wide / 26, 0.55, 1.2));
+        v216t.cand.cutback++;
+      }
+      /* 골라인 드라이브: 아직 깊지 않으면 크로스보다 몰고 가는 쪽에 가치 */
+      if (distM > V216.cutDeepDist + 3 && pressure > 3.2) {
+        bylineU = V216.bylineBonus * clamp(wide / 28, 0.5, 1.2)
+          * clamp((distM - 10) / 22, 0.25, 1) * (tradW ? 1.15 : 1);
+        v216t.cand.byline++;
       }
     }
     /* ── 드리블·전진: 앞 공간 × 드리블 능력 ── */
@@ -14198,7 +14241,7 @@
     var aheadOpen = v216LaneOpen(p, aheadX, aheadY);
     var uDrib = (0.16 + clamp(aheadOpen / 9, 0, 1) * 0.52 + prog * 0.22)
       * V216.wDribble * (prog > 0.60 ? V216.dribbleFinalK : 1) * (0.62 + drb * 0.85)
-      - (pressure < 4.5 ? 0.20 : 0);
+      - (pressure < 4.5 ? 0.20 : 0) + bylineU;
     add('dribble', uDrib);
     if (!opts.length) { return false; }
     /* 소프트맥스 선택 — 시야·패스 능력 높을수록 최적에 가깝게 */
@@ -14259,8 +14302,10 @@
       }
       return passBall(p);
     }
-    /* dribble */
-    if (prog > 0.55 && distM < 40) { driveForward(p, distW); actionTimer = 0.22; }
+    /* dribble — v218: 측면에선 중앙으로 파고들지 않고 터치라인을 타고
+       골라인까지 몰아 크로스·컷백 각을 만든다(dribble의 측면 전개 경로) */
+    if (wide > 19 && prog > 0.48) { dribble(p); actionTimer = 0.30; }
+    else if (prog > 0.55 && distM < 40) { driveForward(p, distW); actionTimer = 0.22; }
     else { dribble(p); }
     return true;
   }
@@ -14279,10 +14324,17 @@
       var dir = goalDir(p.side);
       var ballProg = progressOf(p.side, ball.y);
       var own = p.side === atk;
-      /* 앵커: 포메이션 자리 → 볼 쪽 이동 + 라인 전진/후퇴 + 폭 */
+      /* 앵커: 포메이션 자리 → 볼 쪽 이동 + 라인 전진/후퇴 + 폭
+         v218: 공격 팀은 폭을 넓히고, 약측 와이드 선수는 볼 쪽으로 덜 끌려와
+         터치라인 폭을 지킨다(전원 중앙 압축 해소). */
       var widthK = (0.82 + (sty.width || 0) * 0.006) * V216.widthK;
+      if (own) { widthK *= V216.widthAtkK; }
       if (!own) { widthK *= (sty.blockWidth || 1) * 0.92; }   /* 수비는 좁게 */
-      var ax = 50 + (p.baseX - 50) * widthK + (ball.x - 50) * V216.shiftK * (own ? 0.8 : 1.15);
+      var shiftF = own ? 0.8 : 1.15;
+      if (own && Math.abs(p.baseX - 50) > 30 && (p.baseX < 50) !== (ball.x < 50)) {
+        shiftF *= V216.weakShiftK;                            /* 약측 폭 유지 */
+      }
+      var ax = 50 + (p.baseX - 50) * widthK + (ball.x - 50) * V216.shiftK * shiftF;
       var lineShift = (ballProg - 0.5) * WORLD_H * V216.lineK * (own ? 0.62 : 0.85);
       var ay = p.baseY + dir * lineShift * (groupOf(p) === 'FW' ? 0.55 : 1);
       /* 롤 패턴 */
@@ -14306,9 +14358,16 @@
         } else if (mr === 'false9' && ballProg > 0.45) {
           ay = attackGoalY(p.side) - dir * 30;        /* 내려와 연결 */
         }
-        /* 삼각 지원: 캐리어와 가까운 2명은 지원 각도로 */
+        /* v218 약측 풀백·윙백은 터치라인에 남아 전환 받을 폭을 만든다 */
+        if ((p.pos === 'LB' || p.pos === 'RB' || p.pos === 'LWB' || p.pos === 'RWB') &&
+            ballProg > 0.38 && isLeftLane(p) !== (ball.x < 50)) {
+          ax = isLeftLane(p) ? 7 : 93;
+        }
+        /* 삼각 지원: 캐리어와 가까운 2명은 지원 각도로.
+           v218: 폭을 지키는 전통 윙어·오버래핑 풀백은 안으로 끌지 않는다. */
         var dc = Math.hypot(p.x - carrier.x, p.y - carrier.y);
-        if (dc < 26 && groupOf(p) !== 'DF') {
+        var keepWide = (isWingerPos(p) && !isInverted(p)) || (p.overlapT > 0);
+        if (dc < 26 && groupOf(p) !== 'DF' && !keepWide) {
           var gap = sty.supportGap || 10.5;
           var sx = carrier.x + (p.baseX < 50 ? -1 : 1) * gap * 0.85;
           var sy = carrier.y + dir * gap * 0.55;
@@ -14320,8 +14379,10 @@
         if (p.pressNow) {
           var dx = p.x - ball.x, dy = p.y - ball.y;
           var dd = Math.hypot(dx, dy) || 1;
-          ax = ball.x + dx / dd * V216.pressDist;
-          ay = ball.y + dy / dd * V216.pressDist;
+          ax = ball.x + dx / dd * V216.pressDist218;
+          ay = ball.y + dy / dd * V216.pressDist218;
+          v216t.pressN++;
+          if (dd < 3.2) { v216t.pressClose++; }
           p.tx = clamp(ax, 3, 97); p.ty = clamp(ay, 3, WORLD_H - 3);
           continue;
         }
@@ -14334,6 +14395,18 @@
       p.tx = p.tx * (1 - w) + clamp(ax, 3, 97) * w;
       p.ty = p.ty * (1 - w) + clamp(ay, 3, WORLD_H - 3) * w;
     }
+    /* v218 계측: 공격 팀 실제 폭(가장 바깥 선수들의 평균 |x-50|) 표본 */
+    if ((v216t.widthN & 7) === 0) {
+      var wMax = 0, wCnt = 0;
+      for (i = 0; i < players.length; i++) {
+        p = players[i];
+        if (p.off || isGK(p) || p.side !== atk) { continue; }
+        var aw = Math.abs(p.x - 50);
+        if (aw > 30) { wMax += aw; wCnt++; }
+      }
+      if (wCnt) { v216t.widthSum += wMax / wCnt; }
+    }
+    v216t.widthN++;
     void dt;
   }
 
@@ -16535,6 +16608,8 @@
       xg *= V211.gkK213; /* v213 GK 선방률 완화 계수 */
       if (fin && fin.kind === 'rebound') { xg *= V211.rebXgK; }
     }
+    /* v218 — 경기 시간 연장으로 늘어난 이벤트만큼 득점 합계를 유지 */
+    if (V216.on) { xg *= V216.goalK218; }
     var goalRoll = chance(clamp(xg * V103.finK * V105.finK, 0.01, 0.66));
     /* v141b — 표시용 xG(dispXg). 골 추첨에 쓴 xg 는 빗나간 슛에 0.12 배가 걸린 '골 확률'이라,
        그대로 적으면 슈팅이 있는데도 결과서가 0.0 이 됐다(호진님 제보).
@@ -18414,6 +18489,9 @@
        들어올 수 있고 몸으로 가릴 수 있다. 크로스 전에 공을 잃던 패턴을 완화한다. */
     if (V211.on && V211.flankShield215 !== 1 && Math.abs(carrier.x - 50) > 23 &&
         progressOf(carrier.side, carrier.y) > 0.48) { pT *= V211.flankShield215; }
+    /* v218 — 압박 접촉 현실화: 몸이 붙은 압박수는 실제로 공을 건드린다.
+       태클이 팀당 2개 수준이라 압박이 라벨로만 보이던 것을 완화한다. */
+    if (V216.on && defender.pressNow) { pT *= V216.pressK218; }
     var tackleOK98 = chance(pT);
     if (!tackleOK98) { return; }
     if (defender.v130) {
@@ -25388,6 +25466,7 @@
       xg: { home: Math.round(homeXg * 100) / 100, away: Math.round(awayXg * 100) / 100 },
       poss: Math.round(pos * 10) / 10,
       passes: { home: stats.passesHome, away: stats.passesAway },
+      tackles: { home: stats.tacklesHome, away: stats.tacklesAway },
       saves: { home: stats.savesHome, away: stats.savesAway },
       onT: { home: v98t.ab.shotOn.home, away: v98t.ab.shotOn.away },
       formFactor: Math.round(formFactor * 1000) / 1000,
