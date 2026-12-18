@@ -2775,6 +2775,13 @@
         if (t > 1) { cam.x = ISO.cx + dx / t; cam.y = ISO.cy + dy / t; }
         /* 그래도 공이 화면 밖으로 나가지 않게 최소한만 밀어 준다(코너·골라인 끝)
            v95 — 세리머니 동안만은 공(골망 속) 대신 득점자·동료가 화면에 남게 둔다. */
+        /* v219 — 코너·프리킥 동안 골문이 화면 밖으로 나가지 않게 최소 팬 보장 */
+        if (V216.on && V216.camSet219 < 1 && play.phase === 'setpiece' && play.setpiece &&
+            (play.setpiece.type === 'corner' || play.setpiece.type === 'fk' || play.setpiece.type === 'pk')) {
+          var gp219 = goalMouthPt(play.setpiece.side), gm219 = 34;
+          cam.x = clamp(cam.x, gp219.x - hw + gm219, gp219.x + hw - gm219);
+          cam.y = clamp(cam.y, gp219.y - hh + gm219, gp219.y + hh - gm219);
+        }
         if (goalStage !== 'celebrate') {
           var bp = isoScreen(ball.x, ball.y), mgn = 8;
           cam.x = clamp(cam.x, bp.x - hw + mgn, bp.x + hw - mgn);
@@ -2861,9 +2868,12 @@
     } else if (play.phase === 'setpiece' && play.setpiece) {
       g = goalMouthPt(play.setpiece.side);
       if (play.setpiece.type === 'pk' || play.setpiece.type === 'corner') {
-        tz = CAM_Z_PK; fx = g.x * 0.58 + b.x * 0.42; fy = g.y * 0.46 + b.y * 0.54;
+        /* v219 — 코너·PK는 줌을 당겨 골문과 박스가 함께 들어오게(골문 화면 밖 문제) */
+        tz = CAM_Z_PK * (V216.on ? V216.camSet219 : 1);
+        fx = g.x * 0.52 + b.x * 0.48; fy = g.y * 0.50 + b.y * 0.50;
       } else if (play.setpiece.type === 'fk') {
-        tz = CAM_Z_FK; fx = g.x * 0.40 + b.x * 0.60; fy = g.y * 0.32 + b.y * 0.68;
+        tz = CAM_Z_FK * (V216.on ? (V216.camSet219 + 0.07) : 1);
+        fx = g.x * 0.44 + b.x * 0.56; fy = g.y * 0.38 + b.y * 0.62;
       } else { tz = CAM_Z_SET; }
     } else if (ball.kind === 'shot' && ball.shot) {
       sh = ball.shot;
@@ -9031,7 +9041,15 @@
     '템포가 조금 처졌습니다. 한 번 크게 돌려서 숨을 고를 필요가 있습니다.',
     '지금은 소유보다 위치가 중요한 시간입니다. 서두를 필요 없어요.'
   ];
+  var lastSay219 = { text: '', at: -99 };
   function say(text, kind, who) {
+    /* v219 — 자막 동기화: 배너가 떠 있는 동안 해설위원 라인은 버리고,
+       같은 문구가 4초 안에 반복되면 한 번만 말한다(층 충돌·잔존 방지). */
+    if (V216 && V216.on && V216.commSync219) {
+      if (who === 'exp' && bannerT > 0) { if (v216t) { v216t.commDrop++; } return; }
+      if (text === lastSay219.text && simTime - lastSay219.at < 4) { return; }
+      lastSay219 = { text: text, at: simTime };
+    }
     var body = document.getElementById('m-comm-body');
     /* v196 ④ — 지나간 해설을 다시 볼 수 있게 최근 60줄을 남긴다(해설 바를 누르면 로그 시트). */
     if (body) { v196CommPush(text, kind, who === 'exp'); }
@@ -9053,7 +9071,12 @@
   /* 해설위원 한마디 — 캐스터 라인 뒤에 박자 를 두고 들어간다 */
   function sayExp(text, kind) {
     if (!text) { return; }
-    cmtQ.push({ text: text, kind: kind || 'exp' });
+    /* v219 — 배너 중 해설위원 큐 적재 금지, 큐는 최신 1개만(오래된 장면 설명 방지) */
+    if (V216 && V216.on && V216.commSync219) {
+      if (bannerT > 0) { if (v216t) { v216t.commDrop++; } return; }
+      cmtQ.length = 0;
+    }
+    cmtQ.push({ text: text, kind: kind || 'exp', at: simTime });
     while (cmtQ.length > 2) { cmtQ.shift(); }
     if (cmtQ.length === 1) { cmtT = 0.95; }
   }
@@ -9064,6 +9087,14 @@
   function banner(text, sub, cls) {
     var el = document.getElementById('m-banner');
     if (!el) { return; }
+    /* v219 — 이벤트 배너가 뜨면 상황 배너·대기 해설을 걷어 한 층만 남긴다 */
+    if (V216 && V216.on && V216.commSync219) {
+      var sitEl = document.getElementById('m-sit');
+      if (sitEl && play.sitKey) { sitEl.className = 'sit off'; if (v216t) { v216t.bannerClearSit++; } }
+      play.sitKey = ''; play.sitHold = 0;
+      if (cmtQ.length && v216t) { v216t.commDrop += cmtQ.length; }
+      cmtQ.length = 0;
+    }
     el.className = 'goal-banner on' + (cls ? ' ' + cls : '');
     el.innerHTML = '<div class="gb-text">' + text + '</div>' + (sub ? '<div class="gb-sub">' + sub + '</div>' : '');
     bannerT = 2.6;
@@ -9093,6 +9124,11 @@
   }
 
   function setSit(key, extra, force) {
+    /* v219 — 배너 표시 중에는 상황 배너를 겹치지 않는다(sitKey를 잡지 않아 배너 뒤 재표시 가능) */
+    if (V216 && V216.on && V216.commSync219 && bannerT > 0) {
+      if (v216t) { v216t.sitSkip++; }
+      return;
+    }
     var meta = SIT[key] || SIT.build;
     if (!force && play.sitKey === key) { return; }
     play.sitKey = key;
@@ -11564,6 +11600,9 @@
       /* v174 ② — 피지컬코치(감독실 코치진): 우리 선수만 체력 소모 배율을 더 눌러 준다.
          드링크(−15%)와는 곱으로 곱해지지만 배율 자체가 작다(−1~2.5%). */
       if (p.side === 'home' && v42cfg.coachDrainK) { drain *= v42cfg.coachDrainK; v174t.coachDrainK = v42cfg.coachDrainK; }
+      /* v219 — 225초 연장 경기 체력 재조정: 소모를 낮춰 하프타임 전원 50% 이하 붕괴를 막는다.
+         (기존 곡선은 시작 90도 하프타임 ~55, 시작 80은 ~45까지 떨어졌다) */
+      if (V216 && V216.on) { drain *= V216.drainK219; }
       p.stam = clamp(p.stam - drain * dt, 3, 100);
       /* v130 — 체력 구간 진입 계측(빨강으로 처음 들어간 분을 남긴다) */
       var t130 = tierOf(p);
@@ -11764,6 +11803,11 @@
 
   function bubble(p, text, color, t) {
     if (!p || !text) { return; }
+    /* v219 — 배너 중 필드 라벨 억제(한 번에 한 층) */
+    if (V216 && V216.on && V216.commSync219 && bannerT > 0) {
+      if (v216t) { v216t.bubbleSkip++; }
+      return;
+    }
     /* 같은 팀 같은 문구는 1.6초에 한 번만 (중복 말풍선 방지) */
     if (!bubbleGateOK(p.side, 'txt:' + text, 1.6)) { return; }
     p.bubble = { text: text, color: color || '#d8ff8a', t: t || 1.5, t0: t || 1.5 };
@@ -14076,14 +14120,23 @@
     weakShiftK: 0.32,    /* 약측 와이드 선수는 볼 쪽 이동을 줄여 폭 유지 */
     pressK218: 1.45,     /* 압박 접촉 시 태클 성공 배율(태클 빈도 현실화) */
     pressDist218: 0.92,  /* 압박 스탠드오프(기존 pressDist 1.15보다 몸을 붙임) */
-    goalK218: 0.88       /* 경기 시간 연장(140→225초)으로 늘어난 슛만큼 득점 전환 보정 */
+    goalK218: 0.88,      /* 경기 시간 연장(140→225초)으로 늘어난 슛만큼 득점 전환 보정 */
+    /* v219 — 자막 동기화·체력 재조정·세트피스 카메라·찬스 전환(전부 qaV216 tune 중립화 가능) */
+    commSync219: 1,      /* 배너·해설·캐스터·필드 라벨 한 번에 한 층만 */
+    drainK219: 0.58,     /* 체력 소모 배율 — 225초 경기 기준 하프타임 붕괴 해소 */
+    camSet219: 0.78,     /* 코너·PK 카메라 줌 배율(골문·박스 동시 프레이밍) */
+    midBackPen219: 0.28, /* 중원 무압박 후진 패스 감점(무찬스 점유 해소) */
+    entryBonus219: 0.22, /* 진행도 0.62 넘는 전진 패스 가산(파이널 서드 진입) */
+    throughK219: 1.15,   /* 스루 효용 배율 */
+    driveK219: 0.20      /* 중원~파이널 서드 전진 드리블 효용 가산 */
   };
   function blankV216() {
     return { dec: { home: 0, away: 0 },
       pick: { home: {}, away: {} },
       util: { home: 0, away: 0 },
       cand: { cross: 0, cutback: 0, byline: 0 },
-      widthSum: 0, widthN: 0, pressClose: 0, pressN: 0 };
+      widthSum: 0, widthN: 0, pressClose: 0, pressN: 0,
+      commDrop: 0, sitSkip: 0, bannerClearSit: 0, bubbleSkip: 0 };
   }
   var v216t = blankV216();
   /* 점-선분 거리 */
@@ -14167,6 +14220,9 @@
       /* 반대편 전환: 약측이 비었으면 공간 가치가 그대로 효용이 된다 */
       if (Math.abs(q.x - p.x) > 30 && qOpen > 9) { u += 0.34; }
       if (prog > 0.60 && fwd < -2 && pressure >= 6) { u -= V216.finalBackPen; }
+      /* v219 — 점유 대비 찬스 전환: 중원 무압박 후진·횡순환 감점, 파이널 서드 진입 가산 */
+      if (prog > 0.34 && prog <= 0.62 && fwd < -2 && pressure >= 6) { u -= V216.midBackPen219; }
+      if (qProg > 0.62 && fwd > 0) { u += V216.entryBonus219; }
       if (qProg > 0.72 && fwd > 0) { u += V216.entryBonus; }
       add('pass', u + V216.passBase, q);
       /* 스루: 받는 선수 앞 공간으로 — 라인 뒤 공간이 실제로 열렸을 때만 */
@@ -14176,7 +14232,7 @@
         var spOpen = nearestOpponent({ side: side, x: spX, y: spY }, 30).dist;
         var spLane = v216LaneOpen(p, spX, spY);
         if (spOpen > V216.throughOpenMin && spLane > 2.2) {
-          var uTh = u * 0.55 + (v216Xg(q, spX, spY) * 2.6 + 0.30) * V216.wThrough
+          var uTh = u * 0.55 + (v216Xg(q, spX, spY) * 2.6 + 0.30) * V216.wThrough * V216.throughK219
             * (sty.throughBias || 1) * (0.7 + vis * 0.6)
             - clamp(1.1 - spLane / 5, 0, 1) * 0.5;
           add('through', uTh, q);
@@ -14241,7 +14297,9 @@
     var aheadOpen = v216LaneOpen(p, aheadX, aheadY);
     var uDrib = (0.16 + clamp(aheadOpen / 9, 0, 1) * 0.52 + prog * 0.22)
       * V216.wDribble * (prog > 0.60 ? V216.dribbleFinalK : 1) * (0.62 + drb * 0.85)
-      - (pressure < 4.5 ? 0.20 : 0) + bylineU;
+      - (pressure < 4.5 ? 0.20 : 0) + bylineU
+      /* v219 — 앞 공간이 열렸으면 중원에서도 전진 선택 가치 상향(무찬스 점유 해소) */
+      + (prog > 0.42 && prog < 0.82 ? V216.driveK219 * clamp(aheadOpen / 9, 0, 1) : 0);
     add('dribble', uDrib);
     if (!opts.length) { return false; }
     /* 소프트맥스 선택 — 시야·패스 능력 높을수록 최적에 가깝게 */
@@ -20456,7 +20514,13 @@
     /* v17 — 해설(2인 중계) 대기열 */
     if (cmtQ.length) {
       cmtT -= dt;
-      if (cmtT <= 0) { cmtT = 1.05; var ce = cmtQ.shift(); say(ce.text, ce.kind, 'exp'); }
+      if (cmtT <= 0) {
+        cmtT = 1.05; var ce = cmtQ.shift();
+        /* v219 — 3초 넘게 묵은 해설은 버린다(장면이 이미 지나감) */
+        if (ce && V216.on && V216.commSync219 && ce.at != null && simTime - ce.at > 3) {
+          if (v216t) { v216t.commDrop++; }
+        } else if (ce) { say(ce.text, ce.kind, 'exp'); }
+      }
     }
     crowdTick(dt);
     /* v47 — 힌트 바 14초 카운트다운 */
@@ -20504,7 +20568,9 @@
         /* v130 — 하프타임 회복을 시작 체력 비례(11%, 4~11점)로 바꿨다.
            고정 +11 이면 체력 60 선수가 전반에 빨강을 찍고 하프타임에 되살아나는 톱니가 생겨,
            "시작 체력 N = N분에 빨강" 곡선이 깨졌다. */
-        players[hi].stam = clamp(players[hi].stam + clamp(Math.round((players[hi].stam0 || 100) * V130.htShare), 4, 11), 3, 100);
+        /* v219 — 하프타임 회복도 소모 완화에 맞춰 소폭 상향(drainK219=1 중립화 시 기존값) */
+        var htK219 = (V216 && V216.on) ? (1 + (1 - V216.drainK219) * 0.7) : 1;
+        players[hi].stam = clamp(players[hi].stam + clamp(Math.round((players[hi].stam0 || 100) * V130.htShare * htK219), 4, 15), 3, 100);
       }
       hudDirty = true; hudEvt = true;
       pushHud();
@@ -20652,7 +20718,7 @@
     fillerTimer -= dt;
     if (fillerTimer <= 0) {
       fillerTimer = 7 + fxr() * 6;
-      if (ball.carrier && fxr() < 0.55) {
+      if (ball.carrier && fxr() < 0.55 && !(V216.on && V216.commSync219 && bannerT > 0)) {
         say(fxPick([
           '중원에서 치열한 공방전이 이어집니다.',
           '양 팀 모두 물러서지 않습니다.',
@@ -20667,7 +20733,7 @@
       /* v17 — 캐스터·해설 티키타카: 잠잠한 시간에도 해설위원이 전술을 읽어 준다 */
       /* v149 ③ — 해설 난수는 연출 스트림(fxr). 해설 타이머는 화면 사정으로 흔들리므로
          여기서 판정 난수를 뽑으면 같은 시드의 경기가 갈린다. */
-      if (fxr() < 0.5 && !cmtQ.length) { sayExp(fxPick(EXP_GEN)); }
+      if (fxr() < 0.5 && !cmtQ.length && !(V216.on && V216.commSync219 && bannerT > 0)) { sayExp(fxPick(EXP_GEN)); }
     }
 
     lastHud += dt;
