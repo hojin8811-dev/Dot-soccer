@@ -56,6 +56,8 @@ m_toast = re.search(r'\.toast \{[^}]*z-index:\s*(\d+)', css)
 m_iap = re.search(r'\.iap, \.iap-ad \{[^}]*z-index:\s*(\d+)', css)
 zt = int(m_toast.group(1)) if m_toast else -1; zi = int(m_iap.group(1)) if m_iap else -1
 ck(zt > 246 and zi == 240, 'S9 .toast z-index > 상점(240)·광고(245/246)', 'toast=%d iap=%d' % (zt, zi))
+ck("'consumable_30d'" in iap and 'subscription_30d' not in iap, 'S10 skuTable pass_30d = consumable_30d (구독 라벨 0)')
+ck('rw: { day: \'\', gold: 0, cond: 0, scout: 0, skip: 0 }' in iap, 'S11 blank() 에 rw 초기값(reset() 뒤 state() TypeError 수정)')
 
 
 # ───────────────────────── 로컬 서버(없는 자산은 옛 스냅샷 → 라이브 순으로 보충) ─────────────────────────

@@ -1417,7 +1417,9 @@
       for (i = 0; i < list.length; i++) {
         p = list[i];
         if (p.hidden) { continue; }
-        t = p.kind === 'gold' ? 'consumable' : (p.kind === 'ticket' ? 'consumable' : (p.kind === 'starter' ? 'non_consumable_once' : (p.kind === 'pass' && p.days ? 'subscription_30d' : 'non_consumable')));
+        /* v219 — pass_30d 는 구독이 아니라 일회성 인앱 상품(30일 뒤 만료, TWA 에서 consume 후 재구매).
+           Play Console 에 구독 상품으로 등록하면 BillingClient(INAPP 전용) 가 보지 못한다. */
+        t = p.kind === 'gold' ? 'consumable' : (p.kind === 'ticket' ? 'consumable' : (p.kind === 'starter' ? 'non_consumable_once' : (p.kind === 'pass' && p.days ? 'consumable_30d' : 'non_consumable')));
         out.push({ sku: p.id, kind: p.kind, type: t, price: p.price, name: p.name });
       }
       return out;
