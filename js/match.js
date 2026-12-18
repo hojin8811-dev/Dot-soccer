@@ -6925,7 +6925,8 @@
     v202t = blankV202();                         /* v202 — 28m·박스 진입·블록 깊이 계측 초기화 */
     v203t = blankV203();                         /* v203 — 체인·캐리·재압박 계측 초기화 */
     v209t = blankV209();                         /* v209 — 박스 앞 3지선다·판단 거리 계측 초기화 */
-    v211t = blankV211();                         /* v211 — 전방 스루·슛 잠금·세컨드볼 계측 초기화 */
+    v211t = blankV211();
+    v216t = blankV216();                         /* v211 — 전방 스루·슛 잠금·세컨드볼 계측 초기화 */
     v183dbg = [];
     play.v180cd = {}; play.v180SwitchT = -99;
     v50t = blankV50();                           /* v50 — 공 물리·트래핑·루즈볼 계측 초기화 */
@@ -9567,6 +9568,7 @@
         }
       }
     }
+    if (V216.on) { v216Targets(dt); }
     void dt;
   }
 
@@ -14018,6 +14020,308 @@
     return best;
   }
 
+  /* ═════════════ v216 — 위치 기반 경기 엔진 (효용 판단 + 공간 목표) ═════════════
+     기존 decide()는 루트별 확률 분기의 나열이라 한 루트를 올리면 다른 루트가
+     죽었다(세컨드볼↔슛, 압박↔크로스, 크로스↔컷백). v216은 볼 소유자의 모든
+     선택지(슛·패스 전원·스루·크로스·컷백·드리블·전진)를 같은 공간 효용
+     척도로 채점해 고른다. 루트 빈도는 확률 상수가 아니라 실제 위치·간격·
+     능력치·전술에서 나온다. 오프더볼 목표도 포메이션 앵커를 볼 위치·전술
+     폭·라인 높이로 변형한 공간 목표를 최종 블렌드한다.
+     V216.on=false 면 기존 엔진 그대로(즉시 롤백·A/B). 세이브 구조 무변경.
+     실행 프리미티브(shoot/kickPass/launchAirCross/dribble)는 기존 것을 재사용해
+     통계·해설·세트피스·결과 처리가 그대로 이어진다. */
+  var V216 = {
+    on: true,
+    /* 판단 효용 가중 */
+    wShot: 16.0,          /* 슛 효용 = xG추정 × wShot */
+    shotFloor: 0.18,     /* 이 효용 아래 슛은 후보 제외(억지 중거리 방지) */
+    wPassProg: 1.7,     /* 패스 전진 가치 */
+    wPassOpen: 0.055,    /* 받는 선수 개방도 */
+    wPassLane: 0.10,     /* 패스 길목 개방도 */
+    wPassRisk: 0.85,     /* 차단 위험 감점 */
+    wThrough: 1.05,      /* 스루(공간으로) 가산 배율 */
+    wCross: 2.4,        /* 크로스 효용 배율(×crossBias) */
+    wCut: 4.0,          /* 컷백 효용 배율 */
+    wDribble: 1.2,      /* 드리블/전진 효용 배율 */
+    temp: 0.12,          /* 소프트맥스 온도(능력 높을수록 낮아짐) */
+    /* 오프더볼 공간 목표 */
+    targetW: 0.75,       /* 공간 목표 블렌드 가중 */
+    widthK: 1.0,         /* 전술 폭 반영 배율 */
+    shiftK: 0.34,        /* 볼 쪽으로 팀 전체 이동 비율 */
+    lineK: 0.55,         /* 볼 진행도에 따른 라인 전진 비율 */
+    pressDist: 1.15      /* 압박 스탠드오프(월드) */
+  };
+  function blankV216() {
+    return { dec: { home: 0, away: 0 },
+      pick: { home: {}, away: {} },
+      util: { home: 0, away: 0 } };
+  }
+  var v216t = blankV216();
+  /* 점-선분 거리 */
+  function v216SegDist(px, py, ax, ay, bx, by) {
+    var dx = bx - ax, dy = by - ay;
+    var L2 = dx * dx + dy * dy;
+    var t = L2 > 0 ? ((px - ax) * dx + (py - ay) * dy) / L2 : 0;
+    t = clamp(t, 0, 1);
+    return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+  }
+  /* 패스 길목 개방도: 길목에 가장 가까운 상대 거리 */
+  function v216LaneOpen(p, tx, ty) {
+    var best = 99, i, q;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q.side === p.side || q.off || isGK(q)) { continue; }
+      var d = v216SegDist(q.x, q.y, p.x, p.y, tx, ty);
+      if (d < best) { best = d; }
+    }
+    return best;
+  }
+  /* 위치의 슛 가치(xG 근사): 거리·각도·길목·결정력 */
+  function v216Xg(p, x, y) {
+    var gy = attackGoalY(p.side);
+    var distM = Math.hypot(x - 50, y - gy) / PITCH_K;
+    var ang = Math.atan2(7.32 / 2, Math.max(3, Math.abs(y - gy) / PITCH_K));
+    var central = 1 - Math.min(1, Math.abs(x - 50) / 46);
+    var base = 0.92 * Math.exp(-distM / 13.5) * (0.35 + 0.65 * central) * clamp(ang / 0.42, 0.25, 1.15);
+    return clamp(base, 0.004, 0.82);
+  }
+  function v216Decide(p) {
+    var side = p.side, dir = goalDir(side), gy = attackGoalY(side);
+    var sty = styleOf(side);
+    var prog = progressOf(side, p.y);
+    var distW = Math.abs(p.y - gy), distM = distW / PITCH_K;
+    var near = nearestOpponent(p, 40);
+    var pressure = near.player ? near.dist : 40;
+    var fin = DS.subK(p.player, 'fin', 0.5);
+    var pas = DS.subK(p.player, 'pas', 0.5);
+    var vis = DS.subK(p.player, 'vis', 0.5);
+    var drb = dribbleSkill(p);
+    if (prog > 0.58) { actionTimer *= 0.68; }  /* 파이널 서드 판단 가속 */
+    var opts = [];
+    function add(kind, util, q, extra) {
+      if (util > -9) { opts.push({ kind: kind, util: util, q: q || null, extra: extra || null }); }
+    }
+    /* ── 슛: 위치 xG × 결정력 × 길목 ── */
+    if (distM < 34 && play.phase === 'play') {
+      var lane = goalLaneClear(p, distW);
+      var xg = v216Xg(p, p.x, p.y) * (0.72 + fin * 0.55) * (lane.clear ? 1 : 0.55);
+      if (p.rebShotT && simTime < p.rebShotT) { xg *= 1.5; }
+      if (p.oneShotT && simTime < p.oneShotT) { xg *= 1.45; }
+      if (p.arcShotT && simTime < p.arcShotT) { xg *= 1.3; }
+      var uShot = xg * V216.wShot * (sty.shootBias || 1);
+      if (uShot > V216.shotFloor) { add('shot', uShot); }
+    }
+    /* ── 패스 전원 + 스루(공간) ── */
+    var i, q;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q === p || q.side !== side || q.off) { continue; }
+      var d = Math.hypot(q.x - p.x, q.y - p.y);
+      if (d < 4 || d > (sty.maxPass || 55)) { continue; }
+      if (isGK(q) && (prog > 0.42 || d > 30)) { continue; }
+      var fwd = (q.y - p.y) * dir;                    /* 전진 거리(월드) */
+      var qProg = progressOf(side, q.y);
+      var qOpen = nearestOpponent(q, 30).dist;
+      var laneOpen = v216LaneOpen(p, q.x, q.y);
+      var risk = clamp(1.15 - laneOpen / 5.5, 0, 1) * clamp(d / 42, 0.25, 1);
+      var recvVal = v216Xg(q, q.x, q.y) * 2.2 + qProg * 0.55;
+      var u = (qProg - prog) * V216.wPassProg * 2.4
+        + Math.min(qOpen, 14) * V216.wPassOpen
+        + Math.min(laneOpen, 10) * V216.wPassLane
+        + recvVal * 0.55
+        - risk * V216.wPassRisk * (1.25 - pas * 0.5)
+        - Math.max(0, d - 26) * 0.012 * (1.4 - (sty.longBias || 0) * 0.5)
+        - Math.max(0, 13 - d) * 0.010 * (1 - (sty.shortBias || 0) * 0.35)
+        + (groupOf(q) === 'FW' ? 0.06 : 0);
+      /* 뒤로 돌리기는 압박 탈출·순환 가치가 있을 때만 */
+      if (fwd < -4) { u += (pressure < 7 ? 0.30 : -0.22) + (sty.key === 'tikitaka' ? 0.14 : 0); }
+      /* 반대편 전환: 약측이 비었으면 공간 가치가 그대로 효용이 된다 */
+      if (Math.abs(q.x - p.x) > 30 && qOpen > 9) { u += 0.34; }
+      add('pass', u - 0.75, q);
+      /* 스루: 받는 선수 앞 공간으로 — 라인 뒤 공간이 실제로 열렸을 때만 */
+      if (!isGK(q) && qProg > 0.42 && fwd > 2) {
+        var spX = clamp(q.x + (q.x - 50) * 0.12, 5, 95);
+        var spY = clamp(q.y + dir * 11, 4, WORLD_H - 4);
+        var spOpen = nearestOpponent({ side: side, x: spX, y: spY }, 30).dist;
+        var spLane = v216LaneOpen(p, spX, spY);
+        if (spOpen > 5.5 && spLane > 2.2) {
+          var uTh = u * 0.55 + (v216Xg(q, spX, spY) * 2.6 + 0.30) * V216.wThrough
+            * (sty.throughBias || 1) * (0.7 + vis * 0.6)
+            - clamp(1.1 - spLane / 5, 0, 1) * 0.5;
+          add('through', uTh, q);
+        }
+      }
+    }
+    /* ── 크로스·컷백: 측면 위치 + 박스 안 숫자에서 효용 발생 ── */
+    var wide = Math.abs(p.x - 50);
+    if (prog > 0.52 && wide > 17 && distM < 42) {
+      var boxN = 0, boxQ = 0;
+      for (i = 0; i < players.length; i++) {
+        q = players[i];
+        if (q.side !== side || q.off || q === p || isGK(q)) { continue; }
+        if (Math.abs(q.y - gy) < V54.boxD + 6 && Math.abs(q.x - 50) < 30) {
+          boxN++; boxQ += v216Xg(q, q.x, q.y);
+        }
+      }
+      var tradW = isWingerPos(p) && !isInverted(p);
+      var invW = isWingerPos(p) && isInverted(p);
+      if (boxN > 0) {
+        var uCross = (0.30 + boxQ * 1.15 + boxN * 0.10) * V216.wCross
+          * clamp(sty.crossBias || 1, 0.5, 2.3) * (tradW ? 1.22 : (invW ? 0.55 : 1))
+          * clamp(wide / 30, 0.6, 1.25);
+        add('cross', uCross);
+        /* 컷백: 골라인 깊이 들어갈수록, 박스 중앙 동료가 열릴수록 가치 상승 */
+        var deep = clamp((prog - 0.72) / 0.26, 0, 1);
+        if (deep > 0.15) {
+          add('cutback', (0.34 + boxQ * 1.5) * V216.wCut * (0.45 + deep) * (invW ? 1.15 : 1));
+        }
+      }
+    }
+    /* ── 드리블·전진: 앞 공간 × 드리블 능력 ── */
+    var aheadX = clamp(p.x + (50 - p.x) * 0.16, 5, 95);
+    var aheadY = clamp(p.y + dir * 13, 4, WORLD_H - 4);
+    var aheadOpen = v216LaneOpen(p, aheadX, aheadY);
+    var uDrib = (0.16 + clamp(aheadOpen / 9, 0, 1) * 0.52 + prog * 0.22)
+      * V216.wDribble * (0.62 + drb * 0.85)
+      - (pressure < 4.5 ? 0.20 : 0);
+    add('dribble', uDrib);
+    if (!opts.length) { return false; }
+    /* 소프트맥스 선택 — 시야·패스 능력 높을수록 최적에 가깝게 */
+    var temp = V216.temp * (1.35 - vis * 0.7);
+    var maxU = -1e9;
+    for (i = 0; i < opts.length; i++) { if (opts[i].util > maxU) { maxU = opts[i].util; } }
+    var sum = 0;
+    for (i = 0; i < opts.length; i++) {
+      opts[i].w = Math.exp((opts[i].util - maxU) / Math.max(0.03, temp));
+      sum += opts[i].w;
+    }
+    var roll = Math.random() * sum, pick = opts[0];
+    for (i = 0; i < opts.length; i++) {
+      roll -= opts[i].w;
+      if (roll <= 0) { pick = opts[i]; break; }
+    }
+    v216t.dec[side]++;
+    v216t.pick[side][pick.kind] = (v216t.pick[side][pick.kind] || 0) + 1;
+    v216t.util[side] += pick.util;
+    /* ── 실행: 기존 프리미티브 재사용 ── */
+    if (pick.kind === 'shot') {
+      p.rebShotT = 0; p.oneShotT = 0; p.arcShotT = 0;
+      shoot(p, distW);
+      return true;
+    }
+    if (pick.kind === 'pass' && pick.q) {
+      var type = Math.abs(pick.q.x - p.x) > 30 ? 'switch'
+        : (Math.hypot(pick.q.x - p.x, pick.q.y - p.y) > 30 ? 'longkick' : 'short');
+      if (kickPass(p, pick.q, type)) { return true; }
+      return passBall(p);
+    }
+    if (pick.kind === 'through' && pick.q) {
+      if (kickPass(p, pick.q, 'through')) { return true; }
+      return passBall(p);
+    }
+    if (pick.kind === 'cross') {
+      var airT = boxRunTarget(p, 0.45);
+      if (airT && wide > 20) { launchAirCross(p, airT); return true; }
+      var box = bestBoxTarget(side);
+      if (box && kickPass(p, box, 'cross')) {
+        v35t.cross[side] += 1; v195t.cross[side] = (v195t.cross[side] || 0) + 1;
+        bubble(p, p.x < 22 ? '→ 크로스!' : '← 크로스!', '#ffd98a', 1.2);
+        return true;
+      }
+      return passBall(p);
+    }
+    if (pick.kind === 'cutback') {
+      var arcT = arcFrontTarget(p);
+      var box2 = bestBoxTarget(side);
+      var tgt = (box2 && Math.abs(box2.x - 50) < 24) ? box2 : arcT;
+      if (tgt && kickPass(p, tgt, 'cutback')) {
+        v19t.cutback += 1; v35t.cutback[side] += 1; v54t.cutback[side] += 1;
+        v195t.cut[side] = (v195t.cut[side] || 0) + 1;
+        tgt.oneShot = { until: simTime + 1.6, by: p.name };
+        tgt.oneShotT = simTime + 1.5;
+        bubble(p, p.x < 50 ? '→ 컷백!' : '← 컷백!', '#ffd98a', 1.2);
+        return true;
+      }
+      return passBall(p);
+    }
+    /* dribble */
+    if (prog > 0.55 && distM < 40) { driveForward(p, distW); actionTimer = 0.22; }
+    else { dribble(p); }
+    return true;
+  }
+  /* 오프더볼 공간 목표: 포메이션 앵커를 볼·전술로 변형해 최종 블렌드.
+     공격 팀은 폭 유지+삼각 지원, 수비 팀은 컴팩트 블록+압박/커버 분담. */
+  function v216Targets(dt) {
+    if (play.phase !== 'play' || !ball.carrier) { return; }
+    var atk = play.atkSide;
+    var carrier = ball.carrier;
+    var i, p;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.off || isGK(p) || p === carrier || p === ball.receiver || p.setPos) { continue; }
+      if (p.runT > 0.15) { continue; }              /* 침투 런은 그대로 */
+      var sty = styleOf(p.side);
+      var dir = goalDir(p.side);
+      var ballProg = progressOf(p.side, ball.y);
+      var own = p.side === atk;
+      /* 앵커: 포메이션 자리 → 볼 쪽 이동 + 라인 전진/후퇴 + 폭 */
+      var widthK = (0.82 + (sty.width || 0) * 0.006) * V216.widthK;
+      if (!own) { widthK *= (sty.blockWidth || 1) * 0.92; }   /* 수비는 좁게 */
+      var ax = 50 + (p.baseX - 50) * widthK + (ball.x - 50) * V216.shiftK * (own ? 0.8 : 1.15);
+      var lineShift = (ballProg - 0.5) * WORLD_H * V216.lineK * (own ? 0.62 : 0.85);
+      var ay = p.baseY + dir * lineShift * (groupOf(p) === 'FW' ? 0.55 : 1);
+      /* 롤 패턴 */
+      var mr = mroleOf(p);
+      if (own) {
+        if (isWingerPos(p) && isInverted(p) && ballProg > 0.4) {
+          ax = p.pos === 'LWF' ? 35 : 65;
+          ay = attackGoalY(p.side) - dir * 19;
+        } else if (isWingerPos(p) && !isInverted(p) && ballProg > 0.4) {
+          ax = p.pos === 'LWF' ? 6 : 94;              /* 전통 윙어 폭 유지 */
+        } else if ((p.pos === 'LB' || p.pos === 'RB') &&
+            Math.abs(ball.x - 50) > 16 && isLeftLane(p) === (ball.x < 50) && ballProg > 0.45) {
+          ax = ball.x < 50 ? 4 : 96;                  /* 오버래핑 */
+          ay = clamp(ball.y + dir * 4, 4, WORLD_H - 4);
+          p.overlapT = Math.max(p.overlapT || 0, 0.35);
+        } else if (mr === 'target') {
+          ax = 50 + (p.baseX - 50) * 0.3;
+          ay = attackGoalY(p.side) - dir * 13;
+        } else if (mr === 'poacher') {
+          ay = supportLineY(p.side) - dir * 1;
+        } else if (mr === 'false9' && ballProg > 0.45) {
+          ay = attackGoalY(p.side) - dir * 30;        /* 내려와 연결 */
+        }
+        /* 삼각 지원: 캐리어와 가까운 2명은 지원 각도로 */
+        var dc = Math.hypot(p.x - carrier.x, p.y - carrier.y);
+        if (dc < 26 && groupOf(p) !== 'DF') {
+          var gap = sty.supportGap || 10.5;
+          var sx = carrier.x + (p.baseX < 50 ? -1 : 1) * gap * 0.85;
+          var sy = carrier.y + dir * gap * 0.55;
+          ax = ax * 0.45 + sx * 0.55;
+          ay = ay * 0.45 + sy * 0.55;
+        }
+      } else {
+        /* 수비: 압박 담당은 골문 쪽 스탠드오프, 나머지는 블록 유지 */
+        if (p.pressNow) {
+          var dx = p.x - ball.x, dy = p.y - ball.y;
+          var dd = Math.hypot(dx, dy) || 1;
+          ax = ball.x + dx / dd * V216.pressDist;
+          ay = ball.y + dy / dd * V216.pressDist;
+          p.tx = clamp(ax, 3, 97); p.ty = clamp(ay, 3, WORLD_H - 3);
+          continue;
+        }
+        /* 커버: 볼과 골문 사이로 좁혀 선다 */
+        var gyOwn = ownGoalY(p.side);
+        ax = ax * 0.7 + (50 + (ball.x - 50) * 0.45) * 0.3;
+        ay = ay * 0.75 + (ball.y + (gyOwn - ball.y) * 0.38) * 0.25;
+      }
+      var w = V216.targetW;
+      p.tx = p.tx * (1 - w) + clamp(ax, 3, 97) * w;
+      p.ty = p.ty * (1 - w) + clamp(ay, 3, WORLD_H - 3) * w;
+    }
+    void dt;
+  }
+
   function decide() {
     var p = ball.carrier;
     if (!p) { return; }
@@ -14055,6 +14359,8 @@
       actionTimer = 0.5;
       return;
     }
+    /* v216 — 위치 기반 효용 엔진(플래그로 즉시 롤백) */
+    if (V216.on && v216Decide(p)) { return; }
     /* v211 — 25m 밖에서 스루를 받은 선수는 즉시 슛 금지: 박스 돌파 또는 컷백 연결 */
     if (V211.on && p.v211Lock) {
       var v212d = Math.abs(p.y - attackGoalY(p.side)) / PITCH_K;
@@ -26305,6 +26611,16 @@
     for (k in (tune || {})) { if (tune.hasOwnProperty(k) && V211[k] != null) { V211[k] = tune[k]; } }
     return { on: V211.on, cfg: V211 };
   };
+  var V216_DEF = null;
+  M.qaV216 = function (on, tune) {
+    var k;
+    if (!V216_DEF) { V216_DEF = {}; for (k in V216) { if (V216.hasOwnProperty(k)) { V216_DEF[k] = V216[k]; } } }
+    for (k in V216_DEF) { if (V216_DEF.hasOwnProperty(k)) { V216[k] = V216_DEF[k]; } }
+    if (typeof on === 'boolean') { V216.on = on; }
+    for (k in (tune || {})) { if (tune.hasOwnProperty(k) && V216[k] != null) { V216[k] = tune[k]; } }
+    return { on: V216.on, cfg: V216 };
+  };
+  M.v216 = function () { return { on: V216.on, cfg: V216, t: v216t }; };
   M.qaV200 = function (on, tune) {
     if (typeof on === 'boolean') { V200.on = on; }
     var k;
