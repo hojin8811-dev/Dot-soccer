@@ -2419,7 +2419,7 @@
      (v69: 1.42 × 0.49 = 화면 지름 16.8px). 선수는 조막만하고 선수 사이·잔디가 넓게 보인다. */
   var TOKEN_SCALE_BROADCAST = 0.315;  /* v70: 0.49 → 0.30 · v96: 0.30 → 0.315 — 광각(2.30)만큼 얼굴을 조금 키워 화면 지름 17~18px 유지 */
   var TOKEN_SCALE_FULL = 0.66;        /* 전체뷰는 v66 그대로(줌 1.0 · 지름 15.8px) */
-  function tokenScale() { return camMode === 'full' ? TOKEN_SCALE_FULL : TOKEN_SCALE_BROADCAST; }
+  function tokenScale() { return camMode === 'full' ? TOKEN_SCALE_FULL : TOKEN_SCALE_BROADCAST * ((typeof V216 !== 'undefined' && V216 && V216.on && V216.cam224 && V216.cam224 !== 1) ? 1.18 : 1); } /* v224 광각만큼 토큰 보정 */
   /* v52 — 말풍선·이름표 글자는 토큰만큼 줄이지 않는다(읽혀야 하니까).
      v70 — 줌이 커진 만큼 글자 배율도 0.84 → 0.46 으로 내려 화면상 크기를 예전처럼 유지하고,
      최소값(flooor)도 같이 낮춰 이름표가 토큰보다 거대해지지 않게 했다. */
@@ -2888,6 +2888,8 @@
         if (v216t) { v216t.camWide223++; }
       }
     }
+    /* v224 ② — 중계 카메라 광각: 기본·찬스·파이널 전부 넓혀 터치라인과 대형이 보이게 */
+    if (V216 && V216.on && V216.cam224 && V216.cam224 !== 1) { tz *= V216.cam224; }
     var hw = W / (2 * tz), hh = H / (2 * tz);
     fx = clamp(fx, hw, W - hw); fy = clamp(fy, hh, H - hh);
     /* v52 — 화면이 좁아진 만큼 패닝을 조금 더 즉각적으로. 줌은 그대로 느리게.
@@ -2898,6 +2900,20 @@
     cam.x += (fx - cam.x) * k;
     cam.y += (fy - cam.y) * k;
     camClampToView();
+    /* v224 ② 계측 — 화면 안 선수 수·양쪽 터치라인 동시 노출(30프레임마다) */
+    if (v216t && (simFrame % 30) === 0 && players.length) {
+      var vn224 = 0, vi224, vg224, vx224, vy224;
+      for (vi224 = 0; vi224 < players.length; vi224++) {
+        if (players[vi224].off) { continue; }
+        vg224 = scr(players[vi224].x, players[vi224].y);
+        vx224 = (vg224.x - cam.x) * cam.z + W / 2; vy224 = (vg224.y - cam.y) * cam.z + H / 2;
+        if (vx224 >= 0 && vx224 <= W && vy224 >= 0 && vy224 <= H) { vn224++; }
+      }
+      v216t.vis224 += vn224; v216t.visN224++;
+      var tl224 = scr(0, ball.y), tr224 = scr(100, ball.y);
+      var tly224 = (tl224.y - cam.y) * cam.z + H / 2, try224 = (tr224.y - cam.y) * cam.z + H / 2;
+      if (tly224 >= 0 && tly224 <= H && try224 >= 0 && try224 <= H) { v216t.touch224++; }
+    }
   }
   function resetCamera() {
     if (camMode === 'full') {
@@ -9055,6 +9071,8 @@
       /* v221 — 배너가 떠 있으면 캐스터 라인도 겹치지 않는다(큰 사건은 배너가 말한다) */
       if (V216.commSingle221 && bannerT > 0 && kind !== 'big') { if (v216t) { v216t.commDrop++; } return; }
       if (V216.comm223 && who === 'exp' && play.sitKey) { if (v216t) { v216t.commDrop++; } return; }
+      /* v224 ① — 필이 떠 있으면 해설(캐스터 포함)은 말하지 않는다. 한 번에 한 층만. */
+      if (V216.comm224 && play.sitKey && kind !== 'big') { if (v216t) { v216t.comm224Drop++; } return; }
       if (text === lastSay219.text && simTime - lastSay219.at < (V216.comm223 ? 8 : 4)) { return; }
       lastSay219 = { text: text, at: simTime };
     }
@@ -9104,6 +9122,8 @@
       cmtQ.length = 0;
       /* v221 — 배너 1개만: 떠 있던 필드 라벨도 함께 걷는다 */
       if (V216.commSingle221) { for (var bi221 = 0; bi221 < players.length; bi221++) { players[bi221].bubble = null; } }
+      /* v224 ① — 배너가 뜨면 이미 떠 있던 해설 줄도 지운다(잔존 층 제거) */
+      if (V216.comm224) { clearCommentary(); }
     }
     el.className = 'goal-banner on' + (cls ? ' ' + cls : '');
     el.innerHTML = '<div class="gb-text">' + text + '</div>' + (sub ? '<div class="gb-sub">' + sub + '</div>' : '');
@@ -9148,7 +9168,14 @@
       return;
     }
     if (!force && play.sitKey === key) { return; }
+    /* v224 ① — '박스 안 1:1'은 실제로 박스 근처(진행도 0.82+)일 때만. 그 전엔 '파이널 서드'. */
+    if (key === 'final' && V216 && V216.on && V216.comm224 && progressOf(play.atkSide, ball.y) < 0.82) {
+      meta = { label: '파이널 서드', sub: '박스 진입 노리기', tone: 'wide' };
+      if (v216t) { v216t.finalGate224++; }
+    }
     play.sitKey = key;
+    /* v224 ① — 필이 뜨는 순간 해설 줄을 지워 한 층만 남긴다 */
+    if (V216 && V216.on && V216.comm224) { clearCommentary(); }
     var el = document.getElementById('m-sit');
     if (!el) { return; }
     var team = '';
@@ -9168,7 +9195,7 @@
     /* v223 ① — 국면 필은 볼 위치와 어긋나는 순간 즉시 소멸(반대 장면 잔존 제거) */
     if (V216 && V216.on && V216.comm223 && play.sitKey && play.phase === 'play') {
       var sk223 = play.sitKey, bp223 = progressOf(play.atkSide, ball.y);
-      var bad223 = (sk223 === 'final' && bp223 < 0.62) || (sk223 === 'build' && bp223 > 0.45) ||
+      var bad223 = (sk223 === 'final' && bp223 < ((V216.comm224) ? 0.80 : 0.62)) || (sk223 === 'build' && bp223 > 0.45) ||
         (sk223 === 'wide' && Math.abs(ball.x - 50) < 14) ||
         ((sk223 === 'counterAtk' || sk223 === 'counterDef') && !(play.counterT > 0));
       if (bad223) {
@@ -14195,7 +14222,12 @@
     wide223: 1.12,    /* ②측면 폭 시각화: 공격 폭 추가 배율+윙어/오버랩 터치라인 고정 */
     cam223: 1,        /* ③크로스/컷백 카메라·라벨 보장 */
     badge223: 1,      /* ④개인능력 시각화: 최고 세부스탯 75+ 배지 */
-    drain223: 0.82    /* ⑤컨디션 하락 곡선 완화: 추가 소모 배율 */
+    drain223: 0.82,   /* ⑤컨디션 하락 곡선 완화: 추가 소모 배율 */
+    /* v224 — 덩어리별 A/B 가능(전부 qaV216 tune 중립화 가능) */
+    comm224: 1,       /* ①자막 한 층만: 필 표시 중 해설 전부 억제·필 뜨면 해설 지움·'박스 안 1:1'은 진행도 0.82+에서만 */
+    cam224: 0.68,     /* ②중계 카메라 광각 배율: 터치라인·18명 이상 확보(1=중립) */
+    badge224: 1,      /* ③배지: 세부스탯 85+ 핵심 선수만 크게 */
+    half224: 1        /* ④하프타임 시계: 추가시간을 후반으로 끌고 가지 않음(45분 고정) */
   };
   function blankV216() {
     return { dec: { home: 0, away: 0 },
@@ -14203,7 +14235,8 @@
       util: { home: 0, away: 0 },
       cand: { cross: 0, cutback: 0, byline: 0 },
       widthSum: 0, widthN: 0, pressClose: 0, pressN: 0,
-      commDrop: 0, sitSkip: 0, bannerClearSit: 0, bubbleSkip: 0, sitKill223: 0, camWide223: 0, label223: 0 };
+      commDrop: 0, sitSkip: 0, bannerClearSit: 0, bubbleSkip: 0, sitKill223: 0, camWide223: 0, label223: 0,
+      comm224Drop: 0, finalGate224: 0, vis224: 0, visN224: 0, touch224: 0 };
   }
   var v216t = blankV216();
   /* 점-선분 거리 */
@@ -20658,6 +20691,9 @@
         }
         players[hi].stam = clamp(players[hi].stam + clamp(Math.round((players[hi].stam0 || 100) * V130.htShare * ht221), 4, htCap221), 3, 100);
       }
+      /* v224 ④ — 전반 추가시간을 후반 시계로 끌고 가지 않는다. 하프타임·후반 시작은 45분 고정
+         (기존: simTime이 47분이라 모달 뒤 시계 47'·교체 기록 '전반 47분') */
+      if (V216 && V216.on && V216.half224) { simTime = 45 * PER_MIN; M.clock = 45; updateScoreboard(); }
       hudDirty = true; hudEvt = true;
       pushHud();
       say('전반 종료! ' + M.homeScore + ' : ' + M.awayScore, 'big');
@@ -23994,19 +24030,24 @@
     /* v223 ④ — 개인능력 배지: 최고 세부스탯 75+ 선수는 토큰 가장자리에 색 점+한 글자
        (속/결/패/드/크/체/수 — 스피드 에이스·프리킥/크로스 전담·타겟맨이 화면에서 구분) */
     if (V216 && V216.on && V216.badge223 && p.player && DS.subStats) {
-      if (p._badge223 === undefined) {
-        var subs223 = DS.subStats(p.player), bk223 = null, bv223 = 74, kk223;
+      /* v224 ③ — 배지는 세부스탯 85+ 핵심 선수만, 대신 크게(색 점 수준 탈피) */
+      var big224 = !!(V216.badge224);
+      if (p._badge223 === undefined || p._badgeBig224 !== big224) {
+        var subs223 = DS.subStats(p.player), bk223 = null, bv223 = big224 ? 84 : 74, kk223;
         for (kk223 in subs223) { if (subs223[kk223] > bv223) { bv223 = subs223[kk223]; bk223 = kk223; } }
         p._badge223 = bk223 ? DS.subStatOf(bk223) : null;
+        p._badgeBig224 = big224;
       }
       if (p._badge223) {
+        var br224 = big224 ? Math.max(7, r * 0.88) : Math.max(3.2, r * 0.42);
+        var bo224 = big224 ? r * 1.02 : r * 0.92;
         ctx.save();
-        ctx.beginPath(); ctx.arc(r * 0.92, -r * 0.92, Math.max(3.2, r * 0.42), 0, PI2);
+        ctx.beginPath(); ctx.arc(bo224, -bo224, br224, 0, PI2);
         ctx.fillStyle = p._badge223.color; ctx.fill();
-        ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.stroke();
+        ctx.lineWidth = big224 ? 1.6 : 1; ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.stroke();
         ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = '700 ' + Math.max(5, r * 0.52) + 'px sans-serif';
-        ctx.fillText(p._badge223.short, r * 0.92, -r * 0.92 + 0.5);
+        ctx.font = '800 ' + (big224 ? Math.max(10, r * 1.1) : Math.max(5, r * 0.52)) + 'px sans-serif';
+        ctx.fillText(p._badge223.short, bo224, -bo224 + 0.5);
         ctx.restore();
       }
     }

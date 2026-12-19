@@ -84,6 +84,10 @@
      1부는 기존 균형 유지(배율 1) — 2부 중위권(주급 1,200~1,400) 기준 라운드당 +150~+350원 흑자.
      0.92 → 1.15 는 수입 ×1.25 로, v208 실측 라운드 수입 1,140~1,320 → 1,420~1,650 이 된다. */
   var V210 = { on: true, div2K: 1.15, condCost: { W: [9, 11], D: [11, 13], L: [13, 16] }, benchRecover: 18 };
+  /* v224 ⑤ — 회복 경제: 무료 휴식 기본 5→7, 선발 평균 60 미만이면 +2, 45 미만이면 +4.
+     경기 소모(승 9~11·무 11~13·패 13~16) 대비 +5만으로는 저컨디션에서 나선 하락이 됐다.
+     드링크(+10·소모 -15%·언제든)는 여전히 위, 비서·코치 보너스도 그대로 얹힌다. */
+  var V224 = { rest224: 1, restBase: 7, restLow60: 2, restLow45: 4 };
   /* ═════════ v98 ⑨ — 경제 긴축 ═════════
      호진님: "돈 버는건 좀더 쪼였으면해 너무 잘벌려" (시즌 2 시작에 5만+)
      경기 수입·시즌/컵 상금 등 주요 현금 유입을 35% 줄인다(×0.65).
@@ -9755,6 +9759,10 @@
     /* v174 ② — 피지컬코치(감독실 코치진)는 팀 휴식 회복량을 +1~3 올린다 */
     var cb = coachFxAll().rest || 0;
     var base = REST_GAIN + secb + cb;
+    if (V224.rest224) {
+      base = V224.restBase + secb + cb +
+        (S.condition < 45 ? V224.restLow45 : (S.condition < 60 ? V224.restLow60 : 0));
+    }
     if (S.condition >= COND_GATE) { return base; }
     if (S.money >= DRINK_PRICE) { return base; }
     return Math.max(base, COND_GATE - S.condition + 2);
@@ -27169,6 +27177,7 @@
     effPowOf: effPowOf,
     lgGrowBoost: lgGrowBoost,
     condCfg: function () { return { gate: COND_GATE, rest: REST_GAIN, drink: DRINK_PRICE, warn: COND_WARN }; },
+    qaV224: function (on) { if (typeof on === 'boolean') { V224.rest224 = on ? 1 : 0; } return { cfg: V224, restNow: restGainNow(), cond: S.condition }; },
     youthCost: youthCost,
     restTeam: restTeam,
     openCondModal: function (kind) { openConditionModal(kind || 'league', {}); return true; },
