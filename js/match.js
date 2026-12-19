@@ -2702,6 +2702,20 @@
       return (ov > 1 && ov < cr.width * 0.5) ? ov : 0;
     } catch (ePV) { return 0; }
   }
+  /* v227 ① — 명패는 카메라 변환 안에서 그려진다. v226 클램프는 변환 전 캔버스
+     좌표 [0,W] 기준이라 카메라가 팬/줌하면 화면 밖·패널 아래로 잘렸다.
+     실제 보이는 사각형(변환 전 좌표)으로 되돌려 클램프한다. */
+  var panelOv227 = { t: 0, v: 0 };
+  function panelOverlap227() {
+    var now = Date.now();
+    if (now - panelOv227.t > 600) { panelOv227.t = now; panelOv227.v = panelOverlapPx(); }
+    return panelOv227.v;
+  }
+  function visRect227() {
+    var z = cam.z || 1, hw = W / (2 * z), hh = H / (2 * z);
+    return { x0: cam.x - hw, x1: cam.x + hw - panelOverlap227() / z,
+             y0: cam.y - hh, y1: cam.y + hh, z: z };
+  }
   function calcFullFit() {
     if (!(W > 40 && H > 40)) { return; }
     var mgn = Math.max(6, Math.round(Math.min(W, H) * 0.028));
@@ -14369,7 +14383,13 @@
     chance226: 1,     /* ①점유→기회: 무균 점유 누적 시 전진·스루·슛·박스 침투 가산(0=중립) */
     route226: 1,      /* ②크로스/컷백 체감: 공중 크로스 우선·컷백 원터치 연결·장면 라벨 보장(0=중립) */
     label226: 1,      /* ③명패: 안전영역 클램프+능력 알약을 명패에 결합(0=중립) */
-    comm226: 1        /* ④전환 자막: 킥오프·하프타임·교체·팀토크에서 배너/필/해설/컷인/토스트 한 층만(0=중립) */
+    comm226: 1,       /* ④전환 자막: 킥오프·하프타임·교체·팀토크에서 배너/필/해설/컷인/토스트 한 층만(0=중립) */
+    /* v227 — 덩어리별 A/B 가능(전부 qaV216 tune 중립화 가능) */
+    label227: 1,      /* ①명패 경계: 카메라 가시영역+오른쪽 패널 겹침을 뺀 영역으로 클램프(0=중립) */
+    crossK227: 1.18,  /* ②크로스 실제 빈도: 효용 추가 배율(1=중립) */
+    cutK227: 1.15,    /* ②컷백 실제 빈도: 효용 추가 배율(1=중립) */
+    route227: 1,      /* ②측면 게이트 추가 완화(진행도 0.42·폭 12·거리 52m, 0=중립) */
+    chance227: 1      /* ③종반 몰림 해소: 누적 조기·완만 발동+상한 0.65+루트 실행 시 부분 해제(0=중립) */
   };
   function blankV216() {
     return { dec: { home: 0, away: 0 },
@@ -14380,7 +14400,8 @@
       commDrop: 0, sitSkip: 0, bannerClearSit: 0, bubbleSkip: 0, sitKill223: 0, camWide223: 0, label223: 0,
       comm224Drop: 0, finalGate224: 0, vis224: 0, visN224: 0, touch224: 0,
       label225: 0, comm225Drop: 0, comm225Clear: 0, sitKill225: 0, routeGate225: 0,
-      chance226: 0, sterile226: 0, route226: 0, label226: 0, comm226Clear: 0 };
+      chance226: 0, sterile226: 0, route226: 0, label226: 0, comm226Clear: 0,
+      label227: 0, route227: 0, chance227: 0, shotMin227: [0, 0, 0, 0] };
   }
   var v216t = blankV216();
   /* v226 ① — 팀별 무균 점유 누적(판단 횟수). 슛·박스 진입으로 풀리고, 쌓일수록
@@ -14435,7 +14456,14 @@
     if (V216.chance226) {
       if (prog > 0.34 && prog < 0.86) { sterile226[side] = Math.min(26, sterile226[side] + 1); }
       else if (prog <= 0.34) { sterile226[side] = Math.max(0, sterile226[side] - 1); }
-      ch226 = clamp((sterile226[side] - 7) / 15, 0, 1) * V216.chance226;
+      if (V216.chance227) {
+        /* v227 ③ — 늦게 세게 터지던 누적을 일찍·완만하게, 상한 0.65.
+           초중반부터 기회가 분산되고 종반 폭발이 줄어든다. */
+        ch226 = clamp((sterile226[side] - 4) / 10, 0, 0.65) * V216.chance226;
+        if (ch226 > 0 && v216t) { v216t.chance227++; }
+      } else {
+        ch226 = clamp((sterile226[side] - 7) / 15, 0, 1) * V216.chance226;
+      }
       if (ch226 > 0 && v216t) { v216t.sterile226++; }
     }
     var fin = DS.subK(p.player, 'fin', 0.5);
@@ -14525,9 +14553,11 @@
     var bylineU = 0;
     /* v225 ③ — 측면 루트 후보를 조금 일찍 연다. 박스 숫자가 있을 때만 효용이 생기므로
        무작정 얼리 크로스를 강제하지 않고, 크로스·컷백 선택지가 화면에 더 자주 오른다. */
-    var routeProg225 = V216.routeGate225 ? 0.46 : 0.50;
-    var routeWide225 = V216.routeGate225 ? 14 : 16;
-    var routeDist225 = V216.routeGate225 ? 48 : 44;
+    var routeProg225 = V216.route227 ? 0.42 : (V216.routeGate225 ? 0.46 : 0.50);
+    var routeWide225 = V216.route227 ? 12 : (V216.routeGate225 ? 14 : 16);
+    var routeDist225 = V216.route227 ? 52 : (V216.routeGate225 ? 48 : 44);
+    if (V216.route227 && prog > 0.42 && wide > 12 && distM < 52 &&
+        (prog <= 0.46 || wide <= 14 || distM >= 48)) { v216t.route227++; }
     if (prog > routeProg225 && wide > routeWide225 && distM < routeDist225) {
       if (V216.routeGate225 && (prog <= 0.50 || wide <= 16 || distM >= 44)) { v216t.routeGate225++; }
       var boxN = 0, boxQ = 0, cutQ = 0;
@@ -14553,7 +14583,7 @@
       if (boxN > 0) {
         var uCross = (0.30 + boxQ * 1.15 + boxN * 0.10) * V216.wCross
           * clamp(sty.crossBias || 1, 0.5, 2.3) * (tradW ? 1.22 : (invW ? 0.55 : 1))
-          * clamp(wide / 30, 0.6, 1.25) * depthF * V216.crossK222 * (V216.crossK225 || 1) * (1 + ch226 * 0.35); /* v222·v225·v226 */
+          * clamp(wide / 30, 0.6, 1.25) * depthF * V216.crossK222 * (V216.crossK225 || 1) * (V216.crossK227 || 1) * (1 + ch226 * 0.35); /* v222·v225·v226·v227 */
         add('cross', uCross);
         v216t.cand.cross++;
       }
@@ -14563,7 +14593,7 @@
           Math.max(1, V216.cutGateDist - V216.cutDeepDist), 0, 1);
         add('cutback', (0.30 + cutQ * 2.1 + boxQ * 0.7) * V216.wCut
           * (0.35 + deep * 0.85) * (invW ? 1.12 : 1)
-          * clamp(wide / 26, 0.55, 1.2) * V216.cutK222 * (V216.cutK225 || 1) * (1 + ch226 * 0.35)); /* v222·v225·v226 */
+          * clamp(wide / 26, 0.55, 1.2) * V216.cutK222 * (V216.cutK225 || 1) * (V216.cutK227 || 1) * (1 + ch226 * 0.35)); /* v222·v225·v226·v227 */
         v216t.cand.cutback++;
       }
       /* 골라인 드라이브: 아직 깊지 않으면 크로스보다 몰고 가는 쪽에 가치 */
@@ -14604,12 +14634,21 @@
     v216t.util[side] += pick.util;
     /* ── 실행: 기존 프리미티브 재사용 ── */
     if (pick.kind === 'shot') {
+      if (v216t && v216t.shotMin227) {
+        var min227 = minute();
+        v216t.shotMin227[min227 < 30 ? 0 : (min227 < 60 ? 1 : (min227 < 75 ? 2 : 3))]++;
+      }
       if (V216.chance226) { if (ch226 > 0 && v216t) { v216t.chance226++; } sterile226[side] = 0; }
       p.rebShotT = 0; p.oneShotT = 0; p.arcShotT = 0;
       shoot(p, distW);
       return true;
     }
     if (V216.chance226 && pick.kind !== 'shot' && prog > 0.72) { sterile226[side] = Math.max(0, sterile226[side] - 8); }
+    /* v227 ③ — 크로스·컷백·스루를 실제로 실행하면 누적을 부분 해제해
+       같은 점유가 종반까지 쌓였다 한 번에 터지는 몰림을 푼다. */
+    if (V216.chance227 && (pick.kind === 'cross' || pick.kind === 'cutback' || pick.kind === 'through')) {
+      sterile226[side] = Math.max(0, sterile226[side] - 6);
+    }
     if (pick.kind === 'pass' && pick.q) {
       var type = Math.abs(pick.q.x - p.x) > 30 ? 'switch'
         : (Math.hypot(pick.q.x - p.x, pick.q.y - p.y) > 30 ? 'longkick' : 'short');
@@ -23169,8 +23208,20 @@
       tw = ctx.measureText(it.text).width + 10;
       /* v226 ③ — 안전영역: 좌우 4px·하단 티커 위까지만. 캔버스 밖/패널 아래로 잘리지 않게 */
       var safe226 = (V216 && V216.label226) ? 4 : 2;
-      x = clamp(it.cx - tw / 2, safe226, Math.max(safe226, W - safe226 - tw));
-      y = clamp(it.y, safe226, Math.max(safe226, H - lh - ((V216 && V216.label226) ? 6 : 34)));
+      if (V216 && V216.label227) {
+        /* v227 ① — 카메라 가시영역(패널 겹침 제외) 안으로 클램프.
+           선수 중심이 화면 밖이면 부유 명패를 접는다. */
+        var vr227 = visRect227(), mg227 = 4 / vr227.z;
+        if (it.cx < vr227.x0 - 6 || it.cx > vr227.x1 + 6 || it.y < vr227.y0 - lh || it.y > vr227.y1) {
+          if (v216t) { v216t.label227++; } continue;
+        }
+        x = clamp(it.cx - tw / 2, vr227.x0 + mg227, Math.max(vr227.x0 + mg227, vr227.x1 - mg227 - tw));
+        y = clamp(it.y, vr227.y0 + mg227, Math.max(vr227.y0 + mg227, vr227.y1 - lh - 6 / vr227.z));
+        if (x !== it.cx - tw / 2 || y !== it.y) { if (v216t) { v216t.label227++; } }
+      } else {
+        x = clamp(it.cx - tw / 2, safe226, Math.max(safe226, W - safe226 - tw));
+        y = clamp(it.y, safe226, Math.max(safe226, H - lh - ((V216 && V216.label226) ? 6 : 34)));
+      }
       for (j = 0; j < 4; j++) {
         hit = false;
         for (var q = 0; q < placed.length; q++) {
@@ -23182,7 +23233,10 @@
       }
       /* v226 — 밀어도 겹치면 그 명패는 접는다(선수를 덮는 명패보다 없는 게 낫다) */
       if (V216 && V216.label226 && hit) { if (v216t) { v216t.label226++; } continue; }
-      if (V216 && V216.label226 && y + lh > H - 4) { if (v216t) { v216t.label226++; } continue; }
+      if (V216 && V216.label227) {
+        var vr227b = visRect227();
+        if (y + lh > vr227b.y1 - 2 / vr227b.z) { if (v216t) { v216t.label227++; } continue; }
+      } else if (V216 && V216.label226 && y + lh > H - 4) { if (v216t) { v216t.label226++; } continue; }
       placed.push({ x: x, y: y, w: tw, h: lh });
       ctx.fillStyle = 'rgba(6,26,22,0.92)';
       roundRect(x, y, tw, lh, lh / 2); ctx.fill();
@@ -24678,8 +24732,15 @@
     var lh = li225 ? 14.5 : lb + 3.1 * uk;
     var tw2 = ctx.measureText(label).width + (li225 ? 12 : lh * 0.9);
     var safeC226 = (typeof V216 !== 'undefined' && V216 && V216.label226) ? 4 : 2;
-    cx = clamp(cx, tw2 / 2 + safeC226, Math.max(tw2 / 2 + safeC226, W - tw2 / 2 - safeC226));
-    y = clamp(y, safeC226, Math.max(safeC226, H - lh - ((typeof V216 !== 'undefined' && V216 && V216.label226) ? 6 : 34)));
+    if (typeof V216 !== 'undefined' && V216 && V216.label227) {
+      var vrC227 = visRect227(), mgC227 = 4 / vrC227.z;
+      cx = clamp(cx, vrC227.x0 + tw2 / 2 + mgC227, Math.max(vrC227.x0 + tw2 / 2 + mgC227, vrC227.x1 - tw2 / 2 - mgC227));
+      y = clamp(y, vrC227.y0 + mgC227, Math.max(vrC227.y0 + mgC227, vrC227.y1 - lh - 6 / vrC227.z));
+      if (v216t) { v216t.label227++; }
+    } else {
+      cx = clamp(cx, tw2 / 2 + safeC226, Math.max(tw2 / 2 + safeC226, W - tw2 / 2 - safeC226));
+      y = clamp(y, safeC226, Math.max(safeC226, H - lh - ((typeof V216 !== 'undefined' && V216 && V216.label226) ? 6 : 34)));
+    }
     /* v97b ① — 잔디·그림자 위에서도 글자가 읽히게 판을 살짝 더 짙게(0.82 → 0.90) */
     ctx.fillStyle = 'rgba(6,26,22,0.90)';
     roundRect(cx - tw2 / 2, y, tw2, lh, lh / 2);
