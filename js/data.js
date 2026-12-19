@@ -4468,14 +4468,19 @@
        실전 전력 = 전력 + round((formOf(컨디션) − 1) × 12)
        컨디션 80 = 0 · 100 = +0.3 · 60 = −0.8 · 30 = −1.9 (최대 ±3)
      formOf 곡선은 v88 이후 쓰던 것 그대로다(70 이상 완만·아래로 가파르게, 하한 0.78). */
+  /* v227 ④ — 컨디션 경제 완화: 저컨디션 페널티 기울기 0.004→0.0028, 하한 0.78→0.84.
+     선발 55~63에서 상시 지친 축구가 되던 곡선을 풀되, 80+ 우위는 그대로 둔다.
+     DS.V227.cond227=0 이면 v226 곡선으로 되돌린다(A/B). */
+  DS.V227 = { cond227: 1 };
   DS.formOf = function (cond, morale) {
     var c = (typeof cond === 'number' && isFinite(cond)) ? Math.max(0, Math.min(100, cond)) : 80;
     var m = (typeof morale === 'number' && isFinite(morale)) ? Math.max(0, Math.min(100, morale)) : 66;
+    var on227 = !(DS.V227 && DS.V227.cond227 === 0);
     var f = 1;
     if (c >= 70) { f += (Math.min(c, 100) - 80) * 0.0008; }
-    else { f -= (70 - c) * 0.004; }
+    else { f -= (70 - c) * (on227 ? 0.0028 : 0.004); }
     f += (m - 66) * 0.0012;
-    return Math.max(0.78, Math.min(1.08, f));
+    return Math.max(on227 ? 0.84 : 0.78, Math.min(1.08, f));
   };
   DS.condAdjPower = function (cond) {
     var k = (DS.V168 && DS.V168.condK) || 12;

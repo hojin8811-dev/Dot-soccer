@@ -88,6 +88,10 @@
      경기 소모(승 9~11·무 11~13·패 13~16) 대비 +5만으로는 저컨디션에서 나선 하락이 됐다.
      드링크(+10·소모 -15%·언제든)는 여전히 위, 비서·코치 보너스도 그대로 얹힌다. */
   var V224 = { rest224: 1, restBase: 7, restLow60: 2, restLow45: 4 };
+  /* v227 ④ — 회복 경제 추가 완화: 무료 휴식 기본 7→8, 60 미만 +3, 45 미만 +5.
+     경기 소모(승 9~11·무 11~13·패 13~16) 대비 저컨디션 나선 하락을 더 풀되
+     드링크(+10·소모 -15%)·비서 가치는 그대로 위에 둔다. qaV227 로 중립화 가능. */
+  var V227 = { cond227: 1, restBase: 8, restLow60: 3, restLow45: 5 };
   /* ═════════ v98 ⑨ — 경제 긴축 ═════════
      호진님: "돈 버는건 좀더 쪼였으면해 너무 잘벌려" (시즌 2 시작에 5만+)
      경기 수입·시즌/컵 상금 등 주요 현금 유입을 35% 줄인다(×0.65).
@@ -9760,8 +9764,9 @@
     var cb = coachFxAll().rest || 0;
     var base = REST_GAIN + secb + cb;
     if (V224.rest224) {
-      base = V224.restBase + secb + cb +
-        (S.condition < 45 ? V224.restLow45 : (S.condition < 60 ? V224.restLow60 : 0));
+      var rv227 = V227.cond227 ? V227 : V224;
+      base = rv227.restBase + secb + cb +
+        (S.condition < 45 ? rv227.restLow45 : (S.condition < 60 ? rv227.restLow60 : 0));
     }
     if (S.condition >= COND_GATE) { return base; }
     if (S.money >= DRINK_PRICE) { return base; }
@@ -27178,6 +27183,7 @@
     lgGrowBoost: lgGrowBoost,
     condCfg: function () { return { gate: COND_GATE, rest: REST_GAIN, drink: DRINK_PRICE, warn: COND_WARN }; },
     qaV224: function (on) { if (typeof on === 'boolean') { V224.rest224 = on ? 1 : 0; } return { cfg: V224, restNow: restGainNow(), cond: S.condition }; },
+    qaV227: function (on) { if (typeof on === 'boolean') { V227.cond227 = on ? 1 : 0; if (DS.V227) { DS.V227.cond227 = on ? 1 : 0; } } return { cfg: V227, restNow: restGainNow(), cond: S.condition, form55: DS.formOf ? DS.formOf(55, 66) : null, form63: DS.formOf ? DS.formOf(63, 66) : null }; },
     youthCost: youthCost,
     restTeam: restTeam,
     openCondModal: function (kind) { openConditionModal(kind || 'league', {}); return true; },
