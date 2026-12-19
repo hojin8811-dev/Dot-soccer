@@ -1,0 +1,147 @@
+/*! 꼬마일레븐 FC v225 — 대기실 겹침 수정 + 사건 배너 배경 단일화
+   · 전술 덱 잠금 배지가 옆 버튼(자동 로테이션) 위로 새지 않게 한다.
+   · 히어로 인물 그림이 하단 CTA 버튼 영역까지 덮지 않게 하고, 버튼 바탕을 불투명하게 한다.
+   · 상대 스카우트 헤더의 포메이션 칩이 제목·상대명과 겹치지 않게 줄인다.
+   · 미션/라이벌 배너가 화면 전체를 불투명하게 덮지 않고 중앙 문구만 보이게 한다. */
+
+/* ── 대기실 히어로: 인물은 상단 장식, CTA는 그 위의 조작 영역 ── */
+#screen-home .lb-hero-fig {
+  width: 40%;
+  height: 58%;
+  bottom: auto;
+  top: 0;
+  opacity: .92;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 30%, #000 88%, transparent 100%),
+    linear-gradient(180deg, #000 0, #000 72%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 30%, #000 88%, transparent 100%),
+    linear-gradient(180deg, #000 0, #000 72%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+#screen-home .lb-hero-copy {
+  width: min(57%, 430px);
+  min-width: 0;
+}
+#screen-home .lb-top,
+#screen-home .lb-hero-copy .lb-venue {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#screen-home .lb-cta,
+#screen-home .v201cta {
+  position: relative;
+  z-index: 3;
+}
+#screen-home .v201c-mini button,
+#screen-home .v201c-ar .lb-autorot,
+#screen-home .v201c-rest,
+#screen-home .v201c-ad {
+  min-width: 0;
+  overflow: hidden;
+  background-color: rgba(5, 24, 18, .90);
+}
+#screen-home .v201c-mini button {
+  position: relative;
+  text-overflow: ellipsis;
+}
+/* v189 잠금 배지 규칙은 옛 .lb-mini만 잡아 새 .v201c-mini에서는 배지가 인라인으로 흘러
+   옆 자동 로테이션 버튼 위까지 넘쳤다. 버튼 안에 고정하고 본문 자리를 비운다. */
+#screen-home .v201c-mini button.obn-mini.locked {
+  overflow: visible;
+  justify-content: flex-start;
+  padding-right: 38px;
+}
+#screen-home .v201c-mini button .lb-mlock {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  z-index: 2;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  font-style: normal;
+  font-size: 6.5px;
+  font-weight: 900;
+  letter-spacing: -.2px;
+  white-space: nowrap;
+  color: #ffe6a8;
+  background: rgba(6, 22, 17, .94);
+  border: 1px solid rgba(242, 201, 106, .60);
+  border-radius: 99px;
+  padding: 1px 4px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .5);
+  pointer-events: none;
+}
+
+/* ── 상대 스카우트 헤더: 제목·상대·포메이션 칩 한 줄 안에서만 줄어든다 ── */
+#screen-home .lbp-scout .lbp-head {
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+#screen-home .lbp-scout .lbp-ttl {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#screen-home .lbp-scout .lbp-opp {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#screen-home .lbp-scout .lbp-form {
+  flex: 0 1 auto;
+  max-width: 42%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#screen-home .lbp-scout .lbp-srow2,
+#screen-home .lbp-scout .lbp-st {
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* ── 사건 배너: 미션·라이벌 문구가 화면 전체를 덮지 않는다 ── */
+#m-banner.missionnote,
+#m-banner.rivalnote {
+  background: transparent !important;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 9%;
+  pointer-events: none;
+}
+#m-banner.missionnote .gb-text,
+#m-banner.rivalnote .gb-text {
+  max-width: min(72%, 560px);
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(6, 26, 18, .90);
+  border: 1px solid rgba(200, 241, 105, .55);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .45);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#m-banner.rivalnote .gb-text {
+  border-color: rgba(255, 170, 140, .65);
+}
+#m-banner.missionnote .gb-sub,
+#m-banner.rivalnote .gb-sub {
+  max-width: min(78%, 600px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (orientation: landscape) and (max-height: 430px) {
+  #screen-home .lb-hero-fig { height: 58%; }
+  #screen-home .lbp-scout .lbp-form { max-width: 38%; }
+}
