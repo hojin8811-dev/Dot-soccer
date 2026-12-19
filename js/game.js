@@ -14346,6 +14346,29 @@
   function v194SquadName(team, formation, i) {
     return aiPosName(h32(v194AwaySeed(team, formation) + '|n' + i) || 1);
   }
+  /* v228 ③ — 상대 동명 차단: 이름 풀 20×20=400조합이라 해시만으론 11명 안에
+     같은 이름이 반복됐다(실플레이 동명 3회). 자리별 기본 이름을 유지하되,
+     스쿼드 안·우리 선수와 겹치면 결정적 오프셋으로 다음 조합을 찾는다.
+     같은 (구단·시즌·라운드)면 같은 이름표가 재현되므로 v194 고정 성질은 유지된다. */
+  var V228_NAME = { on: 1, fixed: 0 };
+  function v228AwayNames(team, formation, n) {
+    var used = {}, out = [], i, k, nm;
+    if (S && S.squad) {
+      for (i = 0; i < S.squad.length; i++) { if (S.squad[i] && S.squad[i].name) { used[S.squad[i].name] = 1; } }
+    }
+    for (i = 0; i < n; i++) {
+      nm = v194SquadName(team, formation, i);
+      if (V228_NAME.on && used[nm]) {
+        for (k = 1; k <= 60 && used[nm]; k++) {
+          nm = aiPosName((h32(v194AwaySeed(team, formation) + '|n' + i) + k * 7919) || 1);
+        }
+        V228_NAME.fixed++;
+      }
+      used[nm] = 1;
+      out.push(nm);
+    }
+    return out;
+  }
   function buildAwaySquadRaw(team, formation) {
     /* v39c — 표시 전력(team.strength)과 실제 평균 OVR의 괴리 교정.
        v39b까지는 `sc*1.04` + 반올림 때문에 표기 60인 팀이 실제로는 65~69로 나왔다
@@ -14358,12 +14381,13 @@
        (한 번 더 만드는 값으로 '표시 81 · 엔진 79.5' 같은 어긋남을 없앤다) */
     var target = want + AI_EFF_BONUS, adj = want, tries, keep = null, keepErr = 999;
     var best = null, bestErr = 999, sc = 1, pass, out, i, avg, err, p, base, k;
+    var names228 = v228AwayNames(team, formation, f.slots.length);  /* v228 ③ 동명 없는 이름표 */
     for (tries = 0; tries < 4; tries++) {
     bestErr = 999; sc = 1;
     for (pass = 0; pass < 6; pass++) {
       out = [];
       for (i = 0; i < f.slots.length; i++) {
-        p = DS.makePlayer({ pos: f.slots[i].pos, rarity: 'eun', name: v194SquadName(team, formation, i) });
+        p = DS.makePlayer({ pos: f.slots[i].pos, rarity: 'eun', name: names228[i] });  /* v228 ③ */
         base = Math.max(30, DS.ratingOf(p));
         k = sc * (adj + U.irange(-2, 2)) / base;
         p.s = clamp(Math.round(p.s * k), 1, 10);
@@ -27183,6 +27207,7 @@
     lgGrowBoost: lgGrowBoost,
     condCfg: function () { return { gate: COND_GATE, rest: REST_GAIN, drink: DRINK_PRICE, warn: COND_WARN }; },
     qaV224: function (on) { if (typeof on === 'boolean') { V224.rest224 = on ? 1 : 0; } return { cfg: V224, restNow: restGainNow(), cond: S.condition }; },
+    qaV228: function (on) { if (typeof on === 'boolean') { V228_NAME.on = on ? 1 : 0; } return { name228: V228_NAME, awayNames: function (team, formation) { return v228AwayNames(team, formation || '4-4-2', 11); } }; },
     qaV227: function (on) { if (typeof on === 'boolean') { V227.cond227 = on ? 1 : 0; if (DS.V227) { DS.V227.cond227 = on ? 1 : 0; } } return { cfg: V227, restNow: restGainNow(), cond: S.condition, form55: DS.formOf ? DS.formOf(55, 66) : null, form63: DS.formOf ? DS.formOf(63, 66) : null }; },
     youthCost: youthCost,
     restTeam: restTeam,
