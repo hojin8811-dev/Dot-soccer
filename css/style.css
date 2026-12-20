@@ -8198,3 +8198,8 @@ body:not(.lang-ko) .wk-badge .wk-b-wage { font-size: 9px; }
   border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle at 50% 68%, rgba(200, 241, 105, .20), rgba(93, 178, 226, .07) 55%, transparent 72%);
 }
+
+/* v230 — 결과서 확인 버튼이 844x390 화면 밖으로 밀리지 않게 하단 고정 */
+#modal[data-report="1"] .rs-foot { position: sticky; bottom: -12px; column-span: all;
+  background: var(--card); padding: 8px 0 calc(4px + var(--safe-b)); margin-top: 8px;
+  border-top: 1px solid var(--line); z-index: 2; }
