@@ -22720,7 +22720,7 @@
         ctx.fillStyle = '#ffe28a';
         ctx.font = '900 ' + (9.5 * uiK()).toFixed(1) + 'px system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(short(lsp.aim.name || '타깃'), lg.x, lg.y - s.y * 3.2);
+        ctx.fillText(v180Txt(short(lsp.aim.name || '타깃')), lg.x, lg.y - s.y * 3.2);
       }
     }
     ctx.restore();
@@ -22796,7 +22796,7 @@
         roundRect(wg.x - wpx / 2, wty - 6 * uk, wpx, 12 * uk, 5 * uk);
         ctx.stroke();
         ctx.fillStyle = '#bfe8ff';
-        ctx.fillText('벽', wg.x, wty + 0.5);
+        ctx.fillText(v180Txt('벽'), wg.x, wty + 0.5);
         wIdx += 1;
         v147t.wallTagDraw += 1;
       }
@@ -22866,7 +22866,7 @@
       ctx.fillStyle = hexA(col, 0.95);
       ctx.font = '900 ' + (7 * uiK()).toFixed(1) + 'px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('압박 ×2', g.x, g.y - s.y * 9.5);
+      ctx.fillText(v180Txt('압박 ×2'), g.x, g.y - s.y * 9.5);
       ctx.textAlign = 'left';
       ctx.restore();
     }
@@ -23090,7 +23090,7 @@
     ctx.textAlign = 'center';
     /* v147 ⑥ — '고립'만 적으면 선수가 서 있는 버그로 오해된다. 이건 원톱 봉쇄 카드의 효과다. */
     var lab147 = V147.on ? ('\ubd09\uc1c4 \ub300\uc0c1 ' + short(tgt.name)) : '\uace0\ub9bd';
-    ctx.fillText(lab147, g.x, g.y - s.y * 10.5);
+    ctx.fillText(v180Txt(lab147), g.x, g.y - s.y * 10.5);
     ctx.textAlign = 'left';
     ctx.restore();
   }
@@ -23243,8 +23243,8 @@
     p._label225 = {
       role: role, def: def, val: bv, stat: stat, rank: rank225,
       core: !!(def && bv >= 85 && (isGK(p) || rank225 <= ((V216 && V216.label231) ? 1 : ((V216 && V216.label226) ? 2 : 3)))), /* v226·v231 명패 군집 축소 */
-      carrier: short(p.name) + (role ? ' · ' + role : '') + (stat ? ' · ' + stat : ''),
-      plate: short(p.name) + (role ? ' · ' + role : '') + (((V216 && V216.label226) && stat) ? ' · ' + stat : '') /* v226 알약을 명패에 결합 */
+      carrier: v180Txt(short(p.name) + (role ? ' · ' + role : '') + (stat ? ' · ' + stat : '')), /* v232 — 캔버스 명패도 EN 번역(롤·스탯 약자) */
+      plate: v180Txt(short(p.name) + (role ? ' · ' + role : '') + (((V216 && V216.label226) && stat) ? ' · ' + stat : '')) /* v226 알약 결합 · v232 EN 번역 */
     };
     return p._label225;
   }
@@ -23461,7 +23461,7 @@
     ctx.fillStyle = '#ffd85a';
     ctx.font = '900 ' + (8.5 * uiK()).toFixed(1) + 'px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('🚩 오프사이드 라인', lx, ly + 2);
+    ctx.fillText(v180Txt('🚩 오프사이드 라인'), lx, ly + 2);
     ctx.textAlign = 'left';
     ctx.restore();
   }
@@ -23487,7 +23487,7 @@
     ctx.fillStyle = '#9fd8ff';
     ctx.font = '900 ' + (8 * uiK()).toFixed(1) + 'px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('🚩 오프사이드 트랩 · 일자 하이 라인', l.x + (r.x - l.x) * 0.5, l.y - 5 * uiK());
+    ctx.fillText(v180Txt('🚩 오프사이드 트랩 · 일자 하이 라인'), l.x + (r.x - l.x) * 0.5, l.y - 5 * uiK());
     ctx.textAlign = 'left';
     ctx.restore();
   }
@@ -24460,7 +24460,7 @@
           ctx.lineWidth = 1.1; ctx.strokeStyle = 'rgba(255,255,255,0.95)';
           roundRect(bx225, by225, bw225, 12, 6); ctx.stroke();
           ctx.fillStyle = '#fff';
-          ctx.fillText(li225.stat, bx225 + bw225 / 2, by225 + 6.3);
+          ctx.fillText(v180Txt(li225.stat), bx225 + bw225 / 2, by225 + 6.3);
           ctx.restore();
         } else {
           var br224 = big224 ? Math.max(7, r * 0.88) : Math.max(3.2, r * 0.42);
@@ -25125,7 +25125,7 @@
     ctx.textBaseline = 'middle';
     ctx.fillStyle = 'rgba(200,241,105,0.85)';
     ctx.font = '900 7.5px system-ui, sans-serif';
-    ctx.fillText('터치라인', x + 15, y + 9);
+    ctx.fillText(v180Txt('터치라인'), x + 15, y + 9);
     ctx.fillStyle = '#ffffff';
     ctx.font = '900 12.5px system-ui, sans-serif';
     ctx.fillText(touchFx.label, x + 15, y + 20.5);
