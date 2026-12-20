@@ -8203,3 +8203,9 @@ body:not(.lang-ko) .wk-badge .wk-b-wage { font-size: 9px; }
 #modal[data-report="1"] .rs-foot { position: sticky; bottom: -12px; column-span: all;
   background: var(--card); padding: 8px 0 calc(4px + var(--safe-b)); margin-top: 8px;
   border-top: 1px solid var(--line); z-index: 2; }
+
+
+/* v231 — 컷인 큰 글자가 장면을 가리지 않게 축소 */
+.wcut-card { width: 88%; height: 64%; }
+.wcut-word { font-size: 26px; }
+.cutin-name { font-size: 22px; }
