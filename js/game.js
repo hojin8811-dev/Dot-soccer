@@ -83,7 +83,7 @@
      수입−주급이 0원 안팎(S1 +1 · S2 −125 · S3 −99)이라 시즌 상금 없이 영입·드링크가 막혔다.
      1부는 기존 균형 유지(배율 1) — 2부 중위권(주급 1,200~1,400) 기준 라운드당 +150~+350원 흑자.
      0.92 → 1.15 는 수입 ×1.25 로, v208 실측 라운드 수입 1,140~1,320 → 1,420~1,650 이 된다. */
-  var V210 = { on: true, div2K: 1.15, condCost: { W: [9, 11], D: [11, 13], L: [13, 16] }, benchRecover: 18 };
+  var V210 = { on: true, div2K: 1.15, condCost: { W: [9, 11], D: [10, 12], L: [12, 14] }, benchRecover: 20 }; /* v229 — 소모 각 -1~-2 · 벤치 회복 18→20 (후반 상시 40대 해소) */
   /* v224 ⑤ — 회복 경제: 무료 휴식 기본 5→7, 선발 평균 60 미만이면 +2, 45 미만이면 +4.
      경기 소모(승 9~11·무 11~13·패 13~16) 대비 +5만으로는 저컨디션에서 나선 하락이 됐다.
      드링크(+10·소모 -15%·언제든)는 여전히 위, 비서·코치 보너스도 그대로 얹힌다. */
@@ -92,6 +92,10 @@
      경기 소모(승 9~11·무 11~13·패 13~16) 대비 저컨디션 나선 하락을 더 풀되
      드링크(+10·소모 -15%)·비서 가치는 그대로 위에 둔다. qaV227 로 중립화 가능. */
   var V227 = { cond227: 1, restBase: 8, restLow60: 3, restLow45: 5 };
+  /* v229 — 경제·밸런스 재조정(출시 연기 후 첫 패치): 무료 휴식 기본 8→10 · 60 미만 +4 · 45 미만 +6.
+     소모 완화(V210 condCost)와 함께 무료 휴식+로테이션만으로 후반 평균 55~60대를 노린다.
+     드링크(+10·소모 -15%)는 여전히 위. qaV229 로 중립화 가능. */
+  var V229 = { on: 1, restBase: 9, restLow60: 3, restLow45: 5, incomeK: 0.53 };
   /* ═════════ v98 ⑨ — 경제 긴축 ═════════
      호진님: "돈 버는건 좀더 쪼였으면해 너무 잘벌려" (시즌 2 시작에 5만+)
      경기 수입·시즌/컵 상금 등 주요 현금 유입을 35% 줄인다(×0.65).
@@ -106,7 +110,7 @@
        그래서 실측으로 절반에 정확히 맞는 0.58로 확정(2026-12-09 v133_check [econ] 실측).
        · 1~3시즌은 파산 보호가 있어 초보 구단도 굴릴 수 있고, 금/레전드 감독(3~6.5만)·시설 업그레이드는
          몇 시즌을 모아야 해 과금·플레이 동기가 남는다(v133_check [econ] 실측). */
-  var INCOME_K = 0.58;
+  var INCOME_K = 0.53; /* v229 — 0.58→0.53: 3시즌 QA 자금 7,200→52,859 폭발 완화(주급 상향과 병행) */
   /* v139 — 1부 승격 보너스(호진님 지시 29,000 → 12,000 → 5,000). INCOME_K 를 걸지 않은 고정액이라
      결산 화면의 '+5,000' 과 금고 증가가 정확히 같다. */
   var PROMO_BONUS = 5000;
@@ -1327,6 +1331,12 @@
       }
       if (!Array.isArray(d.hof)) { d.hof = []; }
       if (!Array.isArray(d.boardGoals)) { d.boardGoals = []; }
+      /* v229 P0 — 보드 목표 'FA컵 8강 진출' target 3 은 CUP_TIERS[3]='4강'이라
+         8강에 가도 67%로 미달이었다(best=승수, 8강 진출=2승). 옛 세이브 목표도 2로 맞춘다. */
+      for (var bgI = 0; bgI < d.boardGoals.length; bgI++) {
+        var bgG = d.boardGoals[bgI];
+        if (bgG && bgG.k === 'cup' && bgG.target === 3 && String(bgG.label || '').indexOf('8강') >= 0) { bgG.target = 2; }
+      }
       if (typeof d.boardSeason !== 'number') { d.boardSeason = 0; }
       if (!d.sMatch || typeof d.sMatch !== 'object') { d.sMatch = defaultSMatch(); }
       if (!d.events || typeof d.events !== 'object') { d.events = { lastRound: -1, pending: null, log: [] }; }
@@ -1692,6 +1702,16 @@
       take(p);
     }
     return out;
+  }
+
+  /* v229 P0 — 로테이션 전에 S.bench 를 실제 교체 명단(일반 7 + 특별 1)으로 맞춘다.
+     특별 자리(openLegend)는 autoBench 가 벤치 7석에서 빼 두어 S.bench 밖에 있는데,
+     benchPlayers() 는 그 선수를 교체 후보로 돌려준다. 그 선수가 선발로 올라가면
+     squadVerify 의 '선발+벤치 id 집합 불변'이 깨져 로테이션 전체가 롤백됐다
+     (체력 30 주전을 못 바꾸는 P0 재현). 명단을 먼저 동기화하면 1:1 스왑으로 집합이 유지된다. */
+  function syncBenchList() {
+    S.bench = benchPlayers().map(function (p) { return p.id; });
+    return S.bench;
   }
 
   /* ═════════════ v193 ① — 1군 인원 장부(단일 출처) ═════════════
@@ -3295,6 +3315,7 @@
       '<div class="gd-foot2"><button class="btn primary sm gd-book bk-entry" data-act="guidebook">📖 구단 백과사전 열기</button>' +
       '<button class="btn sm gd-book" data-act="sectreplay">👩 비서 브리핑 다시 보기</button>' +
       '<button class="btn sm gd-book" data-act="opening">▶ 오프닝 다시 보기</button>' +
+      '<a class="btn sm gd-book" href="privacy.html" target="_blank" rel="noopener">🔒 개인정보처리방침</a>' +
       (onboardStage() < 3 ? '<button class="btn sm gd-book" data-act="onboardall" title="1R→3R 단계 잠금을 바로 모두 엽니다">🔓 모두 열기 (단계 건너뛰기)</button>' : '') +
       '<span>' + (pg.done >= pg.total ? '모두 끝냈습니다. 이제 원하는 대로 즐기세요' : '막히면 이 가이드 · 비서 브리핑 — 전술·컨디션·육성 공략이 한곳에') + '</span></div>',
       'gd-sheet');
@@ -3378,7 +3399,7 @@
       return '<div class="bk-lead">OVR은 출전·훈련으로 자라고 잠재력(POT)에서 멈춥니다. 잠재는 등급이 정하는 고정값 — 같은 등급이면 누구나 그 수치까지 자랍니다. 33세부터는 세대교체를 준비하세요.</div>' +
         bkSec('🧬', '성장의 세 축', '출전이 중심, 훈련은 보조, 유소년은 빠른 길') +
         bkCards([
-          ['⚽ 경기 출전 (중심)', '기본 EXP <b>105</b> + (평점−5.5)×<b>60</b> + 골 <b>35</b> + 도움 <b>25</b> + DF·GK 클린시트 <b>40</b>. 나이 배율 16~21 <b>×1.35</b> · 22~27 <b>×1.0</b> · 28~31 ×0.45 · 32+ ×0.2.'],
+          ['⚽ 경기 출전 (중심)', '기본 EXP <b>92</b> + (평점−5.5)×<b>60</b> + 골 <b>35</b> + 도움 <b>25</b> + DF·GK 클린시트 <b>40</b>. 나이 배율 16~21 <b>×1.35</b> · 22~27 <b>×1.0</b> · 28~31 ×0.45 · 32+ ×0.2.'],
           ['🏋 특훈·훈련', '특훈 코스 5종으로 능력치와 특성을 붙입니다. 성향·개성 훈련 배율(×1.04~1.25)이 곱해지고, 유소년은 21세까지 ×1.38.'],
           ['🎓 유소년·2군', 'U-18 2군 리그는 1군보다 <b>+20%</b>(×1.20) 빠릅니다. 21세까지 유소년 배율 ×1.38, 그 뒤로는 일반 선수와 같습니다.']
         ]) +
@@ -3533,11 +3554,11 @@
           ['비서 보유 누적 보너스', '스페셜 비서를 <b>보유한 수만큼</b> 경기 수익 <b>+2%</b> · 경기 EXP <b>+2%</b>가 상시 누적됩니다(1명 +2% / 전지 ' + secPremiumCount() + '명 <b>+' + Math.round(secPremiumCount() * SEC_OWN_PER * 100) + '%</b>). <b>장착(모신) 비서의 효과(공통 +5%)와 별개</b>로 더해집니다. 현재 수치는 <b>비서실</b>과 상점 <b>스페셜 비서</b> 탭 상단에서 같은 값으로 볼 수 있습니다.'],
           ['구단주 응원 팩', '<b>1,900원</b> (1회) — 👑 뱃지 · 전용 엠블럼·유니폼 색 · 지원금 <b>3,000</b> + <b>매 시즌 시작 1,500</b>. 오픈 이벤트(2027-01-10)가 끝난 뒤에도 <b>특별 금카드 1명 영입</b>이 함께 들어옵니다(구단마다 1회 · OVR 69 · 주급 0원).'],
           ['폭죽·엠블럼 스킨', '단품 <b>900원</b> 통일(비소모성 · 영구). 골 폭죽은 <b>기본</b> 1종, 엠블럼은 <b>클래식</b> 1종이 무료이고 <b>황금 불꽃</b>·<b>오로라</b>를 포함한 나머지는 900원입니다. 득점 연출 색·모양과 구단 문장 테두리가 바뀌고, 이미 보유한 스킨은 그대로 쓸 수 있습니다.'],
-          ['금화 충전', '구단 상점 <b>금화 충전</b> 탭 — <b>1,200원 5,000 · 3,300원 17,500 · 5,500원 35,000 · 9,900원 75,000</b>. <b>소모성(반복 구매)</b>이고 결제 즉시 <b>현재 열려 있는 구단</b>에 들어가 세이브에 저장됩니다(다른 슬롯 구단에는 가지 않습니다).'],
+          ['금화 충전', '구단 상점 <b>금화 충전</b> 탭 — <b>1,200원 5,000 · 3,300원 17,500 · 5,500원 35,000 · 9,900원 55,000</b>. <b>소모성(반복 구매)</b>이고 결제 즉시 <b>현재 열려 있는 구단</b>에 들어가 세이브에 저장됩니다(다른 슬롯 구단에는 가지 않습니다).'],
           ['보상형 광고 금화', '하루 <b>' + adRewardMax('gold') + '회</b> · 1회 <b>금화 ' + adGoldAmt() + '</b>. 팀 컨디션 회복(+' + adCondGain() + ')은 따로 하루 ' + adRewardMax('cond') + '회입니다.'],
           ['파산 보호', '<b>1~3시즌</b>은 주급을 3번 연속 못 줘도 파산하지 않습니다 — <b>[구단 이어가기]</b>를 누르면 긴급 구제 지원금 <b>1,500금화</b>가 지금 구단에 들어옵니다. <b>4시즌부터</b>는 같은 상황이 실제 파산이라 <b>[새 구단으로 재도전]</b>만 남습니다(지금 슬롯 리셋). 주급을 한 번이라도 전액 지급하면 위기 횟수는 0으로 돌아갑니다.']
         ]) +
-        '<div class="bk-note">수입 = 중계권(1부 500 · 2부 215, 2부 리그 경기 ×' + V210.div2K + ') + 홈 매치데이 + 스폰서 + 상금. 경기 수입 합계에는 자금 배율 ×0.58이 붙습니다. 지출 = 1군 18명 주급 + 영입·특훈·드링크. 2군·유소년은 주급이 없습니다.</div>';
+        '<div class="bk-note">수입 = 중계권(1부 500 · 2부 215, 2부 리그 경기 ×' + V210.div2K + ') + 홈 매치데이 + 스폰서 + 상금. 경기 수입 합계에는 자금 배율 ×0.53이 붙습니다. 지출 = 1군 18명 주급 + 영입·특훈·드링크. 2군·유소년은 주급이 없습니다.</div>';
     }
     /* ── ⑤ 대회·감독 ─────────────────────────────────── */
     if (k === 'tour') {
@@ -4598,8 +4619,9 @@
   }
   function fdDraftCardHTML(c, i, plan) {
     var p = c.p, ace = (i === fdDraftAceIndex());
-    return '<button class="fdd-card' + (p.rarity === 'geum' ? ' geum' : (p.rarity === 'eun' ? ' eun' : '')) +
-      (fdDraftFlips[i] ? ' on' : '') + (ace && fdDraftFlips[i] ? ' ace' : '') + '" data-act="fddflip" data-i="' + i + '">' +
+    /* v229 — 등급 광채는 뒤집은 뒤에만(뒤집기 전 클래스/광채로 등급이 새지 않게), 레전드·동도 구분 */
+    return '<button class="fdd-card' + (fdDraftFlips[i] ? ' on ' + p.rarity : '') +
+      (ace && fdDraftFlips[i] ? ' ace' : '') + '" data-act="fddflip" data-i="' + i + '">' +
       fdDraftCardInner(c, i, plan) + '</button>';
   }
   /* v168 ④ — 뽑기 안내 한 줄을 한 곳에서 만든다.
@@ -4900,6 +4922,12 @@
       out.push({ k: 'youth', ic: '🎓', t: '유소년 졸업 결정 ' + ga + '명 대기',
         d: '승격·잔류·매각 중 골라 주십시오', act: 'lobbygo', tab: 'shop', sub: 'youth' });
     }
+    /* v229 — 스폰서 미계약 상태는 보고 목록에 계속 남긴다(만료 알림이 로그에만 있던 문제) */
+    var v42n = ensureV42();
+    if (!v42n.deal || !v42n.deal.key) {
+      out.push({ k: 'deal', ic: '🤝', t: '스폰서 계약 없음 — 새 계약 선택',
+        d: '계약 전까지 스폰서 수입이 없습니다', act: 'lobbygo', tab: 'club', sub: 'team' });
+    }
     bd = 0;
     if (S.boardGoals) { for (i = 0; i < S.boardGoals.length; i++) { if (boardDone(S.boardGoals[i])) { bd++; } } }
     if (bd) {
@@ -4930,10 +4958,11 @@
     mkt: { dot: '₩', st: '열림', cls: 'g' },
     retire: { dot: '🎖', st: '확인', cls: 'b' },
     youth: { dot: '🎓', st: '선택', cls: 'b' },
+    deal: { dot: '🤝', st: '계약', cls: 'r' },
     board: { dot: '🏛', st: '달성', cls: 'g' }
   };
   var SEC_ROW_LB = { event: '라커룸 이벤트', story: '편지', cond: '컨디션', mkt: '이적시장',
-    retire: '은퇴 제안', youth: '유소년', board: '보드 목표' };
+    retire: '은퇴 제안', youth: '유소년', deal: '스폰서 계약', board: '보드 목표' };
   /* 보고 문장을 라벨·설명으로 나눠 시안 B 의 한 줄(라벨 · 설명 · 상태)로 만든다 */
   function secRowParts(n) {
     var lb = SEC_ROW_LB[n.k] || '', ds = n.t || '';
@@ -7391,11 +7420,11 @@
     var out = [{ k: 'rank', target: rankT, label: divName(div) + ' ' + rankT + '위 이내', reward: { money: 2600, fans: 120 } }];
     if (div === 2) {
       out.push(power >= 66
-        ? { k: 'cup', target: 3, label: 'FA컵 8강 진출', reward: { money: 1700, fans: 90 } }
+        ? { k: 'cup', target: 2, label: 'FA컵 8강 진출', reward: { money: 1700, fans: 90 } }
         : { k: 'goals', target: 48, label: '리그 48골 이상', reward: { money: 1500, fans: 70 } });
     } else {
       out.push(power >= 78
-        ? { k: 'cup', target: 3, label: 'FA컵 8강 진출', reward: { money: 2200, fans: 100 } }
+        ? { k: 'cup', target: 2, label: 'FA컵 8강 진출', reward: { money: 2200, fans: 100 } }
         : { k: 'goals', target: 62, label: '리그 62골 이상', reward: { money: 2200, fans: 100 } });
     }
     return out;
@@ -9764,7 +9793,7 @@
     var cb = coachFxAll().rest || 0;
     var base = REST_GAIN + secb + cb;
     if (V224.rest224) {
-      var rv227 = V227.cond227 ? V227 : V224;
+      var rv227 = V229.on ? V229 : (V227.cond227 ? V227 : V224);
       base = rv227.restBase + secb + cb +
         (S.condition < 45 ? rv227.restLow45 : (S.condition < 60 ? rv227.restLow60 : 0));
     }
@@ -9811,6 +9840,7 @@
      v210 ① — v208 QA B1: 45(하한)에 멈춘 선발을 목록엔 보여 주면서 `>= limit` 로 건너뛰어
      [원클릭 최적 로테이션]이 "후보 없음"으로 0명 교체하던 경계 버그(45 >= 45 → skip) 수정. */
   function rotateLineup(at) {
+    syncBenchList();   /* v229 P0 — 특별 자리까지 포함한 명단으로 스냅샷을 뜬다 */
     var snap = squadSnap();
     var limit = (typeof at === 'number' ? at : ROTATE_AT);
     var form = DS.FORMATIONS[S.formation] || DS.FORMATIONS['4-4-2'];
@@ -16383,7 +16413,11 @@
     /* v43 — 시즌 결산 재료: 전술 조각은 FA컵·대륙·타위 승리에서만 나와 연구 8항목(조각 51)에 비해 너무 적었다 */
     addItems({ shard: 2 }, '시즌 결산');
     addMp(6 + (rank <= 4 ? 4 : (rank <= 10 ? 2 : 0)), '시즌 결산');
-    if (v42s.deal && v42s.deal.key) { S.log.push('S' + S.season + ' 스폰서 계약 만료 — 새 계약을 선택하세요'); }
+    if (v42s.deal && v42s.deal.key) {
+      S.log.push('S' + S.season + ' 스폰서 계약 만료 — 새 계약을 선택하세요');
+      /* v229 — 만료가 로그에만 남아 수입이 줄어든 이유를 모르는 문제: 토스트로도 알린다 */
+      global.setTimeout(function () { toast('🤝 스폰서 계약이 만료됐습니다 — 구단 탭에서 새 계약을 선택하세요'); }, 1600);
+    }
     v42s.deal = { season: 0, key: null };
     v42s.audition = { round: -1, win: '', cands: [], picked: null };
     v42s.mentor = null;
@@ -17299,6 +17333,7 @@
   }
   /* 시트를 닫은 뒤 — 기존 v28 추천서 → 교체창 순서 그대로 */
   function v113HalftimeAfter() {
+    if (S && S.advHide) { openSubs(true); return; } /* v229 — 추천서 다시 보지 않기 */
     var adv = DS.Match && DS.Match.adviceState ? DS.Match.adviceState() : null;
     if (adv && adv.subsLeft > 0 && openAdvice(true)) { return; }
     openSubs(true);
@@ -17310,6 +17345,7 @@
      포지션 붕괴 0 을 위해 lowXiAlt(포지션·적성·컨디션)를 그대로 쓰고,
      같은 벤치 선수를 두 번 쓰지 않도록 used 로 막는다. */
   function v196AutoRotate() {
+    syncBenchList();   /* v229 P0 — 특별 자리 로테이션 롤백 방지 */
     var snap = squadSnap();
     var list = lowXIList(), used = {}, done = [], i, alt, idx;
     if (!list.length) { return []; }
@@ -17325,7 +17361,13 @@
       done.push({ out: list[i], inn: alt.p, slot: alt.slot, from: condOf(list[i]), to: condOf(alt.p) });
     }
     if (done.length) {
-      S.bench = autoBench(S.squad, S.lineup);
+      /* v229 P0 — autoBench 통째 재편성은 특별 자리·벤치 밖 선수가 섞이면
+         squadVerify 가 구성 변경으로 보고 전부 롤백했다. 벤치 자리에서 1:1로 맞바꾼다. */
+      for (i = 0; i < done.length; i++) {
+        var bIdx = S.bench.indexOf(done[i].inn.id);
+        if (bIdx >= 0) { S.bench[bIdx] = done[i].out.id; }
+        else { S.bench.push(done[i].out.id); }
+      }
       syncTeamCond();
       /* v198 ② — 자동 로테이션도 교체만: 인원·주급 불변 */
       squadVerify(snap, 'autorot');
@@ -17629,7 +17671,12 @@
     }
     var lowMeta = { lowCond: 0, wet: 0 };
     for (i = 0; i < cands.length && rows.length < maxRows; i++) {
-      var drop = (cands[i].flags.stam || cands[i].flags.card || cands[i].flags.cond) ? ADV.dropUrgent : ADV.dropForm;
+      /* v229 — 체력 85%+ 인데 부진/적성만으로 추천될 때 약한 선수(OVR -1~-5)로 바꾸지 않는다.
+         긴급 교체(OVR -5)는 체력 고갈·경고·컨디션 보호(45 이하)일 때만, 컨디션 관리 권장(70 이하)은 -2까지. */
+      var cndI = cands[i], drop;
+      if (cndI.flags.card || cndI.p.stam <= ADV.stam || (typeof cndI.p.cond === 'number' && cndI.p.cond <= ADV.condHot)) { drop = ADV.dropUrgent; }
+      else if (cndI.flags.cond || cndI.flags.stam) { drop = ADV.dropForm; }
+      else { drop = cndI.p.stam >= 85 ? 0 : ADV.dropForm; }
       var mt = { lowCond: 0, wet: 0 };
       var pick = advBestBench(cands[i].p, st, taken, drop, mt);
       if (!pick) {
@@ -17810,6 +17857,7 @@
       '<div class="adv-foot">' +
       '<button class="btn primary" data-act="advstart">그대로 후반 시작</button>' +
       '<button class="btn ghost" data-act="advsubs">직접 선수 교체 열기</button>' +
+      '<button class="btn ghost" data-act="advhide" title="다음 하프타임부터 추천서를 띄우지 않고 교체창만 엽니다">다시 보지 않기</button>' +
       '</div></div>';
     ov.innerHTML = html;
     ov.classList.add('on');
@@ -18666,7 +18714,7 @@
       '<button class="btn primary sm" data-act="closemodal">닫기</button></div>', 'sf-sheet');
     sfMarkScroll();
   }
-  function openReleaseAsk(id) {
+  function openReleaseAsk(id, backAct) {  /* v229 — backAct: 취소 시 돌아갈 곳(기본 방출 목록, 이적시장은 closemodal) */
     var p = byId(id);
     if (!p) { return; }
     if (S.squad.indexOf(p) < 0) { toast('1군 명단에 없는 선수입니다.'); return; }
@@ -18695,7 +18743,7 @@
         : '') +
       '<div class="tiny rel-warn">' + (starter ? '지금 선발 명단에 있는 선수입니다. 방출하면 그 자리는 가장 알맞은 벤치 선수로 자동 교체됩니다.<br>' : '') +
       '방출은 되돌릴 수 없고, 명예의 전당에 기록됩니다. (선수단 최소 12명)</div>' +
-      '<div class="row" style="gap:6px;margin-top:8px"><button class="btn ghost grow" data-act="releaselist">취소</button>' +
+      '<div class="row" style="gap:6px;margin-top:8px"><button class="btn ghost grow" data-act="' + (backAct || 'releaselist') + '">취소</button>' +
       '<button class="btn red grow" data-act="releaseok" data-id="' + p.id + '"' + (S.squad.length <= 12 ? ' disabled aria-disabled="true"' : '') + '>방출 확정 · ' + fmt(fee) + '</button></div>' +
       (S.squad.length <= 12 ? '<div class="tiny rel-warn">선수단이 12명 이하라 더 방출할 수 없습니다.</div>' : '') +
       '</div>');
@@ -20750,7 +20798,7 @@
       out.sponsor = Math.round((900 + tier.lv * 300 + shop * 45) * (1 + fan * 0.02));
     }
     if (competitive && home) {
-      var base = 1400 + shop * 130 + tier.lv * 260;
+      var base = 1150 + shop * 130 + tier.lv * 260; /* v229 — 홈 매치데이 1400→1150, 원정 수당 신설로 격차 완화 */
       if (deal && deal.k === 'gate') { base = Math.round(base * 1.55); }
       /* v128 — 팬 수 비례 홈 입장료 보너스 (원정·컵 제외) */
       var fanGate = home && kind !== 'cup' ? fanGateRate() : 0;
@@ -20759,6 +20807,7 @@
       out.fanGateAmt = fanGate ? out.mday - Math.round(base * (1 + fan * 0.015)) : 0;
       out.homeMatch = 1;
     }
+    if (competitive && !home) { out.mday = 250; } /* v229 — 원정 경기 수당(홈/원정 수입 격차 완화) */
     if (deal && deal.k === 'youth') { out.items.book = 1; }
     out.money = out.sponsor + out.mday;
     /* v107 — 비서 서브(경기 수입·스폰서) + 구장 프레스티지(매치데이·스폰서) */
@@ -22674,7 +22723,23 @@
       var lxKind = pendingStart ? pendingStart.kind : null, lxOpt = pendingStart ? pendingStart.opt : null;
       var lxBefore = S.condition, lxDone = rotateLineup(LOW_XI);
       if (!lxDone.length) {
-        toast(T('로테이션할 적합한 벤치 후보가 없습니다 — 직접 교체를 써 보세요.'));
+        /* v229 — 후보 없음 이유를 구분해 안내(같은 자리 없음 / 벤치도 지침 / 컨디션 우위 없음) */
+        var lxWhy = (function () {
+          var list = lowXIList(), pool = benchPlayers(), a, b2, anyFit = false, anyFresh = false;
+          for (a = 0; a < list.length; a++) {
+            for (b2 = 0; b2 < pool.length; b2++) {
+              var ap2 = DS.aptPenalty(pool[b2], list[a].pos);
+              if (ap2.gkMix || ap2.tier > 2) { continue; }
+              anyFit = true;
+              if (condOf(pool[b2]) >= condOf(list[a]) + 8) { anyFresh = true; }
+            }
+          }
+          if (!list.length) { return T('컨디션 {n} 이하 선발이 없습니다.', { n: LOW_XI }); }
+          if (!anyFit) { return T('같은 자리 벤치 후보가 없습니다 — 직접 교체를 써 보세요.'); }
+          if (!anyFresh) { return T('벤치 후보도 지쳐 있어 더 건강한 같은 자리 선수가 없습니다 — 휴식·드링크 후 다시 시도하세요.'); }
+          return T('로테이션할 적합한 벤치 후보가 없습니다 — 직접 교체를 써 보세요.');
+        })();
+        toast(lxWhy);
         openLowXiModal(lxKind, lxOpt);
         renderAll();
         return;
@@ -22719,7 +22784,7 @@
     if (act === 'youthceremony') { openYouthCeremony(); return; }
     if (act === 'list') { doListPlayer(t.getAttribute('data-id')); return; }
     if (act === 'unlist') { doUnlistPlayer(t.getAttribute('data-id')); return; }
-    if (act === 'sellnow') { doSellNow(t.getAttribute('data-id')); return; }
+    if (act === 'sellnow') { openReleaseAsk(t.getAttribute('data-id'), 'closemodal'); return; }  /* v229 — 이적시장 방출도 확인 모달 경유(오터치 방지) */
     if (act === 'ticketpick') { tkSel.pid = t.getAttribute('data-id'); var tkp = byId(tkSel.pid); if (tkp) { setSheet('🎭 성향 변경권 — ' + esc(shortName(tkp.name)) + ' 성향 고르기', ticketTraitHTML('personality', tkp), 'tk-sheet'); } return; }
     if (act === 'ticketback') { ticketPickHTML('personality'); return; }
     if (act === 'ticketset') { ticketApply(t.getAttribute('data-k')); return; }
@@ -23246,6 +23311,13 @@
       subHalf = false; closeSubs(); return;
     }
     if (act === 'advsubs') { openSubs(true); return; }
+    /* v229 — 하프타임 추천서 마찰 완화: 다시 보지 않기(세이브에 기억, 교체창의 추천서 버튼으로 언제든 다시 열 수 있음).
+       이번 하프타임 교체까지 건너뛰지 않는다 — 후반을 바로 시작하지 않고 교체창을 연다. */
+    if (act === 'advhide') {
+      S.advHide = 1; save();
+      toast('다음 하프타임부터 추천서 없이 교체창만 열립니다 · 교체창에서 다시 열 수 있어요');
+      openSubs(true); return;
+    }
     /* v40 → v113 — 하프타임 팀 토크: 고르면 패널을 다시 그리고(선택 표시), 후반 시작 때 배너로 알린다 */
     if (act === 'ttalk' || act === 'wktalk') {
       var ttK = t.getAttribute('data-k');
@@ -25348,10 +25420,10 @@
       switch: function (on) {
         V210.on = !!on;
         V210.div2K = V210.on ? 1.15 : 0.92;
-        var src = V210.on ? { W: [9, 11], D: [11, 13], L: [13, 16] } : { W: [10, 12], D: [13, 15], L: [15, 18] };
+        var src = V210.on ? { W: [9, 11], D: [10, 12], L: [12, 14] } : { W: [9, 11], D: [11, 13], L: [13, 16] };
         var c = V210.condCost;
         ['W', 'D', 'L'].forEach(function (k) { c[k][0] = src[k][0]; c[k][1] = src[k][1]; });
-        DS.V106.benchRecover = V210.on ? 18 : 16;
+        DS.V106.benchRecover = V210.on ? 20 : 18;
         return this.cfg();
       },
       /* 자동 로테이션 1회 실행(킥오프와 같은 함수) — 교체 결과 */
@@ -27209,6 +27281,7 @@
     qaV224: function (on) { if (typeof on === 'boolean') { V224.rest224 = on ? 1 : 0; } return { cfg: V224, restNow: restGainNow(), cond: S.condition }; },
     qaV228: function (on) { if (typeof on === 'boolean') { V228_NAME.on = on ? 1 : 0; } return { name228: V228_NAME, awayNames: function (team, formation) { return v228AwayNames(team, formation || '4-4-2', 11); } }; },
     qaV227: function (on) { if (typeof on === 'boolean') { V227.cond227 = on ? 1 : 0; if (DS.V227) { DS.V227.cond227 = on ? 1 : 0; } } return { cfg: V227, restNow: restGainNow(), cond: S.condition, form55: DS.formOf ? DS.formOf(55, 66) : null, form63: DS.formOf ? DS.formOf(63, 66) : null }; },
+    qaV229: function (on) { if (typeof on === 'boolean') { V229.on = on ? 1 : 0; } return { cfg: V229, incomeK: INCOME_K, restNow: restGainNow(), cond: S.condition, wage: wageBill(), money: S.money, notices: secNotices().map(function (n) { return n.k; }), board: (S.boardGoals || []).map(function (g) { return { k: g.k, target: g.target, pct: Math.round(boardPct(g) * 100), done: boardDone(g) }; }) }; },
     youthCost: youthCost,
     restTeam: restTeam,
     openCondModal: function (kind) { openConditionModal(kind || 'league', {}); return true; },
