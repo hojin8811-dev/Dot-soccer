@@ -6708,6 +6708,10 @@ main { margin-left: 84px; }
 #m-sec .fdd-pot { font-size: 8px; font-weight: 700; color: #8fa79a; }
 #m-sec .fdd-card.geum .fdd-face { border-color: rgba(255,215,120,.85); box-shadow: 0 0 12px rgba(240,193,90,.30), inset 0 1px 0 rgba(255,255,255,.12); }
 #m-sec .fdd-card.eun .fdd-face { border-color: rgba(190,205,220,.6); }
+/* v229 — 등급 광채 구분(뒤집은 뒤에만 클래스 부여): 레전드 보라·동 구릿빛 */
+#m-sec .fdd-card.legend .fdd-face { border-color: rgba(196,141,255,.95); box-shadow: 0 0 18px rgba(168,85,247,.55), inset 0 1px 0 rgba(255,255,255,.18); }
+#m-sec .fdd-card.dong .fdd-face { border-color: rgba(205,127,50,.55); box-shadow: 0 0 6px rgba(205,127,50,.18), inset 0 1px 0 rgba(255,255,255,.08); }
+#m-sec .fdd-card.eun .fdd-face { box-shadow: 0 0 9px rgba(190,205,220,.28), inset 0 1px 0 rgba(255,255,255,.10); }
 #m-sec .fdd-card.on .fdd-back { border-color: rgba(255,255,255,.10); }
 
 /* ── 완료 요약 — 다섯 명을 작게 나열 ── */
@@ -6717,6 +6721,9 @@ main { margin-left: 84px; }
   border-radius: 11px; background: rgba(255,255,255,.05); border: 1px solid rgba(240,193,90,.28);
 }
 #m-sec .fdd-mini.geum { border-color: rgba(255,215,120,.8); box-shadow: 0 0 10px rgba(240,193,90,.22); }
+#m-sec .fdd-mini.legend { border-color: rgba(196,141,255,.9); box-shadow: 0 0 14px rgba(168,85,247,.45); }
+#m-sec .fdd-mini.eun { border-color: rgba(190,205,220,.6); box-shadow: 0 0 8px rgba(190,205,220,.22); }
+#m-sec .fdd-mini.dong { border-color: rgba(205,127,50,.5); }
 #m-sec .fdd-mini .fdd-art { width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(240,193,90,.45); background-position: 50% 12%; }
 #m-sec .fdd-mini b { font-size: 10.5px; font-weight: 900; color: #fff8e6; }
 #m-sec .fdd-mini > span:last-child { display: flex; align-items: center; gap: 3px; font-size: 8.5px; color: #a9b9ae; }
