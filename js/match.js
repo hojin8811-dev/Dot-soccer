@@ -7356,6 +7356,7 @@
     if (!quiet) { say('후반전 시작! 다시 공을 굴립니다.', 'big'); }
   };
   var autoCards = false;
+  var autoMode = false;   /* v230 — 유저가 켠 자동 진행. 카드 계획 소진과 분리(하프타임·승부차기·팝업이 수동으로 되돌아가지 않게) */
   var autoT = 5;
 
   /* ═════════════ v131 — [자동] 개입: 등급 한도만큼 '랜덤 카드'를 '간격 맞춰'
@@ -7384,7 +7385,7 @@
   }
   function fireAutoCard() {
     if (!autoPlan.on) { return false; }
-    if (cardUses >= CARD_LIMIT || autoPlan.idx >= autoPlan.picks.length) { autoPlan.on = false; autoCards = false; return false; }
+    if (cardUses >= CARD_LIMIT || autoPlan.idx >= autoPlan.picks.length) { autoPlan.on = false; autoCards = false; return false; } /* v230 autoMode 유지 */
     var key = autoPlan.picks[autoPlan.idx], def = key ? DS.cardOf(key) : null;
     if (!def) { autoPlan.idx += 1; return false; }
     /* 연출 중(컷인·세트피스·골)이면 몇 초만 미룬다 — 순서·간격은 그대로 */
@@ -7410,7 +7411,7 @@
     autoPlan.nextMin = autoPlan.nextMin + autoPlan.gap;
     autoPlan.nextSec = autoPlan.nextMin / 90 * MATCH_SECONDS;
     if (autoPlan.idx >= autoPlan.picks.length || cardUses >= CARD_LIMIT || autoPlan.nextMin > 90) {
-      autoPlan.on = false; autoCards = false;
+      autoPlan.on = false; autoCards = false;   /* v230 — 카드만 끝난 것, 자동 진행(autoMode)은 유지 */
     }
     hudDirty = true;
     return true;
@@ -7419,6 +7420,7 @@
   function tryAutoCard() { return fireAutoCard(); }
 
   M.setAuto = function (on) {
+    autoMode = !!on;
     autoCards = !!on;
     autoT = 3;
     if (autoCards) {
@@ -7434,13 +7436,14 @@
   };
   /* v124 — 경기 시작 때 저장된 [자동] 상태를 말없이 되살린다(중계 문장 없이) */
   M.setAutoState = function (on) {
+    autoMode = !!on;
     if (!on) { autoCards = false; autoPlan.on = false; return false; }
     var pl = buildAutoPlan();
     autoCards = pl.on;
     autoT = 3;
-    return autoCards;
+    return autoMode;
   };
-  M.isAuto = function () { return autoCards; };
+  M.isAuto = function () { return autoMode; };   /* v230 — 자동 진행 여부(카드 계획 소진과 무관) */
 
   M.handState = hudState;
   /* ═════════════ v173 QA — 보급형 카드 · 드링크 버프 엔진 배율 ═════════════
@@ -7945,7 +7948,7 @@
     v106sec.fired = 1;
     v106sec.min = mn;
     v106sec.sug = sug;
-    showSecReport(sug);
+    if (!autoMode) { showSecReport(sug); }   /* v230 — 자동 진행 중엔 전술 적용 팝업을 띄우지 않는다 */
   }
   M.applySecReport = function () {
     var s = v106sec.sug;
@@ -20533,10 +20536,10 @@
       if (v62t.slowCool > 0) { v62t.slowCool -= realDt; if (v62t.slowCool < 0) { v62t.slowCool = 0; } }
       if (v62t.wcutCool > 0) { v62t.wcutCool -= realDt; if (v62t.wcutCool < 0) { v62t.wcutCool = 0; } }
       if (cutinHold > 0) {
-        /* v26c ② — 기술/골 컷인 정지. 배속(×1/×2/×3)과 무관하게 실제 시간으로만 깎고,
-           이 동안 step()은 한 번도 돌지 않아 경기 시계·선수 이동·손패 쿨다운이 모두 멈춘다.
-           ×3 배속에서 1.7초 컷인이 0.57초 만에 끝나 뒤에서 경기 시간이 흘러가던 버그 수정. */
-        cutinHold -= realDt;
+        /* v26c ② — 기술/골 컷인 정지. 실제 시간으로 깎고 이 동안 step()은 돌지 않는다.
+           v230 — ×4에서 1.7초 정지가 경기 시계 2~3분 체감이 돼, 배속만큼 빨리 깎는다
+           (×1 종전 동일 · ×2 절반 · ×4 1/4 — 컷인은 보이되 시계 정지 체감은 배속과 균형). */
+        cutinHold -= realDt * Math.max(1, M.speed || 1);
         if (cutinHold <= 0) { cutinHold = 0; hideCutin(); }
         acc = 0;
         renderAlpha = 1;
@@ -20610,12 +20613,8 @@
     stuckLogPush({ t: Math.round(simTime * 10) / 10, min: minute(),
       kind: c ? 'carrier' : 'loose', side: c ? c.side : null, name: c ? c.name : null,
       x: Math.round(ball.x), y: Math.round(ball.y), strikes: stuckGuard.strikes });
-    try {
-      if (global.console && global.console.warn) {
-        global.console.warn('[v99] 데드락 탈출 #' + stuckGuard.fired + ' — ' +
-          (c ? c.name : '루즈볼') + ' ' + Math.round(ball.x) + ',' + Math.round(ball.y));
-      }
-    } catch (eSL) { /* 로그는 선택 */ }
+    /* v230 — 안전장치 발동은 정상 동작(24경기 평균 0.21회)이라 콘솔 경고를 내지 않는다.
+       기록은 stuckLog/DS.Match.v99() 훅에 그대로 남는다. */
     forceStuckEscape(c);
     stuckReset(ball.carrier);
   }
@@ -29708,7 +29707,7 @@
   };
   var PK_KEEP_TIME = 7;
   function pkKeeperInteractive() {
-    return V158.on && V158.pkDefense && !autoCards && !PK.qaAuto;
+    return V158.on && V158.pkDefense && !autoMode && !PK.qaAuto;   /* v230 */
   }
   /* 상대 키커(자동) — 승부차기에서만 쓴다 */
   function pkOppPlan(rate) {
@@ -31714,7 +31713,7 @@
 
   /* ── 엔진 연결 ─────────────────────────────────────────── */
   function pkInteractive(side) {
-    return side === 'home' && !autoCards && !PK.qaAuto;
+    return side === 'home' && !autoMode && !PK.qaAuto;   /* v230 */
   }
   function pkBeginMatch(sp) {
     var side = sp.side;
@@ -32081,8 +32080,13 @@
     /* 개입 전 표본이 없으면(킥오프 전·경기 초반) '전후 비교'가 성립하지 않는다 —
        0.00을 기여처럼 보이거나, 초반 좋은 흐름을 개입 효과로 과대 계상하지 않는다. */
     var earlyOnly = baseKind === 'avg' && (!first || first.min < V196.baseMin);
-    var preRate = baseKind === 'pre' ? (first.xg / Math.max(V196.baseMin, first.min))
-      : (endXg / Math.max(V196.baseMin, endMin));
+    /* v230 — 개입 전 페이스가 우연히 뜨거웠던 경기(평균 회귀)에서 기여가 음수로만 찍히던 표기 문제.
+       개입 전 표본을 경기 평균 페이스 쪽으로 20분어치 수축(shrinkage)해 기준선을 안정화한다.
+       판정·밸런스는 그대로, 표시 숫자만 덜 요동친다. */
+    var avgRate = endXg / Math.max(V196.baseMin, endMin);
+    var preRate = baseKind === 'pre'
+      ? ((first.xg + avgRate * 20) / (Math.max(V196.baseMin, first.min) + 20))
+      : avgRate;
     for (i = 0; i < marks.length; i++) {
       a = marks[i];
       /* 창의 끝 = 개입 + winMax(90분 상한). 다음 개입이 그보다 이르면 거기서 끊는다. */
