@@ -3813,7 +3813,8 @@
     for (kk = 0; kk < order.length; kk++) {
       k2 = order[kk]; w2 = w[k2] || 0.3;
       if ((p[k2] || 1) >= 9.999) { continue; }                /* 이미 10인 능력치는 제외 */
-      cand.push({ k: k2, step: Math.max(0.6, w2 * 7.2), room: 10 - (p[k2] || 1), weight: w2 });
+      /* v235 — 훈련장 갈래(opts.bias)가 성장 칸 선택 가중을 바꾼다. 없으면 기존과 동일. */
+      cand.push({ k: k2, step: Math.max(0.6, w2 * 7.2), room: 10 - (p[k2] || 1), weight: w2 * ((opts && opts.bias && opts.bias[k2]) || 1) });
     }
     if (!cand.length) { return 0; }
     /* 성장은 여러 능력치에 고르게 — 남은 여유(room)가 큰 칸을 우선 고른다(한 칸이 10에 막혀 멈추지 않게) */
@@ -4004,11 +4005,12 @@
   /* 레벨업 1회의 능력치 성장 — 감독 growth.bias 가 실제로 분배 확률을 바꾼다.
      mode: 'first'(1군) · 'reserve'(2군/유소년)
      v53 — 성장의 중심은 경기마다 붙는 DS.devTick(완숙 곡선)이고, 레벨업은 보조 성장이다. */
-  DS.growOnLevel = function (p, mgr, mode) {
+  DS.growOnLevel = function (p, mgr, mode, facBias) {
     if (!p) { return; }
     var w = (POS[p.pos] && POS[p.pos].w) || { s: 0.3, t: 0.3, p: 0.4 };
     var g = DS.growthOf(mgr), bias = g.bias || {}, keys = ['s', 't', 'p'], adj = {}, i;
-    for (i = 0; i < keys.length; i++) { adj[keys[i]] = (w[keys[i]] || 0) * (bias[keys[i]] || 1); }
+    /* v235 — 훈련장 갈래 분배 가중(facBias). 없으면 기존 감독 bias만으로 동작한다. */
+    for (i = 0; i < keys.length; i++) { adj[keys[i]] = (w[keys[i]] || 0) * (bias[keys[i]] || 1) * ((facBias && facBias[keys[i]]) || 1); }
     var best = keys[0];
     for (i = 1; i < keys.length; i++) { if (adj[keys[i]] > adj[best]) { best = keys[i]; } }
     var pot = potOf(p), cur = ratingOf(p), v;
@@ -4022,7 +4024,7 @@
         DS.growSoft(p, weightedKey(keys, adj), 0.012);
       }
     }
-    if (chance(mode === 'reserve' ? 0.20 : 0.22)) {
+    if (chance((mode === 'reserve' ? 0.20 : 0.22) + ((facBias && facBias.cap) || 0))) {
       v = p.set && p.set.cap;
       if (typeof v === 'number') { p.set.cap = clamp(v + 1, 1, 10); }
     }
@@ -4066,7 +4068,7 @@
   };
 
   /* EXP 적립 + 자동 레벨업(레벨업마다 growOnLevel). 오른 레벨 수 반환 */
-  DS.addExp = function (p, exp, mgr, mode) {
+  DS.addExp = function (p, exp, mgr, mode, facBias) {
     if (!p || !(exp > 0)) { return 0; }
     var ups = 0, guard = 0;
     p.exp = (p.exp || 0) + Math.round(exp);
@@ -4082,7 +4084,7 @@
       }
       p.exp -= need;
       p.level = (p.level || 0) + 1;
-      DS.growOnLevel(p, mgr, mode);
+      DS.growOnLevel(p, mgr, mode, facBias);
       ups++; guard++;
     }
     return ups;
@@ -4529,10 +4531,12 @@
     var out = [], i, p, rarity, roll, age, fee, from;
     var teams = DS.TEAMS.length ? DS.TEAMS : [{ name: '자유계약', short: 'FA' }];
     var div1 = (opts.div === 1);
-    var eN = div1 ? Math.min(count, DS.V168.mktEliteN) : 0;
+    /* v235 — 스카우트실 갈래: opts.eliteN(특급 매물 수)·opts.legendK(레전드 등장 배율). 없으면 기존값. */
+    var eN = div1 ? Math.min(count, (typeof opts.eliteN === 'number' ? opts.eliteN : DS.V168.mktEliteN)) : 0;
+    var legendK = (typeof opts.legendK === 'number' && opts.legendK > 0) ? opts.legendK : 1;
     for (i = 0; i < count; i++) {
       roll = R();
-      rarity = roll < 0.30 ? 'dong' : (roll < 0.72 ? 'eun' : (roll < 0.96 ? 'geum' : 'legend'));
+      rarity = roll < 0.30 ? 'dong' : (roll < 0.72 ? 'eun' : (roll < 1 - 0.04 * legendK ? 'geum' : 'legend'));
       var elite = (i >= count - eN);
       p = elite ? mkEliteListing(R) : makePlayer({ rarity: rarity });
       age = elite ? p.age : (18 + Math.floor(R() * 17));
