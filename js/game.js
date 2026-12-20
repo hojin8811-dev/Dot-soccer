@@ -4903,7 +4903,7 @@
     }
     if (S.condition < COND_WARN) {
       out.push({ k: 'cond', ic: '🫀', t: '컨디션 ' + S.condition + ' — 회복이 필요합니다',
-        d: '킥오프 게이트 ' + COND_GATE + ' · 무료 휴식 +' + restGainNow() + (restAvailable() ? '' : ' (이번 라운드 사용함)'),
+        d: '킥오프 게이트 ' + facGate() + ' · 무료 휴식 +' + restGainNow() + (restAvailable() ? '' : ' (이번 라운드 사용함)'),
         act: 'lobbygo', tab: 'club', sub: 'team' });
     }
     left = secMarketLeft();
@@ -4998,7 +4998,7 @@
     if (!have.cond) {
       out += '<button class="sc-row' + (S.condition < COND_WARN ? ' warn' : '') + '" data-act="secjump" data-a="lobbygo" data-tab="club" data-sub="team">' +
         '<span class="dot">' + (S.condition < COND_WARN ? '!' : '✓') + '</span><span class="lb">컨디션</span>' +
-        '<span class="ds">' + S.condition + ' · ' + (S.condition < COND_WARN ? '오늘 휴식이 필요합니다' : '킥오프 게이트 ' + COND_GATE + ' 이상') + '</span>' +
+        '<span class="ds">' + S.condition + ' · ' + (S.condition < COND_WARN ? '오늘 휴식이 필요합니다' : '킥오프 게이트 ' + facGate() + ' 이상') + '</span>' +
         '<span class="st ' + (S.condition < COND_WARN ? 'r' : 'g') + '">' + (S.condition < COND_WARN ? '회복' : '정상') + '</span></button>';
     }
     return out;
@@ -8037,7 +8037,7 @@
   }
 
   function condBarHTML() {
-    var avail = restAvailable(), full = S.condition >= 100 && tiredCount() === 0, low = S.condition < COND_WARN, gate = S.condition < COND_GATE;
+    var avail = restAvailable(), full = S.condition >= 100 && tiredCount() === 0, low = S.condition < COND_WARN, gate = S.condition < facGate();
     var poor = S.money < DRINK_PRICE;
     var cls = 'lb-cond' + (gate ? ' gate' : (low ? ' warn' : '')) + (full ? ' full' : '');
     var main, sub, attrs;
@@ -8052,18 +8052,18 @@
       attrs = ' type="button" data-act="condrest"';
     } else if (drinksHeld() > 0) {
       /* v151 — 쿠폰으로 받은 드링크가 있으면 금화 없이 바로 쓴다 */
-      main = T('드링크 +{n}', { n: String(DS.V106.drinkGain) });
+      main = T('드링크 +{n}', { n: String(facDrinkGain()) });
       sub = T('보유 {n}장 · 금화 없이 사용', { n: drinksHeld() });
       attrs = ' type="button" data-act="conddrink"';
     } else {
-      main = T('드링크 +{n}', { n: String(DS.V106.drinkGain) }) + ' · ' + fmt(DRINK_PRICE);
+      main = T('드링크 +{n}', { n: String(facDrinkGain()) }) + ' · ' + fmt(DRINK_PRICE);
       sub = T('평균 컨디션 {c} · 무료 회복 사용함', { c: S.condition });
       attrs = ' type="button" data-act="conddrink"' + (poor ? ' disabled aria-disabled="true"' : '');
       if (poor) { cls += ' off'; }
     }
     if (drinkBuffOn()) { cls += ' buff'; }
     return '<button class="' + cls + '"' + attrs +
-      ' title="' + esc(T('경기 후 컨디션 — {cost} · {g} 아래면 킥오프가 잠깁니다', { cost: condCostText(), g: COND_GATE })) + '">' +
+      ' title="' + esc(T('경기 후 컨디션 — {cost} · {g} 아래면 킥오프가 잠깁니다', { cost: condCostText(), g: facGate() })) + '">' +
       '<span class="lc-main">💚 ' + main + (drinkBuffOn() ? ' <em class="lc-buff">🧃 -' + DRINK_BUFF_PCT + '%</em>' : '') + '</span>' +
       '<span class="lc-sub">' + sub + '</span></button>';
   }
@@ -8608,7 +8608,7 @@
            '회복 +8 아래에 자동 로테이션이 겹쳐 보이는' 자리였다. */
         '<button class="lb-kickbtn' + (isCup ? ' cup' : '') + '" data-act="kickoff">' +
         (isCup ? '<img class="lb-kb-ico" src="assets/al/icons/trophy_gold.webp?v=191&b=222" alt="" width="16" height="16" draggable="false">' : '<img class="lb-kb-ico" src="assets/al/icons/soccer_ball.webp?v=191&b=222" alt="" width="16" height="16" draggable="false">') +
-        (S.condition < COND_GATE ? '컨디션 회복 후 킥오프 · ' + S.condition : (isCup ? 'FA컵 ' + cupNx.round + ' 킥오프' : '킥오프')) + ' <i>›</i></button>' +
+        (S.condition < facGate() ? '컨디션 회복 후 킥오프 · ' + S.condition : (isCup ? 'FA컵 ' + cupNx.round + ' 킥오프' : '킥오프')) + ' <i>›</i></button>' +
         condBarHTML() +
         '<div class="v201c-mini">' +
         /* v191 — 말줄임(...) 0: 중복 버튼(스카우팅 → 정보판) 정리 · 짧은 라벨(일정 · 순위 · 전술 덱) */
@@ -9807,15 +9807,15 @@
     var secb = DS.secretaryFx(secCur()).rest || 0;
     /* v174 ② — 피지컬코치(감독실 코치진)는 팀 휴식 회복량을 +1~3 올린다 */
     var cb = coachFxAll().rest || 0;
-    var base = REST_GAIN + secb + cb;
+    var base = REST_GAIN + secb + cb + facRestBonus();
     if (V224.rest224) {
       var rv227 = V229.on ? V229 : (V227.cond227 ? V227 : V224);
-      base = rv227.restBase + secb + cb +
+      base = rv227.restBase + secb + cb + facRestBonus() +
         (S.condition < 45 ? rv227.restLow45 : (S.condition < 60 ? rv227.restLow60 : 0));
     }
-    if (S.condition >= COND_GATE) { return base; }
+    if (S.condition >= facGate()) { return base; }
     if (S.money >= DRINK_PRICE) { return base; }
-    return Math.max(base, COND_GATE - S.condition + 2);
+    return Math.max(base, facGate() - S.condition + 2);
   }
 
   function restAvailable() { return S.restRound !== S.round; }
@@ -10039,7 +10039,7 @@
           T('경기 후 {cost}', { cost: condCostText() }) + ' · ' +
           T('메디컬룸 +{n}', { n: facValue('medical') }) + ' · ' +
           (restAvailable() ? T('무료 휴식 가능') : T('무료 휴식 사용함')) + ' · ' +
-          T('킥오프 게이트 {n}', { n: COND_GATE })) + '</div>' +
+          T('킥오프 게이트 {n}', { n: facGate() })) + '</div>' +
       (footActs
         ? ''   /* v205 ② — '회복 수단은 아래 고정 바에서…' 안내 줄은 뺐다(바로 아래 고정 바 버튼이 같은 말을 하고,
                   그 한 줄 때문에 지친 선수 3명 중 1명이 목록 스크롤 밑으로 숨었다) */
@@ -10054,7 +10054,7 @@
     /* v172 ① — [이 컨디션으로 킥오프]는 하단 고정 바에 둔다.
        벤치 로테이션 버튼이 늘어난 만큼 본문이 길어져, 예전처럼 본문 아래에 두면
        스크롤 밑으로 숨는다(로테이션 뒤 바로 누를 수 있어야 한다). */
-    var canStart = S.condition >= COND_GATE;
+    var canStart = S.condition >= facGate();
     /* v177 ① — 회복 수단 4개 + 광고 회복을 고정 바 위쪽 줄에, [킥오프]는 맨 아래에 둔다.
        본문이 길어 스크롤돼도 회복 버튼과 킥오프가 서로를 덮지 않는다. */
     var foot = '<div class="condfoot">' + condRecoveryHTML() +
@@ -10140,8 +10140,8 @@
          v56 — 졸업 결정 대기 중이면 3명 보충을 미룬다(잔류/매각을 정한 뒤 그 자리를 채운다). */
       var freshY = [];
       if (!y.gradAsk.length) {
-        while (y.intake.length < YOUTH_SIZE) {
-          var newcomer = applyYouthBonus(DS.makeYouthProspect({}));
+        while (y.intake.length < facYouthSize()) {
+          var newcomer = applyYouthBonus(facYouthRoll());
           y.intake.push(newcomer);
           freshY.push(newcomer);
         }
@@ -10186,7 +10186,7 @@
   /* v88 — 유소년 코칭 420 → 900 (경제 긴축 · 유소년 육성에도 값이 붙게).
      v140b — 호진님 지시: 900 → 500. 레벨 추가금(90/레벨)은 없애고 **모든 유망주 500원 고정**으로 통일한다
      (화면·백과사전·7개 언어 표기가 모두 '500'으로 일치해야 한다). */
-  function youthCost(p) { return YOUTH_COACH_COST; }
+  function youthCost(p) { return facBranch('academy') === 'mass' ? Math.round(YOUTH_COACH_COST * 1.5) : YOUTH_COACH_COST; }
 
   /* ── v54 — 유소년 승격 제한(시즌 1명) · 졸업 자동 매각 ── */
   function youthPromoUsed() {
@@ -10194,7 +10194,7 @@
     if (y.promoSeason !== S.season) { return 0; }
     return y.promoN || 0;
   }
-  function youthPromoLeft() { return Math.max(0, YOUTH_PROMO_MAX - youthPromoUsed()); }
+  function youthPromoLeft() { return Math.max(0, facPromoMax() - youthPromoUsed()); }
   function youthPromoMark() {
     var y = ensureYouth();
     if (y.promoSeason !== S.season) { y.promoSeason = S.season; y.promoN = 0; }
@@ -10264,8 +10264,8 @@
   function fillYouthSlots() {
     var y = ensureYouth(), fresh = [];
     if (y.gradAsk && y.gradAsk.length) { return fresh; }
-    while (y.intake.length < YOUTH_SIZE) {
-      var np = applyYouthBonus(DS.makeYouthProspect({}));
+    while (y.intake.length < facYouthSize()) {
+      var np = applyYouthBonus(facYouthRoll());
       y.intake.push(np);
       fresh.push(np);
     }
@@ -10327,7 +10327,7 @@
       '<b>방출 &amp; 새 유소년</b>은 이적료 없이 자리를 비우고 새 유소년(은 등급 이상)을 받습니다 (유망주는 매각해도 돈이 되지 않습니다).</div>' +
       '<div class="yg-list">' + youthGradHTML() + '</div>' +
       '<div class="yg-foot tiny muted">시즌 ' + YOUTH_PROMO_MAX + '명 1군 승격 제한 · 이번 시즌 승격 ' + youthPromoUsed() + '/' + YOUTH_PROMO_MAX +
-      ' · 아카데미 ' + y.intake.length + '/' + YOUTH_SIZE + '명 · 결정하지 않으면 다음 시즌에 다시 물어봅니다.</div>', 'ygrad');
+      ' · 아카데미 ' + y.intake.length + '/' + facYouthSize() + '명 · 결정하지 않으면 다음 시즌에 다시 물어봅니다.</div>', 'ygrad');
     return true;
   }
 
@@ -10360,7 +10360,7 @@
     if (S.money < YOUTH_REROLL) { toast('자금이 부족합니다.'); return; }
     S.money -= YOUTH_REROLL;
     y.intake = [];
-    for (var i = 0; i < n; i++) { y.intake.push(DS.makeYouthProspect({})); }
+    for (var i = 0; i < n; i++) { y.intake.push(facYouthRoll()); }
     if (S.reserve && S.reserve.ids) {
       S.reserve.ids = S.reserve.ids.filter(function (id) { return y.intake.some(function (q) { return q.id === id; }); });
     }
@@ -10392,7 +10392,7 @@
     var yMult = (1 + skillFx().youthExp) * ((S.v42.deal && S.v42.deal.key === 'youth') ? 1.15 : 1) * coachTrainMult(p);
     /* v107 — 비서 서브(유소년 성장) */
     if (DS.V107) { yMult *= (1 + secSubV('youth')); }
-    p.exp = (p.exp || 0) + Math.round(120 * DS.trainMultOf(p) * yMult * trainSecMult());
+    p.exp = (p.exp || 0) + Math.round(120 * DS.trainMultOf(p) * yMult * trainSecMult() * facYouthExpK());
     if (p.exp >= DS.expToNext(p.level || 0) && !DS.atPotCap(p)) {
       p.exp -= DS.expToNext(p.level || 0);
       p.level = (p.level || 0) + 1;
@@ -10418,7 +10418,7 @@
     if (!p) { return; }
     /* v54 — 한 시즌 1명 제한 (MVP 승격식 포함) */
     if (youthPromoLeft() <= 0) {
-      toast('이번 시즌 유소년 1군 승격 ' + YOUTH_PROMO_MAX + '명을 이미 썼습니다. 다음 시즌에 다시 승격할 수 있어요. (남은 승격 0/' + YOUTH_PROMO_MAX + ')');
+      toast('이번 시즌 유소년 1군 승격 ' + facPromoMax() + '명을 이미 썼습니다. 다음 시즌에 다시 승격할 수 있어요. (남은 승격 0/' + facPromoMax() + ')');
       return;
     }
     /* v44 · v168b ③ — 정원 18/18 이면 바로 방출 대상을 고르는 화면으로 (승격까지 한 번에) */
@@ -10556,7 +10556,7 @@
     var list = reserveList(), r = ensureReserve();
     if (!list.length) { return null; }
     var opp = reserveOpponent();
-    var res = DS.reserveMatch(list, opp, mgr(), {});
+    var res = DS.reserveMatch(list, opp, mgr(), { expK: facReserveExpK(), youthAgeMax: facYouthAgeMax() });
     r.played++;
     var entry = {
       season: S.season, round: S.round, oppId: opp.id, oppName: opp.short || opp.name,
@@ -10749,11 +10749,11 @@
        카드 머리 바로 아래(첫 화면)로 올려 바와 겹치지 않게 한다 — 어느 스크롤 위치에서도 클릭 가능. */
     var posWrap = '<div class="youth-coach"><span class="tiny muted" style="flex:0 0 auto">포지션 목표</span><div class="pcwrap">' + posChips + '</div></div>';
     return '<div class="card span2 youth-card">' +
-      '<div class="card-head"><b>유소년 아카데미</b><span class="meta">U-18 · ' + y.intake.length + '명 · 시즌 ' + S.season + ' · 승격 ' + pUsed + '/' + YOUTH_PROMO_MAX + '</span></div>' +
+      '<div class="card-head"><b>유소년 아카데미</b><span class="meta">U-18 · ' + y.intake.length + '명 · 시즌 ' + S.season + ' · 승격 ' + pUsed + '/' + facPromoMax() + '</span></div>' +
       posWrap +
       '<div class="youth-grid">' + cards + '</div>' +
-      '<div class="tiny muted" style="margin-top:3px">한 시즌 3명 고정 · <b>은 등급 이상</b>만 입단 · 매각·승격한 자리는 다음 시즌 시작에 ' + YOUTH_SIZE + '명까지 보충됩니다.' +
-      (y.intake.length < YOUTH_SIZE ? ' (지금 ' + y.intake.length + '명 — 다음 시즌에 ' + (YOUTH_SIZE - y.intake.length) + '명 충원 예정)' : '') + '</div>' +
+      '<div class="tiny muted" style="margin-top:3px">한 시즌 ' + facYouthSize() + '명 고정 · <b>은 등급 이상</b>만 입단 · 매각·승격한 자리는 다음 시즌 시작에 ' + facYouthSize() + '명까지 보충됩니다.' +
+      (y.intake.length < facYouthSize() ? ' (지금 ' + y.intake.length + '명 — 다음 시즌에 ' + (facYouthSize() - y.intake.length) + '명 충원 예정)' : '') + '</div>' +
       chanceLine +
       aptLine +
       '<div class="row youth-acts" style="gap:4px;margin-top:5px;flex-wrap:wrap">' +
@@ -10761,7 +10761,7 @@
       '<button class="btn ' + (inRes ? 'primary' : 'dark') + ' sm" data-act="youthreserve" data-id="' + (sel ? sel.id : '') + '" ' + (!sel ? 'disabled' : '') + '>' +
       (inRes ? '2군 출전중' : '2군 출전') + '</button>' +
       '<button class="btn dark sm" data-act="youthpromote" ' + (!sel || pLeft <= 0 ? 'disabled' : '') + '>' +
-      (pLeft > 0 ? '1군 승격 (' + pLeft + '명 남음)' : '승격 마감 ' + pUsed + '/' + YOUTH_PROMO_MAX) + '</button>' +
+      (pLeft > 0 ? '1군 승격 (' + pLeft + '명 남음)' : '승격 마감 ' + pUsed + '/' + facPromoMax()) + '</button>' +
       '<button class="btn ghost sm" data-act="youthsell" ' + (!sel ? 'disabled' : '') + '>' + esc(T('중도 방출')) + ' (' + esc(T('이적료 없음')) + ')</button>' +
       '<button class="btn ghost sm" data-act="youthreroll" ' + (S.money < YOUTH_REROLL || !y.intake.length ? 'disabled' : '') + '>새 후보 · ' + fmt(YOUTH_REROLL) + '</button>' +
       '</div>' + pendBox + gradBox + '</div>';
@@ -11737,7 +11737,7 @@
     if (hubSec === 'out') { return secOut; }
     if (hubSec === 'youth') {
       ensureYouth();
-      return youthHTML() + academyPanelHTML() + reserveHTML() + mentorPairsHTML() + auditionHTML();
+      return facCardHTML('academy') + youthHTML() + academyPanelHTML() + reserveHTML() + mentorPairsHTML() + auditionHTML();
     }
     /* v114 — 이적시장 탭은 '이적 센터'(건물 진입형) 한 화면 */
     if (DS.Hub && DS.Hub.on('shop')) {
@@ -11958,7 +11958,7 @@
 
   /* 드링크 한 장 쓰기 — 보유분이 있으면 금화를 받지 않는다(쿠폰 지급분 우선 소모) */
   function drinkUse() {
-    var have = drinksHeld(), cg = DS.V106.drinkGain;
+    var have = drinksHeld(), cg = facDrinkGain();
     if (have > 0) {
       S.drinks = have - 1;
       teamCond(cg, { tiredBonus: DS.V106.drinkTiredBonus, tiredBelow: 40 });
@@ -15144,7 +15144,7 @@
       }
     }
     if (lineup.length < 8) { toast('선발 선수가 부족합니다.'); return; }
-    if (S.condition < COND_GATE && kind !== 'farewell' && kind !== 'worldcup') {
+    if (S.condition < facGate() && kind !== 'farewell' && kind !== 'worldcup') {
       /* v25 — 조용히 막지 않고, 바로 회복하고 이어갈 수 있게 모달을 연다 */
       toast(T('선발 평균 컨디션 {n} — 회복이 필요합니다. 휴식이나 드링크를 고르세요.', { n: S.condition }));
       openConditionModal(kind, opt);
@@ -15430,7 +15430,7 @@
     var condBefore = S.condition;
     var condCost = condCostOf(win ? 'W' : (draw ? 'D' : 'L'));
     /* v235 — 훈련장 갈래: 피지컬 소모 -1 · 기술 소모 +1 (특화 ±1.5) */
-    condCost = Math.max(0, condCost + facCondDelta());
+    condCost = Math.min(facCondCap(win ? 'W' : (draw ? 'D' : 'L')), Math.max(0, condCost + facCondDelta()));
     /* v137 — 고별전은 친선 이벤트 경기: 선발·교체 모두 체력/컨디션 변동 0(벤치 회복도 없다 → 팀 컨디션 그대로) */
     var noCond = (kind === 'farewell');
     /* v173 ③ — 드링크 버프: 이 경기의 체력 소모 −15%(엔진의 경기 중 소모와 같은 배율).
@@ -15444,7 +15444,7 @@
     var gkCondK = (DS.Match && DS.Match.v168b) ? DS.Match.v168b().gkMatchCond : 0.33;
     var rsList = (res && res.ratings) || [];
     for (ri = 0; ri < rsList.length; ri++) { if (rsList[ri] && rsList[ri].id) { playedIds[rsList[ri].id] = 1; } }
-    var medK = facValue('medical') + (DS.V107 ? secSubV('recover') : 0), played = 0, rested = 0, dropped = [], minsOut = [], seenSq = {};
+    var medK = facValue('medical') + facMedDelta() + (DS.V107 ? secSubV('recover') : 0), played = 0, rested = 0, dropped = [], minsOut = [], seenSq = {};
     for (ri = 0; ri < S.squad.length; ri++) {
       rp = S.squad[ri];
       if (!rp || seenSq[rp.id]) { continue; }     /* v193 ① — 같은 id 는 한 번만 센다(출전+벤치 = 1군 인원) */
@@ -15799,6 +15799,11 @@
       if (vmul > 1) { calc.exp = Math.round(calc.exp * vmul); calc.vetMult = vmul; }
       /* v80 — 아카데미 감독: 유소년 선수 성장 EXP +5%씩 */
       var amul = DS.youthBonusOn(p) ? academyGrowthMult() : 1;
+      /* v236 — 아카데미 엘리트: 유소년 EXP +10%(특화 +15%) · 조기 승격: 배율 나이 19세까지 */
+      if (DS.isYouthOrigin(p)) { calc.exp = Math.round(calc.exp * facYouthExpK()); }
+      if (facBranch('academy') === 'early' && DS.isYouthOrigin(p) && (p.age || 0) > 19 && (p.age || 0) <= 21) {
+        calc.exp = Math.max(1, Math.round(calc.exp / DS.YOUTH_EXP_MULT));
+      }
       if (amul > 1) { calc.exp = Math.round(calc.exp * amul); calc.acadMult = amul; }
       var exp = calc.exp;
       /* v168b ⑥ — 교체 투입(하프타임·경기 중) 선수는 선발의 75%. 선발·풀타임은 100%.
@@ -16484,7 +16489,7 @@
     ensureYouth();
     var yAfter = (S.youth && S.youth.intake) ? S.youth.intake.length : 0;
     if (yAfter > yBefore) {
-      S.log.push('S' + S.season + ' 유소년 아카데미 보충 — ' + (yAfter - yBefore) + '명 (총 ' + yAfter + '/' + YOUTH_SIZE + '명)');
+      S.log.push('S' + S.season + ' 유소년 아카데미 보충 — ' + (yAfter - yBefore) + '명 (총 ' + yAfter + '/' + facYouthSize() + '명)');
     }
     /* v56 — 21세 졸업 대상이 있으면 새 시즌 시작에 결정 모달을 띄운다(자동 매각 아님).
        v179 ⑤ — 판정을 ageSeason() 뒤로 옮겼다: 나이를 먹기 전에 훑으면 20세였던 유망주가
@@ -19096,7 +19101,7 @@
   var FAC_BASE = { training: 4, medical: 2, shop: 4, fanclub: 4, cafe: 3, academy: 4 };
   function facLv(key) { return FAC_BASE[key] || 0; }
 
-  /* ═══════════════ v235 — 시설 갈래 선택형 MVP (훈련장 · 스카우트실) ═══════════════
+  /* ═══════════════ v235~236 — 시설 갈래 선택형 (훈련장 · 유소년 아카데미 · 의료실 · 스카우트실) ═══════════════
      설계: workspace/projects/dot-soccer-facility-design.md (갈래 선택형)
      · 기초(0단계)는 위 FAC_BASE 고정값 그대로 — 시설 시스템은 그 위에 갈래만 얹는다.
      · 확장(1단계)에서 갈래를 고르면 그 시즌은 못 바꾸고, 변경은 시즌 전환(개막 전)에만
@@ -19123,6 +19128,36 @@
           cost: '개인 경기 EXP -5%' }
       ]
     },
+    academy: {
+      name: '유소년 아카데미', ico: '🌱', expand: 9000, spec: 20000, upkeep: [0, 1500, 3000],
+      base: '기초 효과 — 시즌 유소년 3명 · 승격 시즌 1명 (현행 유지)',
+      branches: [
+        { k: 'elite', name: '엘리트 육성', ico: '💎',
+          gain: '오디션·입단 후보 등급 상향 확률 · 유소년 EXP +10%',
+          cost: '유지비 1.5배 · 오디션 후보 3→2명', upkeepK: 1.5 },
+        { k: 'mass', name: '대량 발굴', ico: '🔍',
+          gain: '시즌 유소년 정원 3→4명 · 오디션 후보 +2명',
+          cost: '후보 평균 등급 하향 · 코칭 비용 +50%' },
+        { k: 'early', name: '조기 승격', ico: '🚀',
+          gain: '시즌 승격 제한 1→2명 · 2군 EXP +15%',
+          cost: '유소년 EXP 배율 적용 나이 21→19세로 단축' }
+      ]
+    },
+    medical: {
+      name: '의료실', ico: '🏥', expand: 6000, spec: 14000, upkeep: [0, 900, 1800],
+      base: '기초 효과 — 경기 후 회복 +4 (현행 유지 · 카페 흡수)',
+      branches: [
+        { k: 'recover', name: '회복 중심', ico: '💚',
+          gain: '경기 후 회복 +4→+7 · 무료 휴식 +2',
+          cost: '드링크 효과 -20% (의존도 조정)' },
+        { k: 'push', name: '강행 관리', ico: '🔥',
+          gain: '컨디션 45 미만 폼 페널티 완화 · 킥오프 게이트 30→25',
+          cost: '경기 후 회복 +4→+2' },
+        { k: 'prevent', name: '예방·데이터', ico: '📋',
+          gain: '패배 컨디션 소모 상한 -2 · 지친 선수 경고 정확도',
+          cost: '이득이 간접적이라 체감이 약함' }
+      ]
+    },
     scout: {
       name: '스카우트실', ico: '🔭', expand: 7000, spec: 16000, upkeep: [0, 1200, 2400],
       base: '기초 효과 — 없음 (신설 시설이라 확장부터 선택)',
@@ -19139,7 +19174,7 @@
       ]
     }
   };
-  var FAC2_KEYS = ['training', 'scout'];
+  var FAC2_KEYS = ['training', 'academy', 'medical', 'scout'];
   function fac2Default() {
     var out = { v: 1 }, i;
     for (i = 0; i < FAC2_KEYS.length; i++) {
@@ -19310,6 +19345,73 @@
     if (b === 'domestic') { return t >= 2 ? 0.6 : 0.7; }
     if (b === 'overseas') { return 1.5; }
     return 1;
+  }
+  /* ── v236 유소년 아카데미 갈래 효과 ── */
+  function facYouthSize() {
+    return facBranch('academy') === 'mass' ? YOUTH_SIZE + 1 : YOUTH_SIZE;
+  }
+  function facAuditionN() {
+    var b = facBranch('academy'), t = facTier('academy');
+    if (b === 'elite') { return 2; }
+    if (b === 'mass') { return t >= 2 ? 6 : 5; }
+    return 3;
+  }
+  function facPromoMax() {
+    return facBranch('academy') === 'early' ? YOUTH_PROMO_MAX + 1 : YOUTH_PROMO_MAX;
+  }
+  function facYouthExpK() {
+    if (facBranch('academy') !== 'elite') { return 1; }
+    return facTier('academy') >= 2 ? 1.15 : 1.10;
+  }
+  function facReserveExpK() {
+    var k = facYouthExpK();
+    if (facBranch('academy') === 'early') { k *= (facTier('academy') >= 2 ? 1.25 : 1.15); }
+    return k;
+  }
+  function facYouthAgeMax() { return facBranch('academy') === 'early' ? 19 : 21; }
+  /* 후보 등급 조정 — 엘리트: 35%(특화 50%) 한 등급 상향 / 대량: 35% 한 등급 하향.
+     잠재는 등급 고정값으로 맞추고, 방출 캡 등 현금화 방지는 그대로 둔다. */
+  function facYouthGrade(p) {
+    var b = facBranch('academy');
+    if (!p || (b !== 'elite' && b !== 'mass')) { return p; }
+    var order = ['dong', 'eun', 'geum', 'legend'], i = order.indexOf(p.rarity);
+    if (i < 0) { return p; }
+    var prob = (b === 'elite' && facTier('academy') >= 2) ? 0.5 : 0.35;
+    if (Math.random() >= prob) { return p; }
+    var ni = b === 'elite' ? Math.min(3, i + 1) : Math.max(0, i - 1);
+    if (ni === i) { return p; }
+    p.rarity = order[ni];
+    p.pot = Math.max((DS.POT_FIXED && DS.POT_FIXED[p.rarity]) || p.pot, DS.ratingOf(p));
+    p.potTier = DS.youthPotTier(p.pot).key;
+    return p;
+  }
+  function facYouthRoll() { return facYouthGrade(DS.makeYouthProspect({})); }
+  /* ── v236 의료실 갈래 효과 ── */
+  function facMedDelta() {
+    var b = facBranch('medical'), t = facTier('medical');
+    if (b === 'recover') { return t >= 2 ? 4 : 3; }
+    if (b === 'push') { return -2; }
+    return 0;
+  }
+  function facRestBonus() {
+    if (facBranch('medical') !== 'recover') { return 0; }
+    return facTier('medical') >= 2 ? 3 : 2;
+  }
+  function facDrinkGain() {
+    var g = DS.V106.drinkGain;
+    return facBranch('medical') === 'recover' ? Math.round(g * 0.8) : g;
+  }
+  function facGate() {
+    if (facBranch('medical') !== 'push') { return COND_GATE; }
+    return facTier('medical') >= 2 ? 22 : 25;
+  }
+  function facPushK() {
+    if (facBranch('medical') !== 'push') { return 0; }
+    return facTier('medical') >= 2 ? 0.5 : 0.35;
+  }
+  function facCondCap(result) {
+    if (facBranch('medical') !== 'prevent' || result !== 'L') { return 99; }
+    return facTier('medical') >= 2 ? 11 : 12;
   }
   /* 유지비 라운드 정산 — 주급 정산 직후 호출. 못 내면 효과 정지, 내면 복구. */
   function facUpkeepSettle() {
@@ -20966,8 +21068,8 @@
     var v = ensureV42(), a = v.audition;
     if (!force && a.win === mktWindowKey()) { return a; }
     var i, cands = [], used = {}, base;
-    for (i = 0; i < 3; i++) {
-      var p = DS.makeYouthProspect({});
+    for (i = 0; i < facAuditionN(); i++) {
+      var p = facYouthRoll();
       /* 오디션은 조금 더 특별하다: 고유 성향·주발·숨은 힌트.
          v140 — 잠재는 등급 고정값(69/79/89/100)이라 더하지 않고 등급값으로 맞춘다. */
       p.pot = DS.fitPot(p, p.pot);
@@ -20996,7 +21098,7 @@
     }
     if (!a.cands || !a.cands.length) {
       var stateTx = due
-        ? '지금 <b>' + esc(w ? w.name : '이적시장') + '</b>이 열려 있어 특수 유망주 3명이 오디션을 봅니다.'
+        ? '지금 <b>' + esc(w ? w.name : '이적시장') + '</b>이 열려 있어 특수 유망주 ' + facAuditionN() + '명이 오디션을 봅니다.'
         : (w ? '이번 <b>' + esc(w.name) + '</b> 오디션은 마쳤습니다. 다음 오디션은 ' + esc(auditionNextLabel()) + '에 열립니다.'
              : '오디션은 여름(1~4R)·겨울(19~22R) 이적시장 기간에 열립니다. 다음 오디션은 ' + esc(auditionNextLabel()) + '.');
       return '<div class="card"><div class="card-head"><b>유소년 스카우트 오디션</b><span class="meta">' + (due ? '오늘 개장' : '마감') + '</span></div>' +
@@ -21023,7 +21125,7 @@
     for (i = 0; i < a.cands.length; i++) { if (a.cands[i].id === id) { sel = a.cands[i]; } }
     if (!sel) { return; }
     y = ensureYouth();
-    if (y.intake.length >= 5) { toast('아카데미 정원(5명)이 가득 찼습니다 — 1군 승격이나 매각으로 자리를 비워 주세요.'); return; }
+    if (y.intake.length >= facYouthSize() + 2) { toast('아카데미 정원(' + (facYouthSize() + 2) + '명)이 가득 찼습니다 — 1군 승격이나 매각으로 자리를 비워 주세요.'); return; }
     y.intake.push(sel);
     a.picked = { id: sel.id, name: sel.name, pos: sel.pos, pot: sel.pot };
     a.cands = [];
@@ -21109,6 +21211,8 @@
       medical: Math.min(0.08, facLv('medical') * 0.006),
       /* v235 — 훈련장 전술 갈래: 우리 팀 적성 페널티 완화 비율(엔진 mkPlayer가 읽는다) */
       facAptK: facAptK(),
+      /* v236 — 의료실 강행 관리: 컨디션 45 미만 폼 페널티 완화 비율 */
+      facPushK: facPushK(),
       handicap: 0, rule: null, floor: 0, kind: kind
     };
     /* v107 — 감독×전술×선발 성향 시너지 · 비서 서브 · 구장 프레스티지를 계수에 더한다.
@@ -21447,7 +21551,7 @@
       if (DS.V107) { out += v107ClubCardsHTML(); }
     } else if (cs === 'youth') {
       /* v80 — 호진님: "유소년 합치고" — 선수단(전체) → [멘토링 | U-18 2군] → 아카데미 리그(전체) → 오디션(전체) */
-      out += youthHTML() +
+      out += facCardHTML('academy') + youthHTML() +
         academyPanelHTML() + reserveHTML() +
         mentorPairsHTML() + auditionHTML();
     } else if (cs === 'record') {
@@ -21546,7 +21650,7 @@
       /* v114 — 🏛 구단 사무국: 구단 위상·보드진·스태프·스폰서·구장 프레스티지·스킨 상점·꾸미기·초기화
          v191 — 메디컬 센터 통폐합: 라커룸 시너지 · 팀 컨디션/회복 · 처방(드링크·파티) · 선수단을 이 안으로
          v206 — 사무국에서 컨디션·회복 블록과 처방 블록을 뺐다(호진님 "2개다 없애") */
-      out += repHTML() + boardHTML() +
+      out += facCardHTML('medical') + repHTML() + boardHTML() +
         staffListHTML() +
         dealHTML() +
         '<div class="card span2"><div class="card-head"><b>라커룸 성향 · 팀 체력</b><span class="meta">성향 · 연승/연패</span></div>' +
@@ -23104,7 +23208,7 @@
         return;
       }
       toast(T('🔄 벤치 로테이션 {n}명 교체 · 선발 평균 {c}', { n: rot.length, c: S.condition }) +
-        (S.condition >= COND_GATE ? T(' — 이 컨디션으로 킥오프할 수 있습니다') : ''));
+        (S.condition >= facGate() ? T(' — 이 컨디션으로 킥오프할 수 있습니다') : ''));
       return;
     }
     /* v172 ① — 직접 교체: 스쿼드 화면으로 이동 */
@@ -25757,7 +25861,7 @@
       /* 회복·경제 상수 한눈에 */
       cfg: function () {
         return {
-          rest: REST_GAIN, restNow: restGainNow(), gate: COND_GATE, tiredAt: TIRED_AT,
+          rest: REST_GAIN, restNow: restGainNow(), gate: facGate(), tiredAt: TIRED_AT,
           drink: DRINK_PRICE, drinkGain: DS.V106.drinkGain, adCondGain: adCondGain(), adCondMax: adRewardMax('cond'),
           adGoldMax: adRewardMax('gold'), condCost: COND_COST, incomeK: INCOME_K,
           divTv: DIV_TV[2], divMatchK: V210.div2K, prizeTop2: 6600, prizeLow2: 800, div2Runner: DIV2_RUNNER
@@ -25846,7 +25950,7 @@
     v210: {
       cfg: function () {
         return { on: V210.on, div2K: V210.div2K, tv2: DIV_TV[2], tv1: DIV_TV[1], condCost: COND_COST,
-          benchRecover: DS.V106.benchRecover, med: facValue('medical'), lowXi: LOW_XI, gate: COND_GATE,
+          benchRecover: DS.V106.benchRecover, med: facValue('medical'), lowXi: LOW_XI, gate: facGate(),
           rest: REST_GAIN, tiredAt: TIRED_AT, incomeK: INCOME_K, div: S.division, round: S.round,
           wage: wageBill(), incomeEst: leagueRoundIncomeEst(S.division), autoRotate: !!S.autoRotate };
       },
@@ -25874,7 +25978,7 @@
           done: d.map(function (x) { return { out: x.out.name, outPos: x.slot, from: x.from, in: x.inn.name, to: x.to }; }) };
       },
       gate: function () {
-        return { cond: S.condition, condGate: S.condition < COND_GATE, lowXiN: lowXIList().length,
+        return { cond: S.condition, condGate: S.condition < facGate(), lowXiN: lowXIList().length,
           autoRotate: !!S.autoRotate, lowXiSheet: !!document.querySelector('#modal.on[data-lowxi="1"]'),
           condSheet: !!document.querySelector('#modal.on .cond-gate'), inMatch: document.body.classList.contains('in-match'),
           cutPending: onboardCutPending(), cutDeferred: ONBOARD_CUT_PENDING };
@@ -26104,7 +26208,7 @@
     /* ═════════ v190 QA — 컨디션 밸런스 상수(휴식 +8 · 경기 소모 W10~12/D13~15/L15~18) · 추천서 계산 ═════════ */
     v190: {
       cond: function () {
-        return { gate: COND_GATE, rest: REST_GAIN, restNow: restGainNow(), cost: COND_COST,
+        return { gate: facGate(), rest: REST_GAIN, restNow: restGainNow(), cost: COND_COST,
           benchRecover: DS.V106.benchRecover, drinkGain: DS.V106.drinkGain, med: facValue('medical') };
       },
       adv: function () {
@@ -26617,7 +26721,7 @@
       /* v106 — 개인 체력·연구소 개인 전수·특훈 코스·상금/2부 상향 검증 훅 */
       v106: function () {
         return {
-          ver: 106, sponsors: DS.SPONSORS.length, gate: COND_GATE, drink: DRINK_PRICE,
+          ver: 106, sponsors: DS.SPONSORS.length, gate: facGate(), drink: DRINK_PRICE,
           benchRecover: DS.V106.benchRecover, div2Boost: DS.V106.div2Boost, agingStart: DS.AGING_START,
           academy: academyRewardTable(),
           avg: S.condition, tired: tiredCount(),
@@ -27711,7 +27815,7 @@
     aiEffBonus: function () { return AI_EFF_BONUS; },
     effPowOf: effPowOf,
     lgGrowBoost: lgGrowBoost,
-    condCfg: function () { return { gate: COND_GATE, rest: REST_GAIN, drink: DRINK_PRICE, warn: COND_WARN }; },
+    condCfg: function () { return { gate: facGate(), rest: REST_GAIN, drink: DRINK_PRICE, warn: COND_WARN }; },
     qaV224: function (on) { if (typeof on === 'boolean') { V224.rest224 = on ? 1 : 0; } return { cfg: V224, restNow: restGainNow(), cond: S.condition }; },
     qaV228: function (on) { if (typeof on === 'boolean') { V228_NAME.on = on ? 1 : 0; } return { name228: V228_NAME, awayNames: function (team, formation) { return v228AwayNames(team, formation || '4-4-2', 11); } }; },
     qaV227: function (on) { if (typeof on === 'boolean') { V227.cond227 = on ? 1 : 0; if (DS.V227) { DS.V227.cond227 = on ? 1 : 0; } } return { cfg: V227, restNow: restGainNow(), cond: S.condition, form55: DS.formOf ? DS.formOf(55, 66) : null, form63: DS.formOf ? DS.formOf(63, 66) : null }; },
@@ -27727,7 +27831,11 @@
         });
         out.fx = { bias: facTrainBias(), condDelta: facCondDelta(), trainExpK: facTrainExpK(),
           formXpK: facFormXpK(), aptK: facAptK(), expK: facExpK(),
-          mktSize: mktSizeNow(), rerollK: facRerollK(), rerollCost: scoutCost(MKT_REROLL), scoutOpts: facScoutOpts() };
+          mktSize: mktSizeNow(), rerollK: facRerollK(), rerollCost: scoutCost(MKT_REROLL), scoutOpts: facScoutOpts(),
+          youthSize: facYouthSize(), auditionN: facAuditionN(), promoMax: facPromoMax(), youthCost: youthCost(null),
+          youthExpK: facYouthExpK(), reserveExpK: facReserveExpK(), youthAgeMax: facYouthAgeMax(),
+          medDelta: facMedDelta(), restBonus: facRestBonus(), restNow: restGainNow(), drinkGain: facDrinkGain(),
+          gate: facGate(), pushK: facPushK(), condCapL: facCondCap('L') };
         return out;
       },
       build: function (key, branch) { var r = facBuild(key, branch); save(); return r; },
