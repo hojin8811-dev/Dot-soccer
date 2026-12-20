@@ -4045,7 +4045,7 @@
     o = o || {};
     var g = DS.growthOf(o.mgr), stage = DS.ageStage(p && p.age);
     /* v39 — 21세까지만 유소년 배율. 22세부터 youthMult = 1 (경기 EXP는 일반 선수와 동일) */
-    var youth = DS.youthBonusOn(p);
+    var youth = DS.isYouthOrigin(p) && (typeof p.age !== 'number' || p.age <= (typeof o.youthAgeMax === 'number' ? o.youthAgeMax : DS.YOUTH_AGE_MAX));
     var base = typeof o.base === 'number' ? o.base : DS.EXP_BASE;
     var rating = typeof o.rating === 'number' ? o.rating : 6;
     var goals = o.goals || 0, assists = o.assists || 0;
@@ -4173,13 +4173,13 @@
       rating = Math.round(rating * 10) / 10;
       var calc = DS.matchExpGain(p, {
         rating: rating, goals: gl, assists: as, base: RESERVE_EXP_BASE, kindMult: DS.RESERVE_KIND_MULT, mgr: mgr,
-        cleanSheet: ga === 0
+        cleanSheet: ga === 0, youthAgeMax: opts.youthAgeMax
       });
       /* v103 — 골 가중치가 80→35 로 줄고 클린시트 보너스가 들어와, 수비수·골키퍼를 1.45~1.5배로
          뻥튀기하던 보정은 1.06~1.10 으로 낮춘다(1군과 같은 포지션 균형). */
       var grp = (POS[p.pos] && POS[p.pos].group) || 'MF';
       var posK = p.pos === 'GK' ? 1.10 : (grp === 'DF' ? 1.08 : (grp === 'MF' ? 1.02 : 1));
-      var expGain = Math.max(1, Math.round(calc.exp * posK));
+      var expGain = Math.max(1, Math.round(calc.exp * posK * (typeof opts.expK === 'number' ? opts.expK : 1)));
       var ups = DS.addExp(p, expGain, mgr, 'reserve');
       /* v53 — 2군 경기에도 완숙 곡선 성장이 붙는다(아카데미 2~3시즌도 의미 있는 시간) */
       DS.devTick(p, { play: 0.92 });
