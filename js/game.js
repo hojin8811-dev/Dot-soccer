@@ -5558,6 +5558,14 @@
       pool[mid] = pool[meAt];
       pool[meAt] = tmp;
     }
+    /* v233 — 2부 구단의 32강 상대는 2부권 최약체로 맞바꾼다. 종전에는 우리 전력이
+       67~73 구간이면 밀려난 1부 최약체(74)가 32강 상대가 돼, 강해질수록 첫 상대가
+       더 강해지는 역전이 있었다(32강 탈락 약 54%). 16강부터는 1부권과 붙는 벽이 그대로다. */
+    if (S.division !== 1 && pool.length > mid + 1) {
+      var tmp233 = pool[mid + 1];
+      pool[mid + 1] = pool[pool.length - 1];
+      pool[pool.length - 1] = tmp233;
+    }
     var ties = [];
     for (i = 0; i < pool.length / 2; i++) {
       ties.push({ h: pool[i].id, a: pool[pool.length - 1 - i].id, hs: null, as: null, pk: null, win: null });
