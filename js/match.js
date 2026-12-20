@@ -6095,6 +6095,16 @@
         def: 1 + (ap.def - 1) * vk, xg: 1 + (ap.xg - 1) * vk, saveMiss: (ap.saveMiss || 0) * vk
       };
     }
+    /* v235 — 훈련장 전술 갈래: 우리 팀(home) 적성 페널티만 facAptK 비율만큼 되돌린다.
+       cfg.v42.facAptK 가 없으면(기존 세이브·QA 시뮬) 아무 변화가 없다. */
+    if (side === 'home' && v42cfg && v42cfg.facAptK > 0 && out.aptPen && out.aptPen.tier > 0) {
+      var fk = 1 - clamp(v42cfg.facAptK, 0, 0.9), fp = out.aptPen;
+      out.aptPen = {
+        tier: fp.tier, apt: fp.apt, same: fp.same, label: fp.label, versed: fp.versed,
+        err: 1 + (fp.err - 1) * fk, acc: (fp.acc || 0) * fk, spill: (fp.spill || 0) * fk,
+        def: 1 + (fp.def - 1) * fk, xg: 1 + (fp.xg - 1) * fk, saveMiss: (fp.saveMiss || 0) * fk
+      };
+    }
     return out;
   }
 
