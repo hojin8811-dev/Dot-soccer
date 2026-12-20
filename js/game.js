@@ -11663,7 +11663,7 @@
       '</div>' +
       mktTimerHTML(t) +
       '<div class="tiny" style="color:rgba(233,244,221,.62)">' + (open
-        ? '매물은 <b>이적시장이 열릴 때 ' + MKT_SIZE + '명이 한 번</b> 올라와 <b>' + mktWindow().from + '~' + mktWindow().to + 'R</b> 동안 유지됩니다. 협상으로 이적료를 깎거나, 내 선수를 내놓아 자금을 만들 수 있습니다.'
+        ? '매물은 <b>이적시장이 열릴 때 ' + MKT_SIZE + '명이 한 번</b> 올라와 <b>' + mktWindow().from + '~' + mktWindow().to + 'R</b> 동안 유지됩니다. 협상으로 이적료를 깎거나, 내 선수를 내놓아 자금을 만들 수 있습니다. 어린 선수는 오래 쓰는 값(나이 프리미엄)이 붙어 같은 OVR 베테랑보다 비쌉니다.'
         : '이적시장이 <b>마감</b>되어 영입·내놓기가 잠깁니다. 선수 즉시 방출과 스쿼드 관리·유소년 훈련은 그대로 할 수 있습니다.') +
       '</div>' +
       earlyBudgetHintHTML('mkt') +
@@ -13724,7 +13724,7 @@
     return '<div class="card tight v196xg">' +
       '<div class="rline v196xg-top"><span>⚡ ' + esc(T('전술 → xG')) + '</span><b style="margin-left:auto">' + esc(head) + '</b></div>' +
       (parts.length && !v.earlyOnly
-        ? '<div class="rline"><span>' + esc(T('개입 후 xG 기여')) + '</span><b class="' + cls + '" style="margin-left:auto">' + dTxt + '</b></div>'
+        ? '<div class="rline"><span>' + esc(T('개입 뒤 xG 흐름 (기준 페이스 대비)')) + '</span><b class="' + cls + '" style="margin-left:auto">' + dTxt + '</b></div>'
         : '') +
       '<div class="tiny v196xg-note">' +
       esc(!parts.length
@@ -13782,9 +13782,9 @@
     }
 
     return '<div class="rs">' +
-      '<div class="rs-team"><canvas data-emblem="' + r.homeEmblem + '" data-kit="' + r.homeKit.shirt + '|' + r.homeKit.trim + '" width="30" height="34"></canvas><b>' + esc(r.homeShort) + '</b><span>' + (r.venueHome === false ? '원정' : '홈') + '</span></div>' +
+      '<div class="rs-team"><canvas data-emblem="' + r.homeEmblem + '" data-kit="' + r.homeKit.shirt + '|' + r.homeKit.trim + '" width="30" height="34"></canvas><b>' + esc(r.homeShort) + '</b><span>' + (r.venueHome === false ? '우리 팀 · 원정' : '우리 팀 · 홈') + '</span></div>' +
       '<div class="rs-score"><b>' + r.homeScore + '</b><i>:</i><b>' + r.awayScore + '</b></div>' +
-      '<div class="rs-team"><canvas data-emblem="' + r.awayEmblem + '" data-kit="' + r.awayKit.shirt + '|' + r.awayKit.trim + '" width="30" height="34"></canvas><b>' + esc(r.awayShort) + '</b><span>' + (r.venueHome === false ? '홈' : '원정') + '</span></div>' +
+      '<div class="rs-team"><canvas data-emblem="' + r.awayEmblem + '" data-kit="' + r.awayKit.shirt + '|' + r.awayKit.trim + '" width="30" height="34"></canvas><b>' + esc(r.awayShort) + '</b><span>' + (r.venueHome === false ? '상대 · 홈' : '상대 · 원정') + '</span></div>' +
       '</div>' +
       '<div class="kpis" style="margin-bottom:9px">' +
       '<div class="kpi"><b>' + r.xg[0].toFixed(1) + ' : ' + r.xg[1].toFixed(1) + '</b><span>xG</span></div>' +
@@ -18282,10 +18282,10 @@
      지급 시점(새 시즌 시작)과 명성·아이템 보상은 그대로 둔다. */
   var ACADEMY_REWARDS = {
     /* v106 — U-18 자동 상금 축소: 2부 리그 대비 과했던 우승 4,400 → 2,000 · 상위권 2,200 → 1,000 */
-    champ: { money: 2000, rep: 12, core: 1, shard: 2, label: '우승' },
-    top3: { money: 1000, rep: 6, core: 0, shard: 1, label: '상위권' }
+    champ: { money: 1200, rep: 12, core: 1, shard: 2, label: '우승' },   /* v230 — 2,000→1,200: 2부 3위 상금(약 3,200)의 절반 이하로 */
+    top3: { money: 600, rep: 6, core: 0, shard: 1, label: '상위권' }
   };
-  var ACADEMY_TOP_BONUS = { money: 600, exp: 150 };
+  var ACADEMY_TOP_BONUS = { money: 400, exp: 150 };   /* v230 — 우승+득점왕 합계 1,600으로 캡 */
 
   function academyRewardTable() {
     return {
@@ -18669,15 +18669,27 @@
     return mktRebuyCapOf(p);
   }
   /* 이적시장에 내놓을 때의 가격 — 시장가, 단 영입가 상한 */
+  /* v230 — 유소년 승격 다음 시즌에도 회수 상한(승격 시즌은 방출 자체가 막혀 있음).
+     무료로 올린 선수를 한 시즌만 묵혀 시장가 92%로 현금화하는 경로를 줄인다:
+     승격+1시즌은 시장가 50% 캡, 그 뒤(실제로 두 시즌 쓴 선수)는 정상.
+     boughtFee가 0/없는 옛 세이브 할인 영입도 freeSaleCapOf(같은 전력 재구매가 캡)가 일관 적용된다. */
+  function youthCashCapOf(p) {
+    if (!p || !p.originYouth) { return 0; }
+    var ps = (typeof p.promoSeason === 'number') ? p.promoSeason : 0;
+    if (!ps || (S.season || 1) !== ps + 1) { return 0; }
+    return Math.floor(DS.marketValue(p) * 0.50 / 50) * 50;
+  }
   function listFeeOf(p) {
     if (isFreePad(p)) { return 0; }          /* v178 [P1-1] — 무료 보충 선수는 팔아도 0원 */
     var v = Math.round(DS.marketValue(p) / 50) * 50, cap = resaleCapOf(p) || freeSaleCapOf(p);
+    var yc = youthCashCapOf(p); if (yc && (!cap || yc < cap)) { cap = yc; }
     return (cap && cap < v) ? cap : v;
   }
   function releaseFeeOf(p) {
     if (isFreePad(p)) { return 0; }          /* v178 [P1-1] — 무료 보충 선수는 방출해도 0원 */
     var v = Math.round(DS.marketValue(p) * RELEASE_RATE / 50) * 50;
     var cap = releaseCapOf(p) || freeSaleCapOf(p);
+    var yc = youthCashCapOf(p); if (yc && (!cap || yc < cap)) { cap = yc; }
     return (cap && cap < v) ? cap : v;
   }
   /* v151d ③ — 방출 목록이 화면보다 길면 '▾ 목록 스크롤' 안내를 켠다(스크롤되는 줄 모르고 못 넘기는 일 없게) */
@@ -23165,7 +23177,7 @@
       /* v62 — 원치 않는 유저는 끌 수 있다. 설정은 localStorage 에 남아 다음 경기에도 유지 */
       var cOn = DS.Match && DS.Match.setCutin ? DS.Match.setCutin() : true;
       if (t && t.textContent !== undefined) {
-        t.textContent = '컷인 ' + (cOn ? 'ON' : 'OFF');
+        t.textContent = '컷인 ' + (cOn ? '켬' : '끔');   /* v230 — 초기 라벨(켬/끔)과 통일, 반대 표시 오해 제거 */
         t.classList.toggle('on', cOn);
       }
       toast(cOn ? '웹툰 컷인 ON — 골·선방·헤더 순간에 카드가 뜹니다.' : '웹툰 컷인 OFF — 경기 화면만 봅니다.');
