@@ -8209,3 +8209,26 @@ body:not(.lang-ko) .wk-badge .wk-b-wage { font-size: 9px; }
 .wcut-card { width: 88%; height: 64%; }
 .wcut-word { font-size: 26px; }
 .cutin-name { font-size: 22px; }
+
+/* v235 — 시설 갈래 선택형 MVP (훈련장·스카우트실) */
+.fac-card .fac-state { font-size: 11px; font-weight: 800; margin: 5px 0 3px; }
+.fac-gain { color: #7fc96b; }
+.fac-cost { color: #e08a6d; }
+.fac-info { font-size: 10px; font-weight: 700; color: #9fd7c4; margin-top: 3px; }
+.fac-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.fac-branch { display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  text-align: left; padding: 9px 9px 8px; border-radius: 12px; cursor: pointer;
+  background: rgba(255,255,255,.045); border: 1.5px solid var(--line); color: inherit;
+  font-size: 10.5px; line-height: 1.45; min-height: 118px; }
+.fac-branch b { font-size: 12.5px; }
+.fac-branch .fac-b-ico { font-size: 17px; }
+.fac-branch .fac-up { margin-top: auto; opacity: .72; font-weight: 700; }
+.fac-branch.on { border-color: #c8f169; background: rgba(200,241,105,.10);
+  box-shadow: 0 0 0 1px #c8f169 inset; }
+.fac-branch.cur { border-style: dashed; }
+.fac-cur { font-style: normal; font-size: 9px; font-weight: 900; color: #c8f169;
+  border: 1px solid #c8f169; border-radius: 6px; padding: 0 4px; vertical-align: 1px; }
+@media (max-width: 560px) {
+  .fac-grid { grid-template-columns: 1fr; }
+  .fac-branch { min-height: 0; }
+}
