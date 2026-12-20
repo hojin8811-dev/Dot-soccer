@@ -15774,13 +15774,23 @@
      빗나간 슛이 0.12배로 깎인 값(0.01~0.03)이 그대로 누적됐다 — 슈팅 2개인 팀이 결과서에 '0.0'.
      v141b — 표시값은 각 슛 경로가 dispXgCalc() 로 따로 계산해 넘긴다(실제 축구식 기대득점).
      여기서는 받은 값을 그대로 더하기만 한다. */
-  var V141B = { min: 0.025, max: 0.78 };
+  var V141B = { min: 0.01, max: 0.78 };
+  /* v234 — 표시 xG 캘리브레이션. 60경기 실측(동등+전력차 혼합)에서 xG 합계/득점 = 1.283 으로
+     후하게 찍혔다. 원인: ① 블록(v82TryBlock)으로 취소되는 슛도 표시 xG 는 전액 누적
+     ② 골 추첨 상한 0.66 보다 표시 goalP 상한 0.80 이 높음 ③ 슛당 하한 0.025 가 약한 슛을 부풀림.
+     골 판정·득점 밸런스(goalK 등)는 건드리지 않고 표시 산출에만 계수를 건다.
+     PK 는 블록이 없고 확률이 그대로라 보정 제외(cal=false). */
+  var V234 = { dispK: 0.82, goalPCap: 0.70 };
   /* 표시용 xG = (골문 안으로 향할 확률) × (향했을 때 들어갈 확률). 실제 축구 xG 정의 그대로다.
      · 온타깃이든 빗나갔든 '찬스의 질'만큼 값을 받는다(빗나간 슛도 0.0 이 아니다).
      · 합계가 실제 득점과 1:1 로 맞아 결과서의 xG : 골이 어긋나지 않는다.
      · 골 추첨(goalRoll)·경기 밸런스는 이 값을 쓰지 않는다 — RNG 소비도 늘지 않는다. */
-  function dispXgCalc(onP, goalP) {
-    return clamp(clamp(onP, 0.02, 0.99) * clamp(goalP, 0.004, 0.80), V141B.min, V141B.max);
+  function dispXgCalc(onP, goalP, cal) {
+    if (cal === false) {
+      return clamp(clamp(onP, 0.02, 0.99) * clamp(goalP, 0.004, 0.80), V141B.min, V141B.max);
+    }
+    return clamp(clamp(onP, 0.02, 0.99) * clamp(goalP, 0.004, V234.goalPCap) * V234.dispK,
+      V141B.min, V141B.max);
   }
   /* ═════════════ v194 ⑦ — 슛 가뭄 완화 ═════════════
      라떼 QA(12/16): "점유 95%여도 8~25분 슈팅 0 · 경기당 2~3슛" → 90분 8~12슛 목표.
@@ -20272,7 +20282,7 @@
     var spGoalP = clamp(xg, 0.02, 0.8);
     var spGoal = (pkGoal != null ? !!pkGoal : chance(spGoalP));
     /* v141b — 세트피스·PK 도 같은 기준(골문 안 확률 × 향했을 때 들어갈 확률)으로 표시 xG */
-    var spXg = dispXgCalc(spOnP, spGoalP);
+    var spXg = dispXgCalc(spOnP, spGoalP, sp.type === 'pk' ? false : undefined); /* v234 — PK 는 보정 제외 */
     /* v124 — 세트피스 슛도 키커의 슛·유효슈팅으로 센다 */
     if (by && by.rt) { by.rt.sh += 1; if (spOn) { by.rt.son += 1; } }
     ball.shot = {
