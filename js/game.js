@@ -768,6 +768,8 @@
       bench: [],
       roles: {},
       facilities: { training: 0, medical: 0, shop: 0, fanclub: 0, cafe: 0 },
+      /* v235 — 시설 갈래 선택형(훈련장·스카우트실). 새 구단은 전부 기초(tier 0) */
+      fac2: fac2Default(),
       /* v106 — 기본 스폰서 삭제: 이제 시즌 스폰서 계약(v42.deal)만 수입을 만든다 */
       sponsor: null,
       combos: [],
@@ -1201,6 +1203,8 @@
       })(d);
       if (!d.roles) { d.roles = {}; }
       if (!d.facilities) { d.facilities = { training: 0, medical: 0, shop: 0, fanclub: 0, cafe: 0 }; }
+      /* v235 — 시설 갈래 필드 보장. 옛 세이브는 tier 0으로 시작해 체감 변화가 없다. */
+      fac2Ensure(d);
       if (!d.dex) { d.dex = { players: {}, emblems: {}, kits: {} }; }
       if (!d.totals) { d.totals = { matches: 0, wins: 0, draws: 0, losses: 0, goals: 0, conceded: 0 }; }
       /* v189 — 초반 단계별 해금 상태. 기존 세이브는 진행도(라운드·경기 수·시즌)에 맞춰 열어 두고
@@ -1621,6 +1625,10 @@
   }
   /* 이적시장 매물 — 시드로 뽑은 선수를 그대로 두고 얼굴만 전역 고유로 다시 배정한다 */
   function freshMarketListings(count, seed, opts) {
+    /* v235 — 스카우트실 갈래(특급 수·레전드 등장 배율)를 매물 생성에 합친다 */
+    var so = facScoutOpts(), sk;
+    opts = opts || {};
+    for (sk in so) { if (so.hasOwnProperty(sk) && opts[sk] === undefined) { opts[sk] = so[sk]; } }
     var list = DS.makeMarketListings(count, seed, opts), players = [], i;
     for (i = 0; i < list.length; i++) { if (list[i] && list[i].player) { players.push(list[i].player); } }
     DS.assignGlobalUniquePics(players, faceUsedPics({ skipList: players }));
@@ -7903,16 +7911,16 @@
     var dis = (!open || left <= 0);
     return '<button class="btn ghost sm mkt-adbtn' + (wide ? ' wide' : '') + '" data-act="mktrefreshad"' +
       (dis ? ' disabled title="' + (open ? '오늘 무료 갱신을 모두 사용했습니다' : '이적시장 마감 — 개장 중에만 쓸 수 있습니다') + '"' :
-        ' title="광고를 끝까지 보면 금화 없이 매물 ' + MKT_SIZE + '명을 새로 뽑습니다"') + '>' +
+        ' title="광고를 끝까지 보면 금화 없이 매물 ' + mktSizeNow() + '명을 새로 뽑습니다"') + '>' +
       '📺 ' + esc(T('광고 보고 무료 갱신')) + ' · ' + left + '/' + max + '</button>';
   }
   function freeMarketRefresh() {
     /* v138 — 광고 보고 무료 갱신(금화 0). 금화 갱신(mktrefresh)과 같은 결과를 낸다 */
     if (!mktOpen()) { return { ok: false, error: 'closed' }; }
-    S.transfer.listings = freshMarketListings(MKT_SIZE, (S.season || 1) * 1000 + (S.round || 0) + Math.floor(Math.random() * 9000), { round: S.round, div: S.division });
+    S.transfer.listings = freshMarketListings(mktSizeNow(), (S.season || 1) * 1000 + (S.round || 0) + Math.floor(Math.random() * 9000), { round: S.round, div: S.division });
     S.transfer.season = S.season; S.transfer.round = S.round;
     S.transfer.window = mktWindowKey();
-    S.log.push('S' + S.season + ' 스카우트 무료 갱신 — 광고 시청 · 매물 ' + MKT_SIZE + '명');
+    S.log.push('S' + S.season + ' 스카우트 무료 갱신 — 광고 시청 · 매물 ' + mktSizeNow() + '명');
     save();
     try { renderShop(); } catch (eFR) { /* 화면 밖 */ }
     return { ok: true, n: S.transfer.listings.length, money: S.money };
@@ -10916,7 +10924,7 @@
     var key = mktWindowKey();
     if (key && t.window !== key) {
       var win = mktWindow() || MKT_WINDOWS[0];
-      t.listings = freshMarketListings(MKT_SIZE, (S.season || 1) * 1000 + win.from * 13 + 7, { round: win.from, div: S.division });
+      t.listings = freshMarketListings(mktSizeNow(), (S.season || 1) * 1000 + win.from * 13 + 7, { round: win.from, div: S.division });
       t.window = key;
       t.season = S.season;
       t.round = S.round;
@@ -11576,7 +11584,7 @@
       return '<div class="mkt-timer open">' +
         '<span class="mt-l">⏱ 이적시장 개장</span>' +
         '<b>' + w.name + ' ' + w.from + '~' + w.to + 'R</b>' +
-        '<em>이번 창 매물 ' + left + '/' + MKT_SIZE + '명 · 마감까지 ' + until + '라운드</em>' +
+        '<em>이번 창 매물 ' + left + '/' + mktSizeNow() + '명 · 마감까지 ' + until + '라운드</em>' +
         '</div>';
     }
     return '<div class="mkt-timer closed">' +
@@ -11608,6 +11616,7 @@
         '<span class="from">' + esc(L.fromName) + '</span></div>' +
         (L.special ? '<div class="sp-badge">★ 명성 특급 · ' + Math.round((L.discount || 0) * 100) + '% 할인 <s>' + fmt(L.baseFee || L.fee) + '</s></div>' : '') +
         subStatLine(p) +
+        facScoutInfoHTML(p) +
         '<div class="fee"><b>' + fmt(marketFee(L.fee, L.fromId)) + '</b><span>주급 ' + fmt(L.wage) + (scoutDiscount() ? ' · 스카우터 -' + Math.round(scoutDiscount() * 100) + '%' : '') +
         (DS.V109 && DS.V109.scoutK(S, L.fromId) ? ' · <b style="color:#7fd7c4">국대 인연 -20%</b>' : '') + '</span></div>' +
         '<div class="row mkt-btns">' +
@@ -11660,6 +11669,8 @@
        🤝 이적 협상실(시장 현황·영입 매물·밀당 협상) · 🔭 스카우트 사무소(파견·재탐색·특급 보고) · 🚪 방출·계약 창구(내 매물·선수 방출)
        아이템(드링크·회복 파티)은 메디컬 센터로 옮겼다. */
     var secNego =
+      /* v235 — 스카우트실 시설 갈래 카드(건물 맨 위에서 바로 보이게) */
+      facCardHTML('scout') +
       '<div class="card dark mkt-head">' +
       '<div class="card-head"><span class="dot"></span><b style="color:#eaf6dd">이적시장</b>' +
       '<span class="mkt-state ' + (open ? 'on' : 'off') + '">' + (open ? '개장' : '마감') + '</span>' +
@@ -11671,7 +11682,7 @@
       '</div>' +
       mktTimerHTML(t) +
       '<div class="tiny" style="color:rgba(233,244,221,.62)">' + (open
-        ? '매물은 <b>이적시장이 열릴 때 ' + MKT_SIZE + '명이 한 번</b> 올라와 <b>' + mktWindow().from + '~' + mktWindow().to + 'R</b> 동안 유지됩니다. 협상으로 이적료를 깎거나, 내 선수를 내놓아 자금을 만들 수 있습니다. 어린 선수는 오래 쓰는 값(나이 프리미엄)이 붙어 같은 OVR 베테랑보다 비쌉니다.'
+        ? '매물은 <b>이적시장이 열릴 때 ' + mktSizeNow() + '명이 한 번</b> 올라와 <b>' + mktWindow().from + '~' + mktWindow().to + 'R</b> 동안 유지됩니다. 협상으로 이적료를 깎거나, 내 선수를 내놓아 자금을 만들 수 있습니다. 어린 선수는 오래 쓰는 값(나이 프리미엄)이 붙어 같은 OVR 베테랑보다 비쌉니다.'
         : '이적시장이 <b>마감</b>되어 영입·내놓기가 잠깁니다. 선수 즉시 방출과 스쿼드 관리·유소년 훈련은 그대로 할 수 있습니다.') +
       '</div>' +
       earlyBudgetHintHTML('mkt') +
@@ -11679,7 +11690,7 @@
       '<span class="mkt-btns">' + mktAdBtnHTML(open) +
       '<button class="btn ghost sm" data-act="mktrefresh" ' + ((!open || S.money < scoutCost(MKT_REROLL)) ? 'disabled' : '') + '>지금 갱신 · ' + fmt(scoutCost(MKT_REROLL)) + '</button></span></div>' +
       '</div>' +
-      '<div class="card mkt-card"><div class="card-head"><b>' + (open ? '영입 가능 매물' : '매물 · 영입 마감') + '</b><span class="meta">' + (open ? '이번 창 ' + t.listings.length + '/' + MKT_SIZE + '명' : '마감 — 영입 잠금') + '</span></div>' +
+      '<div class="card mkt-card"><div class="card-head"><b>' + (open ? '영입 가능 매물' : '매물 · 영입 마감') + '</b><span class="meta">' + (open ? '이번 창 ' + t.listings.length + '/' + mktSizeNow() + '명' : '마감 — 영입 잠금') + '</span></div>' +
       '<div class="mkt-grid">' + cards + '</div></div>';
 
     /* 🔭 스카우트 사무소 — 재탐색(지금 갱신)과 파견 보고 */
@@ -11703,7 +11714,7 @@
       '<div class="kpi"><b>' + (open ? Math.max(1, mktWindow().to - mktCurRound() + 1) : 0) + '</b><span>남은 라운드</span></div>' +
       '<div class="kpi"><b>' + Math.round(scoutDiscount() * 100) + '%</b><span>스카우터 할인</span></div>' +
       '</div>' +
-      '<div class="tiny" style="color:rgba(233,244,221,.62)">매물은 창이 열릴 때 ' + MKT_SIZE + '명이 한 번 올라옵니다. [지금 갱신]은 파견 비용 ' + fmt(scoutCost(MKT_REROLL)) + '을 들이고, [광고 보고 무료 갱신]은 금화 없이 하루 ' + adRewardMax('scout') + '회까지 됩니다.</div>' +
+      '<div class="tiny" style="color:rgba(233,244,221,.62)">매물은 창이 열릴 때 ' + mktSizeNow() + '명이 한 번 올라옵니다. [지금 갱신]은 파견 비용 ' + fmt(scoutCost(MKT_REROLL)) + '을 들이고, [광고 보고 무료 갱신]은 금화 없이 하루 ' + adRewardMax('scout') + '회까지 됩니다.</div>' +
       /* v191 — 갱신 버튼은 바로 위 이적시장 카드 한 곳에만 둔다(스카우트 사무소 중복 버튼 제거 = 영입 · 스카우트 통폐합) */
       (open ? '' : '<div class="tiny" style="margin-top:6px;color:rgba(233,244,221,.62)">마감 중 — ' + mktNextLabel() + ' 때 새 매물이 올라옵니다.</div>') +
       '</div>' +
@@ -13805,6 +13816,10 @@
         '<div class="card tight wage-set" data-wage="' + r.wage.bill + '" style="margin:0 0 8px">' +
         '<div class="rline"><span>경기 수입</span><b class="w-in" style="margin-left:auto">+' + fmt(r.reward) + '</b></div>' +
         '<div class="rline"><span>선수단 주급</span><b class="w-out" style="margin-left:auto">-' + fmt(r.wage.bill) + '</b></div>' +
+        (r.wage.fac && r.wage.fac.bill > 0
+          ? '<div class="rline"><span>시설 유지비</span><b class="w-out" style="margin-left:auto">-' + fmt(r.wage.fac.paid) + '</b></div>' +
+            (r.wage.fac.short > 0 ? '<div class="tiny w-short" style="color:#b8452f">시설 유지비 ' + fmt(r.wage.fac.short) + '원 미납 — 갈래 효과 정지</div>' : '')
+          : '') +
         '<div class="rline w-net"><span>순수익</span><b class="' + (r.wage.net >= 0 ? 'pos' : 'neg') + '" style="margin-left:auto">' +
         (r.wage.net >= 0 ? '+' : '-') + fmt(Math.abs(r.wage.net)) + '</b></div>' +
         (typeof r.wage.balance === 'number' ? '<div class="rline w-bal"><span>정산 후 잔액</span><b style="margin-left:auto">' + fmt(r.wage.balance) + '</b></div>' : '') +
@@ -15414,6 +15429,8 @@
        · 쉰 선수(벤치·명단 밖 1군): 경기 뒤 +16 회복 — 로테이션을 짜면 그대로 보인다 */
     var condBefore = S.condition;
     var condCost = condCostOf(win ? 'W' : (draw ? 'D' : 'L'));
+    /* v235 — 훈련장 갈래: 피지컬 소모 -1 · 기술 소모 +1 (특화 ±1.5) */
+    condCost = Math.max(0, condCost + facCondDelta());
     /* v137 — 고별전은 친선 이벤트 경기: 선발·교체 모두 체력/컨디션 변동 0(벤치 회복도 없다 → 팀 컨디션 그대로) */
     var noCond = (kind === 'farewell');
     /* v173 ③ — 드링크 버프: 이 경기의 체력 소모 −15%(엔진의 경기 중 소모와 같은 배율).
@@ -15489,6 +15506,20 @@
         }
       } else {
         S.bankruptStreak = 0;
+      }
+      /* v235 — 시설 유지비를 주급과 함께 라운드 정산한다(파산 카운트와 분리).
+         못 내면 갈래 효과만 정지하고, 다음 라운드에 낼 수 있으면 자동 복구된다. */
+      var facOut = facUpkeepSettle();
+      if (facOut.bill > 0) {
+        wageOut.fac = facOut;
+        wageOut.net = reward - bill - facOut.paid;
+        wageOut.balance = moneySafe(S.money);
+        if (facOut.stopped.length) {
+          toast('🏗 ' + facOut.stopped.map(function (k) { return facDefOf(k).name; }).join(' · ') + ' 유지비 미납 — 갈래 효과가 정지됐습니다');
+        }
+        if (facOut.resumed.length) {
+          toast('🏗 ' + facOut.resumed.map(function (k) { return facDefOf(k).name; }).join(' · ') + ' 유지비 납부 — 갈래 효과가 복구됐습니다');
+        }
       }
     }
     /* v24 — 유저 대전(PvP)은 시즌 기록(전적·득실)에 넣지 않고 별도 PvP 전적에만 남긴다 */
@@ -15737,6 +15768,9 @@
     /* v198 ④ — MOM 보너스 배율(경기 최우수 선수). 결과서에도 'MOM' 태그로 표시한다. */
     var MOM_EXP_K = 1.3;
     var mult = kind === 'league' ? 1 : (kind === 'challenge' ? 1.3 : (kind === 'cup' ? 1.2 : (kind === 'pvp' ? 0.8 : 0.9)));
+    /* v235 — 훈련장 전술 갈래: 개인 EXP -5% (대가) · 성장 분배 가중은 아래 addExp/devTick 으로 */
+    mult *= facExpK();
+    var facBias = facTrainBias();
     /* v107 — 비서 서브(경기 EXP) + 구장 프레스티지(훈련·EXP) */
     if (DS.V107) { mult *= (1 + secSubV('exp') + (prestigeNow().train || 0)); }
     var goalsBy = {}, assistsBy = {}, i, out = [], lvRewards = [];
@@ -15776,7 +15810,7 @@
          벤치 유망주보다 적게 받는 역전이 생겼다. 아래에서 벤치 최대치 이상으로 한 번 더 올린다. */
       var isMom = !!rr.mvp;
       if (isMom) { exp = Math.max(1, Math.round(exp * MOM_EXP_K)); }
-      var ups = DS.addExp(p, exp, mgr(), 'first');
+      var ups = DS.addExp(p, exp, mgr(), 'first', facBias);
       /* v54 — 레벨업 보상 결과를 결과서에 한 줄로 남긴다 */
       if (ups && p.lastReward && p.lastReward.length) {
         lvRewards.push(p.name + ' Lv.' + (p.level || 0) + ' — ' + p.lastReward.join(' · '));
@@ -15784,7 +15818,7 @@
       /* v53 — 완숙 곡선: 경기마다 잠재력에 다가간다(등급별 완숙 목표 나이)
          v106 — 33세 이상은 성장 대신 노쇠: 주전으로 뛰어도 조금씩 내려간다(유소년 세대교체 동기) */
       if ((p.age || 0) >= DS.AGING_START) { DS.agingTick(p); }
-      else { DS.devTick(p, { play: 1 }); }
+      else { DS.devTick(p, { play: 1, bias: facBias }); }
       p.apps = (p.apps || 0) + 1;
       p.goals = (p.goals || 0) + gl;
       p.assists = (p.assists || 0) + as;
@@ -15828,7 +15862,7 @@
       });
       var bexp = Math.max(1, Math.round(bcalc.exp * benchPct / 100));
       if (bexp > maxBench) { maxBench = bexp; }
-      var bups = DS.addExp(bp, bexp, mgr(), 'first');
+      var bups = DS.addExp(bp, bexp, mgr(), 'first', facBias);
       if (bups && bp.lastReward && bp.lastReward.length) {
         lvRewards.push(bp.name + ' Lv.' + (bp.level || 0) + ' — ' + bp.lastReward.join(' · '));
       }
@@ -15854,7 +15888,7 @@
         if (out[i].exp >= maxBench) { break; }
         var momAdd = maxBench - out[i].exp;
         var momP = byId(out[i].id);
-        if (momP) { DS.addExp(momP, momAdd, mgr(), 'first'); }
+        if (momP) { DS.addExp(momP, momAdd, mgr(), 'first', facBias); }
         out[i].exp = maxBench;
         out[i].momTop = momAdd;
         out[i].expLeft = momP ? Math.round(momP.exp) : out[i].expLeft;
@@ -16427,6 +16461,10 @@
       global.setTimeout(function () { toast('🤝 스폰서 계약이 만료됐습니다 — 구단 탭에서 새 계약을 선택하세요'); }, 1600);
     }
     v42s.deal = { season: 0, key: null };
+    /* v235 — 시즌 개막 전 시설 갈래 변경 창 알림(스폰서 만료 알림 패턴) */
+    if (FAC2_KEYS.some(function (k) { return facTier(k) >= 1; })) {
+      global.setTimeout(function () { toast('🏗 새 시즌 — 시설 갈래를 바꿀 수 있습니다 (개막 전 0라운드)'); }, 2400);
+    }
     v42s.audition = { round: -1, win: '', cands: [], picked: null };
     v42s.mentor = null;
     S.stats = { season: S.season, by: {} };
@@ -19058,6 +19096,353 @@
   var FAC_BASE = { training: 4, medical: 2, shop: 4, fanclub: 4, cafe: 3, academy: 4 };
   function facLv(key) { return FAC_BASE[key] || 0; }
 
+  /* ═══════════════ v235 — 시설 갈래 선택형 MVP (훈련장 · 스카우트실) ═══════════════
+     설계: workspace/projects/dot-soccer-facility-design.md (갈래 선택형)
+     · 기초(0단계)는 위 FAC_BASE 고정값 그대로 — 시설 시스템은 그 위에 갈래만 얹는다.
+     · 확장(1단계)에서 갈래를 고르면 그 시즌은 못 바꾸고, 변경은 시즌 전환(개막 전)에만
+       확장 비용 50% + 공사 3라운드로 가능하다. 특화(2단계)는 선택 갈래 이득 심화.
+     · 공사 중에는 갈래 효과가 멈추고, 동시 공사는 1개 시설만 가능하다.
+     · 유지비는 라운드 정산에서 주급과 함께 차감한다. 못 내면 효과 정지(파산 카운트와 분리),
+       다음 라운드에 낼 수 있으면 자동 복구된다.
+     · 결정 4건 권장안 채택: ① 시설 5개 흡수 구성(카페→의료실·팬클럽→경기장, 2·3차에서)
+       ② MVP 훈련장+스카우트실 ③ 유지비 미납 시 효과 정지 ④ 특화 명성 티어 2 게이트.
+     · 롤백: S.fac2 를 지우면 v234와 동일하게 동작한다(효과는 전부 facBranch() 경유). */
+  var FAC2_DEF = {
+    training: {
+      name: '훈련장', ico: '🏋️', expand: 8000, spec: 18000, upkeep: [0, 1200, 2400],
+      base: '기초 효과 — 특훈 +32% · 포메이션 숙련도 배율 (현행 유지)',
+      branches: [
+        { k: 'physical', name: '피지컬 특화', ico: '💪',
+          gain: '성장 분배 스피드·파워 비중 상승 · 경기 후 컨디션 소모 -1',
+          cost: '테크닉 성장 비중 하락' },
+        { k: 'tech', name: '기술 특화', ico: '🎯',
+          gain: '테크닉·통솔 성장 비중 상승 · 특훈 EXP +10%',
+          cost: '경기 후 컨디션 소모 +1 (훈련 강도)' },
+        { k: 'tactic', name: '전술 특화', ico: '📐',
+          gain: '포메이션 숙련도 획득 ×1.5 · 자리 적성 페널티 25% 완화',
+          cost: '개인 경기 EXP -5%' }
+      ]
+    },
+    scout: {
+      name: '스카우트실', ico: '🔭', expand: 7000, spec: 16000, upkeep: [0, 1200, 2400],
+      base: '기초 효과 — 없음 (신설 시설이라 확장부터 선택)',
+      branches: [
+        { k: 'domestic', name: '국내망', ico: '🏠',
+          gain: '이적 매물 8→10명 · 매물 갱신 비용 -30%',
+          cost: '특급·레전드 매물 등장률 하락' },
+        { k: 'overseas', name: '해외망', ico: '🌍',
+          gain: '특급 매물 등장 상승 · 매물 카드에 나이 프리미엄 표시',
+          cost: '매물 갱신 비용 +50%' },
+        { k: 'data', name: '데이터 분석', ico: '📊',
+          gain: '매물 숨은 정보(잠재·성장 여지·적성) 공개 · 오디션 후보 잠재 공개',
+          cost: '유지비 1.5배 · 이적 매물 8→7명', upkeepK: 1.5 }
+      ]
+    }
+  };
+  var FAC2_KEYS = ['training', 'scout'];
+  function fac2Default() {
+    var out = { v: 1 }, i;
+    for (i = 0; i < FAC2_KEYS.length; i++) {
+      out[FAC2_KEYS[i]] = { tier: 0, branch: null, buildUntil: null, branchSeason: 0, unpaid: false };
+    }
+    return out;
+  }
+  /* 세이브 필드 보장 — 없거나 깨졌으면 tier 0으로 초기화한다(기존 세이브 체감 변화 0) */
+  function fac2Ensure(d) {
+    d = d || S;
+    if (!d) { return fac2Default(); }
+    if (!d.fac2 || typeof d.fac2 !== 'object') { d.fac2 = fac2Default(); }
+    var i, k, f, def;
+    for (i = 0; i < FAC2_KEYS.length; i++) {
+      k = FAC2_KEYS[i]; def = FAC2_DEF[k]; f = d.fac2[k];
+      if (!f || typeof f !== 'object') { f = d.fac2[k] = { tier: 0, branch: null, buildUntil: null, branchSeason: 0, unpaid: false }; }
+      if (typeof f.tier !== 'number' || !isFinite(f.tier)) { f.tier = 0; }
+      f.tier = Math.max(0, Math.min(2, Math.round(f.tier)));
+      var okBranch = false, bi;
+      for (bi = 0; bi < def.branches.length; bi++) { if (def.branches[bi].k === f.branch) { okBranch = true; } }
+      if (!okBranch) { f.branch = null; if (f.tier > 0) { f.tier = 0; } }
+      if (f.buildUntil && (typeof f.buildUntil.season !== 'number' || typeof f.buildUntil.round !== 'number')) { f.buildUntil = null; }
+      if (typeof f.branchSeason !== 'number' || !isFinite(f.branchSeason)) { f.branchSeason = 0; }
+      if (typeof f.unpaid !== 'boolean') { f.unpaid = false; }
+    }
+    if (typeof d.fac2.v !== 'number') { d.fac2.v = 1; }
+    return d.fac2;
+  }
+  function fac2Of(key) { return fac2Ensure(S)[key]; }
+  function facDefOf(key) { return FAC2_DEF[key] || null; }
+  function facBranchDef(key, branch) {
+    var def = facDefOf(key), i;
+    if (!def) { return null; }
+    for (i = 0; i < def.branches.length; i++) { if (def.branches[i].k === branch) { return def.branches[i]; } }
+    return null;
+  }
+  /* 공사 중인가 — buildUntil(시즌·라운드)에 도달하면 완료로 본다 */
+  function facBuilding(key) {
+    var f = fac2Of(key);
+    if (!f || !f.buildUntil) { return false; }
+    if ((S.season || 1) < f.buildUntil.season) { return true; }
+    if ((S.season || 1) > f.buildUntil.season) { return false; }
+    return (S.round || 0) < f.buildUntil.round;
+  }
+  function facBuildLeft(key) {
+    var f = fac2Of(key);
+    if (!facBuilding(key)) { return 0; }
+    var left = (f.buildUntil.season - (S.season || 1)) * 38 + (f.buildUntil.round - (S.round || 0));
+    return Math.max(1, left);
+  }
+  function facAnyBuilding() {
+    var i;
+    for (i = 0; i < FAC2_KEYS.length; i++) { if (facBuilding(FAC2_KEYS[i])) { return FAC2_KEYS[i]; } }
+    return null;
+  }
+  /* 지금 효과가 살아 있는 갈래 — 공사 중·유지비 미납이면 null(기존 경로) */
+  function facBranch(key) {
+    var f = fac2Of(key);
+    if (!f || f.tier < 1 || !f.branch) { return null; }
+    if (facBuilding(key) || f.unpaid) { return null; }
+    return f.branch;
+  }
+  function facTier(key) { var f = fac2Of(key); return f ? f.tier : 0; }
+  /* 시즌 유지비(확장/특화) — 데이터 분석 갈래는 1.5배 */
+  function facUpkeepSeason(key) {
+    var f = fac2Of(key), def = facDefOf(key);
+    if (!f || !def || f.tier < 1) { return 0; }
+    var bd = facBranchDef(key, f.branch);
+    return Math.round((def.upkeep[f.tier] || 0) * ((bd && bd.upkeepK) || 1));
+  }
+  function facUpkeepRound(key) { return Math.round(facUpkeepSeason(key) / 38); }
+  function facUpkeepTotalRound() {
+    var i, sum = 0;
+    for (i = 0; i < FAC2_KEYS.length; i++) { sum += facUpkeepRound(FAC2_KEYS[i]); }
+    return sum;
+  }
+  /* 갈래 변경 가능 시점 — 시즌 개막 전(0R) 또는 시즌 종료 후(전환 대기) */
+  function facChangeWindow() { return !!(S && (S.seasonOver || (S.round || 0) === 0)); }
+  /* 공사 시작 — buildUntil 을 시즌·라운드로 저장해 시즌 전환을 넘어 이어진다 */
+  function facStartBuild(key, rounds) {
+    var f = fac2Of(key), total = (S.season || 1) * 38 + (S.round || 0) + rounds;
+    f.buildUntil = { season: Math.floor(total / 38), round: total % 38 };
+    if (f.buildUntil.round === 0) { f.buildUntil.season -= 1; f.buildUntil.round = 38; }
+    return f.buildUntil;
+  }
+  /* 확장/갈래변경/특화 실행 — 검증 실패 시 {ok:false, why} */
+  function facBuild(key, branch) {
+    var def = facDefOf(key), f = fac2Of(key);
+    if (!def || !f) { return { ok: false, why: '시설을 찾을 수 없습니다.' }; }
+    var building = facAnyBuilding();
+    if (building) {
+      return { ok: false, why: facDefOf(building).name + ' 공사 중입니다 (남은 ' + facBuildLeft(building) + '라운드). 동시 공사는 1개만 가능합니다.' };
+    }
+    if (f.tier === 0) {
+      if (!facBranchDef(key, branch)) { return { ok: false, why: '갈래를 먼저 선택하세요.' }; }
+      if (S.money < def.expand) { return { ok: false, why: '자금이 부족합니다. (필요 ' + fmt(def.expand) + ')' }; }
+      S.money -= def.expand;
+      f.tier = 1; f.branch = branch; f.branchSeason = S.season || 1; f.unpaid = false;
+      facStartBuild(key, 2);
+      S.log.push('S' + S.season + ' ' + def.name + ' 확장 착공 — ' + facBranchDef(key, branch).name + ' (공사 2라운드 · ' + fmt(def.expand) + ')');
+      return { ok: true, mode: 'expand', cost: def.expand, rounds: 2 };
+    }
+    if (branch && branch !== f.branch) {
+      if (!facBranchDef(key, branch)) { return { ok: false, why: '갈래를 먼저 선택하세요.' }; }
+      if (!facChangeWindow()) {
+        return { ok: false, why: '갈래는 시즌 중 바꿀 수 없습니다. 시즌 개막 전(0라운드)에 다시 오세요.' };
+      }
+      var changeCost = Math.round(def.expand * 0.5);
+      if (S.money < changeCost) { return { ok: false, why: '자금이 부족합니다. (필요 ' + fmt(changeCost) + ')' }; }
+      S.money -= changeCost;
+      f.branch = branch; f.branchSeason = S.season || 1; f.unpaid = false;
+      facStartBuild(key, 3);
+      S.log.push('S' + S.season + ' ' + def.name + ' 갈래 변경 착공 — ' + facBranchDef(key, branch).name + ' (공사 3라운드 · ' + fmt(changeCost) + ')');
+      return { ok: true, mode: 'change', cost: changeCost, rounds: 3 };
+    }
+    if (f.tier === 1) {
+      if (repTier().lv < 2) { return { ok: false, why: '특화는 명성 티어 2 이상에서 열립니다. (현재 ' + repTier().name + ')' }; }
+      if (S.money < def.spec) { return { ok: false, why: '자금이 부족합니다. (필요 ' + fmt(def.spec) + ')' }; }
+      S.money -= def.spec;
+      f.tier = 2; f.unpaid = false;
+      facStartBuild(key, 4);
+      S.log.push('S' + S.season + ' ' + def.name + ' 특화 착공 — ' + facBranchDef(key, f.branch).name + ' 심화 (공사 4라운드 · ' + fmt(def.spec) + ')');
+      return { ok: true, mode: 'spec', cost: def.spec, rounds: 4 };
+    }
+    return { ok: false, why: '이미 특화 단계입니다. 갈래 변경은 시즌 개막 전에 가능합니다.' };
+  }
+  /* ── 훈련장 갈래 효과 ── */
+  function facTrainBias() {
+    var b = facBranch('training'), t = facTier('training');
+    if (b === 'physical') { return t >= 2 ? { s: 1.5, p: 1.5, t: 0.6 } : { s: 1.35, p: 1.35, t: 0.7 }; }
+    if (b === 'tech') { return t >= 2 ? { t: 1.6, cap: 0.22 } : { t: 1.4, cap: 0.15 }; }
+    return null;
+  }
+  function facCondDelta() {
+    var b = facBranch('training'), t = facTier('training');
+    if (b === 'physical') { return t >= 2 ? -1.5 : -1; }
+    if (b === 'tech') { return t >= 2 ? 1.5 : 1; }
+    return 0;
+  }
+  function facTrainExpK() {
+    if (facBranch('training') !== 'tech') { return 1; }
+    return facTier('training') >= 2 ? 1.15 : 1.10;
+  }
+  function facFormXpK() {
+    if (facBranch('training') !== 'tactic') { return 1; }
+    return facTier('training') >= 2 ? 1.75 : 1.5;
+  }
+  function facAptK() {
+    if (facBranch('training') !== 'tactic') { return 0; }
+    return facTier('training') >= 2 ? 0.40 : 0.25;
+  }
+  function facExpK() { return facBranch('training') === 'tactic' ? 0.95 : 1; }
+  /* ── 스카우트실 갈래 효과 ── */
+  function mktSizeNow() {
+    var b = facBranch('scout'), t = facTier('scout');
+    if (b === 'domestic') { return t >= 2 ? MKT_SIZE + 3 : MKT_SIZE + 2; }
+    if (b === 'data') { return MKT_SIZE - 1; }
+    return MKT_SIZE;
+  }
+  function facScoutOpts() {
+    var b = facBranch('scout'), t = facTier('scout');
+    if (b === 'domestic') { return { eliteN: 1, legendK: 0.5 }; }
+    if (b === 'overseas') { return { eliteN: t >= 2 ? 4 : 3, legendK: 1.5 }; }
+    return {};
+  }
+  function facRerollK() {
+    var b = facBranch('scout'), t = facTier('scout');
+    if (b === 'domestic') { return t >= 2 ? 0.6 : 0.7; }
+    if (b === 'overseas') { return 1.5; }
+    return 1;
+  }
+  /* 유지비 라운드 정산 — 주급 정산 직후 호출. 못 내면 효과 정지, 내면 복구. */
+  function facUpkeepSettle() {
+    var i, key, bill, out = { bill: 0, paid: 0, short: 0, stopped: [], resumed: [] };
+    for (i = 0; i < FAC2_KEYS.length; i++) {
+      key = FAC2_KEYS[i];
+      bill = facUpkeepRound(key);
+      if (bill <= 0) { continue; }
+      out.bill += bill;
+      var f = fac2Of(key);
+      if (moneySafe(S.money) >= bill) {
+        S.money = Math.max(0, moneySafe(S.money) - bill);
+        out.paid += bill;
+        if (f.unpaid) { f.unpaid = false; out.resumed.push(key); }
+      } else {
+        out.short += bill;
+        if (!f.unpaid) {
+          f.unpaid = true; out.stopped.push(key);
+          S.log.push('S' + S.season + ' ' + facDefOf(key).name + ' 유지비 미납 — 갈래 효과 정지');
+        }
+      }
+    }
+    return out;
+  }
+  /* 스카우트실 정보 공개 — 해외망: 나이 프리미엄 배율 / 데이터: 잠재·성장 여지·적성 상위 */
+  function facScoutInfoHTML(p) {
+    var b = facBranch('scout');
+    if (!p || !b) { return ''; }
+    if (b === 'overseas') {
+      var ak = DS.ageValueK ? DS.ageValueK(p.age) : 1;
+      return '<div class="fac-info">🌍 나이 프리미엄 ×' + ak.toFixed(2) + (ak > 1 ? ' — 어린 선수라 오래 쓰는 값이 붙었습니다' : ak < 1 ? ' — 베테랑이라 몸값이 눌렸습니다' : '') + '</div>';
+    }
+    if (b === 'data') {
+      var pot = DS.potOf(p), ovr = DS.ratingOf(p), apt = p.apt || {}, tops = [], k;
+      for (k in apt) { if (apt.hasOwnProperty(k) && typeof apt[k] === 'number') { tops.push({ k: k, v: apt[k] }); } }
+      tops.sort(function (a, c) { return c.v - a.v; });
+      var aptTx = tops.slice(0, 3).map(function (x) { return x.k + ' ' + x.v; }).join(' · ');
+      return '<div class="fac-info">📊 잠재 ' + pot + ' · 성장 여지 +' + Math.max(0, pot - ovr) + (aptTx ? ' · 적성 ' + aptTx : '') + '</div>';
+    }
+    return '';
+  }
+  /* ── v235 시설 UI — 건물 안 섹션 카드 + 갈래 비교 시트 ── */
+  var facSel = { key: null, branch: null };
+  function facTierName(t) { return t >= 2 ? '특화' : (t === 1 ? '확장' : '기초'); }
+  function facCardHTML(key) {
+    var def = facDefOf(key), f = fac2Of(key);
+    if (!def || !f) { return ''; }
+    var bd = facBranchDef(key, f.branch);
+    var building = facBuilding(key), other = facAnyBuilding();
+    var state = building
+      ? '🏗 공사 중 — 남은 ' + facBuildLeft(key) + '라운드 (공사 중 갈래 효과 정지)'
+      : (f.unpaid ? '⚠ 유지비 미납 — 갈래 효과 정지 중 (라운드 정산 때 납부되면 복구)'
+        : (bd ? bd.ico + ' ' + bd.name + ' 적용 중' : '아직 갈래를 고르지 않았습니다'));
+    var btns = '';
+    if (f.tier === 0) {
+      btns = '<button class="btn primary sm" data-act="facopen" data-k="' + key + '"' +
+        (other ? ' disabled title="다른 시설 공사 중"' : '') + '>확장하기 · ' + fmt(def.expand) + '</button>';
+    } else if (f.tier === 1) {
+      btns = '<button class="btn primary sm" data-act="facspec" data-k="' + key + '"' +
+        (other ? ' disabled title="공사 중"' : '') + '>특화하기 · ' + fmt(def.spec) + '</button>' +
+        '<button class="btn ghost sm" data-act="facopen" data-k="' + key + '"' +
+        (other ? ' disabled title="공사 중"' : '') + '>갈래 바꾸기</button>';
+    } else {
+      btns = '<button class="btn ghost sm" data-act="facopen" data-k="' + key + '"' +
+        (other ? ' disabled title="공사 중"' : '') + '>갈래 바꾸기</button>';
+    }
+    return '<div class="card fac-card" data-fac="' + key + '">' +
+      '<div class="card-head"><b>' + def.ico + ' ' + def.name + ' 시설</b>' +
+      '<span class="meta">' + facTierName(f.tier) + (bd ? ' · ' + bd.name : '') + '</span></div>' +
+      '<div class="tiny muted">' + def.base + '</div>' +
+      '<div class="fac-state">' + state + '</div>' +
+      (bd ? '<div class="tiny"><span class="fac-gain">▲ ' + bd.gain + '</span><br><span class="fac-cost">▼ ' + bd.cost + '</span></div>' : '') +
+      '<div class="row between" style="margin-top:6px;gap:6px;flex-wrap:wrap">' +
+      '<span class="tiny muted">유지비 시즌 ' + fmt(facUpkeepSeason(key)) + ' · 라운드당 ' + fmt(facUpkeepRound(key)) + '</span>' +
+      '<span class="row" style="gap:5px">' + btns + '</span></div>' +
+      (other && other !== key ? '<div class="tiny muted" style="margin-top:4px">동시 공사는 1개만 가능합니다 — ' + facDefOf(other).name + ' 공사 중</div>' : '') +
+      '</div>';
+  }
+  function facSheetHTML(key) {
+    var def = facDefOf(key), f = fac2Of(key), i, cards = '';
+    var mode = f.tier === 0 ? 'expand' : 'change';
+    var cost = mode === 'expand' ? def.expand : Math.round(def.expand * 0.5);
+    for (i = 0; i < def.branches.length; i++) {
+      var b = def.branches[i];
+      var cur = f.branch === b.k, sel = facSel.branch === b.k;
+      var upkeep = Math.round(def.upkeep[Math.max(1, f.tier)] * (b.upkeepK || 1));
+      cards += '<button type="button" class="fac-branch' + (sel ? ' on' : '') + (cur ? ' cur' : '') + '" data-act="facsel" data-k="' + key + '" data-b="' + b.k + '">' +
+        '<span class="fac-b-ico">' + b.ico + '</span><b>' + b.name + (cur ? ' <i class="fac-cur">현재</i>' : '') + '</b>' +
+        '<span class="fac-gain">▲ ' + b.gain + '</span>' +
+        '<span class="fac-cost">▼ ' + b.cost + '</span>' +
+        '<span class="fac-up">유지비 시즌 ' + fmt(upkeep) + '</span></button>';
+    }
+    var note = mode === 'expand'
+      ? '확장 공사 2라운드 동안 갈래 효과는 멈춥니다. 고른 갈래는 이번 시즌 바꿀 수 없습니다.'
+      : (facChangeWindow()
+        ? '갈래 변경 공사 3라운드 동안 갈래 효과는 멈춥니다. 비용은 확장 비용의 50%입니다.'
+        : '갈래는 시즌 중 바꿀 수 없습니다. 시즌 개막 전(0라운드)에 변경할 수 있습니다.');
+    return '<div class="tiny muted" style="margin-bottom:6px">' + def.base + '</div>' +
+      '<div class="fac-grid">' + cards + '</div>' +
+      '<div class="tiny muted" style="margin-top:6px">' + note + ' 동시 공사는 1개 시설만 가능합니다.</div>';
+  }
+  function facOpenSheet(key) {
+    var def = facDefOf(key), f = fac2Of(key);
+    if (!def || !f) { return; }
+    facSel = { key: key, branch: f.branch || def.branches[0].k };
+    facRenderSheet(key);
+  }
+  function facRenderSheet(key) {
+    var def = facDefOf(key), f = fac2Of(key);
+    var mode = f.tier === 0 ? 'expand' : 'change';
+    var cost = mode === 'expand' ? def.expand : Math.round(def.expand * 0.5);
+    var canChange = mode === 'expand' || facChangeWindow();
+    var sameBranch = mode === 'change' && facSel.branch === f.branch;
+    var foot = '<button class="btn primary wide" data-act="facconfirm" data-k="' + key + '"' +
+      ((!canChange || sameBranch || S.money < cost || facAnyBuilding()) ? ' disabled' : '') + '>' +
+      (mode === 'expand' ? '확장 착공' : '갈래 변경 착공') + ' · ' + fmt(cost) + ' (보유 ' + fmt(S.money) + ')</button>';
+    setSheet(def.ico + ' ' + def.name + ' — ' + (mode === 'expand' ? '갈래 선택' : '갈래 변경'),
+      facSheetHTML(key), 'fac-sheet', null, foot);
+  }
+  function facSpecSheet(key) {
+    var def = facDefOf(key), f = fac2Of(key), bd = facBranchDef(key, f.branch);
+    facSel = { key: key, branch: f.branch };
+    var gate = repTier().lv >= 2;
+    var foot = '<button class="btn primary wide" data-act="facspecok" data-k="' + key + '"' +
+      ((!gate || S.money < def.spec || facAnyBuilding()) ? ' disabled' : '') + '>특화 착공 · ' + fmt(def.spec) + ' (보유 ' + fmt(S.money) + ')</button>';
+    setSheet(def.ico + ' ' + def.name + ' — 특화',
+      '<div class="tiny" style="line-height:1.6">현재 갈래 <b>' + (bd ? bd.ico + ' ' + bd.name : '') + '</b>의 이득을 심화합니다 (공사 4라운드, 공사 중 효과 정지).<br>' +
+      '<span class="fac-gain">▲ ' + (bd ? bd.gain : '') + '</span><br>' +
+      '<span class="fac-cost">▼ ' + (bd ? bd.cost : '') + '</span><br>' +
+      '유지비 시즌 ' + fmt(def.upkeep[1]) + ' → ' + fmt(def.upkeep[2]) + ' · 명성 티어 2 이상 필요 (현재 ' + repTier().name + ')</div>',
+      'fac-sheet', null, foot);
+  }
+
   /* ── 감독 스킬 집계 ─────────────────────────── */
   function skillOwned(k) { return !!(S.v42 && S.v42.skills && S.v42.skills[k]); }
   function skillOwnedCount() { return Object.keys((S.v42 && S.v42.skills) || {}).length; }  function skillFx() {
@@ -19435,7 +19820,11 @@
     /* v174 ② — 분석관(감독실 코치진)은 후보 교체비를 3~6% 더 깎는다(기존 상한 20%는 그대로) */
     return Math.min(0.20, 0.05 * staffOf('scout').length + (coachFxAll().scout || 0));
   }
-  function scoutCost(base) { return Math.max(50, Math.round(base * (1 - scoutDiscount()) / 10) * 10); }
+  function scoutCost(base) {
+    /* v235 — 스카우트실 갈래는 매물 갱신 비용(MKT_REROLL)에만 걸린다(국내망 -30% · 해외망 +50%) */
+    var k = (base === MKT_REROLL) ? facRerollK() : 1;
+    return Math.max(50, Math.round(base * k * (1 - scoutDiscount()) / 10) * 10);
+  }
   function marketFee(base, fromId) {
     /* v109 — 국가대표에서 함께 뛴 라이벌 구단 에이스는 '우선 협상권'으로 20% 깎는다 */
     var nat9 = (DS.V109 && fromId) ? DS.V109.scoutK(S, fromId) : 0;
@@ -20618,7 +21007,9 @@
       var p = a.cands[i];
       cards += '<div class="aud-row">' +
         '<span class="minihead" style="width:34px;height:34px"><img src="' + DS.Art.headSrc(p) + '"></span>' +
-        '<div class="aud-id"><b>' + esc(p.name) + ' <i class="chip">' + DS.youthPotTier(p.pot).name + '</i></b>' +
+        '<div class="aud-id"><b>' + esc(p.name) + ' <i class="chip">' + DS.youthPotTier(p.pot).name + '</i>' +
+        /* v235 — 스카우트실 데이터 갈래: 오디션 후보 잠재 수치 공개 */
+        (facBranch('scout') === 'data' ? ' <i class="chip lime">📊 잠재 ' + DS.potOf(p) + '</i>' : '') + '</b>' +
         '<span>' + p.pos + ' · ' + p.age + '세 · ' + p.foot + ' · 성향 <b style="color:' + DS.lockOf(p.lock).color + '">' + DS.lockOf(p.lock).name + '</b></span>' +
         '<em>' + p.hintText + '</em></div>' +
         '<button class="btn sm primary" data-act="auditionpick" data-id="' + p.id + '">지명</button></div>';
@@ -20716,6 +21107,8 @@
       /* v124 — 레전드 감독 전용 오라가 쓰는 칸(없으면 0) */
       passErrCut: 0,
       medical: Math.min(0.08, facLv('medical') * 0.006),
+      /* v235 — 훈련장 전술 갈래: 우리 팀 적성 페널티 완화 비율(엔진 mkPlayer가 읽는다) */
+      facAptK: facAptK(),
       handicap: 0, rule: null, floor: 0, kind: kind
     };
     /* v107 — 감독×전술×선발 성향 시너지 · 비서 서브 · 구장 프레스티지를 계수에 더한다.
@@ -20889,7 +21282,8 @@
       out.rep = win ? 2 : (draw ? 1 : 0);
       out.mp = win ? 2 : (draw ? 1 : 0);
       if (win) { out.items.book = 1; }
-      var mult = (v.research.formxp ? 1.5 : 1) * (1 + facLv('training') * 0.03);
+      /* v235 — 훈련장 전술 갈래: 포메이션 숙련도 획득 ×1.5(특화 ×1.75) */
+      var mult = (v.research.formxp ? 1.5 : 1) * (1 + facLv('training') * 0.03) * facFormXpK();
       out.formXp = Math.round((10 + (win ? 10 : 0)) * mult) / 10;
       formXpAdd(S.formation, out.formXp);
       out.mentor = mentorTick();
@@ -21116,7 +21510,9 @@
         researchHTML();
     } else if (cs === 'training') {
       /* v114 — 🏋️ 훈련장 · 2군실: 특훈 코스 + 롤 진화 + 2군 관리 + 베테랑 플레잉 코치 + 은퇴 관리 */
-      out += '<div class="card span2">' +
+      /* v235 — 훈련장 시설 갈래 카드 */
+      out += facCardHTML('training') +
+        '<div class="card span2">' +
         '<div class="card-head"><b>특훈 코스</b><span class="meta">목적별 특화 훈련</span></div>' +
         '<div class="row between" style="margin-bottom:6px"><span class="tiny muted">대상 선수 ' + (tp ? tierDot(tp) : '') + '</span>' +
         '<select id="train-player" class="pick tr-sel" aria-label="특훈 대상 선수">' + playerOptions(tp ? tp.id : '') + '</select></div>' +
@@ -21965,8 +22361,9 @@
        레벨은 EXP 누적(addExp)으로만 오른다. */
     /* v42 — 전담 코치(레전드 코치)의 포지션 훈련 배율을 훈련 EXP에 반영 */
     /* v60 — 영구 결번·동상 버프: 훈련 EXP +N% */
-    var trainExp = cap0 ? 0 : Math.round(DS.trainExpGain(p) * coachTrainMult(p) * lgBuffMult('train') * trainSecMult());
-    var trainUps = trainExp ? DS.addExp(p, trainExp, mgr(), 'first') : 0;
+    /* v235 — 훈련장 기술 갈래: 특훈 EXP +10%(특화 +15%) · 성장 분배 가중 */
+    var trainExp = cap0 ? 0 : Math.round(DS.trainExpGain(p) * coachTrainMult(p) * lgBuffMult('train') * trainSecMult() * facTrainExpK());
+    var trainUps = trainExp ? DS.addExp(p, trainExp, mgr(), 'first', facTrainBias()) : 0;
     var gain = { s: 0, t: 0, p: 0, cap: 0, fk: 0, ck: 0 }, k;
     for (k in course.gain) { if (course.gain.hasOwnProperty(k)) { gain[k] += course.gain[k]; } }
     /* 같은 자리(포지션)에 맞는 코스를 고르면 추가 성장 확률 +25% — "누구에게 무슨 훈련"이 보인다 */
@@ -22808,11 +23205,23 @@
     if (act === 'ticketpick') { tkSel.pid = t.getAttribute('data-id'); var tkp = byId(tkSel.pid); if (tkp) { setSheet('🎭 성향 변경권 — ' + esc(shortName(tkp.name)) + ' 성향 고르기', ticketTraitHTML('personality', tkp), 'tk-sheet'); } return; }
     if (act === 'ticketback') { ticketPickHTML('personality'); return; }
     if (act === 'ticketset') { ticketApply(t.getAttribute('data-k')); return; }
+    /* v235 — 시설 갈래 선택·특화 */
+    if (act === 'facopen') { facOpenSheet(t.getAttribute('data-k')); return; }
+    if (act === 'facsel') { facSel = { key: t.getAttribute('data-k'), branch: t.getAttribute('data-b') }; facRenderSheet(facSel.key); return; }
+    if (act === 'facconfirm' || act === 'facspecok') {
+      var facKey = t.getAttribute('data-k');
+      var facRes = facBuild(facKey, act === 'facconfirm' ? facSel.branch : fac2Of(facKey).branch);
+      if (!facRes.ok) { toast(facRes.why); return; }
+      save(); closeModal(); renderAll();
+      toast('🏗 ' + facDefOf(facKey).name + ' 공사 시작 — ' + facRes.rounds + '라운드 뒤 갈래 효과가 적용됩니다');
+      return;
+    }
+    if (act === 'facspec') { facSpecSheet(t.getAttribute('data-k')); return; }
     if (act === 'mktrefresh') {
       if (!mktOpen()) { toast('이적시장이 마감됐습니다 · ' + mktNextLabel()); return; }
       if (S.money < scoutCost(MKT_REROLL)) { toast('자금이 부족합니다.'); return; }
       S.money -= scoutCost(MKT_REROLL);
-      S.transfer.listings = freshMarketListings(MKT_SIZE, (S.season || 1) * 1000 + (S.round || 0) + Math.floor(Math.random() * 9000), { round: S.round, div: S.division });
+      S.transfer.listings = freshMarketListings(mktSizeNow(), (S.season || 1) * 1000 + (S.round || 0) + Math.floor(Math.random() * 9000), { round: S.round, div: S.division });
       S.transfer.season = S.season; S.transfer.round = S.round;
       S.transfer.window = mktWindowKey();
       save(); renderShop(); toast('매물을 새로 불러왔습니다.'); return;
@@ -22825,7 +23234,7 @@
       var adMax = adRewardMax('scout');
       DS.IAP.rewardShow('scout', function (res) {
         if (res && res.ok) {
-          toast('🔭 광고 시청 완료 — 매물 ' + MKT_SIZE + '명을 무료로 새로 뽑았습니다 (오늘 ' + (adMax - scoutAdLeft()) + '/' + adMax + ')');
+          toast('🔭 광고 시청 완료 — 매물 ' + mktSizeNow() + '명을 무료로 새로 뽑았습니다 (오늘 ' + (adMax - scoutAdLeft()) + '/' + adMax + ')');
         } else if (res && res.error === 'limit') {
           toast('오늘 무료 갱신을 모두 사용했습니다.');
         }
@@ -25063,6 +25472,8 @@
           return { t: v114T('유망주 {n}명', { n: ny }), tone: ny > 0 ? '' : 'mute' };
         }
         if (key === 'training') {
+          /* v235 — 시설 공사 중 배지 우선 */
+          if (facBuilding('training')) { return { t: '🏗 공사 중 ' + facBuildLeft('training') + 'R', tone: 'gold' }; }
           var rc = retireCandidates().length, nr = (S.reserve && S.reserve.ids) ? S.reserve.ids.length : 0;
           if (rc > 0) { return { t: v114T('은퇴 {n}명', { n: rc }), tone: 'lime' }; }
           return { t: v114T('2군 {n}명', { n: nr }), tone: nr > 0 ? '' : 'mute' };
@@ -25088,7 +25499,10 @@
       }
       if (zone === 'shop') {
         var t = ensureMarket();
-        if (key === 'nego') { return { t: mktOpen() ? v114T('매물 {n}명', { n: t.listings.length }) : v114T('이적시장 마감'), tone: mktOpen() ? 'lime' : 'mute' }; }
+        if (key === 'nego') {
+          if (facBuilding('scout')) { return { t: '🏗 공사 중 ' + facBuildLeft('scout') + 'R', tone: 'gold' }; }
+          return { t: mktOpen() ? v114T('매물 {n}명', { n: t.listings.length }) : v114T('이적시장 마감'), tone: mktOpen() ? 'lime' : 'mute' };
+        }
         if (key === 'scout') { return { t: v114T('갱신 {v}', { v: fmt(scoutCost(MKT_REROLL)) }), tone: S.money >= scoutCost(MKT_REROLL) ? '' : 'mute' }; }
         if (key === 'out') { return { t: v114T('내 매물 {n}', { n: t.myListings.length }), tone: t.myListings.length > 0 ? 'gold' : 'mute' }; }
         /* v191 — 클럽에서 옮겨 온 유소년 아카데미(3R 해금 유지) */
@@ -27302,6 +27716,25 @@
     qaV228: function (on) { if (typeof on === 'boolean') { V228_NAME.on = on ? 1 : 0; } return { name228: V228_NAME, awayNames: function (team, formation) { return v228AwayNames(team, formation || '4-4-2', 11); } }; },
     qaV227: function (on) { if (typeof on === 'boolean') { V227.cond227 = on ? 1 : 0; if (DS.V227) { DS.V227.cond227 = on ? 1 : 0; } } return { cfg: V227, restNow: restGainNow(), cond: S.condition, form55: DS.formOf ? DS.formOf(55, 66) : null, form63: DS.formOf ? DS.formOf(63, 66) : null }; },
     qaV229: function (on) { if (typeof on === 'boolean') { V229.on = on ? 1 : 0; } return { cfg: V229, incomeK: INCOME_K, restNow: restGainNow(), cond: S.condition, wage: wageBill(), money: S.money, notices: secNotices().map(function (n) { return n.k; }), board: (S.boardGoals || []).map(function (g) { return { k: g.k, target: g.target, pct: Math.round(boardPct(g) * 100), done: boardDone(g) }; }) }; },
+    /* v235 QA — 시설 갈래 상태·효과·공사·유지비 */
+    v235: {
+      state: function () {
+        var out = { money: S.money, season: S.season, round: S.round, repLv: repTier().lv, changeWindow: facChangeWindow(), fac: {} };
+        FAC2_KEYS.forEach(function (k) {
+          var f = fac2Of(k);
+          out.fac[k] = { tier: f.tier, branch: f.branch, active: facBranch(k), building: facBuilding(k),
+            left: facBuildLeft(k), unpaid: f.unpaid, upkeepSeason: facUpkeepSeason(k), upkeepRound: facUpkeepRound(k) };
+        });
+        out.fx = { bias: facTrainBias(), condDelta: facCondDelta(), trainExpK: facTrainExpK(),
+          formXpK: facFormXpK(), aptK: facAptK(), expK: facExpK(),
+          mktSize: mktSizeNow(), rerollK: facRerollK(), rerollCost: scoutCost(MKT_REROLL), scoutOpts: facScoutOpts() };
+        return out;
+      },
+      build: function (key, branch) { var r = facBuild(key, branch); save(); return r; },
+      settle: function () { var r = facUpkeepSettle(); save(); return r; },
+      card: function (key) { return facCardHTML(key); },
+      open: function (key) { facOpenSheet(key); return true; }
+    },
     youthCost: youthCost,
     restTeam: restTeam,
     openCondModal: function (kind) { openConditionModal(kind || 'league', {}); return true; },
