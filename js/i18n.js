@@ -520,6 +520,14 @@
   IA.setLang = function (k, opts) {
     var n = IA.normalize(k) || 'ko';
     opts = opts || {};
+    /* v229 lazy load — 아직 받지 않은 언어로 바꾸면 저장 후 새로고침해 해당 언어 파일만 받는다 */
+    var loaded = global.__DS_I18N_LOADED || 'ko';
+    var want = (n === 'zh-TW') ? 'zhtw' : n;
+    if (!opts.silent && want !== loaded && want !== 'ko') {
+      try { global.localStorage.setItem(LS_KEY, n); } catch (e) {}
+      try { global.location.reload(); } catch (e2) {}
+      return n;
+    }
     IA.lang = n;
     if (!opts.silent) {
       try { global.localStorage.setItem(LS_KEY, n); } catch (e) { /* 사생활 보호 모드 */ }

@@ -73,6 +73,7 @@
      v133 — 호진님 지시: "현질 팩을 2배 이상으로 올려라." 가격은 그대로 두고 지급 금화만 상향.
        1,200 → 10,000(×2.00) · 3,300 → 35,000(×2.33) · 5,500 → 70,000(×2.33) · 9,900 → 150,000(×2.31)
      v144 — 호진님 확정: 지급량을 **절반**으로. 1,200 → 5,000 · 3,300 → 17,500 · 5,500 → 35,000 · 9,900 → 75,000.
+     v229 — 9,900 팩만 75,000 → 55,000 으로 추가 조정(호진님 결정).
      · 소모성이라 owns(보유) 목록에 남기지 않는다(같은 상품을 몇 번이든 다시 산다).
      · 결제 즉시 **현재 열려 있는 구단(S)** 에 금화를 넣고 save() 한다. */
   /* v144 — 지급량 절반(호진님 확정 2026-12-11): 1,200 → 5,000 · 3,300 → 17,500 · 5,500 → 35,000 · 9,900 → 75,000.
@@ -81,7 +82,7 @@
     { id: 'gold_1200', price: 1200, gold: 5000,  tag: '가볍게',  ico: '💰' },
     { id: 'gold_3300', price: 3300, gold: 17500, tag: '인기',    ico: '💰' },
     { id: 'gold_5500', price: 5500, gold: 35000, tag: '넉넉히',  ico: '💰' },
-    { id: 'gold_9900', price: 9900, gold: 75000, tag: '최대',    ico: '🏆' }
+    { id: 'gold_9900', price: 9900, gold: 55000, tag: '최대',    ico: '🏆' }   /* v229 — 75,000→55,000 (레전드 2명 수준 과다 지급 조정, 호진님 결정) */
   ];
   var GOLD_NOTE = '현재 열려 있는 구단에 즉시 지급됩니다 (소모성 · 반복 구매 가능)';
   function goldList() {
@@ -864,7 +865,7 @@
   }
 
   /* ═════════════════════════ 5. 상점 UI ═════════════════════════ */
-  var UI = { open: false, tab: 'sec', focus: null, busy: null, confirm: null };
+  var UI = { open: false, tab: 'gold', focus: null, busy: null, confirm: null };   /* v229 — 첫 탭은 입문 팩이 있는 금화 충전(19,900원 번들부터 보이지 않게) */
   function el(id) { return global.document ? global.document.getElementById(id) : null; }
   /* game.js 의 토스트를 빌려 쓴다(iap.js 는 화면 상태를 갖지 않는다) */
   function toast(msg) {
@@ -940,7 +941,7 @@
     var root = el('m-iap');
     if (!root) { return false; }
     UI.open = true;
-    UI.tab = (TAB_ORDER.indexOf(tab) >= 0) ? tab : 'sec';
+    UI.tab = (TAB_ORDER.indexOf(tab) >= 0) ? tab : 'gold';
     UI.focus = focusId || null;
     root.classList.add('on');
     root.setAttribute('aria-hidden', 'false');
@@ -1320,7 +1321,7 @@
     ev.preventDefault();
     ev.stopPropagation();
     if (a === 'close') { return close(); }
-    if (a === 'tab') { UI.tab = t.getAttribute('data-tab') || 'sec'; UI.focus = null; return render(); }
+    if (a === 'tab') { UI.tab = t.getAttribute('data-tab') || 'gold'; UI.focus = null; return render(); }
     if (a === 'buy') { return askBuy(t.getAttribute('data-id')); }
     if (a === 'ccancel') { UI.confirm = null; return renderConfirm(); }
     if (a === 'cyes') { return doBuy(t.getAttribute('data-id')); }

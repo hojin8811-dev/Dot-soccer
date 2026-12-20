@@ -25,7 +25,7 @@ SEED0 = int(os.environ.get('SEED0', '8100'))
 SCEN = os.environ.get('DS_SCEN', 'main')
 os.makedirs(OUT, exist_ok=True)
 BASE = 'http://127.0.0.1:%d/' % PORT
-BOOT = '?v=228&b=259&notitle=1&noopening=1'
+BOOT = '?v=229&b=260&notitle=1&noopening=1'
 
 
 def _load(name, path):
@@ -193,7 +193,9 @@ def main():
                  ('c1b', True, chunk(crossDur228=1)),
                  ('c2side', True, chunk(side228=1)),
                  ('c4goal', True, chunk(goalK228=1.14)),
-                 ('v228', True, TUNE216)]
+                 ('v228', True, TUNE216),
+                 ('v228full', True, chunk(route228=1,side228=1,goalK228=1.14)),
+                 ('v229goal', True, chunk(route228=1,side228=1,goalK228=1.20))]
         if ONLY:
             MODES = [m for m in MODES if m[0] in ONLY.split(',')]
         scens = scenarios(N)
