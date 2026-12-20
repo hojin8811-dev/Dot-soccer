@@ -7060,6 +7060,10 @@
        지금은 같은 곡선을 홈(내 체력·사기)과 원정(AI 기본값 = 체력 80·사기 66)에 똑같이
        적용한다. 기준선(80·66)이 정확히 1.0이고, 60~80 구간은 완만하며, 아주 낮을 때만 크게 깎인다. */
     formFactor = formOf(cfg.condition, cfg.morale);
+    /* v236 — 의료실 강행 관리: 컨디션 45 미만이면 폼 페널티를 facPushK 비율만큼 완화 */
+    if (cfg.condition < 45 && v42cfg && v42cfg.facPushK > 0 && formFactor < 1) {
+      formFactor = 1 + (formFactor - 1) * (1 - clamp(v42cfg.facPushK, 0, 0.9));
+    }
     formFactorAway = formOf(cfg.awayCondition, cfg.awayMorale);
     /* v38 — 커스텀 전술 지시값과 라커룸 성향 분포 */
     ctac = {
