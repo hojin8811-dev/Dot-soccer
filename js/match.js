@@ -1619,11 +1619,11 @@
       '<div class="cutin-desc">' + sk.desc + '</div>' +
       '</div></div>';
     host.classList.add('on');
-    cutinHold = V200.on ? 0.70 : 1.05;
+    cutinHold = V200.on ? 0.55 : 1.05; /* v231 컷인 정지 단축 */
     global.setTimeout(function () {
       if (mySeq !== cutinSeq) { return; }
       hideCutin();
-    }, V200.on ? 760 : 1500);
+    }, V200.on ? 600 : 1500); /* v231 */
   }
   function legendFire(pl, sk, line) {
     if (!pl || !sk) { return false; }
@@ -6515,7 +6515,7 @@
       '</div>';
     host.classList.add('on');
     /* v200 ③ — 웹툰 컷인(슈퍼세이브·전술 일러 등) 표시 시간을 1.0초 → 0.7초로 단축 */
-    var v200wms = opts.ms || (V200.on ? 700 : 1000);
+    var v200wms = opts.ms || (V200.on ? 550 : 1000); /* v231 컷인 표시 단축 */
     global.setTimeout(function () { if (mySeq === wcutSeq) { hideWCut(); } }, v200wms);
     /* v200 ③ — SUPER SAVE 컷인은 떠 있는 동안 경기 시계가 흐르지 않게 잠시 멈춘다 */
     if (V200.on && kind === 'save') { wcutPause = v200wms / 1000; }
@@ -14314,7 +14314,7 @@
     wThrough: 1.05,      /* 스루(공간으로) 가산 배율 */
     wCross: 3.2,        /* 크로스 효용 배율(×crossBias) */
     wCut: 6.0,          /* 컷백 효용 배율 */
-    wDribble: 0.60,      /* 드리블/전진 효용 배율 */
+    wDribble: 0.52,      /* v231 — 0.60→0.52 드리블 선택 쏠림 완화 */      /* 드리블/전진 효용 배율 */
     temp: 0.12,          /* 소프트맥스 온도(능력 높을수록 낮아짐) */
     /* 오프더볼 공간 목표 */
     targetW: 0.75,       /* 공간 목표 블렌드 가중 */
@@ -14335,7 +14335,7 @@
        목표는 슛 숫자 부풀리기가 아니라 지루한 구간 없이 루트가 골고루 보이는 체감. */
     crossEarlyK: 0.42,   /* 얕은 측면 얼리 크로스 효용 하한 배율(깊어질수록 1.1) */
     crossLoadedN: 3,     /* 박스에 이만큼 차 있으면 얼리 크로스도 허용 */
-    cutGateDist: 34,     /* 컷백 후보가 열리는 골문 거리(m) — 기존 prog 게이트보다 넓게 */
+    cutGateDist: 40,     /* v231 — 34→40 컷백 후보 게이트 확대 */     /* 컷백 후보가 열리는 골문 거리(m) — 기존 prog 게이트보다 넓게 */
     cutDeepDist: 13,     /* 이 거리 안이면 컷백 가치 최대(골라인 근처) */
     bylineBonus: 0.90,   /* 측면 캐리어가 골라인까지 몰고 가는 효용 가산 */
     widthAtkK: 1.20,     /* 공격 팀 폭 배율(터치라인 사용) */
@@ -14384,21 +14384,22 @@
     cutK225: 1.35,    /* ③컷백 루트 가시적 증가: 컷백 효용 추가 배율(1=중립) */
     routeGate225: 1,  /* ③측면 루트 후보 게이트 완화(진행도·폭·거리) */
     /* v226 — 덩어리별 A/B 가능(전부 qaV216 tune 중립화 가능) */
-    chance226: 1,     /* ①점유→기회: 무균 점유 누적 시 전진·스루·슛·박스 침투 가산(0=중립) */
+    chance226: 1.5,    /* v231 — 1→1.5 무슛 구간 단축(무균 점유 누적 가산 강화) */     /* ①점유→기회: 무균 점유 누적 시 전진·스루·슛·박스 침투 가산(0=중립) */
     route226: 1,      /* ②크로스/컷백 체감: 공중 크로스 우선·컷백 원터치 연결·장면 라벨 보장(0=중립) */
     label226: 1,      /* ③명패: 안전영역 클램프+능력 알약을 명패에 결합(0=중립) */
     comm226: 1,       /* ④전환 자막: 킥오프·하프타임·교체·팀토크에서 배너/필/해설/컷인/토스트 한 층만(0=중립) */
     /* v227 — 덩어리별 A/B 가능(전부 qaV216 tune 중립화 가능) */
     label227: 1,      /* ①명패 경계: 카메라 가시영역+오른쪽 패널 겹침을 뺀 영역으로 클램프(0=중립) */
     crossK227: 1.18,  /* ②크로스 실제 빈도: 효용 추가 배율(1=중립) */
-    cutK227: 1.15,    /* ②컷백 실제 빈도: 효용 추가 배율(1=중립) */
+    cutK227: 1.7,    /* v231 — 1.15→1.7 컷백 실제 빈도 상향 */    /* ②컷백 실제 빈도: 효용 추가 배율(1=중립) */
     route227: 1,      /* ②측면 게이트 추가 완화(진행도 0.42·폭 12·거리 52m, 0=중립) */
     chance227: 1,     /* ③종반 몰림 해소: 누적 조기·완만 발동+상한 0.65+루트 실행 시 부분 해제(0=중립) */
     /* v228 — 덩어리별 A/B 가능(전부 qaV216 tune 중립화 가능) */
     route228: 1,      /* ①장면 가시성: 라벨 연장, 컷백 원터치 존을 박스 깊이까지(0=중립) */
     crossDur228: 0,   /* ①크로스 비행 연장 — A/B에서 득점·크로스 하락으로 되돌림(중립) */
     side228: 1,       /* ②좌우 균형: 팀별 루트 이력으로 덜 쓴 쪽 측면 효용 가산(0=중립) */
-    goalK228: 1.20 /* v229 — 1.14→1.20 득점 절대량 소폭 상향 */    /* ④골 가뭄: 슛 전환 상향(초반 가중·종반 감쇠로 몰림 방지, 1=중립) */
+    goalK228: 1.20, /* v229 — 1.14→1.20 득점 절대량 소폭 상향 */    /* ④골 가뭄: 슛 전환 상향(초반 가중·종반 감쇠로 몰림 방지, 1=중립) */
+    label231: 1      /* v231 — 명패 정리: 핵심 팀당 1명·볼 근처만·GK는 볼 가까울 때만·컷인 중 핵심 명패 숨김 (0=중립) */
   };
   function blankV216() {
     return { dec: { home: 0, away: 0 },
@@ -14411,7 +14412,7 @@
       label225: 0, comm225Drop: 0, comm225Clear: 0, sitKill225: 0, routeGate225: 0,
       chance226: 0, sterile226: 0, route226: 0, label226: 0, comm226Clear: 0,
       label227: 0, route227: 0, chance227: 0, shotMin227: [0, 0, 0, 0],
-      route228: 0, side228: 0, goal228: 0,
+      route228: 0, side228: 0, goal228: 0, label231: 0 ,
       routeSide228: { home: { l: 0, r: 0 }, away: { l: 0, r: 0 } } };
   }
   var v216t = blankV216();
@@ -14508,7 +14509,7 @@
       if (p.oneShotT && simTime < p.oneShotT) { xg *= 1.45; }
       if (p.arcShotT && simTime < p.arcShotT) { xg *= 1.3; }
       var uShot = xg * V216.wShot * (sty.shootBias || 1) * (distM < 25 ? V216.shotCloseK : (distM > 30 ? V216.shotFarK : 1))
-        * (1 + ch226 * (distM < 27 ? 0.55 : 0.22)); /* v226 무균 점유 누적 시 슛 결단 가산 */
+        * (1 + ch226 * (distM < 27 ? 0.55 : 0.22)); /* v226·v231 슛 결단 가산 */
       if (uShot > V216.shotFloor) { add('shot', uShot); }
     }
     /* ── 패스 전원 + 스루(공간) ── */
@@ -14567,7 +14568,7 @@
         if (spOpen > V216.throughOpenMin && spLane > 2.2) {
           var uTh = u * 0.55 + (v216Xg(q, spX, spY) * 2.6 + 0.30) * V216.wThrough * V216.throughK219
             * (sty.throughBias || 1) * (0.7 + vis * 0.6)
-            - clamp(1.1 - spLane / 5, 0, 1) * 0.5 + ch226 * 0.30; /* v226 */
+            - clamp(1.1 - spLane / 5, 0, 1) * 0.5 + ch226 * 0.30; /* v226·v231 */
           add('through', uTh, q);
         }
       }
@@ -14612,7 +14613,7 @@
       if (boxN > 0) {
         var uCross = (0.30 + boxQ * 1.15 + boxN * 0.10) * V216.wCross
           * clamp(sty.crossBias || 1, 0.5, 2.3) * (tradW ? 1.22 : (invW ? 0.55 : 1))
-          * clamp(wide / 30, 0.6, 1.25) * depthF * V216.crossK222 * (V216.crossK225 || 1) * (V216.crossK227 || 1) * (1 + ch226 * 0.35) * sideBoost228(side, p.x); /* v222·v225·v226·v227·v228 */
+          * clamp(wide / 30, 0.6, 1.25) * depthF * V216.crossK222 * (V216.crossK225 || 1) * (V216.crossK227 || 1) * (1 + ch226 * 0.35 ) * sideBoost228(side, p.x); /* v222·v225·v226·v227·v228 */
         add('cross', uCross);
         v216t.cand.cross++;
       }
@@ -14622,7 +14623,7 @@
           Math.max(1, V216.cutGateDist - V216.cutDeepDist), 0, 1);
         add('cutback', (0.30 + cutQ * 2.1 + boxQ * 0.7) * V216.wCut
           * (0.35 + deep * 0.85) * (invW ? 1.12 : 1)
-          * clamp(wide / 26, 0.55, 1.2) * V216.cutK222 * (V216.cutK225 || 1) * (V216.cutK227 || 1) * (1 + ch226 * 0.35) * sideBoost228(side, p.x)); /* v222·v225·v226·v227·v228 */
+          * clamp(wide / 26, 0.55, 1.2) * V216.cutK222 * (V216.cutK225 || 1) * (V216.cutK227 || 1) * (1 + ch226 * 0.35 ) * sideBoost228(side, p.x)); /* v222·v225·v226·v227·v228 */
         v216t.cand.cutback++;
       }
       /* 골라인 드라이브: 아직 깊지 않으면 크로스보다 몰고 가는 쪽에 가치 */
@@ -23187,6 +23188,19 @@
      볼 소유자는 큰 명패(이름·롤·최고 세부스탯), 85+ 핵심 선수와 GK는 작은 명패+능력 알약.
      22명 전원 라벨은 군집만 키우므로 핵심 선수로 제한한다. */
   function label225On() { return !!(V216 && V216.on && V216.label225); }
+  /* v231 — 명패는 주인공 위주로만: 핵심 선수는 볼 근처(34월드)일 때, GK는 볼이
+     자기 쪽으로 왔을 때(40월드)만. 컷인이 떠 있는 동안은 핵심 명패를 접어
+     큰 글자와 겹치지 않게 한다(볼 소유자 명패는 유지). */
+  function label231Show(p, gk) {
+    if (!V216 || !V216.label231) { return true; }
+    var host231 = document.getElementById('m-cutin');
+    if ((typeof wcutVisible === 'function' && wcutVisible()) || (host231 && host231.classList.contains('on'))) {
+      if (v216t) { v216t.label231++; } return false;
+    }
+    var d231 = Math.hypot(p.x - ball.x, p.y - ball.y);
+    if (d231 > (gk ? 40 : 34)) { if (v216t) { v216t.label231++; } return false; }
+    return true;
+  }
   function roleShort225(p) {
     var map = {
       poacher: '포처', false9: '폴스9', target: '타겟맨', inverted: '인버티드',
@@ -23228,7 +23242,7 @@
     p._topVal225 = bv;
     p._label225 = {
       role: role, def: def, val: bv, stat: stat, rank: rank225,
-      core: !!(def && bv >= 85 && (isGK(p) || rank225 <= ((V216 && V216.label226) ? 2 : 3))), /* v226 명패 군집 축소 */
+      core: !!(def && bv >= 85 && (isGK(p) || rank225 <= ((V216 && V216.label231) ? 1 : ((V216 && V216.label226) ? 2 : 3)))), /* v226·v231 명패 군집 축소 */
       carrier: short(p.name) + (role ? ' · ' + role : '') + (stat ? ' · ' + stat : ''),
       plate: short(p.name) + (role ? ' · ' + role : '') + (((V216 && V216.label226) && stat) ? ' · ' + stat : '') /* v226 알약을 명패에 결합 */
     };
@@ -24646,7 +24660,7 @@
       var py1 = Math.max(py0, bBottom + 1.2 * uiK());
       if (py1 > py0 + 0.2) { v97bt.moved += 1; }
       carrierPlate = { p: p, cx: cx, y: py1, tf: tf };
-    } else if (label225On() && (gk || (labelInfo225(p) && labelInfo225(p).core))) {
+    } else if (label225On() && (gk || (labelInfo225(p) && labelInfo225(p).core)) && label231Show(p, gk)) {
       corePlates225.push({ p: p, cx: cx, y: g.y + 3.4 * lk, tf: tf, text: labelInfo225(p).plate });
     } else if (gk) {
       var gb = clamp(r * 0.62, 1.9, 4.2 * lk);
