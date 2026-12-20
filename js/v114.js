@@ -107,7 +107,7 @@
       ? '<span class="cp-art" style="background-image:url(\'assets/buildings/' + b.img + '.webp?v=' + IMG_V + '\')"></span>'
       : '';
     var lk = isLocked(k) ? ' cp-lock' : '';
-    return '<button type="button" class="cp-b' + (small ? ' cp-sm' : '') + lk + '" data-hub="' + zone + ':' + k + '" aria-label="' + esc(nm(b)) + '">' +
+    return '<button type="button" class="cp-b' + (small ? ' cp-sm' : '') + lk + '" data-act="hub:' + zone + ':' + k + '" data-hub="' + zone + ':' + k + '" aria-label="' + esc(nm(b)) + '">' +
       art + '<span class="cp-scrim"></span>' + badge +
       '<span class="cp-tx"><span class="cp-nm"><b>' + icoHTML(b.ico) + ' ' + esc(nm(b)) + '</b><em>' + esc(ds(b)) + '</em></span>' +
       (small ? '' : '<span class="cp-go">' + esc(T('입장 ›')) + '</span>') + '</span></button>';
@@ -118,7 +118,7 @@
     if (!b) { return ''; }
     var bd = null;
     try { bd = DS.Zone && DS.Zone.badge ? DS.Zone.badge(zone, k) : null; } catch (e) { bd = null; }
-    return '<button type="button" class="cp-office" data-hub="' + zone + ':' + k + '">' +
+    return '<button type="button" class="cp-office" data-act="hub:' + zone + ':' + k + '" data-hub="' + zone + ':' + k + '">' +
       '<b>' + icoHTML(b.ico) + ' ' + esc(nm(b)) + '</b>' +
       '<em>' + esc(ds(b)) + '</em>' +
       (bd && bd.t ? '<span class="cp-chip ' + (bd.tone || '') + '">' + esc(bd.t) + '</span>' : '') +

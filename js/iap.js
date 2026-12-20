@@ -259,7 +259,22 @@
   function store() {
     if (ST) { return ST; }
     try {
-      var raw = global.localStorage.getItem(KEY), d = raw ? JSON.parse(raw) : null;
+      var raw = global.localStorage.getItem(KEY), d = null;
+      /* v230 — 구매 저장 JSON이 깨져도 권한이 조용히 사라지지 않게:
+         ① 깨진 원본은 KEY+'.corrupt'에 보존 ② 마지막 정상 백업(KEY+'.bak')에서 복구 시도
+         ③ 복구/실패 모두 플래그를 남겨 UI가 알릴 수 있게 한다. */
+      if (raw) {
+        try { d = JSON.parse(raw); }
+        catch (eParse) {
+          try { global.localStorage.setItem(KEY + '.corrupt', raw); } catch (eC) { /* 보존 실패 무시 */ }
+          global.__DS_IAP_CORRUPT = 1;
+          try {
+            var bak = global.localStorage.getItem(KEY + '.bak');
+            d = bak ? JSON.parse(bak) : null;
+            if (d) { global.__DS_IAP_RECOVERED = 1; }
+          } catch (eBak) { d = null; }
+        }
+      }
       if (!d || typeof d !== 'object' || d.v !== 1) { d = blank(); }
       if (!d.owns || typeof d.owns !== 'object') { d.owns = {}; }
       if (!d.ad || typeof d.ad !== 'object') { d.ad = { n: 0, shown: 0, last: -1 }; }
@@ -280,7 +295,11 @@
     return ST;
   }
   function persist() {
-    try { global.localStorage.setItem(KEY, JSON.stringify(store())); return true; }
+    try {
+      var prev = global.localStorage.getItem(KEY);
+      if (prev) { try { JSON.parse(prev); global.localStorage.setItem(KEY + '.bak', prev); } catch (ePrev) { /* 깨진 값은 백업으로 덮지 않음 */ } }
+      global.localStorage.setItem(KEY, JSON.stringify(store())); return true;
+    }
     catch (e) { global.__DS_IAP_ERR = String((e && e.message) || e); return false; }
   }
   function owns(id) {
