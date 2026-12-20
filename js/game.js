@@ -8749,7 +8749,7 @@
   }
   /* 목록·카드에 쓰는 '승리 기본액' — 실제 지급식(×INCOME_K · 시설 보너스) 그대로, 1:0 승리 기준. */
   function smatchWinBase(s4) {
-    var v = cash(matchBaseOf('smatch', 1, 0, { s4: !!s4 }) + Math.max(0, facValue('shop')));
+    var v = cash(matchBaseOf('smatch', 1, 0, { s4: !!s4 }) + facShopIncome());
     return Math.max(SMATCH_WIN_FLOOR, v);
   }
 
@@ -15361,7 +15361,7 @@
     /* v201 ③ — 2부 리그 경기 수당·승리 보너스를 8% 조인다(1부·컵·S매치 등은 그대로).
        2부에서 1시즌(38R) 마감 후 금화가 4만 원대까지 남던 것을 '다음 이적·재계약을 고민할' 선으로 내린다. */
     var divK = (kind === 'league' && S.division === 2) ? V210.div2K : 1;
-    var reward = (kind === 'farewell') ? fwGate : cash(Math.round((base + tv + facValue('shop') + v42in.money) * divK));
+    var reward = (kind === 'farewell') ? fwGate : cash(Math.round((base + tv + facShopIncome() + v42in.money) * divK));
     if (kind === 'smatch' && S.smatchStreak >= 3) { reward = Math.round(reward * 1.25); }
     /* v198 ⑤ — S매치 승리 하한: 이용권(800)보다 보상이 낮아 '이겨도 적자'가 나던 구간을 없앤다 */
     if (kind === 'smatch' && win) { reward = Math.max(reward, SMATCH_WIN_FLOOR); }
@@ -15383,7 +15383,7 @@
     var incReal = null;
     if (kind !== 'farewell') {
       var incParts = [
-        { k: 'base', raw: Math.max(0, base) + Math.max(0, facValue('shop')) },
+        { k: 'base', raw: Math.max(0, base) + facShopIncome() },
         { k: 'tv', raw: Math.max(0, tv) },
         { k: 'mday', raw: Math.max(0, (v42in && v42in.mday) || 0) },
         { k: 'sponsor', raw: Math.max(0, (v42in && v42in.sponsor) || 0) }
@@ -15409,7 +15409,8 @@
     }
 
     var fanGain = win ? U.irange(40, 90) : (draw ? U.irange(10, 30) : -U.irange(10, 30));
-    if (win) { fanGain = Math.round(fanGain * (1 + facValue('fanclub') / 100)); }
+    if (win) { fanGain = Math.round(fanGain * facFanWinK()); } /* v237 — 팬 친화 +80% */
+    if (fanGain > 0) { fanGain = Math.round(fanGain * facFanGainK()); } /* v237 — 상업화 반발 -20% */
     /* v107 — 비서 서브(팬) + 구장 프레스티지(팬) — 승리·무승부 때만 더해진다 */
     if (fanGain > 0 && DS.V107) {
       fanGain = Math.round(fanGain * (1 + secSubV('fans') + (prestigeNow().fans || 0)));
@@ -16364,6 +16365,7 @@
       if (bList[bi].done) { bMoney += bList[bi].reward.money; bFans += bList[bi].reward.fans; bHit++; }
     }
     if (bHit) {
+      bMoney = Math.round(bMoney * facBoardK()); /* v237 — 지역 밀착 보드 보상 +10% */
       S.money += bMoney;
       S.fans += bFans;
       S.log.push('S' + S.season + ' 보드진 목표 ' + bHit + '/' + bList.length + '개 달성 — ' + fmt(bMoney) + ' + 팬 ' + bFans);
@@ -19101,7 +19103,7 @@
   var FAC_BASE = { training: 4, medical: 2, shop: 4, fanclub: 4, cafe: 3, academy: 4 };
   function facLv(key) { return FAC_BASE[key] || 0; }
 
-  /* ═══════════════ v235~236 — 시설 갈래 선택형 (훈련장 · 유소년 아카데미 · 의료실 · 스카우트실) ═══════════════
+  /* ═══════════════ v235~237 — 시설 갈래 선택형 (훈련장 · 아카데미 · 의료실 · 스카우트실 · 경기장) ═══════════════
      설계: workspace/projects/dot-soccer-facility-design.md (갈래 선택형)
      · 기초(0단계)는 위 FAC_BASE 고정값 그대로 — 시설 시스템은 그 위에 갈래만 얹는다.
      · 확장(1단계)에서 갈래를 고르면 그 시즌은 못 바꾸고, 변경은 시즌 전환(개막 전)에만
@@ -19172,9 +19174,24 @@
           gain: '매물 숨은 정보(잠재·성장 여지·적성) 공개 · 오디션 후보 잠재 공개',
           cost: '유지비 1.5배 · 이적 매물 8→7명', upkeepK: 1.5 }
       ]
+    },
+    stadium: {
+      name: '경기장·상업', ico: '🏟️', expand: 10000, spec: 22000, upkeep: [0, 1200, 2400],
+      base: '기초 효과 — 경기 부수입 +280 · 승리 팬 +48% (현행 유지 · 팬클럽 흡수)',
+      branches: [
+        { k: 'commerce', name: '굿즈·상업', ico: '🛍️',
+          gain: '경기 부수입 +280→+520 · 승리 스폰서 수당 +10%',
+          cost: '팬 증가율 -20% (상업화 반발) · 공사 중 홈 3경기 매치데이 -30%' },
+        { k: 'fan', name: '팬 친화', ico: '📣',
+          gain: '승리 팬 +48%→+80% · 팬 입장료 보너스 상한 +10%→+14%',
+          cost: '경기 부수입 +280→+140 · 공사 중 홈 3경기 매치데이 -30%' },
+        { k: 'local', name: '지역 밀착', ico: '🤝',
+          gain: '스폰서 수당 +10% · 시즌 보드 목표 보상 +10%',
+          cost: '홈 매치데이 기본 -5% · 공사 중 홈 3경기 매치데이 -30%' }
+      ]
     }
   };
-  var FAC2_KEYS = ['training', 'academy', 'medical', 'scout'];
+  var FAC2_KEYS = ['training', 'academy', 'medical', 'scout', 'stadium'];
   function fac2Default() {
     var out = { v: 1 }, i;
     for (i = 0; i < FAC2_KEYS.length; i++) {
@@ -19199,6 +19216,8 @@
       if (f.buildUntil && (typeof f.buildUntil.season !== 'number' || typeof f.buildUntil.round !== 'number')) { f.buildUntil = null; }
       if (typeof f.branchSeason !== 'number' || !isFinite(f.branchSeason)) { f.branchSeason = 0; }
       if (typeof f.unpaid !== 'boolean') { f.unpaid = false; }
+      if (typeof f.homeCut !== 'number' || !isFinite(f.homeCut)) { f.homeCut = 0; }
+      f.homeCut = Math.max(0, Math.min(3, Math.round(f.homeCut)));
     }
     if (typeof d.fac2.v !== 'number') { d.fac2.v = 1; }
     return d.fac2;
@@ -19273,6 +19292,7 @@
       if (S.money < def.expand) { return { ok: false, why: '자금이 부족합니다. (필요 ' + fmt(def.expand) + ')' }; }
       S.money -= def.expand;
       f.tier = 1; f.branch = branch; f.branchSeason = S.season || 1; f.unpaid = false;
+      if (key === 'stadium') { f.homeCut = 3; } /* v237 — 공사 중 홈 3경기 매치데이 -30% */
       facStartBuild(key, 2);
       S.log.push('S' + S.season + ' ' + def.name + ' 확장 착공 — ' + facBranchDef(key, branch).name + ' (공사 2라운드 · ' + fmt(def.expand) + ')');
       return { ok: true, mode: 'expand', cost: def.expand, rounds: 2 };
@@ -19286,6 +19306,7 @@
       if (S.money < changeCost) { return { ok: false, why: '자금이 부족합니다. (필요 ' + fmt(changeCost) + ')' }; }
       S.money -= changeCost;
       f.branch = branch; f.branchSeason = S.season || 1; f.unpaid = false;
+      if (key === 'stadium') { f.homeCut = 3; }
       facStartBuild(key, 3);
       S.log.push('S' + S.season + ' ' + def.name + ' 갈래 변경 착공 — ' + facBranchDef(key, branch).name + ' (공사 3라운드 · ' + fmt(changeCost) + ')');
       return { ok: true, mode: 'change', cost: changeCost, rounds: 3 };
@@ -19413,6 +19434,36 @@
     if (facBranch('medical') !== 'prevent' || result !== 'L') { return 99; }
     return facTier('medical') >= 2 ? 11 : 12;
   }
+  /* ── v237 경기장·상업 갈래 효과 (프레스티지=구장 외형·수입 / 시설=수입의 성격) ── */
+  function facShopIncome() {
+    var b = facBranch('stadium'), t = facTier('stadium');
+    if (b === 'commerce') { return t >= 2 ? 640 : 520; }
+    if (b === 'fan') { return 140; }
+    return Math.max(0, facValue('shop')); /* 기초 +280 */
+  }
+  function facSponsorK() {
+    var b = facBranch('stadium'), t = facTier('stadium');
+    if (b === 'commerce' || b === 'local') { return t >= 2 ? 1.15 : 1.10; }
+    return 1;
+  }
+  function facFanWinK() {
+    var b = facBranch('stadium'), t = facTier('stadium');
+    if (b === 'fan') { return t >= 2 ? 1.96 : 1.80; } /* 승리 팬 +80%(특화 +96%) */
+    return 1 + facValue('fanclub') / 100; /* 기초 +48% */
+  }
+  function facFanGainK() { return facBranch('stadium') === 'commerce' ? 0.8 : 1; }
+  function facFanGateCap() {
+    if (facBranch('stadium') !== 'fan') { return FAN_GATE.cap; }
+    return facTier('stadium') >= 2 ? 0.16 : 0.14;
+  }
+  function facMdayBaseK() { return facBranch('stadium') === 'local' ? 0.95 : 1; }
+  function facBoardK() {
+    if (facBranch('stadium') !== 'local') { return 1; }
+    return facTier('stadium') >= 2 ? 1.15 : 1.10;
+  }
+  /* 공사 중 홈 매치데이 -30% — 남은 홈 경기 수(확장/갈래 변경 시 3) */
+  function facHomeCutLeft() { var f = fac2Of('stadium'); return f ? (f.homeCut || 0) : 0; }
+  function facHomeCutK() { return facHomeCutLeft() > 0 ? 0.7 : 1; }
   /* 유지비 라운드 정산 — 주급 정산 직후 호출. 못 내면 효과 정지, 내면 복구. */
   function facUpkeepSettle() {
     var i, key, bill, out = { bill: 0, paid: 0, short: 0, stopped: [], resumed: [] };
@@ -19462,7 +19513,8 @@
     var bd = facBranchDef(key, f.branch);
     var building = facBuilding(key), other = facAnyBuilding();
     var state = building
-      ? '🏗 공사 중 — 남은 ' + facBuildLeft(key) + '라운드 (공사 중 갈래 효과 정지)'
+      ? '🏗 공사 중 — 남은 ' + facBuildLeft(key) + '라운드 (공사 중 갈래 효과 정지)' +
+        (key === 'stadium' && f.homeCut > 0 ? ' · 홈 매치데이 -30% 남은 ' + f.homeCut + '경기' : '')
       : (f.unpaid ? '⚠ 유지비 미납 — 갈래 효과 정지 중 (라운드 정산 때 납부되면 복구)'
         : (bd ? bd.ico + ' ' + bd.name + ' 적용 중' : '아직 갈래를 고르지 않았습니다'));
     var btns = '';
@@ -20309,7 +20361,7 @@
     var cases = [
       { gf: 1, ga: 0 }, { gf: 1, ga: 1 }, { gf: 0, ga: 1 }
     ];
-    var shopBonus = Math.max(0, facValue('shop'));
+    var shopBonus = facShopIncome();
     var tv = DIV_TV[d] || 0;
     /* v174 ⑥ — 승격 첫 시즌 중계권 ×1.5 (finishMatch 와 같은 식) */
     if (d === 1 && S.promoFirst === S.season) { tv = Math.round(tv * 1.5); }
@@ -21296,7 +21348,7 @@
   var FAN_GATE = { per: 2000, k: 0.01, cap: 0.10 };
   function fanGateRate() {
     var n = Math.max(0, S.fans || 0);
-    return Math.min(FAN_GATE.cap, Math.floor(n / FAN_GATE.per) * FAN_GATE.k);
+    return Math.min(facFanGateCap(), Math.floor(n / FAN_GATE.per) * FAN_GATE.k); /* v237 — 팬 친화 상한 +14% */
   }
   function fanGateNextAt() {
     var step = Math.floor(Math.max(0, S.fans || 0) / FAN_GATE.per) + 1;
@@ -21312,14 +21364,15 @@
     var home = !(meta && meta.venueHome === false);
     var competitive = (kind === 'league' || kind === 'cup' || kind === 'cont' || kind === 'tower');
     if (deal && deal.k === 'win' && win) {
-      out.sponsor = Math.round((900 + tier.lv * 300 + shop * 45) * (1 + fan * 0.02));
+      out.sponsor = Math.round((900 + tier.lv * 300 + shop * 45) * (1 + fan * 0.02) * facSponsorK()); /* v237 */
     }
     if (competitive && home) {
-      var base = 1150 + shop * 130 + tier.lv * 260; /* v229 — 홈 매치데이 1400→1150, 원정 수당 신설로 격차 완화 */
+      var base = Math.round((1150 + shop * 130 + tier.lv * 260) * facMdayBaseK()); /* v229 홈 1150 · v237 지역 밀착 -5% */
       if (deal && deal.k === 'gate') { base = Math.round(base * 1.55); }
       /* v128 — 팬 수 비례 홈 입장료 보너스 (원정·컵 제외) */
       var fanGate = home && kind !== 'cup' ? fanGateRate() : 0;
-      out.mday = Math.round(base * (1 + fan * 0.015) * (1 + fanGate));
+      out.mday = Math.round(base * (1 + fan * 0.015) * (1 + fanGate) * facHomeCutK()); /* v237 — 공사 중 홈 -30% */
+      out.homeCut = facHomeCutLeft();
       out.fanGate = fanGate;
       out.fanGateAmt = fanGate ? out.mday - Math.round(base * (1 + fan * 0.015)) : 0;
       out.homeMatch = 1;
@@ -21343,6 +21396,8 @@
     if (v && out.homeMatch) {
       v.mday.matches += 1;
       v.mday.revenue += out.mday;
+      var sf = fac2Of('stadium'); /* v237 — 공사 홈 경기 1회 소모 */
+      if (sf && sf.homeCut > 0) { sf.homeCut -= 1; }
     }
     return out;
   }
@@ -21660,7 +21715,7 @@
            컨디션·회복 블록과 처방(드링크·파티) 블록을 구단 사무국에서 뺐다.
            사무국을 열면 1군 로스터가 바로 위에 온다. 회복 입구는 로비 CTA·킥오프 컨디션 시트 그대로. */
         formDramaHTML() + rosterHTML() +
-        ((DS.V107) ? v107ClubCardsHTML() : '') +
+        ((DS.V107) ? v107ClubCardsHTML() : '') + facCardHTML('stadium') +
         '<div class="card span2"><div class="card-head"><b>구단 꾸미기</b><span class="meta">이름 · 유니폼 · 엠블럼</span></div>' +
         '<div class="row" style="margin-bottom:6px"><input id="club-name-input" maxlength="12" value="' + esc(S.club.name) + '" style="flex:1 1 auto;height:32px;border-radius:9px;border:1px solid var(--line);padding:0 8px;font-size:11px;font-weight:700">' +
         '<button class="btn sm" data-act="rename">저장</button></div>' +
@@ -25775,7 +25830,7 @@
           if (d === 1 && S.promoFirst === S.season) { tv = Math.round(tv * 1.5); }
           var v42 = v42IncomeCalc('league', { venueHome: home }, gf > ga);
           var divK = (d === 2) ? V210.div2K : 1;
-          var shop = Math.max(0, facValue('shop'));
+          var shop = facShopIncome();
           return { base: base, tv: tv, shop: shop, mday: v42.mday || 0, sponsor: v42.sponsor || 0,
             real: cash(Math.round((base + tv + shop + v42.money) * divK)) };
         };
@@ -26644,7 +26699,7 @@
               var base = win ? (580 + gf * 60 + (gf - ga) * 40) : (draw ? 210 : 110 + gf * 30);
               var inc42 = v42Income('league', { venueHome: homeMatch }, win);
               /* k 를 인자로 받을 수 있게 해서 0.75와 0.62를 같은 상태로 비교한다(호진님 지시 검증) */
-              inc += Math.max(0, Math.round((base + (DIV_TV[div] || 0) + facValue('shop') + inc42.money) * k));
+              inc += Math.max(0, Math.round((base + (DIV_TV[div] || 0) + facShopIncome() + inc42.money) * k));
             }
             var prize = 0;
             if (prizeOn) {
@@ -27827,7 +27882,7 @@
         FAC2_KEYS.forEach(function (k) {
           var f = fac2Of(k);
           out.fac[k] = { tier: f.tier, branch: f.branch, active: facBranch(k), building: facBuilding(k),
-            left: facBuildLeft(k), unpaid: f.unpaid, upkeepSeason: facUpkeepSeason(k), upkeepRound: facUpkeepRound(k) };
+            left: facBuildLeft(k), unpaid: f.unpaid, homeCut: f.homeCut || 0, upkeepSeason: facUpkeepSeason(k), upkeepRound: facUpkeepRound(k) };
         });
         out.fx = { bias: facTrainBias(), condDelta: facCondDelta(), trainExpK: facTrainExpK(),
           formXpK: facFormXpK(), aptK: facAptK(), expK: facExpK(),
@@ -27835,7 +27890,12 @@
           youthSize: facYouthSize(), auditionN: facAuditionN(), promoMax: facPromoMax(), youthCost: youthCost(null),
           youthExpK: facYouthExpK(), reserveExpK: facReserveExpK(), youthAgeMax: facYouthAgeMax(),
           medDelta: facMedDelta(), restBonus: facRestBonus(), restNow: restGainNow(), drinkGain: facDrinkGain(),
-          gate: facGate(), pushK: facPushK(), condCapL: facCondCap('L') };
+          gate: facGate(), pushK: facPushK(), condCapL: facCondCap('L'),
+          shopIncome: facShopIncome(), sponsorK: facSponsorK(), fanWinK: facFanWinK(),
+          fanGainK: facFanGainK(), fanGateCap: facFanGateCap(), fanGateRate: fanGateRate(),
+          mdayBaseK: facMdayBaseK(), boardK: facBoardK(), homeCut: facHomeCutLeft(),
+          incomeHomeWin: v42IncomeCalc('league', { venueHome: true }, true),
+          incomeAwayWin: v42IncomeCalc('league', { venueHome: false }, true) };
         return out;
       },
       build: function (key, branch) { var r = facBuild(key, branch); save(); return r; },
