@@ -594,7 +594,7 @@
     /* v146 ① — 수비형 로우 블록은 슈팅 라인에 몸을 더 많이 넣는다 */
     if (v146Low(defSide)) { pB = clamp(pB * V146.lowBlockP * (V149.on ? V149.lowBlockShotK : 1), 0.05, 0.92); }
     /* v241 — 수비적 지시도 블록에 몸을 넣는다(로우 블록 정체성보다는 약하게) */
-    else if (defSide === 'home' && tac241Def()) { pB = clamp(pB * 1.45, 0.05, 0.92); }
+    else if (defSide === 'home' && tac241Def()) { pB = clamp(pB * 1.60, 0.05, 0.92); }
     if (!chance(pB)) { return false; }
     var atkSide = p.side, dirA = goalDir(atkSide);
     v82t.block[defSide] += 1;
@@ -5333,7 +5333,7 @@
        v146Low 는 포메이션·철학만 봐서 성향 지시가 이 판정에 닿지 않았다. */
     if (!v146Low(opp)) {
       if (!(opp === 'home' && tac241Def())) { return false; }
-      var rate241 = dist >= V54.boxD ? 0.24 : 0.15;
+      var rate241 = dist >= V54.boxD ? 0.50 : 0.34;
       if (!chance(rate241)) { return false; }
       V149.dbg.stifled[p.side] += 1;
       bubble(p, '💥 막힌다!', '#cfe8ff', 1.0);
@@ -13379,7 +13379,7 @@
        게겐은 압박이 실제로 붙은(pressed) 상대 자기 진영 패스에만 걸어, 대가(체력·뒷공간)와
        이득(높은 탈취·전개 차단)이 함께 있게 한다. */
     if (p.side === 'away' && tac241Def() && progressOf(p.side, q.y) > 0.76 && Math.abs(q.x - 50) < 32) {
-      base -= 0.05;
+      base -= 0.08;
     }
     if (p.side === 'away' && tac241Press() && pressed && progressOf(p.side, p.y) < 0.62) {
       base -= 0.055 * tac241Press();
@@ -14758,12 +14758,12 @@
     if (!V216.tac241) { return 0; }
     var m = touch.mentality, u = 0;
     if (side === 'home') {
-      if (kind === 'shot') { u += (m === 'allout' ? 0.30 : (m === 'attacking' ? 0.15 : 0)); }
-      if (kind === 'through') { u += (m === 'allout' ? 0.22 : (m === 'attacking' ? 0.11 : (m === 'defensive' ? -0.15 : 0))); }
+      if (kind === 'shot') { u += (m === 'allout' ? 0.30 : (m === 'attacking' ? 0.15 : (m === 'defensive' ? 0.25 : 0))); } /* 수비적: 찬스에선 주저 없이(역습 한 방) */
+      if (kind === 'through') { u += (m === 'allout' ? 0.22 : (m === 'attacking' ? 0.11 : (m === 'defensive' ? 0.12 : 0))); /* 수비적=역습 스루 */ }
     } else {
-      if (kind === 'shot') { u += (m === 'defensive' ? -0.42 : (m === 'allout' ? 0.18 : 0)); }
+      if (kind === 'shot') { u += (m === 'defensive' ? -0.60 : (m === 'allout' ? 0.18 : 0)); }
       if (kind === 'through') {
-        u += (m === 'defensive' ? -0.32 : (m === 'allout' ? 0.28 : (m === 'attacking' ? 0.14 : 0)));
+        u += (m === 'defensive' ? -0.08 : (m === 'allout' ? 0.28 : (m === 'attacking' ? 0.14 : 0)));
         u += tac241Press() * 0.14;   /* 압박이 벗겨지면 뒷공간 — 게겐의 대가 */
       }
     }
@@ -14787,6 +14787,7 @@
         /* v227 ③ — 늦게 세게 터지던 누적을 일찍·완만하게, 상한 0.65.
            초중반부터 기회가 분산되고 종반 폭발이 줄어든다. */
         ch226 = clamp((sterile226[side] - 4) / 10, 0, 0.65) * V216.chance226;
+        if (side === 'away' && tac241Def()) { ch226 *= 0.50; } /* v241 — 수비 블록은 무균 점유를 흡수한다 */
         if (ch226 > 0 && v216t) { v216t.chance227++; }
       } else {
         ch226 = clamp((sterile226[side] - 7) / 15, 0, 1) * V216.chance226;
@@ -17260,7 +17261,8 @@
        총공세: 침투 인원이 많아 마무리 질이 오르는 대신, 내주는 슛도 위험해진다(배후 노출).
        표시 xG 와 골 추첨이 같은 xg 를 쓰므로 둘 다 함께 움직인다. */
     if (V216.tac241) {
-      if (p.side === 'away' && tac241Def()) { xg *= distOld >= 18 ? 0.84 : 0.92; }
+      if (p.side === 'away' && tac241Def()) { xg *= distOld >= 18 ? 0.68 : 0.82; }
+      if (p.side === 'home' && tac241Def() && play.counterSide === 'home' && (play.counterT || 0) > 0) { xg *= 1.15; } /* 역습 한 방 */
       var atk241 = tac241Atk();
       if (atk241 > 0) {
         if (p.side === 'home') { xg *= 1 + (0.12 + (dist < V54.boxD ? 0.05 : 0)) * atk241; }
@@ -19276,7 +19278,7 @@
     if (V216.on && defender.pressNow) { pT *= V216.pressK218; }
     /* v241 — 게겐프레스 지시는 압박 접촉 탈취로, 수비적 지시는 자기 진영 경합으로 닿는다 */
     if (defender.side === 'home' && defender.pressNow && tac241Press()) { pT *= 1 + 0.24 * tac241Press(); }
-    if (defender.side === 'home' && tac241Def() && progressOf(carrier.side, ball.y) > 0.60) { pT *= 1.14; }
+    if (defender.side === 'home' && tac241Def() && progressOf(carrier.side, ball.y) > 0.60) { pT *= 1.22; }
     var tackleOK98 = chance(pT);
     if (!tackleOK98) { return; }
     if (defender.v130) {
