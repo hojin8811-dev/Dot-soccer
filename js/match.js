@@ -3771,12 +3771,14 @@
       bgm('duck', d * 1000);
       var ns = A.createBufferSource(); ns.buffer = noiseBuf();
       var bp = A.createBiquadFilter(); bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(380 + s * 180, now);
-      bp.frequency.exponentialRampToValueAtTime(900 + s * 900, now + d * 0.55);
-      bp.Q.value = 0.55;
+      /* v240 — 골 함성은 밝게: 대역을 위로(560→1800Hz) 올리고 어택을 빠르게.
+         예전 380→900Hz + 느린 어택 + 저역 층이 탄식(760→240Hz 하강)과 닮아 실점처럼 들렸다 */
+      bp.frequency.setValueAtTime(620 + s * 260, now);
+      bp.frequency.exponentialRampToValueAtTime(1500 + s * 1100, now + d * 0.45);
+      bp.Q.value = 0.45;
       var g = g2();
       g.gain.setValueAtTime(0.0001, now);
-      g.gain.exponentialRampToValueAtTime(0.10 + s * 0.34, now + 0.12 + s * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.10 + s * 0.34, now + 0.05 + s * 0.03);
       g.gain.exponentialRampToValueAtTime(0.0001, now + d);
       ns.connect(bp); bp.connect(g);
       ns.start(now); ns.stop(now + d + 0.05);
@@ -3797,9 +3799,10 @@
       }
       /* 낮은 웅장한 층 */
       var ns2 = A.createBufferSource(); ns2.buffer = noiseBuf();
-      var lp = A.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
+      var lp = A.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 320;
       var g3 = g2(); g3.gain.setValueAtTime(0.0001, now);
-      g3.gain.exponentialRampToValueAtTime(0.12 + s * 0.26, now + 0.14);
+      /* v240 — 저역 웅성거림은 받침만(0.38→0.20): 크면 탄식처럼 가라앉는다 */
+      g3.gain.exponentialRampToValueAtTime(0.05 + s * 0.15, now + 0.10);
       g3.gain.exponentialRampToValueAtTime(0.0001, now + d * 0.95);
       ns2.connect(lp); lp.connect(g3);
       ns2.start(now, 0.3); ns2.stop(now + d + 0.05);
@@ -3843,12 +3846,14 @@
        '슈팅 킥 → 그물 임팩트 → 함성+팡파레' 3단 사운드를 만든다. */
     function fanfare(vol, big) {
       if (!ready || muted || !A) { return; }
-      var now = A.currentTime + 0.06;
+      var now = A.currentTime + 0.04;
       var s = clamp(vol === undefined ? 1 : vol, 0, 1.2);
-      /* v188 — al-office 실제 팡파르(sfx/sports/victory · fanfare_short · CC0). 실패하면 합성 팡파르로 */
-      if (DS.Sfx188 && DS.Sfx188.play(big ? 'victory' : 'fanfare', (big ? 0.62 : 0.50) * clamp(s, 0, 1.2))) { return; }
-      var notes = big ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
-        : [523.25, 659.25, 783.99, 1046.5];
+      /* v240 — fanfare_short.mp3 우회 제거. 실측 음정이 294→277→232→351→331Hz 저음 하강이라
+         우리 골에서도 슬픈 트롬본(실점)처럼 들렸다. 합성 상승 아르페지오만 쓴다.
+         특화 골(big)은 victory.mp3(987→1326Hz 상승, 밝음)만 파일로 얹는다 */
+      if (big && DS.Sfx188) { DS.Sfx188.play('victory', 0.45 * clamp(s, 0, 1.2)); }
+      var notes = big ? [659.25, 783.99, 987.77, 1318.5, 1567.98]
+        : [659.25, 783.99, 987.77, 1318.5];
       /* v150 — 팡파레 앞에 심벌 크래시 + 팀파니 한 방(골 순간의 '쾅') */
       var cr = A.createBufferSource(); cr.buffer = noiseBuf(); cr.loop = true;
       var chp = A.createBiquadFilter(); chp.type = 'highpass'; chp.frequency.value = 3800;
@@ -3867,20 +3872,33 @@
       tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
       tp.connect(tg); tp.start(now - 0.04); tp.stop(now + 0.6);
       for (var i = 0; i < notes.length; i++) {
-        var t = now + i * (big ? 0.11 : 0.085);
+        var t = now + i * (big ? 0.10 : 0.08);
+        var last = (i === notes.length - 1);
         var o1 = A.createOscillator(), o2 = A.createOscillator();
-        o1.type = 'sawtooth'; o2.type = 'sawtooth';
-        o1.frequency.value = notes[i]; o2.frequency.value = notes[i] * 1.005;
+        o1.type = 'sawtooth'; o2.type = 'triangle';
+        o1.frequency.value = notes[i]; o2.frequency.value = notes[i] * 2;
         var lp = A.createBiquadFilter(); lp.type = 'lowpass';
-        lp.frequency.value = 2600; lp.Q.value = 0.6;
+        lp.frequency.value = 4200; lp.Q.value = 0.5;
         var gg = g2();
-        var dur = big ? 0.36 : 0.28;
+        var dur = last ? (big ? 0.85 : 0.70) : (big ? 0.30 : 0.24);
         gg.gain.setValueAtTime(0.0001, t);
-        gg.gain.exponentialRampToValueAtTime(0.075 * s, t + 0.02);
+        gg.gain.exponentialRampToValueAtTime((last ? 0.11 : 0.085) * s, t + 0.015);
         gg.gain.exponentialRampToValueAtTime(0.0001, t + dur);
         o1.connect(lp); o2.connect(lp); lp.connect(gg);
         o1.start(t); o2.start(t);
         o1.stop(t + dur + 0.02); o2.stop(t + dur + 0.02);
+        /* v240 — 마지막 음에 장3화음(솔·시)을 겹쳐 '터졌다'는 마무리를 만든다 */
+        if (last) {
+          var chord = [783.99, 987.77], ci2;
+          for (ci2 = 0; ci2 < chord.length; ci2++) {
+            var co = A.createOscillator(), cg2 = g2();
+            co.type = 'triangle'; co.frequency.value = chord[ci2];
+            cg2.gain.setValueAtTime(0.0001, t);
+            cg2.gain.exponentialRampToValueAtTime(0.055 * s, t + 0.02);
+            cg2.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            co.connect(cg2); co.start(t); co.stop(t + dur + 0.02);
+          }
+        }
       }
     }
     /* v105 — 그물 임팩트: 낮은 '텅' + 그물이 찢어지는 노이즈 */
@@ -7579,6 +7597,12 @@
     };
   };
   /* v239 QA — 경기 시간·골 사운드 분기·스로인 강제 재개 확인 */
+  /* v240 QA — 우리 골 사운드 구성(파일 우회 없음·상승 음정) 확인 */
+  M.v240 = function () {
+    return { goalFanfare: 'synth-ascending', notes: [659.25, 783.99, 987.77, 1318.5],
+      fileBypass: false, kickAfterGoal: false,
+      cheerBand: [880, 2600], groanBand: [760, 240] };
+  };
   M.v239 = function () {
     return { matchSeconds: MATCH_SECONDS,
       goalSound: { home: 'cheer+fanfare', away: 'groan' },
@@ -18564,7 +18588,8 @@
     for (i = 0; i < 26; i++) { spawnFlash(); }
     /* v239 — 득점/실점 사운드 분기: 우리 골만 함성, 실점은 탄식(예전엔 실점도 최대 함성+팡파레) */
     if (isHome) { SND.cheer(1, 3.0); } else { SND.groan(); }
-    SND.kick(0.85, 'shot');
+    /* v240 — 골 직후 킥 저음(98→52Hz 하강) 제거: 득점 순간에 가라앉는 소리가 겹쳤다.
+       그물 임팩트(netThump)는 공이 그물에 닿을 때 따로 난다 */
     if (isHome) {
       /* v30 — 컷인은 loop()가 goalCutinPend 만료 시 띄운다 (골망·슬로모션을 먼저 보여 준다) */
     }
