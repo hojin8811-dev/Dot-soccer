@@ -14328,7 +14328,7 @@
     wThrough: 1.05,      /* 스루(공간으로) 가산 배율 */
     wCross: 3.2,        /* 크로스 효용 배율(×crossBias) */
     wCut: 6.0,          /* 컷백 효용 배율 */
-    wDribble: 0.52,      /* v231 — 0.60→0.52 드리블 선택 쏠림 완화 */      /* 드리블/전진 효용 배율 */
+    wDribble: 0.44,      /* v238 — 0.52→0.44 실플레이 관전: 드리블 45.7% 쏠림을 패스 전개로 돌림 */      /* 드리블/전진 효용 배율 */
     temp: 0.12,          /* 소프트맥스 온도(능력 높을수록 낮아짐) */
     /* 오프더볼 공간 목표 */
     targetW: 0.75,       /* 공간 목표 블렌드 가중 */
@@ -14388,7 +14388,7 @@
     drain223: 0.82,   /* ⑤컨디션 하락 곡선 완화: 추가 소모 배율 */
     /* v224 — 덩어리별 A/B 가능(전부 qaV216 tune 중립화 가능) */
     comm224: 1,       /* ①자막 한 층만: 필 표시 중 해설 전부 억제·필 뜨면 해설 지움·'박스 안 1:1'은 진행도 0.82+에서만 */
-    cam224: 0.68,     /* ②중계 카메라 광각 배율: 터치라인·18명 이상 확보(1=중립) */
+    cam224: 0.62,     /* v238 — 0.68→0.62 실플레이 관전: 중계뷰를 더 넓혀 대형·간격이 보이게(1=중립) */
     badge224: 1,      /* ③배지: 세부스탯 85+ 핵심 선수만 크게 */
     half224: 1,       /* ④하프타임 시계: 추가시간을 후반으로 끌고 가지 않음(45분 고정) */
     /* v225 — 덩어리별 A/B 가능(전부 qaV216 tune 중립화 가능) */
@@ -14413,7 +14413,8 @@
     crossDur228: 0,   /* ①크로스 비행 연장 — A/B에서 득점·크로스 하락으로 되돌림(중립) */
     side228: 1,       /* ②좌우 균형: 팀별 루트 이력으로 덜 쓴 쪽 측면 효용 가산(0=중립) */
     goalK228: 1.20, /* v229 — 1.14→1.20 득점 절대량 소폭 상향 */    /* ④골 가뭄: 슛 전환 상향(초반 가중·종반 감쇠로 몰림 방지, 1=중립) */
-    label231: 1      /* v231 — 명패 정리: 핵심 팀당 1명·볼 근처만·GK는 볼 가까울 때만·컷인 중 핵심 명패 숨김 (0=중립) */
+    label231: 1,     /* v231 — 명패 정리: 핵심 팀당 1명·볼 근처만·GK는 볼 가까울 때만·컷인 중 핵심 명패 숨김 (0=중립) */
+    label238: 1      /* v238 — 경기 중 이름·역할·능력 명패/배지 전부 제거(0=중립, 이벤트 컷인은 유지) */
   };
   function blankV216() {
     return { dec: { home: 0, away: 0 },
@@ -14426,7 +14427,7 @@
       label225: 0, comm225Drop: 0, comm225Clear: 0, sitKill225: 0, routeGate225: 0,
       chance226: 0, sterile226: 0, route226: 0, label226: 0, comm226Clear: 0,
       label227: 0, route227: 0, chance227: 0, shotMin227: [0, 0, 0, 0],
-      route228: 0, side228: 0, goal228: 0, label231: 0 ,
+      route228: 0, side228: 0, goal228: 0, label231: 0, label238: 0,
       routeSide228: { home: { l: 0, r: 0 }, away: { l: 0, r: 0 } } };
   }
   var v216t = blankV216();
@@ -23211,7 +23212,8 @@
   /* v225 ① — 이름·롤·핵심 능력을 경기 중 토큰에서 바로 읽게 한다.
      볼 소유자는 큰 명패(이름·롤·최고 세부스탯), 85+ 핵심 선수와 GK는 작은 명패+능력 알약.
      22명 전원 라벨은 군집만 키우므로 핵심 선수로 제한한다. */
-  function label225On() { return !!(V216 && V216.on && V216.label225); }
+  function label238On() { return !!(V216 && V216.on && V216.label238); }
+  function label225On() { return !!(V216 && V216.on && V216.label225 && !V216.label238); }
   /* v231 — 명패는 주인공 위주로만: 핵심 선수는 볼 근처(34월드)일 때, GK는 볼이
      자기 쪽으로 왔을 때(40월드)만. 컷인이 떠 있는 동안은 핵심 명패를 접어
      큰 글자와 겹치지 않게 한다(볼 소유자 명패는 유지). */
@@ -24458,7 +24460,7 @@
     }
     /* v223 ④ — 개인능력 배지: 최고 세부스탯 75+ 선수는 토큰 가장자리에 색 점+한 글자
        (속/결/패/드/크/체/수 — 스피드 에이스·프리킥/크로스 전담·타겟맨이 화면에서 구분) */
-    if (V216 && V216.on && V216.badge223 && p.player && DS.subStats) {
+    if (V216 && V216.on && V216.badge223 && !V216.label238 && p.player && DS.subStats) {
       /* v224 ③ — 배지는 세부스탯 85+ 핵심 선수만, 대신 크게(색 점 수준 탈피) */
       var big224 = !!(V216.badge224);
       if (p._badge223 === undefined || p._badgeBig224 !== big224) {
@@ -24677,7 +24679,9 @@
        v97b ① — 이름표를 여기서 바로 그리면, 뒤이어 그리는 공(발 앞·발밑)이 이름 첫 글자를
        덮어 '조찬영'이 'ㅈ[⚽]영'처럼 읽혔다. 그래서 그리기를 **공 뒤로 미루고**(렌더 함수에서
        공을 다 그린 다음 drawNamePlate 호출), 공이 이름표 쪽으로 그려졌으면 그 아래로 내린다. */
-    if (isCarrier) {
+    if (label238On()) {
+      if (v216t) { v216t.label238++; }
+    } else if (isCarrier) {
       var bScr = scr(ball.x, ball.y), bA2 = ballAirLook();
       var bBottom = bScr.y - bA2.zpx - bA2.r * 0.35 + ballDrawR();   /* 그려진 공의 아래 끝 */
       var py0 = g.y + 4.2 * lk;
@@ -24770,7 +24774,7 @@
 
   /* ═════════ v128 — 경기장 올라운더 `ALL` 배지 ═════════ */
   function drawV128AllBadge(p, cx, cy, r, ringW) {
-    if (!V128.allBadge || !(p.player && p.player.allRounder)) { return; }
+    if (label238On() || !V128.allBadge || !(p.player && p.player.allRounder)) { return; }
     var uk = uiK();
     var ab = clamp(r * 0.52, 2.4 * uk, 6.0 * uk);
     var txt = 'ALL';
@@ -24797,6 +24801,7 @@
   function uiK() { return camMode === 'full' ? 1 : (TOKEN_SCALE_BROADCAST / 0.49); }
   /* 공 소유자 이름표 */
   function drawNamePlate(p, cx, y, tf) {
+    if (label238On()) { return; }
     var uk = uiK();
     var li225 = label225On() ? labelInfo225(p) : null;
     var lb = li225 ? 10 : clamp(SPR_H * 0.24 * txtScale(), 2.9 * uk, 8.0 * uk);
