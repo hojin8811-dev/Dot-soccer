@@ -3650,8 +3650,25 @@
       pas: clamp(Math.round(28 + t * 2.6 + pw * 4.4 + (w.t || 0) * 6), 20, 99),
       drb: clamp(Math.round(30 + t * 5.0 + s * 1.9), 20, 99),
       cro: clamp(Math.round(26 + t * 3.0 + s * 2.6 + ck * 1.0), 20, 99),
-      def: clamp(Math.round((base.def || 40) * 0.72 + pw * 2.2 + s * 0.6), 20, 99)
+      def: clamp(Math.round((base.def || 40) * 0.72 + pw * 2.2 + s * 0.6), 20, 99),
+      /* v241 — 시야(vis): 경기 엔진이 스루·판단 온도에서 읽는데 스탯 자체가 없어
+         전원 상수(하한)로 죽어 있었다. 기술·코너킥 감각 기반 + 개인 편차로 신설. */
+      vis: clamp(Math.round(27 + t * 4.6 + pw * 1.4 + (ck - 5) * 1.2), 20, 99)
     };
+    /* v241 — 개인 편차: 세부 스탯이 s/t/p 3축의 선형 파생뿐이라 같은 OVR 선수의
+       개성이 약했다. 선수 고정 해시로 스탯마다 ±5 편차를 줘 '결정력만 높은 선수',
+       '패스만 좋은 선수'가 실제로 갈리게 한다(평균 0이라 팀 전력은 그대로). */
+    (function () {
+      var seedStr = String(p.id || p.name || '') + '|' + pos;
+      var h = 2166136261, i2;
+      for (i2 = 0; i2 < seedStr.length; i2++) { h ^= seedStr.charCodeAt(i2); h = Math.imul(h, 16777619); }
+      var keys = ['spd', 'phy', 'fin', 'pas', 'drb', 'cro', 'def', 'vis'];
+      for (i2 = 0; i2 < keys.length; i2++) {
+        h = Math.imul(h ^ (h >>> 13), 16777619);
+        var off = ((h >>> 0) % 11) - 5;
+        o[keys[i2]] = clamp(o[keys[i2]] + off, 20, 99);
+      }
+    })();
     /* v54 — 레벨업·마일스톤으로 쌓인 특화 보너스(p.subB)를 더한다.
        v58 — 필드 선수는 GK 키(gk)를 만들지 않는다(옛 세이브에 남은 gk 보너스는 무시). */
     if (p.subB) {
