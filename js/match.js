@@ -3135,7 +3135,7 @@
       } catch (eV) { /* 무시 */ }
     }
     /* ⑦ 사운드 3단 — 슈팅 킥(발사 때) → 그물 임팩트(netHit) → 관중 함성+금관 팡파레(여기) */
-    try { SND.fanfare(ours ? 1 : 0.55, special); } catch (eS) { /* 무시 */ }
+    try { if (ours) { SND.fanfare(1, special); } } catch (eS) { /* 무시 */ }   /* v239 — 실점에 팡파레 금지 */
   }
 
   /* 골라인 통과 순간의 골드 플래시 — 임팩트 암전 → 팀 컬러 비네트. 화면 아래 HUD 는 살아 있음 */
@@ -7578,6 +7578,21 @@
       dbg: v15 ? (v15.dbg || []) : [], chk: v15 ? (v15.chk || 0) : 0, behind: v15 ? (v15.behind || 0) : 0
     };
   };
+  /* v239 QA — 경기 시간·골 사운드 분기·스로인 강제 재개 확인 */
+  M.v239 = function () {
+    return { matchSeconds: MATCH_SECONDS,
+      goalSound: { home: 'cheer+fanfare', away: 'groan' },
+      throwHold: 1.7, foulBase: V98.foulBase, foulDuel: V98.foulDuel };
+  };
+  M.qaThrowIn239 = function (side, x, y) {
+    if (!M.running) { return null; }
+    ball.x = (typeof x === 'number') ? x : 0; ball.y = (typeof y === 'number') ? y : MID_Y;
+    ball.carrier = null; ball.kind = 'idle'; ball.lastTouch = (side === 'home') ? 'away' : 'home';
+    doThrowIn(side || 'home', { x: ball.x, y: ball.y });
+    var sp = play.setpiece;
+    return sp ? { type: sp.type, side: sp.side, t: sp.t, ox: sp.ox, oy: sp.oy,
+      sit: play.sitKey, phase: play.phase } : null;
+  };
   M.stop = function () {
     M.running = false;
     cancelAnimationFrame(rafId);
@@ -8335,12 +8350,12 @@
     on: true,
     /* ① 반칙 */
     foulOn: true,
-    foulBase: 0.30,        /* 태클 상황 → 반칙 기본 확률(v97c 0.20) */
+    foulBase: 0.24,        /* v239 — 225초 압축 경기 체감: 0.30→0.24 */        /* 태클 상황 → 반칙 기본 확률(v97c 0.20) */
     foulBox: 0.06,         /* 박스 안 가산 */
     foulTough: 0.05,       /* 거친 선수(tough<4) 가산 */
-    foulMax: 0.46,
+    foulMax: 0.38,
     foulGap: 0.9,           /* 몸싸움 반칙 판정 간격(같은 수비수, 초) */
-    foulDuel: 0.22,         /* 압박이 붙는 순간의 반칙 확률(박스 안 1.5배) */
+    foulDuel: 0.15,        /* v239 — 0.22→0.15 */         /* 압박이 붙는 순간의 반칙 확률(박스 안 1.5배) */
     pkP: 0.30,             /* 박스 안 반칙 중 PK 로 이어지는 비율 — v156의 V156.on 이면 이 값을 쓰지 않고
                               무조건 PK(박스 안 프리킥 없음). 이 값은 v155 동작 A/B 대조용. */
     cardY: 0.24,           /* 반칙 → 경고 */
@@ -12615,7 +12630,7 @@
     if (progressOf(q.side, q.y) < 0.5) { return false; }
     var line = offsideLineY(q.side === 'home' ? 'away' : 'home');
     /* v39c — 후보 필터 마진 0.8 → 1.0 (라인에 붙어 선 동료에게 패스가 새지 않게) */
-    var beyond = q.side === 'home' ? (q.y < line - 1.0) : (q.y > line + 1.0);
+    var beyond = q.side === 'home' ? (q.y < line - 3.8) : (q.y > line + 3.8);   /* v239 — 후보 마진 1.0→3.8 */
     if (!beyond) { return false; }
     return q.side === 'home' ? (q.y < ball.y - 0.4) : (q.y > ball.y + 0.4);
   }
@@ -12625,7 +12640,7 @@
     var side = target.side;
     if (progressOf(side, target.y) < 0.5) { return null; }
     var line = offsideLineY(side === 'home' ? 'away' : 'home');
-    var beyond = side === 'home' ? (target.y < line - 1.8) : (target.y > line + 1.8);
+    var beyond = side === 'home' ? (target.y < line - 6.0) : (target.y > line + 6.0);   /* v239 — 판정 마진 1.8→6.0월드(약 4.1m): 경기당 5.25회 과다 완화 */
     if (!beyond) { return null; }
     var ahead = side === 'home' ? (target.y < ball.y - 0.4) : (target.y > ball.y + 0.4);
     if (!ahead) { return null; }
@@ -14412,7 +14427,7 @@
     route228: 1,      /* ①장면 가시성: 라벨 연장, 컷백 원터치 존을 박스 깊이까지(0=중립) */
     crossDur228: 0,   /* ①크로스 비행 연장 — A/B에서 득점·크로스 하락으로 되돌림(중립) */
     side228: 1,       /* ②좌우 균형: 팀별 루트 이력으로 덜 쓴 쪽 측면 효용 가산(0=중립) */
-    goalK228: 1.20, /* v229 — 1.14→1.20 득점 절대량 소폭 상향 */    /* ④골 가뭄: 슛 전환 상향(초반 가중·종반 감쇠로 몰림 방지, 1=중립) */
+    goalK228: 1.10   /* v239 — 오프사이드 완화로 늘어난 공격만큼 득점 전환 보정 1.20→1.10 */, /* v229 — 1.14→1.20 득점 절대량 소폭 상향 */    /* ④골 가뭄: 슛 전환 상향(초반 가중·종반 감쇠로 몰림 방지, 1=중립) */
     label231: 1,     /* v231 — 명패 정리: 핵심 팀당 1명·볼 근처만·GK는 볼 가까울 때만·컷인 중 핵심 명패 숨김 (0=중립) */
     label238: 1      /* v238 — 경기 중 이름·역할·능력 명패/배지 전부 제거(0=중립, 이벤트 컷인은 유지) */
   };
@@ -18547,7 +18562,8 @@
        v84 — 출렁임은 공이 그물에 실제로 닿는 순간(netHit)에 시작한다. */
     crowdUp(1);
     for (i = 0; i < 26; i++) { spawnFlash(); }
-    SND.cheer(1, 3.0);
+    /* v239 — 득점/실점 사운드 분기: 우리 골만 함성, 실점은 탄식(예전엔 실점도 최대 함성+팡파레) */
+    if (isHome) { SND.cheer(1, 3.0); } else { SND.groan(); }
     SND.kick(0.85, 'shot');
     if (isHome) {
       /* v30 — 컷인은 loop()가 goalCutinPend 만료 시 띄운다 (골망·슬로모션을 먼저 보여 준다) */
@@ -19400,7 +19416,7 @@
     if (v18t.throws.length > 40) { v18t.throws.shift(); }
     var taker = nearestNToBall(side, 4)[0] || nearestToBall(side, 999);
     if (taker && isGK(taker)) { taker = nearestNToBall(side, 2)[1] || taker; }
-    if (taker) { sendTo(taker, left ? 1.6 : WORLD_W - 1.6, y); }
+    if (taker) { sendTo(taker, left ? -1.4 : WORLD_W + 1.4, y); }   /* v239 — 던지는 선수는 터치라인 밖에 선다 */
     /* 주변 동료가 라인 안쪽으로 받으러 온다 */
     var recv = nearestNToBall(side, 3), k = 0, i, p;
     for (i = 0; i < recv.length; i++) {
@@ -19409,8 +19425,10 @@
       k++;
       sendTo(p, left ? clamp(6 + k * 9, 6, 34) : clamp(94 - k * 9, 66, 94), clamp(y + dir * (k === 1 ? 5 : -4), 6, WORLD_H - 6));
     }
-    beginSetpiece('throw', side, 1.1);
+    beginSetpiece('throw', side, 1.7);   /* v239 — 1.1초는 배속에서 패스처럼 지나가 스로인인지 못 읽었다 */
     play.stage = 'mid';
+    if (taker) { bubble(taker, '🙌 스로인!', '#bfe8ff', 1.6); setPose(taker, 'celebrate', 1.2); }
+    clearBanner(); bannerT = 0;   /* v239 — 배너가 떠 있으면 상황 필이 스킵돼 스로인이 안 보였다 */
     setSit('throw', teamShort(side) + ' 스로인', true);
     say('🙌 터치라인 밖으로 — ' + teamShort(side) + ' 스로인으로 경기가 재개됩니다.', 'normal');
   }
@@ -20105,7 +20123,7 @@
         var sox = ball.x, soy = ball.y;
         if (sp.type === 'throw') {
           /* v147 ⑤ — 예전엔 passer.x = 터치라인으로 '순간이동'시켰다(최대 50유닛) */
-          v147PlaceTaker(passer, sox <= 50 ? 1.2 : WORLD_W - 1.2, soy);   /* 터치라인 바로 안쪽 */
+          v147PlaceTaker(passer, sox <= 50 ? -1.2 : WORLD_W + 1.2, soy);   /* v239 — 터치라인 밖에서 던진다 */
         } else {
           v147PlaceTaker(passer, sox, soy - dir * 0.5);                   /* 골킥: 공 뒤에 선다 */
         }
@@ -21027,7 +21045,7 @@
     if (buffOf('offside') > 0 && ball.carrier && ball.carrier.side === 'away') {
       v18t.trapLive += 1;
       if (progressOf('away', ball.carrier.y) > 0.35) { v18t.trapZone += 1; }
-      if (progressOf('away', ball.carrier.y) > 0.35 && chance(dt * 0.9)) {
+      if (progressOf('away', ball.carrier.y) > 0.35 && chance(dt * 0.45)   /* v239 — 트랩 카드 자동 포획 빈도 절반 */) {
         var att = ball.carrier;
         bubble(att, '🚩 오프사이드!', '#9fd8ff', 1.6);
         say('🚩 오프사이드 선언! 수비 라인의 트랩이 통했습니다.', 'tackle');
