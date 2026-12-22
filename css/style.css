@@ -8232,3 +8232,12 @@ body:not(.lang-ko) .wk-badge .wk-b-wage { font-size: 9px; }
   .fac-grid { grid-template-columns: 1fr; }
   .fac-branch { min-height: 0; }
 }
+
+/* v242 — 국제대회 카드 대비: 뒤쪽 .card 크림 배경 규칙이 .cwc-card 남색을 덮고
+   .wc-card 는 배경 규칙 자체가 없어 밝은 글자가 크림 위에 얹혔다. 국기·나라명이 보이게 남색 고정. */
+.card.wc-card, .card.cwc-card {
+  background: linear-gradient(135deg, #1b2f5f 0%, #2a1a4a 100%);
+  border: 0; color: #eef2ff;
+}
+.card.wc-card .card-head b, .card.cwc-card .card-head b { color: #eef2ff; }
+.card.wc-card .card-head .meta, .card.cwc-card .card-head .meta { color: rgba(238, 242, 255, .88); }

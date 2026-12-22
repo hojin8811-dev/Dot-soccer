@@ -6844,14 +6844,14 @@
 
   /* ─────────── ① 대륙 챔피언스 토너먼트 — 오리지널 대륙 구단 ─────────── */
   var CONT_CLUBS = [
-    { id: 'ct_silk', name: '실크로드 유나이티드', short: '실크로드', strength: 74, formation: '4-2-3-1', emblem: 'bolt', kit: { shirt: '#b8452f', shorts: '#20262a', trim: '#f3e2bd' } },
-    { id: 'ct_aurora', name: '오로라 SC', short: '오로라', strength: 76, formation: '4-3-3', emblem: 'star', kit: { shirt: '#2f6fbf', shorts: '#12203a', trim: '#dff0d8' } },
-    { id: 'ct_tiger', name: '화이트 타이거즈', short: '타이거즈', strength: 78, formation: '5-3-2', emblem: 'shield', kit: { shirt: '#f4f1e4', shorts: '#2a3350', trim: '#c8432f' } },
-    { id: 'ct_sahar', name: '사하라 스콜', short: '스콜', strength: 80, formation: '4-4-2', emblem: 'sun', kit: { shirt: '#e0a020', shorts: '#4a3316', trim: '#fdf3d8' } },
-    { id: 'ct_north', name: '북방 철인단', short: '철인단', strength: 82, formation: '3-4-1-2', emblem: 'iron', kit: { shirt: '#40546a', shorts: '#1b2430', trim: '#cfe4f2' } },
-    { id: 'ct_cross', name: '남십자 유나이티드', short: '남십자', strength: 84, formation: '4-2-3-1', emblem: 'cross', kit: { shirt: '#2f8f62', shorts: '#152a20', trim: '#e9f6d5' } },
-    { id: 'ct_alpha', name: '알파 웨이브', short: '알파', strength: 86, formation: '4-3-3', emblem: 'wave', kit: { shirt: '#1c7a8c', shorts: '#0e2f38', trim: '#d8f6ff' } },
-    { id: 'ct_crown', name: '크라운 레전즈', short: '크라운', strength: 90, formation: '4-2-3-1', emblem: 'crown', kit: { shirt: '#6b2f8c', shorts: '#22102c', trim: '#f0d8ff' } }
+    { id: 'ct_silk', name: '실크로드 유나이티드', short: '실크로드', country: 'TW', strength: 74, formation: '4-2-3-1', emblem: 'bolt', kit: { shirt: '#b8452f', shorts: '#20262a', trim: '#f3e2bd' } },
+    { id: 'ct_aurora', name: '오로라 SC', short: '오로라', country: 'NL', strength: 76, formation: '4-3-3', emblem: 'star', kit: { shirt: '#2f6fbf', shorts: '#12203a', trim: '#dff0d8' } },
+    { id: 'ct_tiger', name: '화이트 타이거즈', short: '타이거즈', country: 'KR', strength: 78, formation: '5-3-2', emblem: 'shield', kit: { shirt: '#f4f1e4', shorts: '#2a3350', trim: '#c8432f' } },
+    { id: 'ct_sahar', name: '사하라 스콜', short: '스콜', country: 'EG', strength: 80, formation: '4-4-2', emblem: 'sun', kit: { shirt: '#e0a020', shorts: '#4a3316', trim: '#fdf3d8' } },
+    { id: 'ct_north', name: '북방 철인단', short: '철인단', country: 'DE', strength: 82, formation: '3-4-1-2', emblem: 'iron', kit: { shirt: '#40546a', shorts: '#1b2430', trim: '#cfe4f2' } },
+    { id: 'ct_cross', name: '남십자 유나이티드', short: '남십자', country: 'AR', strength: 84, formation: '4-2-3-1', emblem: 'cross', kit: { shirt: '#2f8f62', shorts: '#152a20', trim: '#e9f6d5' } },
+    { id: 'ct_alpha', name: '알파 웨이브', short: '알파', country: 'PT', strength: 86, formation: '4-3-3', emblem: 'wave', kit: { shirt: '#1c7a8c', shorts: '#0e2f38', trim: '#d8f6ff' } },
+    { id: 'ct_crown', name: '크라운 레전즈', short: '크라운', country: 'EN', strength: 90, formation: '4-2-3-1', emblem: 'crown', kit: { shirt: '#6b2f8c', shorts: '#22102c', trim: '#f0d8ff' } }
   ];
   DS.CONT_CLUBS = CONT_CLUBS;
   DS.contClubOf = function (id) {
@@ -7414,19 +7414,19 @@
      v60 ② — 100시즌 장기 순환: 세계 클럽 월드컵 · 특수 룰 시즌
      ═══════════════════════════════════════════════════════════════════════════ */
 
-  /* ── ②-a 세계 클럽 월드컵 — 대륙 챔피언스 우승/결승 진출 시 다음 시즌 해금 ──
+  /* ── ②-a 세계 클럽 월드컵 — 대륙 챔피언스 우승/결승 진출 시 다음 시즌 해금 (v242: country 부여 — 선수·감독 이름/국기) ──
      유럽·남미·아프리카·북중미 최강 구단 8팀 + 우리 구단(대륙 대표) 8강 단판 토너먼트.
      v124 — 대회 위계 정리: 클럽 월드컵은 **국가대표 월드컵 아래**다.
        클럽 월드컵 base 82~88 (실효 strength+8 = 90~96) < 국가대표 월드컵 base 86~93 (실효 94~101) */
   var CWC_CLUBS = [
-    { id: 'cwc_eu1', name: '레알 아스텔', short: '아스텔', region: '유럽', strength: 88, formation: '4-3-3', emblem: 'crown', kit: { shirt: '#f4f1e4', shorts: '#1b2430', trim: '#c8a83a' } },
-    { id: 'cwc_eu2', name: '노르드 하이드', short: '하이드', region: '유럽', strength: 87, formation: '4-2-3-1', emblem: 'shield', kit: { shirt: '#2f5fa8', shorts: '#101a2c', trim: '#d8e8ff' } },
-    { id: 'cwc_sa1', name: '리베르타드 델 수르', short: '리베르타드', region: '남미', strength: 86, formation: '4-2-2-2', emblem: 'star', kit: { shirt: '#e0c020', shorts: '#1d2418', trim: '#2f6f4a' } },
-    { id: 'cwc_sa2', name: '상파울루 아우루', short: '아우루', region: '남미', strength: 84, formation: '3-4-1-2', emblem: 'flame', kit: { shirt: '#c8432f', shorts: '#1d1d1d', trim: '#f6e6c8' } },
-    { id: 'cwc_af1', name: '카이로 피라미드', short: '피라미드', region: '아프리카', strength: 83, formation: '4-4-2', emblem: 'sun', kit: { shirt: '#d08a1e', shorts: '#241a10', trim: '#fff0c0' } },
-    { id: 'cwc_af2', name: '라고스 라이언스', short: '라이언스', region: '아프리카', strength: 82, formation: '5-3-2', emblem: 'claw', kit: { shirt: '#2a7a45', shorts: '#12241c', trim: '#e6f6c0' } },
-    { id: 'cwc_na1', name: '몬테레이 아길라', short: '아길라', region: '북중미', strength: 84, formation: '4-2-3-1', emblem: 'bolt', kit: { shirt: '#2f7a8a', shorts: '#10202a', trim: '#c8f0f6' } },
-    { id: 'cwc_na2', name: 'LA 선셋', short: '선셋', region: '북중미', strength: 82, formation: '4-3-3', emblem: 'wave', kit: { shirt: '#b8461e', shorts: '#1a1512', trim: '#ffd0a0' } }
+    { id: 'cwc_eu1', name: '레알 아스텔', short: '아스텔', region: '유럽', country: 'ES', strength: 88, formation: '4-3-3', emblem: 'crown', kit: { shirt: '#f4f1e4', shorts: '#1b2430', trim: '#c8a83a' } },
+    { id: 'cwc_eu2', name: '노르드 하이드', short: '하이드', region: '유럽', country: 'NL', strength: 87, formation: '4-2-3-1', emblem: 'shield', kit: { shirt: '#2f5fa8', shorts: '#101a2c', trim: '#d8e8ff' } },
+    { id: 'cwc_sa1', name: '리베르타드 델 수르', short: '리베르타드', region: '남미', country: 'AR', strength: 86, formation: '4-2-2-2', emblem: 'star', kit: { shirt: '#e0c020', shorts: '#1d2418', trim: '#2f6f4a' } },
+    { id: 'cwc_sa2', name: '상파울루 아우루', short: '아우루', region: '남미', country: 'BR', strength: 84, formation: '3-4-1-2', emblem: 'flame', kit: { shirt: '#c8432f', shorts: '#1d1d1d', trim: '#f6e6c8' } },
+    { id: 'cwc_af1', name: '카이로 피라미드', short: '피라미드', region: '아프리카', country: 'EG', strength: 83, formation: '4-4-2', emblem: 'sun', kit: { shirt: '#d08a1e', shorts: '#241a10', trim: '#fff0c0' } },
+    { id: 'cwc_af2', name: '라고스 라이언스', short: '라이언스', region: '아프리카', country: 'NG', strength: 82, formation: '5-3-2', emblem: 'claw', kit: { shirt: '#2a7a45', shorts: '#12241c', trim: '#e6f6c0' } },
+    { id: 'cwc_na1', name: '몬테레이 아길라', short: '아길라', region: '북중미', country: 'MX', strength: 84, formation: '4-2-3-1', emblem: 'bolt', kit: { shirt: '#2f7a8a', shorts: '#10202a', trim: '#c8f0f6' } },
+    { id: 'cwc_na2', name: 'LA 선셋', short: '선셋', region: '북중미', country: 'US', strength: 82, formation: '4-3-3', emblem: 'wave', kit: { shirt: '#b8461e', shorts: '#1a1512', trim: '#ffd0a0' } }
   ];
   DS.CWC_TIER = { label: '클럽 월드컵', rank: 2, base: [82, 88], eff: [90, 96] };
   DS.CWC_CLUBS = CWC_CLUBS;
