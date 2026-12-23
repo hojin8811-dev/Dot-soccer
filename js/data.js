@@ -4447,6 +4447,7 @@
   DS.WAGE_TOP_MULT = 1.10;
   DS.WAGE_ELITE_OVR = 80;
   DS.WAGE_ELITE_MULT = 1.22;
+  DS.WAGE_RARITY_MULT = { dong: 1, eun: 1.08, geum: 1.25, legend: 1.70 };
   DS.wageOf = function (p) {
     if (!p) { return 0; }
     var c = DS.WAGE_CFG;
@@ -4454,6 +4455,11 @@
     var raw = Math.pow(ovr / 55, c.exp) * c.base * c.fee * c.pre;
     if (ovr >= DS.WAGE_ELITE_OVR) { raw *= DS.WAGE_ELITE_MULT; }
     else if (ovr >= DS.WAGE_TOP_OVR) { raw *= DS.WAGE_TOP_MULT; }
+    /* v246 — 등급 프리미엄(사용자 제안 2026-12-23): 은 ×1.08 · 금 ×1.25 · 레전드 ×1.70.
+       S3까지 금카드 4~5장이 정상 흐름이라 금 프리미엄은 장당 시즌 약 800~1,100
+       (OVR65~70 기준) 수준으로 초반을 깨지 않고, 후반 금·레전드 다수 보유 시
+       선수단 주급 자체가 후반 싱크가 된다. 오픈 특별 카드는 프리미엄 면제. */
+    if (!p.openLegend) { raw *= DS.WAGE_RARITY_MULT[p.rarity] || 1; }
     return Math.max(c.min, Math.round(raw / 10) * 10);
   };
   /* 1군 선수단(선발 11 + 벤치 7) 라운드당 주급 합계.

@@ -215,3 +215,19 @@
     border-radius: 999px;
   }
 }
+
+/* v246 — 시즌 운영 철학 카드/시트: 남색 먹선 + 밝은 알약 (옻칠·금테 없음) */
+.phil-card { border: 2px solid #16324f; border-radius: 16px; background: linear-gradient(180deg, #fffdf4, #eef7ff); }
+.phil-card .card-head b { color: #16324f; }
+.phil-btn { border-radius: 999px; border: 2px solid #16324f; box-shadow: 0 3px 0 #16324f; }
+.phil-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #16324f; }
+.phil-branch { border: 2px solid #16324f; border-radius: 14px; background: #fffdf4; }
+.phil-branch.on { background: #ffe9c9; box-shadow: 0 3px 0 #16324f; }
+.phil-branch { color: #16324f; }
+.phil-branch b { color: #16324f; }
+.phil-branch .fac-gain { color: #1d7a3a; font-weight: 700; }
+.phil-branch .fac-cost { color: #b34a1f; font-weight: 700; }
+.phil-card .fac-state { color: #16324f; }
+.phil-card .fac-gain { color: #1d7a3a; }
+.phil-card .fac-cost { color: #b34a1f; }
+.phil-card .tiny.muted { color: #4a6076; }
