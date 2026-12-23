@@ -2427,7 +2427,7 @@
      (v69: 1.42 × 0.49 = 화면 지름 16.8px). 선수는 조막만하고 선수 사이·잔디가 넓게 보인다. */
   var TOKEN_SCALE_BROADCAST = 0.315;  /* v70: 0.49 → 0.30 · v96: 0.30 → 0.315 — 광각(2.30)만큼 얼굴을 조금 키워 화면 지름 17~18px 유지 */
   var TOKEN_SCALE_FULL = 0.66;        /* 전체뷰는 v66 그대로(줌 1.0 · 지름 15.8px) */
-  function tokenScale() { return camMode === 'full' ? TOKEN_SCALE_FULL : TOKEN_SCALE_BROADCAST * ((typeof V216 !== 'undefined' && V216 && V216.on && V216.cam224 && V216.cam224 !== 1) ? 1.42 : 1); } /* v224 광각만큼 토큰 보정 · v242 1.18→1.42(토큰 ×1.20) */
+  function tokenScale() { return camMode === 'full' ? TOKEN_SCALE_FULL : TOKEN_SCALE_BROADCAST * ((typeof V216 !== 'undefined' && V216 && V216.on && V216.cam224 && V216.cam224 !== 1) ? 1.18 : 1); } /* v224 광각만큼 토큰 보정 */
   /* v52 — 말풍선·이름표 글자는 토큰만큼 줄이지 않는다(읽혀야 하니까).
      v70 — 줌이 커진 만큼 글자 배율도 0.84 → 0.46 으로 내려 화면상 크기를 예전처럼 유지하고,
      최소값(flooor)도 같이 낮춰 이름표가 토큰보다 거대해지지 않게 했다. */
@@ -2440,7 +2440,7 @@
   /* v72 — 포켓리그 스토리 영상(공이 발끝에 딱 붙어 다니는 느낌)에 맞춰 축소.
      v71 2.15(선수 원의 약 55% · 화면 지름 11~12px) → 1.6(약 40% · 8~9px).
      선수 토큰(화면 18.8px)보다 확실히 작아 '큰 공을 밀고 간다'는 느낌이 사라진다. */
-  function ballBaseR() { return Math.max(2.1, (W / 108) * 0.34); } /* v242: 얼굴 원 확대에 맞춰 공 ×1.3 */    /* v72: 0.36 → 0.26 (−28%) */
+  function ballBaseR() { return Math.max(1.9, (W / 108) * 0.33); }    /* v72: 0.36 → 0.26, v243: 토큰 군집에서 공이 묻혀 0.33으로 복원+확대 */
   var heads = {};                 /* pic 번호 → { img, ready } — 피치 원형 토큰 초상화 */
   var headLeft = 0;               /* 아직 안 끝난 두상 로드 수 — 입장 게이트 */
   var ripples = [];               /* 액션 타격감 — 바깥으로 퍼지는 원형 파동 */
@@ -12295,6 +12295,10 @@
       if (simTime - (vp.t || 0) > 3.5) { ball.v130pass = null; return; }
         vp.done = true;
       if (vp.good) { v130t.gN = (v130t.gN || 0) + 1; } else { v130t.bN = (v130t.bN || 0) + 1; }
+      if (typeof v216t !== 'undefined' && v216t && vp.by && vp.by !== p) {
+        if (vp.easy) { v216t.easyN++; if (vp.by.side === p.side) { v216t.easyOk++; } }
+        else if (vp.hard) { v216t.hardN++; if (vp.by.side === p.side) { v216t.hardOk++; } }
+      }
       var by = vp.by;
       if (V200.on && by) {
         if (by.side === p.side) {
@@ -12490,6 +12494,11 @@
     }
     if (!isGK(p) && progressOf(p.side, p.y) < 0.62) { actionTimer *= V211.tempo213 * V211.passTempo215; } /* v213+v215 빌드업·중원 판단 가속=패스 수 증가 */
     else if (!isGK(p) && V211.on) { actionTimer *= V211.tempo214; } /* v214 파이널 서드 판단도 가속 */
+    /* v243 — 판단 간격을 늘려 공을 몰고 가는 시간을 만든다. 패스 횟수 -20%의 본체:
+       효용만 내리면 스루로 새고, 간격을 늘리면 캐리·몸싸움 장면이 생긴다. */
+    if (!isGK(p) && typeof V216 !== 'undefined' && V216.pass243) {
+      actionTimer *= progressOf(p.side, p.y) < 0.62 ? 1.45 : 1.05;
+    }
     /* v82 ④ — 윙어·측면 자원이 터치라인에서 공을 잡으면 같은 쪽 풀백이 터치라인으로 올라간다
        v146 ② — 측면 오버래핑 성향이면 발동 폭·확률을 뚜렷이 올린다(지시서: 오버래핑 0.1~0.7회 → 실제 빈도) */
     if (V82.on && !isGK(p) && play.phase === 'play' &&
@@ -13391,7 +13400,22 @@
       base += V130.shortBonus;
       v130t.shortN = (v130t.shortN || 0) + 1;
     }
+    /* v243 — 어이없는 미스 제거: 짧고·압박 없고·길목 트인 패스는 사실상 연결되고,
+       미스는 스루·롱·길목 막힌 어려운 패스에 몰린다. 판정 곡선(pas 90=90%)은 유지. */
+    var easy243 = dist <= V130.shortDist && !pressed && lane === 0 &&
+      (type === 'short' || type === 'wall' || type === 'progressive' || !type);
+    var hard243 = type === 'through' || type === 'switchLong' || type === 'longkick' ||
+      dist > 30 || lane >= 2 || (opp.player && opp.dist < 3.0);
+    p._v243easy = easy243; p._v243hard = hard243;
+    if (typeof V216 !== 'undefined' && V216.pass243) {
+      if (easy243) { base += 0.10; }
+      else if (hard243) { base -= 0.02; }
+      else { base += 0.05; }
+    }
     base *= stamK(p);
+    if (typeof V216 !== 'undefined' && V216.pass243 && easy243) {
+      base = Math.max(base, 0.94 * stamK(p));
+    }
     /* v159 ⑧ — 체력이 바닥이면 성공률도 조금 더 깎인다 */
     if (V159.on) { base -= V159.passCut * Math.min(1, v159Tired(p)); }
     return clamp(base, V130.passMin, V130.passMax);
@@ -13546,7 +13570,8 @@
     ball.v130by = p;
     /* v130 — 패스 성사 판정 토큰: 다음에 이 공을 **아군**이 잡으면 성공, **적**이 잡으면 실패.
        (엔진의 트래핑 지점과 무관하게 실제 축구식 '같은 편에게 연결'로 센다) */
-    ball.v130pass = { by: p, t: simTime, done: false, p: v130p, good: v130good };
+    ball.v130pass = { by: p, t: simTime, done: false, p: v130p, good: v130good,
+      easy: !!p._v243easy, hard: !!p._v243hard };
     if (p.v130) { p.v130.pt += 1; v130t.passTry[p.side] += 1; }
     err *= v130good ? V130.passGoodErr : V130.passBadErr;
     /* v145b — 실패로 뽑힌 패스도 **상대 발밑으로 직접 찍어 주지 않는다**(v130 의 v130Cut 직조준 폐지).
@@ -14597,7 +14622,7 @@
     drain223: 0.82,   /* ⑤컨디션 하락 곡선 완화: 추가 소모 배율 */
     /* v224 — 덩어리별 A/B 가능(전부 qaV216 tune 중립화 가능) */
     comm224: 1,       /* ①자막 한 층만: 필 표시 중 해설 전부 억제·필 뜨면 해설 지움·'박스 안 1:1'은 진행도 0.82+에서만 */
-    cam224: 0.72, /* v242: 0.62→0.72 (줌 ×1.16 · 토큰 보정 ×1.20 = 화면상 얼굴 지름 ×1.40) */     /* v238 — 0.68→0.62 실플레이 관전: 중계뷰를 더 넓혀 대형·간격이 보이게(1=중립) */
+    cam224: 0.62,     /* v238 — 0.68→0.62 실플레이 관전: 중계뷰를 더 넓혀 대형·간격이 보이게(1=중립) */
     badge224: 1,      /* ③배지: 세부스탯 85+ 핵심 선수만 크게 */
     half224: 1,       /* ④하프타임 시계: 추가시간을 후반으로 끌고 가지 않음(45분 고정) */
     /* v225 — 덩어리별 A/B 가능(전부 qaV216 tune 중립화 가능) */
@@ -14625,7 +14650,8 @@
     label231: 1,     /* v231 — 명패 정리: 핵심 팀당 1명·볼 근처만·GK는 볼 가까울 때만·컷인 중 핵심 명패 숨김 (0=중립) */
     label238: 1,     /* v238 — 경기 중 이름·역할·능력 명패/배지 전부 제거(0=중립, 이벤트 컷인은 유지) */
     move241: 1,      /* v241 — 이동 모델 재설계: 오프더볼 의도 커밋(인지 지연·개별 재사고·공간 탐색·도착 드리프트). 0=중립(기존 앵커 스프링) */
-    tac241: 1        /* v241 — 전술 트레이드오프: 수비적 실점 억제 / 총공세·라인·압박·측면의 대가. 0=중립 */
+    tac241: 1,       /* v241 — 전술 트레이드오프: 수비적 실점 억제 / 총공세·라인·압박·측면의 대가. 0=중립 */
+    pass243: 1       /* v243 — 패스 비중 -20%·쉬운 패스 성공 보장·태클/몸싸움 탈취 강화. 0=중립(롤백) */
   };
   function blankV216() {
     return { dec: { home: 0, away: 0 },
@@ -14639,6 +14665,7 @@
       chance226: 0, sterile226: 0, route226: 0, label226: 0, comm226Clear: 0,
       label227: 0, route227: 0, chance227: 0, shotMin227: [0, 0, 0, 0],
       route228: 0, side228: 0, goal228: 0, label231: 0, label238: 0,
+      pass243: 0, easyN: 0, easyOk: 0, hardN: 0, hardOk: 0, duel243: 0,
       routeSide228: { home: { l: 0, r: 0 }, away: { l: 0, r: 0 } } };
   }
   var v216t = blankV216();
@@ -14861,7 +14888,9 @@
         else if (fwd > 7) { u += ch226 * 0.16; }                    /* 라인 깨는 전진 */
         else if (fwd < 2 && pressure >= 6) { u -= ch226 * 0.30; }   /* 횡·후진 순환 감점 */
       }
-      add('pass', u + V216.passBase, q);
+      /* v243 — 일반 패스 효용을 내려 패스만 돌리는 전개를 줄인다(스루·크로스는 별도) */
+      add('pass', u + V216.passBase - (V216.pass243 ? 0.30 : 0), q);
+      if (V216.pass243 && v216t) { v216t.pass243++; }
       /* 스루: 받는 선수 앞 공간으로 — 라인 뒤 공간이 실제로 열렸을 때만 */
       if (!isGK(q) && qProg > 0.42 && fwd > 2) {
         var spX = clamp(q.x + (q.x - 50) * 0.12, 5, 95);
@@ -14871,7 +14900,8 @@
         if (spOpen > V216.throughOpenMin && spLane > 2.2) {
           var uTh = u * 0.55 + (v216Xg(q, spX, spY) * 2.6 + 0.30) * V216.wThrough * V216.throughK219
             * (sty.throughBias || 1) * (0.7 + vis * 0.6) * tac241K(side, 'through')
-            - clamp(1.1 - spLane / 5, 0, 1) * 0.5 + ch226 * 0.30 + tac241U(side, 'through'); /* v226·v231·v241 */
+            - clamp(1.1 - spLane / 5, 0, 1) * 0.5 + ch226 * 0.30 + tac241U(side, 'through')
+            - (V216.pass243 ? 0.10 : 0); /* v226·v231·v241 · v243 스루도 소폭 하향 */
           add('through', uTh, q);
         }
       }
@@ -14945,7 +14975,8 @@
       - (pressure < 4.5 ? 0.20 : 0) + bylineU
       /* v219 — 앞 공간이 열렸으면 중원에서도 전진 선택 가치 상향(무찬스 점유 해소) */
       + (prog > 0.42 && prog < 0.82 ? V216.driveK219 * clamp(aheadOpen / 9, 0, 1) : 0)
-      + ch226 * (prog > 0.45 ? 0.22 : 0); /* v226 막힌 점유에선 직접 몰고 들어간다 */
+      + ch226 * (prog > 0.45 ? 0.22 : 0) /* v226 막힌 점유에선 직접 몰고 들어간다 */
+      + (V216.pass243 ? 0.12 : 0); /* v243 — 패스 대신 몰고 가는 선택지 강화 */
     add('dribble', uDrib);
     if (!opts.length) { return false; }
     /* 소프트맥스 선택 — 시야·패스 능력 높을수록 최적에 가깝게 */
@@ -19275,7 +19306,13 @@
         progressOf(carrier.side, carrier.y) > 0.48) { pT *= V211.flankShield215; }
     /* v218 — 압박 접촉 현실화: 몸이 붙은 압박수는 실제로 공을 건드린다.
        태클이 팀당 2개 수준이라 압박이 라벨로만 보이던 것을 완화한다. */
-    if (V216.on && defender.pressNow) { pT *= V216.pressK218; }
+    if (V216.on && defender.pressNow) { pT *= V216.pressK218 * (V216.pass243 ? 1.55 : 1); }
+    /* v243 — 압박 담당이 아니어도 몸이 붙은 수비수는 어깨·몸싸움으로 공을 건드린다.
+       탈취가 패스미스(53회)에 묻혀 태클(9.6회)이 안 보이던 구조를 바로잡는다. */
+    if (V216.on && V216.pass243 && !defender.pressNow && dpx <= contactPx()) {
+      pT *= 1.9;
+      if (v216t) { v216t.duel243++; }
+    }
     /* v241 — 게겐프레스 지시는 압박 접촉 탈취로, 수비적 지시는 자기 진영 경합으로 닿는다 */
     if (defender.side === 'home' && defender.pressNow && tac241Press()) { pT *= 1 + 0.24 * tac241Press(); }
     if (defender.side === 'home' && tac241Def() && progressOf(carrier.side, ball.y) > 0.60) { pT *= 1.22; }
@@ -21891,7 +21928,9 @@
         }
       }
       /* 리시버 트래핑 */
-      if (ball.receiver && d2(ball.receiver, ball) < 2.6) {
+      /* v243 — 성공 판정 패스가 리시버 이동 때문에 닿지 않아 끊기던 것(성공 판정 중 36% 실제 실패):
+         리시버 트래핑 반경을 넓혀 '연결'로 읽히게 한다. 실패 판정은 종전 반경 그대로. */
+      if (ball.receiver && d2(ball.receiver, ball) < ((typeof V216 !== 'undefined' && V216.pass243 && ball.v130good) ? 3.8 : 2.6)) {
         var rv = ball.receiver, wt = oneTwo;
         var ckRecv = ball.crossKind;
         oneTwo = null;
@@ -23513,7 +23552,7 @@
 
   /* v97b ① — 화면에 실제로 그려지는 공 반지름(최소 3.4×uiK). 이름표를 공 아래로 비켜 놓을 때
      같은 값을 써야 "그려진 공"과 "그려진 이름표"가 겹치지 않는다. */
-  function ballDrawR() { return Math.max(3.4 * uiK(), ballAirLook().r); }
+  function ballDrawR() { return Math.max(4.4 * uiK(), ballAirLook().r); }   /* v243: 최소 반지름 3.4→4.4 (844×390에서 R≈5.5px) */
   /* v97b ① — 공 소유자 이름표는 공을 다 그린 뒤(공보다 위) 한 번만 그린다 */
   var carrierPlate = null;
   var corePlates225 = [];
@@ -23644,17 +23683,27 @@
     /* 바닥 그림자 — 공중에 뜨면 draw()가 고도 비례 그림자를 따로 그린다(중복 방지) */
     if (!airborne || groundY == null) {
       ctx.save();
-      var gg = ctx.createRadialGradient(x, gy, 0, x, gy, Math.max(1.6, r * 1.02));
-      gg.addColorStop(0, 'rgba(8,26,17,0.52)');
-      gg.addColorStop(0.62, 'rgba(8,26,17,0.34)');
-      gg.addColorStop(1, 'rgba(8,26,17,0)');
+      var gg = ctx.createRadialGradient(x, gy, 0, x, gy, Math.max(1.6, r * 1.25));
+      gg.addColorStop(0, 'rgba(5,20,13,0.66)');
+      gg.addColorStop(0.62, 'rgba(5,20,13,0.44)');
+      gg.addColorStop(1, 'rgba(5,20,13,0)');
       ctx.fillStyle = gg;
       ctx.beginPath();
-      ctx.ellipse(x, gy + r * 0.02, r * 0.98, r * 0.40, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, gy + r * 0.02, r * 1.22, r * 0.48, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
-    var R = Math.max(3.4 * uiK(), r);   /* v70 — 최소 반지름도 화면 배율에 맞춘다(중계뷰 2.1) */
+    var R = Math.max(4.4 * uiK(), r);   /* v70 최소 반지름 화면 배율, v243 3.4→4.4 가시성 */
+    /* v243 — 공 뒤 밝은 후광: 토큰이 겹치는 군집에서도 공 위치가 한눈에 읽히게.
+       슛 잔광(hot)과 별개로 항상 옅게 깔고, 테두리 링으로 윤곽을 분리한다. */
+    ctx.save();
+    var halo = ctx.createRadialGradient(x, y, R * 0.55, x, y, R * 2.15);
+    halo.addColorStop(0, 'rgba(255,246,200,0.34)');
+    halo.addColorStop(0.55, 'rgba(255,246,200,0.16)');
+    halo.addColorStop(1, 'rgba(255,246,200,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(x, y, R * 2.15, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
     /* v50 ② — 구르는 방향·속도·커브에 따라 실제로 도는 무늬 (좌표 유도 → 회전각 누적) */
     var spin = (ball.rot || 0);
     /* v83 — 슛은 주횫색 불꽃이 아니라 흰 빛무리만 두고, 속도 잔상(drawShotTrail)이 꼬리를 만든다 */
@@ -23675,9 +23724,14 @@
     bg.addColorStop(1, '#c9d7c6');
     ctx.beginPath(); ctx.arc(x, y, R, 0, TAU);
     ctx.fillStyle = bg; ctx.fill();
-    /* ② 얇은 외곽선 — 밝은 잔디·그림자 위에서도 윤곽이 선다 */
-    ctx.lineWidth = Math.max(0.55, R * 0.12);
-    ctx.strokeStyle = 'rgba(15,36,25,0.88)';
+    /* ② 외곽선 — v243 두껍고 진하게(0.12R→0.22R): 흰 공이 흰 유니폼·밝은 잔디와 분리되게 */
+    ctx.lineWidth = Math.max(1.0, R * 0.22);
+    ctx.strokeStyle = 'rgba(6,22,15,0.96)';
+    ctx.stroke();
+    /* ②-b 밝은 분리 링 — 어두운 토큰 위에 겹칠 때 공 둘레를 띄운다 */
+    ctx.beginPath(); ctx.arc(x, y, R + Math.max(0.8, R * 0.16), 0, TAU);
+    ctx.lineWidth = Math.max(0.8, R * 0.15);
+    ctx.strokeStyle = 'rgba(255,240,185,0.60)';
     ctx.stroke();
     /* ③ 무늬 — 공 안쪽만 보이게 클립해 그린다 */
     ctx.save();
