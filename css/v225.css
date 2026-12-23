@@ -145,3 +145,73 @@
   #screen-home .lb-hero-fig { height: 58%; }
   #screen-home .lbp-scout .lbp-form { max-width: 38%; }
 }
+
+/* ═════════════ 경기 화면 UI 정리 (844×390 가로 기준, 낮은 가로 전용) ═════════════
+   ① 우측 카드 패널 24%(203px) → 168px(19.9%): 남긴 폭은 피치가 쓴다
+      (ResizeObserver가 캔버스를 다시 맞춘다). 카드 얼굴·여백만 줄이고
+      이름·코스트·터치 높이(카드 40px+, 지시/교체 40px)는 그대로 둔다.
+   ② 상단 바: 대회 배지(저우선·중복 맥락)는 낮은 가로에서 접고, 도구 버튼을
+      알약으로 묶어 팀명·스코어·시계가 먼저 읽히게 한다.
+   ③ 피치 위 DOM 라벨(상황 필·발동 스트립·상성 칩·팁)은 진한 남색 반투명
+      알약으로 통일해 선수 위에서도 글자가 묻히지 않고, 피치를 덜 가린다.
+   색: 옻칠·금테 습관 금지(2026-12-23 정정) — 진한 남색/먹선 + 라임·하늘·주황 알약.
+   기존 초록 피치와 이질감 없도록 글자색·액센트는 기존 값을 유지한다. */
+@media (orientation: landscape) and (max-height: 470px) {
+  /* ── ① 우측 패널 축소 ── */
+  #screen-match .m-side {
+    flex: 0 0 168px; min-width: 160px; max-width: 176px;
+    background: linear-gradient(180deg, rgba(13, 34, 64, .98), rgba(8, 22, 44, .99));
+    border-left: 1px solid rgba(159, 216, 255, .22);
+  }
+  #screen-match .m-side .tcard.v7 { padding: 2px 4px; gap: 4px; border-radius: 9px; }
+  #screen-match .m-side .tcard.v7 .tc-face { width: 38px; height: 32px; }
+  #screen-match .m-side .tcard.v7 .nm { font-size: 9.5px; }
+  #screen-match .m-side .tcard.v7 .tag { font-size: 6px; }
+  #screen-match .m-side .m-live .lv-rate { gap: 3px; font-size: 7px; flex-wrap: nowrap; overflow: hidden; }
+  #screen-match .m-side .m-live .lv-rate .rt { padding: 1px 3px; white-space: nowrap; }
+  #screen-match .m-side .m-actrow { gap: 4px; }
+  #screen-match .m-side .m-actrow .m-sub { padding: 0 6px; font-size: 10px; border-radius: 999px; }
+  /* 지시 스트립 전체가 버튼이라 '조작 ›'는 중복 — 접어 4항목 글자 자리를 넓힌다 */
+  #screen-match .m-side .tl-go { display: none; }
+  #screen-match .m-side .tl-strip { border-radius: 999px; padding: 0 7px; }
+
+  /* ── ② 상단 바 정리 ── */
+  #screen-match .m-top {
+    gap: 5px; padding: 0 6px;
+    background: linear-gradient(180deg, rgba(16, 41, 79, .99), rgba(9, 25, 50, .99));
+    border-bottom: 1px solid rgba(159, 216, 255, .22);
+  }
+  #screen-match .m-top .mt-comp { display: none; }
+  #screen-match .m-top .mt-team canvas { width: 17px; height: 20px; }
+  #screen-match .m-top .mt-name { font-size: 11px; max-width: 170px; }
+  #screen-match .m-top .mt-tools {
+    gap: 3px; padding: 0 2px; height: 30px; box-sizing: border-box; border-radius: 999px;
+    background: rgba(4, 14, 32, .55);
+    border: 1px solid rgba(159, 216, 255, .16);
+  }
+  #screen-match .m-top .tbtn { height: 28px; padding: 0 6px; border-radius: 999px; font-size: 9.5px; }
+  #screen-match .m-top .tbtn.view { min-width: 0; }
+  #screen-match .m-top .tbtn.ico { width: 26px; padding: 0; }
+  #screen-match .m-top .tbtn.danger { color: #ffc4a3; border-color: rgba(255, 138, 61, .55); }
+  #screen-match .m-top .seg.mini button { height: 26px; min-width: 23px; padding: 0 3px; border-radius: 999px; }
+  #screen-match .m-ticker {
+    background: rgba(7, 20, 42, .98);
+    border-top: 1px solid rgba(159, 216, 255, .18);
+  }
+
+  /* ── ③ 피치 위 라벨: 남색 반투명 알약 ── */
+  #screen-match .pitch-wrap .sit {
+    left: 6px; top: 5px; min-height: 19px; padding: 2px 8px;
+    max-width: 48%; border-radius: 999px;
+    background: rgba(8, 22, 44, .78);
+    border: 1px solid rgba(159, 216, 255, .45);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+  }
+  #screen-match .pitch-wrap .sit span { min-width: 0; }
+  #screen-match .pitch-wrap .tac-pill,
+  #screen-match .pitch-wrap .m-matchup,
+  #screen-match .pitch-wrap .m-tip47 {
+    background: rgba(8, 22, 44, .82);
+    border-radius: 999px;
+  }
+}
