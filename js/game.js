@@ -873,11 +873,28 @@
      페이지를 떠날 때(beforeunload·visibilitychange) 부르는 save() 가 방금 갈아끼운 세이브를
      되돌려 쓰면 슬롯 전환이 취소되기 때문이다. */
   var SAVE_LOCK = 0;
+  /* v245 — 세이브 백업 로테이션(감사 B1). 덮어쓰기 전에 직전 정상본을 KEY+'.bak' 에 남긴다.
+     세이브가 커서 매 save 마다 복사하면 쓰기량이 2배가 되므로 60초에 한 번만 회전한다
+     (첫 저장은 무조건 회전해 백업이 없는 상태를 만들지 않는다). 깨진 값은 백업으로 덮지 않는다. */
+  var SAVE_BAK_AT = 0;
+  function saveBakRotate(key) {
+    var now = Date.now();
+    if (SAVE_BAK_AT && now - SAVE_BAK_AT < 60000) { return; }
+    try {
+      var prev = global.localStorage.getItem(key);
+      if (!prev) { return; }
+      var pd = JSON.parse(prev);
+      if (!pd || typeof pd.v !== 'number' || pd.v < 3 || !pd.squad || !pd.club) { return; }
+      global.localStorage.setItem(key + '.bak', prev);
+      SAVE_BAK_AT = now;
+    } catch (eBak) { /* 백업 실패가 본 저장을 막지 않는다 */ }
+  }
   function save() {
     if (SAVE_LOCK) { return false; }
     try {
       /* v104 — 새 세이브는 saveFormat 을 가지고 태어난다 — 다음에 켤 때 정리 대상으로 다시 잡히지 않게 */
       if (S && typeof S.saveFormat !== 'number') { S.saveFormat = SAVE_FORMAT; }
+      saveBakRotate(slotKeyOf(ACTIVE_SLOT));
       global.localStorage.setItem(slotKeyOf(ACTIVE_SLOT), JSON.stringify(S));
       SAVE_FAILED = 0;
       SAVE_ERR_MSG = '';
@@ -1025,9 +1042,27 @@
 
   function load() {
     try {
-      var raw = localStorage.getItem(slotKeyOf(ACTIVE_SLOT));
+      var saveKey245 = slotKeyOf(ACTIVE_SLOT);
+      var raw = localStorage.getItem(saveKey245);
       if (!raw) { return null; }
-      var d = JSON.parse(raw);
+      var d = null;
+      try { d = JSON.parse(raw); } catch (eParse245) { d = null; }
+      /* v245 — 깨진 세이브가 조용히 새 게임으로 덮이지 않게(감사 B1, IAP v230 패턴):
+         ① 깨진 원본은 KEY+'.corrupt' 에 보존 ② KEY+'.bak' 정상본이 있으면 그걸로 복구해
+         본 키에도 되돌려 쓴다 ③ 백업도 없으면 플래그를 남겨 boot() 이 덮어쓰기 전에 묻는다. */
+      if (!d || typeof d.v !== 'number' || d.v < 3 || !d.squad || !d.lineup || !d.club) {
+        try { localStorage.setItem(saveKey245 + '.corrupt', raw); } catch (eC245) { /* 보존 실패 무시 */ }
+        global.__DS_SAVE_CORRUPT = 1;
+        var bakRaw245 = null;
+        try { bakRaw245 = localStorage.getItem(saveKey245 + '.bak'); } catch (eB245) { bakRaw245 = null; }
+        var bd245 = null;
+        if (bakRaw245) { try { bd245 = JSON.parse(bakRaw245); } catch (eBP245) { bd245 = null; } }
+        if (bd245 && typeof bd245.v === 'number' && bd245.v >= 3 && bd245.squad && bd245.lineup && bd245.club) {
+          d = bd245;
+          global.__DS_SAVE_RECOVERED = 1;
+          try { localStorage.setItem(saveKey245, bakRaw245); } catch (eR245) { /* 되돌려 쓰기 실패해도 메모리 복구는 진행 */ }
+        } else { return null; }
+      }
       /* v90 [B-03] — 구세이브 검사(d.v !== 3..7)는 상위 버전 세이브를 통째로 버렸다.
          이제 v3 이상 숫자면 읽고, 알 수 없는 필드는 각 보정 함수가 채운다(미래 버전 세이브 소실 방지). */
       if (!d || typeof d.v !== 'number' || d.v < 3 || !d.squad || !d.lineup || !d.club) { return null; }
@@ -24088,6 +24123,7 @@
       if (!S || !S.bankruptPending) { closeModal(); return; }
       var bslot = ACTIVE_SLOT;
       try { localStorage.removeItem(slotKeyOf(bslot)); } catch (eBG) { /* 사생활 보호 모드 등 — 무시 */ }
+      try { localStorage.removeItem(slotKeyOf(bslot) + '.bak'); localStorage.removeItem(slotKeyOf(bslot) + '.corrupt'); } catch (eBG245) { /* 무시 */ }
       ACTIVE_SLOT = bslot;
       try { localStorage.setItem(SLOT_PTR_KEY, String(bslot)); } catch (eBG2) { /* 무시 */ }
       defaultState();
@@ -24132,6 +24168,7 @@
     if (act === 'resetgo') {
       /* v94 — 지금 플레이 중인 슬롯만 비운다(다른 슬롯의 구단은 그대로) */
       localStorage.removeItem(slotKeyOf(ACTIVE_SLOT));
+      try { localStorage.removeItem(slotKeyOf(ACTIVE_SLOT) + '.bak'); localStorage.removeItem(slotKeyOf(ACTIVE_SLOT) + '.corrupt'); } catch (eR245) { /* v245 초기화 시 백업도 함께 */ }
       ACTIVE_SLOT = 1;
       try { localStorage.setItem(SLOT_PTR_KEY, '1'); } catch (eR) { /* 무시 */ }
       defaultState();
@@ -24311,7 +24348,19 @@
       if (ACTIVE_SLOT > 1 && !(DS.IAP && DS.IAP.ownsSlot && DS.IAP.ownsSlot(ACTIVE_SLOT))) { ACTIVE_SLOT = 1; }
     } catch (eSlot) { ACTIVE_SLOT = 1; }
     var saved = load();
-    if (saved) { S = saved; } else { defaultState(); save(); }
+    if (saved) { S = saved; } else {
+      /* v245 — 손상 세이브 + 백업 없음: 원본은 .corrupt 에 보존된 상태로 새 구단을 시작하고,
+         아래 토스트로 반드시 알린다(조용한 덮어쓰기 금지). confirm() 은 WebView 에서 조용히
+         false 가 되는 문제가 있어(v120) 부팅 경로에서는 쓰지 않는다. */
+      defaultState(); save();
+    }
+    if (global.__DS_SAVE_RECOVERED) {
+      global.__DS_SAVE_RECOVERED = 0; global.__DS_SAVE_CORRUPT = 0;
+      try { setTimeout(function () { toast('저장 데이터가 손상되어 직전 백업에서 복구했습니다'); }, 600); } catch (eT245) { /* 무시 */ }
+    } else if (global.__DS_SAVE_CORRUPT) {
+      global.__DS_SAVE_CORRUPT = 0;
+      try { setTimeout(function () { toast('저장 데이터가 손상되어 새 구단으로 시작합니다 (손상 원본은 따로 보관됨)'); }, 600); } catch (eT245b) { /* 무시 */ }
+    }
     /* v207 ⑤ — 예전에 무료로 들어 있던 유료 폭죽(황금 불꽃)을 내린다(구매·체험권이 아니면) */
     try { if (S && fireOwnedPurge()) { save(); } } catch (eFP2) { /* 무시 */ }
     /* v198 ② — 부팅 때 선수 배열 정합성: 중복 id · 선수단에 없는 벤치/선발 id(유령) · 선발 슬롯 초과만 정리한다.
