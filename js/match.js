@@ -23192,15 +23192,44 @@
       ctx.ellipse(lg.x, lg.y, s.x * (2.2 + pulse * 1.4), s.y * (2.2 + pulse * 1.4) * 0.45, 0, 0, TAU);
       ctx.stroke();
       if (lsp.aim) {
-        ctx.globalAlpha = 0.75;
-        ctx.fillStyle = '#ffe28a';
-        ctx.font = '900 ' + (9.5 * uiK()).toFixed(1) + 'px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(v180Txt(short(lsp.aim.name || '타깃')), lg.x, lg.y - s.y * 3.2);
+        tagPill245(v180Txt(short(lsp.aim.name || '타깃')), lg.x, lg.y - s.y * 3.6,
+          '#ffe28a', 'rgba(255,226,138,0.85)', 8.5 * uiK(), 0.9);
       }
     }
     ctx.restore();
     void nearX; void farX; void k2; void kk2;
+  }
+
+  /* 경기 화면 UI 정리 — 피치 위 텍스트 라벨 공통 알약.
+     예전엔 '봉쇄 대상'(화면 글자 ~19px)·'압박 ×2'·오프사이드 트랩·타깃 이름이
+     배경 없이 선수 위에 직접 찍혀, 선수와 겹치면 글자가 묻히고 화면이 어수선했다.
+     진한 남색 반투명 알약 + 먹선 테두리로 통일하고, 카메라가 패닝돼 라벨이
+     화면 밖으로 나가면 보이는 범위 안으로 끌어온다(선·링 위치는 그대로). */
+  function tagPill245(text, x, y, fg, border, fontPx, alpha) {
+    var uk = uiK();
+    ctx.save();
+    ctx.font = '900 ' + fontPx.toFixed(1) + 'px system-ui, sans-serif';
+    var tw = ctx.measureText(text).width;
+    var pw = tw + 11 * uk, ph = fontPx + 6.5 * uk;
+    var halfW = W / (2 * Math.max(0.2, cam.z));
+    var cx = clamp(x, cam.x - halfW + pw / 2 + 2, cam.x + halfW - pw / 2 - 2);
+    var halfH = H / (2 * Math.max(0.2, cam.z));
+    var cy = clamp(y, cam.y - halfH + ph / 2 + 2, cam.y + halfH - ph / 2 - 2);
+    ctx.globalAlpha = (alpha == null ? 0.92 : alpha);
+    ctx.fillStyle = 'rgba(8,22,44,0.86)';
+    roundRect(cx - pw / 2, cy - ph / 2, pw, ph, ph / 2);
+    ctx.fill();
+    ctx.strokeStyle = border;
+    ctx.lineWidth = Math.max(0.7, 1.1 * uk);
+    roundRect(cx - pw / 2, cy - ph / 2, pw, ph, ph / 2);
+    ctx.stroke();
+    ctx.fillStyle = fg;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, cx, cy + 0.4);
+    ctx.restore();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
   }
 
   /* v29 ② — 세트피스 타깃 라벨: 선수 토큰 위에 그려야 가려지지 않는다 */
@@ -23337,14 +23366,8 @@
     }
     /* 트리거 — 스턴 걸린 상대 머리 위 별 + '2연속 압박' 표식 */
     if (d.fx === 'trigger') {
-      ctx.save();
-      ctx.globalAlpha = a * 0.9;
-      ctx.fillStyle = hexA(col, 0.95);
-      ctx.font = '900 ' + (7 * uiK()).toFixed(1) + 'px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(v180Txt('압박 ×2'), g.x, g.y - s.y * 9.5);
-      ctx.textAlign = 'left';
-      ctx.restore();
+      tagPill245(v180Txt('압박 ×2'), g.x, g.y - s.y * 9.5,
+        '#ffd9c4', hexA(col, 0.9), 8 * uiK(), a * 0.95);
     }
   }
 
@@ -23559,16 +23582,13 @@
       ctx.moveTo(bx + 3.2, by - 3.2); ctx.lineTo(bx - 3.2, by + 3.2);
       ctx.stroke();
     }
-    ctx.globalAlpha = a * 0.72;
-    ctx.fillStyle = hexA(col, 0.9);
-    /* v149 ⑤ — 폰 가로에서 4.5px 로 그려져 읽히지 않던 '봉쇄 대상' 라벨을 2배로 키운다 */
-    ctx.font = '900 ' + (7 * uiK() * (V149.on ? V149.blockTagScale : 1)).toFixed(1) + 'px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    /* v147 ⑥ — '고립'만 적으면 선수가 서 있는 버그로 오해된다. 이건 원톱 봉쇄 카드의 효과다. */
-    var lab147 = V147.on ? ('\ubd09\uc1c4 \ub300\uc0c1 ' + short(tgt.name)) : '\uace0\ub9bd';
-    ctx.fillText(v180Txt(lab147), g.x, g.y - s.y * 10.5);
-    ctx.textAlign = 'left';
     ctx.restore();
+    /* v147 ⑥ — '고립'만 적으면 선수가 서 있는 버그로 오해된다. 이건 원톱 봉쇄 카드의 효과다.
+       UI 정리 — 배경 없는 ~19px 글자가 선수들을 덮던 것을 남색 알약(~12px)으로 바꾼다.
+       (v149 ⑤의 2배 확대는 알약 배경이 생겨 가독성이 확보되므로 되돌린다) */
+    var lab147 = V147.on ? ('\ubd09\uc1c4 \ub300\uc0c1 ' + short(tgt.name)) : '\uace0\ub9bd';
+    tagPill245(v180Txt(lab147), g.x, g.y - s.y * 10.5,
+      '#ffe3c4', hexA(col, 0.9), 9 * uiK(), a * 0.95);
   }
 
   /* 템포/일갈 — 전원 스피드·사기 상승 파동 */
@@ -23975,13 +23995,9 @@
     ctx.lineTo(r.x, r.y);
     ctx.stroke();
     if (ctx.setLineDash) { ctx.setLineDash([]); }
-    ctx.globalAlpha = 0.9;
-    ctx.fillStyle = '#9fd8ff';
-    ctx.font = '900 ' + (8 * uiK()).toFixed(1) + 'px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(v180Txt('🚩 오프사이드 트랩 · 일자 하이 라인'), l.x + (r.x - l.x) * 0.5, l.y - 5 * uiK());
-    ctx.textAlign = 'left';
     ctx.restore();
+    tagPill245(v180Txt('🚩 오프사이드 트랩 · 일자 하이 라인'), l.x + (r.x - l.x) * 0.5, l.y - 7 * uiK(),
+      '#cfeaff', 'rgba(159,216,255,0.85)', 8 * uiK(), 0.92);
   }
 
   /* v71 — 패스 예고선을 다듬었다. v70까지는 2.6배 줌 위에서 선폭 2.2 · 점선 7/5 · 화살촉 6px 가
