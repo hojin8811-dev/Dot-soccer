@@ -770,6 +770,8 @@
       facilities: { training: 0, medical: 0, shop: 0, fanclub: 0, cafe: 0 },
       /* v235 — 시설 갈래 선택형(훈련장·스카우트실). 새 구단은 전부 기초(tier 0) */
       fac2: fac2Default(),
+      /* v246 — 시즌 운영 철학(선택형 후반 싱크). 미선택이 기본이라 새 구단 체감 변화 없음 */
+      phil246: { season: 0, kind: null, spent: 0, unpaid: false },
       /* v106 — 기본 스폰서 삭제: 이제 시즌 스폰서 계약(v42.deal)만 수입을 만든다 */
       sponsor: null,
       combos: [],
@@ -1240,6 +1242,8 @@
       if (!d.facilities) { d.facilities = { training: 0, medical: 0, shop: 0, fanclub: 0, cafe: 0 }; }
       /* v235 — 시설 갈래 필드 보장. 옛 세이브는 tier 0으로 시작해 체감 변화가 없다. */
       fac2Ensure(d);
+      /* v246 — 운영 철학 필드 보장. 옛 세이브는 미선택 상태로 시작한다 */
+      philEnsure(d);
       if (!d.dex) { d.dex = { players: {}, emblems: {}, kits: {} }; }
       if (!d.totals) { d.totals = { matches: 0, wins: 0, draws: 0, losses: 0, goals: 0, conceded: 0 }; }
       /* v189 — 초반 단계별 해금 상태. 기존 세이브는 진행도(라운드·경기 수·시즌)에 맞춰 열어 두고
@@ -1921,8 +1925,16 @@
     for (i = 0; i < bp.length && out.length < 18; i++) { out.push(bp[i]); }
     return out;
   }
+  /* v246 — 감독 등급 주급(사용자 제안 2026-12-23): 동 0 · 은 50 · 금 150 · 레전드 400/라운드
+     (시즌 약 0 · 2,000 · 6,000 · 16,000). 승급 계약을 맺은 감독만 내는 구조라
+     의무 지출이지만 등급을 올린 구단에만 붙는다. */
+  var MGR_WAGE246 = { dong: 0, eun: 50, geum: 150, legend: 400 };
+  function mgrWage() {
+    try { return MGR_WAGE246[mgrTierOf()] || 0; } catch (e) { return 0; }
+  }
   function wageBill() {
-    return DS.totalWage(wageSquad());
+    var list = wageSquad();
+    return DS.totalWage(list) + philWageExtra(list) + mgrWage();
   }
 
   /* ═════════════════  지표 ═════════════════ */
@@ -15522,7 +15534,7 @@
     var condBefore = S.condition;
     var condCost = condCostOf(win ? 'W' : (draw ? 'D' : 'L'));
     /* v235 — 훈련장 갈래: 피지컬 소모 -1 · 기술 소모 +1 (특화 ±1.5) */
-    condCost = Math.min(facCondCap(win ? 'W' : (draw ? 'D' : 'L')), Math.max(0, condCost + facCondDelta()));
+    condCost = Math.min(facCondCap(win ? 'W' : (draw ? 'D' : 'L')), Math.max(0, condCost + facCondDelta() + philCondDelta()));
     /* v137 — 고별전은 친선 이벤트 경기: 선발·교체 모두 체력/컨디션 변동 0(벤치 회복도 없다 → 팀 컨디션 그대로) */
     var noCond = (kind === 'farewell');
     /* v173 ③ — 드링크 버프: 이 경기의 체력 소모 −15%(엔진의 경기 중 소모와 같은 배율).
@@ -15573,6 +15585,9 @@
       noCost: noCond,
       partial: minsOut.filter(function (x) { return x.min < 90; }).slice(0, 6) };
     S.money = moneyAdd(reward);
+    /* v246 — 운영 철학 성과급 정산(승리 수당·육성 보너스). 수입 입금 뒤, 주급 전에 낸다.
+       못 내면 그 경기 지급을 건너뛰고 효과만 정지한다(파산 카운터와 분리, 잔고 음수 없음). */
+    var philOut = philSettleMatch(win, kind);
     /* v64 — 공식전 리그 라운드마다 1군 주급을 실제로 정산한다.
        경기 수입을 먼저 넣고, 그 돈에서 1군(선발 11 + 벤치 7) 주급을 뺀다.
        잔액이 모자라면 0원까지만 나가고 '일부 미지급'을 알린다(파산 락 없음).
@@ -15613,6 +15628,33 @@
           toast('🏗 ' + facOut.resumed.map(function (k) { return facDefOf(k).name; }).join(' · ') + ' 유지비 납부 — 갈래 효과가 복구됐습니다');
         }
       }
+      /* v246 — 주급 가산분(안정 +8%·육성 베테랑 +5%)을 시즌 지출에 적고,
+         주급을 다 못 내면 철학 효과를 정지, 전액 내면 복구한다. */
+      var philExtra = philWageExtra(wageSquad());
+      if (philExtra > 0) {
+        var philSt = philEnsure(S);
+        if (wageOut.short > 0) {
+          if (!philSt.unpaid) {
+            philSt.unpaid = true;
+            S.log.push('S' + S.season + ' 운영 철학 주급 가산 미납 — 효과 정지');
+            toast('🧭 운영 철학 효과 정지 — 주급을 전액 내면 복구됩니다');
+          }
+        } else {
+          philSt.spent = (philSt.spent || 0) + philExtra;
+          if (philSt.unpaid) {
+            philSt.unpaid = false;
+            S.log.push('S' + S.season + ' 운영 철학 효과 복구');
+            toast('🧭 운영 철학 효과 복구');
+          }
+        }
+        wageOut.phil = { kind: philKind(), extra: philExtra, spent: philSt.spent, unpaid: !!philSt.unpaid };
+      }
+    }
+    if (philOut && philOut.due > 0) {
+      if (!wageOut) { wageOut = { bill: 0, paid: 0, short: 0, net: reward, count: wageSquad().length, balance: moneySafe(S.money) }; }
+      wageOut.philPay = philOut;
+      wageOut.net = (wageOut.net || 0) - philOut.paid;
+      wageOut.balance = moneySafe(S.money);
     }
     /* v24 — 유저 대전(PvP)은 시즌 기록(전적·득실)에 넣지 않고 별도 PvP 전적에만 남긴다 */
     if (kind !== 'pvp' && kind !== 'farewell') {
@@ -15865,6 +15907,8 @@
     var facBias = facTrainBias();
     /* v107 — 비서 서브(경기 EXP) + 구장 프레스티지(훈련·EXP) */
     if (DS.V107) { mult *= (1 + secSubV('exp') + (prestigeNow().train || 0)); }
+    /* v246 — 승리 수당형: 이긴 경기 전원 EXP +10% (성과급의 대가로 컨디션 소모 +1) */
+    if (philActive('win') && res && res.homeScore > res.awayScore) { mult *= 1.10; }
     var goalsBy = {}, assistsBy = {}, i, out = [], lvRewards = [];
     /* v80 — 플레잉 코치: 1군 베테랑에게 배우는 유망주(23세 이하) EXP 보너스 */
     var vpc = featOn('morale') ? playingCoach() : { n: 0, formGuard: 0, expBonus: 0, vets: [], groups: {} };
@@ -15897,6 +15941,8 @@
         calc.exp = Math.max(1, Math.round(calc.exp / DS.YOUTH_EXP_MULT));
       }
       if (amul > 1) { calc.exp = Math.round(calc.exp * amul); calc.acadMult = amul; }
+      /* v246 — 육성 보너스형: 23세 이하 EXP +10% */
+      if (philActive('youth') && (p.age || 99) <= 23) { calc.exp = Math.round(calc.exp * 1.10); }
       var exp = calc.exp;
       /* v168b ⑥ — 교체 투입(하프타임·경기 중) 선수는 선발의 75%. 선발·풀타임은 100%.
          (호진 님 승인 "같이" — 벤치 유망주가 선발보다 빨리 크는 역전을 막는 배율표의 가운데 칸.) */
@@ -15958,6 +16004,7 @@
         cleanSheet: (res && res.awayScore === 0)
       });
       var bexp = Math.max(1, Math.round(bcalc.exp * benchPct / 100));
+      if (philActive('youth') && (bp.age || 99) <= 23) { bexp = Math.round(bexp * 1.10); } /* v246 육성 보너스 */
       if (bexp > maxBench) { maxBench = bexp; }
       var bups = DS.addExp(bp, bexp, mgr(), 'first', facBias);
       if (bups && bp.lastReward && bp.lastReward.length) {
@@ -16456,7 +16503,7 @@
       if (bList[bi].done) { bMoney += bList[bi].reward.money; bFans += bList[bi].reward.fans; bHit++; }
     }
     if (bHit) {
-      bMoney = Math.round(bMoney * facBoardK()); /* v237 — 지역 밀착 보드 보상 +10% */
+      bMoney = Math.round(bMoney * facBoardK() * philBoardK()); /* v237 지역 밀착 + v246 안정 계약 보드 보상 각 +10% */
       S.money += bMoney;
       S.fans += bFans;
       S.log.push('S' + S.season + ' 보드진 목표 ' + bHit + '/' + bList.length + '개 달성 — ' + fmt(bMoney) + ' + 팬 ' + bFans);
@@ -19578,6 +19625,181 @@
     }
     return out;
   }
+
+  /* ═══════════════ v246 — 시즌 운영 철학 (후반 경제 A안) ═══════════════
+     시즌 개막(0라운드)에 갈래 1개를 고르면 그 시즌 내내 유지되고, 안 고르면
+     아무 지출·효과도 없다(선택형 싱크 — 1부 적자 구단 무피해).
+     · 승리 수당형: 승리당 800 자동 지급(시즌 상한 24,000) · 이긴 경기 EXP +10% / 컨디션 소모 +1
+     · 육성 보너스형: 23세 이하 선발이 있는 경기마다 400 지급(상한 20,000) · 23세 이하 EXP +10%
+       / 베테랑(30세+) 주급 +5%
+     · 안정 계약형: 전 선수 주급 +8% / 컨디션 소모 -1 · 보드 목표 보상 +10%
+     성과급은 리그·FA컵만 정산한다(S매치·PvP 파밍 방지). 못 내면 그 경기 지급을
+     건너뛰고 효과만 정지한다(시설 유지비 패턴, 파산 카운터와 분리).
+     시즌 연동(사용자 결정 2026-12-23): S1~3은 기본 단가 그대로, S4부터 시즌마다
+     성과급 단가·상한 +25%(최대 ×3), 주급 가산율 +15%(최대 ×2) — 후반 순증
+     36~40k에 흡수율이 근접하도록 지출이 시즌과 함께 커진다. */
+  var PHIL246_DEF = [
+    { k: 'win', ico: '🔥', name: '승리 수당형', cap: 24000,
+      gain: '이긴 경기 전원 EXP +10%', cost: '승리당 800 자동 지급(시즌 상한 24,000) · 컨디션 소모 +1' },
+    { k: 'youth', ico: '🌱', name: '육성 보너스형', cap: 20000,
+      gain: '23세 이하 EXP +10%', cost: '23세 이하 선발 출전 경기마다 400 지급(상한 20,000) · 베테랑(30세+) 주급 +5%' },
+    { k: 'stable', ico: '🛡️', name: '안정 계약형', cap: 0,
+      gain: '컨디션 소모 -1 · 보드 목표 보상 +10%', cost: '전 선수 주급 +8% 고정 가산' }
+  ];
+  function philScale() { /* 성과급 단가·상한 배율 — S4부터 시즌당 +25%, 최대 ×3 (S6 ×1.75·S10 ×2.75) */
+    var sn = (S && S.season) || 1;
+    return Math.min(3, 1 + 0.25 * Math.max(0, sn - 3));
+  }
+  function philWageScale() { /* 주급 가산율 배율 — S4부터 시즌당 +15%, 최대 ×2 */
+    var sn = (S && S.season) || 1;
+    return Math.min(2, 1 + 0.15 * Math.max(0, sn - 3));
+  }
+  function philUnit(kind) { return Math.round((kind === 'win' ? 800 : 400) * philScale() / 10) * 10; }
+  function philCapOf(def) { return def && def.cap ? Math.round(def.cap * philScale() / 100) * 100 : 0; }
+  function philCostText(def) {
+    var ws = philWageScale();
+    if (def.k === 'win') return '승리당 ' + fmt(philUnit('win')) + ' 자동 지급(시즌 상한 ' + fmt(philCapOf(def)) + ') · 컨디션 소모 +1';
+    if (def.k === 'youth') return '23세 이하 선발 출전 경기마다 ' + fmt(philUnit('youth')) + ' 지급(상한 ' + fmt(philCapOf(def)) + ') · 베테랑(30세+) 주급 +' + Math.round(5 * ws * 10) / 10 + '%';
+    return '전 선수 주급 +' + Math.round(8 * ws * 10) / 10 + '% 고정 가산';
+  }
+  function philDefOf(kind) {
+    for (var i = 0; i < PHIL246_DEF.length; i++) { if (PHIL246_DEF[i].k === kind) { return PHIL246_DEF[i]; } }
+    return null;
+  }
+  function philEnsure(d) {
+    if (!d) { return { season: 0, kind: null, spent: 0, unpaid: false }; }
+    if (!d.phil246 || typeof d.phil246 !== 'object') {
+      d.phil246 = { season: 0, kind: null, spent: 0, unpaid: false };
+    }
+    var p = d.phil246;
+    if (!philDefOf(p.kind)) { p.kind = null; }
+    if (typeof p.season !== 'number' || !isFinite(p.season)) { p.season = 0; }
+    if (typeof p.spent !== 'number' || !isFinite(p.spent) || p.spent < 0) { p.spent = 0; }
+    p.unpaid = !!p.unpaid;
+    return p;
+  }
+  function philKind() {
+    if (!S) { return null; }
+    var p = philEnsure(S);
+    return (p.season === S.season) ? p.kind : null;
+  }
+  function philActive(kind) {
+    return philKind() === kind && !philEnsure(S).unpaid;
+  }
+  function philChoose(kind) {
+    if (!philDefOf(kind)) { return { ok: false, why: '알 수 없는 운영 철학입니다' }; }
+    var p = philEnsure(S);
+    if (p.season === S.season && p.kind) {
+      return { ok: false, why: '운영 철학은 시즌 중 바꿀 수 없습니다 — 다음 시즌 개막에 다시 고를 수 있습니다' };
+    }
+    if ((S.round || 0) > 0 || S.seasonOver) {
+      return { ok: false, why: '운영 철학은 시즌 개막(0라운드)에만 고를 수 있습니다' };
+    }
+    S.phil246 = { season: S.season, kind: kind, spent: 0, unpaid: false };
+    S.log.push('S' + S.season + ' 운영 철학 선택 — ' + philDefOf(kind).name);
+    return { ok: true, kind: kind };
+  }
+  /* 주급 가산분 — wageBill()에 포함돼 표시·추정·실정산이 같은 숫자를 쓴다 */
+  function philWageExtra(list) {
+    var kind = philKind();
+    if (!kind || !list || !list.length) { return 0; }
+    var i, sum = 0;
+    if (kind === 'stable') { return Math.round(DS.totalWage(list) * 0.08 * philWageScale()); }
+    if (kind === 'youth') {
+      for (i = 0; i < list.length; i++) {
+        if (list[i] && (list[i].age || 0) >= 30) { sum += DS.wageOf(list[i]); }
+      }
+      return Math.round(sum * 0.05 * philWageScale());
+    }
+    return 0;
+  }
+  function philCondDelta() {
+    if (philActive('win')) { return 1; }
+    if (philActive('stable')) { return -1; }
+    return 0;
+  }
+  function philBoardK() { return philActive('stable') ? 1.10 : 1; }
+  /* 성과급 정산 — 리그·FA컵만. 상한까지만 내고, 못 내면 건너뛰며 효과 정지 */
+  function philSettleMatch(win, kind) {
+    var pk = philKind();
+    if (!pk || (kind !== 'league' && kind !== 'cup')) { return null; }
+    var p = philEnsure(S), def = philDefOf(pk), due = 0;
+    if (pk === 'win' && win) { due = philUnit('win'); }
+    if (pk === 'youth') {
+      var i, hasU23 = false;
+      for (i = 0; i < (S.lineup || []).length; i++) {
+        var lp = byId(S.lineup[i]);
+        if (lp && (lp.age || 99) <= 23) { hasU23 = true; break; }
+      }
+      if (hasU23) { due = philUnit('youth'); }
+    }
+    if (due <= 0) { return { kind: pk, due: 0, paid: 0, spent: p.spent, unpaid: !!p.unpaid }; }
+    var capNow = philCapOf(def);
+    if (capNow > 0) { due = Math.min(due, Math.max(0, capNow - (p.spent || 0))); }
+    if (due <= 0) { return { kind: pk, due: 0, paid: 0, spent: p.spent, unpaid: !!p.unpaid, capped: true }; }
+    if (moneySafe(S.money) >= due) {
+      S.money = Math.max(0, moneySafe(S.money) - due);
+      p.spent = (p.spent || 0) + due;
+      if (p.unpaid) {
+        p.unpaid = false;
+        S.log.push('S' + S.season + ' 운영 철학 성과급 지급 재개 — 효과 복구');
+        toast('🧭 운영 철학 효과 복구');
+      }
+      return { kind: pk, due: due, paid: due, spent: p.spent, unpaid: false };
+    }
+    if (!p.unpaid) {
+      p.unpaid = true;
+      S.log.push('S' + S.season + ' 운영 철학 성과급 미납(' + fmt(due) + ') — 효과 정지');
+      toast('🧭 운영 철학 성과급 미납 — 효과가 정지됐습니다');
+    }
+    return { kind: pk, due: due, paid: 0, spent: p.spent, unpaid: true };
+  }
+  /* ── v246 UI — 구단 사무국 카드 + 갈래 선택 시트 (남색/먹선 + 밝은 알약) ── */
+  var philSel = 'win';
+  function philCardHTML() {
+    var p = philEnsure(S), kind = philKind(), def = philDefOf(kind);
+    var canChoose = !kind && (S.round || 0) === 0 && !S.seasonOver;
+    var state, btn;
+    if (def) {
+      state = def.ico + ' ' + def.name + ' 운영 중 · 이번 시즌 지출 ' + fmt(p.spent || 0) +
+        (def.cap ? ' / 상한 ' + fmt(philCapOf(def)) : '') + (p.unpaid ? ' · ⚠️ 미납으로 효과 정지' : '');
+      btn = '<span class="tiny muted">다음 시즌 개막에 다시 선택</span>';
+    } else if (canChoose) {
+      state = '아직 고르지 않았습니다 — 고르지 않으면 지출도 효과도 없습니다';
+      btn = '<button class="btn primary sm phil-btn" data-act="philopen">운영 철학 고르기</button>';
+    } else {
+      state = '이번 시즌은 미선택 — 다음 시즌 개막(0라운드)에 고를 수 있습니다';
+      btn = '<span class="tiny muted">시즌 개막에 선택 가능</span>';
+    }
+    return '<div class="card phil-card" data-phil="1">' +
+      '<div class="card-head"><b>🧭 시즌 운영 철학</b><span class="meta">선택형 · 시즌 고정</span></div>' +
+      '<div class="tiny muted">돈이 쌓이는 후반 구단을 위한 시즌제 운영 방식입니다. 갈래마다 이득과 대가가 갈립니다.</div>' +
+      '<div class="fac-state">' + state + '</div>' +
+      (def ? '<div class="tiny"><span class="fac-gain">▲ ' + def.gain + '</span><br><span class="fac-cost">▼ ' + philCostText(def) + '</span></div>' : '') +
+      '<div class="row between" style="margin-top:6px;gap:6px;flex-wrap:wrap">' +
+      '<span class="tiny muted">시즌 지출 규모 약 ' + fmt(Math.round(6000 * philScale() / 100) * 100) + '~' + fmt(philCapOf(PHIL246_DEF[0])) + ' (시즌이 지날수록 커짐)</span>' + btn + '</div></div>';
+  }
+  function philSheetHTML() {
+    var cards = '', i;
+    for (i = 0; i < PHIL246_DEF.length; i++) {
+      var b = PHIL246_DEF[i];
+      cards += '<button type="button" class="fac-branch phil-branch' + (philSel === b.k ? ' on' : '') +
+        '" data-act="philsel" data-k="' + b.k + '">' +
+        '<span class="fac-b-ico">' + b.ico + '</span><b>' + b.name + '</b>' +
+        '<span class="fac-gain">▲ ' + b.gain + '</span>' +
+        '<span class="fac-cost">▼ ' + philCostText(b) + '</span></button>';
+    }
+    return '<div class="tiny muted" style="margin-bottom:6px">이번 시즌 운영 방식을 고릅니다. 고른 뒤에는 시즌 중 바꿀 수 없고, ' +
+      '성과급·주급 가산을 못 내면 효과가 정지됩니다. 고르지 않고 닫으면 지출도 효과도 없습니다.</div>' +
+      '<div class="fac-grid">' + cards + '</div>';
+  }
+  function philRenderSheet() {
+    var foot = '<button class="btn primary wide phil-btn" data-act="philconfirm">' +
+      philDefOf(philSel).ico + ' ' + philDefOf(philSel).name + '으로 이번 시즌 운영</button>';
+    setSheet('🧭 시즌 운영 철학 — 갈래 선택', philSheetHTML(), 'phil-sheet', null, foot);
+  }
+  function philOpenSheet() { philSel = 'win'; philRenderSheet(); }
+
   /* 스카우트실 정보 공개 — 해외망: 나이 프리미엄 배율 / 데이터: 잠재·성장 여지·적성 상위 */
   function facScoutInfoHTML(p) {
     var b = facBranch('scout');
@@ -21796,7 +22018,7 @@
       /* v114 — 🏛 구단 사무국: 구단 위상·보드진·스태프·스폰서·구장 프레스티지·스킨 상점·꾸미기·초기화
          v191 — 메디컬 센터 통폐합: 라커룸 시너지 · 팀 컨디션/회복 · 처방(드링크·파티) · 선수단을 이 안으로
          v206 — 사무국에서 컨디션·회복 블록과 처방 블록을 뺐다(호진님 "2개다 없애") */
-      out += facCardHTML('medical') + repHTML() + boardHTML() +
+      out += facCardHTML('medical') + philCardHTML() + repHTML() + boardHTML() +
         staffListHTML() +
         dealHTML() +
         '<div class="card span2"><div class="card-head"><b>라커룸 성향 · 팀 체력</b><span class="meta">성향 · 연승/연패</span></div>' +
@@ -23469,6 +23691,16 @@
       return;
     }
     if (act === 'facspec') { facSpecSheet(t.getAttribute('data-k')); return; }
+    /* v246 — 시즌 운영 철학 선택 */
+    if (act === 'philopen') { philOpenSheet(); return; }
+    if (act === 'philsel') { philSel = t.getAttribute('data-k'); philRenderSheet(); return; }
+    if (act === 'philconfirm') {
+      var philRes = philChoose(philSel);
+      if (!philRes.ok) { toast(philRes.why); return; }
+      save(); closeModal(); renderAll();
+      toast('🧭 이번 시즌 운영 철학 — ' + philDefOf(philRes.kind).name);
+      return;
+    }
     if (act === 'mktrefresh') {
       if (!mktOpen()) { toast('이적시장이 마감됐습니다 · ' + mktNextLabel()); return; }
       if (S.money < scoutCost(MKT_REROLL)) { toast('자금이 부족합니다.'); return; }
@@ -28043,6 +28275,21 @@
       settle: function () { var r = facUpkeepSettle(); save(); return r; },
       card: function (key) { return facCardHTML(key); },
       open: function (key) { facOpenSheet(key); return true; }
+    },
+    /* v246 QA — 시즌 운영 철학 상태·선택·정산 */
+    v246: {
+      state: function () {
+        var p = philEnsure(S);
+        return { season: S.season, round: S.round, money: S.money, kind: philKind(),
+          active: philKind() ? philActive(philKind()) : false, spent: p.spent, unpaid: !!p.unpaid,
+          wageBill: wageBill(), wageExtra: philWageExtra(wageSquad()),
+          condDelta: philCondDelta(), boardK: philBoardK(), scale: philScale(), wageScale: philWageScale(),
+          unitWin: philUnit('win'), unitYouth: philUnit('youth'), capWin: philCapOf(PHIL246_DEF[0]),
+          mgrTier: mgrTierOf(), mgrWage: mgrWage(), card: philCardHTML() };
+      },
+      choose: function (kind) { var r = philChoose(kind); if (r.ok) { save(); } return r; },
+      settle: function (win, kind) { var r = philSettleMatch(!!win, kind || 'league'); save(); return r; },
+      open: function () { philOpenSheet(); return true; }
     },
     youthCost: youthCost,
     restTeam: restTeam,
