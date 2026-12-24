@@ -3408,7 +3408,13 @@
     fadeFx = { t: 0.46, t0: 0.46 };
     var el = document.getElementById('m-banner');
     if (el) { el.classList.remove('on'); }
-    resetKickoff(lastScorerSide === 'home' ? 'away' : 'home');
+    /* v257 — 재배치(22명 순간이동)는 암전이 가장 어두운 정점(0.23초 뒤)에 한다.
+       종전에는 암전 alpha 0인 첫 프레임에 재배치돼 그대로 다 보였다. */
+    if (typeof V257 !== 'undefined' && V257.on && V257.fadePeak) {
+      pendingKick257 = { side: lastScorerSide === 'home' ? 'away' : 'home', t: 0.23 };
+    } else {
+      resetKickoff(lastScorerSide === 'home' ? 'away' : 'home');
+    }
     acc = 0; lastT = 0;
   }
 
@@ -5404,7 +5410,7 @@
     if (sp255 && sp255.taker && !sp255.taker.off &&
         Math.hypot(sp255.taker.x - ball.x, sp255.taker.y - ball.y) > 9) { return false; }
     if (!spLayout || !spLayout.slots) { return true; }
-    var i, j, s2, p, n = 0;
+    var i, j, s2, p, n = 0, arrived257 = 0;
     for (i = 0; i < spLayout.slots.length; i++) {
       s2 = spLayout.slots[i];
       if (!V147_ARRIVE_ROLE[s2.role]) { continue; }
@@ -5414,7 +5420,11 @@
       }
       if (!p || p.off) { continue; }
       n += 1;
-      if (Math.hypot(p.x - s2.x, p.y - s2.y) > V147.spArrive) { return false; }
+      if (Math.hypot(p.x - s2.x, p.y - s2.y) <= V147.spArrive) { arrived257 += 1; }
+      else if (!(typeof V257 !== 'undefined' && V257.on)) { return false; }
+    }
+    if (typeof V257 !== 'undefined' && V257.on) {
+      return n > 0 && arrived257 >= Math.ceil(n * V257.spQuorum);
     }
     return n > 0;
   }
@@ -5441,7 +5451,7 @@
     if (!V147.on || !dt) { return; }
     if (play.phase !== 'play' && play.phase !== 'setpiece') { return; }
     if ((simTime - (v147t.resetAt || -99)) <= 0.4) { return; }
-    var cap = (play.phase === 'setpiece' ? 19 : V147.stepCap) * dt, i, p, dx, dy, d; /* v255 */
+    var cap = (play.phase === 'setpiece' ? 19 : ((typeof V257 !== 'undefined' && V257.on) ? V257.playCap : V147.stepCap)) * dt, i, p, dx, dy, d; /* v255·v257 */
     for (i = 0; i < players.length; i++) {
       p = players[i];
       if (p.off || p.px == null) { continue; }
@@ -6862,6 +6872,8 @@
     v156t = blankV156();          /* v156 — 박스 반칙·GK 루즈볼·걷어내기 계측 */
     v255t = { fouls: 0, pk: 0, fk: 0, contactOutPk: 0, carrierInContactOut: 0, log: [], punt: { n: 0, dist: 0, byType: {} } }; /* v255 */
     v256t = { passN: 0, passDist: 0, passDur: 0, passSpd: 0 }; /* v256 */
+    v257t = { ballTravel: 0, ballTravelMax: 0, plTravel: 0, plTravelMax: 0, spWait: {}, spWaitN: {} }; /* v257 */
+    pendingKick257 = null;
     v159Reset();                  /* v159 — 체력·문전 혼전 계측 */
     (function () {
       var i3, q3, ap3;
@@ -14553,6 +14565,21 @@
      qaV256(0)으로 옛 곡선 복귀(A/B 검증용). */
   var V256 = { on: 1, passBase: 24, passSlope: 0.78, passMin: 29, passMax: 56, pkSpot: 1, cautionCareK: 0.35 };
   var v256t = { passN: 0, passDist: 0, passDur: 0, passSpd: 0 };
+  /* v257 — 실플레이 관찰(844×390, 5경기 샘플링): ① 세트피스가 경기 시간의 33.6%
+     (84초/경기)를 먹고 코너 68%·FK 49%·PK 100%가 5초 상한까지 갔다. 원인은 도착
+     판정이 '전 슬롯 도착'이라 한 명만 늦어도 상한까지 기다리는 구조 → 쿼럼 도착.
+     ② 선방·쳐내기·세트피스 재배치에서 공이 15~58유닛, GK 공격 가담에서 GK가
+     141유닛 한 프레임에 튀었다 → 판정 좌표는 그대로 두고 표시 좌표만 이동시킨다.
+     ③ 킥오프 재배치가 암전 시작(alpha 0)과 같은 프레임이라 다 보였다 → 암전 정점에서 재배치.
+     qaV257(0)으로 전부 롤백(A/B 검증용). */
+  var V257 = { on: 1, spQuorum: 0.7, pkQuorum: 0.8, spMaxWait: 4.0, playCap: 36, travel: 1, fadePeak: 1 };
+  /* 인플레이 이동 상한 20 실험은 홈 슛 +2.5(40경기)로 밸런스가 흔들려 기본값 36 유지 */
+  var v257t = { ballTravel: 0, ballTravelMax: 0, plTravel: 0, plTravelMax: 0, spWait: {}, spWaitN: {} };
+  var pendingKick257 = null;
+  function v257SpWait(type, sec) {
+    if (!v257t.spWait[type]) { v257t.spWait[type] = 0; v257t.spWaitN[type] = 0; }
+    v257t.spWait[type] += sec; v257t.spWaitN[type] += 1;
+  }
   function foulPoint255(defender, carrier) {
     return { x: (defender.x + carrier.x) / 2, y: (defender.y + carrier.y) / 2 };
   }
@@ -19781,6 +19808,12 @@
       p = players[i];
       if (p.side !== side || p.off || isGK(p)) { continue; }
       v = (p.player.set && p.player.set[key]) || 5;
+      /* v257 — 코너·프리킥 키커는 능력만으로 고르면 반대편 선수가 60유닛을 달려와
+         세트피스 대기의 병목이 된다. 공에서 먼 만큼 감점해 가까운 선수를 세운다. */
+      if (typeof V257 !== 'undefined' && V257.on && (key === 'ck' || key === 'fk')) {
+        var td257 = Math.hypot(p.x - ball.x, p.y - ball.y);
+        v -= Math.max(0, td257 - 15) * 0.07;
+      }
       if (v > bv) { bv = v; best = p; }
     }
     return best;
@@ -19822,11 +19855,11 @@
     if (V147.on && spLayout && (type === 'corner' || type === 'fk')) {
       play.setpiece.hold = hold;
       play.setpiece.el = 0;
-      play.setpiece.t = Math.max(hold, V147.spMaxWait);
+      play.setpiece.t = Math.max(hold, (typeof V257 !== 'undefined' && V257.on) ? V257.spMaxWait : V147.spMaxWait);
     }
     /* v255 — PK도 대형 도착까지 기다린다(최대 5초). 느려진 자리 잡기 속도에서
        2.9초 고정으로 차면 먼 선수가 아직 달려오는 중이라 뭉쳐 보였다. */
-    if (type === 'pk') { play.setpiece.el = 0; play.setpiece.t = Math.max(hold, 5.0); }
+    if (type === 'pk') { play.setpiece.el = 0; play.setpiece.t = Math.max(hold, (typeof V257 !== 'undefined' && V257.on) ? V257.spMaxWait : 5.0); }
     play.setpiece.ox = ball.x; play.setpiece.oy = ball.y;
     play.atkSide = side;
     ball.carrier = null;
@@ -20154,6 +20187,10 @@
       var pr = progressOf(atk, q.y);
       if (pr < V147.spThird) { sc -= (V147.spThird - pr) * V147.spThirdK; }
       sc -= Math.max(0, Math.hypot(q.x - ball.x, q.y - ball.y) - 40) * V147.spBallW;
+      /* v257 — 박스 슬롯도 거리 가중을 세게: 먼 선수가 니어/파를 맡으면 도착 대기가 길어진다 */
+      if (typeof V257 !== 'undefined' && V257.on) {
+        sc -= Math.hypot(q.x - (50), q.y - (gy - dir * 12)) * 0.35;
+      }
       return sc;
     }
     cand.sort(function (a, b) { return v147CandScore(b) - v147CandScore(a); });
@@ -20508,6 +20545,7 @@
   }
 
   function executeSetpiece(sp) {
+    if (sp && typeof V257 !== 'undefined' && V257.on && typeof sp.el === 'number') { v257SpWait(sp.type, sp.el); }
     /* v147 ⑤ — 재개(킥) 순간의 키커 자리 정렬은 코드가 세우는 연출이다(과속 이동 계측에서 제외) */
     if (V147.on) { v147t.resetAt = simTime; }
     /* v138 — 세트피스는 '선언된 지점'에서만 다시 시작한다. 진입에서 공을 못 박아
@@ -21267,6 +21305,34 @@
     if ((simFrame & 15) === 0) { bgmClimaxTick(); }
     /* v30 — 세리머니 → 킥오프 암전 전환 타이머 (모든 단계에서 실제 시간으로 진행) */
     if (fadeFx.t > 0) { fadeFx.t -= dt; if (fadeFx.t < 0) { fadeFx.t = 0; } }
+    /* v257 — 표시 이동: 지난 스텝에 판정 좌표가 한 프레임에 크게 튄 공·선수는
+       표시 좌표만 옛 자리에서 새 자리로 이동시킨다(판정·밸런스 무변경).
+       킥오프 재배치는 암전이 가리므로 제외한다. */
+    if (typeof V257 !== 'undefined' && V257.on && V257.travel) {
+      if (ball.disp257) { ball.disp257.t += dt; if (ball.disp257.t >= ball.disp257.dur) { ball.disp257 = null; } }
+      for (var di257 = 0; di257 < players.length; di257++) {
+        var dp257 = players[di257];
+        if (dp257.disp257) { dp257.disp257.t += dt; if (dp257.disp257.t >= dp257.disp257.dur) { dp257.disp257 = null; } }
+      }
+      if (play.phase !== 'kickoff' && ball.px != null && ball.kind !== 'net') {
+        var bd257 = Math.hypot(ball.x - ball.px, ball.y - ball.py);
+        if (bd257 > 6) {
+          ball.disp257 = { fx: ball.px, fy: ball.py, t: 0, dur: clamp(bd257 / 70, 0.25, 0.9) };
+          v257t.ballTravel += 1; if (bd257 > v257t.ballTravelMax) { v257t.ballTravelMax = Math.round(bd257 * 10) / 10; }
+        }
+      }
+      if (play.phase !== 'kickoff') {
+        for (var dj257 = 0; dj257 < players.length; dj257++) {
+          var dq257 = players[dj257];
+          if (dq257.off || dq257.px == null) { continue; }
+          var pd257 = Math.hypot(dq257.x - dq257.px, dq257.y - dq257.py);
+          if (pd257 > 8) {
+            dq257.disp257 = { fx: dq257.px, fy: dq257.py, t: 0, dur: clamp(pd257 / 55, 0.4, 2.6) };
+            v257t.plTravel += 1; if (pd257 > v257t.plTravelMax) { v257t.plTravelMax = Math.round(pd257 * 10) / 10; }
+          }
+        }
+      }
+    }
     /* v21 ③ — 이번 스텝 전 좌표를 남겨 렌더에서 보간한다 */
     var pi;
     for (pi = 0; pi < players.length; pi++) { players[pi].px = players[pi].x; players[pi].py = players[pi].y; }
@@ -21445,6 +21511,10 @@
         goalT -= dt;
         if (goalT <= 0) { finishCelebration(); }
       }
+      if (typeof pendingKick257 !== 'undefined' && pendingKick257) {
+        pendingKick257.t -= dt;
+        if (pendingKick257.t <= 0) { var pk257 = pendingKick257; pendingKick257 = null; resetKickoff(pk257.side); }
+      }
       /* v190 ④ — 골 세리머니 동안에도 통계 변화는 곧바로 HUD 로 보낸다(전에는 이 return 때문에
          실점 직후 우측 유효슈팅이 세리머니가 끝날 때까지 1~2초 늦게 갱신됐다). */
       if (hudDirty) { hudDirty = false; pushHud(); }
@@ -21579,13 +21649,18 @@
         /* v147 ① — 세트피스 대기: 전 슬롯이 ±3유닛 안에 도착하면 바로 차고, 못 오면 최대 6초. */
         if (V147.on && sp.t > 0 && !PK.on && sp.type === 'pk') {
           sp.el = (sp.el || 0) + dt;
-          var pkArr255 = true;
+          var pkArr255 = true, pkN257 = 0, pkOk257 = 0;
           for (var pi255 = 0; pi255 < players.length; pi255++) {
             var pq255 = players[pi255];
             if (pq255.off || !pq255.setPos) { continue; }
-            if (Math.hypot(pq255.x - pq255.setPos.x, pq255.y - pq255.setPos.y) > 6) { pkArr255 = false; break; }
+            pkN257 += 1;
+            if (Math.hypot(pq255.x - pq255.setPos.x, pq255.y - pq255.setPos.y) <= 7.5) { pkOk257 += 1; }
+            else if (!(typeof V257 !== 'undefined' && V257.on)) { pkArr255 = false; break; }
           }
-          if (sp.el >= 2.2 && pkArr255) { sp.t = 0; }
+          if (typeof V257 !== 'undefined' && V257.on) {
+            pkArr255 = pkN257 > 0 && pkOk257 >= Math.ceil(pkN257 * V257.pkQuorum);
+          }
+          if (sp.el >= ((typeof V257 !== 'undefined' && V257.on) ? 2.0 : 2.2) && pkArr255) { sp.t = 0; }
         }
         if (V147.on && sp.t > 0 && !PK.on && (sp.type === 'corner' || sp.type === 'fk') &&
             spLayout && spLayout.type === sp.type) {
@@ -25827,7 +25902,9 @@
     /* v21 ③ — 서브프레임 보간: 그리기 직전에만 좌표를 보간값으로 바꿓고 끝나면 되돌린다.
        시뮬레이션 상태는 건드리지 않으므로 물리·판정에는 영향이 없다. */
     var lerpK = (renderAlpha >= 0.999 || !(renderAlpha > 0)) ? 1 : renderAlpha;
-    var swap = lerpK < 1, si, sp;
+    var disp257On = !!(typeof V257 !== 'undefined' && V257.on && V257.travel &&
+      (ball.disp257 || players.some(function (q257) { return !!q257.disp257; })));
+    var swap = lerpK < 1 || disp257On, si, sp;
     if (swap) {
       for (si = 0; si < players.length; si++) {
         sp = players[si];
@@ -25844,6 +25921,25 @@
       ball.x = bpx + (ball.x - bpx) * lerpK;
       ball.y = bpy + (ball.y - bpy) * lerpK;
       ball.z = bpz + (ball.z - bpz) * lerpK;
+      /* v257 — 표시 이동 적용(판정 좌표 _x/_y 에 보관, 그리기 뒤 복원) */
+      if (disp257On) {
+        for (si = 0; si < players.length; si++) {
+          sp = players[si];
+          if (!sp.disp257) { continue; }
+          var pk257 = clamp(sp.disp257.t / sp.disp257.dur, 0, 1);
+          var pe257 = pk257 * pk257 * (3 - 2 * pk257);
+          sp.x = sp.disp257.fx + (sp._x - sp.disp257.fx) * pe257;
+          sp.y = sp.disp257.fy + (sp._y - sp.disp257.fy) * pe257;
+        }
+        if (ball.disp257) {
+          var bk257 = clamp(ball.disp257.t / ball.disp257.dur, 0, 1);
+          var be257 = bk257 * bk257 * (3 - 2 * bk257);
+          var bDist257 = Math.hypot(ball._x - ball.disp257.fx, ball._y - ball.disp257.fy);
+          ball.x = ball.disp257.fx + (ball._x - ball.disp257.fx) * be257;
+          ball.y = ball.disp257.fy + (ball._y - ball.disp257.fy) * be257;
+          ball.z = ball._z + Math.sin(bk257 * Math.PI) * Math.min(3, bDist257 * 0.05);
+        }
+      }
     }
 
     /* 카메라 흔들림 — 슛·골·선방 순간 경기장이 짧게 울린다 */
@@ -29865,6 +29961,12 @@
     return V256;
   };
   M.v256 = function () { return JSON.parse(JSON.stringify(v256t)); };
+  M.qaV257 = function (on, tune) {
+    if (on != null) { V257.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k257 in tune) { if (V257.hasOwnProperty(k257)) { V257[k257] = tune[k257]; } } }
+    return V257;
+  };
+  M.v257 = function () { return JSON.parse(JSON.stringify(v257t)); };
   /* v169 QA — 박스 안 반칙을 강제로 일으켜 PK 판정(어느 팀 키커 · 어느 골문 · 스팟 위치)을 본다.
      side = 공격팀. x,y = 반칙 지점(월드 좌표). 실제 foul() 을 그대로 부른다. */
   M.qaFoulAt = function (side, x, y) {
