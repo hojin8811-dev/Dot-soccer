@@ -6861,6 +6861,7 @@
     v138t = blankV138();          /* v138 — 세트피스 재개 지점 계측 */
     v156t = blankV156();          /* v156 — 박스 반칙·GK 루즈볼·걷어내기 계측 */
     v255t = { fouls: 0, pk: 0, fk: 0, contactOutPk: 0, carrierInContactOut: 0, log: [], punt: { n: 0, dist: 0, byType: {} } }; /* v255 */
+    v256t = { passN: 0, passDist: 0, passDur: 0, passSpd: 0 }; /* v256 */
     v159Reset();                  /* v159 — 체력·문전 혼전 계측 */
     (function () {
       var i3, q3, ap3;
@@ -13773,7 +13774,11 @@
     }
     /* v73 — 발끝을 떠나 시원하게 미끄러지는 속도: 계수 2.15 → 2.35, 상한 66 → 74.
        리시버 발밑에서 급하게 꺾지 않고 마지막에 부드럽게 감속한다. */
-    speed = clamp(dist * 2.35, 34, 74 * PITCH_K) * (buffOf('tiki') > 0 ? V45.tikiSpeed : (buffOf('build') > 0 ? 1.08 : 1)) * (V200.on ? V200.passSpeedK : 1) * (V203.on ? V203.passSpeedK : 1);
+    speed = (V256.on
+      ? clamp(V256.passBase + dist * V256.passSlope, V256.passMin, V256.passMax * PITCH_K)
+      : clamp(dist * 2.35, 34, 74 * PITCH_K))
+      * (buffOf('tiki') > 0 ? V45.tikiSpeed : (buffOf('build') > 0 ? 1.08 : 1)) * (V200.on ? V200.passSpeedK : 1) * (V203.on ? V203.passSpeedK : 1);
+    v256t.passN += 1; v256t.passDist += dist; v256t.passSpd += speed; v256t.passDur += dist / Math.max(1, speed);
     /* v82 ① — 패스 템포: 빌드업은 느릿하게 굴러가고, 파이널 서드는 발끝을 떠나는 순간이 빠르다 */
     if (V82.on) {
       var v82pk = v82PassK(p.side);
@@ -14542,6 +14547,12 @@
   /* v255 — 반칙 위치는 캐리어 중심이 아니라 수비수-캐리어 접촉점(중점)으로 판정한다.
      토큰 지름이 약 8월드라, 캐리어 중심만 보면 박스 밖에서 들어온 태클이 PK로 보였다. */
   var v255t = { fouls: 0, pk: 0, fk: 0, contactOutPk: 0, carrierInContactOut: 0, log: [], punt: { n: 0, dist: 0, byType: {} } };
+  /* v256 — 실플레이 관찰(844×390, 전반 2경기): 패스 공 속도 중앙값 52~57유닛/초로
+     선수 스프린트(~13)의 4배였다. 원인은 속도=거리×2.35라 거리와 무관하게 비행 시간이
+     약 0.38초로 고정되는 구조. 거리가 길수록 비행 시간이 길어지는 곡선으로 바꾼다.
+     qaV256(0)으로 옛 곡선 복귀(A/B 검증용). */
+  var V256 = { on: 1, passBase: 24, passSlope: 0.78, passMin: 29, passMax: 56, pkSpot: 1, cautionCareK: 0.35 };
+  var v256t = { passN: 0, passDist: 0, passDur: 0, passSpd: 0 };
   function foulPoint255(defender, carrier) {
     return { x: (defender.x + carrier.x) / 2, y: (defender.y + carrier.y) / 2 };
   }
@@ -19651,6 +19662,9 @@
       var ck2 = Math.max(0, 1 - tfx(defender, 'cardCut'));
       redP *= ck2; yP *= ck2; v125t.cool += 1;
     }
+    /* v256 — 경고 1장 받은 선수는 몸을 사린다. 종전에는 경고 후에도 같은 확률로
+       카드가 쌓여 퇴장이 0.60/경기(40경기 실측)까지 올라갔다. */
+    if (V256.on && (defender.yellows || 0) >= 1) { redP *= V256.cautionCareK; yP *= V256.cautionCareK; }
     if (chance(redP)) { redCard(defender, rs.name); v98t.cards[defender.side] += 1; }
     else if (chance(yP)) { caution(defender, rs.name); v98t.cards[defender.side] += 1; }
     v50ScriptedMove('foul');                /* v50 — 휘슬 뒤 공을 반칙 지점(선수 발밑)에 놓는 프레임 */
@@ -20441,7 +20455,9 @@
     var gy = attackGoalY(side);
     clearSetPos();
     ball.x = 50;
-    ball.y = gy - dir * 11;
+    /* v256 — 공을 그려진 페널티 스팟(V54.spotD≈16.2)에 놓는다. 종전 깊이 11은
+       스팟 표시보다 골문에 5유닛 가까워 PK가 스팟 앞에서 차는 것처럼 보였다. */
+    ball.y = gy - dir * ((V256.on && V256.pkSpot) ? V54.spotD : 11);
     ball.kind = 'idle';
     ball.vx = 0; ball.vy = 0;
     ball.shot = null;
@@ -29843,6 +29859,12 @@
   };
   M.qaInBox = function (side, x, y) { return inPenaltyBox(side, x || 50, y || 0); };
   M.v255 = function () { return JSON.parse(JSON.stringify(v255t)); };
+  M.qaV256 = function (on, tune) {
+    if (on != null) { V256.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k256 in tune) { if (V256.hasOwnProperty(k256)) { V256[k256] = tune[k256]; } } }
+    return V256;
+  };
+  M.v256 = function () { return JSON.parse(JSON.stringify(v256t)); };
   /* v169 QA — 박스 안 반칙을 강제로 일으켜 PK 판정(어느 팀 키커 · 어느 골문 · 스팟 위치)을 본다.
      side = 공격팀. x,y = 반칙 지점(월드 좌표). 실제 foul() 을 그대로 부른다. */
   M.qaFoulAt = function (side, x, y) {
