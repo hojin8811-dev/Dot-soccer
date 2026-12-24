@@ -4713,6 +4713,9 @@
         '<div class="st-btns">' +
         (fdDraftReroll > 0 && n === 0 ? '<button class="st-btn" data-act="fddreroll">🔄 공짜로 다시 뽑기 ' + fdDraftReroll + '/1</button>' : '') +
         (adShow ? '<button class="st-btn ad" data-act="fddad"' + (adLeft > 0 ? '' : ' disabled') + '>📺 광고 보고 선수 리롤 <b class="fd-adn">' + adLeft + '/' + FD_DRAFT_AD_MAX + '</b></button>' : '') +
+        /* v253 (감사 H3) — 다섯 장을 한 장씩 뒤집는 5클릭을 1클릭으로 줄이는 길.
+           개별 뒤집기는 그대로 두고, 남은 카드만 한 번에 뒤집는다(공개·확인 화면은 동일). */
+        (n < 5 ? '<button class="st-btn" id="fdd-flipall" data-act="fddflipall">' + esc(T('전부 뒤집기')) + '</button>' : '') +
         '<button class="st-btn go" id="fdd-done" data-act="fddraftdone"' + (n >= 5 ? '' : ' disabled') + '>뽑기 끝내기</button></div></div></div>';
   }
   function fdDraftOpen() {
@@ -4750,6 +4753,8 @@
     }
     var btn = document.getElementById('fdd-done');
     if (btn) { if (n >= 5) { btn.removeAttribute('disabled'); } else { btn.setAttribute('disabled', 'disabled'); } }
+    /* v253 — 다 뒤집으면 [전부 뒤집기]는 자리를 비운다 */
+    if (n >= 5) { var fab = document.getElementById('fdd-flipall'); if (fab && fab.parentNode) { fab.parentNode.removeChild(fab); } }
     var hint = document.querySelector('#m-sec .st-hint');
     if (hint) { hint.textContent = fdDraftHintHTML(n, fdDraftHasCF); }
     /* v102b — 첫 장을 뒤집으면 무료 재추첨 대신 광고 리롤이 자리를 잡는다(뒤집은 채로 막히지 않게)
@@ -4767,6 +4772,15 @@
         if (done) { foot.insertBefore(adb, done); } else { foot.appendChild(adb); }
         /* 뒤집은 뒤에는 무료 재추첨이 쓸 수 없다 — 옆에 남아 있으면 잠근다 */
       }
+    }
+  }
+  /* v253 (감사 H3) — 남은 카드를 한 번에 뒤집는다. 개별 뒤집기(fdDraftFlip)를 그대로
+     거쳐 공개 연출·세이브 기록·광고 리롤 버튼 삽입이 한 장씩 뒤집은 경우와 같다. */
+  function fdDraftFlipAll() {
+    if (!fdDraftCards) { return; }
+    var els = document.querySelectorAll('#m-sec .fdd-card'), i;
+    for (i = 0; i < fdDraftCards.length; i++) {
+      if (!fdDraftFlips[i]) { fdDraftFlip(i, els && els[i] ? els[i] : null); }
     }
   }
   /* ── v102b — 광고를 보면 카드 다섯 장을 새로 뽑는다(뒤집힌 상태는 처음으로) ── */
@@ -4930,8 +4944,12 @@
         ? '<div class="fdd-outs"><b>명단에서 빠진 선수</b><span>' + outs.join(' · ') + '</span>' +
           '<em>정원 18명을 넘지 않도록 같은 포지션의 가장 약한 선수가 자리를 비웠습니다 · 이적료 없음</em></div>'
         : '') +
-      '<div class="st-foot"><span class="st-hint">구단명·유니폼·감독·선수까지 — 서류상으로는 완벽한 구단입니다. 이제 경기만 남았습니다</span>' +
-        '<div class="st-btns"><button class="st-btn go" data-act="fdbrief">' + esc(T('비서 브리핑 듣기')) + ' ›</button></div></div></div>';
+      /* v253 (감사 H3) — 완료 화면 뒤에 비서 브리핑 1컷을 또 띄우던 게이트를 합친다.
+         브리핑 본문([마이팀] 확인 → [공식전]→[킥오프])을 이 화면 하단에 그대로 싣고
+         [시작] 한 번으로 브리핑 완료 처리까지 끝낸다. 재접속으로 이 화면을 건너뛴
+         세이브는 종전대로 브리핑 패널이 뜬다(fdFlowStep 'tut'). */
+      '<div class="st-foot"><span class="st-hint">' + secTutDef()[0].b + '</span>' +
+        '<div class="st-btns"><button class="st-btn go" data-act="fdstart">시작 ›</button></div></div></div>';
   }
 
   /* ── 보고할 일 모으기 ─────────────────────────────────────────
@@ -6690,6 +6708,8 @@
     if (typeof v.hof.wins !== 'number') { v.hof.wins = 0; }
     if (typeof v.hof.badge !== 'number') { v.hof.badge = 0; }
     if (typeof v.hof.lastSeason !== 'number') { v.hof.lastSeason = 0; }
+    if (typeof v.hof.retrySeason !== 'number') { v.hof.retrySeason = 0; }   /* v254 — 재도전 보상 시즌 */
+    if (typeof v.hof.retryN !== 'number') { v.hof.retryN = 0; }             /* v254 — 시즌 재도전 보상 횟수(상한 2) */
     if (!v.hof.last || typeof v.hof.last !== 'object') { v.hof.last = null; }
     if (!v.story || typeof v.story !== 'object') { v.story = {}; }
     if (!('pending' in v.story)) { v.story.pending = null; }
@@ -7450,7 +7470,7 @@
     return '<div class="card tight ha-card">' +
       '<div class="ha-head"><b>⭐ 명예의 전당 올스타 11</b><span>' + plan.mine + '명 우리 레전드 + ' + (11 - plan.mine) + '명 역대 올스타 · 전력 ' + effPowOf({strength: plan.strength}) + '</span></div>' +
       '<div class="ha-rows">' + rows + '</div>' +
-      '<div class="tiny muted" style="margin-top:5px">' + (hofAsDoneThisSeason() ? '이번 시즌 도전 완료 — 다시 치를 수 있지만 보상은 30%만 지급됩니다.' : '이번 시즌 첫 도전 — 승리하면 명성·기념 배지·보너스 자금이 지급됩니다.') + '</div>' +
+      '<div class="tiny muted" style="margin-top:5px">' + hofRewardNote254(plan) + '</div>' +
       '<button class="btn primary wide" style="margin-top:6px" data-act="hofmatch">올스타 11과 친선 경기' + (hofAsDoneThisSeason() ? ' (재도전)' : '') + '</button>' +
       '<button class="btn dark wide" style="margin-top:5px" data-act="hofpvpcode">⭐ 올스타 11 구단 코드 내보내기 (유저 대전)</button>' +
       (v.hof && v.hof.plays ? '<div class="tiny muted" style="margin-top:3px">통산 ' + v.hof.plays + '경기 · ' + v.hof.wins + '승 · 기념 배지 ' + (v.hof.badge || 0) + '개</div>' : '') +
@@ -7485,17 +7505,51 @@
       toast(ok ? '올스타 11 공유 링크를 복사했습니다.' : '자동 복사가 막혔습니다 — 링크를 길게 눌러 복사하세요.');
     });
   }
-  /* 올스타전 정산 — 첫 도전은 명성·배지·큰 자금, 재도전은 30% */
-  function v78HofFinish(gf, ga, win, draw) {
-    var v = ensureV78(), h = v.hof;
+  /* v254 — 올스타 보상 B안(레전드 출전 연동, 호진님 승인 2026-12-24).
+     첫 도전 승리 실입금 = 6,000 + 우리 레전드 출전 수×800 (고정액, INCOME_K 면제라 표기=입금).
+     무=50%·패=25%, 명성 승리 40+출전×4(최대 84), 팬도 출전 수 비례 소폭.
+     재도전은 시즌 2회까지 30%(명성 0·팬 40%), 이후 보상 0(친선) — 무제한 파밍 차단. */
+  var HOF_RETRY_MAX254 = 2;
+  function hofRetryUsed254() {
+    var h = ensureV78().hof;
+    return (h.retrySeason === S.season) ? Math.max(0, Math.round(h.retryN || 0)) : 0;
+  }
+  function hofRewardCalc254(win, draw, mine) {
+    var h = ensureV78().hof;
     var first = (h.lastSeason !== S.season);
+    var retryUsed = first ? 0 : hofRetryUsed254();
+    var capped = !first && retryUsed >= HOF_RETRY_MAX254;
+    var winMoney = 6000 + mine * 800;
+    var money = win ? winMoney : (draw ? Math.round(winMoney * 0.5) : Math.round(winMoney * 0.25));
+    var rep = win ? Math.min(84, 40 + mine * 4) : (draw ? 16 : 6);
+    var fans = win ? 520 + mine * 40 : (draw ? 200 + mine * 20 : 80 + mine * 10);
+    if (!first && !capped) { money = Math.round(money * 0.3); rep = 0; fans = Math.round(fans * 0.4); }
+    if (capped) { money = 0; rep = 0; fans = 0; }
+    return { first: first, capped: capped, retryUsed: retryUsed,
+      retryLeft: first ? HOF_RETRY_MAX254 : Math.max(0, HOF_RETRY_MAX254 - retryUsed),
+      winMoney: winMoney, money: money, rep: rep, fans: fans, mine: mine };
+  }
+  function hofRewardNote254(plan) {
+    var c = hofRewardCalc254(true, false, plan.mine);
+    if (c.first) {
+      return '이번 시즌 첫 도전 — 승리 보상 ' + fmt(c.winMoney) + ' (기본 6,000 + 우리 레전드 ' + plan.mine + '명 × 800) · 명성 +' + c.rep + ' · 기념 배지';
+    }
+    if (c.capped) { return '이번 시즌 재도전 보상 소진 — 다시 치를 수 있지만 보상 없는 친선 경기입니다.'; }
+    return '이번 시즌 도전 완료 — 재도전 보상 30% (남은 ' + c.retryLeft + '회, 승리 시 ' + fmt(Math.round(c.winMoney * 0.3)) + ')';
+  }
+  /* 올스타전 정산 — v254 B안. calc 는 finishMatch 가 입금 전에 같은 값으로 계산해 넘긴다. */
+  function v78HofFinish(gf, ga, win, draw, calc) {
+    var v = ensureV78(), h = v.hof;
     var plan = hofAsPlan();
-    var money = win ? 12000 : (draw ? 6000 : 3000);
-    var rep = win ? 40 : (draw ? 16 : 6), fans = win ? 520 : (draw ? 200 : 80);
+    var c = calc || hofRewardCalc254(win, draw, plan.mine);
+    var first = c.first, money = c.money, rep = c.rep, fans = c.fans;
     var badge = 0;
-    if (!first) { money = Math.round(money * 0.3); rep = 0; fans = Math.round(fans * 0.4); }
     if (first && win) { badge = 1; h.badge = (h.badge || 0) + 1; }
     if (first) { h.lastSeason = S.season; }
+    else if (!c.capped) {
+      if (h.retrySeason !== S.season) { h.retrySeason = S.season; h.retryN = 0; }
+      h.retryN = Math.max(0, Math.round(h.retryN || 0)) + 1;
+    }
     h.plays = (h.plays || 0) + 1;
     if (win) { h.wins = (h.wins || 0) + 1; }
     S.fans += fans;
@@ -7503,7 +7557,9 @@
     h.last = { season: S.season, round: S.round, gf: gf, ga: ga, won: win, draw: draw, badge: badge, mine: plan.mine, at: Date.now() };
     S.log.push('S' + S.season + ' 명예의 전당 올스타전 — ' + (win ? '승리' : (draw ? '무승부' : '패배')) + ' ' + gf + ':' + ga + (badge ? ' · 기념 배지 획득' : ''));
     if (badge) { toast('⭐ 명예의 전당 올스타 11 격파 — 기념 배지 획득!'); }
-    return { win: win, draw: draw, gf: gf, ga: ga, first: first, money: money, rep: rep, fans: fans, badge: badge, mine: plan.mine, oppPower: plan.strength };
+    return { win: win, draw: draw, gf: gf, ga: ga, first: first, capped: c.capped,
+      retryLeft: Math.max(0, c.retryLeft - (first || c.capped ? 0 : 1)),
+      money: money, rep: rep, fans: fans, badge: badge, mine: plan.mine, oppPower: plan.strength };
   }
   function hofMatchReport(out) {
     var v = ensureV78();
@@ -7512,7 +7568,8 @@
       '<div class="rline"><span>결과</span><b style="margin-left:auto">' + (out.win ? '승리' : (out.draw ? '무승부' : '패배')) + ' · ' + out.gf + ' : ' + out.ga + '</b></div>' +
       '<div class="rline"><span>우리 레전드 출전</span><b style="margin-left:auto">' + out.mine + '명</b></div>' +
       (out.first ? '<div class="rline"><span>기념 보상</span><b style="margin-left:auto">' + fmt(out.money) + ' · 명성 +' + out.rep + ' · 팬 +' + out.fans + '</b></div>' :
-        '<div class="rline"><span>보상</span><b style="margin-left:auto">' + fmt(out.money) + ' (재도전 30%)</b></div>') +
+        (out.capped ? '<div class="rline"><span>보상</span><b style="margin-left:auto">0 (재도전 보상 소진 · 친선)</b></div>' :
+        '<div class="rline"><span>보상</span><b style="margin-left:auto">' + fmt(out.money) + ' (재도전 30% · 남은 ' + out.retryLeft + '회)</b></div>')) +
       (out.badge ? '<div class="rline"><span>기념 배지</span><b style="margin-left:auto">⭐ 명예의 전당 격파 · 배지 ' + v.hof.badge + '개</b></div>' : '') +
       '</div>';
   }
@@ -15175,10 +15232,26 @@
     if (S && S.matchPend250) { S.matchPend250 = null; }
   }
   /* load() 전용 — 끊긴 경기의 차감분을 d 에 되돌리고 안내 문구를 남긴다(토스트는 boot). */
+  /* v254 — 강제 종료 환급 시즌 상한 2회(호진님 승인). 초과 중단분은 무환급이라
+     지는 경기를 끊어 재도전하는 악용 총량이 시즌 2회로 묶인다. 카운터는 세이브 필드
+     S.pendRefund254 {season,n} — 옛 세이브에는 없어 0부터 중립 시작. */
+  var PEND_REFUND_MAX254 = 2;
   function matchPendRefund(d) {
     if (!d || !d.matchPend250 || typeof d.matchPend250 !== 'object') { return null; }
     var m = d.matchPend250, back = [];
     d.matchPend250 = null;
+    var season254 = (typeof d.season === 'number') ? d.season : (m.season || 1);
+    if (!d.pendRefund254 || typeof d.pendRefund254 !== 'object' || d.pendRefund254.season !== season254) {
+      d.pendRefund254 = { season: season254, n: 0 };
+    }
+    var capped254 = Math.max(0, Math.round(d.pendRefund254.n || 0)) >= PEND_REFUND_MAX254;
+    if (!capped254) { d.pendRefund254.n = Math.max(0, Math.round(d.pendRefund254.n || 0)) + 1; }
+    else {
+      if (!d.log) { d.log = []; }
+      d.log.push('경기 중단 — 시즌 환급 상한(' + PEND_REFUND_MAX254 + '회) 소진으로 차감분 무환급(' + (m.kind || '경기') + ')');
+      global.__DS_MATCH_PEND_MSG = '지난 경기가 중단되어 기록되지 않았습니다 — 시즌 환급 상한(' + PEND_REFUND_MAX254 + '회)을 다 써서 차감분은 돌아오지 않습니다';
+      return m;
+    }
     if (m.ticket) {
       d.smatchTickets = Math.max(0, Math.round(d.smatchTickets || 0)) + 1;
       back.push('S매치 이용권 1장');
@@ -15517,10 +15590,9 @@
     var gf = res.homeScore, ga = res.awayScore;
     var win = gf > ga, draw = gf === ga;
     var base = matchBaseOf(kind, gf, ga, meta);
-    /* v78 — 명예의 전당 올스타전: 이번 시즌 첫 도전은 큰 보상, 재도전은 30% */
-    if (kind === 'hof') {      base = win ? 12000 : (draw ? 6000 : 3000);
-      if (ensureV78().hof.lastSeason === S.season) { base = Math.round(base * 0.3); }
-    }
+    /* v254 — 명예의 전당 올스타전 B안: 고정액이라 base(INCOME_K 경로)에서는 빼고 아래서 그대로 입금 */
+    var hofCalc254 = null;
+    if (kind === 'hof') { base = 0; hofCalc254 = hofRewardCalc254(win, draw, hofAsPlan().mine); }
     /* v41 — 주간 챌린지(이번 주 테마)는 보상 2배 */
     if (kind === 'smatch' && meta.weekly) { base = Math.round(base * 2); }
     /* v24 — 유저 대전은 티켓 없이 몇 번이든 치를 수 있으므로, 리그 경기보다 적게 준다(0.9배).
@@ -15558,7 +15630,9 @@
     /* v201 ③ — 2부 리그 경기 수당·승리 보너스를 8% 조인다(1부·컵·S매치 등은 그대로).
        2부에서 1시즌(38R) 마감 후 금화가 4만 원대까지 남던 것을 '다음 이적·재계약을 고민할' 선으로 내린다. */
     var divK = (kind === 'league' && S.division === 2) ? V210.div2K : 1;
-    var reward = (kind === 'farewell') ? fwGate : cash(Math.round((base + tv + facShopIncome() + v42in.money) * divK));
+    var reward = (kind === 'farewell') ? fwGate
+      : (kind === 'hof') ? hofCalc254.money   /* v254 — 표기=입금 고정액 */
+      : cash(Math.round((base + tv + facShopIncome() + v42in.money) * divK));
     if (kind === 'smatch' && S.smatchStreak >= 3) { reward = Math.round(reward * 1.25); }
     /* v198 ⑤ — S매치 승리 하한: 이용권(800)보다 보상이 낮아 '이겨도 적자'가 나던 구간을 없앤다 */
     if (kind === 'smatch' && win) { reward = Math.max(reward, SMATCH_WIN_FLOOR); }
@@ -15578,7 +15652,10 @@
        이제 내역 카드의 항목 합계가 **정확히 reward 와 같다**: 각 항목을 실제 입금 비율로 나누고
        반올림 차이는 가장 큰 항목에 엺어 합계를 맞춘다(합계 줄과 경기 수입 줄이 같은 숫자). */
     var incReal = null;
-    if (kind !== 'farewell') {
+    if (kind === 'hof') {
+      incReal = { k: 1, raw: reward, total: reward, base: reward, tv: 0, mday: 0, sponsor: 0,
+        baseRaw: reward, tvRaw: 0, mdayRaw: 0, sponsorRaw: 0 };
+    } else if (kind !== 'farewell') {
       var incParts = [
         { k: 'base', raw: Math.max(0, base) + facShopIncome() },
         { k: 'tv', raw: Math.max(0, tv) },
@@ -15848,7 +15925,7 @@
     var expGain = awardMatchExp(res, kind);
     /* v78 — ① 경기 평점으로 선수 폼 갱신(폼 드라마) ③ 올스타전 결과 정산 · v192 폼 제거 시 비활성 */
     var formOut = formOn() ? formAfterMatch(res, kind) : [];
-    var hofOut = (kind === 'hof') ? v78HofFinish(gf, ga, win, draw) : null;
+    var hofOut = (kind === 'hof') ? v78HofFinish(gf, ga, win, draw, hofCalc254) : null;
     /* v151d ⑤ — 이 알림을 **토스트로 띄우면 결과서 위에 떠서 '득점' 제목을 덮었다**(호진 님 제보 · 미미 QA).
        같은 내용을 결과서 안의 한 줄 배지로 옮겨 겹침 자체를 없앤다(내용·문구는 그대로). */
     var formNote = null;
@@ -23287,6 +23364,7 @@
     if (act === 'fdmgrlater') { fdMgrLater(); return; }
     if (act === 'fdmgrad') { fdMgrAdReroll(); return; }
     if (act === 'fddflip') { fdDraftFlip(t.getAttribute('data-i'), t); return; }
+    if (act === 'fddflipall') { fdDraftFlipAll(); return; }
     if (act === 'fddreroll') { fdDraftRerollNow(); return; }
     if (act === 'fddad') { fdDraftAdReroll(); return; }
     if (act === 'fddraftdone') { fdDraftDone(); return; }
@@ -23294,6 +23372,8 @@
     if (act === 'fddback') { if (fdDraftCards) { fdDraftOpen(); } return; }
     if (act === 'fddcommit') { if (fdDraftCards && fdDraftFlipCount() >= fdDraftCards.length) { fdDraftCommit(); } return; }
     if (act === 'fdbrief') { fdDraftCards = null; secState().tut.step = 0; secTutOpen(0); return; }
+    /* v253 — 완료 화면 [시작]: 브리핑 본문을 그 화면에서 읽었으므로 완료 처리 후 로비로 */
+    if (act === 'fdstart') { fdDraftCards = null; secTutFinish(); return; }
     /* 보고 행 → 비서가 내려간 뒤 그 자리로 (시트가 오버레이에 가리지 않게) */
     if (act === 'secjump') {
       var jAct = t.getAttribute('data-a');
@@ -28446,6 +28526,12 @@
         else { secTutOpen(1); }
         return true;
       }
+    },
+    /* v254 QA — 명전 보상 B안 계산·환급 상한 */
+    v254: {
+      hofCalc: function (win, draw, mine) { return hofRewardCalc254(!!win, !!draw, mine); },
+      hofNote: function () { return hofRewardNote254(hofAsPlan()); },
+      refundState: function () { return S.pendRefund254 || null; }
     },
     /* v249 QA — 올스타 11 PvP 코드 내보내기/가져오기 왕복 */
     v249: {
