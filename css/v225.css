@@ -245,3 +245,38 @@
 .fac-card .fac-state, .phil-card .fac-state { font-size: 12px; }
 .fac-card .btn.sm, .phil-card .btn.sm { font-size: 12px; }
 .fac-info { font-size: 11.5px; }
+
+/* v253 (감사 H3 후속) — 허브 보조 정보 최소 글자 하한 (844x390 실측).
+   보조 텍스트 85개 중 6.5~9px가 74개였다(잠금 배지 6.5 · 순위 행 6.9~7.3 ·
+   스카우트 줄 7.1~7.7 · 탭 이름 8 · 미니 버튼 8.5). 낮은 가로에서만 하한을
+   8.5px로 올리고 정보성 줄은 9~9.5px로 맞춘다. 아이콘·개수 배지(📺·⭐ 등)는
+   글자가 아니라 제외. 포메이션 칩은 max-width 38%가 병목이라 48%로 풀어
+   제목 쪽이 줄게 했다(잘림 0 실측). 세로 화면은 기존 그대로. */
+@media (orientation: landscape) and (max-height: 500px) {
+  nav.tabbar button.locked em.tb-lock,
+  #screen-home button.obn-mini.locked em.lb-mlock { font-size: 8.5px; }
+  #screen-home .lb-vs span { font-size: 8.5px; }
+  #screen-home .lbp-srow i, #screen-home .lbp-srow em { font-size: 8.5px; }
+  #screen-home .lbp-srow b { font-size: 9px; }
+  #screen-home .lbp-rk { font-size: 8.5px; }
+  #screen-home .lbp-scout .lbp-form { font-size: 8.5px; max-width: 48%; }
+  #screen-home .lbp-hint { font-size: 9px; }
+  #screen-home .lbp-tac { font-size: 8.5px; }
+  #screen-home .lbp-mk, #screen-home .lbp-mv { font-size: 9px; }
+  #screen-home .lbp-opp em { font-size: 8.5px; }
+  #screen-home .lb-team span { font-size: 8.5px; }
+  #screen-home .lb-badges > span { font-size: 8.5px; }
+  #screen-home .lbp-st { font-size: 9px; }
+  .tabbar button > span { font-size: 9px; }
+  #screen-home .lc-sub, #screen-home .lb-venue { font-size: 9px; }
+  .topbar .tb-ver { font-size: 8.5px; }
+  header.topbar .tb-chip.tb-coupon .tb-gb.cpn { font-size: 8.5px; }
+  #screen-home .lb-team b { font-size: 9.5px; }
+  #screen-home .lb-kick { font-size: 9.5px; }
+  #screen-home .v201c-mini button, #screen-home .lb-autorot,
+  #screen-home .v201c-ad { font-size: 9.5px; }
+  #screen-home .lm-toggle span { font-size: 9.5px; }
+  #screen-home .lbp-ttl { font-size: 10px; }
+  #screen-home .lb-rankchg, .topbar .tb-sub, #screen-home .lbt-b { font-size: 9.5px; }
+  #screen-home .lb-tc em { font-size: 9px; }
+}
