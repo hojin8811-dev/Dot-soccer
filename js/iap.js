@@ -603,6 +603,15 @@
   /* AD_ON = false 한 줄이면 전면 광고 훅을 통째로 끈다(테스트 기간에 광고를 빼고 싶을 때)
      v94b — 테스트 기간에는 끈다. 출시할 때 이 한 줄만 true 로 되돌리면 3경기마다 광고가 다시 뜬다. */
   var AD_ON = false, AD_EVERY = 3, AD_SECONDS = 5, AD = { open: false, left: 0, timer: null, cb: null };
+  /* v247 (감사 B3) — 5초 테스트 광고는 개발 편의용이라 기본 꺼짐.
+     브리지(AndroidAds)가 없는 일반 웹에서 테스트 모달로 보상을 받던 경로를 막는다.
+     개발/검수 때만 이 한 줄을 true 로 바꿔 켠다(URL 파라미터로는 못 켠다 — 유저가 붙일 수 있어서). */
+  var AD_TEST = false;
+  function adBridge() {
+    try { return !!(global.AndroidAds && typeof global.AndroidAds.showRewarded === 'function'); }
+    catch (e) { return false; }
+  }
+  function adTestAllowed() { return AD_TEST === true; }
   /* 리그 경기를 시작할 때 game.js 가 부른다. 이번 경기 전에 광고를 띄워야 하면 true(1회 소모). */
   function adDue(kind) {
     if (!AD_ON) { return false; }
@@ -706,7 +715,7 @@
     skip: { key: 'skip', name: '스킵권 3회', ico: '⏭', amount: 3, perDay: 3,
       line: '광고를 끝까지 보면 빠른 진행 스킵권 3장을 받습니다 (하루 3회 · 최대 9경기)' }
   };
-  var RW = { open: false, kind: null, left: 0, timer: null, cb: null, day: '' };
+  var RW = { open: false, kind: null, left: 0, timer: null, cb: null, day: '', pending: null };
   function todayKey() {
     var d = new Date();
     function p2(n) { return (n < 10 ? '0' : '') + n; }
@@ -831,16 +840,27 @@
       rwToast('오늘 ' + d.name + ' 보상은 모두 받았습니다 — 내일 0시에 다시 ' + d.perDay + '회 충전됩니다.');
       return { ok: false, error: 'limit' };
     }
+    /* v247 B3 — 브리지 없음 + 테스트 플래그 꺼짐이면 보상 없이 차단(미출시·일반 웹) */
+    if (!adBridge() && !adTestAllowed()) {
+      rwToast('광고를 불러올 수 없습니다.');
+      if (cb) { cb({ ok: false, error: 'no_bridge' }); }
+      return { ok: false, error: 'no_bridge' };
+    }
     RW.cb = cb || null;
-    /* Android 래퍼 — showRewarded(kind) 후 __DS_REWARD_CB(true/false) */
+    /* Android 래퍼 — showRewarded(kind) 후 __DS_REWARD_CB(true/false).
+       콜백은 대기 중일 때 1회만 받는다(밖에서 임의 호출로 지급받는 경로 차단). */
     try {
-      if (global.AndroidAds && typeof global.AndroidAds.showRewarded === 'function') {
-        global.__DS_REWARD_CB = function (ok) { var r = rewardGrant(d.key, ok !== false); if (RW.cb) { RW.cb(r); } };
+      if (adBridge()) {
+        RW.pending = d.key;
+        global.__DS_REWARD_CB = function (ok) {
+          if (RW.pending !== d.key) { return; }
+          RW.pending = null;
+          var r = rewardGrant(d.key, ok !== false); if (RW.cb) { RW.cb(r); RW.cb = null; }
+        };
         global.AndroidAds.showRewarded(d.key);
         return { ok: true, bridge: 'android' };
       }
-    } catch (e) { /* 브리지 실패 → 테스트 모달 */ }
-    global.__DS_REWARD_CB = function (ok) { var r = rewardGrant(d.key, ok !== false); if (RW.cb) { RW.cb(r); } };
+    } catch (e) { RW.pending = null; if (!adTestAllowed()) { rwToast('광고를 불러올 수 없습니다.'); if (cb) { cb({ ok: false, error: 'no_bridge' }); } return { ok: false, error: 'no_bridge' }; } }
     rewardOpen(d.key);
     return { ok: true, bridge: 'test' };
   }
@@ -851,11 +871,18 @@
      리롤 횟수 제한은 화면(game.js)이 갖는다 — 광고 자체는 하루 제한이 없다. */
   function adWatch(title, sub, ico, cb) {
     if (RW.open) { return { ok: false, error: 'busy' }; }
+    if (!adBridge() && !adTestAllowed()) {
+      rwToast('광고를 불러올 수 없습니다.');
+      if (cb) { cb({ ok: false, error: 'no_bridge' }); }
+      return { ok: false, error: 'no_bridge' };
+    }
     /* Android 래퍼가 있으면 실제 보상형 광고에 'reroll' 종류로 넘긴다 */
     try {
-      if (global.AndroidAds && typeof global.AndroidAds.showRewarded === 'function') {
-        RW.kind = '__free'; RW.cb = cb || null;
+      if (adBridge()) {
+        RW.kind = '__free'; RW.cb = cb || null; RW.pending = '__free';
         global.__DS_REWARD_CB = function (ok) {
+          if (RW.pending !== '__free') { return; }
+          RW.pending = null;
           var f = RW.cb; RW.cb = null; RW.open = false; RW.kind = null;
           global.__DS_RW_STATE = 'off';
           if (f) { f({ ok: ok !== false }); }
@@ -863,7 +890,7 @@
         global.AndroidAds.showRewarded('reroll');
         return { ok: true, bridge: 'android' };
       }
-    } catch (e) { /* 브리지 실패 → 테스트 모달 */ }
+    } catch (e) { RW.pending = null; if (!adTestAllowed()) { rwToast('광고를 불러올 수 없습니다.'); if (cb) { cb({ ok: false, error: 'no_bridge' }); } return { ok: false, error: 'no_bridge' }; } }
     RW.kind = '__free'; RW.open = true; RW.left = 5; RW.cb = cb || null;
     rewardBuild();
     var root = rwEl('m-iap-rw');
@@ -1489,6 +1516,7 @@
     rewardClose: rewardClose,
     /* v102b — 시청 확인 광고(창단식 감독·선수 리롤) — 보상 카운터 없음 */
     adWatch: adWatch,
+    adBridge: adBridge, adTestAllowed: adTestAllowed,
     adState: function () { return { open: AD.open, left: AD.left, n: store().ad.n, shown: store().ad.shown, adEvery: AD_EVERY, owned: adFree() }; },
     /* 편의 기능 — game.js 가 판정한다(kind 화이트리스트) */
     quickOK: function (kind) {
