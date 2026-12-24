@@ -324,7 +324,8 @@
     if (!HANGUL.test(raw)) { return; }
     store[name] = raw;
     var out = IA.translate(raw);
-    if (out !== raw) { el.setAttribute(name, out); }
+    /* v251 — 속성 관찰을 켜면 같은 값 재설정이 관찰자를 다시 깨우므로 동일값은 건너뛴다 */
+    if (out !== raw && el.getAttribute(name) !== out) { el.setAttribute(name, out); }
   }
 
   var ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
@@ -433,6 +434,8 @@
     for (i = 0; i < muts.length; i++) {
       m = muts[i];
       if (m.type === 'characterData') { queue(m.target); }
+      /* v251 (감사 M4) — setAttribute 로 나중에 붙는 title/aria-label(예: ×4 잠금 안내)도 번역한다 */
+      else if (m.type === 'attributes') { queue(m.target); }
       else if (m.addedNodes && m.addedNodes.length) {
         for (var j = 0; j < m.addedNodes.length; j++) {
           var nd = m.addedNodes[j];
@@ -453,7 +456,8 @@
       RAF = global.requestAnimationFrame ? global.requestAnimationFrame(function () { RAF = 0; flush(); })
         : global.setTimeout(function () { RAF = 0; flush(); }, 16);
     });
-    OBS.observe(document.body, { childList: true, subtree: true, characterData: true });
+    OBS.observe(document.body, { childList: true, subtree: true, characterData: true,
+      attributes: true, attributeFilter: ATTRS });
   }
 
   /* 렌더 직후 강제 통과(관찰자를 기다리지 않는다) */

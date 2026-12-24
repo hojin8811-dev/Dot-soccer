@@ -8,7 +8,8 @@ idx = open(os.path.join(REPO, 'index.html'), encoding='utf-8').read()
 css = re.findall(r'<link rel="stylesheet" href="(css/[^"?]+)', idx)
 css = [c for c in css if c != 'css/bundle.css']
 if not css:  # 이미 번들로 교체된 뒤에는 기존 번들 헤더의 목록을 쓴다
-    head = open(os.path.join(REPO, 'css/bundle.css'), encoding='utf-8').read(4000)
+    # v251 — 헤더 목록은 번들 전체에 흩어져 있어 4000자만 읽으면 첫 파일만 다시 묶인다(855KB→525KB 사고). 전체에서 수집.
+    head = open(os.path.join(REPO, 'css/bundle.css'), encoding='utf-8').read()
     css = re.findall(r'/\* == (css/[^ ]+) == \*/', head)
 out = ['/* v248 번들 — scripts/build_css_bundle.py 생성. 직접 고치지 말 것(원본 CSS 수정 후 재생성). */']
 total = 0

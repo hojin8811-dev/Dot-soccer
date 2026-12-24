@@ -231,3 +231,17 @@
 .phil-card .fac-gain { color: #1d7a3a; }
 .phil-card .fac-cost { color: #b34a1f; }
 .phil-card .tiny.muted { color: #4a6076; }
+
+/* v251 (감사 M3) — 결정 화면 최소 글자 하한. 시설 갈래/운영 철학 선택지의
+   이득·대가·유지비와 설명문이 844x390 실화면에서 10.5px(카드 tiny 10px,
+   현재 배지 9px)였고 viewport 줌이 차단돼 확대도 안 됐다. 결정에 필요한
+   텍스트만 12px 하한으로 올린다(시트/카드 레이아웃·수치는 무변경). */
+.fac-branch { font-size: 12px; line-height: 1.5; }
+.fac-branch b { font-size: 13.5px; }
+.fac-cur { font-size: 10px; }
+#modal .fac-sheet .tiny, #modal .phil-sheet .tiny { font-size: 12px; line-height: 1.55; }
+.fac-card .tiny, .phil-card .tiny,
+#modal .fac-card .tiny, #modal .phil-card .tiny { font-size: 11.5px; line-height: 1.55; }
+.fac-card .fac-state, .phil-card .fac-state { font-size: 12px; }
+.fac-card .btn.sm, .phil-card .btn.sm { font-size: 12px; }
+.fac-info { font-size: 11.5px; }

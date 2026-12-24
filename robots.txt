@@ -1,0 +1,20 @@
+# v252 — 내부 개발 문서·검수 산출물은 검색 색인 대상에서 제외한다.
+# 주의: robots.txt는 접근 제어가 아니다(직접 URL로는 여전히 열린다).
+# GitHub Pages 프로젝트 사이트에서는 이 파일이 도메인 루트가 아니라
+# /Dot-soccer/ 아래에 놓여 크롤러가 읽지 않을 수 있다 — 실제 차단은
+# 배포 구조 변경(별도 제안)이 필요하다.
+User-agent: *
+Disallow: /HANDOFF.md
+Disallow: /README.md
+Disallow: /docs/
+Disallow: /scripts/
+Disallow: /preview/
+Disallow: /browser/
+Disallow: /workers/
+Disallow: /Dot-soccer/HANDOFF.md
+Disallow: /Dot-soccer/README.md
+Disallow: /Dot-soccer/docs/
+Disallow: /Dot-soccer/scripts/
+Disallow: /Dot-soccer/preview/
+Disallow: /Dot-soccer/browser/
+Disallow: /Dot-soccer/workers/

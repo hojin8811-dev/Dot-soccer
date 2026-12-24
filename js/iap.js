@@ -1421,6 +1421,20 @@
     }
   }
 
+  /* v250 (감사 M1) — 안드로이드 뒤로가기(popstate)가 game.js 가드에서 여기로 넘긴다.
+     위에 떠 있는 순서대로 하나만 닫고 true. 전면 광고는 건너뛰기 가능해진 뒤에만 닫힌다
+     (뒤로가기로 광고를 공짜로 건너뛰지 못하게 — 그전에는 소비만 한다). */
+  function backClose() {
+    if (RW.open) { rewardGrant(RW.kind, false); return true; }
+    if (AD.open) { if (AD.left <= 0) { adClose(true); } return true; }
+    if (UI.open) {
+      if (UI.confirm) { UI.confirm = null; renderConfirm(); }
+      else { close(); }
+      return true;
+    }
+    return false;
+  }
+
   /* 키보드 Esc 로 닫기 — 상점·광고 모두 */
   function onKey(ev) {
     if (ev.key !== 'Escape') { return; }
@@ -1482,6 +1496,7 @@
     admin: admin,
     open: open,
     close: close,
+    backClose: backClose,
     isOpen: function () { return UI.open; },
     render: render,
     grant: grant,
