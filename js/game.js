@@ -7448,8 +7448,38 @@
       '<div class="ha-rows">' + rows + '</div>' +
       '<div class="tiny muted" style="margin-top:5px">' + (hofAsDoneThisSeason() ? '이번 시즌 도전 완료 — 다시 치를 수 있지만 보상은 30%만 지급됩니다.' : '이번 시즌 첫 도전 — 승리하면 명성·기념 배지·보너스 자금이 지급됩니다.') + '</div>' +
       '<button class="btn primary wide" style="margin-top:6px" data-act="hofmatch">올스타 11과 친선 경기' + (hofAsDoneThisSeason() ? ' (재도전)' : '') + '</button>' +
+      '<button class="btn dark wide" style="margin-top:5px" data-act="hofpvpcode">⭐ 올스타 11 구단 코드 내보내기 (유저 대전)</button>' +
       (v.hof && v.hof.plays ? '<div class="tiny muted" style="margin-top:3px">통산 ' + v.hof.plays + '경기 · ' + v.hof.wins + '승 · 기념 배지 ' + (v.hof.badge || 0) + '개</div>' : '') +
       '</div>';
+  }
+  /* v249 — 명예의 전당 올스타 11을 PvP 구단 코드로 내보낸다(레전드-PvP 연결).
+     보상 수치·일일 한도는 기존 PvP 규칙 그대로 — 코드로 받은 쪽은 일반 PvP 대전으로 치른다.
+     벤치 7자리는 스냅샷 생성기가 아카데미 선수로 채운다(선발 11 = 올스타). */
+  function hofPvpCode() {
+    if (!DS.Pvp || !DS.Pvp.exportSquadCode) { return { ok: false, error: 'PvP 모듈을 불러오지 못했습니다.' }; }
+    var plan = hofAsPlan(), team = hofAsTeam();
+    return DS.Pvp.exportSquadCode({
+      club: { name: team.name, emblem: team.emblem, kit: team.kit },
+      formation: HOF_AS_FORM, style: 'balanced', players: plan.squad
+    });
+  }
+  function hofPvpCodeModal() {
+    var ex = hofPvpCode();
+    if (!ex || !ex.ok) { toast((ex && ex.error) || '구단 코드를 만들지 못했습니다.'); return; }
+    setSheet('⭐ 올스타 11 구단 코드',
+      '<div class="tiny muted" style="margin-bottom:6px">명예의 전당 올스타 11(우리 레전드 ' + hofAsPlan().mine + '명 포함)을 유저 대전 코드로 내보냅니다. 링크를 받은 친구는 이 올스타 팀과 바로 붙을 수 있습니다.</div>' +
+      '<div class="pvp-share"><b>공유 링크</b>' +
+      '<textarea class="pvp-input" id="pvp-link" readonly rows="5">' + esc(ex.url) + '</textarea></div>' +
+      '<div class="pvp-share"><b>짧은 코드</b>' +
+      '<textarea class="pvp-input" id="pvp-code" readonly rows="5">' + esc(ex.code) + '</textarea></div>' +
+      '<div class="row" style="gap:5px;margin-top:4px">' +
+      '<button class="btn primary" data-act="pvpcopy" data-which="url">링크 복사</button>' +
+      '<button class="btn" data-act="pvpcopy" data-which="code">코드 복사</button>' +
+      '<button class="btn ghost" data-act="closemodal">닫기</button></div>' +
+      '<div class="tiny muted" style="margin-top:6px">전력 ' + ex.snap.power + ' · ' + esc(ex.snap.formation) + ' · 코드 ' + ex.length + '자 · 보상은 일반 유저 대전 규칙(하루 5회)을 따릅니다</div>');
+    copyText(ex.url, function (ok) {
+      toast(ok ? '올스타 11 공유 링크를 복사했습니다.' : '자동 복사가 막혔습니다 — 링크를 길게 눌러 복사하세요.');
+    });
   }
   /* 올스타전 정산 — 첫 도전은 명성·배지·큰 자금, 재도전은 30% */
   function v78HofFinish(gf, ga, win, draw) {
@@ -14441,7 +14471,8 @@
       '<div class="pvp-daily' + (pvpRewardDaily().left ? '' : ' out') + '">🎁 ' + esc(pvpRewardDailyText()) + '</div>' +
       '<div class="pvp-btns">' +
       '<button class="btn primary" data-act="pvpmycode">내 구단 코드 복사</button>' +
-      '<button class="btn dark" data-act="pvpenter">상대 코드로 도전</button></div>' +
+      '<button class="btn dark" data-act="pvpenter">상대 코드로 도전</button>' +
+      '<button class="btn dark" data-act="hofopen">⭐ 명예의 전당 올스타 11</button></div>' +
       '<div class="tiny" style="color:rgba(233,244,221,.45);margin-top:5px">전적 ' + total + '경기 · ' + (total ? '승률 ' + Math.round(pv.w / total * 100) + '%' : '첫 대전을 기다리는 중') + '</div>' +
       '</div>';
   }
@@ -23941,6 +23972,7 @@
     if (act === 'challenge') { startMatch('challenge'); return; }
     /* ── v24 — 유저 대전 (비동기 PvP) ── */
     if (act === 'pvpmycode') { pvpMyCodeModal(); return; }
+    if (act === 'hofpvpcode') { hofPvpCodeModal(); return; }
     if (act === 'pvpcopy') {
       var pvWhich = t.getAttribute('data-which');
       var pvField = document.getElementById(pvWhich === 'code' ? 'pvp-code' : 'pvp-link');
@@ -28290,6 +28322,12 @@
       choose: function (kind) { var r = philChoose(kind); if (r.ok) { save(); } return r; },
       settle: function (win, kind) { var r = philSettleMatch(!!win, kind || 'league'); save(); return r; },
       open: function () { philOpenSheet(); return true; }
+    },
+    /* v249 QA — 올스타 11 PvP 코드 내보내기/가져오기 왕복 */
+    v249: {
+      hofCode: function () { var ex = hofPvpCode(); return ex && ex.ok ? { ok: true, code: ex.code, power: ex.snap.power, players: ex.snap.players.length, mine: hofAsPlan().mine } : ex; },
+      hofHTML: function () { return hofAsHTML(); },
+      pvpHTML: function () { return pvpMainHTML(); }
     },
     youthCost: youthCost,
     restTeam: restTeam,
