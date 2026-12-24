@@ -5424,7 +5424,9 @@
       else if (!(typeof V257 !== 'undefined' && V257.on)) { return false; }
     }
     if (typeof V257 !== 'undefined' && V257.on) {
-      return n > 0 && arrived257 >= Math.ceil(n * V257.spQuorum);
+      /* v258 — 쿼럼 70→60% */
+      var quorum258 = (typeof V258 !== 'undefined' && V258.on) ? V258.spQuorum : V257.spQuorum;
+      return n > 0 && arrived257 >= Math.ceil(n * quorum258);
     }
     return n > 0;
   }
@@ -6873,6 +6875,8 @@
     v255t = { fouls: 0, pk: 0, fk: 0, contactOutPk: 0, carrierInContactOut: 0, log: [], punt: { n: 0, dist: 0, byType: {} } }; /* v255 */
     v256t = { passN: 0, passDist: 0, passDur: 0, passSpd: 0 }; /* v256 */
     v257t = { ballTravel: 0, ballTravelMax: 0, plTravel: 0, plTravelMax: 0, spWait: {}, spWaitN: {} }; /* v257 */
+    v258t = { spWait: {}, spWaitN: {}, dispClip: 0, dispMaxLag: 0, throwN: 0, throwTakerDist: 0, throwTakerFar: 0, throwDistList: [], throwFarList: [] }; /* v258 */
+    for (var di258r = 0; di258r < players.length; di258r++) { players[di258r].disp258 = null; }
     pendingKick257 = null;
     v159Reset();                  /* v159 — 체력·문전 혼전 계측 */
     (function () {
@@ -14580,6 +14584,28 @@
     if (!v257t.spWait[type]) { v257t.spWait[type] = 0; v257t.spWaitN[type] = 0; }
     v257t.spWait[type] += sec; v257t.spWaitN[type] += 1;
   }
+  /* v258 — 경기력 다듬기 3: 세트피스 잔여 대기 단축 + 스로인 키커 정합 + 표시 층 밀림 완화.
+     실측(8경기 샘플링, v257): 세트피스 67.0초/경기 — FK 25.9(10.75회×2.41초)·코너 21.4
+     (6.12×3.49)·골킥 8.5(4.5×1.88)·스로인 7.9(4.62×1.71)·PK 2.0(0.5×4.08, 상한 도달).
+     ① 코너/FK 쿼럼 70→60%·상한 4.0→3.4초, PK 쿼럼 80→65%·상한 3.4초(대형이 덜 갖춰진
+        채 차는 부작용은 킥 순간 박스 인원·최소 간격으로 계측).
+     ② 스로인/골킥은 고정 대기 대신 '키커(GK) 도착 + 최소 표시 시간'이면 바로 재개
+        (상한은 종전 고정값 수준 유지 — 글씨·필이 읽히는 최소 시간 보장).
+     ③ 스로인 키커 불일치 수정: 라인 밖으로 보낸 가까운 선수가 아니라 능력 키커(bestTaker
+        'fk')가 던지고 있었다 — beginSetpiece에 실제 스로어·GK를 넘긴다.
+     ④ 짧은 FK(자기 진영)가 같은 팀 옛 FK 대형(spLayout)을 물려받아 최대 4초까지
+        박스 슬롯 도착을 기다리던 경로 차단.
+     ⑤ 분리 보정 밀림(인플레이 변위 3유닛/0.1초 초과 18.9건/경기)은 판정 좌표를 건드리지
+        않고 표시 좌표만 초당 22유닛 상한으로 따라가게 해 완화(스프린트 ~13 위, 밀림 36 아래).
+     qaV258(0)으로 전부 롤백(A/B 검증용). */
+  var V258 = { on: 1, spQuorum: 0.6, spMaxWait: 3.4, pkQuorum: 0.65, pkMaxWait: 3.4, pkMin: 1.8,
+    throwMin: 0.95, throwCap: 2.4, gkMin: 1.0, gkCap: 1.7, gkLongCap: 1.9, dispCap: 24, dispSpring: 10 };
+  var v258t = { spWait: {}, spWaitN: {}, dispClip: 0, dispMaxLag: 0, throwN: 0, throwTakerDist: 0, throwTakerFar: 0, throwDistList: [], throwFarList: [] };
+  function v258On() { return typeof V258 !== 'undefined' && V258.on; }
+  function v258SpWait(type, sec) {
+    if (!v258t.spWait[type]) { v258t.spWait[type] = 0; v258t.spWaitN[type] = 0; }
+    v258t.spWait[type] += sec; v258t.spWaitN[type] += 1;
+  }
   function foulPoint255(defender, carrier) {
     return { x: (defender.x + carrier.x) / 2, y: (defender.y + carrier.y) / 2 };
   }
@@ -19852,14 +19878,26 @@
     if (V147.on && !(spLayout && spLayout.type === type && spLayout.side === side)) { spLayout = null; }
     /* v147 ① — 고정 2.7초 대기를 '전 슬롯 도착(±3) 또는 최대 6초'로 바꾼다.
        대기 중에 선수들이 자기 슬롯으로 뛰어가고, 도착하면 그때 찬다(킥 순간 순간이동 없음). */
+    /* v258 ④ — 짧은 FK는 박스 대형이 목적이 아니다. 같은 팀 옛 FK 대형(spLayout)이
+       남아 있으면 그 슬롯 도착까지 기다리게 되므로 여기서 끊는다. */
+    if (v258On() && type === 'fk' && plan === 'short') { spLayout = null; }
     if (V147.on && spLayout && (type === 'corner' || type === 'fk')) {
       play.setpiece.hold = hold;
       play.setpiece.el = 0;
-      play.setpiece.t = Math.max(hold, (typeof V257 !== 'undefined' && V257.on) ? V257.spMaxWait : V147.spMaxWait);
+      /* v258 — 상한 4.0→3.4초 */
+      play.setpiece.t = Math.max(hold, v258On() ? V258.spMaxWait
+        : ((typeof V257 !== 'undefined' && V257.on) ? V257.spMaxWait : V147.spMaxWait));
     }
     /* v255 — PK도 대형 도착까지 기다린다(최대 5초). 느려진 자리 잡기 속도에서
        2.9초 고정으로 차면 먼 선수가 아직 달려오는 중이라 뭉쳐 보였다. */
-    if (type === 'pk') { play.setpiece.el = 0; play.setpiece.t = Math.max(hold, (typeof V257 !== 'undefined' && V257.on) ? V257.spMaxWait : 5.0); }
+    if (type === 'pk') {
+      play.setpiece.el = 0;
+      play.setpiece.t = Math.max(hold, v258On() ? V258.pkMaxWait
+        : ((typeof V257 !== 'undefined' && V257.on) ? V257.spMaxWait : 5.0));
+    }
+    /* v258 ② — 스로인/골킥: 고정 대기 대신 키커 도착 시 조기 재개(최소 표시 시간 보장).
+       hold 인자는 상한으로 쓰고, el을 재서 step에서 도착 판정한다. */
+    if (v258On() && (type === 'throw' || type === 'goalkick')) { play.setpiece.el = 0; }
     play.setpiece.ox = ball.x; play.setpiece.oy = ball.y;
     play.atkSide = side;
     ball.carrier = null;
@@ -19934,7 +19972,11 @@
       k++;
       sendTo(p, left ? clamp(6 + k * 9, 6, 34) : clamp(94 - k * 9, 66, 94), clamp(y + dir * (k === 1 ? 5 : -4), 6, WORLD_H - 6));
     }
-    beginSetpiece('throw', side, 1.7);   /* v239 — 1.1초는 배속에서 패스처럼 지나가 스로인인지 못 읽었다 */
+    /* v258 ③ — 실제 스로어(라인 밖으로 보낸 선수)를 키커로 넘긴다. 종전엔 taker를 안 넘겨
+       실행 단계가 능력 키커(bestTaker 'fk')를 골라, 버블 뜬 선수와 던지는 선수가 달랐다.
+       대기는 상한 2.4초·도착+최소 0.95초 조기 재개(v239 글씨 가시성 유지). 상한 1.6초에선
+       스로어가 라인에 닿기 전에 던지는 경우가 10/22라 상한을 늘리고 도착 시 바로 던진다. */
+    beginSetpiece('throw', side, v258On() ? V258.throwCap : 1.7, taker);
     play.stage = 'mid';
     clearBanner(); bannerT = 0;   /* v239 — 배너가 떠 있으면 상황 필이 스킵돼 스로인이 안 보였다 */
     setSit('throw', teamShort(side) + ' 스로인', true);
@@ -19997,7 +20039,8 @@
         sendTo(q2, clamp(50 + (q2.baseX - 50) * 0.45, 26, 74), ay0 + dir * (j === 0 ? dd2 : -dd2));
       }
     }
-    beginSetpiece('goalkick', side, longGK ? 1.9 : 1.7);
+    /* v258 ② — GK 도착+최소 1.0초 조기 재개, 상한은 종전 고정값 수준 */
+    beginSetpiece('goalkick', side, v258On() ? (longGK ? V258.gkLongCap : V258.gkCap) : (longGK ? 1.9 : 1.7), gk);
     if (play.setpiece) { play.setpiece.v86 = gkWay; }   /* v86b — 킥할 때 이 결정을 그대로 쓴다 */
     play.stage = 'build';
     setSit('goalkick', teamShort(side) + ' 골킥', true);
@@ -20546,6 +20589,19 @@
 
   function executeSetpiece(sp) {
     if (sp && typeof V257 !== 'undefined' && V257.on && typeof sp.el === 'number') { v257SpWait(sp.type, sp.el); }
+    /* v258 — 종류별 실제 대기 + 스로인 실행 순간 스로어-공 거리 계측 */
+    if (sp && v258On() && typeof sp.el === 'number') { v258SpWait(sp.type, sp.el); }
+    if (sp && sp.type === 'throw' && sp.taker) {
+      var td258 = Math.hypot(sp.taker.x - ball.x, sp.taker.y - ball.y);
+      v258t.throwN += 1; v258t.throwTakerDist += td258;
+      if (td258 > 6) { v258t.throwTakerFar += 1; }
+      if (v258t.throwDistList.length < 80) { v258t.throwDistList.push(Math.round(td258 * 10) / 10); }
+      if (td258 > 20 && v258t.throwFarList.length < 20) {
+        v258t.throwFarList.push({ d: Math.round(td258), el: Math.round((sp.el || 0) * 100) / 100,
+          taker: sp.taker.name, side: sp.side, tx: Math.round(sp.taker.x), ty: Math.round(sp.taker.y),
+          bx: Math.round(ball.x), by: Math.round(ball.y), off: !!sp.taker.off, stun: Math.round(sp.taker.stun || 0) });
+      }
+    }
     /* v147 ⑤ — 재개(킥) 순간의 키커 자리 정렬은 코드가 세우는 연출이다(과속 이동 계측에서 제외) */
     if (V147.on) { v147t.resetAt = simTime; }
     /* v138 — 세트피스는 '선언된 지점'에서만 다시 시작한다. 진입에서 공을 못 박아
@@ -20573,6 +20629,16 @@
     /* 스로인 · 골킥: 던지거나 차서 동료에게 연결한다 (오프사이드 면제) */
     if (sp.type === 'throw' || sp.type === 'goalkick') {
       var passer = sp.type === 'goalkick' ? (goalkeeper(side) || taker) : taker;
+      /* v258 — 스로어가 상한까지 기다려도 라인에 못 온 경우(25건 중 4~6건, 최대 65유닛)
+         공에서 먼 선수가 던지는 그림이 된다. 그때는 공에 가장 가까운 동료가 던진다. */
+      if (v258On() && sp.type === 'throw' && passer &&
+          Math.hypot(passer.x - ball.x, passer.y - ball.y) > 12) {
+        var near258 = nearestFieldToBall(side);
+        if (near258 && Math.hypot(near258.x - ball.x, near258.y - ball.y) <
+            Math.hypot(passer.x - ball.x, passer.y - ball.y)) {
+          passer = near258; v258t.throwRepick = (v258t.throwRepick || 0) + 1;
+        }
+      }
       var target = null, bv = -1e9, i, q, d, open, v;
       /* ── v86 — 팀컬러별 골킥 ──
          롱 골킥 팀(또는 빌드업 팀이 전방 압박에 완전히 갇힌 예외)은 하프라인 부근으로 길게 찬다. */
@@ -21333,6 +21399,32 @@
         }
       }
     }
+    /* v258 ⑤ — 표시 좌표 속도 상한: 분리 보정이 선수를 한 프레임에 밀어내도 토큰은
+       초당 22유닛까지만 따라간다(판정 좌표 무변경이라 밸런스 영향 없음).
+       큰 재배치(>8유닛)는 v257 표시 이동이 맡으므로 그때는 표시 좌표를 실제 좌표로 맞춘다.
+       세트피스·킥오프 중에는 자리 잡기 연출을 그대로 보여주려고 즉시 동기화한다. */
+    if (v258On()) {
+      for (var di258 = 0; di258 < players.length; di258++) {
+        var dp258 = players[di258];
+        if (!dp258.disp258) { dp258.disp258 = { x: dp258.x, y: dp258.y }; continue; }
+        var ddx258 = dp258.x - dp258.disp258.x, ddy258 = dp258.y - dp258.disp258.y;
+        var dd258 = Math.hypot(ddx258, ddy258);
+        if (play.phase !== 'play' || dp258.disp257 || dd258 > 8) {
+          dp258.disp258.x = dp258.x; dp258.disp258.y = dp258.y;
+        } else if (dd258 > 0.001) {
+          /* 스프링 catch-up: 벌어질수록 빨리 따라붙어 표시-판정 간격이 쌓이지 않는다 */
+          var step258 = Math.min(dd258, (V258.dispCap + dd258 * V258.dispSpring) * dt);
+          if (step258 < dd258) {
+            v258t.dispClip += 1;
+            if (dd258 - step258 > v258t.dispMaxLag) {
+              v258t.dispMaxLag = Math.round((dd258 - step258) * 100) / 100;
+            }
+          }
+          dp258.disp258.x += ddx258 / dd258 * step258;
+          dp258.disp258.y += ddy258 / dd258 * step258;
+        }
+      }
+    }
     /* v21 ③ — 이번 스텝 전 좌표를 남겨 렌더에서 보간한다 */
     var pi;
     for (pi = 0; pi < players.length; pi++) { players[pi].px = players[pi].x; players[pi].py = players[pi].y; }
@@ -21646,6 +21738,15 @@
       crowdTick(dt);
       if (sp) {
         sp.t -= dt;
+        /* v258 ② — 스로인/골킥 도착 조기 재개: 키커가 공 자리 근처에 왔고 최소 표시
+           시간이 지났으면 바로 재개한다(상한까지 멍하니 서 있는 시간 제거). */
+        if (v258On() && sp.t > 0 && (sp.type === 'throw' || sp.type === 'goalkick')) {
+          sp.el = (sp.el || 0) + dt;
+          var min258 = sp.type === 'throw' ? V258.throwMin : V258.gkMin;
+          var tk258 = sp.taker && !sp.taker.off ? sp.taker : null;
+          if (sp.el >= min258 && tk258 &&
+              Math.hypot(tk258.x - ball.x, tk258.y - ball.y) <= 4.0) { sp.t = 0; }
+        }
         /* v147 ① — 세트피스 대기: 전 슬롯이 ±3유닛 안에 도착하면 바로 차고, 못 오면 최대 6초. */
         if (V147.on && sp.t > 0 && !PK.on && sp.type === 'pk') {
           sp.el = (sp.el || 0) + dt;
@@ -21658,9 +21759,10 @@
             else if (!(typeof V257 !== 'undefined' && V257.on)) { pkArr255 = false; break; }
           }
           if (typeof V257 !== 'undefined' && V257.on) {
-            pkArr255 = pkN257 > 0 && pkOk257 >= Math.ceil(pkN257 * V257.pkQuorum);
+            /* v258 — PK 쿼럼 80→65% (종전엔 사실상 항상 상한까지 갔다) */
+            pkArr255 = pkN257 > 0 && pkOk257 >= Math.ceil(pkN257 * (v258On() ? V258.pkQuorum : V257.pkQuorum));
           }
-          if (sp.el >= ((typeof V257 !== 'undefined' && V257.on) ? 2.0 : 2.2) && pkArr255) { sp.t = 0; }
+          if (sp.el >= (v258On() ? V258.pkMin : ((typeof V257 !== 'undefined' && V257.on) ? 2.0 : 2.2)) && pkArr255) { sp.t = 0; }
         }
         if (V147.on && sp.t > 0 && !PK.on && (sp.type === 'corner' || sp.type === 'fk') &&
             spLayout && spLayout.type === sp.type) {
@@ -25904,7 +26006,13 @@
     var lerpK = (renderAlpha >= 0.999 || !(renderAlpha > 0)) ? 1 : renderAlpha;
     var disp257On = !!(typeof V257 !== 'undefined' && V257.on && V257.travel &&
       (ball.disp257 || players.some(function (q257) { return !!q257.disp257; })));
-    var swap = lerpK < 1 || disp257On, si, sp;
+    /* v258 ⑤ — 표시 좌표가 실제 좌표와 벌어진 선수가 있으면 그리기 좌표를 표시 좌표로 */
+    var disp258On = !!(typeof V258 !== 'undefined' && V258.on &&
+      players.some(function (q258) {
+        return q258.disp258 && !q258.disp257 &&
+          Math.hypot(q258.x - q258.disp258.x, q258.y - q258.disp258.y) > 0.05;
+      }));
+    var swap = lerpK < 1 || disp257On || disp258On, si, sp;
     if (swap) {
       for (si = 0; si < players.length; si++) {
         sp = players[si];
@@ -25921,6 +26029,16 @@
       ball.x = bpx + (ball.x - bpx) * lerpK;
       ball.y = bpy + (ball.y - bpy) * lerpK;
       ball.z = bpz + (ball.z - bpz) * lerpK;
+      /* v258 ⑤ — 표시 좌표 적용(v257 표시 이동 중인 선수는 그쪽이 우선) */
+      if (disp258On) {
+        for (si = 0; si < players.length; si++) {
+          sp = players[si];
+          if (!sp.disp258 || sp.disp257) { continue; }
+          if (Math.hypot(sp._x - sp.disp258.x, sp._y - sp.disp258.y) > 0.05) {
+            sp.x = sp.disp258.x; sp.y = sp.disp258.y;
+          }
+        }
+      }
       /* v257 — 표시 이동 적용(판정 좌표 _x/_y 에 보관, 그리기 뒤 복원) */
       if (disp257On) {
         for (si = 0; si < players.length; si++) {
@@ -27608,6 +27726,16 @@
     /* v61 — PK 수호신 검증용: 페널티킥을 바로 하나 연다 */
     if (type === 'pk') {
       doPenalty(side);
+      return true;
+    }
+    /* v258 — 스로인/골킥 강제 발생(캡처·검증용) */
+    if (type === 'throw') {
+      ball.x = 0; ball.y = 77;
+      doThrowIn(side, { x: 0, y: 77 });
+      return true;
+    }
+    if (type === 'goalkick') {
+      doGoalKick(side);
       return true;
     }
     return false;
@@ -29967,6 +30095,12 @@
     return V257;
   };
   M.v257 = function () { return JSON.parse(JSON.stringify(v257t)); };
+  M.qaV258 = function (on, tune) {
+    if (on != null) { V258.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k258 in tune) { if (V258.hasOwnProperty(k258)) { V258[k258] = tune[k258]; } } }
+    return V258;
+  };
+  M.v258 = function () { return JSON.parse(JSON.stringify(v258t)); };
   /* v169 QA — 박스 안 반칙을 강제로 일으켜 PK 판정(어느 팀 키커 · 어느 골문 · 스팟 위치)을 본다.
      side = 공격팀. x,y = 반칙 지점(월드 좌표). 실제 foul() 을 그대로 부른다. */
   M.qaFoulAt = function (side, x, y) {
