@@ -1117,6 +1117,8 @@
       if (DS.V107) { DS.V107.ensure(d); }
       /* v138 — 경기 중에 앱을 닫은 세이브: 그 경기의 '경기 중 지시'를 원위치로 되돌린다 */
       if (d.preTac) { preTacApply(d); }
+      /* v250 (감사 M2) — 끊긴 경기 마커가 있으면 킥오프 차감분을 돌려준다 */
+      matchPendRefund(d);
       /* v138 — 대표팀 차출 결장 카운트 보정(옛 세이브·깨진 값 대비) */
       (function () {
         var arr = d.squad || [], qi, qp;
@@ -2977,10 +2979,12 @@
     save();
     return st.n;
   }
+  var skipSpendAt250 = 0;   /* v250 — 방금 쓴 스킵권을 킥오프 마커에 묶기 위한 시각 */
   function skipSpend(n) {
     var st = skipState(), want = Math.max(1, Math.round(n || 1));
     if (st.n < want) { return false; }
     st.n -= want;
+    skipSpendAt250 = Date.now();
     if (S) { if (!S.log) { S.log = []; } S.log.push('⏭ 빠른 진행 — 스킵권 ' + want + '장 사용 (남은 ' + st.n + '장)'); }
     save();
     return true;
@@ -15147,6 +15151,60 @@
     }
     return p;
   }
+  /* ═════════ v250 (감사 M2) — 경기 중단 손실 방지 ═════════
+     경기 상태(스코어·시간·교체)는 엔진 내부 상태라 세이브로 복원하지 않는다(무리한 직렬화는
+     깨진 복원 위험이 더 크다). 대신 킥오프 순간에 마커(S.matchPend250)를 이용권 차감과
+     같은 save() 에 남기고, 경기가 정상 종료(finishMatch)·자발적 중단(leaveMatchNow)되면
+     지운다. 마커가 남은 채 다시 켜지면 = 강제 종료/새로고침으로 끊긴 경기이므로,
+     킥오프 때 이미 빠져나간 것(이용권·광장 일일 횟수·승부처 부스트·스킵권)을 돌려주고
+     그 사실을 알린다. 리그·컵은 라운드가 진행되지 않아 그대로 다시 치르면 된다.
+     옛 세이브에는 필드가 없어 중립이다. */
+  function matchPendTake(kind, opt, prep) {
+    if (!S) { return null; }
+    S.matchPend250 = {
+      kind: kind || '', season: S.season || 1, round: S.round || 0, at: Date.now(),
+      ticket: (kind === 'smatch' || kind === 'tower') ? 1 : 0,
+      plaza: (prep && prep.plazaId) ? 1 : 0,
+      boost: 0,
+      skip: (opt && opt.quickSim && skipSpendAt250 && Date.now() - skipSpendAt250 < 5000) ? 1 : 0
+    };
+    skipSpendAt250 = 0;
+    return S.matchPend250;
+  }
+  function matchPendClear() {
+    if (S && S.matchPend250) { S.matchPend250 = null; }
+  }
+  /* load() 전용 — 끊긴 경기의 차감분을 d 에 되돌리고 안내 문구를 남긴다(토스트는 boot). */
+  function matchPendRefund(d) {
+    if (!d || !d.matchPend250 || typeof d.matchPend250 !== 'object') { return null; }
+    var m = d.matchPend250, back = [];
+    d.matchPend250 = null;
+    if (m.ticket) {
+      d.smatchTickets = Math.max(0, Math.round(d.smatchTickets || 0)) + 1;
+      back.push('S매치 이용권 1장');
+    }
+    if (m.plaza && d.v107 && d.v107.plaza && typeof d.v107.plaza.used === 'number') {
+      d.v107.plaza.used = Math.max(0, d.v107.plaza.used - 1);
+      back.push('광장 도전 1회');
+    }
+    if (m.boost) {
+      if (!d.mpBoost || typeof d.mpBoost !== 'object') { d.mpBoost = { armed: 0 }; }
+      d.mpBoost.armed = 1;
+      back.push('승부처 부스트');
+    }
+    if (m.skip) {
+      if (!d.skip || typeof d.skip !== 'object') { d.skip = { n: 0 }; }
+      d.skip.n = Math.max(0, Math.round(d.skip.n || 0)) + 1;
+      back.push('스킵권 1장');
+    }
+    if (!d.log) { d.log = []; }
+    d.log.push('경기 중단 복구 — 기록 없이 끊긴 경기(' + (m.kind || '경기') + ')' +
+      (back.length ? ' · ' + back.join(' · ') + ' 반환' : ''));
+    global.__DS_MATCH_PEND_MSG = '지난 경기가 중단되어 기록되지 않았습니다' +
+      (back.length ? ' — ' + back.join(' · ') + ' 반환' : ' — 다시 치르면 됩니다');
+    return m;
+  }
+
   /* ═════════ v138 — 성향 변경권 사용 화면 ═════════
      상점 [성향 변경권 · 사용하기] → 1군 선수 고르기 → 7종 성향 고르기 → 1장 차감 + 즉시 저장.
      현재 성향은 '지금' 標 로 표시하고 고를 수는 없다(디른 성향만 선택 가능). */
@@ -15314,6 +15372,8 @@
     if (kind === 'league') { guideMark('kickoff'); }
     /* v138 — 이 경기에서 바뀔 지시(비서 제보·드로어·전술 버튼)의 '경기 전' 값 */
     preTacTake(kind);
+    /* v250 (감사 M2) — 킥오프 마커를 이용권 차감과 같은 저장에 남긴다 */
+    matchPendTake(kind, opt, prep);
     save();
     LIVE_KIND = kind;
     /* v143 — 이 경기의 상대 표기를 **킥오프 순간에 고정**한다.
@@ -15340,7 +15400,9 @@
     /* v189 — 직전 경기 배속 기억을 이번 경기 시작 배속으로 넘긴다(최초 ×2) */
     if (cfg) { cfg.initialSpeed = speedSaved(); }
     /* v145 — 이 경기에 실린 승부처 부스트는 여기서 1회 소모한다(다음 경기에는 안 남는다) */
-    if (cfg && cfg.v42 && cfg.v42.mpBoost) { mpBoostConsume(); }
+    if (cfg && cfg.v42 && cfg.v42.mpBoost && mpBoostConsume() && S.matchPend250) {
+      S.matchPend250.boost = 1; save();   /* v250 — 중단 시 부스트를 다시 켜 준다 */
+    }
     global.setTimeout(function () {
       if (DS.Match) {
         DS.Match.start(cfg);
@@ -15449,6 +15511,7 @@
       try { closeMatchOverlays(); } catch (eCo) { /* 무시 */ }
     }
     if (pkSoOpen(res, oppTeam, oppId, kind, venueHome, meta)) { return; }
+    matchPendClear();   /* v250 — 정상 종료된 경기는 중단 복구 대상이 아니다 */
     /* v138 — 경기 종료: 경기 중 바뀤 지시를 구단 기본값으로 명확히 되돌린다 */
     preTacRestore();
     var gf = res.homeScore, ga = res.awayScore;
@@ -22742,6 +22805,8 @@
     if (m && String(m.className).indexOf('on') >= 0 && m.getAttribute('data-report') !== '1') { closeModal(); }
     var ov = document.getElementById('m-overlay');
     if (ov && ov.classList.contains('on')) { ov.classList.remove('on'); }
+    /* v250 — 비서 무대(창단식·브리핑)도 경기 화면 위에 남기지 않는다(상태는 세이브에 남아 재접속 시 재개) */
+    try { secClose(); } catch (eSec250) { /* 무시 */ }
     try { if (document.body) { document.body.classList.remove('v182-mdlg'); } } catch (eHc2) { /* 무시 */ }
   }
 
@@ -24472,6 +24537,39 @@
     if (ov && String(ov.className).indexOf('on') >= 0) { return true; }
     return false;
   }
+  function overlayOn250(id) {
+    var el = document.getElementById(id);
+    return !!(el && el.classList && el.classList.contains('on'));
+  }
+  /* v250 (감사 M1) — 가드가 모르던 오버레이들. 위에 떠 있는 순서대로 하나만 처리하고
+     true 를 돌려준다. 창단식(sec--f)은 되돌릴 단계가 없어 소비만 한다(앱 이탈 방지,
+     [나중에]·단계 버튼은 그대로). 첫 브리핑(sec--a)은 이전 단계로, 보고(sec--b)는
+     ✕와 같은 secBriefClose 로 닫는다. */
+  function backCloseTop250() {
+    /* 경기 나가기 확인 — 뒤로가기는 [계속하기]와 같다(일시정지 풀고 복귀) */
+    if (overlayOn250('m-exit')) { matchExitStay(); return true; }
+    /* 상점·구매 확인·보상/전면 광고 시트 */
+    try { if (DS.IAP && DS.IAP.backClose && DS.IAP.backClose()) { return true; } } catch (eIapB) { /* 무시 */ }
+    /* 언어 선택 시트 */
+    var ia = document.getElementById('ia-pick');
+    if (ia && ia.parentNode) { ia.parentNode.removeChild(ia); return true; }
+    /* 오프닝 4컷 */
+    if (overlayOn250('opening')) { opClose(true); return true; }
+    /* 비서 무대(창단식·브리핑·보고) — 모달이 위에 있으면 모달부터(아래 anyOverlayOpen) */
+    if (overlayOn250('m-sec') && !overlayOn250('modal') && !(DS.Match && DS.Match.running)) {
+      var stage = document.querySelector('#m-sec .sec-stage');
+      var mood = stage ? String(stage.className) : '';
+      if (mood.indexOf('sec--a') >= 0) {
+        var step = secState().tut.step || 0;
+        if (step > 0) { secTutOpen(step - 1); }
+        return true;
+      }
+      if (mood.indexOf('sec--f') >= 0) { return true; }
+      secBriefClose();
+      return true;
+    }
+    return false;
+  }
   function armGuard() {
     try { history.pushState({ ds: 'guard' }, ''); backGuard.armed = true; } catch (e) { /* noop */ }
   }
@@ -24512,6 +24610,8 @@
     mExitWasRunning = false;
   }
   function leaveMatchNow() {
+    /* v250 — 스스로 나간 경기는 안내대로 이용권이 돌아오지 않는다(마커만 지우고 저장) */
+    matchPendClear(); save();
     curMatchKind = '';
     var mxb = document.getElementById('m-exit');
     if (mxb) { mxb.className = ''; mxb.innerHTML = ''; }
@@ -24535,18 +24635,21 @@
     } catch (e) { return; }
     global.addEventListener('popstate', function () {
       if (backGuard.leaving) { return; }
-      /* 1) 경기 진행 중 — 확인 후 중단 */
-      if (DS.Match && DS.Match.running && !DS.Match.paused) {
-        matchExitConfirm();
-        armGuard();
-        return;
-      }
-      /* 2) 열린 시트/모달 닫기 (하프타임 교체창이면 후반도 함께 시작) */
+      /* v250 (감사 M1) 0) 가드가 모르던 오버레이(나가기 확인·상점/광고·언어·오프닝·비서 무대) */
+      if (backCloseTop250()) { armGuard(); return; }
+      /* 1) 열린 시트/모달 닫기 (하프타임 교체창이면 후반도 함께 시작) */
       if (anyOverlayOpen()) {
         var wasHalf = subHalf;
         closeSubs();
         closeModal();
         if (wasHalf && DS.Match && DS.Match.resume) { subHalf = false; DS.Match.resume(); }
+        armGuard();
+        return;
+      }
+      /* 2) 경기 진행 중(일시정지 포함) — 확인 후 중단.
+         v250: 예전엔 paused 면 이 분기를 건너뛰어 홈 탭/종료로 빠져나갔다. */
+      if (DS.Match && DS.Match.running) {
+        matchExitConfirm();
         armGuard();
         return;
       }
@@ -24621,7 +24724,15 @@
     if (global.__DS_SAVE_RECOVERED) {
       global.__DS_SAVE_RECOVERED = 0; global.__DS_SAVE_CORRUPT = 0;
       try { setTimeout(function () { toast('저장 데이터가 손상되어 직전 백업에서 복구했습니다'); }, 600); } catch (eT245) { /* 무시 */ }
-    } else if (global.__DS_SAVE_CORRUPT) {
+    }
+    /* v250 (감사 M2) — 끊긴 경기 복구 안내 */
+    if (global.__DS_MATCH_PEND_MSG) {
+      var pendMsg250 = global.__DS_MATCH_PEND_MSG;
+      global.__DS_MATCH_PEND_MSG = '';
+      save();
+      try { setTimeout(function () { toast(pendMsg250); }, 900); } catch (ePend) { /* 무시 */ }
+    }
+    if (global.__DS_SAVE_CORRUPT) {
       global.__DS_SAVE_CORRUPT = 0;
       try { setTimeout(function () { toast('저장 데이터가 손상되어 새 구단으로 시작합니다 (손상 원본은 따로 보관됨)'); }, 600); } catch (eT245b) { /* 무시 */ }
     }
@@ -28322,6 +28433,19 @@
       choose: function (kind) { var r = philChoose(kind); if (r.ok) { save(); } return r; },
       settle: function (win, kind) { var r = philSettleMatch(!!win, kind || 'league'); save(); return r; },
       open: function () { philOpenSheet(); return true; }
+    },
+    /* v250 QA — 뒤로가기 가드 오버레이 처리 · 경기 중단 마커/환급 */
+    v250: {
+      backTop: function () { return backCloseTop250(); },
+      pend: function () { return S.matchPend250 || null; },
+      refund: function (d) { return matchPendRefund(d || S); },
+      exitConfirm: function () { return matchExitConfirm(); },
+      secOpen: function (mood) {
+        if (mood === 'f') { secStagePaint('f', '<div>founding</div>', false); }
+        else if (mood === 'b') { secStagePaint('b', '<div>brief</div>', true); }
+        else { secTutOpen(1); }
+        return true;
+      }
     },
     /* v249 QA — 올스타 11 PvP 코드 내보내기/가져오기 왕복 */
     v249: {
