@@ -6919,6 +6919,7 @@
     v258t = { spWait: {}, spWaitN: {}, dispClip: 0, dispMaxLag: 0, throwN: 0, throwTakerDist: 0, throwTakerFar: 0, throwDistList: [], throwFarList: [] }; /* v258 */
     v260t = blankV260(); /* v260 */
     v261t = blankV261(); /* v261 */
+    v262t = blankV262(); /* v262 */
     for (var di258r = 0; di258r < players.length; di258r++) { players[di258r].disp258 = null; }
     pendingKick257 = null;
     v159Reset();                  /* v159 — 체력·문전 혼전 계측 */
@@ -11909,6 +11910,16 @@
     spd = v149Speed(spd);                 /* v149 ⑥ — 인플레이 이동 속도 정규화 */
     /* v255 — 세트피스 자리 잡기는 전력 질주보다 한 박자 빠르게(최대 18.5유닛/초) 뛰어가게 한다 */
     if (play.phase === 'setpiece' && p.setPos) { spd = Math.min(spd * 1.6, 21); /* v255 */ }
+    /* v262 — 자리 잡기 속도 하한: 정규화(v149) 뒤 1.6배라 실제 속도는 약
+       14유닛/초에 머물러 먼 슬롯 도착이 대기를 정했다. 목표가 10유닛 넘게
+       남았을 때만 하한을 걸어(가까워지면 자연 감속) 설계 의도 쪽으로 되돌린다.
+       프레임 이동 상한 19유닛/초(v147)는 그대로라 순간이동으로 보이지 않는다. */
+    if (v262On() && play.phase === 'setpiece' && p.setPos && !isGK(p)) {
+      var dSet262 = Math.hypot(p.setPos.x - p.x, p.setPos.y - p.y);
+      if (dSet262 > 10) {
+        spd = Math.max(spd, Math.min(V262.spSpeed, 10 + dSet262 * 0.35));
+      }
+    }
     p.sprint = spd >= 13.4;
     if (p.sprint) { v180t.sprFrames = (v180t.sprFrames || 0) + 1; }   /* v180 계측 — 전력 질주 프레임(A/B 공통) */
     var dx = p.tx - p.x, dy = p.ty - p.y;
@@ -14706,6 +14717,32 @@
      박스 공격수·최소 간격·역할별 미도착 거리. qaV261(0) 롤백. 세이브 필드 추가 없음. */
   var V261 = { on: 1, slotDist: 0.55, takerK: 0.16, takerFree: 12, coreQuorum: 1, takerNear: 32 };
   function v261On() { return typeof V261 !== 'undefined' && V261.on; }
+  /* v262 — 경기력 다듬기 5: 세트피스 대기 병목 2차 + 표시 점프 상한 + 짧은 FK 조기 재개.
+     실측(844x390 샘플링 5경기 + 동등 OVR70 40경기, v261): 세트피스 23.0%(코너
+     5.4회x2.96초·스로인 7.2x1.75·짧은FK 8.4x1.23·FK크로스 2.8x3.38·간접 1.8x1.9),
+     FK크로스 대기 3.20초·상한 도달 78.8%·쿼럼 3.04초(키커 게이트 0.53초라 병목은
+     슬롯 도착), 킥 순간 니어/파 미도착 50.6/58.7%·슬롯까지 평균 10.0/9.7유닛,
+     공격 슬롯 배정 거리 평균 약 45유닛(능력 점수 폭 ~100에 거리 감점 0.55가 약해
+     먼 장신이 계속 뽑힘), 수비 마크/존은 박스 중심 거리 순번 배정이라 교차 이동,
+     자리 잡기 속도는 정규화 뒤라 실제 약 14유닛/초(v255 설계 의도 18.5와 괴리),
+     표시 점프(>3유닛/0.1초) 인플레이 27.2건/경기(표시 상한 24+스프링이라 30 초과
+     가능 + 세트피스/골 국면은 표시 즉시 동기화). 중앙 집중은 x35~65에 평균
+     13.4명이나 쌍 간격 <4유닛은 사실상 0이라 겹침이 아닌 레인 점유로 판정 —
+     폭 강제(전술·밸런스)는 건드리지 않고 제안으로만 남긴다.
+     수정: ① 공격 슬롯은 슬롯 36유닛 안 후보 우선 + 거리 감점 1.35, 수비 핵심
+     슬롯(마크/존/포스트커버 등)은 슬롯별 근접 배정 ② 자리 잡기 속도 하한
+     (목표 10유닛 밖에서 최대 16.5유닛/초, 프레임 상한 19 유지) ③ 표시 좌표
+     하드 상한 25유닛/초 + 세트피스/골 국면도 따라가기(킥오프 암전만 동기화)
+     ④ 짧은 FK·간접 FK는 키커 도착+최소 표시(0.75/0.9초)면 조기 재개.
+     쿼럼·상한·판정 확률은 무변경. qaV262(0) 롤백. 세이브 필드 추가 없음. */
+  var V262 = { on: 1, assign: 1, slotDist: 1.35, slotNear: 36, defAssign: 1,
+    spSpeed: 16.5, dispCap: 25, dispBase: 19, shortFk: 1, shortFkMin: 0.75, indirectMin: 0.9 };
+  function v262On() { return typeof V262 !== 'undefined' && V262.on; }
+  function blankV262() {
+    return { assignN: 0, assignDist: 0, defAssignN: 0, defAssignDist: 0,
+      shortFkN: 0, shortFkWait: 0, dispClip: 0, dispMaxLag: 0 };
+  }
+  var v262t = blankV262();
   function blankV261() { return { sp: {}, roleMiss: {}, takerDistN: 0, takerDist: 0, takerFar: 0, assignN: 0, assignDist: 0 }; }
   var v261t = blankV261();
   function v261QuorumOnly() {
@@ -20149,6 +20186,11 @@
     /* v258 ② — 스로인/골킥: 고정 대기 대신 키커 도착 시 조기 재개(최소 표시 시간 보장).
        hold 인자는 상한으로 쓰고, el을 재서 step에서 도착 판정한다. */
     if (v258On() && (type === 'throw' || type === 'goalkick')) { play.setpiece.el = 0; }
+    /* v262 — 짧은 FK·간접 FK도 키커 도착 조기 재개 대상(대기 계측용 el) */
+    if (v262On() && V262.shortFk &&
+        ((type === 'fk' && plan === 'short') || type === 'indirect')) {
+      play.setpiece.el = 0;
+    }
     play.setpiece.ox = ball.x; play.setpiece.oy = ball.y;
     if ((type === 'corner' || type === 'fk') && taker && !taker.off) {
       v261t.takerDistN += 1;
@@ -20536,15 +20578,33 @@
       var pool261 = cand.slice();
       var pick261 = function (sx, sy) {
         var bi = -1, bv = -1e9, j2, v2;
+        /* v262 — 슬롯 36유닛 안에 후보가 있으면 그 안에서만 고르고 거리 감점을
+           1.35로 세운다. 종전 감점 0.55는 능력 점수 폭(~100)에 묻혀 배정 거리
+           평균 약 45유닛, 킥 순간 니어/파 절반이 미도착이었다. */
+        var use262 = v262On() && V262.assign;
+        var hasNear262 = false;
+        if (use262) {
+          for (j2 = 0; j2 < pool261.length; j2++) {
+            if (Math.hypot(pool261[j2].x - sx, pool261[j2].y - sy) <= V262.slotNear) {
+              hasNear262 = true; break;
+            }
+          }
+        }
         for (j2 = 0; j2 < pool261.length; j2++) {
+          var d262 = Math.hypot(pool261[j2].x - sx, pool261[j2].y - sy);
+          if (use262 && hasNear262 && d262 > V262.slotNear) { continue; }
           v2 = v147CandScore(pool261[j2]) -
-            Math.hypot(pool261[j2].x - sx, pool261[j2].y - sy) * V261.slotDist;
+            d262 * (use262 ? V262.slotDist : V261.slotDist);
           if (v2 > bv) { bv = v2; bi = j2; }
         }
         if (bi < 0) { return null; }
         var picked = pool261.splice(bi, 1)[0];
         v261t.assignN += 1;
         v261t.assignDist += Math.hypot(picked.x - sx, picked.y - sy);
+        if (use262) {
+          v262t.assignN += 1;
+          v262t.assignDist += Math.hypot(picked.x - sx, picked.y - sy);
+        }
         return picked;
       };
       nearP = pick261(nearX, nearY);
@@ -20644,33 +20704,71 @@
       pl.mark = who || null;
     }
     var mi = 0;
-    mark(left[mi++], nearP, nearPos);
-    mark(left[mi++], farP, farPos);
-    mark(left[mi++], spotP, spotPos);
+    /* v262 — 수비 핵심 슬롯도 슬롯별 근접 배정. 종전엔 박스 중심 거리 순번대로
+       니어 마크→파 마크→스팟 마크→존 순으로 넣어 좌우가 교차하며 달려왔다
+       (공격 슬롯 v261·벽 v261과 같은 병목이 수비 쪽에 남아 있었다).
+       공중볼 능력은 약하게만 반영해 장신이 존/마크에서 밀리지 않게 한다. */
+    var defPool262 = left.slice();
+    var useDef262 = v262On() && V262.defAssign;
+    function defLeft262() { return useDef262 ? defPool262.length : left.length - mi; }
+    function takeDef262(sx, sy) {
+      if (!useDef262) { return left[mi++]; }
+      var bi = -1, bv = 1e9, j2, v2;
+      for (j2 = 0; j2 < defPool262.length; j2++) {
+        v2 = Math.hypot(defPool262[j2].x - sx, defPool262[j2].y - sy) -
+          aerialScore(defPool262[j2]) * 0.04;
+        if (v2 < bv) { bv = v2; bi = j2; }
+      }
+      if (bi < 0) { return null; }
+      var picked = defPool262.splice(bi, 1)[0];
+      v262t.defAssignN += 1;
+      v262t.defAssignDist += Math.hypot(picked.x - sx, picked.y - sy);
+      return picked;
+    }
+    function markAt262(who, pos) {
+      if (!pos) { return; }
+      var mx = clamp(pos.x + (pos.x < 50 ? -5.2 : 5.2), 6, 94);
+      var my = pos.y + dir * 2.6;
+      mark(takeDef262(mx, my), who, pos);
+    }
+    markAt262(nearP, nearPos);
+    markAt262(farP, farPos);
+    markAt262(spotP, spotPos);
     if (isCorner) {
       if (!spBoxOn) {
         /* v49b — 6야드 혼전·세컨스팟까지 1대1 마크(박스 안 수비수 8명) */
-        mark(left[mi++], sixP, { x: sixX, y: sixY });
-        mark(left[mi++], secondP, { x: secondX, y: secondY });
+        markAt262(sixP, { x: sixX, y: sixY });
+        markAt262(secondP, { x: secondX, y: secondY });
       }
       /* v186 ① — 6야드 혼전·세컨스팟은 **박스 앞(골문 21·24유닛)** 에서 막는다.
          박스 안 수비수는 니어/파/스팟 마크 3 + 존 2 + 포스트 커버 1 = 6명으로 고정. */
-      if (left[mi] && sixP && spBoxOn) { put(left[mi++], 'edge6', clamp(sixX + (sixX < 50 ? -4 : 4), 6, 94), edgeY, null); }
-      if (left[mi] && secondP && spBoxOn) { put(left[mi++], 'edge2', secondX, edge2Y, null); }
+      if (defLeft262() > 0 && sixP && spBoxOn) {
+        var e6x = clamp(sixX + (sixX < 50 ? -4 : 4), 6, 94);
+        put(takeDef262(e6x, edgeY), 'edge6', e6x, edgeY, null);
+      }
+      if (defLeft262() > 0 && secondP && spBoxOn) {
+        put(takeDef262(secondX, edge2Y), 'edge2', secondX, edge2Y, null);
+      }
     } else if (!o.wallSpot) {
-      mark(left[mi++], arcP, arcPos);
+      markAt262(arcP, arcPos);
     }
     /* 존 수비 2명 — 골문 앞 6야드 박스 */
-    if (left[mi]) { put(left[mi++], 'zone', 39.0, gy - dir * 8.2, null); }
-    if (left[mi]) { put(left[mi++], 'zone', 61.0, gy - dir * 8.2, null); }
+    if (defLeft262() > 0) { put(takeDef262(39.0, gy - dir * 8.2), 'zone', 39.0, gy - dir * 8.2, null); }
+    if (defLeft262() > 0) { put(takeDef262(61.0, gy - dir * 8.2), 'zone', 61.0, gy - dir * 8.2, null); }
     /* 니어포스트 골키퍼 앞 커버 + 짧은 옵션 견제 + 세컨볼 */
-    if (left[mi]) { put(left[mi++], 'postcover', nearX, gy - dir * 3.2, null); }
-    if (left[mi] && shortP) { put(left[mi++], 'shortcover', clamp((shortP ? (nearLeft ? 34 : 66) : 50), 6, 94), gy - dir * 5.6, null); }
+    if (defLeft262() > 0) { put(takeDef262(nearX, gy - dir * 3.2), 'postcover', nearX, gy - dir * 3.2, null); }
+    if (defLeft262() > 0 && shortP) {
+      var scx262 = clamp((shortP ? (nearLeft ? 34 : 66) : 50), 6, 94);
+      put(takeDef262(scx262, gy - dir * 5.6), 'shortcover', scx262, gy - dir * 5.6, null);
+    }
     var edgeK = 0;
-    for (; mi < left.length; mi++) {
+    var restDef262 = useDef262 ? defPool262 : left.slice(mi);
+    for (var rdi262 = 0; rdi262 < restDef262.length; rdi262++) {
       /* v186 — 박스 밖 남은 수비는 '세컨볼 사수' 자리(중앙 골문 앞 22~26유닛)에 세운다 */
-      put(left[mi], 'rebound', spBoxOn ? (50 + ((edgeK % 2) ? 11 : -11)) : (50 + ((mi % 2) ? 15 : -15)),
-        spBoxOn ? (gy - dir * (22.5 + Math.floor(edgeK / 2) * 3.5)) : (gy - dir * (23 + (mi % 3) * 5)), null);
+      put(restDef262[rdi262], 'rebound',
+        spBoxOn ? (50 + ((edgeK % 2) ? 11 : -11)) : (50 + (((mi + rdi262) % 2) ? 15 : -15)),
+        spBoxOn ? (gy - dir * (22.5 + Math.floor(edgeK / 2) * 3.5))
+          : (gy - dir * (23 + ((mi + rdi262) % 3) * 5)), null);
       edgeK += 1;
     }
     var gkD = goalkeeper(def);
@@ -21721,11 +21819,26 @@
         if (!dp258.disp258) { dp258.disp258 = { x: dp258.x, y: dp258.y }; continue; }
         var ddx258 = dp258.x - dp258.disp258.x, ddy258 = dp258.y - dp258.disp258.y;
         var dd258 = Math.hypot(ddx258, ddy258);
-        if (play.phase !== 'play' || dp258.disp257 || dd258 > 8) {
+        /* v262 — 표시 하드 상한 25유닛/초(0.1초당 2.5) + 세트피스/골 국면도
+           따라가기. 종전엔 상한 24+스프링이라 30을 넘을 수 있었고, 인플레이
+           밖에서는 즉시 동기화해 국면 전환마다 토큰이 튀었다(표시 점프
+           인플레이 27.2건/경기). 킥오프 재배치는 암전이 가리므로 동기화 유지,
+           큰 재배치(>8)는 v257 표시 이동이 맡는다. 판정 좌표 무변경. */
+        var useDisp262 = v262On();
+        if ((useDisp262 ? play.phase === 'kickoff' : play.phase !== 'play') ||
+            dp258.disp257 || dd258 > 8) {
           dp258.disp258.x = dp258.x; dp258.disp258.y = dp258.y;
         } else if (dd258 > 0.001) {
           /* 스프링 catch-up: 벌어질수록 빨리 따라붙어 표시-판정 간격이 쌓이지 않는다 */
-          var step258 = Math.min(dd258, (V258.dispCap + dd258 * V258.dispSpring) * dt);
+          var step258 = useDisp262
+            ? Math.min(dd258, Math.min(V262.dispCap, V262.dispBase + dd258 * 6) * dt)
+            : Math.min(dd258, (V258.dispCap + dd258 * V258.dispSpring) * dt);
+          if (useDisp262 && step258 < dd258) {
+            v262t.dispClip += 1;
+            if (dd258 - step258 > v262t.dispMaxLag) {
+              v262t.dispMaxLag = Math.round((dd258 - step258) * 100) / 100;
+            }
+          }
           if (step258 < dd258) {
             v258t.dispClip += 1;
             if (dd258 - step258 > v258t.dispMaxLag) {
@@ -22058,6 +22171,21 @@
           var tk258 = sp.taker && !sp.taker.off ? sp.taker : null;
           if (sp.el >= min258 && tk258 &&
               Math.hypot(tk258.x - ball.x, tk258.y - ball.y) <= 4.0) { sp.t = 0; }
+        }
+        /* v262 — 짧은 FK(8.4회x1.23초)·간접 FK(1.8회x1.9초 고정 대기)는 박스
+           대형이 목적이 아닌데 고정 시간을 다 기다렸다. 스로인/골킥과 같은
+           규칙으로 키커 도착+최소 표시 시간이면 바로 재개한다(상한 유지). */
+        if (v262On() && V262.shortFk && sp.t > 0 &&
+            ((sp.type === 'fk' && sp.plan === 'short') || sp.type === 'indirect')) {
+          sp.el = (sp.el || 0) + dt;
+          var min262 = sp.type === 'indirect' ? V262.indirectMin : V262.shortFkMin;
+          var tk262 = sp.taker && !sp.taker.off ? sp.taker : null;
+          if (sp.el >= min262 && tk262 &&
+              Math.hypot(tk262.x - ball.x, tk262.y - ball.y) <= 4.0) {
+            sp.t = 0;
+            v262t.shortFkN += 1;
+            v262t.shortFkWait += sp.el;
+          }
         }
         /* v147 ① — 세트피스 대기: 전 슬롯이 ±3유닛 안에 도착하면 바로 차고, 못 오면 최대 6초. */
         if (V147.on && sp.t > 0 && !PK.on && sp.type === 'pk') {
@@ -30432,6 +30560,12 @@
     return V261;
   };
   M.v261 = function () { return JSON.parse(JSON.stringify(v261t)); };
+  M.qaV262 = function (on, tune) {
+    if (on != null) { V262.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k262 in tune) { if (V262.hasOwnProperty(k262)) { V262[k262] = tune[k262]; } } }
+    return V262;
+  };
+  M.v262 = function () { return JSON.parse(JSON.stringify(v262t)); };
   M.qaCam259 = function () { return { k: Math.round(cam259.k * 1000) / 1000, prog: Math.round(cam259.prog * 1000) / 1000,
     z: Math.round(cam.z * 1000) / 1000, tz: Math.round(cam259.tz * 1000) / 1000, mode: camMode }; };
   /* v169 QA — 박스 안 반칙을 강제로 일으켜 PK 판정(어느 팀 키커 · 어느 골문 · 스팟 위치)을 본다.
