@@ -1,5 +1,5 @@
 /*! 꼬마일레븐 FC v203 — 버그 4건(방출 차익·음수 표기·하프타임 클릭·버전 표기). v180 이전 — 경기력 체감 UP: 완급 대비·역할 연쇄 콤보·리드 패스·대형 변신·0.8초 태그. 축구 구단 경영 RPG 서비스워커(오프라인 캐시, 네트워크 우선) */
-var CACHE = 'dot-soccer-v263-20261225-1';
+var CACHE = 'dot-soccer-v264-20261225-1';
 /* v151d — 마이팀 힌트·헤더 겹침, 방출 시트 하단, 창단 국가 16개, 결과서 폼 배지, 이적시장 표기, 포메이션 재배치 */
 self.addEventListener('install', function (e) {
   /* v248 (감사 H1) — precache는 코어 셸만. 예전 445개·16.46MB 일괄 precache는
@@ -11,9 +11,9 @@ self.addEventListener('install', function (e) {
         './',
         './index.html',
         './manifest.webmanifest',
-        './css/bundle.css?v=263&b=295',
-        './icons/icon-192.png?v=263&b=295',
-        './icons/icon-512.png?v=263&b=295'
+        './css/bundle.css?v=264&b=296',
+        './icons/icon-192.png?v=264&b=296',
+        './icons/icon-512.png?v=264&b=296'
       ]).catch(function () {});
     }).then(function () { return self.skipWaiting(); })
   );
