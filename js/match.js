@@ -7002,6 +7002,7 @@
     v267t = blankV267(); /* v267 */
     v268t = blankV268(); /* v268 */
     v269t = blankV269(); ballTrail269 = []; drawerPause269 = false; /* v269 */
+    v270t = blankV270(); /* v270 */
     for (var di258r = 0; di258r < players.length; di258r++) { players[di258r].disp258 = null; }
     pendingKick257 = null;
     v159Reset();                  /* v159 — 체력·문전 혼전 계측 */
@@ -10078,6 +10079,7 @@
     prop262Sample();      /* 제안 실험 계측(중앙 집중·컴백 활성) — 토글 무관, 판정 무영향 */
     prop262WidePass();    /* 제안② 약측 와이드 1명 폭 하한(꺼짐이면 즉시 반환) */
     if (typeof v265WidthPass === 'function') { v265WidthPass(); v265Sample(); } /* v265 폭 유지·계측 */
+    if (typeof v270StructurePass === 'function') { v270StructurePass(); } /* v270 구조 개편 */
     v241Sample(dt);
     void dt;
   }
@@ -15106,6 +15108,27 @@
       kickStaggerN: 0, ballHaloFrames: 0, drawerPause: 0 };
   }
   var v269t = blankV269();
+  /* v270 — 경기력 구조 개편 (호진님 2026-12-26 새벽: "3d를 바라는게 아니야..
+     선수마다 각자 맡은위치.. 개인적움직임. 전술. 포메이션을 넣고 싶은거지").
+     기존 대형 시스템(v69/v128 인포제션·v241 의도·앵커 스프링·역할 롤) 위에
+     최종 보정 패스 하나를 얹는다. 새 시스템을 중복 만들지 않는다.
+     ① 선수 간 최소 간격 강제(목표 분리) ② 포메이션 앵커 블렌드로 공 추종
+     이동 폭 축소 ③ 공수 대형 변환 강화(수비 측면 DS1 복귀·최전방 출구 유지,
+     공격 DM 레스트·풀백 언더랩·공격수 침투 창·AM 하프스페이스)
+     ④ 전술 성향(수비/균형/공격/총공세)이 앵커 강도·간격·폭에 반영.
+     캐리어·압박·리시버·침투 런·세트피스는 제외해 판정 동선을 건드리지 않는다.
+     qaV270(0) 롤백(계측만 유지), 세이브 필드 없음, 공 크기 6.2px 유지. */
+  var V270 = { on: 1, sep: 11, sepOpp: 6.5, anchorDF: 0.20, anchorMF: 0.15,
+    anchorFW: 0.10, role: 1, ds1: 1, penetrate: 1 };
+  function v270On() { return typeof V270 !== 'undefined' && V270 && V270.on; }
+  function blankV270() {
+    return { frames: 0, centralSum: 0, widthSum: 0, minDistSum: 0, minDistN: 0,
+      spanSum: 0, spanN: 0, sepPush: 0, sepPairs: 0, anchorPull: 0,
+      roleDS1: 0, roleOutlet: 0, roleRest: 0, roleUnderlap: 0, rolePen: 0,
+      roleHalf: 0, defDepthSum: 0, defDepthN: 0, atkFwSum: 0, atkFwN: 0,
+      ballCrowdSum: 0, ballCrowdN: 0, _last: -9 };
+  }
+  var v270t = blankV270();
   var ballTrail269 = [];
   var drawerPause269 = false; /* 전술 패널/해설 기록을 열어 멈춘 상태(일시정지 오버레이 숨김) */
   function goalSupp268() {
@@ -15310,6 +15333,175 @@
     }
     v265t.centralSum += c; v265t.widthSum += w / Math.max(1, players.length);
     v265t.centralN += 1;
+  }
+  /* v270 구조 패스 — updateTargets 마지막(v241 의도·폭 유지 뒤)에 목표를 다듬는다.
+     계측은 토글과 무관하게 같은 정의로 센다(A/B 비교용). */
+  function v270Eligible(p) {
+    return p && !p.off && !isGK(p) && p !== ball.carrier && p !== ball.receiver &&
+      !p.setPos && !p.pressNow && !(p.runT > 0.15) && !p.throughRun &&
+      !(p.meetT > 0) && p.kind !== 'chase' && p.kind !== 'receive' && p.kind !== 'set' &&
+      !(p.boxSlot && p.side === play.atkSide && progressOf(p.side, ball.y) > 0.62);
+  }
+  function v270Sample() {
+    if (play.phase !== 'play' || simTime - v270t._last < 0.25) { return; }
+    v270t._last = simTime;
+    var i, j, p, q, c = 0, w = 0, n = 0;
+    var span = { home: [999, -999], away: [999, -999] };
+    for (i = 0; i < players.length; i++) {
+      p = players[i]; if (p.off || isGK(p)) { continue; }
+      n += 1;
+      if (p.x >= 35 && p.x <= 65) { c += 1; }
+      w += Math.abs(p.x - 50);
+      if (p.x < span[p.side][0]) { span[p.side][0] = p.x; }
+      if (p.x > span[p.side][1]) { span[p.side][1] = p.x; }
+      var nd = 999;
+      for (j = 0; j < players.length; j++) {
+        q = players[j];
+        if (q === p || q.off || isGK(q) || q.side !== p.side) { continue; }
+        var d = Math.hypot(q.x - p.x, q.y - p.y);
+        if (d < nd) { nd = d; }
+      }
+      if (nd < 900) { v270t.minDistSum += nd; v270t.minDistN += 1; }
+    }
+    var bc270 = 0;
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (!p.off && !isGK(p) && Math.hypot(p.x - ball.x, p.y - ball.y) < 18) { bc270 += 1; }
+    }
+    v270t.ballCrowdSum += bc270; v270t.ballCrowdN += 1;
+    v270t.frames += 1; v270t.centralSum += c;
+    v270t.widthSum += n ? w / n : 0;
+    v270t.spanSum += ((span.home[1] - span.home[0]) + (span.away[1] - span.away[0])) / 2;
+    v270t.spanN += 1;
+    /* 수비 대형 깊이(수비팀 DF 평균 깊이)·공격 최전방 진행도 — 공수 변환 지표 */
+    var defSide = play.atkSide === 'home' ? 'away' : 'home';
+    var gy = ownGoalY(defSide), dr = goalDir(defSide), ds = 0, dn = 0, fs = 0, fn2 = 0;
+    for (i = 0; i < players.length; i++) {
+      p = players[i]; if (p.off || isGK(p)) { continue; }
+      if (p.side === defSide && groupOf(p) === 'DF') { ds += (p.y - gy) * dr; dn += 1; }
+      if (p.side === play.atkSide && groupOf(p) === 'FW') { fs += progressOf(p.side, p.y); fn2 += 1; }
+    }
+    if (dn) { v270t.defDepthSum += ds / dn; v270t.defDepthN += 1; }
+    if (fn2) { v270t.atkFwSum += fs / fn2; v270t.atkFwN += 1; }
+  }
+  function v270StructurePass() {
+    v270Sample();
+    if (!v270On() || play.phase !== 'play') { return; }
+    var i, j, p, q;
+    /* ②③④ 앵커 블렌드 + 역할 지시 */
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (!v270Eligible(p)) { continue; }
+      var g = groupOf(p), a = anchorOf(p), tac = effTactic(p.side);
+      var aw = g === 'DF' ? V270.anchorDF : (g === 'MF' ? V270.anchorMF : V270.anchorFW);
+      if (tac === 'defense') { aw += 0.07; }
+      else if (tac === 'attack') { aw -= 0.04; }
+      else if (tac === 'allout') { aw -= 0.07; }
+      /* 공에서 멀수록 자기 자리(앵커)를 더 지킨다 — 전원 공 추종 완화 */
+      var dBall = Math.hypot(p.x - ball.x, p.y - ball.y);
+      aw *= clamp(0.55 + dBall / 55, 0.55, 1.35);
+      aw = clamp(aw, 0.02, 0.42);
+      var ox = p.tx, oy = p.ty;
+      /* x 앵커는 anchorOf(수비 시 폭 압축 0.66)가 아니라 포메이션 레인 자체.
+         압축 앵커로 당기면 와이드 선수가 중앙으로 몰려 중앙 집중이 오히려 는다(실측).
+         전술 성향이 레인 폭을 정한다: 수비 좁게, 공격 넓게. */
+      var spread270 = tac === 'defense' ? 0.94 : (tac === 'attack' ? 1.10 : (tac === 'allout' ? 1.16 : 1.03));
+      var laneAx = 50 + (p.baseX - 50) * spread270;
+      p.tx += (laneAx - p.tx) * aw;
+      p.ty += (a.y - p.ty) * aw;
+      v270t.anchorPull += Math.hypot(p.tx - ox, p.ty - oy);
+      if (!V270.role) { continue; }
+      var dir = goalDir(p.side), left = p.baseX < 50;
+      var defending = p.side !== play.atkSide;
+      if (defending) {
+        /* DS1 — 측면 MF/FW 수비 지원: 공 쪽이면 풀백 라인으로 복귀,
+           반대쪽이면 중앙으로 접어 블록을 만든다(FC온라인 LM/RM DS1) */
+        if (V270.ds1 && (p.pos === 'LM' || p.pos === 'RM' || p.pos === 'LWF' || p.pos === 'RWF')) {
+          var sameSide = (ball.x < 50) === left;
+          var laneX = sameSide ? (left ? 13 : 87) : (left ? 31 : 69);
+          p.tx += (laneX - p.tx) * (sameSide ? 0.38 : 0.26);
+          p.ty += (bankYOf(p.side, 'MF') - p.ty) * (sameSide ? 0.34 : 0.22);
+          v270t.roleDS1 += 1;
+        } else if (g === 'FW') {
+          /* 최전방 출구 유지 — 수비 시에도 역습 출구로 폭·높이를 지킨다 */
+          p.tx += ((50 + (p.baseX - 50) * 1.05) - p.tx) * 0.30;
+          p.ty += (bankYOf(p.side, 'FW') - p.ty) * 0.26;
+          v270t.roleOutlet += 1;
+        } else if ((p.pos === 'LB' || p.pos === 'RB' || p.pos === 'LWB' || p.pos === 'RWB') &&
+            ((ball.x < 50) !== left)) {
+          /* 반대쪽 풀백 — 파포스트 커버로 중앙으로 접는다 */
+          p.tx += ((left ? 29 : 71) - p.tx) * 0.22;
+          v270t.roleDS1 += 1;
+        }
+      } else {
+        var prog = progressOf(p.side, ball.y);
+        if (p.pos === 'DM') {
+          /* 레스트 디펜스 — 공보다 앞에 서지 않는다 */
+          var capY = ball.y - dir * 7;
+          if ((p.ty - capY) * dir > 0) { p.ty += (capY - p.ty) * 0.45; v270t.roleRest += 1; }
+        } else if ((p.pos === 'LB' || p.pos === 'RB') && prog > 0.42 && prog < 0.86 &&
+            ((ball.x < 50) === left)) {
+          /* 언더랩 — 윙어가 폭을 쓰면 풀백은 안쪽 하프스페이스로 */
+          p.tx += ((left ? 29 : 71) - p.tx) * 0.30;
+          p.ty += dir * 2.2;
+          v270t.roleUnderlap += 1;
+        } else if (V270.penetrate && g === 'FW' && prog > 0.42 && prog < 0.82 &&
+            play.stage !== 'final') {
+          /* 침투 창 — 선수별 위상으로 주기적으로 하프스페이스 뒷공간을 노린다 */
+          var cyc = (simTime * 0.09 + v241Hash(p)) % 1;
+          if (cyc < 0.38) {
+            p.tx += ((left ? 37 : 63) - p.tx) * 0.34;
+            p.ty += dir * 3.4;
+            v270t.rolePen += 1;
+          }
+        } else if (p.pos === 'AM' && prog > 0.38) {
+          p.tx += ((left ? 38 : 62) - p.tx) * 0.26;
+          p.ty += dir * 1.6;
+          v270t.roleHalf += 1;
+        } else if (p.pos === 'LM' || p.pos === 'RM') {
+          /* 측면 폭 유지 — 전환 패스 각 */
+          p.tx += ((left ? 10 : 90) - p.tx) * 0.24;
+          v270t.roleHalf += 1;
+        }
+      }
+      /* 레인 밴드 — 자기 포메이션 레인에서 과하게 벗어나 중앙으로 몰리는 것을 막는다.
+         와이드 선수가 중앙으로 들어오면 중앙 집중이 늘고 폭이 죽는다(1차 실측).
+         지원 삼각형(supportT)은 패스 각을 위해 예외. */
+      if (!(p.supportT > 0)) {
+        var band270 = (g === 'MF' ? 19 : 17) + (tac === 'attack' || tac === 'allout' ? 3 : (tac === 'defense' ? -2 : 0));
+        var dev270 = p.tx - (50 + (p.baseX - 50) * 1.03);
+        if (Math.abs(dev270) > band270) {
+          p.tx -= (dev270 - (dev270 > 0 ? band270 : -band270)) * 0.55;
+        }
+      }
+      p.tx = clamp(p.tx, 3, 97); p.ty = clamp(p.ty, 3, WORLD_H - 3);
+    }
+    /* ① 최소 간격 강제 — 목표끼리 밀어낸다(동료 강하게, 상대 약하게).
+       마킹 쌍·압박·캐리어 주변은 제외해 판정 동선을 건드리지 않는다. */
+    for (var pass = 0; pass < 2; pass++) {
+      for (i = 0; i < players.length; i++) {
+        p = players[i];
+        if (!v270Eligible(p)) { continue; }
+        for (j = i + 1; j < players.length; j++) {
+          q = players[j];
+          if (!v270Eligible(q)) { continue; }
+          if (p.mark === q || q.mark === p) { continue; }
+          var same = p.side === q.side;
+          var tacP = effTactic(p.side);
+          var minD = same ? V270.sep * (tacP === 'defense' ? 0.92 : (tacP === 'attack' ? 1.08 : (tacP === 'allout' ? 1.14 : 1)))
+                          : V270.sepOpp;
+          var dx = q.tx - p.tx, dy = q.ty - p.ty;
+          var d = Math.hypot(dx, dy);
+          if (d >= minD) { continue; }
+          if (d < 0.01) { dx = (i % 2 ? 1 : -1); dy = (j % 2 ? 0.6 : -0.6); d = Math.hypot(dx, dy); }
+          var push = Math.min((minD - d) / 2, 3.2);
+          var ux = dx / d, uy = dy / d;
+          p.tx = clamp(p.tx - ux * push, 3, 97); p.ty = clamp(p.ty - uy * push, 3, WORLD_H - 3);
+          q.tx = clamp(q.tx + ux * push, 3, 97); q.ty = clamp(q.ty + uy * push, 3, WORLD_H - 3);
+          if (pass === 0) { v270t.sepPush += push * 2; v270t.sepPairs += 1; }
+        }
+      }
+    }
   }
   /* ── 제안 실험 3종 (v263: ③ fkDirect만 기본 켜짐 — 호진님 채택 2026-12-25,
         ① comeback·② wide는 A/B 비추천이라 기본 꺼짐 유지, 재측정용 토글로만 남김) ──
@@ -27732,9 +27924,10 @@
     if (typeof V266 !== 'undefined' && V266.on && V266.verStamp) {
       ctx.save(); ctx.font = '700 9px system-ui, sans-serif'; ctx.textAlign = 'right';
       ctx.fillStyle = 'rgba(234,255,208,0.55)';
-      ctx.fillText((typeof V269 !== 'undefined' && V269.on) ? 'v269' :
+      ctx.fillText((typeof V270 !== 'undefined' && V270.on) ? 'v270' :
+        ((typeof V269 !== 'undefined' && V269.on) ? 'v269' :
         ((typeof V268 !== 'undefined' && V268.on) ? 'v268' :
-        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266')), W - 6, H - 6); ctx.restore();
+        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266'))), W - 6, H - 6); ctx.restore();
     }          /* v105 — 배속 미니 초상화 컷인 */
 
     /* v17 — 관중석 반짝임·깃발 (화면 고정 레이어) */
@@ -31701,6 +31894,27 @@
         ? Math.round(v267t.momDisp * 10) / 10 : null,
       momentum: Math.round(momentum * 10) / 10,
       miniY: Math.round(H * ((V269.on && V269.miniLift) ? 0.54 : 0.63)) }));
+  };
+  M.qaV270 = function (on, tune) {
+    if (on != null) { V270.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k270 in tune) { if (V270.hasOwnProperty(k270)) { V270[k270] = tune[k270]; } } }
+    return V270;
+  };
+  M.v270 = function () {
+    var t = v270t;
+    function avg270(a, b) { return b ? Math.round(a / b * 100) / 100 : null; }
+    return JSON.parse(JSON.stringify({ cfg: V270, t: {
+      frames: t.frames,
+      centralMean: avg270(t.centralSum, t.frames),
+      widthMean: avg270(t.widthSum, t.frames),
+      minDistMean: avg270(t.minDistSum, t.minDistN),
+      spanMean: avg270(t.spanSum, t.spanN),
+      sepPushPerFrame: avg270(t.sepPush, t.frames),
+      roleDS1: t.roleDS1, roleOutlet: t.roleOutlet, roleRest: t.roleRest,
+      roleUnderlap: t.roleUnderlap, rolePen: t.rolePen, roleHalf: t.roleHalf,
+      defDepthMean: avg270(t.defDepthSum, t.defDepthN),
+      atkFwProgMean: avg270(t.atkFwSum, t.atkFwN),
+      ballCrowdMean: avg270(t.ballCrowdSum, t.ballCrowdN) } }));
   };
   /* v269 — 전술 패널/해설 기록을 연 동안 경기 일시정지(game.js에서 호출).
      이미 멈춰 있었으면(하프타임 등) 건드리지 않고, 닫을 때 우리가 멈춘 것만 재개한다. */
