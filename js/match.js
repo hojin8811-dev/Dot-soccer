@@ -3355,7 +3355,9 @@
     var w = Math.round(clamp(W * 0.26, 150, 220));
     /* 화면 **왼쪽 아래에서** 스윽 들어온다 — 가운데 GOAL!! 팝업·오른쪽 전술 카드와 겹치지 않는다 */
     var x = -w + (w + 10) * ease - (1 - kout) * 16;
-    var y = H * 0.63 - h / 2;
+    /* v269 ⑤ — 미니카드를 위로 올려 하단 티커/코너와 겹치지 않게(종전 중심 0.63H) */
+    var y = H * ((typeof V269 !== 'undefined' && V269.on && V269.miniLift) ? 0.54 : 0.63) - h / 2;
+    if (typeof V269 !== 'undefined' && V269.on && V269.miniLift && y + h > H - 30) { y = H - 30 - h; }
     ctx.save();
     ctx.globalAlpha = a;
     /* 카드 */
@@ -4347,9 +4349,12 @@
     ty += goalDir(p.side) * B.y * 0.22;
     if (g === 'DF' && play.phase === 'play') {
       var prog = progressOf(p.side === 'home' ? 'away' : 'home', ball.y);
-      if (prog > 0.62 && simTime - (v180t.lastLineCall || -99) > 18) {
+      /* v269 ③ — 쿨다운 18→45시뮬초(×2에서 9초→22.5초 간격). 같은 콜아웃 반복 완화 */
+      if (prog > 0.62 && simTime - (v180t.lastLineCall || -99) >
+          ((typeof V269 !== 'undefined' && V269.on) ? V269.lineCallCool : 18)) {
         v180t.lastLineCall = simTime;
         v180t.lineCall += 1;
+        if (typeof v269t !== 'undefined') { v269t.lineCall += 1; }
         tacCall(v180Txt((typeof V266 !== 'undefined' && V266.on && V266.lineCall) ? '📏 수비 라인 올려!' : '📏 라인!'), '#e6f4c8'); /* v266 */
         v180Mark(p, 'line');
       }
@@ -6392,6 +6397,16 @@
       var rawJump267 = Math.abs(momentum - v267t.momDisp);
       if (rawJump267 > v267t.momRawJump) { v267t.momRawJump = Math.round(rawJump267 * 10) / 10; }
       var step267 = (momentum - v267t.momDisp) * (1 - Math.exp(-dt267 * 4.5));
+      /* v269 ② — 표시 슬루 상한: 골(+14)·미션(+25)이 겹치면 실제값이 한 번에
+         39까지 뛰는데, 지수 스무딩만으로는 ×2에서 1초 안에 다 따라가 급등으로 보였다.
+         표시값 이동을 시뮬초당 6으로 제한(실제 momentum·카드 판정 무변경). */
+      if (typeof V269 !== 'undefined' && V269.on && V269.momSlew > 0) {
+        var cap269 = V269.momSlew * dt267;
+        if (Math.abs(step267) > cap269) {
+          step267 = (step267 > 0 ? cap269 : -cap269);
+          if (typeof v269t !== 'undefined') { v269t.momSlewCap += 1; }
+        }
+      }
       if (Math.abs(step267) > v267t.momDispJump) { v267t.momDispJump = Math.round(Math.abs(step267) * 10) / 10; }
       v267t.momDisp = clamp(v267t.momDisp + step267, 0, 100);
       if (Math.abs(momentum - v267t.momDisp) < 0.6) { v267t.momDisp = momentum; }
@@ -6986,6 +7001,7 @@
     v266t = blankV266(); /* v266 */
     v267t = blankV267(); /* v267 */
     v268t = blankV268(); /* v268 */
+    v269t = blankV269(); ballTrail269 = []; drawerPause269 = false; /* v269 */
     for (var di258r = 0; di258r < players.length; di258r++) { players[di258r].disp258 = null; }
     pendingKick257 = null;
     v159Reset();                  /* v159 — 체력·문전 혼전 계측 */
@@ -12038,6 +12054,12 @@
       for (ci265 = 0; ci265 < (p.name || '').length; ci265++) { h265 = (h265 * 31 + p.name.charCodeAt(ci265)) % 997; }
       spd *= 0.84 + (h265 % 33) / 100;
     }
+    /* v269 ⑥ — 킥오프 스태거 동안 속도 분산(0.45배에서 서서히 복귀) */
+    if (typeof V269 !== 'undefined' && V269.on && p.kickStagger269 > 0 &&
+        play.phase === 'play' && ball.carrier !== p && ball.receiver !== p && !p.pressNow) {
+      p.kickStagger269 = Math.max(0, p.kickStagger269 - dt);
+      spd *= 0.45 + 0.55 * (1 - p.kickStagger269 / Math.max(0.01, V269.kickStagger));
+    }
     p.sprint = spd >= 13.4;
     if (p.sprint) { v180t.sprFrames = (v180t.sprFrames || 0) + 1; }   /* v180 계측 — 전력 질주 프레임(A/B 공통) */
     var dx = p.tx - p.x, dy = p.ty - p.y;
@@ -15067,6 +15089,25 @@
       bubbleDrawnMax: 0, bubbleOverlapSkip: 0, foulFxN: 0, foulFxRealMin: null };
   }
   var v268t = blankV268();
+  /* v269 — 영상(v268 ×2 60초) 후속: 보이는 층 정리 3차 (2026-12-26 새벽).
+     ① 공 후광 링+궤적선(크기 6.2px 유지) ② 모멘텀 표시 슬루 상한(골+14·미션+25
+        동시 가산이 43→82로 보이던 것) ③ '수비 라인 올려!' 쿨다운 18→45시뮬초
+     ④ 뭉침 구간 일상 말풍선 억제+짧게·옅게·높게 ⑤ 골 미니카드 위로(티커 겹침)
+     ⑥ 킥오프 복귀 행렬: 선수별 속도 분산 스태거 ⑦ 폭 강화 실험 토글(widthExp,
+        기본 꺼짐 — 밸런스 결정 대기, A/B 수치만 보고).
+     도구모음 자동 접힘·전술 패널/해설 기록 일시정지·손패 압축은 game.js+CSS.
+     qaV269(0) 롤백, 세이브 필드 없음. */
+  var V269 = { on: 1, ballHalo: 1, momSlew: 6, lineCallCool: 45,
+    bubbleCrowd: 1, miniLift: 1, kickStagger: 0.9, widthExp: 0,
+    widthFloorExp: 44, widthFloor2Exp: 36 };
+  function v269On() { return typeof V269 !== 'undefined' && V269 && V269.on; }
+  function blankV269() {
+    return { lineCall: 0, bubbleCrowdSkip: 0, momSlewCap: 0,
+      kickStaggerN: 0, ballHaloFrames: 0, drawerPause: 0 };
+  }
+  var v269t = blankV269();
+  var ballTrail269 = [];
+  var drawerPause269 = false; /* 전술 패널/해설 기록을 열어 멈춘 상태(일시정지 오버레이 숨김) */
   function goalSupp268() {
     if (v268t._supAt != null && simTime - v268t._supAt < 0.5) { return; }
     v268t._supAt = simTime; v268t.goalSuppressed += 1;
@@ -15136,6 +15177,21 @@
   function setBubble268(p, text, color, t) {
     if (!p || !text) { return false; }
     var prio = bubblePrio268(text), i, q, act = [];
+    /* v269 ④ — 뭉침 구간(반경 9유닛에 5명+)에서는 일상 말풍선을 접는다.
+       선수를 덮는 버블보다 없는 게 낫다(반칙/세트피스 등 우선순위 2는 유지).
+       일상 버블 표시 시간도 1.4시뮬초로 캡(×2에서 0.7초). */
+    if (typeof V269 !== 'undefined' && V269.on && V269.bubbleCrowd && prio < 2) {
+      var crowd269 = 0;
+      for (i = 0; i < players.length; i++) {
+        q = players[i];
+        if (q !== p && !q.off && Math.hypot(q.x - p.x, q.y - p.y) < 9) { crowd269 += 1; }
+      }
+      if (crowd269 >= 5) {
+        if (typeof v269t !== 'undefined') { v269t.bubbleCrowdSkip += 1; }
+        return false;
+      }
+      if (t && t > 1.4) { t = 1.4; }
+    }
     for (i = 0; i < players.length; i++) {
       q = players[i];
       if (q !== p && q.bubble && q.bubble.t > 0.25) { act.push(q); }
@@ -15205,6 +15261,9 @@
         best.propWide = simTime + 0.5;
         /* v267 ② — 폭 하한 상향 30→38 (롤백 시 종전 30) */
         var floor267 = (typeof V267 !== 'undefined' && V267.on && V267.width) ? V267.widthFloor : V265.widthFloor;
+        /* v269 ⑦ — 폭 강화 실험(기본 꺼짐): qaV269(null,{widthExp:1})로만 켜진다.
+           뭉침/폭은 밸런스 경계라 기본값 확정 없이 A/B 수치만 보고한다. */
+        if (typeof V269 !== 'undefined' && V269.on && V269.widthExp) { floor267 = V269.widthFloorExp; }
         if (Math.abs(best.tx - 50) < floor267) {
           best.tx = weakLeft ? 50 - floor267 : 50 + floor267;
         }
@@ -15229,8 +15288,10 @@
           }
           if (best2) {
             best2.propWide = simTime + 0.5;
-            if (Math.abs(best2.tx - 50) < V267.widthFloor2) {
-              best2.tx = weakLeft ? 50 - V267.widthFloor2 : 50 + V267.widthFloor2;
+            var floor2_269 = (typeof V269 !== 'undefined' && V269.on && V269.widthExp)
+              ? V269.widthFloor2Exp : V267.widthFloor2;
+            if (Math.abs(best2.tx - 50) < floor2_269) {
+              best2.tx = weakLeft ? 50 - floor2_269 : 50 + floor2_269;
             }
           }
         }
@@ -22328,6 +22389,21 @@
       var dd = Math.hypot(p.x - starter.x, p.y - starter.y) + (back > 0 ? 0 : 6);
       if (dd < bestD) { bestD = dd; mate = p; }
     }
+    /* v269 ⑥ — 킥오프 직후 전원이 같은 속도로 대형 복귀해 행렬처럼 보이던 것:
+       선수별 결정적 스태거(0~0.9시뮬초) 동안 이동 속도를 흩는다(RNG 무사용 —
+       밸런스 난수 흐름 불변). 키커·첫 패스 상대는 제외. */
+    if (typeof V269 !== 'undefined' && V269.on && V269.kickStagger > 0) {
+      for (i = 0; i < players.length; i++) {
+        p = players[i];
+        if (p.off || p === starter || p === mate || isGK(p)) { p.kickStagger269 = 0; continue; }
+        var h269 = 0, ci269;
+        for (ci269 = 0; ci269 < (p.name || '').length; ci269++) {
+          h269 = (h269 * 31 + p.name.charCodeAt(ci269)) % 997;
+        }
+        p.kickStagger269 = (h269 % 100) / 100 * V269.kickStagger;
+        if (typeof v269t !== 'undefined') { v269t.kickStaggerN += 1; }
+      }
+    }
     giveBall(starter);
     ball.exempt = true;
     setPose(starter, 'pass', 0.3);
@@ -25772,7 +25848,8 @@
     var below = false;
     /* v72 — 머리 위 여백을 6 → 11uk 로 늘려 얼굴·이름표를 가리지 않게 띄우고,
        배경을 반투명(0.92 → 0.74)하게 다듬었다. */
-    var by = py - sprH - 11 * uk - rise - (extraUp || 0);
+    /* v269 ④ — 버블을 더 띄워(11→15uk) 선수 머리를 덮지 않게 */
+    var by = py - sprH - ((typeof V269 !== 'undefined' && V269.on && V269.bubbleCrowd) ? 15 : 11) * uk - rise - (extraUp || 0);
     if (by < 3) { by = py + 7 * uk + (extraUp || 0); below = true; }
     /* v71 — 화면 아래로 넘치면 위로 당긴다(하단에서 글자가 잘리던 문제) */
     if (by + bh > H - 2) { by = H - 2 - bh; }
@@ -25780,7 +25857,9 @@
     var bx = px - bw / 2;
     if (bx < 2) { bx = 2; }
     if (bx + bw > W - 2) { bx = W - 2 - bw; }
-    ctx.fillStyle = 'rgba(5, 22, 18, 0.74)';
+    /* v269 ④ — 배경 더 옅게(0.74→0.62) 뒤 선수가 비치게 */
+    ctx.fillStyle = (typeof V269 !== 'undefined' && V269.on && V269.bubbleCrowd)
+      ? 'rgba(5, 22, 18, 0.62)' : 'rgba(5, 22, 18, 0.74)';
     roundRect(bx, by, bw, bh, rad);
     ctx.fill();
     ctx.strokeStyle = b.color;
@@ -27587,6 +27666,37 @@
       }
       ctx.restore();
     }
+    /* v269 ① — 공 가시성: 크기(최소 반지름 6.2px)는 유지하고 후광 링+궤적선으로.
+       뭉침 구간에서 흰 공이 토큰 사이에 묻히던 것을 어두운 외곽+밝은 링으로 분리하고,
+       최근 궤적을 옅은 선으로 남겨 이동 방향이 읽히게 한다(표시 전용). */
+    if (typeof V269 !== 'undefined' && V269.on && V269.ballHalo) {
+      var bcx269 = bp.x, bcy269 = bp.y - zpx - r * 0.35, br269 = ballDrawR();
+      var last269 = ballTrail269[ballTrail269.length - 1];
+      if (!last269 || Math.hypot(bcx269 - last269.x, bcy269 - last269.y) > 3) {
+        ballTrail269.push({ x: bcx269, y: bcy269 });
+        if (ballTrail269.length > 9) { ballTrail269.shift(); }
+      }
+      ctx.save();
+      if (ballTrail269.length > 2 && ball.kind !== 'idle') {
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (var ti269 = 1; ti269 < ballTrail269.length; ti269++) {
+          ctx.strokeStyle = 'rgba(255,240,185,' + (0.05 + 0.20 * ti269 / ballTrail269.length).toFixed(3) + ')';
+          ctx.lineWidth = 1 + 1.6 * ti269 / ballTrail269.length;
+          ctx.beginPath();
+          ctx.moveTo(ballTrail269[ti269 - 1].x, ballTrail269[ti269 - 1].y);
+          ctx.lineTo(ballTrail269[ti269].x, ballTrail269[ti269].y);
+          ctx.stroke();
+        }
+      }
+      var pulse269 = 0.72 + 0.28 * Math.sin(simTime * 7.0);
+      ctx.globalAlpha = pulse269;
+      ctx.strokeStyle = 'rgba(6,26,18,0.85)'; ctx.lineWidth = 3.4;
+      ctx.beginPath(); ctx.arc(bcx269, bcy269, br269 + 3.0, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,222,126,0.95)'; ctx.lineWidth = 1.7;
+      ctx.beginPath(); ctx.arc(bcx269, bcy269, br269 + 3.0, 0, TAU); ctx.stroke();
+      ctx.restore();
+      if (typeof v269t !== 'undefined') { v269t.ballHaloFrames += 1; }
+    }
     drawMatchBall(bp.x, bp.y - zpx - r * 0.35, r, bp.y);
     /* v97b ① — 공을 다 그린 뒤에 공 소유자 이름표를 그린다(공이 이름 글자를 덮지 않게) */
     drawCorePlates225();
@@ -27622,8 +27732,9 @@
     if (typeof V266 !== 'undefined' && V266.on && V266.verStamp) {
       ctx.save(); ctx.font = '700 9px system-ui, sans-serif'; ctx.textAlign = 'right';
       ctx.fillStyle = 'rgba(234,255,208,0.55)';
-      ctx.fillText((typeof V268 !== 'undefined' && V268.on) ? 'v268' :
-        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266'), W - 6, H - 6); ctx.restore();
+      ctx.fillText((typeof V269 !== 'undefined' && V269.on) ? 'v269' :
+        ((typeof V268 !== 'undefined' && V268.on) ? 'v268' :
+        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266')), W - 6, H - 6); ctx.restore();
     }          /* v105 — 배속 미니 초상화 컷인 */
 
     /* v17 — 관중석 반짝임·깃발 (화면 고정 레이어) */
@@ -27675,7 +27786,7 @@
       ctx.fillText('하프타임', W / 2, H / 2 + 6);
       ctx.textAlign = 'left';
     }
-    if (M.paused && M.running && !M.halftime && !artGateOn && !qaPauseHide) {
+    if (M.paused && M.running && !M.halftime && !artGateOn && !qaPauseHide && !drawerPause269) {
       ctx.fillStyle = 'rgba(4,20,16,0.45)';
       ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = '#eaffd0';
@@ -31576,6 +31687,33 @@
       pop: goalPop.t > 0, mini: goalMiniActive268(), flash: flash.t > 0,
       bubbles: players.filter(function (q) { return !!q.bubble; })
         .map(function (q) { return { name: q.name, text: q.bubble.text, prio: q.bubble.prio || 1 }; }) }));
+  };
+  M.qaV269 = function (on, tune) {
+    if (on != null) { V269.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k269 in tune) { if (V269.hasOwnProperty(k269)) { V269[k269] = tune[k269]; } } }
+    return V269;
+  };
+  M.v269 = function () {
+    return JSON.parse(JSON.stringify({ cfg: V269, t: v269t,
+      drawerPause: drawerPause269, paused: !!M.paused,
+      ballR: Math.round(ballDrawR() * 100) / 100,
+      momDisp: (typeof v267t !== 'undefined' && v267t.momDisp != null)
+        ? Math.round(v267t.momDisp * 10) / 10 : null,
+      momentum: Math.round(momentum * 10) / 10,
+      miniY: Math.round(H * ((V269.on && V269.miniLift) ? 0.54 : 0.63)) }));
+  };
+  /* v269 — 전술 패널/해설 기록을 연 동안 경기 일시정지(game.js에서 호출).
+     이미 멈춰 있었으면(하프타임 등) 건드리지 않고, 닫을 때 우리가 멈춘 것만 재개한다. */
+  M.drawerPause269 = function (on) {
+    if (!V269.on) { return false; }
+    if (on) {
+      if (M.running && !M.paused && !M.halftime) {
+        M.paused = true; drawerPause269 = true; v269t.drawerPause += 1; return true;
+      }
+      return false;
+    }
+    if (drawerPause269) { drawerPause269 = false; if (M.running) { M.paused = false; lastT = 0; } return true; }
+    return false;
   };
   /* 제안 실험 토글(v263 기본: fkDirect만 켜짐): 롤백 qaProp({fkDirect:0}),
      ①② 재측정 qaProp({comeback:1}) / {wide:1} */

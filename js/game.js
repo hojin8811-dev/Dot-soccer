@@ -11949,6 +11949,11 @@
   function closeModal() {
     var m = document.getElementById('modal');
     if (!m) { return; }
+    /* v269 — 해설 기록 시트를 닫으면 일시정지 재개 */
+    if (typeof commLogPause269 !== 'undefined' && commLogPause269) {
+      commLogPause269 = false;
+      try { if (DS.Match && DS.Match.drawerPause269) { DS.Match.drawerPause269(0); } } catch (e269c) { /* 무시 */ }
+    }
     /* v202 ③ — 결산·시트를 닫은 직후, 아직 고르지 않은 감독 계약 오퍼를 띄운다(시즌 1회) */
     if (S && !S.seasonOver) { try { global.setTimeout(lgOfferEnsureNow, 60); } catch (eOC) { /* 무시 */ } }
     var wasReport = m.getAttribute('data-report') === '1';
@@ -17174,6 +17179,26 @@
     }
   }
 
+  /* v269 — 도구모음 자동 접힘 + 전술 패널/해설 기록 일시정지 연동.
+     ⚙ 펼침이 피치 상단을 계속 덮던 것(영상 5~10초): 3.5초 뒤 자동 접힘,
+     접힌 항목을 고르면 즉시 접힘. qaV269(0)면 종전 동작. */
+  var toolsTimer269 = null;
+  var commLogPause269 = false;
+  function v269OnG() {
+    try { return !!(DS.Match && DS.Match.v269 && DS.Match.v269().cfg.on); }
+    catch (e269) { return false; }
+  }
+  function collapseTools269() {
+    if (toolsTimer269) { global.clearTimeout(toolsTimer269); toolsTimer269 = null; }
+    var el = document.getElementById('m-tools');
+    if (el) { el.classList.remove('open267'); }
+  }
+  function armTools269() {
+    if (!v269OnG()) { return; }
+    if (toolsTimer269) { global.clearTimeout(toolsTimer269); }
+    toolsTimer269 = global.setTimeout(collapseTools269, 3500);
+  }
+
   function renderMatchLive(oppTeam, kind) {
     /* v143 — 진행 중인 경기의 상대는 킥오프 순간 값으로 고정(PvP 도중 리그 상대가 새는 것을 막는다) */
     if (MATCH_FACE && MATCH_FACE.kind === kind && MATCH_FACE.short) {
@@ -17773,6 +17798,11 @@
     }
     if (!rows) { rows = '<div class="tiny muted">' + esc(T('아직 해설이 없습니다')) + '</div>'; }
     setSheet('🎙 ' + T('경기 해설 기록'), '<div class="clog">' + rows + '</div>', 'comm-log-sheet');
+    /* v269 — 해설 기록은 사용자 탭으로만 열린다(자동 아님). 읽는 동안 경기 일시정지,
+       시트를 닫으면(closeModal) 재개한다. */
+    if (v269OnG() && DS.Match && DS.Match.drawerPause269) {
+      commLogPause269 = !!DS.Match.drawerPause269(1);
+    }
   }
 
   /* ═════════════════  교체 ═════════════════ */
@@ -24257,12 +24287,17 @@
       return;
     }
     if (act === 'tools267') {
-      /* v267 ⑤ — 접힌 상단 도구 펼치기/접기 */
+      /* v267 ⑤ — 접힌 상단 도구 펼치기/접기. v269: 펼치면 3.5초 뒤 자동 접힘 */
       var tools267 = document.getElementById('m-tools');
-      if (tools267) { tools267.classList.toggle('open267'); }
+      if (tools267) {
+        tools267.classList.toggle('open267');
+        if (tools267.classList.contains('open267')) { armTools269(); }
+        else if (toolsTimer269) { global.clearTimeout(toolsTimer269); toolsTimer269 = null; }
+      }
       return;
     }
     if (act === 'cutintoggle') {
+      collapseTools269(); /* v269 — 고른 뒤 도구모음 즉시 접힘 */
       /* v62 — 원치 않는 유저는 끌 수 있다. 설정은 localStorage 에 남아 다음 경기에도 유지 */
       var cOn = DS.Match && DS.Match.setCutin ? DS.Match.setCutin() : true;
       if (t && t.textContent !== undefined) {
@@ -24280,6 +24315,12 @@
       var openNow = !tdr.classList.contains('on');
       tdr.classList.toggle('on', openNow);
       if (tstrip) { tstrip.classList.toggle('on', openNow); }
+      /* v269 — 전술 패널을 연 동안 경기 일시정지(장면 놓침 방지) + 토스트 겹침 제거.
+         패널 자체가 피드백이라 열림/닫힘 토스트는 생략한다. 닫으면 재개. */
+      if (v269OnG() && DS.Match && DS.Match.drawerPause269) {
+        DS.Match.drawerPause269(openNow ? 1 : 0);
+        return;
+      }
       /* v199 ③ — 오터치 방지: 경기 중 드로어를 열면 닫는 법과 즉시 적용을 한 줄로 알린다.
          (콜아웃의 `지시 ›` 칩·[지시] 줄 모두 이 액션을 쓴다. 닫을 때는 짧게만.) */
       if (document.body.classList.contains('in-match')) {
@@ -24324,6 +24365,7 @@
       return;
     }
     if (act === 'auto') {
+      collapseTools269(); /* v269 */
       var autoOn = (DS.Match && DS.Match.setAuto) ? DS.Match.setAuto(!(DS.Match.isAuto && DS.Match.isAuto())) : false;
       var ab = document.getElementById('m-auto');
       if (ab) { ab.classList.toggle('on', !!autoOn); }
@@ -24331,7 +24373,7 @@
       matchAutoSave(!!autoOn);
       return;
     }
-    if (act === 'snd' || act === 'soundsheet' || act === 'mute') { openSoundSheet(); return; }
+    if (act === 'snd' || act === 'soundsheet' || act === 'mute') { collapseTools269(); openSoundSheet(); return; }
     if (act === 'pause') {
       if (!DS.Match || !DS.Match.running) { return; }
       if (DS.Match.paused) { DS.Match.resume(true); } else { DS.Match.pause(); }
@@ -24373,6 +24415,7 @@
       return;
     }
     if (act === 'isotoggle') {
+      collapseTools269(); /* v269 */
       /* v63 — 사선 ↔ 기본 시점 전환 (렌더 계층만 교체, 설정은 localStorage 에 유지) */
       if (DS.Match && DS.Match.toggleIso) {
         var isoOn2 = DS.Match.toggleIso();
@@ -24387,6 +24430,7 @@
       return;
     }
     if (act === 'viewmode') {
+      collapseTools269(); /* v269 */
       if (DS.Match && DS.Match.toggleView) {
         var vm = DS.Match.toggleView();
         var vb = document.getElementById('m-view');
