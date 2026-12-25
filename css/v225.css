@@ -280,3 +280,41 @@
   #screen-home .lb-rankchg, .topbar .tb-sub, #screen-home .lbt-b { font-size: 9.5px; }
   #screen-home .lb-tc em { font-size: 9px; }
 }
+
+/* v265 — 영상 분석 15개: 보이는 층 정리 (2026-12-25 밤)
+   ① 일상 배너 필 강등 ⑤ 오른쪽 패널 과밀 ⑪ 상단 버튼 축소 ⑫ 하단 티커 반투명 */
+#m-banner.pill265 {
+  inset: auto; top: 6px; left: 50%; right: auto; bottom: auto;
+  transform: translateX(-50%);
+  flex-direction: row; gap: 6px; align-items: center;
+  padding: 4px 12px; border-radius: 999px;
+  background: rgba(8, 22, 44, 0.88);
+  border: 1px solid rgba(255, 217, 138, 0.55);
+  box-shadow: 0 3px 12px rgba(0,0,0,.45);
+  max-width: 92%; white-space: nowrap;
+}
+#m-banner.pill265.on { animation: pill265in .22s ease; }
+@keyframes pill265in { from { transform: translateX(-50%) translateY(-8px); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+#m-banner.pill265 .gb-text {
+  font-size: 13px; letter-spacing: 0; font-style: normal;
+  text-shadow: 0 1px 6px rgba(0,0,0,.7);
+}
+#m-banner.pill265 .gb-sub {
+  margin-top: 0; padding: 0; background: none;
+  font-size: 10px; color: rgba(234,255,208,.85);
+  overflow: hidden; text-overflow: ellipsis;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  /* ⑤ 오른쪽 패널: 상시 정보 축소 — 힌트·눈금·평점·체력 줄·미션 힌트 숨김 */
+  #screen-match .mom-hint, #screen-match .mom-scale,
+  #screen-match .lv-rate, #screen-match .lv-tired,
+  #screen-match .mm-hint { display: none !important; }
+  #screen-match .m-mission { padding: 4px 8px; }
+  #screen-match .m-live { padding: 4px 8px; }
+  /* ⑪ 상단 바: 뷰/시점/컷인/자동은 아이콘급으로 축소, 배속·일시정지·나가기 유지 */
+  #screen-match .mt-tools .tbtn { padding: 3px 6px; font-size: 10px; }
+  #screen-match .mt-tools #m-cutin-on, #screen-match .mt-tools #m-auto { opacity: .75; }
+  /* ⑫ 하단 티커 반투명 + 축소 — 피치 하단 코너 가림 완화 */
+  #screen-match .m-ticker { opacity: .88; padding-top: 2px; padding-bottom: 2px; }
+  #screen-match .tk-mgr { display: none; }
+}
