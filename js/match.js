@@ -6910,6 +6910,7 @@
     v256t = { passN: 0, passDist: 0, passDur: 0, passSpd: 0 }; /* v256 */
     v257t = { ballTravel: 0, ballTravelMax: 0, plTravel: 0, plTravelMax: 0, spWait: {}, spWaitN: {} }; /* v257 */
     v258t = { spWait: {}, spWaitN: {}, dispClip: 0, dispMaxLag: 0, throwN: 0, throwTakerDist: 0, throwTakerFar: 0, throwDistList: [], throwFarList: [] }; /* v258 */
+    v260t = blankV260(); /* v260 */
     for (var di258r = 0; di258r < players.length; di258r++) { players[di258r].disp258 = null; }
     pendingKick257 = null;
     v159Reset();                  /* v159 — 체력·문전 혼전 계측 */
@@ -9823,7 +9824,7 @@
       if (!carrier) {
         /* v244 — 공중 크로스 타깃은 낙하 지점으로 직접 달려간다.
            기존엔 throughRun이 이동 목표로 쓰이지 않아 타깃이 제자리를 떠나 있었다. */
-        if (typeof V216 !== 'undefined' && V216.cross244 && ball.kind === 'contest' &&
+        if (((typeof V216 !== 'undefined' && V216.cross244) || v260On()) && ball.kind === 'contest' &&
             ball.contest && ball.contest.tgt === p) {
           p.tx = ball.contest.x; p.ty = ball.contest.y; p.kind = 'receive';
           continue;
@@ -13729,7 +13730,8 @@
       if (typeof V216 !== 'undefined' && V216.cross244) {
         /* v244 — 조준을 받는 선수의 실제 위치에 앵커한다. 기존엔 baseX(포메이션 자리)와
            고정 깊이(골문 12)로만 찍어, 타깃이 그 자리에 없으면 빈 공간으로 갔다. */
-        tx = clamp(q.x + (50 - q.x) * 0.25 + range(-2.5, 2.5), 30, 70);
+        /* v260 — clamp 30~70이 넓게 선 타깃에서 조준을 떼어냈다 → 24~76 */
+        tx = clamp(q.x + (50 - q.x) * 0.25 + range(-2.5, 2.5), v260On() ? 24 : 30, v260On() ? 76 : 70);
         var qDepth244 = Math.abs(q.y - attackGoalY(p.side));
         ty = attackGoalY(p.side) - dir * clamp(qDepth244 - Math.min(6, qDepth244 * 0.28), 6, 38);
       } else {
@@ -13738,13 +13740,36 @@
       }
       v244CrossLog(p, q, tx, ty, 'gnd');
       q.throughRun = { x: tx, y: ty, t: 1.6 };
+      if (v260On()) { q.runTo = { x: tx, y: ty }; q.runT = Math.max(q.runT || 0, 1.2); }
       bubble(p, '🎯 크로스!', '#ffd98a', 1.3);      muNote(p.side, 'wing');
       say(U.josa(short(p.name), '이/가') + ' 측면에서 크로스를 올립니다!', 'normal');
     } else if (type === 'cutback') {
-      /* v19 ① — 컷백: 터치라인에서 골문 앞으로 낮게 갈라 준다 */
-      tx = clamp(50 + (q.baseX - 50) * 0.22 + range(-2, 2), 40, 60);
-      ty = attackGoalY(p.side) - dir * 9.5;
+      /* v19 ① — 컷백: 터치라인에서 골문 앞으로 낮게 갈라 준다.
+         v260 — 고정 지점(baseX·깊이 9.5) 조준이라 타깃이 없으면 빈 공간으로 갔다.
+         타깃 실위치에서 중앙·골문 쪽으로 당긴 지점에 앵커한다. */
+      if (v260On()) {
+        /* 위험 구역(중앙·깊이 9.5)과 타깃 실위치를 섞는다 — 타깃에만 앵커하면
+           박스 밖 타깃에게 공이 빠져 슛이 줄었다(1차 A/B 슛 22.3→19.6). */
+        var zoneX260 = clamp(50 + (q.baseX - 50) * 0.22, 40, 60);
+        tx = clamp(zoneX260 * 0.55 + q.x * 0.45 + range(-2, 2), 34, 66);
+        var qDepth260 = Math.abs(q.y - attackGoalY(p.side));
+        ty = attackGoalY(p.side) - dir * clamp(9.5 * 0.55 + qDepth260 * 0.45 - 2, 6, 17);
+      } else {
+        tx = clamp(50 + (q.baseX - 50) * 0.22 + range(-2, 2), 40, 60);
+        ty = attackGoalY(p.side) - dir * 9.5;
+      }
+      v260t.cutN += 1; v260t.cutAimTgt += Math.hypot(q.x - tx, q.y - ty);
+      (function () {
+        var near260 = 999, i260c, r260;
+        for (i260c = 0; i260c < players.length; i260c++) {
+          r260 = players[i260c];
+          if (r260 === p || r260.side !== p.side || r260.off || isGK(r260)) { continue; }
+          near260 = Math.min(near260, Math.hypot(r260.x - tx, r260.y - ty));
+        }
+        if (near260 > 10) { v260t.cutEmpty += 1; }
+      })();
       q.throughRun = { x: tx, y: ty, t: 1.2 };
+      if (v260On()) { q.runTo = { x: tx, y: ty }; q.runT = Math.max(q.runT || 0, 1.0); }
       bubble(p, '↘ 컷백!', '#ffd98a', 1.1);
     } else if (type === 'wall') {
       /* v19 ① — 원투 리턴: 벽을 만들고 돌아 들어온 동료의 발 앞으로 */
@@ -13920,7 +13945,7 @@
     /* v29 ① — 전환 롱패스·크로스는 감기는 곡선 궤적, 스루패스는 침투 보정 */
     if (type === 'switchLong') { ball.bend = range(7, 11); ball.crossKind = 'switch'; }
     else if (type === 'switch') { ball.bend = range(3, 6); ball.crossKind = 'switch'; }
-    else if (type === 'cross') { ball.bend = range(4, 7) * ((typeof V216 !== 'undefined' && V216.cross244 && p.x >= 50) ? -1 : 1); ball.crossKind = 'cross'; }
+    else if (type === 'cross') { ball.bend = (v260On() ? range(2, 4) : range(4, 7)) * ((typeof V216 !== 'undefined' && V216.cross244 && p.x >= 50) ? -1 : 1); ball.crossKind = 'cross'; }
     else if (type === 'through') { ball.crossKind = 'through'; }
     setPose(p, type === 'cross' || type === 'through' ? 'kick' : 'pass', 0.28);
     fxRing(p, type === 'through' ? '#9ff0c4' : (type === 'cross' ? '#ffd98a' : '#c8f169'), 0.62);
@@ -14642,6 +14667,22 @@
   var V259 = { on: 1, prog0: 0.45, prog1: 0.85, atkZoom: 0.12, shotZoom: 1.18,
     goalZoom: 1.12, setZoom: 1.05, kRate: 1.6, shotRate: 5.0, goalRate: 4.2, zRate: 0.32 };
   var v259t = { n: 0, zSum: 0, zMax: 0, atkN: 0 };
+  /* v260 — 코너킥·크로스가 이상한 곳으로 감(호진님 2026-12-25).
+     v244는 인플레이 크로스만 고쳤고 코너/간접FK 경합(launchContest)은 범위 밖이었다:
+     ① 조준이 spLayout 니어/파 '슬롯 좌표 스냅샷'이라 쿼럼(60%)으로 일찍 차면
+        수신자가 아직 도착 안 한 빈 슬롯으로 공이 감 ② 경합 승자 거리 제한이 없어
+        낙하 지점에서 먼 선수가 헤더/걷어내기를 함 ③ bend 6~11 곡선이 비행 중간에
+        공을 최대 11유닛 옆으로 밀어 '엉뚱한 곳으로 가는' 것처럼 보임 ④ 비행 0.42~0.78초라
+        수신자가 낙하 지점으로 이동할 시간이 없음. 컷백도 고정 지점 조준이라 함께 앵커.
+     qaV260(0) 롤백. 계측(v260t)은 토글과 무관하게 항상 기록(A/B 비교용). */
+  var V260 = { on: 1 };
+  function blankV260() {
+    return { spN: 0, spCorner: 0, spAimPlayer: 0, spAimNear: 0, spEmpty: 0, spSlotGap: 0,
+      spBoxAtk: 0, spWinAtkD: 0, spWinDefD: 0, spWinN: 0, spFarWin: 0, spGk: 0,
+      cutN: 0, cutAimTgt: 0, cutEmpty: 0, log: [] };
+  }
+  var v260t = blankV260();
+  function v260On() { return typeof V260 !== 'undefined' && V260.on; }
   function v258SpWait(type, sec) {
     if (!v258t.spWait[type]) { v258t.spWait[type] = 0; v258t.spWaitN[type] = 0; }
     v258t.spWait[type] += sec; v258t.spWaitN[type] += 1;
@@ -17900,10 +17941,37 @@
     var nearT = spLayout && spLayout.near ? spLayout.near : null;
     var farT = spLayout && spLayout.far ? spLayout.far : null;
     var aimT = nearT ? (chance(0.62) || !farT ? nearT : farT) : null;
+    /* v260 — 슬롯 스냅샷이 아니라 그 슬롯 선수의 '지금 위치'를 본다.
+       고른 수신자가 슬롯에서 멀고(미도착) 반대쪽이 도착해 있으면 그쪽으로 바꾼다. */
+    var aimP = null;
+    if (aimT) {
+      var findP260 = function (slot) {
+        if (!slot || slot.id == null) { return null; }
+        for (var i260 = 0; i260 < players.length; i260++) {
+          if (!players[i260].off && players[i260].player && players[i260].player.id === slot.id) { return players[i260]; }
+        }
+        return null;
+      };
+      aimP = findP260(aimT);
+      if (v260On() && aimP && nearT && farT) {
+        var otherT = (aimT === nearT) ? farT : nearT;
+        var otherP = findP260(otherT);
+        var gapAim = Math.hypot(aimP.x - aimT.x, aimP.y - aimT.y);
+        var gapOther = otherP ? Math.hypot(otherP.x - otherT.x, otherP.y - otherT.y) : 999;
+        if (gapAim > 8 && gapOther < gapAim - 4) { aimT = otherT; aimP = otherP; }
+      }
+    }
     var tx, ty;
     if (aimT) {
-      tx = clamp(aimT.x + range(-2.6, 2.6), 34, 66);
-      ty = clamp(aimT.y + range(-1.4, 1.4), 5, WORLD_H - 5);
+      if (v260On() && aimP) {
+        /* 수신자 실위치에서 슬롯 쪽으로 75% 지점 — 도착했으면 슬롯과 같고,
+           미도착이면 빈 슬롯이 아니라 선수가 닿을 수 있는 곳으로 간다. */
+        tx = clamp(aimP.x + (aimT.x - aimP.x) * 0.75 + range(-1.8, 1.8), 32, 68);
+        ty = clamp(aimP.y + (aimT.y - aimP.y) * 0.75 + range(-1.1, 1.1), 5, WORLD_H - 5);
+      } else {
+        tx = clamp(aimT.x + range(-2.6, 2.6), 34, 66);
+        ty = clamp(aimT.y + range(-1.4, 1.4), 5, WORLD_H - 5);
+      }
     } else {
       tx = target ? clamp(target.x * 0.5 + 50 * 0.5 + range(-4, 4), 34, 66) : clamp(50 + range(-7, 7), 36, 64);
       ty = gy - dir * (target ? clamp(Math.abs(target.y - gy), 7, 14.5) : range(8, 13));
@@ -17952,14 +18020,38 @@
     ball.shot = null;
     if (V98.on && V98.subOn) { v98t.ab.crossTry[side] += 1; }
     var dist = Math.hypot(tx - ball.x, ty - ball.y);
-    var dur = clamp(dist / 46, 0.42, 0.78);
+    /* v260 — 비행 시간을 늘려 수신자·수비가 낙하 지점으로 모일 시간을 준다(0.42~0.78→0.55~1.0) */
+    var dur = v260On() ? clamp(dist / 38, 0.55, 1.0) : clamp(dist / 46, 0.42, 0.78);
     kickBall(by, tx, ty, dist / dur, 'contest', null, 1, 1.45);
     ball.dur = dur;
     ball.z = 1.0;
     ball.vz = V73.passG * (dur * 1.45) / 2;              /* v73 — 코너·프리킥 크로스도 이동 시간에 맞는 탄도 */
-    ball.bend = range(6, 11) * (ball.x < 50 ? 1 : -1);   /* v29 — 감기는 곡선 */
+    /* v260 — bend 6~11은 비행 중간 공을 최대 11유닛 옆으로 밀어 엉뚱하게 보였다 → 2.5~4.5 */
+    ball.bend = (v260On() ? range(2.5, 4.5) : range(6, 11)) * (ball.x < 50 ? 1 : -1);
     ball.crossKind = 'contest';
-    ball.contest = { side: side, type: sp.type, x: tx, y: ty, xg: xg, q: spk, taker: by ? by.name : '' };
+    ball.contest = { side: side, type: sp.type, x: tx, y: ty, xg: xg, q: spk, taker: by ? by.name : '',
+      tgt: v260On() ? aimP : null };
+    if (v260On() && aimP) { aimP.runTo = { x: tx, y: ty }; aimP.runT = Math.max(aimP.runT || 0, dur + 0.3); }
+    /* v260 계측 — 조준-수신자 실위치·최근접 공격수 거리, 빈 공간 조준, 박스 안 공격수 */
+    (function () {
+      var nearAtk = 999, boxAtk = 0, i260b, q260;
+      for (i260b = 0; i260b < players.length; i260b++) {
+        q260 = players[i260b];
+        if (q260.off || q260.side !== side || isGK(q260)) { continue; }
+        var d260 = Math.hypot(q260.x - tx, q260.y - ty);
+        if (d260 < nearAtk) { nearAtk = d260; }
+        if (Math.abs(q260.y - gy) < 19 && q260.x > 24 && q260.x < 76) { boxAtk += 1; }
+      }
+      v260t.spN += 1; if (sp.type === 'corner') { v260t.spCorner += 1; }
+      if (aimP) {
+        v260t.spAimPlayer += Math.hypot(aimP.x - tx, aimP.y - ty);
+        if (aimT) { v260t.spSlotGap += Math.hypot(aimP.x - aimT.x, aimP.y - aimT.y); }
+      }
+      v260t.spAimNear += nearAtk; if (nearAtk > 10) { v260t.spEmpty += 1; }
+      v260t.spBoxAtk += boxAtk;
+      if (v260t.log.length < 40) { v260t.log.push([sp.type, Math.round(tx), Math.round(ty),
+        aimP ? Math.round(aimP.x) : -1, aimP ? Math.round(aimP.y) : -1, Math.round(nearAtk * 10) / 10, boxAtk]); }
+    })();
     lastSpPass = { type: sp.type, side: side, ox: ball.bx0, oy: ball.by0, x: tx, y: ty, bend: ball.bend, dur: dur, t: 0, aim: aimT ? { x: aimT.x, y: aimT.y } : null, at: simTime };
     v29t.arcCross += 1;
     v29t.contestLanding = { x: Math.round(tx * 10) / 10, y: Math.round(ty * 10) / 10, aim: aimT ? aimT.name : null, min: minute() };
@@ -18042,7 +18134,7 @@
     ball.x = clamp(ball.x, 6, WORLD_W - 6);
     ball.y = clamp(ball.y, 4, WORLD_H - 4);
     /* v58 — 코너킥·프리킥 크로스도 키퍼가 먼저 나와 잡거나 쳐낼 수 있다(공중볼·핸들링) */
-    if (v58GkClaim(side, defSide, ct.type === 'corner')) { return; }
+    if (v58GkClaim(side, defSide, ct.type === 'corner')) { v260t.spGk += 1; return; }
     var atkBest = null, aV = -1e9, defBest = null, dV = -1e9, i, q;
     /* v49 ④ — 공격 가담한 골키퍼도 헤더 경합에 뛰어든다 */
     var gkUpAtt = (v49t.gkUp && v49t.gkUp.side === side && v49t.gkUp.gk && !v49t.gkUp.gk.off) ? v49t.gkUp.gk : null;
@@ -18050,9 +18142,15 @@
       q = players[i];
       if (q.off) { continue; }
       if (isGK(q) && q !== gkUpAtt) { continue; }
-      var near = 26 - Math.hypot(q.x - ball.x, q.y - ball.y);
+      var dBall260 = Math.hypot(q.x - ball.x, q.y - ball.y);
+      /* v260 — 낙하 지점 15 밖 선수는 경합 승자가 될 수 없다(v244 공중 크로스와 같은 규칙.
+         코너/FK 경합엔 이 제한이 없어 먼 선수가 갑자기 헤더하는 장면이 나왔다).
+         단, 양쪽 다 후보가 없으면 아래 폴백이 최근접을 잡는다. */
+      if (v260On() && dBall260 > 15) { continue; }
+      var near = 26 - dBall260;
       if (q.side === side) {
         var av = near * 1.1 + (q.player.stats.atk || 40) * 0.55 +
+          ((v260On() && ct.tgt && q === ct.tgt) ? 10 : 0) +
           ((q.player.set && q.player.set.jump) ? q.player.set.jump * 1.7 : 0) + (isFwdGroup(q) ? 10 : 0);
         if (q === gkUpAtt) { av += 6; }
         if (V211.on && ct.type === 'corner') { av += V211.cornerAtkBonus; }
@@ -18072,6 +18170,13 @@
       if (np) { giveBall(np); }
       return;
     }
+    /* v260 계측 — 경합 승자(공격/수비)가 낙하 지점에서 얼마나 떨어져 있었나 */
+    (function () {
+      var da = Math.hypot(atkBest.x - ball.x, atkBest.y - ball.y);
+      var dd2 = Math.hypot(defBest.x - ball.x, defBest.y - ball.y);
+      v260t.spWinN += 1; v260t.spWinAtkD += da; v260t.spWinDefD += dd2;
+      if (da > 12 || dd2 > 12) { v260t.spFarWin += 1; }
+    })();
     /* v40 — 코너·프리킥 키커의 크로스 질이 헤더 경합 승률을 밀어 준다(±12) */
     var cq = (typeof ct.q === 'number') ? ct.q : 0;
     aV += cq * 12;
@@ -18238,7 +18343,7 @@
     ball.dur = dur;
     ball.z = 0.8;
     ball.vz = vz;
-    ball.bend = range(3.5, 7) * (p.x < 50 ? 1 : -1);
+    ball.bend = (v260On() ? range(2, 4) : range(3.5, 7)) * (p.x < 50 ? 1 : -1); /* v260 곡선 과다 완화 */
     ball.crossKind = 'air';
     ball.assist = p;
     ball.assistT = simTime;            /* v138 — 도움 인정 시각 */
@@ -30147,6 +30252,12 @@
     return V259;
   };
   M.v259 = function () { return JSON.parse(JSON.stringify(v259t)); };
+  M.qaV260 = function (on, tune) {
+    if (on != null) { V260.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k260 in tune) { if (V260.hasOwnProperty(k260)) { V260[k260] = tune[k260]; } } }
+    return V260;
+  };
+  M.v260 = function () { return JSON.parse(JSON.stringify(v260t)); };
   M.qaCam259 = function () { return { k: Math.round(cam259.k * 1000) / 1000, prog: Math.round(cam259.prog * 1000) / 1000,
     z: Math.round(cam.z * 1000) / 1000, tz: Math.round(cam259.tz * 1000) / 1000, mode: camMode }; };
   /* v169 QA — 박스 안 반칙을 강제로 일으켜 PK 판정(어느 팀 키커 · 어느 골문 · 스팟 위치)을 본다.

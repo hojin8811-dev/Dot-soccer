@@ -28942,17 +28942,19 @@
     t.btn.style.height = Math.round(rect.height) + 'px';
     rect.viewW = cw; rect.viewH = ch; rect.scale = s; rect.coverX = ox; rect.coverY = oy;
     global.__DS_TITLE_RECT = rect;
-    /* v170 ② — 교차 홍보 1줄: '게임 시작' 리본 바로 아래 → 아래 자리가 없으면 리본 위
-       → 둘 다 없으면 화면 맨 아래(그림이 이미 잘린 아주 낮은 화면).
-       리본(시작 버튼)을 절대 덮지 않는다 — 덮으면 링크가 스타트를 가로챈다. */
+    /* v170 ② + v260 — 교차 홍보 1줄: 항상 '게임 시작' 리본 아래(호진님 지시 2026-12-25
+       "게임시작 밑으로 옮겨줘"). 예전엔 아래 자리가 모자라면(브라우저 크롬으로 세로가
+       짧아진 폰) 리본 위로 올라가 시작 버튼을 가리는 것처럼 보였다.
+       아래 공간이 모자라면 화면 맨 아래에 붙인다 — 리본 글자(중앙)는 덮지 않고
+       리본 아래 테두리와만 살짝 겹칠 수 있다. */
     if (t.more) {
-      var mh = t.more.offsetHeight || 0, mg = 3, mtop = 0;
-      if (!mh) { mh = 22; }
-      if (rect.top + rect.height + mg + mh <= ch - 1) { mtop = rect.top + rect.height + mg; }
-      else if (rect.top - mg - mh >= 3) { mtop = rect.top - mg - mh; }
-      else { mtop = Math.max(2, ch - mh - 3); }
+      var mh = t.more.offsetHeight || 0, mg = 2, mtop = 0;
+      if (!mh) { mh = 19; }
+      mtop = rect.top + rect.height + mg;
+      if (mtop + mh > ch - 2) { mtop = Math.max(rect.top + rect.height * 0.72, ch - mh - 2); }
       t.more.style.top = Math.round(mtop) + 'px';
-      global.__DS_TITLE_MORE_RECT = { top: Math.round(mtop), height: Math.round(mh) };
+      global.__DS_TITLE_MORE_RECT = { top: Math.round(mtop), height: Math.round(mh),
+        plateTop: Math.round(rect.top), plateBottom: Math.round(rect.top + rect.height), viewH: ch };
     }
     /* v77 — 검은망고 배지도 같은 그림 좌표계로 앉힌다(해상도·크롭이 달라도 그림 위 같은 자리).
        세로가 긴 화면(세로 폰)에서는 그림이 크게 크롭돼 자리가 화면 밖으로 나가므로 8px 안으로 조여 둔다. */
