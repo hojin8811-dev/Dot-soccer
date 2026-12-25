@@ -11,9 +11,9 @@ self.addEventListener('install', function (e) {
         './',
         './index.html',
         './manifest.webmanifest',
-        './css/bundle.css?v=258&b=290',
-        './icons/icon-192.png?v=258&b=290',
-        './icons/icon-512.png?v=258&b=290'
+        './css/bundle.css?v=259&b=291',
+        './icons/icon-192.png?v=259&b=291',
+        './icons/icon-512.png?v=259&b=291'
       ]).catch(function () {});
     }).then(function () { return self.skipWaiting(); })
   );
