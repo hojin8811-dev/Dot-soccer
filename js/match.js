@@ -4337,7 +4337,7 @@
       if (prog > 0.62 && simTime - (v180t.lastLineCall || -99) > 18) {
         v180t.lastLineCall = simTime;
         v180t.lineCall += 1;
-        tacCall(v180Txt('📏 라인!'), '#e6f4c8');
+        tacCall(v180Txt((typeof V266 !== 'undefined' && V266.on && V266.lineCall) ? '📏 수비 라인 올려!' : '📏 라인!'), '#e6f4c8'); /* v266 */
         v180Mark(p, 'line');
       }
     }
@@ -6934,6 +6934,7 @@
     prop262t = blankProp262(); /* 제안 실험 계측 초기화(토글 자체는 유지) */
     v264t = blankV264(); /* v264 */
     v265t = blankV265(); /* v265 */
+    v266t = blankV266(); /* v266 */
     for (var di258r = 0; di258r < players.length; di258r++) { players[di258r].disp258 = null; }
     pendingKick257 = null;
     v159Reset();                  /* v159 — 체력·문전 혼전 계측 */
@@ -9400,7 +9401,7 @@
        반칙·FK·역습·전술변경·미션·교체·오프사이드는 상단 작은 필(pill265).
        영상 실측 대형 컷인 점유 18% → 일상 이벤트 몫을 걷어낸다. */
     var big265 = !(typeof V265 !== 'undefined' && V265.on && V265.bannerPill) ||
-      cls === 'kick' || /페널티킥|퇴장|GOAL|극장/.test(text);
+      (cls === 'kick' && !(typeof V266 !== 'undefined' && V266.on && V266.kickPill)) || /페널티킥|퇴장|GOAL|극장/.test(text); /* v266 킥오프 필 강등 */
     if (typeof v265t !== 'undefined') {
       if (big265) { v265t.bannerBig++; v265t.bannerBigT += 2.6; }
       else { v265t.bannerPill++; v265t.bannerPillT += 1.5; }
@@ -14929,6 +14930,26 @@
       widthPick: { home: null, away: null }, widthUntil: { home: -9, away: -9 } };
   }
   var v265t = blankV265();
+  /* v266 — 영상 3차 분석(호진님 v265 ×2 녹화, "옆에 상대편도 없는데 갑자기 반칙 /
+     코너킥도 이상하고.. 오답 10가지 이상 찾아서 고치자", 2026-12-25 밤).
+     ① 반칙 접촉 게이트: 태클 반칙은 토큰 지름 0.95배(실접촉) 안에서만.
+        종전 doTackle 반칙은 태클 사거리 1.30배 어디서든 굴려 토큰 사이 빈틈이
+        있어도 휘슬이 울렸다. 몸싸움 반칙(v158)은 이미 접촉 거리였다.
+     ② 반칙 순간 접촉점 충격 링 + 범칙자/피해자 링으로 누가·어디서인지 보이게.
+     ③ 코너/FK 니어·파·벽 라벨 제거(링만 유지) — 토큰 위 겹침 해소.
+     ④ 공 최소 반지름 5.4→6.2px, 소유자 링 굵게.
+     ⑤ 킥오프 배너 필 강등(골·PK·퇴장만 대형).
+     ⑥ '라인!' 콜아웃 → '수비 라인 올려!'로 의미 명확화.
+     ⑦ 경기 화면 버전 표기(구버전 녹화 판별용, 우하단 작게).
+     계측 v266t는 토글 무관(반칙 거리 분포·코너 킥 순간 박스 인원). qaV266(0) 롤백. */
+  var V266 = { on: 1, foulContact: 1, foulFx: 1, spLabelOff: 1, ballVis2: 1,
+    kickPill: 1, lineCall: 1, verStamp: 1 };
+  function v266On() { return typeof V266 !== 'undefined' && V266.on; }
+  function blankV266() {
+    return { fouls: 0, foulDistSum: 0, foulNoContact: 0, foulBuckets: [0,0,0,0],
+      cornerN: 0, cornerBoxAtk: 0, cornerBoxDef: 0, cornerWait: 0 };
+  }
+  var v266t = blankV266();
   /* 약측 폭 유지: 공 반대쪽 와이드 자원 1명(팀당)의 목표 x 폭 하한.
      ②안(1명·36·앵커 면제)이 슛 +2.8로 공격 밸런스를 올렸던 실측을 감안해
      하한 30으로 약하게. 중앙 집중·득실·슛 A/B로 판정한다. */
@@ -15116,6 +15137,19 @@
   }
   function v261SpRecord(sp) {
     if (!sp || (sp.type !== 'corner' && sp.type !== 'fk')) { return; }
+    /* v266 계측: 코너 킥 순간 박스 공/수 인원·대기 */
+    if (sp.type === 'corner' && typeof v266t !== 'undefined') {
+      var gy266 = attackGoalY(sp.side), i266, atk266 = 0, def266 = 0;
+      for (i266 = 0; i266 < players.length; i266++) {
+        var q266 = players[i266];
+        if (q266.off || isGK(q266)) { continue; }
+        if (Math.abs(q266.y - gy266) < 19 && q266.x > 24 && q266.x < 76) {
+          if (q266.side === sp.side) { atk266++; } else { def266++; }
+        }
+      }
+      v266t.cornerN++; v266t.cornerBoxAtk += atk266; v266t.cornerBoxDef += def266;
+      v266t.cornerWait += (sp.el || 0);
+    }
     var key = sp.type + '/' + (sp.plan || '-');
     var r = v261t.sp[key] || (v261t.sp[key] = { n: 0, wait: 0, cap: 0, takerGate: 0, quorum: 0,
       boxAtk: 0, minSep: 0, arrived: 0, slots: 0 });
@@ -20302,6 +20336,10 @@
     /* v159 ⑧ — 지친 수비수의 뒤늦은 태클은 반칙이 되기 쉽다 */
     if (V159.on) { foulP *= v159FoulK(defender); }
     if (typeof V265 !== 'undefined' && V265.on && V265.foulEarly && minute() < V265.foulEarlyMin) { foulP *= V265.foulEarlyK; } /* v265 */
+    /* v266 ① — 접촉 없는 태클은 반칙이 아니다. 태클 사거리(지름 1.30배) 안이어도
+       토큰이 닿지 않았으면(0.95배 초과) 깔끔한 태클로만 처리한다. */
+    if (typeof V266 !== 'undefined' && V266.on && V266.foulContact &&
+        pxDist(defender.x, defender.y, carrier.x, carrier.y) > contactPx()) { foulP = 0; }
     if (chance(foulP)) {
       if (V98.on && V98.subOn) { v98t.ab.duelWin[carrier.side] += 1; }
       foul(defender, carrier);
@@ -20436,6 +20474,20 @@
        **박스 안에서 차는 프리킥**이 되어 축구 규칙과 어긋났다(호진님 "패널티박스 안에서의 반칙은
        잘 안주도록"). 대신 박스 안 파울 확률을 1/3로 낮춰 PK 빈도는 예전과 비슷하게 둔다. */
     v255t.fouls += 1;
+    /* v266 계측(토글 무관): 반칙 순간 수비수-캐리어 거리(토큰 지름 배수) */
+    if (typeof v266t !== 'undefined') {
+      var fd266 = pxDist(defender.x, defender.y, carrier.x, carrier.y) / (2 * SPR_H * TOKEN_R);
+      v266t.fouls++; v266t.foulDistSum += fd266;
+      if (fd266 > 0.95) { v266t.foulNoContact++; }
+      v266t.foulBuckets[fd266 <= 0.7 ? 0 : fd266 <= 0.95 ? 1 : fd266 <= 1.15 ? 2 : 3]++;
+    }
+    /* v266 ② — 접촉점 충격 + 양쪽 링: 누가 누구에게 했는지 보이게 */
+    if (typeof V266 !== 'undefined' && V266.on && V266.foulFx) {
+      fxImpact(fp255.x, fp255.y, 0.6, 1.0, '#ff9f8a');
+      fxRing(defender, '#ff6b5e', 0.9);
+      fxRing(carrier, '#ffe28a', 0.9);
+      setPose(defender, 'tackle', 0.5);
+    }
     if (typeof v265t !== 'undefined') { v265t.fouls++; if (minute() < 10) { v265t.foulsEarly++; } } /* v265 계측 */
     if (inBox) { v255t.pk += 1; } else { v255t.fk += 1; }
     if (inPenaltyBox(defender.side, carrier.x, carrier.y) && !inBox) { v255t.carrierInContactOut += 1; }
@@ -24476,6 +24528,7 @@
 
   /* v29 ② — 세트피스 타깃 라벨: 선수 토큰 위에 그려야 가려지지 않는다 */
   function drawSetpieceLabels() {
+    if (typeof V266 !== 'undefined' && V266.on && V266.spLabelOff) { return; } /* v266 라벨 제거, 링만 유지 */
     if (play.phase !== 'setpiece' || !spLayout) { return; }
     /* v147 ③ — 이전 세트피스 대형이면 그리지 않는다(골킥·스로인 때 코너 라벨 잔재 금지) */
     if (V147.on && play.setpiece && (spLayout.type !== play.setpiece.type || spLayout.side !== play.setpiece.side)) { return; }
@@ -24923,7 +24976,7 @@
 
   /* v97b ① — 화면에 실제로 그려지는 공 반지름(최소 3.4×uiK). 이름표를 공 아래로 비켜 놓을 때
      같은 값을 써야 "그려진 공"과 "그려진 이름표"가 겹치지 않는다. */
-  function ballDrawR() { var m265 = (typeof V265 !== 'undefined' && V265.on && V265.ballVis) ? 5.4 : 4.4; return Math.max(m265 * uiK(), ballAirLook().r); } /* v265 최소 반지름 상향 */   /* v243: 최소 반지름 3.4→4.4 (844×390에서 R≈5.5px) */
+  function ballDrawR() { var m265 = (typeof V265 !== 'undefined' && V265.on && V265.ballVis) ? ((typeof V266 !== 'undefined' && V266.on && V266.ballVis2) ? 6.2 : 5.4) : 4.4; return Math.max(m265 * uiK(), ballAirLook().r); } /* v265 최소 반지름 상향 */   /* v243: 최소 반지름 3.4→4.4 (844×390에서 R≈5.5px) */
   /* v97b ① — 공 소유자 이름표는 공을 다 그린 뒤(공보다 위) 한 번만 그린다 */
   var carrierPlate = null;
   var corePlates225 = [];
@@ -25064,7 +25117,7 @@
       ctx.fill();
       ctx.restore();
     }
-    var R = Math.max(((typeof V265 !== 'undefined' && V265.on && V265.ballVis) ? 5.4 : 4.4) * uiK(), r); /* v265 */
+    var R = Math.max(((typeof V265 !== 'undefined' && V265.on && V265.ballVis) ? ((typeof V266 !== 'undefined' && V266.on && V266.ballVis2) ? 6.2 : 5.4) : 4.4) * uiK(), r); /* v265 */
     /* v243 — 공 뒤 밝은 후광: 토큰이 겹치는 군집에서도 공 위치가 한눈에 읽히게.
        슛 잔광(hot)과 별개로 항상 옅게 깔고, 테두리 링으로 윤곽을 분리한다. */
     ctx.save();
@@ -27265,7 +27318,13 @@
     drawGoalVig();
     drawGoalFire();
     drawGoalPop();
-    drawGoalMiniCut();          /* v105 — 배속 미니 초상화 컷인 */
+    drawGoalMiniCut();
+    /* v266 ⑦ — 버전 표기(녹화 판별용) */
+    if (typeof V266 !== 'undefined' && V266.on && V266.verStamp) {
+      ctx.save(); ctx.font = '700 9px system-ui, sans-serif'; ctx.textAlign = 'right';
+      ctx.fillStyle = 'rgba(234,255,208,0.55)';
+      ctx.fillText('v266', W - 6, H - 6); ctx.restore();
+    }          /* v105 — 배속 미니 초상화 컷인 */
 
     /* v17 — 관중석 반짝임·깃발 (화면 고정 레이어) */
     drawCrowdFx();
@@ -31169,6 +31228,22 @@
       centralMean: t.centralN ? Math.round(t.centralSum / t.centralN * 100) / 100 : null,
       widthMean: t.centralN ? Math.round(t.widthSum / t.centralN * 100) / 100 : null,
       fouls: t.fouls, foulsEarly: t.foulsEarly } }));
+  };
+  M.qaV266 = function (on, tune) {
+    if (on != null) { V266.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k266 in tune) { if (V266.hasOwnProperty(k266)) { V266[k266] = tune[k266]; } } }
+    return V266;
+  };
+  M.v266 = function () {
+    var t = v266t;
+    return JSON.parse(JSON.stringify({ cfg: V266, t: {
+      fouls: t.fouls,
+      foulDistMean: t.fouls ? Math.round(t.foulDistSum / t.fouls * 100) / 100 : null,
+      foulNoContact: t.foulNoContact, foulBuckets: t.foulBuckets,
+      cornerN: t.cornerN,
+      cornerBoxAtk: t.cornerN ? Math.round(t.cornerBoxAtk / t.cornerN * 100) / 100 : null,
+      cornerBoxDef: t.cornerN ? Math.round(t.cornerBoxDef / t.cornerN * 100) / 100 : null,
+      cornerWait: t.cornerN ? Math.round(t.cornerWait / t.cornerN * 100) / 100 : null } }));
   };
   /* 제안 실험 토글(v263 기본: fkDirect만 켜짐): 롤백 qaProp({fkDirect:0}),
      ①② 재측정 qaProp({comeback:1}) / {wide:1} */
