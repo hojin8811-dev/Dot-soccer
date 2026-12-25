@@ -17202,20 +17202,22 @@
       (compTag ? '<span class="mt-comp">' + esc(compTag) + '</span>' : '') + '</div>' +
       '<div class="mt-team away"><canvas data-emblem="' + oppTeam.emblem + '" data-kit="' + oppTeam.kit.shirt + '|' + oppTeam.kit.trim + '" width="20" height="24"></canvas>' +
       '<span class="mt-name">' + esc(oppTeam.short) + '</span></div>' +
-      '<div class="mt-tools">' +
+      '<div class="mt-tools" id="m-tools">' +
+      /* v267 ⑤ — 상단 버튼 접기: 뷰/시점/사운드/컷인/자동은 [⚙] 뒤로 (배속·일시정지·나가기는 상시) */
+      '<button class="tbtn ico" data-act="tools267" id="m-tools-btn" title="보기·사운드 설정" aria-label="보기·사운드 설정">⚙</button>' +
       /* v30 — 중계뷰 / 전체뷰 토글 */
-      '<button class="tbtn view' + ((DS.Match && DS.Match.viewState && DS.Match.viewState().mode === 'full') ? ' on' : '') + '" data-act="viewmode" id="m-view" title="중계뷰 / 전체뷰">' +
+      '<button class="tbtn view' + ((DS.Match && DS.Match.viewState && DS.Match.viewState().mode === 'full') ? ' on' : '') + '" data-act="viewmode" id="m-view" data-fold267="1" title="중계뷰 / 전체뷰">' +
       ((DS.Match && DS.Match.viewState && DS.Match.viewState().mode === 'full') ? '🗺 전체' : '📺 중계') + '</button>' +
       /* v63 — 시점 전환: 사선(아이소메트릭) ↔ 기본(정면 중계). v70 — 두 뷰 모두 초대형 피치 */
-      '<button class="tbtn view iso' + ((!DS.Match || !DS.Match.isoState || DS.Match.isoState().on) ? ' on' : '') + '" data-act="isotoggle" id="m-iso" title="시점: 사선 뷰 / 기본 뷰">' +
+      '<button class="tbtn view iso' + ((!DS.Match || !DS.Match.isoState || DS.Match.isoState().on) ? ' on' : '') + '" data-act="isotoggle" id="m-iso" data-fold267="1" title="시점: 사선 뷰 / 기본 뷰">' +
       ((!DS.Match || !DS.Match.isoState || DS.Match.isoState().on) ? '📐 사선' : '▭ 기본') +
       '</button>' +
-      '<button class="tbtn ico" data-act="mute" id="m-mute" title="' + esc(T('사운드 설정')) + '" aria-label="' + esc(T('사운드 설정')) + '">' +
+      '<button class="tbtn ico" data-act="mute" id="m-mute" data-fold267="1" title="' + esc(T('사운드 설정')) + '" aria-label="' + esc(T('사운드 설정')) + '">' +
       ((DS.Match && DS.Match.isMuted && DS.Match.isMuted()) ? '🔇' : '🔊') + '</button>' +
       /* v62 — 스포츠 웹툰 컷인 ON/OFF (기본 ON, 터치 스킵은 카드 위에서) */
-      '<button class="tbtn' + ((DS.Match && DS.Match.cutinState && DS.Match.cutinState()) ? ' on' : '') + '" data-act="cutintoggle" id="m-cutin-on" title="웹툰 컷인 켜기/끄기">' +
+      '<button class="tbtn' + ((DS.Match && DS.Match.cutinState && DS.Match.cutinState()) ? ' on' : '') + '" data-act="cutintoggle" id="m-cutin-on" data-fold267="1" title="웹툰 컷인 켜기/끄기">' +
       '컷인 ' + ((DS.Match && DS.Match.cutinState && DS.Match.cutinState()) ? '켬' : '끔') + '</button>' +
-      '<button class="tbtn' + (matchAutoSaved() ? ' on' : '') + '" data-act="auto" id="m-auto" title="자동 개입 — 켜 두면 다음 경기도 자동으로 시작">자동</button>' +
+      '<button class="tbtn' + (matchAutoSaved() ? ' on' : '') + '" data-act="auto" id="m-auto" data-fold267="1" title="자동 개입 — 켜 두면 다음 경기도 자동으로 시작">자동</button>' +
       '<div class="seg mini" id="m-speeds">' +
       '<button data-act="speed" data-v="1" class="on">×1</button>' +
       '<button data-act="speed" data-v="2">×2</button>' +
@@ -17361,7 +17363,10 @@
     /* v44 — 경기 미션 진행도 */
     var mbox = document.getElementById('m-mission');
     if (mbox) {
-      if (st.mission) {
+      /* v267 ④ — 실패 확정 미션은 패널에서 바로 제거(잔존 카드가 과밀·혼란의 원인) */
+      var hideFailed267 = st.mission && st.mission.failed &&
+        !(DS.Match && DS.Match.qaV267 && DS.Match.qaV267().on === 0);
+      if (st.mission && !hideFailed267) {
         var ms = st.mission;
         var pct2 = Math.min(100, Math.round(ms.value / Math.max(1, ms.target) * 100));
         var sig = ms.key + '|' + ms.value + '|' + (ms.done ? 1 : 0) + '|' + (ms.failed ? 1 : 0);
@@ -24249,6 +24254,12 @@
       var sid = t.getAttribute('data-id') || 'pass_30d';
       closeModal();
       if (DS.IAP && DS.IAP.open) { DS.IAP.open('pass', sid); } else { toast('상점을 열 수 없습니다.'); }
+      return;
+    }
+    if (act === 'tools267') {
+      /* v267 ⑤ — 접힌 상단 도구 펼치기/접기 */
+      var tools267 = document.getElementById('m-tools');
+      if (tools267) { tools267.classList.toggle('open267'); }
       return;
     }
     if (act === 'cutintoggle') {

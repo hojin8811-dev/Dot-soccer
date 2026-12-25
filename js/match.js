@@ -2495,6 +2495,11 @@
     ISO.extW = WORLD_H * ca + WORLD_W * sa;
     ISO.extH = (WORLD_H * sa + WORLD_W * ca) * ISO.t;
     ISO.k = Math.min((W * 0.995) / ISO.extW, (H * ISO.fit) / ISO.extH);
+    /* v267 ⑥ — 가로 스트레치: 높이 제한으로 좌우 여백이 남는 다이아몬드를 넓힌다.
+       스트레치 후 바운딩 폭이 캔버스를 넘지 않게 상한을 건다(모서리 잘림 방지). */
+    ISO.stretch267 = (typeof V267 !== 'undefined' && V267.on && V267.pitchStretch > 1)
+      ? Math.max(1, Math.min(V267.pitchStretch, (W * 0.995) / Math.max(1, ISO.extW * ISO.k))) : 1;
+    ISO.kx = ISO.k * ISO.stretch267;
     ISO.cx = W / 2;
     ISO.cy = H / 2;
     ISO.zpx = ISO.k * 1.22;
@@ -2504,14 +2509,14 @@
   var qaHoleBg = false;      /* v63b QA — 스타디움 바닥을 자홍 센티넬로 칠해 '스타디움에 덮이지 않은 픽셀'을 센다 */
   function isoScreen(wx, wy) {
     var dx = wx - WORLD_W / 2, dy = wy - WORLD_H / 2;
-    var u = (-dy * ISO.ca + dx * ISO.sa) * ISO.k;
+    var u = (-dy * ISO.ca + dx * ISO.sa) * (ISO.kx || ISO.k); /* v267 가로 스트레치 */
     var v = (dy * ISO.sa + dx * ISO.ca) * ISO.k * ISO.t;
     var n = dy / WORLD_H;                         /* -0.5(먼쪽) ~ +0.5(가까운쪽) */
     return { x: ISO.cx + u, y: ISO.cy + v, v: clamp(0.5 + n, 0, 1), s: 1 + n * 0.16 };
   }
   /* 사선 화면 좌표 → 월드 (미니맵에 카메라 사각형을 그릴 때만 쓴다) */
   function isoUnproject(sx, sy) {
-    var u = (sx - ISO.cx) / ISO.k;
+    var u = (sx - ISO.cx) / (ISO.kx || ISO.k); /* v267 */
     var v = (sy - ISO.cy) / (ISO.k * ISO.t);
     var dx = u * ISO.sa + v * ISO.ca;
     var dy = -u * ISO.ca + v * ISO.sa;
@@ -2727,7 +2732,7 @@
     var bx0, bx1, by0, by1;
     if (ISO.on) {
       /* 사선 — 다이아몬드 바운딩(골라인 끝·코너 포함)을 그대로 쓴다 */
-      var hw = ISO.extW * ISO.k / 2, hh = ISO.extH * ISO.k / 2;
+      var hw = ISO.extW * (ISO.kx || ISO.k) / 2, hh = ISO.extH * ISO.k / 2; /* v267 */
       bx0 = ISO.cx - hw; bx1 = ISO.cx + hw; by0 = ISO.cy - hh; by1 = ISO.cy + hh;
     } else {
       /* 평면 — 사진 폭(양쪽 골대·그물까지)을 좌우로, 세로는 잔디(터치라인 밖 여유)만 본다.
@@ -2791,7 +2796,7 @@
         /* v70 — 화면 창이 피치 다이아몬드(마름모) 안에 들어가는 중심 범위로 클램프.
            다이아몬드가 45°라 x·y를 따로 자르는 대신 마름모 경계(|dx|/ax + |dy|/ay ≤ 1)를 쓴다.
            이러면 화면이 거의 항상 잔디로 차고(관중석은 모서리만), 동시에 2축으로 따라간다. */
-        var ex = (ISO.extW * ISO.k) / 2, ey = (ISO.extH * ISO.k) / 2;
+        var ex = (ISO.extW * (ISO.kx || ISO.k)) / 2, ey = (ISO.extH * ISO.k) / 2; /* v267 */
         var ax = Math.max(6, (ex - hw) * CAM_PAN), ay = Math.max(6, (ey - hh) * CAM_PAN);
         var dx = cam.x - ISO.cx, dy = cam.y - ISO.cy;
         var t = Math.abs(dx) / ax + Math.abs(dy) / ay;
@@ -6369,8 +6374,23 @@
     };
   }
   function hudState() {
+    /* v267 ⑦ — 모멘텀 표시 스무딩: 카드 사용으로 76→47처럼 순간 급변해 보이던 표시를
+       약 0.8초에 걸쳐 따라가게 한다. 실제 momentum·카드 판정은 무변경(표시 전용). */
+    var momDisp267 = momentum;
+    if (typeof V267 !== 'undefined' && V267.on && V267.momSmooth && typeof v267t !== 'undefined') {
+      if (v267t.momDisp == null) { v267t.momDisp = momentum; v267t.momDispT = simTime; }
+      var dt267 = Math.max(0, Math.min(0.5, simTime - v267t.momDispT));
+      v267t.momDispT = simTime;
+      var rawJump267 = Math.abs(momentum - v267t.momDisp);
+      if (rawJump267 > v267t.momRawJump) { v267t.momRawJump = Math.round(rawJump267 * 10) / 10; }
+      var step267 = (momentum - v267t.momDisp) * (1 - Math.exp(-dt267 * 4.5));
+      if (Math.abs(step267) > v267t.momDispJump) { v267t.momDispJump = Math.round(Math.abs(step267) * 10) / 10; }
+      v267t.momDisp = clamp(v267t.momDisp + step267, 0, 100);
+      if (Math.abs(momentum - v267t.momDisp) < 0.6) { v267t.momDisp = momentum; }
+      momDisp267 = v267t.momDisp;
+    }
     var out = {
-      momentum: Math.round(momentum), hand: [], buffs: [], uses: cardUses,
+      momentum: Math.round(momDisp267), hand: [], buffs: [], uses: cardUses,
       usesLeft: Math.max(0, CARD_LIMIT - cardUses), limit: CARD_LIMIT
     };
     /* v9 — 실시간 미니 스탯 (점유율 · 슈팅 · 지친 선수) */
@@ -6935,6 +6955,7 @@
     v264t = blankV264(); /* v264 */
     v265t = blankV265(); /* v265 */
     v266t = blankV266(); /* v266 */
+    v267t = blankV267(); /* v267 */
     for (var di258r = 0; di258r < players.length; di258r++) { players[di258r].disp258 = null; }
     pendingKick257 = null;
     v159Reset();                  /* v159 — 체력·문전 혼전 계측 */
@@ -8630,7 +8651,8 @@
   /* 크로스바 높이(월드 z) — 그리기(isoGoalGeom)와 같은 계산 */
   function goalBarWorld() {
     var f0 = isoScreen(ISO_PITCH.goalX0, 0), f1 = isoScreen(ISO_PITCH.goalX1, 0);
-    var gw = Math.hypot(f1.x - f0.x, f1.y - f0.y) || 1;
+    /* v267 — 가로 스트레치는 표시 전용: 골대 높이 판정값이 변하지 않게 x 성분을 되돌린다 */
+    var gw = Math.hypot((f1.x - f0.x) / (ISO.stretch267 || 1), f1.y - f0.y) || 1;
     var zpxPer = depthPx(1) || 1;
     return (gw * V84.hK) / zpxPer;
   }
@@ -14950,6 +14972,27 @@
       cornerN: 0, cornerBoxAtk: 0, cornerBoxDef: 0, cornerWait: 0 };
   }
   var v266t = blankV266();
+  /* v267 — 미수정 7개 전부 (호진님 "미수정도 고쳐", 2026-12-25 밤).
+     ① 실점/골 연출 3겹 정리: 중앙 팝업(스코어·득점자 포함) 하나만 먼저,
+        득점자 미니카드는 팝업 종료 뒤 순차, GOAL 전광판 바·상황 필은 팝업과 겹치지 않게 억제.
+     ② 뭉침/폭 상향: 약측 폭 하한 30→38 + 두 번째 약측 자원 하한 30 (밸런스 A/B).
+     ③ 오른쪽 패널 과밀: CSS 낮은 가로에서 라이브 스탯 2줄 통합·패널 축소 (v225.css).
+     ④ 실패 미션 잔존: 실패 확정 즉시 패널에서 제거 (game.js updateHud).
+     ⑤ 상단 버튼 접기: 뷰/시점/사운드/컷인/자동을 [⚙] 뒤로 접음 (game.js+CSS).
+     ⑥ 피치 다이아몬드: 사선 투영 가로 스트레치 1.28배 — 높이 제한으로 남던 좌우 여백을
+        피치가 쓰게 한다. 바운딩 박스 기준 모서리 잘림 없음(fullFit·카메라 클램프 반영,
+        골대 높이 판정은 스트레치 보정으로 무변경).
+     ⑦ 모멘텀 표시 스무딩(표시만, 실제 값·카드 판정 무변경) + 하단 티커 축소(CSS).
+     공 크기는 호진님 결정으로 현재 유지(6.2px) — 건드리지 않는다. qaV267(0) 롤백. */
+  var V267 = { on: 1, goalSingle: 1, width: 1, widthFloor: 38, widthFloor2: 30,
+    panel: 1, missionHide: 1, toolsFold: 1, pitchStretch: 1.28,
+    momSmooth: 1, ticker: 1 };
+  function v267On() { return typeof V267 !== 'undefined' && V267.on; }
+  function blankV267() {
+    return { goalSuppressed: 0, goalSeq: 0, widthPicks: 0,
+      momRawJump: 0, momDispJump: 0, momDisp: null, momDispT: 0 };
+  }
+  var v267t = blankV267();
   /* 약측 폭 유지: 공 반대쪽 와이드 자원 1명(팀당)의 목표 x 폭 하한.
      ②안(1명·36·앵커 면제)이 슛 +2.8로 공격 밸런스를 올렸던 실측을 감안해
      하한 30으로 약하게. 중앙 집중·득실·슛 A/B로 판정한다. */
@@ -14974,13 +15017,53 @@
           var d = Math.abs(p.x - 50);
           if (d < bestD) { bestD = d; best = p; }
         }
+        /* v267 ② — 중앙에 있는 약측 와이드가 없으면 기본 위치가 가장 넓은 자원을
+           잡아 중앙으로 끌려오는 것을 막는다(prop262 wide의 폴백과 동일 취지).
+           이 폴백이 없으면 후보가 비어 폭 유지가 거의 발동하지 않았다(계측 widthPicks 0). */
+        if (!best && typeof V267 !== 'undefined' && V267.on && V267.width) {
+          bestD = -1;
+          for (i = 0; i < players.length; i++) {
+            p = players[i];
+            if (!cand(p, side)) { continue; }
+            var db = Math.abs(p.baseX - 50);
+            if (db > bestD) { bestD = db; best = p; }
+          }
+        }
         v265t.widthPick[side] = best;
         v265t.widthUntil[side] = simTime + 4.0;
       }
       if (best) {
         best.propWide = simTime + 0.5;
-        if (Math.abs(best.tx - 50) < V265.widthFloor) {
-          best.tx = weakLeft ? 50 - V265.widthFloor : 50 + V265.widthFloor;
+        /* v267 ② — 폭 하한 상향 30→38 (롤백 시 종전 30) */
+        var floor267 = (typeof V267 !== 'undefined' && V267.on && V267.width) ? V267.widthFloor : V265.widthFloor;
+        if (Math.abs(best.tx - 50) < floor267) {
+          best.tx = weakLeft ? 50 - floor267 : 50 + floor267;
+        }
+        if (typeof v267t !== 'undefined') { v267t.widthPicks += 1; }
+        /* v267 ② — 두 번째 약측 자원도 하한 30으로 폭 유지 (한 명만으론 중앙 집중이 안 줄었다) */
+        if (typeof V267 !== 'undefined' && V267.on && V267.width) {
+          var best2 = null, bestD2 = 999, i2, p2;
+          for (i2 = 0; i2 < players.length; i2++) {
+            p2 = players[i2];
+            if (p2 === best || !cand(p2, side) || p2.x < 32 || p2.x > 68) { continue; }
+            var d2v = Math.abs(p2.x - 50);
+            if (d2v < bestD2) { bestD2 = d2v; best2 = p2; }
+          }
+          if (!best2) {
+            var bestD3 = -1;
+            for (i2 = 0; i2 < players.length; i2++) {
+              p2 = players[i2];
+              if (p2 === best || !cand(p2, side)) { continue; }
+              var db2 = Math.abs(p2.baseX - 50);
+              if (db2 > bestD3) { bestD3 = db2; best2 = p2; }
+            }
+          }
+          if (best2) {
+            best2.propWide = simTime + 0.5;
+            if (Math.abs(best2.tx - 50) < V267.widthFloor2) {
+              best2.tx = weakLeft ? 50 - V267.widthFloor2 : 50 + V267.widthFloor2;
+            }
+          }
         }
       }
     }
@@ -19796,7 +19879,10 @@
     clearBanner();
     bannerT = 0;
     dead(1.5);
-    setSit(isHome ? 'goal' : 'conceded', short(scorer.name) + (isHome ? ' 득점' : ' 실점'), true);
+    /* v267 ① — 골 팝업이 스코어·득점자를 이미 보여 주므로 상황 필은 겹치지 않게 생략 */
+    if (!(typeof V267 !== 'undefined' && V267.on && V267.goalSingle)) {
+      setSit(isHome ? 'goal' : 'conceded', short(scorer.name) + (isHome ? ' 득점' : ' 실점'), true);
+    } else if (typeof v267t !== 'undefined') { v267t.goalSuppressed += 1; }
     /* ── v17 골 연출: 골망 출렁임 · 관중 폭발 · 사운드 ──
        v84 — 출렁임은 공이 그물에 실제로 닿는 순간(netHit)에 시작한다. */
     crowdUp(1);
@@ -22115,7 +22201,10 @@
       if (goalPop.t > 0) { goalPop.t -= realDt; if (goalPop.t < 0) { goalPop.t = 0; } }
       if (goalVig.t > 0) { goalVig.t -= realDt; if (goalVig.t < 0) { goalVig.t = 0; } }
       /* v105 — 배속 미니 초상화 컷인은 실제 시간 0.8초만 흐른다 */
-      if (goalMini.t0 > 0) { goalMini.t += realDt; if (goalMini.t >= goalMini.t0) { goalMini.t0 = 0; goalMini.t = 0; } }
+      /* v267 ① — 득점자 미니카드는 중앙 팝업이 끝난 뒤 순차로 (겹침 제거, 시간은 보존) */
+      if (goalMini.t0 > 0 && !(typeof V267 !== 'undefined' && V267.on && V267.goalSingle && goalPop.t > 0)) {
+        goalMini.t += realDt; if (goalMini.t >= goalMini.t0) { goalMini.t0 = 0; goalMini.t = 0; }
+      }
       if (goalFreeze > 0) { goalFreeze -= realDt; if (goalFreeze < 0) { goalFreeze = 0; } }
       /* v91 — GOAL!! 팝업(0.86초)이 끝난 뒤 웹툰 컷인 카드를 띄운다 */
       if (goalCardPend > 0) {
@@ -27323,7 +27412,7 @@
     if (typeof V266 !== 'undefined' && V266.on && V266.verStamp) {
       ctx.save(); ctx.font = '700 9px system-ui, sans-serif'; ctx.textAlign = 'right';
       ctx.fillStyle = 'rgba(234,255,208,0.55)';
-      ctx.fillText('v266', W - 6, H - 6); ctx.restore();
+      ctx.fillText((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266', W - 6, H - 6); ctx.restore();
     }          /* v105 — 배속 미니 초상화 컷인 */
 
     /* v17 — 관중석 반짝임·깃발 (화면 고정 레이어) */
@@ -27334,8 +27423,8 @@
     /* v45 — 전술 효과 콜아웃 */
     drawTacCall();
 
-    /* 골 전광판 — 짧게 슬라이드 인/아웃 */
-    if (flash.t > 0) { drawScoreboard(); }
+    /* 골 전광판 — 짧게 슬라이드 인/아웃. v267 ① 팝업과 겹치는 동안은 억제(팝업에 스코어 포함) */
+    if (flash.t > 0 && !(typeof V267 !== 'undefined' && V267.on && V267.goalSingle && goalPop.t > 0)) { drawScoreboard(); }
 
     if (artGateOn) {
       var headTotal = 0, headOk = 0, kk2;
@@ -31244,6 +31333,22 @@
       cornerBoxAtk: t.cornerN ? Math.round(t.cornerBoxAtk / t.cornerN * 100) / 100 : null,
       cornerBoxDef: t.cornerN ? Math.round(t.cornerBoxDef / t.cornerN * 100) / 100 : null,
       cornerWait: t.cornerN ? Math.round(t.cornerWait / t.cornerN * 100) / 100 : null } }));
+  };
+  M.qaV267 = function (on, tune) {
+    if (on != null) {
+      V267.on = (on === 0 || on === false) ? 0 : 1;
+      /* 피치 스트레치는 정적 레이어를 다시 그려야 반영된다 */
+      try { isoCalc(); buildPitchLayer(); if (typeof calcFullFit === 'function') { calcFullFit(); } } catch (e267) { /* 무시 */ }
+    }
+    if (tune) { for (var k267 in tune) { if (V267.hasOwnProperty(k267)) { V267[k267] = tune[k267]; } } }
+    return V267;
+  };
+  M.v267 = function () {
+    return JSON.parse(JSON.stringify({ cfg: V267, t: v267t,
+      iso: { k: Math.round(ISO.k * 1000) / 1000, kx: Math.round((ISO.kx || ISO.k) * 1000) / 1000,
+        stretch: Math.round((ISO.stretch267 || 1) * 1000) / 1000,
+        extWpx: Math.round(ISO.extW * (ISO.kx || ISO.k)), extHpx: Math.round(ISO.extH * ISO.k),
+        W: W, H: H } }));
   };
   /* 제안 실험 토글(v263 기본: fkDirect만 켜짐): 롤백 qaProp({fkDirect:0}),
      ①② 재측정 qaProp({comeback:1}) / {wide:1} */
