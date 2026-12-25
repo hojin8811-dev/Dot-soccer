@@ -15,12 +15,12 @@
 
 /* ═════════ ② 타이틀 · 다른 작품 교차 홍보 1줄 ═════════ */
 /* 옻칠(다크 에메랄드) 얇은 배너 — 타이틀 그림 위에 뜨는 한 줄.
-   자리(top)는 js/game.js titleLayout() 이 '게임 시작' 리본 아래(없으면 위)로 계산한다. */
+   자리(top)는 js/game.js titleLayout() 이 항상 '게임 시작' 리본 아래로 계산한다(v260). */
 #title-splash .ts-more {
   position: absolute; left: 50%; transform: translateX(-50%); z-index: 3;
   display: flex; align-items: center; gap: 5px;
   max-width: calc(100% - 10px);
-  padding: 2px 8px 2px 9px;
+  padding: 1px 7px 1px 8px;
   border-radius: 999px;
   background: linear-gradient(180deg, rgba(9, 33, 27, .80), rgba(3, 15, 12, .93));
   border: 1px solid rgba(242, 201, 106, .30);
@@ -30,13 +30,13 @@
   -webkit-tap-highlight-color: transparent;
 }
 #title-splash .ts-more-lb {
-  font-size: 8.5px; font-weight: 800; letter-spacing: -.2px;
+  font-size: 8px; font-weight: 800; letter-spacing: -.2px;
   color: #dcefcf; opacity: .88;
 }
 #title-splash .ts-more-a {
-  display: inline-block; padding: 2px 7px;
+  display: inline-block; padding: 1px 6px;
   border-radius: 999px;
-  font-size: 9px; font-weight: 900; letter-spacing: -.2px;
+  font-size: 8.5px; font-weight: 900; letter-spacing: -.2px;
   color: #ffe9b4; text-decoration: none;
   background: rgba(242, 201, 106, .12);
   border: 1px solid rgba(242, 201, 106, .34);
