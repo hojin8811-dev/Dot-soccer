@@ -318,3 +318,38 @@
   #screen-match .m-ticker { opacity: .88; padding-top: 2px; padding-bottom: 2px; }
   #screen-match .tk-mgr { display: none; }
 }
+
+/* v267 — 미수정 7개: 패널 과밀·상단 버튼 접기·하단 티커 (2026-12-25 밤)
+   낮은 가로(844×390) 전용. 색은 기존 남색/라임 유지(옻칠·금테 없음). */
+@media (orientation: landscape) and (max-height: 500px) {
+  /* ⑤ 상단 버튼 접기: 뷰/시점/사운드/컷인/자동은 ⚙를 눌러야 펼침.
+     배속·일시정지·빠른진행·나가기는 상시 노출(경기 조작 핵심). */
+  #screen-match .mt-tools [data-fold267] { display: none; }
+  #screen-match .mt-tools.open267 [data-fold267] { display: inline-flex; }
+  #screen-match .mt-tools.open267 {
+    position: absolute; top: 34px; right: 6px; z-index: 40;
+    flex-wrap: wrap; justify-content: flex-end; max-width: 62%;
+    height: auto; padding: 5px 6px; border-radius: 12px;
+    background: rgba(8, 22, 44, .96);
+    border: 1px solid rgba(159, 216, 255, .35);
+    box-shadow: 0 6px 18px rgba(0,0,0,.5);
+  }
+  /* ③ 오른쪽 패널 과밀: 폭 168→154px, 라이브 스탯은 점유/슈팅·유효/xG를
+     두 줄로 압축(분 표기·평점·체력·힌트는 이미 숨김), 미션은 한 줄. */
+  #screen-match .m-side {
+    flex: 0 0 154px; min-width: 148px; max-width: 160px;
+  }
+  #screen-match .m-live .lv-min { display: none; }
+  #screen-match .m-live .lv-row { min-height: 15px; }
+  #screen-match .m-mission .mm-bar { display: none; }
+  #screen-match .m-mission { padding: 3px 7px; }
+  #screen-match .mom { padding: 4px 7px; }
+  #screen-match .mom-buffs:empty { display: none; }
+  /* ⑦ 하단 티커: 높이 축소 + 라벨 접어 코너와 시각적 겹침 완화 */
+  #screen-match .m-ticker { height: 18px; min-height: 18px; opacity: .92; }
+  #screen-match .m-ticker .tk-lbl { display: none; }
+  #screen-match .m-ticker .cmt-body {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-size: 10px; line-height: 18px;
+  }
+}
