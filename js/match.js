@@ -966,7 +966,8 @@
      화면 절반을 덮지 않는다. */
   var CAM_PAN = 1.12;                                       /* v70 — 2축 트래킹 클램프(마름모) */
   var cam = { x: W / 2, y: H / 2, z: CAM_Z0 };              /* 방송 카메라 (줌·패닝) */
-  var camLead = { x: 0, y: 0 };                             /* v52 — 공 진행 방향 리드(부드럽게 따라온다) */
+  var camLead = { x: 0, y: 0 };
+  var cam259 = { k: 0, tz: 0, prog: 0 };  /* v259 — 공격 전개 강도(저역통과) */                             /* v52 — 공 진행 방향 리드(부드럽게 따라온다) */
   var camMode = 'broadcast';                                /* v30 — 'broadcast' | 'full' */
   /* v143 — 전체뷰 '피치 전체가 화면 안에' 고정 프레임.
      호진님·체리 실기 제보: 전체를 켜도 줌 1.0 이 그대로라 피치 사진/사선 다이아몬드가
@@ -2912,13 +2913,46 @@
     }
     /* v224 ② — 중계 카메라 광각: 기본·찬스·파이널 전부 넓혀 터치라인과 대형이 보이게 */
     if (V216 && V216.on && V216.cam224 && V216.cam224 !== 1) { tz *= V216.cam224; }
+    /* v259 — 카메라 연출: 평소 넓게(cam224 광각 유지) → 공격 전개가 깊어질수록
+       공을 따라 부드럽게 줌인 → 슛·골 순간만 더 당김 → 끝나면 다시 넓게.
+       판정 좌표·밸런스 무변경, 화면 줌 배율만. 강도 k는 저역통과라 공이
+       경계를 오가도 줌이 튀지 않는다(멀미 방지). qaV259(0) 롤백. */
+    var kz259 = 3.4;
+    if (typeof V259 !== 'undefined' && V259.on) {
+      var atk259 = ball.carrier ? ball.carrier.side : (play.atkSide || 'home');
+      var prog259 = progressOf(atk259, ball.y);
+      var kT259 = clamp((prog259 - V259.prog0) / (V259.prog1 - V259.prog0), 0, 1);
+      if (play.counterT > 0) { kT259 = Math.max(kT259, 0.55); }
+      if (play.phase === 'setpiece' || play.phase === 'goal') { kT259 = cam259.k; }
+      else if (play.phase !== 'play') { kT259 = 0; }  /* 킥오프 등에서는 넓게 복귀 */
+      cam259.k += (kT259 - cam259.k) * (1 - Math.exp(-Math.max(0, dt) * V259.kRate));
+      cam259.prog = prog259;
+      var f259 = 1 + V259.atkZoom * cam259.k;
+      if (ball.kind === 'shot' && ball.shot) { f259 = V259.shotZoom; kz259 = V259.shotRate; }
+      else if (play.phase === 'goal') { f259 = V259.goalZoom; kz259 = V259.goalRate; }
+      else if (play.phase === 'setpiece') { f259 = V259.setZoom; }
+      tz *= f259;
+      cam259.tz = tz;
+      if (typeof v259t !== 'undefined') {
+        v259t.n++; v259t.zSum += cam.z; if (cam.z > v259t.zMax) { v259t.zMax = cam.z; }
+        if (cam259.k > 0.5) { v259t.atkN++; }
+      }
+    }
     var hw = W / (2 * tz), hh = H / (2 * tz);
     fx = clamp(fx, hw, W - hw); fy = clamp(fy, hh, H - hh);
     /* v52 — 화면이 좁아진 만큼 패닝을 조금 더 즉각적으로. 줌은 그대로 느리게.
        v70 — 줌이 커져 공의 화면 이동이 1.8배 빨라졌으므로 추종을 조금 더 붙인다(6.2 → 7.0). */
     var k = 1 - Math.exp(-Math.max(0, dt) * 7.0);   /* ≈ 0.11 / 프레임 */
-    var kz = 1 - Math.exp(-Math.max(0, dt) * 3.4);  /* 줌은 더 느리게 */
+    var kz = 1 - Math.exp(-Math.max(0, dt) * kz259);  /* 줌은 더 느리게(v259: 슛·골만 빠르게) */
+    var zPrev259 = cam.z;
     cam.z += (tz - cam.z) * kz;
+    /* v259 — 줌 변화율 상한(실시간 기준): 배속에서도 화면이 확 당겨지지 않게 */
+    if (typeof V259 !== 'undefined' && V259.on) {
+      var maxDz259 = V259.zRate * Math.max(0, dt) / Math.max(1, M.speed || 1) *
+        ((ball.kind === 'shot' || play.phase === 'goal') ? 1.8 : 1);
+      if (cam.z - zPrev259 > maxDz259) { cam.z = zPrev259 + maxDz259; }
+      else if (zPrev259 - cam.z > maxDz259) { cam.z = zPrev259 - maxDz259; }
+    }
     cam.x += (fx - cam.x) * k;
     cam.y += (fy - cam.y) * k;
     camClampToView();
@@ -2945,7 +2979,7 @@
       camClampToView();
       return;
     }
-    cam.z = CAM_Z0;
+    cam.z = CAM_Z0 * ((V216 && V216.on && V216.cam224) ? V216.cam224 : 1);  /* v259 — 리셋도 광각에서 시작(줌 튐 방지) */
     cam.x = W / 2; cam.y = H / 2;
     camLead.x = 0; camLead.y = 0;
     camClampToView();
@@ -14602,6 +14636,12 @@
     throwMin: 0.95, throwCap: 2.4, gkMin: 1.0, gkCap: 1.7, gkLongCap: 1.9, dispCap: 24, dispSpring: 10 };
   var v258t = { spWait: {}, spWaitN: {}, dispClip: 0, dispMaxLag: 0, throwN: 0, throwTakerDist: 0, throwTakerFar: 0, throwDistList: [], throwFarList: [] };
   function v258On() { return typeof V258 !== 'undefined' && V258.on; }
+  /* v259 — 카메라 연출(화면만): 공격 진행도 0.45→0.85 구간에서 줌 +12%까지
+     부드럽게, 슛 +18%·골 +12%·세트피스 +5%. 기존 cam224 광각(0.62) 위에 얹어
+     평소 전술 가시성은 유지하고 찬스에서만 당긴다. qaV259(0) 롤백. */
+  var V259 = { on: 1, prog0: 0.45, prog1: 0.85, atkZoom: 0.12, shotZoom: 1.18,
+    goalZoom: 1.12, setZoom: 1.05, kRate: 1.6, shotRate: 5.0, goalRate: 4.2, zRate: 0.32 };
+  var v259t = { n: 0, zSum: 0, zMax: 0, atkN: 0 };
   function v258SpWait(type, sec) {
     if (!v258t.spWait[type]) { v258t.spWait[type] = 0; v258t.spWaitN[type] = 0; }
     v258t.spWait[type] += sec; v258t.spWaitN[type] += 1;
@@ -30101,6 +30141,14 @@
     return V258;
   };
   M.v258 = function () { return JSON.parse(JSON.stringify(v258t)); };
+  M.qaV259 = function (on, tune) {
+    if (on != null) { V259.on = (on === 0 || on === false) ? 0 : 1; if (!V259.on) { cam259.k = 0; } }
+    if (tune) { for (var k259 in tune) { if (V259.hasOwnProperty(k259)) { V259[k259] = tune[k259]; } } }
+    return V259;
+  };
+  M.v259 = function () { return JSON.parse(JSON.stringify(v259t)); };
+  M.qaCam259 = function () { return { k: Math.round(cam259.k * 1000) / 1000, prog: Math.round(cam259.prog * 1000) / 1000,
+    z: Math.round(cam.z * 1000) / 1000, tz: Math.round(cam259.tz * 1000) / 1000, mode: camMode }; };
   /* v169 QA — 박스 안 반칙을 강제로 일으켜 PK 판정(어느 팀 키커 · 어느 골문 · 스팟 위치)을 본다.
      side = 공격팀. x,y = 반칙 지점(월드 좌표). 실제 foul() 을 그대로 부른다. */
   M.qaFoulAt = function (side, x, y) {
