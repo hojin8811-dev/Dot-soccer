@@ -1579,6 +1579,9 @@
   /* v45 — 전술 콜아웃(피치 상단에 짧게 뜨는 문구). 같은 문구가 겹치지 않게 0.35초 간격 */
   var tacCallFx = { t: 0, t0: 1.7, text: '', color: '#c8f169' };
   function tacCall(text, color) {
+    if (typeof V268 !== 'undefined' && V268.on && V268.goalSingle && (goalBusy268() || cutinVisible225())) {
+      goalSupp268(); return false;
+    }
     if (typeof comm225On === 'function' && comm225On()) {
       if (bannerT > 0 || play.sitKey) { if (v216t) { v216t.comm225Drop++; } return false; }
       clearComm225(); clearBubbles225();
@@ -1606,6 +1609,11 @@
     return sk;
   }
   function legendCutin(pl, sk) {
+    if (typeof V268 !== 'undefined' && V268.on && V268.cardPill) {
+      miniCutin268('legend', sk.color, 'LEGEND SKILL · ' + minute() + "'", sk.icon + ' ' + sk.name,
+        pl.name + ' · ' + sk.desc, DS.Art.headSrc(pl.player));
+      return;
+    }
     if (typeof comm225On === 'function' && comm225On()) { clearCaptionLayers225('none'); }
     var mySeq = ++cutinSeq;
     var host = document.getElementById('m-cutin');
@@ -2632,9 +2640,9 @@
     } catch (e) { return 0.5; }
   }
   /* 액션 타격감 — 토큰 바깥으로 퍼지는 원형 파동 */
-  function fxRing(p, color, size) {
+  function fxRing(p, color, size, dur) {
     if (!p) { return; }
-    ripples.push({ x: p.x, y: p.y, t: 0, t0: 0.52, color: color || '#ffffff', k: size || 1 });
+    ripples.push({ x: p.x, y: p.y, t: 0, t0: dur || 0.52, color: color || '#ffffff', k: size || 1, hold: dur ? 1 : 0 });
     if (ripples.length > 26) { ripples.shift(); }
   }
   function fxPop(p, dur) {
@@ -6520,6 +6528,11 @@
     /* v143 — 컷인 OFF 면 전술 카드도 전체화면 컷인·시뮬 정지 없이 바로 효과만 적용한다
        (상단 [컷인 OFF] 는 골·선방뿐 아니라 카드·교체 연출 전체를 끈다 — 체리 v142c 검수 리포트) */
     if (!v62t.on) { return; }
+    if (typeof V268 !== 'undefined' && V268.on && V268.cardPill) {
+      miniCutin268('tactic', def.color, 'LIVE TACTICS · ' + def.tag, def.name,
+        (ace ? ace.name + ' 발동 · ' : '') + def.desc, ace ? DS.Art.headSrc(ace.player) : '');
+      return;
+    }
     if (comm225On()) { clearCaptionLayers225('none'); }
     if (typeof comm226On === 'function' && comm226On()) { clearToast226(); }
     cutinHold = cutinCritical() ? 0 : (V200.on ? 0.70 : 1.7);
@@ -6617,6 +6630,22 @@
     opts = opts || {};
     var def = WCUT[kind];
     if (!def || !v62t.on) { return false; }
+    /* v268 — 선방·헤더·극장 슛 웹툰 카드(화면 94%)도 작은 카드로. 골/극장골만 대형 유지. */
+    if (typeof V268 !== 'undefined' && V268.on && V268.cardPill && kind !== 'goal' && kind !== 'cele') {
+      if (opts.force !== true) {
+        if (v62t.wcutCool > 0 || cutinHold > 0 || wcutVisible()) { return false; }
+        if (v62t.wcut >= 18) { return false; }
+      }
+      var ok268 = miniCutin268('wcut-' + kind, def.color, def.tag + (opts.name ? ' · ' + opts.name : ''),
+        def.word, sub || '', '');
+      if (ok268) {
+        v62t.wcut += 1;
+        v62t.wcutTag[kind] = (v62t.wcutTag[kind] || 0) + 1;
+        v62t.wcutCool = 5.0;
+        v62t.wcutLast = { kind: kind, min: minute(), name: opts.name || '', sub: sub || '' };
+      }
+      return ok268;
+    }
     if (opts.force !== true) {
       if (v62t.wcutCool > 0 || cutinHold > 0 || wcutVisible()) { return false; }
       if (v62t.wcut >= 18) { return false; }        /* 경기당 상한 — 남발 방지 */
@@ -6956,6 +6985,7 @@
     v265t = blankV265(); /* v265 */
     v266t = blankV266(); /* v266 */
     v267t = blankV267(); /* v267 */
+    v268t = blankV268(); /* v268 */
     for (var di258r = 0; di258r < players.length; di258r++) { players[di258r].disp258 = null; }
     pendingKick257 = null;
     v159Reset();                  /* v159 — 체력·문전 혼전 계측 */
@@ -8161,6 +8191,11 @@
     if (!host) { return; }
     /* v143 — 컷인 OFF 면 교체도 컷인·1.25초 정지 없이 토스트/문장으로만 알린다 */
     if (!v62t.on) { return; }
+    if (typeof V268 !== 'undefined' && V268.on && V268.cardPill) {
+      miniCutin268('sub', '#4aa8e0', 'SUBSTITUTION · ' + info.min + "'",
+        '🔄 ' + info.inn + ' 투입', info.out + ' 아웃' + (info.pos ? ' · ' + info.pos : ''), '');
+      return;
+    }
     if (comm225On()) { clearCaptionLayers225('none'); }
     if (typeof comm226On === 'function' && comm226On()) { clearToast226(); }
     var mySeq = ++cutinSeq;
@@ -8199,7 +8234,10 @@
     bubbleUnique(newP, '🔄 IN!', '#9fe8ff', 1.8);
   }
   function subAnnounce(info, newP) {
-    banner('🔄 선수 교체', info.out + ' 아웃 ↔ ' + info.inn + ' 인' + (info.pos ? ' · ' + info.pos : ''), 'sub');
+    /* v268 — 교체 배너 필 + 컷인 이중 표시 방지: 작은 카드 하나로 (하프타임은 배너 유지) */
+    if (!(typeof V268 !== 'undefined' && V268.on && V268.cardPill && !M.halftime)) {
+      banner('🔄 선수 교체', info.out + ' 아웃 ↔ ' + info.inn + ' 인' + (info.pos ? ' · ' + info.pos : ''), 'sub');
+    }
     subFx(info, newP);
     say(U.josa(info.out, '이/가') + ' 나가고 ' + U.josa(info.inn, '이/가') + ' 들어옵니다. (' + info.min + "' 교체)", 'tactic');
   }
@@ -9405,6 +9443,12 @@
   function banner(text, sub, cls) {
     var el = document.getElementById('m-banner');
     if (!el) { return; }
+    /* v268 ② — 골 연출(팝업/미니카드) 중 일상 배너는 겹치지 않게 억제.
+       PK·퇴장 같은 대형 사건은 골 연출을 걷고 그 한 층만 남긴다. */
+    if (typeof V268 !== 'undefined' && V268.on && V268.goalSingle && goalBusy268()) {
+      if (/페널티킥|퇴장/.test(text)) { clearGoalShow(); }
+      else { goalSupp268(); return; }
+    }
     /* v219 — 이벤트 배너가 뜨면 상황 배너·대기 해설을 걷어 한 층만 남긴다 */
     if (V216 && V216.on && V216.commSync219) {
       var sitEl = document.getElementById('m-sit');
@@ -9457,6 +9501,10 @@
   }
 
   function setSit(key, extra, force) {
+    /* v268 ② — 골 연출 중 상황 필(킥오프 포함) 억제: 팝업/미니카드 한 층만 */
+    if (typeof V268 !== 'undefined' && V268.on && V268.goalSingle && goalBusy268()) {
+      goalSupp268(); return;
+    }
     /* v219 — 배너 표시 중에는 상황 배너를 겹치지 않는다(sitKey를 잡지 않아 배너 뒤 재표시 가능) */
     if (V216 && V216.on && V216.commSync219 && bannerT > 0) {
       if (v216t) { v216t.sitSkip++; }
@@ -12392,6 +12440,12 @@
       if (v216t) { v216t.bubbleSkip++; }
       return;
     }
+    /* v268 ③ — 동시 상한 2·근접 억제·우선순위 (종전 동시 1개 규칙 대체) */
+    if (typeof V268 !== 'undefined' && V268.on && V268.bubbleCap) {
+      if (!bubbleGateOK(p.side, 'txt:' + text, 1.6)) { return; }
+      setBubble268(p, text, color, t);
+      return;
+    }
     /* v221 — 필드 라벨은 동시 1개만, 상황 배너 중에는 겹치지 않는다 */
     if (V216 && V216.on && V216.commSingle221) {
       for (var qi221 = 0; qi221 < players.length; qi221++) {
@@ -14993,6 +15047,121 @@
       momRawJump: 0, momDispJump: 0, momDisp: null, momDispT: 0 };
   }
   var v267t = blankV267();
+  /* v268 — 영상(v266 ×2) 후속: 보이는 층 정리 2차 (2026-12-25 밤).
+     ① 전술 카드·교체·레전드·선방/헤더 웹툰 컷인 풀스크린 → 상단 작은 카드(mini268),
+        시뮬 정지(cutinHold) 없음. 골·PK·퇴장만 대형 원칙 유지.
+     ② 골 연출 한 층만: 팝업 → 득점자 미니카드 순차, GOAL 전광판 바·상황 필 생략,
+        연출 중 배너/필/콜아웃/컷인 억제, 연속 골·종료 직전·예약 카드 경로도 동일.
+        계측 v268t.layerMax/overlapFrames로 동시 표시를 센다(목표 max 1·겹침 0).
+     ③ 말풍선 동시 상한 2 + 근접(13유닛) 억제 + 우선순위(반칙/카드/세트피스/골 > 일상),
+        직접 대입 경로(routeLabel·cam223)도 같은 게이트를 탄다. 그리기에서도 겹치면 접는다.
+     ④ 반칙 접촉 링·충격 링 표시 시간: 배속 보정해 실시간 최소 약 0.62초 보장.
+     공 크기 6.2px·뭉침/폭 밸런스 무변경. qaV268(0) 롤백, 세이브 필드 없음. */
+  var V268 = { on: 1, cardPill: 1, goalSingle: 1, bubbleCap: 1, bubbleMax: 2,
+    bubbleDist: 13, foulFx: 1, foulFxReal: 0.62 };
+  function v268On() { return typeof V268 !== 'undefined' && V268 && V268.on; }
+  function blankV268() {
+    return { miniCard: 0, miniByKind: {}, goalSuppressed: 0, layerSamples: 0,
+      layerMax: 0, overlapFrames: 0, layerNow: 0, layersNow: [],
+      bubbleShown: 0, bubbleSuppressed: 0, bubbleNearSuppressed: 0,
+      bubbleDrawnMax: 0, bubbleOverlapSkip: 0, foulFxN: 0, foulFxRealMin: null };
+  }
+  var v268t = blankV268();
+  function goalSupp268() {
+    if (v268t._supAt != null && simTime - v268t._supAt < 0.5) { return; }
+    v268t._supAt = simTime; v268t.goalSuppressed += 1;
+  }
+  function goalMiniActive268() { return !!(goalMini.t0 > 0 && goalMini.t > 0.02 && goalMini.t < goalMini.t0); }
+  function goalBusy268() { return goalPop.t > 0 || goalMiniActive268(); }
+  /* 지금 실제로 보이는 골 연출 층 목록 — 계측·단언의 단일 정의.
+     팝업/미니카드/GOAL바/상황필(골·실점)/배너/컷인/웹툰 중 동시 2개 이상이면 겹침이다. */
+  function goalLayers268() {
+    var out = [];
+    if (goalPop.t > 0) { out.push('pop'); }
+    if (goalMiniActive268()) { out.push('mini'); }
+    if (flash.t > 0 && !(v268On() && V268.goalSingle) &&
+        !(typeof V267 !== 'undefined' && V267.on && V267.goalSingle && goalPop.t > 0)) { out.push('goalbar'); }
+    if (play.sitKey === 'goal' || play.sitKey === 'conceded') { out.push('sit'); }
+    if (bannerT > 0) { out.push('banner'); }
+    var a268 = document.getElementById('m-cutin'), b268 = document.getElementById('m-wcut');
+    if (a268 && a268.classList.contains('on')) { out.push('cutin'); }
+    if (b268 && b268.classList.contains('on')) { out.push('wcut'); }
+    return out;
+  }
+  function sampleLayers268() {
+    if (typeof v268t === 'undefined') { return; }
+    /* 골 연출이 진행 중일 때만 센다(일상 배너+컷인 동시는 골 겹침이 아니다) */
+    if (!goalBusy268() && flash.t <= 0 && play.sitKey !== 'goal' && play.sitKey !== 'conceded') {
+      v268t.layerNow = 0; v268t.layersNow = []; return;
+    }
+    var L = goalLayers268();
+    v268t.layerSamples += 1;
+    v268t.layerNow = L.length; v268t.layersNow = L;
+    if (L.length > v268t.layerMax) { v268t.layerMax = L.length; }
+    if (L.length > 1) { v268t.overlapFrames += 1; }
+    /* 골 연출 중 콜아웃(전술/터치/상성)은 같은 층으로 보지 않되 화면에서 걷는다 */
+    if (v268On() && V268.goalSingle && goalBusy268()) {
+      if (tacCallFx && tacCallFx.t > 0) { tacCallFx.t = 0; }
+      if (typeof touchFx !== 'undefined' && touchFx && touchFx.t > 0) { touchFx.t = 0; }
+      if (typeof matchupFx !== 'undefined' && matchupFx && matchupFx.t > 0) { matchupFx.t = 0; }
+    }
+  }
+  /* 작은 카드 한 장 — 풀스크린 컷인 대체. 시뮬을 세우지 않고 실시간 1.5초만 머문다. */
+  function miniCutin268(kind, color, tag, name, sub, img) {
+    if (goalBusy268()) { goalSupp268(); return false; }
+    var host = document.getElementById('m-cutin');
+    if (!host) { return false; }
+    if (comm225On()) { clearCaptionLayers225('none'); }
+    if (typeof comm226On === 'function' && comm226On()) { clearToast226(); }
+    cutinHold = 0;
+    var mySeq = ++cutinSeq;
+    host.innerHTML =
+      '<div class="cutin mini268" style="--cc:' + (color || '#c8f169') + '">' +
+      (img ? '<span class="mini268-face"><img src="' + img + '" alt=""></span>' : '') +
+      '<span class="mini268-body">' +
+      '<span class="mini268-tag">' + tag + '</span>' +
+      '<b class="mini268-name">' + name + '</b>' +
+      (sub ? '<span class="mini268-sub">' + sub + '</span>' : '') +
+      '</span></div>';
+    host.classList.add('on');
+    v268t.miniCard += 1;
+    v268t.miniByKind[kind] = (v268t.miniByKind[kind] || 0) + 1;
+    global.setTimeout(function () { if (mySeq === cutinSeq) { hideCutin(); } }, 1500);
+    return true;
+  }
+  function bubblePrio268(text) {
+    return /골!|반칙|파울|경고|퇴장|페널티|스로인|코너|프리킥|골킥|오프사이드|선방|슈퍼/.test(text || '') ? 2 : 1;
+  }
+  /* 말풍선 단일 게이트 — bubble()·직접 대입 경로 공용. 상한·근접·우선순위를 여기서만 판정한다. */
+  function setBubble268(p, text, color, t) {
+    if (!p || !text) { return false; }
+    var prio = bubblePrio268(text), i, q, act = [];
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q !== p && q.bubble && q.bubble.t > 0.25) { act.push(q); }
+    }
+    for (i = 0; i < act.length; i++) {
+      q = act[i];
+      if (Math.hypot(q.x - p.x, q.y - p.y) < V268.bubbleDist) {
+        if (prio > (q.bubble.prio || 1)) { q.bubble = null; }
+        else { v268t.bubbleSuppressed += 1; v268t.bubbleNearSuppressed += 1; return false; }
+      }
+    }
+    act = act.filter(function (q2) { return !!q2.bubble; });
+    if (act.length >= V268.bubbleMax) {
+      var low = null;
+      for (i = 0; i < act.length; i++) {
+        if (!low || (act[i].bubble.prio || 1) < (low.bubble.prio || 1) ||
+            ((act[i].bubble.prio || 1) === (low.bubble.prio || 1) && act[i].bubble.t < low.bubble.t)) { low = act[i]; }
+      }
+      if (low && prio > (low.bubble.prio || 1)) { low.bubble = null; }
+      else { v268t.bubbleSuppressed += 1; return false; }
+    }
+    p.bubble = { text: text, color: color || '#d8ff8a', t: t || 1.5, t0: t || 1.5, prio: prio };
+    p.skillT = Math.max(p.skillT || 0, t || 1.2);
+    v268t.bubbleShown += 1;
+    return true;
+  }
   /* 약측 폭 유지: 공 반대쪽 와이드 자원 1명(팀당)의 목표 x 폭 하한.
      ②안(1명·36·앵커 면제)이 슛 +2.8로 공격 밸런스를 올렸던 실측을 감안해
      하한 30으로 약하게. 중앙 집중·득실·슛 A/B로 판정한다. */
@@ -15523,7 +15692,8 @@
     if (!V216.route226 || !p) { return; }
     if (comm225On()) { clearCaptionLayers225('bubble'); }
     var lt228 = V216.route228 ? 2.3 : 1.5;   /* v228 ① 장면 라벨이 눈에 남는 시간 */
-    p.bubble = { text: text, color: '#ffd98a', t: lt228, t0: lt228 };
+    if (typeof V268 !== 'undefined' && V268.on && V268.bubbleCap) { setBubble268(p, text, '#ffd98a', lt228); }
+    else { p.bubble = { text: text, color: '#ffd98a', t: lt228, t0: lt228 }; }
     if (V216.route228 && v216t) { v216t.route228++; }
   }
   /* v241 — 전술 트레이드오프: 지시마다 이득과 대가를 함께 건다.
@@ -15862,7 +16032,7 @@
         v35t.cross[side] += 1; v195t.cross[side] = (v195t.cross[side] || 0) + 1;
         bubble(p, p.x < 22 ? '→ 크로스!' : '← 크로스!', '#ffd98a', 1.2);
         if (V216.route226) { routeLabel226(p, p.x < 50 ? '→ 크로스!' : '← 크로스!'); if (v216t) { v216t.route226++; } }
-        else if (V216.cam223 && !p.bubble && !(comm225On() && captionLayerBusy225())) { p.bubble = { text: p.x < 22 ? '→ 크로스!' : '← 크로스!', color: '#ffd98a', t: 1.2, t0: 1.2 }; if (v216t) { v216t.label223++; } }
+        else if (V216.cam223 && !p.bubble && !(comm225On() && captionLayerBusy225())) { if (typeof V268 !== 'undefined' && V268.on && V268.bubbleCap) { setBubble268(p, p.x < 22 ? '→ 크로스!' : '← 크로스!', '#ffd98a', 1.2); } else { p.bubble = { text: p.x < 22 ? '→ 크로스!' : '← 크로스!', color: '#ffd98a', t: 1.2, t0: 1.2 }; } if (v216t) { v216t.label223++; } }
         return true;
       }
       return passBall(p);
@@ -15883,7 +16053,7 @@
         if (V216.route226) { ball.v66cut = simTime + 2.0; ball.v66cutSide = side; }
         bubble(p, p.x < 50 ? '→ 컷백!' : '← 컷백!', '#ffd98a', 1.2);
         if (V216.route226) { routeLabel226(p, p.x < 50 ? '→ 컷백!' : '← 컷백!'); if (v216t) { v216t.route226++; } }
-        else if (V216.cam223 && !p.bubble && !(comm225On() && captionLayerBusy225())) { p.bubble = { text: p.x < 50 ? '→ 컷백!' : '← 컷백!', color: '#ffd98a', t: 1.2, t0: 1.2 }; if (v216t) { v216t.label223++; } }
+        else if (V216.cam223 && !p.bubble && !(comm225On() && captionLayerBusy225())) { if (typeof V268 !== 'undefined' && V268.on && V268.bubbleCap) { setBubble268(p, p.x < 50 ? '→ 컷백!' : '← 컷백!', '#ffd98a', 1.2); } else { p.bubble = { text: p.x < 50 ? '→ 컷백!' : '← 컷백!', color: '#ffd98a', t: 1.2, t0: 1.2 }; } if (v216t) { v216t.label223++; } }
         return true;
       }
       return passBall(p);
@@ -16878,7 +17048,7 @@
           v195t.cut[p.side] = (v195t.cut[p.side] || 0) + 1;
           box.oneShot = { until: simTime + 1.6, by: p.name };
           bubble(p, p.x < 50 ? '→ 컷백!' : '← 컷백!', '#ffd98a', 1.2);
-        if (V216.cam223 && !p.bubble && !(comm225On() && captionLayerBusy225())) { p.bubble = { text: p.x < 50 ? '→ 컷백!' : '← 컷백!', color: '#ffd98a', t: 1.2, t0: 1.2 }; if (v216t) { v216t.label223++; } }
+        if (V216.cam223 && !p.bubble && !(comm225On() && captionLayerBusy225())) { if (typeof V268 !== 'undefined' && V268.on && V268.bubbleCap) { setBubble268(p, p.x < 50 ? '→ 컷백!' : '← 컷백!', '#ffd98a', 1.2); } else { p.bubble = { text: p.x < 50 ? '→ 컷백!' : '← 컷백!', color: '#ffd98a', t: 1.2, t0: 1.2 }; } if (v216t) { v216t.label223++; } }
           return;
         }
       }
@@ -19785,6 +19955,13 @@
   function goal(scorer, side) {
     var i;
     var mn = minute();
+    /* v268 ② — 연속 골: 이전 골의 예약 카드/컷인/배너/필을 먼저 걷고 새 팝업 한 층만 */
+    if (typeof V268 !== 'undefined' && V268.on && V268.goalSingle) {
+      goalCardPend = 0; goalCardArgs = null; goalCutinPend = 0; goalCutinWho = null;
+      try { hideCutin(); } catch (eG268) { /* 무시 */ }
+      try { hideWCut(); } catch (eG268b) { /* 무시 */ }
+      if (play.sitKey) { clearSit225(); }
+    }
     /* v200 ② — 방금 뜬 선방·헤더 컷인이 골 직후 찰나에 겹치지 않게 골 순간 기존 웹툰 컷인을 내린다 */
     if (V200.on) { try { if (wcutVisible()) { hideWCut(); } } catch (eGW) { /* 무시 */ } }
     var half = mn < 45 ? 0 : 1;
@@ -19880,9 +20057,13 @@
     bannerT = 0;
     dead(1.5);
     /* v267 ① — 골 팝업이 스코어·득점자를 이미 보여 주므로 상황 필은 겹치지 않게 생략 */
-    if (!(typeof V267 !== 'undefined' && V267.on && V267.goalSingle)) {
+    if (!((typeof V267 !== 'undefined' && V267.on && V267.goalSingle) ||
+          (typeof V268 !== 'undefined' && V268.on && V268.goalSingle))) {
       setSit(isHome ? 'goal' : 'conceded', short(scorer.name) + (isHome ? ' 득점' : ' 실점'), true);
-    } else if (typeof v267t !== 'undefined') { v267t.goalSuppressed += 1; }
+    } else {
+      if (typeof v267t !== 'undefined') { v267t.goalSuppressed += 1; }
+      if (typeof V268 !== 'undefined' && V268.on && V268.goalSingle) { v268t.goalSuppressed += 1; }
+    }
     /* ── v17 골 연출: 골망 출렁임 · 관중 폭발 · 사운드 ──
        v84 — 출렁임은 공이 그물에 실제로 닿는 순간(netHit)에 시작한다. */
     crowdUp(1);
@@ -20567,11 +20748,25 @@
       if (fd266 > 0.95) { v266t.foulNoContact++; }
       v266t.foulBuckets[fd266 <= 0.7 ? 0 : fd266 <= 0.95 ? 1 : fd266 <= 1.15 ? 2 : 3]++;
     }
-    /* v266 ② — 접촉점 충격 + 양쪽 링: 누가 누구에게 했는지 보이게 */
+    /* v266 ② — 접촉점 충격 + 양쪽 링: 누가 누구에게 했는지 보이게.
+       v268 ④ — 종전 링 0.52/충격 0.32 시뮬초는 ×2에서 실시간 0.26/0.16초라 1fps 영상에 안 잡혔다.
+       배속 보정해 실시간 최소 약 0.62초 보이게 한다(판정·포즈 시간 무변경). */
     if (typeof V266 !== 'undefined' && V266.on && V266.foulFx) {
-      fxImpact(fp255.x, fp255.y, 0.6, 1.0, '#ff9f8a');
-      fxRing(defender, '#ff6b5e', 0.9);
-      fxRing(carrier, '#ffe28a', 0.9);
+      if (typeof V268 !== 'undefined' && V268.on && V268.foulFx) {
+        var fdur268 = V268.foulFxReal * Math.max(1, M.speed || 1);
+        fxImpact(fp255.x, fp255.y, 0.6, 1.0, '#ff9f8a', fdur268);
+        fxRing(defender, '#ff6b5e', 0.9, fdur268);
+        fxRing(carrier, '#ffe28a', 0.9, fdur268);
+        v268t.foulFxN += 1;
+        var freal268 = fdur268 / Math.max(1, M.speed || 1);
+        if (v268t.foulFxRealMin == null || freal268 < v268t.foulFxRealMin) {
+          v268t.foulFxRealMin = Math.round(freal268 * 100) / 100;
+        }
+      } else {
+        fxImpact(fp255.x, fp255.y, 0.6, 1.0, '#ff9f8a');
+        fxRing(defender, '#ff6b5e', 0.9);
+        fxRing(carrier, '#ffe28a', 0.9);
+      }
       setPose(defender, 'tackle', 0.5);
     }
     if (typeof v265t !== 'undefined') { v265t.fouls++; if (minute() < 10) { v265t.foulsEarly++; } } /* v265 계측 */
@@ -22187,8 +22382,9 @@
       }
     }
     if (!M.paused) {
-      /* v30 — 골 임팩트(골망 출렁·슬로모션) 뒤에 GOAL 컷인을 띄운다. 실제 시간으로 깎는다. */
-      if (goalCutinPend > 0) {
+      /* v30 — 골 임팩트(골망 출렁·슬로모션) 뒤에 GOAL 컷인을 띄운다. 실제 시간으로 깎는다.
+         v268 — 팝업/미니카드가 끝난 뒤에만(순차 한 층). */
+      if (goalCutinPend > 0 && !(typeof V268 !== 'undefined' && V268.on && V268.goalSingle && goalBusy268())) {
         goalCutinPend -= realDt;
         if (goalCutinPend <= 0) {
           goalCutinPend = 0;
@@ -22202,12 +22398,14 @@
       if (goalVig.t > 0) { goalVig.t -= realDt; if (goalVig.t < 0) { goalVig.t = 0; } }
       /* v105 — 배속 미니 초상화 컷인은 실제 시간 0.8초만 흐른다 */
       /* v267 ① — 득점자 미니카드는 중앙 팝업이 끝난 뒤 순차로 (겹침 제거, 시간은 보존) */
-      if (goalMini.t0 > 0 && !(typeof V267 !== 'undefined' && V267.on && V267.goalSingle && goalPop.t > 0)) {
+      if (goalMini.t0 > 0 && !(((typeof V267 !== 'undefined' && V267.on && V267.goalSingle) ||
+          (typeof V268 !== 'undefined' && V268.on && V268.goalSingle)) && goalPop.t > 0)) {
         goalMini.t += realDt; if (goalMini.t >= goalMini.t0) { goalMini.t0 = 0; goalMini.t = 0; }
       }
       if (goalFreeze > 0) { goalFreeze -= realDt; if (goalFreeze < 0) { goalFreeze = 0; } }
-      /* v91 — GOAL!! 팝업(0.86초)이 끝난 뒤 웹툰 컷인 카드를 띄운다 */
-      if (goalCardPend > 0) {
+      /* v91 — GOAL!! 팝업(0.86초)이 끝난 뒤 웹툰 컷인 카드를 띄운다.
+         v268 — 미니카드까지 끝난 뒤에만(순차 한 층). */
+      if (goalCardPend > 0 && !(typeof V268 !== 'undefined' && V268.on && V268.goalSingle && goalBusy268())) {
         goalCardPend -= realDt;
         if (goalCardPend <= 0) {
           goalCardPend = 0;
@@ -24311,9 +24509,9 @@
   }
 
   /* v95 — 타격 임팩트 한 방: 충격 링·십자 섬광 + 짧은 파편. 손맛의 '딱' 소리 역할 */
-  function fxImpact(x, y, z, power, color) {
+  function fxImpact(x, y, z, power, color, dur) {
     var w = power || 1;
-    spawnPart({ kind: 'impact', x: x, y: y, z: (z == null ? 1.1 : z), t0: 0.28 + 0.04 * w,
+    spawnPart({ kind: 'impact', x: x, y: y, z: (z == null ? 1.1 : z), t0: dur || (0.28 + 0.04 * w),
       size: 2.4 * w, color: color || '#fff6d6', a0: 0.92, front: true });
     v95t.impact += 1;
   }
@@ -26767,7 +26965,7 @@
       rx = SPR_H * sp.s * TOKEN_R * rp.k * (0.85 + age * 2.4);
       ry = rx * 0.46;
       ctx.save();
-      ctx.globalAlpha = (1 - age) * 0.78;
+      ctx.globalAlpha = (rp.hold ? (age < 0.55 ? 0.9 : (1 - age) / 0.45 * 0.9) : (1 - age) * 0.78);
       ctx.strokeStyle = rp.color;
       ctx.lineWidth = Math.max(0.9, 2.6 * (1 - age));
       ctx.beginPath();
@@ -27276,8 +27474,17 @@
        (v70은 선수 좌표만 보고 62×26px 안이면 올렸는데, 확대된 말풍선 폭이 그보다 넓어
         옆 선수 말풍선과 겹쳐 글자가 뭉개졌다) */
     var placed = [];
-    for (i = 0; i < arr.length; i++) {
-      p = arr[i];
+    /* v268 ③ — 우선순위 높은 말풍선부터 자리 잡고, 상한 초과·겹침 잔존은 접는다 */
+    var bubArr268 = arr;
+    if (typeof V268 !== 'undefined' && V268.on && V268.bubbleCap) {
+      bubArr268 = arr.filter(function (q268) { return !!q268.bubble; })
+        .sort(function (a268, b268) {
+          return ((b268.bubble.prio || 1) - (a268.bubble.prio || 1)) || (b268.bubble.t - a268.bubble.t);
+        }).slice(0, V268.bubbleMax);
+      if (bubArr268.length > v268t.bubbleDrawnMax) { v268t.bubbleDrawnMax = bubArr268.length; }
+    }
+    for (i = 0; i < bubArr268.length; i++) {
+      p = bubArr268[i];
       if (!p.bubble) { continue; }
       var g = scr(p.x, p.y);
       var ukB = uiK();
@@ -27302,6 +27509,9 @@
         }
         if (!hit) { break; }
         up += boxH; ry -= boxH;
+      }
+      if (typeof V268 !== 'undefined' && V268.on && V268.bubbleCap && (hit || ry < 3)) {
+        v268t.bubbleOverlapSkip += 1; continue;
       }
       placed.push({ x: rx, y: ry, w: mB.bw, h: mB.bh });
       drawBubble(p, g.x, g.y, sprH, up, mB);
@@ -27412,7 +27622,8 @@
     if (typeof V266 !== 'undefined' && V266.on && V266.verStamp) {
       ctx.save(); ctx.font = '700 9px system-ui, sans-serif'; ctx.textAlign = 'right';
       ctx.fillStyle = 'rgba(234,255,208,0.55)';
-      ctx.fillText((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266', W - 6, H - 6); ctx.restore();
+      ctx.fillText((typeof V268 !== 'undefined' && V268.on) ? 'v268' :
+        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266'), W - 6, H - 6); ctx.restore();
     }          /* v105 — 배속 미니 초상화 컷인 */
 
     /* v17 — 관중석 반짝임·깃발 (화면 고정 레이어) */
@@ -27424,7 +27635,11 @@
     drawTacCall();
 
     /* 골 전광판 — 짧게 슬라이드 인/아웃. v267 ① 팝업과 겹치는 동안은 억제(팝업에 스코어 포함) */
-    if (flash.t > 0 && !(typeof V267 !== 'undefined' && V267.on && V267.goalSingle && goalPop.t > 0)) { drawScoreboard(); }
+    /* v268 ② — GOAL 전광판 바 생략(팝업·미니카드에 스코어/득점자 이미 표시). 종전엔 팝업 뒤
+       미니카드와 겹쳤고 킥오프 필까지 얹히면 3겹이었다. */
+    if (flash.t > 0 && !(typeof V268 !== 'undefined' && V268.on && V268.goalSingle) &&
+        !(typeof V267 !== 'undefined' && V267.on && V267.goalSingle && goalPop.t > 0)) { drawScoreboard(); }
+    if (typeof sampleLayers268 === 'function') { sampleLayers268(); }
 
     if (artGateOn) {
       var headTotal = 0, headOk = 0, kk2;
@@ -31349,6 +31564,18 @@
         stretch: Math.round((ISO.stretch267 || 1) * 1000) / 1000,
         extWpx: Math.round(ISO.extW * (ISO.kx || ISO.k)), extHpx: Math.round(ISO.extH * ISO.k),
         W: W, H: H } }));
+  };
+  M.qaV268 = function (on, tune) {
+    if (on != null) { V268.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k268 in tune) { if (V268.hasOwnProperty(k268)) { V268[k268] = tune[k268]; } } }
+    return V268;
+  };
+  M.v268 = function () {
+    return JSON.parse(JSON.stringify({ cfg: V268, t: v268t,
+      layers: goalLayers268(), goalBusy: goalBusy268(),
+      pop: goalPop.t > 0, mini: goalMiniActive268(), flash: flash.t > 0,
+      bubbles: players.filter(function (q) { return !!q.bubble; })
+        .map(function (q) { return { name: q.name, text: q.bubble.text, prio: q.bubble.prio || 1 }; }) }));
   };
   /* 제안 실험 토글(v263 기본: fkDirect만 켜짐): 롤백 qaProp({fkDirect:0}),
      ①② 재측정 qaProp({comeback:1}) / {wide:1} */
