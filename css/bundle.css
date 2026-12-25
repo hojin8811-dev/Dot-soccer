@@ -14778,3 +14778,19 @@ body.sec-modal #m-sec { z-index: 36; }
   font-size: 10px; font-weight: 700; line-height: 1.3; color: rgba(234,255,208,.88);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
+
+/* v269 — 영상(v268 ×2) 후속: 도구모음 폭 축소·손패 압축·해설 기록 시트 축소.
+   낮은 가로(844×390) 전용. 색은 기존 남색/라임 유지. */
+@media (orientation: landscape) and (max-height: 500px) {
+  /* ① ⚙ 펼침이 피치 상단 중앙까지 덮던 것: 폭 62%→46%, 오른쪽 정렬 유지.
+     자동 접힘(3.5초)은 game.js. */
+  #screen-match .mt-tools.open267 { max-width: 46%; }
+  /* ⑩ 오른쪽 패널 정보 과밀: 손패 카드 4장 압축(얼굴·높이 축소, 설명줄은 이미 숨김).
+     이름·코스트·준비 상태는 유지하고 세로 공간을 라이브 스탯에 돌려준다. */
+  #screen-match .hand.v7 { gap: 3px; }
+  #screen-match .tcard.v7 { max-height: 44px; padding: 2px 5px; gap: 4px; }
+  #screen-match .tcard.v7 .tc-face { width: 28px; height: 32px; border-radius: 7px; }
+  #screen-match .tcard.v7 .cd { height: 9px; }
+  /* 미션 스트립 한 줄 압축 */
+  #screen-match .m-mission { font-size: 9px; }
+}
