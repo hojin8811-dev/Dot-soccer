@@ -585,12 +585,12 @@
     var shotD = Math.hypot(50 - ox, attackGoalY(p.side) - oy);
     if (shotD < V82.blockMinD) { return false; }
     if ((v82t.coolBlock[defSide] || 0) > simTime) { v82t.blockSkip += 1; return false; }
-    if (v82t.block[defSide] >= V82.blockMax) { return false; }
+    if (v82t.block[defSide] >= v281P('blockMax', V82.blockMax)) { return false; }
     var def = v82BlockCandidate(p, s);
     if (!def) { return false; }
     v82t.blockCand += 1;
     var defK = 0.75 + (def.player.stats.def || 45) / 120;
-    var pB = clamp(V82.blockK * defK * (1 - clamp(s.xg * 1.4, 0, 0.45)), 0.05, V82.blockCap);
+    var pB = clamp(v281P('blockK', V82.blockK) * defK * (1 - clamp(s.xg * 1.4, 0, 0.45)), 0.05, v281P('blockCap', V82.blockCap));
     /* v146 ① — 수비형 로우 블록은 슈팅 라인에 몸을 더 많이 넣는다 */
     if (v146Low(defSide)) { pB = clamp(pB * V146.lowBlockP * (V149.on ? V149.lowBlockShotK : 1), 0.05, 0.92); }
     /* v241 — 수비적 지시도 블록에 몸을 넣는다(로우 블록 정체성보다는 약하게) */
@@ -600,7 +600,7 @@
     v82t.block[defSide] += 1;
     v82t.blockShot += 1;
     if (def.rt) { def.rt.blk += 1; }
-    v82t.coolBlock[defSide] = simTime + V82.blockCool;
+    v82t.coolBlock[defSide] = simTime + v281P('blockCool', V82.blockCool);
     ball.carrier = null; ball.from = null; ball.receiver = null;
     ball.shot = null; ball.contest = null; ball.offside = null;
     ball.aim = null; ball.dur = 0; ball.flight = 0; ball.bounces = 0;
@@ -2928,6 +2928,13 @@
         if (play.setpiece.type === 'corner' && v277On() && V277.cornerCam) {
           tz *= 0.92; fx = g.x * 0.44 + b.x * 0.56; fy = g.y * 0.42 + b.y * 0.58;
           v277t.cornerCam += 1;
+          /* v282 — 먼쪽 코너 볼이 여전히 가장자리에 잘리던 것: 추가 광각 + 공 쪽 초점 */
+          if (v282On()) {
+            tz *= V282.cornerCamK / 0.92;
+            fx = g.x * (1 - V282.cornerBallK) + b.x * V282.cornerBallK;
+            fy = g.y * (1 - V282.cornerBallK) + b.y * V282.cornerBallK;
+            v282t.cornerCam += 1;
+          }
         }
       } else if (play.setpiece.type === 'fk') {
         tz = CAM_Z_FK * (V216.on ? (V216.camSet219 + 0.07) : 1);
@@ -2992,6 +2999,13 @@
     cam.x += (fx - cam.x) * k;
     cam.y += (fy - cam.y) * k;
     camClampToView();
+    /* v282 계측 — 코너 세트피스 중 공의 화면 가장자리 여백 최소값(px) */
+    if (play.phase === 'setpiece' && play.setpiece && play.setpiece.type === 'corner') {
+      var bx282 = (b.x - cam.x) * cam.z + W / 2, by282 = (b.y - cam.y) * cam.z + H / 2;
+      var mg282 = Math.min(bx282, W - bx282, by282, H - by282);
+      v282t.cornerN += 1;
+      if (mg282 < v282t.cornerMarginMin) { v282t.cornerMarginMin = Math.round(mg282 * 10) / 10; }
+    }
     /* v224 ② 계측 — 화면 안 선수 수·양쪽 터치라인 동시 노출(30프레임마다) */
     if (v216t && (simFrame % 30) === 0 && players.length) {
       var vn224 = 0, vi224, vg224, vx224, vy224;
@@ -3268,11 +3282,12 @@
     var outK = clamp((t0 - el) / 0.30, 0, 1);
     var alpha = clamp(el / 0.05, 0, 1) * (0.30 + 0.70 * outK);
     var sc = 1 + (1 - inK) * 0.95 + Math.sin(inK * Math.PI) * 0.05;
-    var cx = W / 2, cy = H * ((typeof V265 !== 'undefined' && V265.on) ? 0.29 : 0.40) - (1 - outK) * 18; /* v265 골 팝업 상단 이동(궤적 가림 완화) */
+    var cx = W / 2, cy = H * (v282On() ? V282.goalCy : ((typeof V265 !== 'undefined' && V265.on) ? 0.29 : 0.40)) - (1 - outK) * 18; /* v265 골 팝업 상단 이동 · v282 0.24H */
     var kind = goalPop.kind || 'normal';
     var KP = V105_KIND[kind] || V105_KIND.normal;
     var special = ours && kind !== 'normal';
-    var fs = Math.round(clamp(W * (ours ? (special ? 0.074 : 0.086) : 0.060), 26, 64) * ((typeof V265 !== 'undefined' && V265.on) ? 0.85 : 1)); /* v265 */
+    var fs = Math.round(clamp(W * (ours ? (special ? 0.074 : 0.086) : 0.060), 26, 64) * ((typeof V265 !== 'undefined' && V265.on) ? 0.85 : 1) * (v282On() ? V282.goalScale : 1)); /* v265 · v282 축소 */
+    if (v282On()) { v282t.goalPop += 1; }
     var cA = ours ? KP.a : '#ffefea';
     var cB = ours ? KP.b : '#a0463a';
     var edge = ours ? '#2a1400' : '#200a08';
@@ -7058,6 +7073,8 @@
     v278t = blankV278(); /* v278 */
     v279t = blankV279(); /* v279 */
     v280t = blankV280(); /* v280 */
+    v281t = blankV281(); /* v281 */
+    v282t = blankV282(); /* v282 */
     for (var di258r = 0; di258r < players.length; di258r++) { players[di258r].disp258 = null; }
     pendingKick257 = null;
     v159Reset();                  /* v159 — 체력·문전 혼전 계측 */
@@ -15579,6 +15596,58 @@
   function v280On() { return typeof V280 !== 'undefined' && V280 && V280.on; }
   function blankV280() { return { tempoN: 0, closeN: 0 }; }
   var v280t = blankV280();
+  /* v281 — 골문 앞 튕김(세컨드볼) 과다 정리 (2026-12-26 밤 영상, 호진님 지적
+     "문앞에서 공 튕겨지는게 너무 많은거 같아"). 40시드 실측: 라이브 세컨드볼
+     8.28회/경기(클린 선방 뒤 7.38) + 세트피스 세컨드볼 0.93 = 9.21회/경기,
+     세컨드볼 슛 4.25회/경기. 원인은 v211 B층이 모든 막힌 슛을 박스 안에
+     살려 두도록 설계된 것(클린 선방 72% 라이브·세트피스 62~72%·재슈팅 85%)
+     + 공격팀 우선 판정을 매 프레임 다시 굴리던 것(0.55/프레임이라 사실상 확정).
+     v281은 확률을 현실 쪽으로 내리고 우선 판정을 리바운드당 1회로 바꾼다.
+     qaV281(0) 롤백=v280 동작. 세이브 필드 없음, 공 6.2px 유지. */
+  var V281 = { on: 1,
+    saveRebP: 0.38,      /* 클린 선방 뒤 라이브 세컨드볼 0.72 -> 0.38 */
+    cornerSaveP: 0.50,   /* 라이브가 아니면 코너 0.72 -> 0.50 (나머지는 GK 소유/골킥) */
+    spSaveP: 0.42,       /* 세트피스 헤더 선방 뒤 세컨드볼 0.72 -> 0.42 */
+    spMissP: 0.38,       /* 세트피스 헤더 빗나감 뒤 세컨드볼 0.62 -> 0.38 */
+    parryP: 0.14,        /* GK 쳐내기 0.22 -> 0.14 */
+    parryMax: 2,         /* 팀당 쳐내기 상한 4 -> 2 */
+    parryCool: 25,       /* 쳐내기 쿨다운 11 -> 25초 */
+    postRebP: 0.30,      /* 골대 튕김 라이브 0.55 -> 0.30 */
+    rebShotP: 0.65,      /* 세컨드볼 잡은 공격수 즉시 재슈팅 0.85 -> 0.65 */
+    nextShotP: 0.65,     /* 혼전 원터치 재슈팅 0.82 -> 0.65 */
+    blockK: 0.55,        /* 슈팅 블록 계수 0.85 -> 0.55 */
+    blockCap: 0.38,      /* 블록 확률 상한 0.55 -> 0.38 */
+    blockMax: 5,         /* 팀당 블록 상한 8 -> 5 */
+    blockCool: 5.0,      /* 블록 쿨다운 2.6 -> 5.0초 */
+    chainMax: 2,         /* 한 공격 라이브 세컨드볼 연속 상한 3 -> 2 */
+    atkShare: 0.40,      /* 공격팀 우선 판정(리바운드당 1회) */
+    pillCool: 14,        /* '세컨드볼!' 필 표시 쿨다운(시뮬초) — 판정 무변경 */
+    shotUtilK: 1.08,     /* 튕김 슛 감소분 보상: 일반 슛 효용 +8% */
+    xgK: 1.06            /* 튕김 슛 감소분 보상: 슛 xG(표시·골 추첨 공통) +6% */
+  };
+  function v281On() { return typeof V281 !== 'undefined' && V281 && V281.on; }
+  function v281P(key, fallback) { return v281On() ? V281[key] : fallback; }
+  function blankV281() { return { saveRebTry: 0, saveRebLive: 0, spTry: 0, spLive: 0,
+    atkRoll: 0, atkRollWin: 0, pill: 0, pillSupp: 0, lastPill: -99 }; }
+  var v281t = blankV281();
+  /* 세컨드볼 필/해설 반복 억제 — 점유 타이밍·RNG 흐름은 건드리지 않는다 */
+  function v281PillOK() {
+    if (!v281On()) { return true; }
+    if (simTime - v281t.lastPill < V281.pillCool) { v281t.pillSupp += 1; return false; }
+    v281t.lastPill = simTime; v281t.pill += 1; return true;
+  }
+  /* v282 — v281 잔여 오답 전체 수정(사용자 지시 "전체", 2026-12-26).
+     전부 표시층: 코너 카메라 추가 광각, GOAL 팝업 축소. 판정·밸런스 무변경.
+     qaV282(0) 롤백=v281 동작. 세이브 필드 없음, 공 6.2px 유지. */
+  var V282 = { on: 1,
+    cornerCamK: 0.82,    /* 코너 줌 추가 광각(v277 0.92 -> 0.82, v259 세트피스 1.05 상쇄 포함) */
+    cornerBallK: 0.62,   /* 코너 초점 공 쪽 비중 0.56 -> 0.62 */
+    goalScale: 0.78,     /* GOAL 팝업 글자 배율(문전 장면 가림 완화) */
+    goalCy: 0.24         /* GOAL 팝업 세로 위치 0.29H -> 0.24H */
+  };
+  function v282On() { return typeof V282 !== 'undefined' && V282 && V282.on; }
+  function blankV282() { return { cornerCam: 0, cornerN: 0, cornerMarginMin: 999, goalPop: 0 }; }
+  var v282t = blankV282();
   var ballTrail269 = [];
   var drawerPause269 = false; /* 전술 패널/해설 기록을 열어 멈춘 상태(일시정지 오버레이 숨김) */
   function goalSupp268() {
@@ -17099,6 +17168,7 @@
         * (1 + ch226 * (distM < 27 ? 0.55 : 0.22)) * tac241K(side, 'shot') + tac241U(side, 'shot'); /* v226·v231 · v241 성향(곱셈+가산) */
       if (typeof V278 !== 'undefined' && V278.on) { uShot *= V278.shotUtilK; } /* v278 슛 빈도 조정 */
       if (typeof V280 !== 'undefined' && V280.on && distM < 25) { uShot *= V280.closeK; v280t.closeN++; } /* v280 근거리 슛 효용 포화 완화 */
+      if (v281On()) { uShot *= V281.shotUtilK; } /* v281 튕김 슛 감소분 보상 */
       if (uShot > V216.shotFloor) { add('shot', uShot); }
     }
     /* ── 패스 전원 + 스루(공간) ── */
@@ -17507,7 +17577,7 @@
     if (V159.on && p.rebShotT && simTime < p.rebShotT) {
       p.rebShotT = 0;
       var v159rd = Math.abs(p.y - attackGoalY(p.side));
-      if (v159InBoxShot(p) && chance(V211.on ? V211.nextShotP : V159.rebShot)) {
+      if (v159InBoxShot(p) && chance(V211.on ? v281P('nextShotP', V211.nextShotP) : V159.rebShot)) {
         v159t.rebShot += 1;
         v65t.route[p.side].arc += 1;
         bubbleUnique(p, '⚡ 혼전 슛!', '#ffe28a', 1.3);
@@ -19147,7 +19217,7 @@
     if (!ch || ch.side !== atkSide || simTime - ch.t > V211.rebChainWin) {
       ch = play.v212RebChain = { side: atkSide, n: 0, t: simTime };
     }
-    if (ch.n >= V211.rebChainMax) { return false; }
+    if (ch.n >= v281P('chainMax', V211.rebChainMax)) { return false; }
     ch.n += 1; ch.t = simTime;
     var dir = goalDir(atkSide), gy = attackGoalY(atkSide);
     var ox = (s && typeof s.ox === 'number') ? s.ox : 50;
@@ -19174,8 +19244,10 @@
     v211t.liveSecond[atkSide] += 1;
     if (tag === 'save') { v211t.saveReb[atkSide] += 1; }
     play.rebSurgeT = Math.max(play.rebSurgeT || 0, 1.0);
-    tacCall('⚡ 세컨드볼!', '#9fe8ff');
-    say('⚡ 막힌 공이 박스 안에 살아 있습니다 — 세컨드볼 재공격 기회!', 'shot');
+    if (v281PillOK()) {
+      tacCall('⚡ 세컨드볼!', '#9fe8ff');
+      say('⚡ 막힌 공이 박스 안에 살아 있습니다 — 세컨드볼 재공격 기회!', 'shot');
+    }
     return true;
   }
   function v203BandOf(side, y) {
@@ -19699,6 +19771,7 @@
     }
     if (typeof V278 !== 'undefined' && V278.on) { xg *= V278.xgK; } /* v278 — 표시 xG·골 추첨 공통 스케일 */
     if (typeof V280 !== 'undefined' && V280.on) { xg *= V280.xgK; } /* v280 — 슛 감소분 xG 보상 */
+    if (v281On()) { xg *= V281.xgK; } /* v281 — 튕김 슛 감소분 xG 보상 */
     var goalRoll = chance(clamp(xg * V103.finK * V105.finK * (V216.on ? V216.goalK222 : 1), 0.01, 0.66)); /* v222 */
     /* v141b — 표시용 xG(dispXg). 골 추첨에 쓴 xg 는 빗나간 슛에 0.12 배가 걸린 '골 확률'이라,
        그대로 적으면 슈팅이 있는데도 결과서가 0.0 이 됐다(호진님 제보).
@@ -19854,7 +19927,7 @@
     }
     if (!s.onTarget) {
       /* v19 ③ — 세트피스 헤더가 빗나가도 박스 안에 공이 살아 있으면 세컨볼 */
-      if (s.second && chance(V211.on ? V211.spSecondMissP : 0.5)) { secondBall(s); return; }
+      if (s.second) { v281t.spTry += 1; if (chance(V211.on ? v281P('spMissP', V211.spSecondMissP) : 0.5)) { v281t.spLive += 1; secondBall(s); return; } }
       /* v17 — 골대·크로스바를 맞는 순간: '팅!' 소리와 관중 탄식
          v84 — 조준 자체가 포스트/크로스바를 겨냥했는지(s.post)로 판정해, 공이 실제로
          골대 맞고 나오는 것처럼 보이게 한다(예전에는 화면과 무관한 확률 판정이었다). */
@@ -19920,11 +19993,12 @@
     } else { stats.savesNoGk += 1; }
     addRating(p, -0.02);
     /* v19 ③ — 세트피스 헤더가 막혔어도 세컨볼이 살아 있으면 후속 슛 기회를 만든다 */
-    if (s.second && chance(V211.on ? V211.spSecondSaveP : 0.62)) { secondBall(s); return; }
+    if (s.second) { v281t.spTry += 1; if (chance(V211.on ? v281P('spSaveP', V211.spSecondSaveP) : 0.62)) { v281t.spLive += 1; secondBall(s); return; } }
     /* v211 B — 클린 선방 뒤에도 박스 안 라이브 세컨드볼로 공을 살린다(곧바로 골킥 금지) */
-    if (V211.on && chance(V211.saveRebP) && v211LiveSecond(p.side, defSide, s, 'save')) { return; }
+    if (V211.on) { v281t.saveRebTry += 1;
+      if (chance(v281P('saveRebP', V211.saveRebP)) && v211LiveSecond(p.side, defSide, s, 'save')) { v281t.saveRebLive += 1; return; } }
     /* v147 ④ — 선방·쳐내기 뒤 코너 비율 상향(0.30 → 0.55). 전반 코너 3개 미션이 달성 가능해진다. */
-    if (chance(V147.on ? (V211.on ? V211.cornerSaveP : V147.cornerSaveP) : 0.3)) { doCorner(p.side, 'save'); } else { goalKick(defSide); }
+    if (chance(V147.on ? (V211.on ? v281P('cornerSaveP', V211.cornerSaveP) : V147.cornerSaveP) : 0.3)) { doCorner(p.side, 'save'); } else { goalKick(defSide); }
   }
 
   /* v19 ④ — 슈팅 로그 한 줄 (xG 맵 원본) */
@@ -20724,14 +20798,14 @@
     if (!gk || !s || v49t.reb) { return false; }
     var defSide = gk.side;
     if (!v49CoolOk('parry', defSide)) { return false; }
-    if (v49t.parry[defSide] >= (V211.on ? V211.parryMax : V49.parryMax)) { return false; }
+    if (v49t.parry[defSide] >= (V211.on ? v281P('parryMax', V211.parryMax) : V49.parryMax)) { return false; }
     var ox = (s.ox != null) ? s.ox : 50, oy = (s.oy != null) ? s.oy : s.gy;
     var d = Math.hypot(ox - 50, oy - s.gy);
     if (d > 24) { return false; }              /* 근거리·박스 앞 슛만 쳐낸다 */
     /* v58 — 핸들링: 두 손으로 잡아낼 수 있는 공은 쳐내지 않는다(세컨드볼 발생이 줄어든다).
        핸들링이 낮은 키퍼는 위험한 자리에서도 공을 튕겨낸다. */
     var hanK = (gk.player && DS.subK) ? DS.subK(gk.player, 'han', 0.26) : 1;
-    var pParry = clamp((V211.on ? V211.parry : V49.parry) * (1 - (hanK - 1) * 2.2), 0.05, 0.46);
+    var pParry = clamp((V211.on ? v281P('parryP', V211.parry) : V49.parry) * (1 - (hanK - 1) * 2.2), 0.05, 0.46);
     /* v61 — 거미손: 공을 흘리지 않고 잡아내는 비율이 오른다(펀칭·세컨드볼 감소) */
     var gspb = pbOf(gk);
     if (gspb.gkSpill > 0) { pParry *= (1 - clamp(gspb.gkSpill, 0, 0.8)); }
@@ -20775,7 +20849,7 @@
     }
     v82t.rebScramble += 1;
     if (tag === 'parry') { v82t.parry += 1; } else if (tag === 'post') { v82t.post += 1; }
-    v49t.cool.parry[gkSide] = V211.on ? V211.parryCool : V49.parryCool;
+    v49t.cool.parry[gkSide] = V211.on ? v281P('parryCool', V211.parryCool) : V49.parryCool;
     v49t.reb = { t: V49.rebT, atk: atkSide, gkSide: gkSide, min: minute(), x: ball.x, y: ball.y, tag: tag || 'parry' };
   }
 
@@ -20813,7 +20887,7 @@
     if (v49t.reb) { return false; }
     if (!v49CoolOk('parry', defSide)) { return false; }
     if (v49t.postReb[defSide] >= 2) { return false; }
-    return chance(V211.on ? V211.postReb : V49.postReb);
+    return chance(V211.on ? v281P('postRebP', V211.postReb) : V49.postReb);
   }
 
   /* 골대·크로스바를 맞고 나온 공이 박스 안에 살아 세컨드볼로 이어진다 */
@@ -20842,7 +20916,7 @@
       v159ReboundPick(p);              /* v159 ⑨ — 세컨볼을 잡았으면 바로 슛 판단 */
       var dist = Math.abs(p.y - attackGoalY(atk));
       var distM = dist / PITCH_K;
-      if ((V211.on ? distM < V211.rebShotD : dist < 20) && chance(V211.on ? V211.rebShotP : V49.rebShot)) {
+      if ((V211.on ? distM < V211.rebShotD : dist < 20) && chance(V211.on ? v281P('rebShotP', V211.rebShotP) : V49.rebShot)) {
         if (V211.on) { v211t.rebShot[atk] += 1; }
         v49t.rebShot[atk] += 1;
         bubbleUnique(p, '⚡ 세컨볼!', '#ffe28a', 1.5);
@@ -21137,7 +21211,14 @@
           v211ad2 = Math.hypot(v211aq.x - ball.x, v211aq.y - ball.y);
           if (v211ad2 < v211ad) { v211ad = v211ad2; v211ab = v211aq; }
         }
-        if (v211ab && v211ad < V49.rebR * 1.55 && chance(V211.rebAtkShare)) {
+        /* v281 — 예전엔 이 판정을 매 프레임 다시 굴려(0.55/프레임) 공격팀이
+           사실상 항상 먼저 닿았다. 리바운드당 1회만 굴린다. */
+        if (v281On() && rb.atkRolled == null) {
+          rb.atkRolled = chance(V281.atkShare) ? 1 : 0;
+          v281t.atkRoll += 1; if (rb.atkRolled) { v281t.atkRollWin += 1; }
+        }
+        if (v211ab && v211ad < V49.rebR * 1.55 &&
+            (v281On() ? rb.atkRolled === 1 : chance(V211.rebAtkShare))) {
           best = v211ab; bd = v211ad; v211t.rebAtkBias[rb.atk] += 1;
         }
       }
@@ -28968,7 +29049,9 @@
     if (typeof V266 !== 'undefined' && V266.on && V266.verStamp) {
       ctx.save(); ctx.font = '700 9px system-ui, sans-serif'; ctx.textAlign = 'right';
       ctx.fillStyle = 'rgba(234,255,208,0.55)';
-      ctx.fillText((typeof V280 !== 'undefined' && V280.on && v279On() && v278On() && v277On()) ? 'v280' :
+      ctx.fillText((v282On() && v281On()) ? 'v282' :
+        ((v281On() && typeof V280 !== 'undefined' && V280.on && v279On() && v278On() && v277On()) ? 'v281' :
+        ((typeof V280 !== 'undefined' && V280.on && v279On() && v278On() && v277On()) ? 'v280' :
         ((v279On() && v278On() && v277On()) ? 'v279' :
         ((v278On() && v277On()) ? 'v278' :
         ((v277On() && typeof V275 !== 'undefined' && V275.on &&
@@ -28994,7 +29077,7 @@
         ((typeof V270 !== 'undefined' && V270.on) ? 'v270' :
         ((typeof V269 !== 'undefined' && V269.on) ? 'v269' :
         ((typeof V268 !== 'undefined' && V268.on) ? 'v268' :
-        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266')))))))))))), W - 6, H - 6); ctx.restore();
+        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266')))))))))))))), W - 6, H - 6); ctx.restore();
     }          /* v105 — 배속 미니 초상화 컷인 */
 
     /* v17 — 관중석 반짝임·깃발 (화면 고정 레이어) */
@@ -33100,6 +33183,37 @@
   };
   M.v280 = function () {
     return JSON.parse(JSON.stringify({ cfg: V280, on: v280On() ? 1 : 0, t: v280t }));
+  };
+  M.qaV281 = function (on, tune) {
+    if (on != null) { V281.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k281 in tune) { if (V281.hasOwnProperty(k281)) { V281[k281] = tune[k281]; } } }
+    return V281;
+  };
+  M.v281 = function () {
+    var s281 = function (o) { return o ? (o.home || 0) + (o.away || 0) : 0; };
+    return JSON.parse(JSON.stringify({ cfg: V281, on: v281On() ? 1 : 0, t: {
+      saveRebTry: v281t.saveRebTry, saveRebLive: v281t.saveRebLive,
+      spTry: v281t.spTry, spLive: v281t.spLive,
+      atkRoll: v281t.atkRoll, atkRollWin: v281t.atkRollWin,
+      pill: v281t.pill, pillSupp: v281t.pillSupp,
+      liveSecond: s281(v211t.liveSecond), saveReb: s281(v211t.saveReb),
+      blockSecond: s281(v211t.blockSecond), spSecond: s281(v211t.spSecond),
+      rebShot: s281(v49t.rebShot), rebGoal: s281(v49t.rebGoal),
+      rebWin: s281(v49t.rebWin), rebClear: s281(v49t.rebClear),
+      parry: s281(v49t.parry), postReb: s281(v49t.postReb),
+      block: v82t.block.home + v82t.block.away,
+      follow: v211t.followShots.home + v211t.followShots.away,
+      quick: v211t.quickShots.home + v211t.quickShots.away,
+      corners: s281(v211t.corners)
+    } }));
+  };
+  M.qaV282 = function (on, tune) {
+    if (on != null) { V282.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k282 in tune) { if (V282.hasOwnProperty(k282)) { V282[k282] = tune[k282]; } } }
+    return V282;
+  };
+  M.v282 = function () {
+    return JSON.parse(JSON.stringify({ cfg: V282, on: v282On() ? 1 : 0, t: v282t }));
   };
   M.qaV275 = function (on, tune) {
     if (on != null) { V275.on = (on === 0 || on === false) ? 0 : 1; }
