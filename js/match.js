@@ -6778,8 +6778,16 @@
     applyCard(def);
     hand.splice(idx, 1);
     /* v131 — 재장전 쿨타임(9초) 폐지: 다음 카드도 바로 쓸 수 있다 */
-    hand.push({ key: drawQueue.length ? drawQueue.shift() : key, readyAt: 0 });
-    drawQueue.push(key);
+    if (v283On() && !drawQueue.length) {
+      /* v283 — 덱이 손패와 같은 3장(보급형만)이면 큐가 비어 있는데 쓴 카드를
+         손패와 큐 양쪽에 넣어 같은 카드가 손패에 2장 생겼다(영상 35'~50').
+         큐가 비면 쓴 카드만 손패로 복귀시켜 hand+queue=덱 불변식을 지킨다. */
+      hand.push({ key: key, readyAt: 0 });
+      v283t.cardDupPrevent += 1;
+    } else {
+      hand.push({ key: drawQueue.length ? drawQueue.shift() : key, readyAt: 0 });
+      drawQueue.push(key);
+    }
     hudDirty = true;
     pushHud();
     return true;
@@ -7075,6 +7083,7 @@
     v280t = blankV280(); /* v280 */
     v281t = blankV281(); /* v281 */
     v282t = blankV282(); /* v282 */
+    v283t = blankV283(); camFade283 = 0; /* v283 */
     for (var di258r = 0; di258r < players.length; di258r++) { players[di258r].disp258 = null; }
     pendingKick257 = null;
     v159Reset();                  /* v159 — 체력·문전 혼전 계측 */
@@ -7446,6 +7455,7 @@
   M.setSpeed = function (n) { M.speed = clamp(n, 1, 4); };
   /* v30 — 중계뷰 / 전체뷰 토글. 전체뷰는 줌 1.0으로 피치 전체와 전술 배치를 한눈에. */
   M.setView = function (mode) {
+    if (v283On() && mode !== camMode) { camFade283 = 1; v283t.camFade += 1; } /* v283 전환 스냅 완화 */
     var prevT = ISO.t;
     camMode = mode === 'full' ? 'full' : 'broadcast';
     /* v113 — 전체뷰/중계뷰에 따라 사선 피치의 눌림·배율을 다시 계산한다(폭을 더 쓰는 전체뷰) */
@@ -7477,6 +7487,7 @@
   M.setIso = function (v) {
     var want = (v == null) ? !ISO.on : !!v;
     if (want === ISO.on) { return ISO.on; }
+    if (v283On()) { camFade283 = 1; v283t.camFade += 1; } /* v283 */
     ISO.on = want;
     try { if (global.localStorage) { global.localStorage.setItem(ISO_LS_KEY, want ? 'iso' : 'flat'); } } catch (e) { /* 저장 불가 기기 */ }
     isoCalc();
@@ -7670,7 +7681,13 @@
     cardUses++;
     applyCard(def);
     while (hand.length < HAND_SIZE && drawQueue.length) { hand.push({ key: drawQueue.shift(), readyAt: 0 }); }
-    drawQueue.push(key);
+    if (v283On() && hand.length < HAND_SIZE) {
+      /* v283 — 자동도 덱 3장이면 손패가 2장으로 줄던 것: 쓴 카드 복귀 */
+      hand.push({ key: key, readyAt: 0 });
+      v283t.cardDupPrevent += 1;
+    } else {
+      drawQueue.push(key);
+    }
     autoPlan.log.push({ min: autoPlan.nextMin, actual: Math.round(simTime / MATCH_SECONDS * 90), key: def.key, name: def.name });
     v131t.lastCardMin = Math.round(simTime / MATCH_SECONDS * 90);
     v131t.autoFire += 1;
@@ -15648,6 +15665,15 @@
   function v282On() { return typeof V282 !== 'undefined' && V282 && V282.on; }
   function blankV282() { return { cornerCam: 0, cornerN: 0, cornerMarginMin: 999, goalPop: 0 }; }
   var v282t = blankV282();
+  /* v283 — 영상(v280 x2 14'~56' 1-5) 후속. 카드 손패 중복 불변식 버그 +
+     오프사이드 라벨 잘림/골 뒤 잔존 + 해설 맥락 + 뷰 전환 페이드. qaV283(0) 롤백=v282.
+     판정 확률·밸런스 무변경(카드 중복만 버그 수정), 세이브 필드 없음, 공 6.2px 유지. */
+  var V283 = { on: 1, camFade: 0.32 };
+  function v283On() { return typeof V283 !== 'undefined' && V283 && V283.on; }
+  function blankV283() { return { cardDupPrevent: 0, offLabelClamp: 0, offClearGoal: 0,
+    commContext: 0, camFade: 0 }; }
+  var v283t = blankV283();
+  var camFade283 = 0;
   var ballTrail269 = [];
   var drawerPause269 = false; /* 전술 패널/해설 기록을 열어 멈춘 상태(일시정지 오버레이 숨김) */
   function goalSupp268() {
@@ -21444,7 +21470,26 @@
     say((isHome ? '⚽ GOAL!! ' : '😱 실점... ') + U.josa(short(scorer.name), '이/가') + ' 골망을 흔듭니다! ' + fxPick([
       '관중석이 들썩입니다!', '완벽한 마무리였습니다!', '골키퍼가 손을 쓸 수 없었습니다!', '중계석도 목이 쉬겠습니다!'
     ]), 'goal');
-    say(M.homeScore + ' : ' + M.awayScore + ' — ' + fxPick(['경기의 흐름이 바뀝니다!', '집중력이 필요합니다!', '아직 경기는 끝나지 않았습니다!']), 'normal');
+    if (v283On() && flagShow.t > 0) { flagShow.t = 0; v283t.offClearGoal += 1; } /* v283 골 뒤 오프사이드 라인 잔존 제거 */
+    var pool283 = ['경기의 흐름이 바뀝니다!', '집중력이 필요합니다!', '아직 경기는 끝나지 않았습니다!'];
+    if (v283On()) {
+      /* v283 — 1:3·1:5에서도 '아직 끝나지 않았습니다/흐름이 바뀝니다'가 나오던 맥락 무시 해설.
+         점수차·시간에 맞는 문구만 고른다(fxPick 1회 소비는 동일). */
+      var diff283 = Math.abs(M.homeScore - M.awayScore), min283 = minute();
+      if (diff283 >= 3) {
+        pool283 = isHome ? ['점수차가 벌어집니다!', '상대 벤치가 급해집니다!', '이대로 굳히면 됩니다!']
+                         : ['점수차가 벌어집니다. 벤치가 움직여야 합니다.', '수비 간격부터 다시 잡아야 합니다.', '한 골이 절실한 시간입니다.'];
+        v283t.commContext += 1;
+      } else if (diff283 === 2 && min283 >= 70) {
+        pool283 = isHome ? ['승부에 쐐기를 박습니다!', '남은 시간 관리가 중요합니다.']
+                         : ['시간이 없습니다. 라인을 올려야 합니다.', '한 골 따라붙어야 합니다.'];
+        v283t.commContext += 1;
+      } else if (diff283 === 0 && min283 >= 75) {
+        pool283 = ['막판 동점입니다!', '한 골이 승부를 가릅니다!'];
+        v283t.commContext += 1;
+      }
+    }
+    say(M.homeScore + ' : ' + M.awayScore + ' — ' + fxPick(pool283), 'normal');
     sayExp(fxPick([
       '골키퍼 입장에서는 각을 다 내준 상황입니다. 니어포스트를 먼저 막았어야 했어요.',
       '패스 한 번에 수비 라인이 통째로 무너졌습니다. 전술이 만든 골입니다.',
@@ -26951,6 +26996,14 @@
     ctx.globalAlpha = 0.35 + a * 0.65;
     ctx.fillStyle = 'rgba(8,20,16,0.72)';
     var lx = l.x + (r.x - l.x) * (flagShow.side === 'home' ? 0.08 : 0.92), ly = l.y - 9 * uiK();
+    if (v283On()) {
+      /* v283 — 평면 뷰에서는 라인 끝점이 화면 왼쪽이라 라벨이 잘렸다(영상 40'~41').
+         라벨 중심을 캔버스 안으로 클램프한다. */
+      var lx283 = clamp(lx, 34 * uiK(), W - 34 * uiK());
+      var ly283 = clamp(ly, 12 * uiK(), H - 12 * uiK());
+      if (lx283 !== lx || ly283 !== ly) { v283t.offLabelClamp += 1; }
+      lx = lx283; ly = ly283;
+    }
     roundRect(lx - 30 * uiK(), ly - 9 * uiK(), 60 * uiK(), 14 * uiK(), 6 * uiK()); ctx.fill();
     ctx.fillStyle = '#ffd85a';
     ctx.font = '900 ' + (8.5 * uiK()).toFixed(1) + 'px system-ui, sans-serif';
@@ -29040,6 +29093,14 @@
       ctx.restore();
     }
 
+    /* v283 — 뷰(전체/중계·사선/기본) 전환 순간 스냅을 짧은 암전으로 잇는다 */
+    if (v283On() && camFade283 > 0) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(3,16,13,' + (V283.camFade * camFade283).toFixed(3) + ')';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+      camFade283 = Math.max(0, camFade283 - 0.045);
+    }
     /* v91 — 골 도파민: 비네트 → 폭죽 → GOAL!! 팝업 (HUD·스코어보드보다 아래) */
     drawGoalVig();
     drawGoalFire();
@@ -29049,7 +29110,8 @@
     if (typeof V266 !== 'undefined' && V266.on && V266.verStamp) {
       ctx.save(); ctx.font = '700 9px system-ui, sans-serif'; ctx.textAlign = 'right';
       ctx.fillStyle = 'rgba(234,255,208,0.55)';
-      ctx.fillText((v282On() && v281On()) ? 'v282' :
+      ctx.fillText((v283On() && v282On() && v281On()) ? 'v283' :
+        ((v282On() && v281On()) ? 'v282' :
         ((v281On() && typeof V280 !== 'undefined' && V280.on && v279On() && v278On() && v277On()) ? 'v281' :
         ((typeof V280 !== 'undefined' && V280.on && v279On() && v278On() && v277On()) ? 'v280' :
         ((v279On() && v278On() && v277On()) ? 'v279' :
@@ -29077,7 +29139,7 @@
         ((typeof V270 !== 'undefined' && V270.on) ? 'v270' :
         ((typeof V269 !== 'undefined' && V269.on) ? 'v269' :
         ((typeof V268 !== 'undefined' && V268.on) ? 'v268' :
-        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266')))))))))))))), W - 6, H - 6); ctx.restore();
+        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266'))))))))))))))), W - 6, H - 6); ctx.restore();
     }          /* v105 — 배속 미니 초상화 컷인 */
 
     /* v17 — 관중석 반짝임·깃발 (화면 고정 레이어) */
@@ -33214,6 +33276,16 @@
   };
   M.v282 = function () {
     return JSON.parse(JSON.stringify({ cfg: V282, on: v282On() ? 1 : 0, t: v282t }));
+  };
+  M.qaV283 = function (on, tune) {
+    if (on != null) { V283.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k283 in tune) { if (V283.hasOwnProperty(k283)) { V283[k283] = tune[k283]; } } }
+    return V283;
+  };
+  M.v283 = function () {
+    return JSON.parse(JSON.stringify({ cfg: V283, on: v283On() ? 1 : 0, t: v283t,
+      hand: hand.map(function (c) { return c.key; }), queue: drawQueue.slice(),
+      flagT: Math.round(flagShow.t * 100) / 100, camFade: Math.round(camFade283 * 100) / 100 }));
   };
   M.qaV275 = function (on, tune) {
     if (on != null) { V275.on = (on === 0 || on === false) ? 0 : 1; }
