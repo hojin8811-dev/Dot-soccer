@@ -17282,7 +17282,11 @@
 
       '<aside class="m-side">' +
       '<div class="mom">' +
-      '<div class="mom-top"><b>모멘텀</b><span class="uses" id="m-uses">개입 ' + DS.cardQuotaOf(mgr()).uses + '/' + DS.cardQuotaOf(mgr()).uses + '</span>' +
+      /* v282 — 모멘텀은 카드 자원인데 흐름 지표처럼 읽혀 '카드 에너지'로 분리 표기하고,
+         경기 흐름은 점유·xG 기반 칩으로 따로 보여준다(표시층만, 판정 무변경). */
+      '<div class="mom-top"><b id="m-mom-lbl">' +
+      ((DS.Match && DS.Match.qaV282 && DS.Match.qaV282().on === 0) ? '모멘텀' : '카드 에너지') +
+      '</b><span class="flow282" id="m-flow"></span><span class="uses" id="m-uses">개입 ' + DS.cardQuotaOf(mgr()).uses + '/' + DS.cardQuotaOf(mgr()).uses + '</span>' +
       '<span class="val"><span id="m-mom-val">0</span><small>/100</small></span></div>' +
       /* v21b ⑤ — 손패 카드 발동 기준 눈금 (게이지 위 숫자 · 바 위 틱) */
       '<div class="mom-scale" id="m-mom-scale"></div>' +
@@ -17329,10 +17333,35 @@
     var fill = document.getElementById('m-mom-fill');
     if (val) { val.textContent = st.momentum; }
     if (fill) { fill.style.width = st.momentum + '%'; }
+    /* v282 — 흐름 칩: 점유·xG·슛 차이로 우세/균형/열세만 표시(자원 수치와 분리) */
+    var flow282 = document.getElementById('m-flow');
+    if (flow282) {
+      if (DS.Match && DS.Match.qaV282 && DS.Match.qaV282().on === 0) {
+        flow282.textContent = ''; flow282.className = 'flow282';
+      } else {
+        var f282 = ((st.poss ? st.poss[0] - 50 : 0) * 0.6) +
+          ((st.xg ? st.xg[0] - st.xg[1] : 0) * 18) +
+          ((st.shots ? st.shots[0] - st.shots[1] : 0) * 2);
+        var fl282 = f282 >= 8 ? '흐름 우세' : (f282 <= -8 ? '흐름 열세' : '흐름 균형');
+        if (flow282.textContent !== fl282) { flow282.textContent = fl282; }
+        flow282.className = 'flow282 ' + (f282 >= 8 ? 'up' : (f282 <= -8 ? 'down' : 'even'));
+      }
+    }
+    var momLbl282 = document.getElementById('m-mom-lbl');
+    if (momLbl282) {
+      var ml282 = (DS.Match && DS.Match.qaV282 && DS.Match.qaV282().on === 0) ? '모멘텀' : '카드 에너지';
+      if (momLbl282.textContent !== ml282) { momLbl282.textContent = ml282; }
+    }
     updateMomentumGuide(st);
     updateLiveSquad(st);
     var buffs = document.getElementById('m-buffs');
-    if (buffs) {
+    /* v282 — 버프 중복 표시 정리: 피치 위 전술 스트립이 전체 목록·남은 시간을
+       보여주므로 패널 칩은 접는다(qaV282(0) 롤백 시 종전 표시). */
+    if (buffs && DS.Match && DS.Match.qaV282 && DS.Match.qaV282().on !== 0) {
+      if (buffs.innerHTML) { buffs.innerHTML = ''; }
+      buffs.style.display = 'none';
+    } else if (buffs) {
+      buffs.style.display = '';
       var html = '', i, b2;
       /* v99 ② — 낮은 가로(844×390 등)에서는 발동 칩을 **한 줄**로 줄인다.
          칩이 줄바꿈하면 모멘텀 카드가 세로로 자라 우측 [지시]·[선수 교체]가 밀려 잘렸다.
@@ -17391,7 +17420,12 @@
       /* v267 ④ — 실패 확정 미션은 패널에서 바로 제거(잔존 카드가 과밀·혼란의 원인) */
       var hideFailed267 = st.mission && st.mission.failed &&
         !(DS.Match && DS.Match.qaV267 && DS.Match.qaV267().on === 0);
-      if (st.mission && !hideFailed267) {
+      /* v281 — 달성한 미션 카드가 경기 끝까지 패널에 남아 있던 것 정리:
+         달성 후 5분이 지나면 접는다(결과서 기록은 그대로). qaV281(0) 롤백. */
+      var hideDone281 = st.mission && st.mission.done &&
+        (st.minute || 0) - (st.mission.doneMin || 0) >= 5 &&
+        !(DS.Match && DS.Match.qaV281 && DS.Match.qaV281().on === 0);
+      if (st.mission && !hideFailed267 && !hideDone281) {
         var ms = st.mission;
         var pct2 = Math.min(100, Math.round(ms.value / Math.max(1, ms.target) * 100));
         var sig = ms.key + '|' + ms.value + '|' + (ms.done ? 1 : 0) + '|' + (ms.failed ? 1 : 0);
