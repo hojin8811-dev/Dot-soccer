@@ -463,3 +463,33 @@
      8.2px로 줄이면 '균형·기본·기본·양쪽' 전체가 들어간다. */
   #screen-match .tl-vals { font-size: 8.2px; letter-spacing: -.4px; }
 }
+
+/* v282 — v281 잔여 오답: 흐름 칩·지시 스트립 한 줄. 낮은 가로(844x390) 전용. */
+@media (orientation: landscape) and (max-height: 500px) {
+  /* 흐름 칩(자원 수치와 분리): 우세/균형/열세 색 구분 */
+  #screen-match .flow282 {
+    font-size: 7.5px; font-weight: 800; line-height: 1; white-space: nowrap;
+    padding: 2px 4px; border-radius: 999px; color: rgba(233,244,221,.75);
+    background: rgba(233,244,221,.08);
+  }
+  #screen-match .flow282.up { color: #c8f169; background: rgba(200,241,105,.14); }
+  #screen-match .flow282.down { color: #ffb0a0; background: rgba(239,106,82,.16); }
+  #screen-match .flow282:empty { display: none; }
+  /* 지시 스트립 2줄 줄바꿈: 숫자줄·지시줄 모두 한 줄 nowrap + 넘침 숨김 */
+  #screen-match .tl-chips { overflow: hidden; min-width: 0; }
+  #screen-match .tl-num, #screen-match .tl-vals {
+    display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #screen-match .tl-vals { font-size: 7.8px; letter-spacing: -.5px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  /* v282 — 카드 에너지 줄 한 줄 유지(라벨+흐름 칩+개입+수치) */
+  #screen-match .mom-top { flex-wrap: nowrap; gap: 3px; }
+  #screen-match .mom-top b { font-size: 8px; white-space: nowrap; }
+  #screen-match .mom-top .uses { font-size: 7.5px; white-space: nowrap; }
+  #screen-match .mom-top .val { font-size: 12px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  #screen-match .mom-top b { font-size: 7.5px; }
+  #screen-match .flow282 { font-size: 7px; padding: 2px 3px; }
+}
