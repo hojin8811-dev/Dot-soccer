@@ -2907,6 +2907,12 @@
         /* v219 — 코너·PK는 줌을 당겨 골문과 박스가 함께 들어오게(골문 화면 밖 문제) */
         tz = CAM_Z_PK * (V216.on ? V216.camSet219 : 1);
         fx = g.x * 0.52 + b.x * 0.48; fy = g.y * 0.50 + b.y * 0.50;
+        /* v277 ③ — 코너만 소폭 광각 + 공 쪽으로 치우쳐 먼쪽 코너 볼/키커가
+           상단 HUD에 잘리지 않게(PK는 종전 그대로) */
+        if (play.setpiece.type === 'corner' && v277On() && V277.cornerCam) {
+          tz *= 0.92; fx = g.x * 0.44 + b.x * 0.56; fy = g.y * 0.42 + b.y * 0.58;
+          v277t.cornerCam += 1;
+        }
       } else if (play.setpiece.type === 'fk') {
         tz = CAM_Z_FK * (V216.on ? (V216.camSet219 + 0.07) : 1);
         fx = g.x * 0.44 + b.x * 0.56; fy = g.y * 0.38 + b.y * 0.62;
@@ -3331,10 +3337,21 @@
     ctx.fillStyle = tg;
     ctx.fillText(goalPop.word, 0, 0);
 
-    /* 스코어 · 득점자 */
+    /* 스코어 · 득점자 — v277 ② 배경판을 깔아 선수 토큰이 글자를 덮지 않게 */
     ctx.font = '900 ' + Math.round(fs * 0.36) + 'px system-ui, sans-serif';
+    var scoreTxt277 = goalPop.score + '   ·   ' + goalPop.name;
+    if (v277On() && V277.goalPlate) {
+      var sw277 = ctx.measureText(scoreTxt277).width, sh277 = fs * 0.52;
+      ctx.fillStyle = 'rgba(8,22,44,0.88)';
+      roundRect(-sw277 / 2 - fs * 0.22, ph / 2 + fs * 0.40 - sh277 / 2,
+        sw277 + fs * 0.44, sh277, sh277 / 2);
+      ctx.fill();
+      ctx.strokeStyle = ours ? 'rgba(255,214,112,0.55)' : 'rgba(255,150,130,0.55)';
+      ctx.lineWidth = Math.max(1, fs * 0.03); ctx.stroke();
+      v277t.goalPlate += 1;
+    }
     ctx.fillStyle = ours ? '#ffe9a8' : '#ffc9bf';
-    ctx.fillText(goalPop.score + '   ·   ' + goalPop.name, 0, ph / 2 + fs * 0.40);
+    ctx.fillText(scoreTxt277, 0, ph / 2 + fs * 0.40);
     ctx.restore();
   }
 
@@ -15418,6 +15435,14 @@
     return { defWeights: null, weights: {} };
   }
   var v275t = blankV275();
+  /* v277 — 영상(v276 x2 0-2, 62초) 후속 보이는 층 정리. 전부 표시층, 판정·이동·
+     밸런스 무변경(같은 시드 득실/슛/xG 완전 일치로 검증). qaV277(0) 롤백.
+     ① 봉쇄 대상 라벨 상시 표시 -> 발동 직후 2.5시뮬초 + 15초마다 2초만
+     ② 실점/골 스코어-득점자 줄에 배경판(토큰이 글자를 덮던 것)
+     ③ 코너킥 카메라 소폭 광각+공 쪽 치우침(먼쪽 코너 볼이 상단 HUD에 잘리던 것) */
+  var V277 = { on: 1, isolateLabel: 1, goalPlate: 1, cornerCam: 1 };
+  function v277On() { return typeof V277 !== 'undefined' && V277 && V277.on; }
+  var v277t = { isolateShown: 0, isolateHidden: 0, goalPlate: 0, cornerCam: 0 };
   var ballTrail269 = [];
   var drawerPause269 = false; /* 전술 패널/해설 기록을 열어 멈춘 상태(일시정지 오버레이 숨김) */
   function goalSupp268() {
@@ -26307,8 +26332,18 @@
        UI 정리 — 배경 없는 ~19px 글자가 선수들을 덮던 것을 남색 알약(~12px)으로 바꾼다.
        (v149 ⑤의 2배 확대는 알약 배경이 생겨 가독성이 확보되므로 되돌린다) */
     var lab147 = V147.on ? ('\ubd09\uc1c4 \ub300\uc0c1 ' + short(tgt.name)) : '\uace0\ub9bd';
-    tagPill245(v180Txt(lab147), g.x, g.y - s.y * 10.5,
-      '#ffe3c4', hexA(col, 0.9), 9 * uiK(), a * 0.95);
+    /* v277 ① — 카드 지속 내내(30시뮬초) 라벨이 선수를 덮던 것: 발동 직후
+       2.5시뮬초와 15초 주기 2초만 보여준다(링·브래킷은 상시 유지) */
+    var showLab277 = true;
+    if (v277On() && V277.isolateLabel) {
+      var el277 = (d.dur || 30) - (buffs[d.fx] || 0);
+      showLab277 = el277 < 2.5 || (el277 % 15) < 2;
+      if (showLab277) { v277t.isolateShown += 1; } else { v277t.isolateHidden += 1; }
+    }
+    if (showLab277) {
+      tagPill245(v180Txt(lab147), g.x, g.y - s.y * 10.5,
+        '#ffe3c4', hexA(col, 0.9), 9 * uiK(), a * 0.95);
+    }
   }
 
   /* 템포/일갈 — 전원 스피드·사기 상승 파동 */
@@ -28787,7 +28822,12 @@
     if (typeof V266 !== 'undefined' && V266.on && V266.verStamp) {
       ctx.save(); ctx.font = '700 9px system-ui, sans-serif'; ctx.textAlign = 'right';
       ctx.fillStyle = 'rgba(234,255,208,0.55)';
-      ctx.fillText((typeof V275 !== 'undefined' && V275.on &&
+      ctx.fillText((v277On() && typeof V275 !== 'undefined' && V275.on &&
+          typeof V274 !== 'undefined' && V274.on &&
+          typeof V273 !== 'undefined' && V273.on &&
+          typeof V272 !== 'undefined' && V272.on &&
+          typeof V271 !== 'undefined' && V271.on) ? 'v277' :
+        ((typeof V275 !== 'undefined' && V275.on &&
           typeof V274 !== 'undefined' && V274.on &&
           typeof V273 !== 'undefined' && V273.on &&
           typeof V272 !== 'undefined' && V272.on &&
@@ -28805,7 +28845,7 @@
         ((typeof V270 !== 'undefined' && V270.on) ? 'v270' :
         ((typeof V269 !== 'undefined' && V269.on) ? 'v269' :
         ((typeof V268 !== 'undefined' && V268.on) ? 'v268' :
-        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266')))))))), W - 6, H - 6); ctx.restore();
+        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266'))))))))), W - 6, H - 6); ctx.restore();
     }          /* v105 — 배속 미니 초상화 컷인 */
 
     /* v17 — 관중석 반짝임·깃발 (화면 고정 레이어) */
@@ -32862,6 +32902,14 @@
       now: players.filter(function (q) { return !q.off && !isGK(q); })
         .map(function (q) { return { n: q.name, pos: q.pos, side: q.side, st: q.st271 }; })
     } }));
+  };
+  M.qaV277 = function (on, tune) {
+    if (on != null) { V277.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k277 in tune) { if (V277.hasOwnProperty(k277)) { V277[k277] = tune[k277]; } } }
+    return V277;
+  };
+  M.v277 = function () {
+    return JSON.parse(JSON.stringify({ cfg: V277, on: v277On() ? 1 : 0, t: v277t }));
   };
   M.qaV275 = function (on, tune) {
     if (on != null) { V275.on = (on === 0 || on === false) ? 0 : 1; }
