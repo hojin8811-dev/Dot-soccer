@@ -1588,6 +1588,22 @@
       if (typeof touchFx !== 'undefined' && touchFx) { touchFx.t = 0; }
     }
     if (tacCallFx.t > 0.35) { return false; }
+    /* v279 ② — '압박!' 필은 발생원(군집 삼각/카드 압박)이 달라도 표시를
+       12시뮬초에 한 번으로 합친다(압박 판정·이동 무변경, 표시 전용). */
+    if (/압박|PRESS/i.test(text || '') && typeof v279t !== 'undefined') {
+      if (typeof V279 !== 'undefined' && V279.on &&
+          simTime - v279t.lastPressPill < V279.pressPillCool) {
+        v279t.pressPillSupp += 1;
+        /* 캡션 층 점유(tacCallFx.t)는 그대로 두고 글자만 비운다 — 점유를
+           없애면 말풍선/해설 억제 타이밍이 바뀌어 RNG 흐름까지 흔들린다
+           (표시층 패치의 시드별 완전 일치 검증이 깨짐). 그리기 쪽은
+           text가 비면 아무것도 그리지 않는다. */
+        tacCallFx = { t: 1.7, t0: 1.7, text: '', color: color || '#c8f169' };
+        v45t.calls += 1;
+        return false;
+      }
+      v279t.lastPressPill = simTime; v279t.pressPill += 1;
+    }
     tacCallFx = { t: 1.7, t0: 1.7, text: text, color: color || '#c8f169' };
     v45t.calls += 1;
     return true;
@@ -6428,10 +6444,14 @@
          39까지 뛰는데, 지수 스무딩만으로는 ×2에서 1초 안에 다 따라가 급등으로 보였다.
          표시값 이동을 시뮬초당 6으로 제한(실제 momentum·카드 판정 무변경). */
       if (typeof V269 !== 'undefined' && V269.on && V269.momSlew > 0) {
-        var cap269 = V269.momSlew * dt267;
+        /* v279 ① — 표시 슬루 6->3/시뮬초(카드 코스트 차감 급락 완화, 표시 전용) */
+        var slew279 = (typeof V279 !== 'undefined' && V279.on && V279.momSlew > 0)
+          ? V279.momSlew : V269.momSlew;
+        var cap269 = slew279 * dt267;
         if (Math.abs(step267) > cap269) {
           step267 = (step267 > 0 ? cap269 : -cap269);
           if (typeof v269t !== 'undefined') { v269t.momSlewCap += 1; }
+          if (typeof v279t !== 'undefined') { v279t.momSlewCap += 1; }
         }
       }
       if (Math.abs(step267) > v267t.momDispJump) { v267t.momDispJump = Math.round(Math.abs(step267) * 10) / 10; }
@@ -7036,6 +7056,8 @@
     v274t = blankV274(); /* v274 */
     v275t = blankV275(); /* v275 */
     v278t = blankV278(); /* v278 */
+    v279t = blankV279(); /* v279 */
+    v280t = blankV280(); /* v280 */
     for (var di258r = 0; di258r < players.length; di258r++) { players[di258r].disp258 = null; }
     pendingKick257 = null;
     v159Reset();                  /* v159 — 체력·문전 혼전 계측 */
@@ -15527,6 +15549,36 @@
       }
     }
   }
+  /* v279 — 영상(v278 x2 전반 1-1, 60초) 후속 보이는 층 정리. 전부 표시층,
+     판정·이동·밸런스 무변경(같은 시드 득실/슛/xG 완전 일치로 검증).
+     qaV279(0) 롤백=v278 동작(계측만 유지). 세이브 필드 없음, 공 6.2px 유지.
+     ① 모멘텀 표시 슬루 6->3/시뮬초: 카드 코스트(18~34) 차감이 x2에서
+        1초에 12씩 떨어져 보이던 것(영상 14' 37->17' 8, 28' 23->30' 1)을
+        약 2배 느리게 따라가게 한다. 실제 momentum·카드 판정은 무변경.
+     ② '압박!' 필 표시 쿨다운 12시뮬초: 발생원 2곳(군집 삼각 5초·카드 압박
+        4초)이 따로 쿨다운을 가져 같은 문구가 x2에서 8초 간격으로 반복됐다
+        (영상 8·22·30·38초). 표시만 합쳐서 제한하고 압박 판정은 무변경. */
+  var V279 = { on: 1, momSlew: 3, pressPillCool: 12 };
+  function v279On() { return typeof V279 !== 'undefined' && V279 && V279.on; }
+  function blankV279() {
+    return { pressPill: 0, pressPillSupp: 0, lastPressPill: -99, momSlewCap: 0 };
+  }
+  var v279t = blankV279();
+  /* v280 — 슛 수 템포 조정 (2026-12-26 밤, 호진님 결정 "템포안까지 얹어 v280으로").
+     v279 표시층 위에 오후 실험 템포 레이어를 V280으로 분리 병합(이름 충돌 해소).
+     주의: v279 티커 20px CSS가 캔버스를 줄여 SPR_H 29->28이 됐고 그 기하가
+     판정에 들어가 궤적이 갈렸다(저녁 검증 보고서). 아래 수치는 그 기하 기준.
+     ① tempoK 1.38 — 파이널 서드(prog>0.58) 캐리어 판단 간격 완화
+        (0.68x0.92=0.626 -> 0.864). 빌드업 무변경(늦추면 슛 증가 실측).
+     ② closeK 0.80 — 25m 안 슛 효용 포화 완화(shotCloseK 1.55->1.24 상당).
+     ③ xgK 1.03 — 슛 감소분 xG 보상(V278.xgK 0.85->0.876 상당).
+     ④ chanceK 0.6 — 무균 점유 누적 가산(ch226) 완화.
+     qaV280(0) 롤백=v279 동작 그대로. 세이브 필드 없음, 공 6.2px 유지.
+     근본 해법 SPR_H 판정 분리는 다음 단계(결정 사항, HANDOFF 기록). */
+  var V280 = { on: 1, tempoK: 1.38, closeK: 0.80, xgK: 1.03, chanceK: 0.6 };
+  function v280On() { return typeof V280 !== 'undefined' && V280 && V280.on; }
+  function blankV280() { return { tempoN: 0, closeN: 0 }; }
+  var v280t = blankV280();
   var ballTrail269 = [];
   var drawerPause269 = false; /* 전술 패널/해설 기록을 열어 멈춘 상태(일시정지 오버레이 숨김) */
   function goalSupp268() {
@@ -17017,6 +17069,7 @@
         ch226 = clamp((sterile226[side] - 4) / 10, 0, 0.65) * V216.chance226;
         if (side === 'away' && tac241Def()) { ch226 *= 0.50; } /* v241 — 수비 블록은 무균 점유를 흡수한다 */
         if (ch226 > 0 && v216t) { v216t.chance227++; }
+        if (typeof V280 !== 'undefined' && V280.on) { ch226 *= V280.chanceK; } /* v280 무균 점유 가산 완화 */
       } else {
         ch226 = clamp((sterile226[side] - 7) / 15, 0, 1) * V216.chance226;
       }
@@ -17026,7 +17079,10 @@
     var pas = DS.subK(p.player, 'pas', 0.5);
     var vis = DS.subK(p.player, 'vis', 0.5);
     var drb = dribbleSkill(p);
-    if (prog > 0.58) { actionTimer *= 0.68 * V216.tempoFinal222; }  /* 파이널 서드 판단 가속 */
+    if (prog > 0.58) {
+      actionTimer *= 0.68 * V216.tempoFinal222;  /* 파이널 서드 판단 가속 */
+      if (typeof V280 !== 'undefined' && V280.on) { actionTimer *= V280.tempoK; v280t.tempoN++; } /* v280 판단 간격 완화 */
+    }
     else if (prog < 0.35) { actionTimer *= V216.tempoBuild222; } /* v222 빌드업은 차분하게 */
     var opts = [];
     function add(kind, util, q, extra) {
@@ -17042,6 +17098,7 @@
       var uShot = xg * V216.wShot * (sty.shootBias || 1) * (distM < 25 ? V216.shotCloseK : (distM > 30 ? V216.shotFarK : 1))
         * (1 + ch226 * (distM < 27 ? 0.55 : 0.22)) * tac241K(side, 'shot') + tac241U(side, 'shot'); /* v226·v231 · v241 성향(곱셈+가산) */
       if (typeof V278 !== 'undefined' && V278.on) { uShot *= V278.shotUtilK; } /* v278 슛 빈도 조정 */
+      if (typeof V280 !== 'undefined' && V280.on && distM < 25) { uShot *= V280.closeK; v280t.closeN++; } /* v280 근거리 슛 효용 포화 완화 */
       if (uShot > V216.shotFloor) { add('shot', uShot); }
     }
     /* ── 패스 전원 + 스루(공간) ── */
@@ -19641,6 +19698,7 @@
       if (v216t) { v216t.goal228++; }
     }
     if (typeof V278 !== 'undefined' && V278.on) { xg *= V278.xgK; } /* v278 — 표시 xG·골 추첨 공통 스케일 */
+    if (typeof V280 !== 'undefined' && V280.on) { xg *= V280.xgK; } /* v280 — 슛 감소분 xG 보상 */
     var goalRoll = chance(clamp(xg * V103.finK * V105.finK * (V216.on ? V216.goalK222 : 1), 0.01, 0.66)); /* v222 */
     /* v141b — 표시용 xG(dispXg). 골 추첨에 쓴 xg 는 빗나간 슛에 0.12 배가 걸린 '골 확률'이라,
        그대로 적으면 슈팅이 있는데도 결과서가 0.0 이 됐다(호진님 제보).
@@ -28910,7 +28968,9 @@
     if (typeof V266 !== 'undefined' && V266.on && V266.verStamp) {
       ctx.save(); ctx.font = '700 9px system-ui, sans-serif'; ctx.textAlign = 'right';
       ctx.fillStyle = 'rgba(234,255,208,0.55)';
-      ctx.fillText((v278On() && v277On()) ? 'v278' :
+      ctx.fillText((typeof V280 !== 'undefined' && V280.on && v279On() && v278On() && v277On()) ? 'v280' :
+        ((v279On() && v278On() && v277On()) ? 'v279' :
+        ((v278On() && v277On()) ? 'v278' :
         ((v277On() && typeof V275 !== 'undefined' && V275.on &&
           typeof V274 !== 'undefined' && V274.on &&
           typeof V273 !== 'undefined' && V273.on &&
@@ -28934,7 +28994,7 @@
         ((typeof V270 !== 'undefined' && V270.on) ? 'v270' :
         ((typeof V269 !== 'undefined' && V269.on) ? 'v269' :
         ((typeof V268 !== 'undefined' && V268.on) ? 'v268' :
-        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266')))))))))), W - 6, H - 6); ctx.restore();
+        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266')))))))))))), W - 6, H - 6); ctx.restore();
     }          /* v105 — 배속 미니 초상화 컷인 */
 
     /* v17 — 관중석 반짝임·깃발 (화면 고정 레이어) */
@@ -33016,6 +33076,30 @@
       tackles: stats.tackles,
       duelTry: v98t.ab.duelTry.home + v98t.ab.duelTry.away
     } }));
+  };
+  M.qaV279 = function (on, tune) {
+    if (on != null) { V279.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k279 in tune) { if (V279.hasOwnProperty(k279)) { V279[k279] = tune[k279]; } } }
+    return V279;
+  };
+  M.v279 = function () {
+    return JSON.parse(JSON.stringify({ cfg: V279, on: v279On() ? 1 : 0, t: {
+      pressPill: v279t.pressPill, pressPillSupp: v279t.pressPillSupp,
+      momSlewCap: v279t.momSlewCap,
+      shotMins: shotLog.map(function (q) { return q.min; }),
+      corners: { home: v147t.corners.home, away: v147t.corners.away },
+      cornerFirstH: v147t.cornerFirstH,
+      offside: v15 ? { home: v15.offside.home, away: v15.offside.away } : null,
+      fouls: v98t && v98t.fouls ? (v98t.fouls.home || 0) + (v98t.fouls.away || 0) : null
+    } }));
+  };
+  M.qaV280 = function (on, tune) {
+    if (on != null) { V280.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k280 in tune) { if (V280.hasOwnProperty(k280)) { V280[k280] = tune[k280]; } } }
+    return V280;
+  };
+  M.v280 = function () {
+    return JSON.parse(JSON.stringify({ cfg: V280, on: v280On() ? 1 : 0, t: v280t }));
   };
   M.qaV275 = function (on, tune) {
     if (on != null) { V275.on = (on === 0 || on === false) ? 0 : 1; }
