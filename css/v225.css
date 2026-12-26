@@ -402,3 +402,31 @@
   /* 미션 스트립 한 줄 압축 */
   #screen-match .m-mission { font-size: 9px; }
 }
+
+/* v277 — 영상(v276 x2 0-2) 후속: 터치라인 드로어 잘림·죽은 카드/미션/전술캡 정리.
+   낮은 가로(844x390) 전용. */
+@media (orientation: landscape) and (max-height: 500px) {
+  /* ④ 터치라인 지시: 154px 패널에 4버튼 한 줄이라 '수비적/공격적/총공세/밸런스'가
+     '수.../공.../총...'으로 잘리고 설명줄이 공격 루트 행을 덮던 것.
+     4개 그룹은 2x2 그리드, 버튼 높이 27px로 줄여 전체가 드로어 안에 들어오게. */
+  #screen-match .m-touch { gap: 3px; padding: 5px 6px 6px; }
+  #screen-match .m-touch .mt-groups { gap: 4px; overflow: hidden; }
+  #screen-match .mt-g[data-n="4"] .mt-opts {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px;
+  }
+  #screen-match .m-touch .mt-opts button { height: 27px; font-size: 9px; }
+  #screen-match .mt-g[data-n="5"] .mt-opts button { height: 27px; }
+  #screen-match .m-touch .mt-lbl { font-size: 7.5px; }
+  #screen-match .m-touch .mt-foot { display: none; } /* 설명줄이 마지막 행을 덮어 낮은 가로에서는 접음 */
+  /* ⑤ 개입 소진/잠긴 카드: 태그+이름+'이번 경기 개입 완료'가 44px 안에서 겹치던 것.
+     잠긴 카드는 태그를 접고 한 줄 상태만 남긴다. */
+  #screen-match .tcard.v7.locked { max-height: 38px; opacity: .62; }
+  #screen-match .tcard.v7.locked .tag { display: none; }
+  #screen-match .tcard.v7.locked .nm { font-size: 9px; }
+  #screen-match .tcard.v7.locked .cd { font-size: 7px; height: 8px; }
+  /* ⑥ 달성한 미션 스트립이 경기 내내 2줄로 남던 것: 한 줄로 압축 */
+  #screen-match .m-mission.done .mm-bar,
+  #screen-match .m-mission.done .mm-hint { display: none; }
+  /* ⑦ 피치 우상단 '전술 발동' 캡은 바로 아래 카드 필과 중복이라 접는다 */
+  #screen-match .tac-strip .tac-cap { display: none; }
+}
