@@ -430,3 +430,36 @@
   /* ⑦ 피치 우상단 '전술 발동' 캡은 바로 아래 카드 필과 중복이라 접는다 */
   #screen-match .tac-strip .tac-cap { display: none; }
 }
+
+/* v279 — 영상(v278 x2 전반 1-1) 후속: 상단 필 잘림·우측 패널 빈 공간·티커 가독성.
+   낮은 가로(844x390) 전용, 표시층만. */
+@media (orientation: landscape) and (max-height: 500px) {
+  /* ③ 상단 좌측 상황 필: max-width 48%라 긴 부제(프리킥 사유·전술 변경 등)가
+     상시 ellipsis로 잘리던 것. 우상단 전술 필과 겹치지 않는 60%까지 풀고
+     부제 글자를 8->8.5px로 올린다(라벨은 nowrap 유지). */
+  #screen-match .pitch-wrap .sit { max-width: 60%; }
+  #screen-match .pitch-wrap .sit span { font-size: 8.5px; }
+  /* 모멘텀 아래 버프 칩('작전 보급형 압박 34s')이 154px 패널에서 잘리던 것:
+     칩이 패널 폭을 다 쓰고 이름만 ellipsis, 남은 시간은 항상 보이게. */
+  #screen-match .mom-buffs { display: flex; flex-wrap: nowrap; }
+  #screen-match .mom-buffs .buffchip {
+    flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden;
+  }
+  #screen-match .mom-buffs .buffchip em { flex: 0 0 auto; margin-left: auto; }
+  /* ⑤ 우측 패널 카드 아래 빈 공간: 손패(hand)가 flex로 늘어나는데 카드
+     max-height 44px(v269 압축)가 상한이라 카드 3장 아래에 공백이 남았다.
+     상한을 풀어 카드가 손패 높이를 채우게 한다(터치 영역도 커짐). */
+  #screen-match .tcard.v7 { max-height: none; }
+  #screen-match .tcard.v7.locked { max-height: 38px; }
+  /* ⑥ 하단 해설 티커: 18px 높이·10px 글자·opacity .92라 영상에서 하단이
+     잘려 보이고 읽기 어려웠다. 20px·10.5px·불투명으로 올린다(피치 -2px). */
+  #screen-match .m-ticker { height: 20px; min-height: 20px; opacity: 1; }
+  #screen-match .m-ticker .cmt-body { font-size: 10.5px; line-height: 20px; }
+  #screen-match #m-comm-body.cmt-body { height: 20px; max-height: 20px; }
+  #screen-match #m-comm-body .cmt-line { font-size: 10.5px; line-height: 1.35; }
+  /* ⑪ 추가 발견 — 지시 스트립 칩('균형·기본·기본·균형')이 10px 한 줄이라
+     상시 ellipsis. 40px 버튼 안에서 두 줄로 접어 전부 보이게 한다. */
+  /* 패널 폭 154px(v267) 이후 tl-vals 9.5px 한 줄이 자리를 넘어 ellipsis.
+     8.2px로 줄이면 '균형·기본·기본·양쪽' 전체가 들어간다. */
+  #screen-match .tl-vals { font-size: 8.2px; letter-spacing: -.4px; }
+}
