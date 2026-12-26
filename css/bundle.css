@@ -14885,3 +14885,12 @@ body.sec-modal #m-sec { z-index: 36; }
   #screen-match .mom-top b { font-size: 7.5px; }
   #screen-match .flow282 { font-size: 7px; padding: 2px 3px; }
 }
+
+/* v283 — 영상(v280 x2 28'·52') 카드 발동 미니컷인이 피치 중앙을 크게 덮던 것.
+   낮은 가로에서 폭 축소 + 설명 1줄. */
+@media (orientation: landscape) and (max-height: 500px) {
+  #m-cutin .cutin.mini268 { width: min(292px, 56%); top: 34px; padding: 6px 10px 6px 8px; }
+  #m-cutin .mini268-face { flex-basis: 32px; width: 32px; height: 32px; }
+  #m-cutin .mini268-name { font-size: 14px; }
+  #m-cutin .mini268-sub { -webkit-line-clamp: 1; }
+}
