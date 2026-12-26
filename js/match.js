@@ -6101,7 +6101,17 @@
       n = Math.max(n, prop262Trail(side) >= 2 ? 3 : 2);
     }
     var radK = (side === 'home' && buffOf('press') > 0) ? (V67.pressRadiusK + 0.02) : V67.pressRadiusK;
-    return { n: Math.min(3, n), radius: (V67.pressRadius0 + press * radK) * PITCH_K, press: press };
+    /* v273 — 압박 상한은 작전(shapeOf)·철학(styleOf)·터치라인 지시가 정한다.
+       카드(압박/역습)·컴백 제안·수적 열세 상한은 기존 규칙이 우선한다. */
+    if (typeof v273On === 'function' && v273On()) {
+      n = v273Weights(side).pressCap;
+      if (side === 'home' && (buffOf('press') > 0 || buffOf('counter') > 0)) { n = Math.max(n, 3); }
+      if (typeof PROP262 !== 'undefined' && PROP262.comeback && prop262Active(side)) {
+        n = Math.max(n, prop262Trail(side) >= 2 ? 3 : 2);
+      }
+      if (V69.on && numAdvOf(side) < 0) { n = Math.min(n, V69.shortPressN); }
+    }
+    return { n: Math.min(3, Math.max(1, n)), radius: (V67.pressRadius0 + press * radK) * PITCH_K, press: press };
   }
 
   /* ─────────────────────────  포지션 구역 · 생성  ───────────────────────── */
@@ -7003,6 +7013,11 @@
     v268t = blankV268(); /* v268 */
     v269t = blankV269(); ballTrail269 = []; drawerPause269 = false; /* v269 */
     v270t = blankV270(); /* v270 */
+    v271t = blankV271(); /* v271 */
+    v272t = blankV272(); /* v272 */
+    v273t = blankV273(); /* v273 */
+    v274t = blankV274(); /* v274 */
+    v275t = blankV275(); /* v275 */
     for (var di258r = 0; di258r < players.length; di258r++) { players[di258r].disp258 = null; }
     pendingKick257 = null;
     v159Reset();                  /* v159 — 체력·문전 혼전 계측 */
@@ -9693,6 +9708,8 @@
 
   /* 볼 주변 삼각 지원: 볼을 준 선수 주변에 좌·우·앞 3각 패스 옵션을 만든다 (v10) */
   function assignSupport(carrier) {
+    /* v272 — 지원은 선수 개인 선택(support 상태)으로 대체. 롤백(qaV272(0))이면 기존 배정 그대로. */
+    if (typeof v272On === 'function' && v272On()) { v272t.legacySupSkip += 1; return; }
     var i, p, list = [], d;
     for (i = 0; i < players.length; i++) {
       p = players[i];
@@ -9766,12 +9783,15 @@
       };
       picks[0].supportT = Math.max(picks[0].supportT, 0.9);
     }
+    if (typeof v272t !== 'undefined') { v272t.legacySupEnter += picks.length; } /* v272 계측(토글 무관) */
     play.supList = picks;      /* 피치에 패스 각을 얇게 그린다 */
   }
 
   /* 오프더볼 침투: 수비 라인 뒤 대각선 공간으로 뛰는 선수를 주기적으로 만든다.
      v10 — 공격 전술이면 두 명이 동시에 침투해 수비 라인을 흔든다. */
   function assignRuns(count) {
+    /* v272 — 침투는 선수 개인 선택(run 상태)+팀 상한으로 대체. '뽑아서 배정'은 롤백에서만. */
+    if (typeof v272On === 'function' && v272On()) { v272t.legacyRunSkip += 1; return; }
     var carrier = ball.carrier, i, p, tries = count || 1, t, best, bv;
     if (!carrier) { return; }
     var sh = shapeOf(carrier.side);
@@ -9846,6 +9866,7 @@
         best.runTo.x = clamp(best.runTo.x * 0.45 + fxRun * 0.55, 6, 94);
         v20t.focusRun[touch.focus] += 1;
       }
+      if (typeof v272t !== 'undefined') { v272t.legacyRunEnter += 1; } /* v272 계측(토글 무관) */
       if (t === 0 && chance(0.5)) { bubbleUnique(best, '🏃 침투!', '#c3a6ff', 1.1); }
     }
   }
@@ -10080,6 +10101,7 @@
     prop262WidePass();    /* 제안② 약측 와이드 1명 폭 하한(꺼짐이면 즉시 반환) */
     if (typeof v265WidthPass === 'function') { v265WidthPass(); v265Sample(); } /* v265 폭 유지·계측 */
     if (typeof v270StructurePass === 'function') { v270StructurePass(); } /* v270 구조 개편 */
+    if (typeof v271StatePass === 'function') { v271StatePass(dt); } /* v271 상태 골격 1단계 */
     v241Sample(dt);
     void dt;
   }
@@ -12120,6 +12142,8 @@
         !(ball.carrier === p) && !(p.runT > 0) && !(p.meetT > 0) &&
         !p.throughRun && !(p.overlapT > 0) && !p.setPos && !(p.stun > 0) &&
         !(typeof PROP262 !== 'undefined' && PROP262.wide && p.propWide > simTime) &&
+        !(typeof V272 !== 'undefined' && V272.on && p.st271 === 'wide') && /* v272 폭 유지 상태는 스프링 면제 */
+        !(typeof V273 !== 'undefined' && V273.on && p.st271 === 'outlet') && /* v273 아웃렛은 라인 어깨 자리 유지 */
         p.box143 !== simFrame && !(p.pos === 'GK')) {
       var an82 = anchorOf(p);
       var dr82 = goalDir(p.side), gy82 = ownGoalY(p.side);
@@ -15129,6 +15153,271 @@
       ballCrowdSum: 0, ballCrowdN: 0, _last: -9 };
   }
   var v270t = blankV270();
+  /* v271 — 엔진 재설계 1단계: 상태 골격 (설계 문서 dot-soccer-engine-redesign.md 3장).
+     유지/블록/압박/복귀만 선수 개인 상태로 옮긴다. 침투·지원·박스 슬롯은 기존 방식 유지(2단계).
+     선수는 재판단 틱(0.3~0.8초, 개인 위상 분산)에만 상태를 다시 고르고, 그 사이엔
+     상태가 정한 커밋 목표를 향해 움직인다 — 목표가 매 프레임 공 위치 함수가 아니게 된다.
+     유지/블록 목표는 기존 계산(레거시)과 포메이션 레인 앵커의 블렌드이며, 앵커 쪽
+     공 추종은 기존보다 대폭 약하다. 공수 교체·압박 배정은 사건 전이로 즉시 재판단.
+     판정·세트피스·캐리어 판단·이동 물리·표시 층 무변경. qaV271(0) 롤백(기존 목표 층 그대로),
+     세이브 필드 없음, 공 크기 6.2px 유지. */
+  var V271 = { on: 1, tickMin: 0.3, tickMax: 0.8, dwell: 0.35,
+    holdDF: 0.55, holdMF: 0.48, holdFW: 0.32,
+    blockDF: 0.45, blockMF: 0.50, blockFW: 0.35,
+    recoverLat: 28, recoverDepth: 22, recoverExit: 10, sep: 9, sepOpp: 5.5 };
+  function v271On() { return typeof V271 !== 'undefined' && V271 && V271.on; }
+  function blankV271() {
+    return { transitions: 0, reticks: 0, eventTrans: 0, shiftSum: 0, shiftN: 0,
+      sampleN: 0, _last: -9,
+      states: { hold: 0, block: 0, press: 0, recover: 0, legacy: 0,
+        run: 0, support: 0, wide: 0, cpress: 0, retreat: 0, outlet: 0 } }; /* v272·v273 상태 추가 */
+  }
+  var v271t = blankV271();
+  /* v272 — 엔진 재설계 2단계: 침투·지원·폭 유지 상태화 (설계 문서 3장).
+     assignRuns/assignSupport의 '뽑아서 배정'을 선수 개인 선택(재판단 틱마다 후보 상태
+     점수 비교)으로 바꾸고, 팀 코디네이터 상한(침투 동시 shape.runs명·지원 3명·
+     폭 유지 측면당 1명)이 진입을 허가한다. 포메이션별 상태 가중치 표가 선택에 들어간다.
+     침투/지원의 실행 필드(runT/runTo·support/supportT)는 기존 그대로 써서 판정·캐리어
+     판단·이동 물리는 무변경. qaV272(0) 롤백이면 v271 동작(기존 배정) 그대로.
+     세이브 필드 없음, 공 크기 6.2px 유지, CSS 무변경. */
+  var V272 = { on: 1, runTh: 54, supTh: 32, wideTh: 36, runCool: 4,
+    supCap: 3, wideFloor: 34, wideCapX: 42 };
+  function v272On() {
+    return typeof V272 !== 'undefined' && V272 && V272.on && v271On();
+  }
+  /* 포메이션별 상태 가중치 — 3백/5백 윙백은 폭 유지↑, 4-3-3/4-2-4 윙어는 침투·폭↑,
+     4-4-2 측면 자원은 수비 복귀(recover)↑·지원↑, 4-2-3-1은 지원↑.
+     변형 접미사(D/W/S/C)는 기본형 표를 쓴다. */
+  var V272_FORM = {
+    '4-4-2':   { run: 0.92, support: 1.08, wide: 1.12, recover: 1.25 },
+    '4-1-4-1': { run: 0.95, support: 1.10, wide: 1.08, recover: 1.15 },
+    '4-2-3-1': { run: 1.05, support: 1.12, wide: 1.00, recover: 1.00 },
+    '4-3-3':   { run: 1.18, support: 0.98, wide: 1.22, recover: 0.95 },
+    '4-2-4':   { run: 1.22, support: 0.92, wide: 1.18, recover: 0.90 },
+    '4-2-2-2': { run: 1.08, support: 1.05, wide: 0.90, recover: 1.00 },
+    '4-1-3-2': { run: 1.10, support: 1.02, wide: 0.95, recover: 1.00 },
+    '3-5-2':   { run: 1.08, support: 1.05, wide: 1.38, recover: 1.10 },
+    '3-4-2-1': { run: 1.10, support: 1.00, wide: 1.32, recover: 1.05 },
+    '3-4-1-2': { run: 1.12, support: 1.00, wide: 1.30, recover: 1.05 },
+    '3-3-1-3': { run: 1.15, support: 0.95, wide: 1.28, recover: 1.00 },
+    '3-2-4-1': { run: 1.12, support: 1.08, wide: 1.25, recover: 1.00 },
+    '5-3-2':   { run: 0.95, support: 0.98, wide: 1.30, recover: 1.20 },
+    '5-2-2-1': { run: 1.00, support: 0.95, wide: 1.28, recover: 1.15 }
+  };
+  function v272FormW(side) {
+    var f = formationOf(side), base = f;
+    if (!V272_FORM[base]) { base = f.replace(/[A-Z]$/, ''); }
+    var w = V272_FORM[base] || { run: 1, support: 1, wide: 1, recover: 1 };
+    if (typeof v272t !== 'undefined' && v272t) { v272t.formW[f] = w; }
+    return w;
+  }
+  function blankV272() {
+    return { runEnter: 0, runDenied: 0, supEnter: 0, supDenied: 0,
+      wideEnter: 0, wideDenied: 0, legacyRunSkip: 0, legacySupSkip: 0,
+      legacyRunEnter: 0, legacySupEnter: 0,
+      sampleN: 0, concRunSum: 0, concRunMax: 0, concSupSum: 0, concWideSum: 0,
+      concAllRunSum: 0, formW: {} };
+  }
+  var v272t = blankV272();
+  /* v273 — 엔진 재설계 3단계: 전환 상태 + 전술 가중치 전면 연결 (설계 문서 3장).
+     공수 교체 직후를 선수 상태로 명시한다: 카운터프레스(cpress, recoverT 창에서
+     가중치·상한을 통과한 선수만 공으로), 즉시 복귀(retreat, 나머지는 앵커로 전력
+     복귀), 역습 아웃렛/침투(outlet + 전환 창 run, counterT/trans 창).
+     작전(shapeOf: 수비/균형/공격/총공격)이 침투·압박 상한/라인/복귀 가중치를,
+     감독 철학(styleOf: 게겐프레싱/역습/점유 등)이 전환·침투·지원 가중치를,
+     터치라인 지시(touch/ctac, 홈)가 압박·라인·폭 가중치를 정한다.
+     기존 recoverT/counterT/trans 타이머와 판정은 그대로 읽고 정리만 한다 —
+     판정·세트피스·캐리어 판단·이동 물리·표시 층 무변경.
+     qaV273(0) 롤백이면 v272 동작 그대로. 세이브 필드 없음, 공 6.2px 유지, CSS 무변경. */
+  var V273 = { on: 1, cpressTh: 24, outletTh: 34, retreatLat: 16, retreatDepth: 12 };
+  function v273On() {
+    return typeof V273 !== 'undefined' && V273 && V273.on && v272On();
+  }
+  /* 작전별 기본 가중치 — 균형/균형 철학에서는 전부 1.0 근처라 기존 동작과 같다 */
+  var V273_SHAPE = {
+    defense:  { run: 0.78, support: 0.92, wide: 0.90, recover: 1.28, pressCap: 1,
+      supCap: 2, line: -3, cpress: 0.55, retreat: 1.30, outlet: 1.15 },
+    balanced: { run: 1.00, support: 1.00, wide: 1.00, recover: 1.00, pressCap: 2,
+      supCap: 3, line: 0, cpress: 1.00, retreat: 1.00, outlet: 1.00 },
+    attack:   { run: 1.22, support: 1.05, wide: 1.10, recover: 0.88, pressCap: 2,
+      supCap: 3, line: 3, cpress: 1.18, retreat: 0.88, outlet: 1.10 },
+    allout:   { run: 1.38, support: 1.08, wide: 1.16, recover: 0.76, pressCap: 3,
+      supCap: 3, line: 5, cpress: 1.35, retreat: 0.76, outlet: 1.05 },
+    short:    { run: 0.72, support: 0.90, wide: 0.88, recover: 1.25, pressCap: 1,
+      supCap: 2, line: -3, cpress: 0.60, retreat: 1.30, outlet: 1.10 }
+  };
+  function v273Weights(side) {
+    var sh = shapeOf(side), st = styleOf(side);
+    var b = V273_SHAPE[sh.name] || V273_SHAPE.balanced;
+    var w = { shape: sh.name, style: st.key || styleKeyOf(side),
+      run: b.run, support: b.support, wide: b.wide, recover: b.recover,
+      pressCap: b.pressCap, supCap: b.supCap, line: b.line,
+      cpress: b.cpress, retreat: b.retreat, outlet: b.outlet,
+      runCap: sh.runs, cpressCap: 1, outletCap: 2 };
+    /* 감독 철학(styleOf 수치) → 상태 가중치 번역. 균형 철학이면 배율 1.0 */
+    w.run *= clamp(0.82 + (st.throughBias || 1) * 0.18, 0.85, 1.30);
+    w.support *= clamp(1 + (st.shortBias || 0) * 0.12 -
+      ((st.supportGap || 10.5) - 10.5) * 0.01, 0.80, 1.30);
+    w.wide *= clamp(1 + (st.width || 0) * 0.012 +
+      ((st.crossBias || 1) - 1) * 0.10, 0.85, 1.35);
+    w.cpress *= clamp(0.85 + (st.counterPress || 0) * 0.22 +
+      (st.press || 0) * 0.006, 0.60, 1.75);
+    w.retreat *= clamp(1 - (st.counterPress || 0) * 0.06, 0.80, 1.15);
+    w.outlet *= clamp(0.82 + (st.throughBias || 1) * 0.12 +
+      (st.longBallAfterWin || 0) * 0.35, 0.85, 1.35);
+    w.recover *= clamp(1 - (st.line || 0) * 0.006, 0.90, 1.10);
+    /* 철학이 침투 인원을 더 원하면 상한 +1 (수비 작전에서는 작전이 우선) */
+    if ((st.runCount || 1) > sh.runs && sh.name !== 'defense' && sh.name !== 'short') {
+      w.runCap = sh.runs + 1;
+    }
+    if (w.support >= 1.18) { w.supCap = Math.min(4, w.supCap + 1); }
+    else if (w.support <= 0.86) { w.supCap = Math.max(2, w.supCap - 1); }
+    /* 게겐프레싱 철학은 균형 작전에서도 압박 3명, 수비 작전에서는 2명까지 */
+    if ((st.counterPress || 0) >= 3) {
+      w.pressCap = Math.max(w.pressCap, sh.name === 'defense' ? 2 : 3);
+    } else if ((st.press || 0) >= 12 && (sh.name === 'attack' || sh.name === 'allout')) {
+      w.pressCap = 3;
+    }
+    w.cpressCap = sh.name === 'allout' ? 3 :
+      (sh.name === 'attack' ? 2 : 1);
+    w.cpressCap = Math.max(w.cpressCap, clamp(Math.round(
+      (st.counterPress || 0) * (sh.name === 'defense' ? 0.5 : 1)), 0, 3));
+    w.outletCap = (sh.name === 'defense' && w.outlet < 1.10) ? 1 : 2;
+    /* v274 — 수비 작전 실점 수정: 카운터프레스 가중치 하한 + 압박 상한
+       1→2(압박1+커버1). 터치라인 지시(소극 압박)는 아래에서 다시 낮출 수 있다. */
+    if (typeof v274On === 'function' && v274On() &&
+        (sh.name === 'defense' || sh.name === 'short')) {
+      w.cpress = Math.max(w.cpress, V274.defCpressFloor);
+      w.pressCap = Math.max(w.pressCap, V274.defPressCap);
+      if (typeof v274t !== 'undefined' && v274t) {
+        v274t.defWeights = { cpress: Math.round(w.cpress * 100) / 100,
+          pressCap: w.pressCap, shape: sh.name };
+      }
+    }
+    /* v275 — 수비/소극 작전 카운터프레스 상한 1→2 (라인·침투 가중치 조정은
+       실점 악화로 기각돼 v276에서 중립 훅째 제거). */
+    if (typeof v275On === 'function' && v275On()) {
+      if (sh.name === 'defense' || sh.name === 'short') {
+        w.cpressCap = Math.max(w.cpressCap, V275.defCpressCap);
+        if (typeof v275t !== 'undefined' && v275t) {
+          v275t.defWeights = { line: Math.round(w.line * 100) / 100,
+            run: Math.round(w.run * 100) / 100, cpressCap: w.cpressCap,
+            supCap: w.supCap, shape: sh.name };
+        }
+      }
+      if (typeof v275t !== 'undefined' && v275t) {
+        v275t.weights[side] = { supCap: w.supCap, cpressCap: w.cpressCap,
+          line: Math.round(w.line * 100) / 100,
+          run: Math.round(w.run * 100) / 100, shape: sh.name };
+      }
+    }
+    /* 터치라인 지시(touch/ctac) — 홈팀만. 작전(mentality)은 shapeOf에 이미 반영 */
+    if (side === 'home') {
+      var lvP = touchLv('pressing'), lvL = touchLv('line');
+      w.cpress *= [0.55, 0.80, 1.00, 1.22, 1.45][lvP];
+      w.retreat *= [1.20, 1.08, 1.00, 0.92, 0.85][lvP];
+      if (lvP >= 4) { w.pressCap = Math.min(3, w.pressCap + 1); w.cpressCap = Math.min(3, w.cpressCap + 1); }
+      else if (lvP <= 0) { w.pressCap = Math.max(1, w.pressCap - 1); w.cpressCap = Math.max(0, w.cpressCap - 1); }
+      w.line += (lvL - 2) * 0.8 + ctacLine() * 0.15;
+      w.cpress *= 1 + (ctacN('press') - 50) / 50 * 0.25;
+      w.wide *= 1 + (ctacN('wide') - 50) / 50 * 0.22;
+      if (touch.focus !== 'balance') { w.wide *= 0.92; }
+    }
+    w.pressCap = clamp(w.pressCap, 1, 3);
+    if (typeof v273t !== 'undefined' && v273t) {
+      var snap = {}, kk;
+      for (kk in w) { snap[kk] = (typeof w[kk] === 'number') ?
+        Math.round(w[kk] * 100) / 100 : w[kk]; }
+      v273t.weights[side] = snap;
+      if (!v273t.weightsStart[side]) { v273t.weightsStart[side] = snap; }
+    }
+    return w;
+  }
+  function blankV273() {
+    return { cpressEnter: 0, retreatEnter: 0, outletEnter: 0,
+      cpressDenied: 0, outletDenied: 0, outletRunEnter: 0,
+      sampleN: 0, concCpressSum: 0, concRetreatSum: 0, concOutletSum: 0,
+      bySide: { home: { cpress: 0, retreat: 0, outlet: 0, runTrans: 0 },
+                away: { cpress: 0, retreat: 0, outlet: 0, runTrans: 0 } },
+      weights: {}, weightsStart: {} };
+  }
+  var v273t = blankV273();
+  /* v274 — 엔진 재설계 4단계: 밸런스 재조정 1차 (설계 문서 3장).
+     누적 xG 4.22(기준선 3.31)·슛 25.59를 기준선 근처로 되돌리는 조정.
+     판정 확률(슛 성공률 등)은 건드리지 않고 상태 시스템 손잡이만 조정한다:
+     ① 유지/블록 앵커 블렌드 약화(블록 반응이 늦어 공간이 열리던 것이 주원인 —
+        블렌드 0.1 실험 xG -1.27, 블록만 약화 -0.65/유지만 -0.21, 20시드)
+     ② 재판단 틱 단축(틱만 빠르게 해도 xG -0.66 — 블록이 공을 놓치지 않게)
+     ③ 침투/지원/폭 점수 문턱 상향+침투 쿨다운 연장(진입 빈도만 줄임 —
+        전체 동시 침투는 레거시 트리거가 메워 거의 불변이라 보조 수단)
+     ④ 카운터프레스 문턱 하향+아웃렛 문턱 상향, 복귀 임계 조기화
+     ⑤ 간격 제약 상향(블렌드 약화의 중앙 집중 악화를 상쇄)
+     수비 작전 실점 문제: 수비 cpress 가중치 0.55는 점수식에서 임계 24를
+     거의 못 넘어 압박 담당자가 복귀해버렸다(캐리어 무압박 전진). 수비/소극
+     작전 cpress 가중치 하한 0.85 + 압박 상한 1→2(압박1+커버1, 존 디펜스
+     기존 원칙) + 근거리(26 이내) 압박 담당자는 점수와 무관하게 카운터프레스
+     보장으로 잡는다. qaV274(0) 롤백=v273 동작 그대로. 세이브 필드 없음,
+     공 6.2px 유지, CSS 무변경. */
+  var V274 = { on: 1, tickMin: 0.20, tickMax: 0.60, defTickMax: 0.48,
+    transTickMax: 0.40, dwell: 0.28,
+    holdDF: 0.22, holdMF: 0.20, holdFW: 0.16,
+    blockDF: 0.20, blockMF: 0.22, blockFW: 0.17,
+    recoverLat: 23, recoverDepth: 18, recoverExit: 9, sep: 10.5, sepOpp: 6.2,
+    runTh: 60, supTh: 37, wideTh: 41, runCool: 5.5,
+    cpressTh: 17, outletTh: 41, retreatLat: 13, retreatDepth: 10,
+    cpressDist: 26, defCpressFloor: 0.85, defPressCap: 2 };
+  function v274On() {
+    return typeof V274 !== 'undefined' && V274 && V274.on && v273On();
+  }
+  /* v274 조정값 읽기 — 롤백(qaV274(0))이면 원래 v271~v273 설정값 그대로 */
+  function v274Cfg(base, key) {
+    /* v275 — 문턱류 손잡이는 V275가 우선(롤백 시 v274 값 그대로) */
+    if (typeof V275_THR !== 'undefined' && V275_THR[key] &&
+        typeof v275On === 'function' && v275On() && V275[key] != null) {
+      return V275[key];
+    }
+    return (v274On() && V274[key] != null) ? V274[key] : base[key];
+  }
+  function blankV274() {
+    return { cpressGuarantee: 0, defWeights: null };
+  }
+  var v274t = blankV274();
+  /* v275 — 엔진 재설계 4단계: 밸런스 미세 조정 (설계 문서 3장).
+     v274 잔여 초과(xG 3.63/슛 23.06/득실 3.51, 목표 3.2~3.5/20~22/3.1~3.4)를
+     블렌드·틱 추가 조임(v274에서 기각된 방향)이 아닌 다른 상태 손잡이로 잡는다.
+     후보 비교(같은 시드 30~40경기): 카운터프레스 문턱↓·침투/지원/아웃렛 문턱↑·
+     지원 상한↓·카운터프레스 상한↑·블록 하강 강화·간격↓·침투 깊이↓·공격 완화는
+     전부 xG 악화(3.69~4.01)라 기각. 채택은 복귀 우선순위 강화 하나:
+     즉시복귀/복귀 진입 임계 조기화(retreat 13/10→8/6, recover 23/18→16/12,
+     exit 9→7) + 앵커 블렌드 강화(retreat 0.75→0.85, recover 0.5→0.6) —
+     30시드 xG 3.42/슛 21.6/득실 3.40/중앙 11.20. 수비 작전 잔여 실점은
+     라인 상향·침투 가중치↑가 악화(실점 1.67→1.93)라 기각하고, 수비/소극
+     작전 카운터프레스 상한 1→2만 채택(원정 xG 1.99→1.87, 실점 1.67→1.63,
+     수비 30시드). 나머지 손잡이(지원/아웃렛 블렌드·상한, 앵커 반응, 침투
+     깊이·지속)는 중립값으로 남겨 tune 실험용으로만 둔다.
+     판정 확률 무조정. qaV275(0) 롤백=v274 동작 그대로. 세이브 필드 없음,
+     공 6.2px 유지, CSS 무변경. */
+  var V275 = { on: 1,
+    retreatBlend: 0.85, recoverBlend: 0.6, supBlend: 0.65, outletBlend: 0.65,
+    defCpressCap: 2,
+    blockDropK: 14, blockDropMin: -4, holdAdvK: 36, holdAdvMax: 16,
+    runDepthK: 1, runDurK: 1,
+    cpressTh: 17, cpressDist: 26, outletTh: 41, runTh: 60, supTh: 37,
+    wideTh: 41, runCool: 5.5, retreatLat: 8, retreatDepth: 6,
+    recoverLat: 16, recoverDepth: 12, recoverExit: 7, sep: 10.5, sepOpp: 6.2 };
+  var V275_THR = { cpressTh: 1, outletTh: 1, runTh: 1, supTh: 1, wideTh: 1,
+    runCool: 1, retreatLat: 1, retreatDepth: 1, recoverLat: 1,
+    recoverDepth: 1, recoverExit: 1, sep: 1, sepOpp: 1 };
+  function v275On() {
+    return typeof V275 !== 'undefined' && V275 && V275.on && v274On();
+  }
+  function v275Cfg(key, baseVal) {
+    return (v275On() && V275[key] != null) ? V275[key] : baseVal;
+  }
+  function blankV275() {
+    return { defWeights: null, weights: {} };
+  }
+  var v275t = blankV275();
   var ballTrail269 = [];
   var drawerPause269 = false; /* 전술 패널/해설 기록을 열어 멈춘 상태(일시정지 오버레이 숨김) */
   function goalSupp268() {
@@ -15502,6 +15791,580 @@
         }
       }
     }
+  }
+  /* v271 상태 골격 — updateTargets 말미(v270 뒤). 레거시 목표는 입력으로만 읽고,
+     상태가 최종 목표를 정한다. 침투(runT/throughRun)·지원(supportT)·박스 슬롯·
+     리시버·캐리어·GK·세트피스는 레거시 그대로(1단계 범위 밖). */
+  function v271Anchor(p) {
+    var tac = effTactic(p.side);
+    var spread = tac === 'defense' ? 0.94 : (tac === 'attack' ? 1.10 : (tac === 'allout' ? 1.16 : 1.03));
+    var g = groupOf(p);
+    var w = g === 'DF' ? 1 : (g === 'MF' ? 0.86 : 0.72);
+    var ay = p.baseY + (lineYOf(p.side) - dfBaseAvg(p.side)) * w;
+    /* 공 진행도에 따른 대형 오르내림 — 기존 anchorOf(공격 최대 +27)보다 대폭 약하게 */
+    var prog = progressOf(p.side, ball.y);
+    var own = ball.carrier && ball.carrier.side === p.side;
+    ay += goalDir(p.side) * (own ? clamp((prog - 0.50) * v275Cfg('holdAdvK', 36), -6, v275Cfg('holdAdvMax', 16))
+                                  : clamp((prog - 0.50) * v275Cfg('blockDropK', 14), v275Cfg('blockDropMin', -4), 6)) * w;
+    /* v273 — 상태 층 라인 가중치: 작전·철학·터치라인이 앵커 높이를 추가로 정한다
+       (기본 라인 자체는 lineYOf가 이미 반영, 여기는 상태 목표의 미세 조정) */
+    if (v273On()) { ay += goalDir(p.side) * v273Weights(p.side).line * w; }
+    return { x: clamp(50 + (p.baseX - 50) * spread, 3, 97),
+             y: clamp(ay, 3, WORLD_H - 3) };
+  }
+  function v271Eligible(p) {
+    return p && !p.off && !isGK(p) && p !== ball.carrier && p !== ball.receiver &&
+      !p.setPos && !(p.runT > 0.15 && !(v272On() && p.run272)) && !p.throughRun &&
+      !(p.supportT > 0 && !(v272On() && p.sup272)) &&
+      !(p.meetT > 0) && (p.kind !== 'chase' || p.pressNow) &&
+      p.kind !== 'receive' && p.kind !== 'set' &&
+      !(p.boxSlot && p.side === play.atkSide && progressOf(p.side, ball.y) > 0.62);
+  }
+  /* ── v272 선수 개인 선택: 후보 상태 점수 ──
+     점수 = 포지션 적합도 × 포메이션 가중치 + 상황(공 진행도·거리·공간·주고뛰기)
+     + 개인 위상 노이즈(결정적, RNG 무사용). 임계값을 넘는 후보 중 여유(margin)가
+     가장 큰 상태를 고르되, 팀 상한이 차 있으면 코디네이터가 진입을 거부한다. */
+  var V272_POS = {
+    ST:  { run: 34, support: 12, wide: 0 },  CF:  { run: 26, support: 20, wide: 0 },
+    LWF: { run: 30, support: 16, wide: 30 }, RWF: { run: 30, support: 16, wide: 30 },
+    AM:  { run: 26, support: 26, wide: 0 },  LM:  { run: 24, support: 24, wide: 32 },
+    RM:  { run: 24, support: 24, wide: 32 }, CM:  { run: 18, support: 28, wide: 0 },
+    DM:  { run: 6,  support: 26, wide: 0 },  LWB: { run: 22, support: 22, wide: 34 },
+    RWB: { run: 22, support: 22, wide: 34 }, LB:  { run: 12, support: 22, wide: 26 },
+    RB:  { run: 12, support: 22, wide: 26 }, CB:  { run: 0,  support: 14, wide: 0 }
+  };
+  function v272Noise(p, k) {
+    var h = v241Hash(p), b = Math.floor(simTime * 1.7) + k * 17;
+    var x = Math.sin(h * 127.1 + b * 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  }
+  function v272Count(p, st) {
+    var n = 0, i, q;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q === p || q.off || q.side !== p.side) { continue; }
+      if (st === 'run' && q.run272 && q.runT > 0.15) { n += 1; }
+      else if (st === 'support' && q.st271 === 'support') { n += 1; }
+      else if (st === 'wide' && q.st271 === 'wide' &&
+        (q.baseX < 50) === (p.baseX < 50)) { n += 1; }
+    }
+    return n;
+  }
+  function v272RunCap(side) {
+    var cap = shapeOf(side).runs;
+    /* v273 — 침투 상한은 작전+철학 가중치가 정하고, 역습 창에서는 아웃렛 가중치가
+       높은 팀(역습 철학·공격 작전)만 한 명 더 침투를 허가받는다 */
+    if (v273On()) {
+      var w273 = v273Weights(side);
+      cap = w273.runCap;
+      if (w273.outlet >= 1.08 && ((play.counterT > 0 && play.counterSide === side) ||
+          (trans.t > 0 && trans.side === side))) { cap += 1; }
+    }
+    /* 기존 assignRuns 호출부의 추가분(공격 카드·역습·컴백)을 상한에도 반영 */
+    if (side === 'home' && (buffOf('atk') > 0 || buffOf('through') > 0 ||
+        buffOf('false9') > 0 || buffOf('target') > 0)) { cap += 1; }
+    if (typeof PROP262 !== 'undefined' && PROP262.comeback && prop262Active(side)) { cap += 1; }
+    if (V69.on && v69Counter.t > 0 && v69Counter.side === side) { cap += 1; }
+    if (V69.on && numAdvOf(side) < 0) { cap = Math.min(cap, 1); }
+    if (V146.on && v146Low(side)) { cap = Math.min(cap, 1); }
+    return cap;
+  }
+  function v272Choose(p, a) {
+    var carrier = ball.carrier;
+    /* 진행 중인 침투는 끝까지 — 상태 지속이 침투의 본체다 */
+    if (p.run272 && p.runT > 0.15) { return 'run'; }
+    if (!carrier || carrier.side !== p.side) {
+      /* 패스 비행 중: 지원/폭은 슬롯을 유지하고, 나머지는 유지 상태로 */
+      if (p.st271 === 'support' && p.sup272 && p.supportT > 0) { return 'support'; }
+      if (p.st271 === 'wide') { return 'wide'; }
+      return null;
+    }
+    var fw = v272FormW(p.side), pw = V272_POS[p.pos] || { run: 0, support: 0, wide: 0 };
+    var w273 = v273On() ? v273Weights(p.side) : null; /* v273 전술 가중치 */
+    var progBall = progressOf(p.side, ball.y), progP = progressOf(p.side, p.y);
+    var dCar = Math.hypot(p.x - carrier.x, p.y - carrier.y);
+    var cand = [];
+    /* 침투 후보 */
+    if (pw.run >= 12 && progP <= 0.80 && dCar >= 12 &&
+        simTime >= (p.runCool272 || 0) && !isOffsidePos(p)) {
+      var space = clamp(nearestOpponent(p, 24).dist - 6, 0, 14);
+      var rs = pw.run * fw.run + progBall * 22 + progP * 14 + space * 0.7 +
+        (simTime - (p.passT || -99) < 2.5 ? 12 : 0) +   /* 주고 뛰기 */
+        v272Noise(p, 1) * 16 + (((typeof p.stam === 'number') ? p.stam : 100) - 50) * 0.04;
+      if (dCar > 48) { rs -= 10; }
+      if (w273) { rs += (w273.run - 1) * 28; } /* v273 작전·철학 침투 가중치 */
+      if (p.side === 'home' && touch.focus !== 'balance') {
+        var fd = Math.abs(p.x - TOUCH_FOCUS_X[touch.focus]);
+        rs += (fd < 16 ? 10 : (fd < 30 ? 3 : -4));
+      }
+      if (rs > v274Cfg(V272, 'runTh')) { cand.push({ st: 'run', m: rs - v274Cfg(V272, 'runTh') }); }
+    }
+    /* 지원 후보 — 캐리어에게 패스 각도를 주는 거리대 */
+    if (pw.support >= 12 && dCar >= 8 && dCar <= 42) {
+      var ss = pw.support * fw.support + 14 - Math.abs(dCar - 20) * 0.4 +
+        v272Noise(p, 2) * 10 + (p.st271 === 'support' ? 16 : 0) +
+        (w273 ? (w273.support - 1) * 24 : 0); /* v273 점유 철학 지원 가중치 */
+      if (ss > v274Cfg(V272, 'supTh')) { cand.push({ st: 'support', m: ss - v274Cfg(V272, 'supTh') }); }
+    }
+    /* 폭 유지 후보 — 약측(공 반대쪽)에서 터치라인을 점유 */
+    if (pw.wide >= 26 && (p.baseX <= 30 || p.baseX >= 70) && progBall > 0.18) {
+      var weak = (ball.x < 50) !== (p.baseX < 50);
+      var ws = pw.wide * fw.wide * (isInverted(p) ? 0.55 : 1) +
+        (weak ? 10 : 2) + progBall * 8 + v272Noise(p, 3) * 10 +
+        (p.st271 === 'wide' ? 20 : 0) +
+        (w273 ? (w273.wide - 1) * 24 : 0); /* v273 측면 철학·ctac 폭 가중치 */
+      if (ws > v274Cfg(V272, 'wideTh')) { cand.push({ st: 'wide', m: ws - v274Cfg(V272, 'wideTh') }); }
+    }
+    if (!cand.length) { return null; }
+    cand.sort(function (x, y) { return y.m - x.m; });
+    for (var ci = 0; ci < cand.length; ci++) {
+      var st = cand[ci].st;
+      if (st === p.st271) { return st; }
+      if (st === 'run' && v272Count(p, 'run') >= v272RunCap(p.side)) {
+        v272t.runDenied += 1; continue;
+      }
+      if (st === 'support' &&
+          v272Count(p, 'support') >= (V69.on && numAdvOf(p.side) < 0 ? 2 :
+            (w273 ? w273.supCap : V272.supCap))) { /* v273 지원 상한도 가중치 */
+        v272t.supDenied += 1; continue;
+      }
+      if (st === 'wide' && v272Count(p, 'wide') >= 1) {
+        v272t.wideDenied += 1; continue;
+      }
+      return st;
+    }
+    return null;
+  }
+  /* 침투 진입 — 목표/지속은 기존 assignRuns와 같은 규칙(오프사이드 라인 기준) */
+  function v272EnterRun(p) {
+    var sh = shapeOf(p.side), dir = goalDir(p.side);
+    var defSide = p.side === 'home' ? 'away' : 'home';
+    var line = offsideLineY(defSide);
+    var tempo = V82.on ? v82TempoOf(p.side) : 1;
+    var low = (V146.on && v146Low(p.side)) ? 0.82 : 1;
+    var depth = (2.2 + v272Noise(p, 4) *
+      (((sh.name === 'attack' ? 7 : 5.5) * clamp(tempo, 0.9, 1.25)) - 2.2)) *
+      v275Cfg('runDepthK', 1); /* v275 침투 깊이 배율 */
+    p.runTo = {
+      x: clamp(p.x + (p.baseX < 50 ? 6 : -6) + (v272Noise(p, 5) - 0.5) * 8, 6, 94),
+      y: clamp(line - dir * depth * low, 4, WORLD_H - 4)
+    };
+    if (p.side === 'home' && touch.focus !== 'balance') {
+      p.runTo.x = clamp(p.runTo.x * 0.45 + TOUCH_FOCUS_X[touch.focus] * 0.55, 6, 94);
+      v20t.focusRun[touch.focus] += 1;
+    }
+    p.runT = (sh.name === 'attack' ? 1.9 : 1.5) * clamp(tempo, 0.92, 1.18) * v275Cfg('runDurK', 1); /* v275 */
+    p.run272 = true; p.runFresh272 = true;
+    v272t.runEnter += 1;
+    if (v272Noise(p, 6) < 0.5) { bubbleUnique(p, '🏃 침투!', '#c3a6ff', 1.1); }
+  }
+  /* 지원 슬롯 — 기존 assignSupport의 좌/우/전방 삼각 기하를 개인 슬롯으로.
+     같은 슬롯에 둘이 서면 옆으로 벌려 각도를 나눈다. */
+  function v272SupportSlot(p) {
+    var carrier = ball.carrier;
+    if (!carrier || carrier.side !== p.side) { return; }
+    if (!p.slot272 || p.slotCar272 !== carrier) {
+      p.slot272 = p.x < carrier.x - 4 ? 'L' : (p.x > carrier.x + 4 ? 'R' : 'F');
+      p.slotCar272 = carrier;
+    }
+    var idx = 0, i, q;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q !== p && q.side === p.side && q.st271 === 'support' && q.slot272 === p.slot272) { idx += 1; }
+    }
+    var dir = goalDir(p.side);
+    var gap = styleOf(p.side).supportGap * 1.32;
+    var tiki = V69.on && styleOf(p.side).shortBias >= 1.2;
+    if (tiki) { gap *= V69.tikiGapK; }
+    var off = idx * 7 * (idx % 2 ? 1 : -1);
+    if (p.slot272 === 'L') {
+      p.support = { x: clamp(carrier.x - gap * 0.85 + off, 5, 95),
+        y: clamp(carrier.y + dir * (tiki ? 2.5 : 4) + (p.y > carrier.y ? 3 : -3), 5, WORLD_H - 5) };
+    } else if (p.slot272 === 'R') {
+      p.support = { x: clamp(carrier.x + gap * 0.85 + off, 5, 95),
+        y: clamp(carrier.y - dir * (tiki ? 1.5 : 3), 5, WORLD_H - 5) };
+    } else if (tiki) {
+      p.support = { x: clamp(carrier.x + (p.x < 50 ? -9 : 9) + off, 6, 94),
+        y: clamp(carrier.y + dir * gap * 1.02, 6, WORLD_H - 6) };
+    } else {
+      var lowSup = v146Low(p.side) ? 0.62 : 1;
+      p.support = { x: clamp(carrier.x + (p.x < 50 ? 3 : -3) + off, 5, 95),
+        y: clamp(carrier.y + dir * gap * 1.15 * lowSup, 5, WORLD_H - 5) };
+    }
+    p.supportT = 0.9; p.sup272 = true;
+  }
+  /* 폭 유지 슬롯 — 레인 고정, 공 쪽으로 딸려가지 않는다 */
+  function v272WideSlot(p, a) {
+    var sign = p.baseX < 50 ? -1 : 1;
+    var off = clamp(Math.max(Math.abs(a.x - 50), V272.wideFloor), 0, V272.wideCapX);
+    var prog = progressOf(p.side, ball.y);
+    p.wide272 = {
+      x: clamp(50 + sign * off, 3, 97),
+      y: clamp(a.y + goalDir(p.side) * clamp((prog - 0.5) * 10, -4, 6), 3, WORLD_H - 3)
+    };
+  }
+  /* ── v273 전환 상태 ──
+     전환 창은 기존 타이머를 그대로 읽는다: 잃은 팀 recoverT(2.1초), 얻은 팀
+     trans.t(5초)/counterT(역습 창)/v69Counter(역습 철학). 타이머·판정 무변경. */
+  function v273Trans(p) {
+    return {
+      def: play.recoverT > 0 && play.recoverSide === p.side,
+      atk: (trans.t > 0 && trans.side === p.side) ||
+        (play.counterT > 0 && play.counterSide === p.side) ||
+        (V69.on && v69Counter.t > 0 && v69Counter.side === p.side)
+    };
+  }
+  function v273Count(p, st) {
+    var n = 0, i, q;
+    for (i = 0; i < players.length; i++) {
+      q = players[i];
+      if (q !== p && !q.off && q.side === p.side && q.st271 === st) { n += 1; }
+    }
+    return n;
+  }
+  /* 아웃렛 슬롯 — 상대 수비 라인 어깨(오프사이드 라인 뒤)에서 역습 출구를 연다 */
+  function v273OutletSlot(p, a) {
+    var dir = goalDir(p.side), w = v273Weights(p.side);
+    var line = supportLineY(p.side);
+    p.outlet273 = {
+      x: clamp(50 + (p.baseX - 50) * 1.08, 6, 94),
+      y: clamp(line - dir * clamp(4.2 - (w.outlet - 1) * 4, 2.4, 5.5),
+        4, WORLD_H - 4)
+    };
+    void a;
+  }
+  /* 전환 창에서의 개인 선택. 해당 없으면 null(기존 상태 선택으로) */
+  function v273Choose(p, a, defending) {
+    var tr = v273Trans(p), w = v273Weights(p.side), g = groupOf(p);
+    var dir = goalDir(p.side);
+    if (defending && tr.def) {
+      if (p.pressNow) {
+        /* 카운터프레스: 가중치·거리 점수가 임계를 넘고 상한 안일 때만 달려든다.
+           게겐프레싱/공격 작전/전방 압박 지시는 통과 인원이 늘고, 수비 작전·
+           소극 압박 지시는 가까운 1명만(또는 0명) 가고 나머지는 즉시 복귀한다. */
+        var dBall = Math.hypot(p.x - ball.x, p.y - ball.y);
+        var cs = w.cpress * 42 - dBall * 0.9 +
+          (g === 'FW' ? 6 : (g === 'MF' ? 3 : 0)) + v272Noise(p, 7) * 8;
+        /* v274 — 근거리 압박 담당자는 점수와 무관하게 카운터프레스 보장
+           (수비 작전에서 담당자가 복귀해 캐리어가 무압박 전진하던 문제) */
+        var guarantee274 = v274On() && dBall <= v275Cfg('cpressDist', V274.cpressDist);
+        if ((cs > v274Cfg(V273, 'cpressTh') || guarantee274) &&
+            v273Count(p, 'cpress') < w.cpressCap) {
+          if (guarantee274 && cs <= v274Cfg(V273, 'cpressTh')) {
+            v274t.cpressGuarantee += 1;
+          }
+          return 'cpress';
+        }
+        if (simTime - (p.cpressDeniedAt273 || -9) > 2) {
+          v273t.cpressDenied += 1; p.cpressDeniedAt273 = simTime;
+        }
+        return 'retreat';
+      }
+      /* 최전방은 복귀하지 않고 아웃렛으로 남는다(역습 출구) */
+      if (g === 'FW' && w.outlet >= 0.95 &&
+          v273Count(p, 'outlet') < w.outletCap) { return 'outlet'; }
+      /* 자리에서 벗어나 있으면 즉시 복귀, 이미 자리면 블록 */
+      var latR = Math.abs(p.x - a.x), depR = (p.y - a.y) * dir;
+      var hystR = p.st271 === 'retreat' ? 0.62 : 1; /* 복귀 중이면 자리 근처까지 유지 */
+      if (latR > v274Cfg(V273, 'retreatLat') * hystR / w.retreat ||
+          depR > v274Cfg(V273, 'retreatDepth') * hystR / w.retreat ||
+          Math.hypot(p.x - a.x, p.y - a.y) > 24 * hystR / w.retreat) { return 'retreat'; }
+      return 'block';
+    }
+    if (!defending && tr.atk) {
+      /* 역습 아웃렛/침투: 침투(run)·지원·폭은 v272 선택이 먼저고, 여기서
+         최전방·2선이 라인 어깨 출구를 연다. 상한은 아웃렛 가중치가 정한다. */
+      if ((g === 'FW' || p.pos === 'AM' || p.pos === 'LM' || p.pos === 'RM') &&
+          progressOf(p.side, p.y) > 0.30) {
+        var os = w.outlet * 36 + progressOf(p.side, p.y) * 12 +
+          v272Noise(p, 8) * 8 + (p.st271 === 'outlet' ? 14 : 0);
+        if (os > v274Cfg(V273, 'outletTh')) {
+          if (v273Count(p, 'outlet') < w.outletCap || p.st271 === 'outlet') {
+            return 'outlet';
+          }
+          if (simTime - (p.outletDeniedAt273 || -9) > 2) {
+            v273t.outletDenied += 1; p.outletDeniedAt273 = simTime;
+          }
+        }
+      }
+    }
+    return null;
+  }
+  function v271Choose(p, a) {
+    var defending = p.side !== play.atkSide;
+    /* v273 — 전환 창에서는 카운터프레스/즉시 복귀/아웃렛을 먼저 고른다 */
+    if (v273On() && defending) {
+      var s273d = v273Choose(p, a, true);
+      if (s273d) { return s273d; }
+    }
+    if (defending && p.pressNow) { return 'press'; }
+    /* v272 — 공격 시 침투/지원/폭 유지를 선수 개인 선택으로 먼저 묻는다 */
+    if (!defending && v272On()) {
+      var s272 = v272Choose(p, a);
+      if (s272) { return s272; }
+      /* v273 — 침투/지원/폭이 아니면 역습 아웃렛을 묻는다 */
+      if (v273On()) {
+        var s273a = v273Choose(p, a, false);
+        if (s273a) { return s273a; }
+      }
+    }
+    var dir = goalDir(p.side);
+    var lat = Math.abs(p.x - a.x);
+    var depthErr = defending ? (p.y - a.y) * dir : (a.y - p.y) * dir;
+    var dist = Math.hypot(p.x - a.x, p.y - a.y);
+    /* 복귀 히스테리시스: 들어갈 땐 멀리 벗어났을 때, 나올 땐 자리 근처까지 */
+    if (p.st271 === 'recover' && dist > v274Cfg(V271, 'recoverExit')) { return 'recover'; }
+    /* 최전방 아웃렛(수비 시)·최후방 레스트(공격 시)는 깊이 이탈이 역할이라 복귀 대상 아님 */
+    var g271 = groupOf(p);
+    var depthExempt = (defending && g271 === 'FW') || (!defending && g271 === 'DF');
+    /* v272 — 포메이션 복귀 가중치: 4-4-2 측면 자원은 더 일찍 자리로 복귀한다 */
+    var latTh = v274Cfg(V271, 'recoverLat');
+    if (defending && v272On() && (p.pos === 'LB' || p.pos === 'RB' || p.pos === 'LWB' ||
+        p.pos === 'RWB' || p.pos === 'LM' || p.pos === 'RM' ||
+        p.pos === 'LWF' || p.pos === 'RWF')) {
+      latTh = v274Cfg(V271, 'recoverLat') / v272FormW(p.side).recover;
+    }
+    /* v273 — 복귀 가중치: 수비 작전·소극 압박은 더 일찍, 공격 작전은 늦게 복귀 */
+    var recW273 = v273On() ? v273Weights(p.side).recover : 1;
+    latTh /= recW273;
+    if (lat > latTh || (!depthExempt && depthErr > v274Cfg(V271, 'recoverDepth') / recW273) ||
+        dist > 38 / recW273) { return 'recover'; }
+    return defending ? 'block' : 'hold';
+  }
+  function v271StatePass(dt) {
+    if (play.phase !== 'play') {
+      for (var r = 0; r < players.length; r++) {
+        players[r].st271 = null;
+        /* v272 — 세트피스 진입 시 상태 소유 해제(대형은 세트피스 시스템 담당) */
+        if (players[r].sup272) { players[r].support = null; players[r].supportT = 0; }
+        players[r].sup272 = false; players[r].run272 = false; players[r].slot272 = null;
+        players[r].outlet273 = null; /* v273 */
+      }
+      return;
+    }
+    if (!v271On()) { return; }
+    var i, j, p, q;
+    /* 상태 분포 계측(0.25초 샘플) */
+    var sample = simTime - v271t._last >= 0.25;
+    if (sample) { v271t._last = simTime; v271t.sampleN += 1; }
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (p.off || isGK(p) || p === ball.carrier) {
+        p.st271 = null;
+        if (p.sup272) { p.support = null; p.supportT = 0; p.sup272 = false; p.slot272 = null; }
+        p.run272 = false;
+        continue;
+      }
+      /* v272 소유 정리: 공수 교체·침투 종료(쿨다운 시작)·지원 만료 */
+      if (v272On()) {
+        if (p.side !== play.atkSide && (p.sup272 || p.run272)) {
+          if (p.sup272) { p.support = null; p.supportT = 0; }
+          p.sup272 = false; p.run272 = false; p.slot272 = null;
+        }
+        if (p.run272 && !(p.runT > 0.15)) {
+          p.run272 = false;
+          p.runCool272 = simTime + v274Cfg(V272, 'runCool') * (0.7 + v241Hash(p) * 0.6);
+        }
+        if (p.sup272 && p.st271 !== 'support' && !(p.supportT > 0)) {
+          p.sup272 = false; p.slot272 = null;
+        }
+      }
+      if (!v271Eligible(p)) {
+        var keep272 = v272On() && p.side === play.atkSide &&
+          ((p.st271 === 'support' && p.sup272) || p.st271 === 'wide' ||
+           (p.st271 === 'run' && p.run272));
+        if (!keep272) { p.st271 = 'legacy'; }
+        if (sample && v271t.states[p.st271] != null) { v271t.states[p.st271] += 1; }
+        continue;
+      }
+      var a = v271Anchor(p);
+      /* v273 — 전환 창 시작/종료와 전술 가중치 변경(작전·철학·터치라인)도 사건 전이 */
+      var trKey273 = null, wKey273 = null;
+      if (v273On()) {
+        var tr273 = v273Trans(p);
+        trKey273 = (tr273.def ? 'd' : '') + (tr273.atk ? 'a' : '');
+        wKey273 = effTactic(p.side) + '|' + styleKeyOf(p.side) + '|' +
+          (p.side === 'home' ? touch.pressing + '|' + touch.line + '|' + touch.focus +
+            '|' + ctacN('press') + '|' + ctacN('line') + '|' + ctacN('wide') : '');
+      }
+      var event = !p.st271 || p.st271 === 'legacy' ||
+        p.stAtk271 !== play.atkSide || !!p.stPress271 !== !!p.pressNow ||
+        (v273On() && (p.stTrans273 !== trKey273 || p.stWKey273 !== wKey273));
+      var due = simTime >= (p.stNext271 || 0) ||
+        /* v272 — 지원 중 캐리어가 바뀌면 즉시 재판단(새 캐리어 기준 슬롯) */
+        (v272On() && p.st271 === 'support' && p.stCarrier272 !== ball.carrier);
+      if (event || due) {
+        var want = v271Choose(p, a);
+        var age = simTime - (p.stSince271 || -9);
+        /* 최소 지속: 사건 전이가 아니면 상태가 프레임마다 뒤집히지 않게 */
+        if (!event && p.st271 && want !== p.st271 && age < v274Cfg(V271, 'dwell')) { want = p.st271; }
+        if (want !== p.st271) {
+          v271t.transitions += 1;
+          if (event) { v271t.eventTrans += 1; }
+          var prev271 = p.st271;
+          p.st271 = want; p.stSince271 = simTime;
+          /* v272 진입/이탈 부수효과 */
+          if (v272On()) {
+            if (prev271 === 'support' && want !== 'support') {
+              p.support = null; p.supportT = 0; p.sup272 = false; p.slot272 = null;
+            }
+            if (prev271 === 'run' && want !== 'run' && p.run272) {
+              p.run272 = false;
+              p.runCool272 = simTime + v274Cfg(V272, 'runCool') * (0.7 + v241Hash(p) * 0.6);
+            }
+            if (want === 'run' && prev271 !== 'run') { v272EnterRun(p); }
+            if (want === 'support' && prev271 !== 'support') {
+              v272t.supEnter += 1; p.supFresh272 = true;
+            }
+            if (want === 'wide' && prev271 !== 'wide') { v272t.wideEnter += 1; }
+          }
+          /* v273 전환 상태 진입 계측(팀별 분리 — 작전별 측정용) */
+          if (v273On() && want !== prev271) {
+            if (want === 'cpress') { v273t.cpressEnter += 1; v273t.bySide[p.side].cpress += 1; }
+            else if (want === 'retreat') { v273t.retreatEnter += 1; v273t.bySide[p.side].retreat += 1; }
+            else if (want === 'outlet') { v273t.outletEnter += 1; v273t.bySide[p.side].outlet += 1; }
+            else if (want === 'run' && v273Trans(p).atk) {
+              v273t.outletRunEnter += 1; v273t.bySide[p.side].runTrans += 1;
+            }
+          }
+        }
+        p.stAtk271 = play.atkSide; p.stPress271 = !!p.pressNow;
+        p.stTrans273 = trKey273; p.stWKey273 = wKey273; /* v273 */
+        p.stCarrier272 = ball.carrier;
+        /* v272 — 지원/폭 슬롯은 재판단 틱마다 현재 캐리어·공 위치로 갱신 */
+        if (v272On() && p.st271 === 'support') { v272SupportSlot(p); }
+        if (v272On() && p.st271 === 'wide') { v272WideSlot(p, a); }
+        if (v273On() && p.st271 === 'outlet') { v273OutletSlot(p, a); } /* v273 */
+        /* 재판단 틱: 선수별 위상 분산(결정적 해시, RNG 무사용) */
+        var h = v241Hash(p);
+        /* 수비 중엔 재판단이 빨라야 블록이 공을 놓치지 않는다(0.3~0.55초) */
+        var tickMax271 = (p.st271 === 'cpress' || p.st271 === 'retreat' ||
+            p.st271 === 'outlet') ? (v274On() ? V274.transTickMax : 0.45)
+          : (p.side !== play.atkSide ? (v274On() ? V274.defTickMax : 0.55)
+          : (p.st271 === 'support' ? 0.5
+          : ((p.st271 === 'run' || p.st271 === 'wide') ? 0.75
+            : v274Cfg(V271, 'tickMax'))));
+        p.stNext271 = simTime + v274Cfg(V271, 'tickMin') +
+          ((h * 7.13 + simTime * 0.37) % 1) *
+            (tickMax271 - v274Cfg(V271, 'tickMin'));
+        v271t.reticks += 1;
+        /* 상태 목표 커밋 — 다음 틱까지 이 지점을 향해 움직인다 */
+        var lx = p.tx, ly = p.ty, g = groupOf(p), k;
+        if (p.st271 === 'recover') {
+          /* 앵커 직행이 아니라 레거시와 반반 — 복귀 중에도 마킹·블록 동선을 버리지 않는다 */
+          var rb275 = v275Cfg('recoverBlend', 0.5);
+          p.stTx271 = clamp(lx * (1 - rb275) + a.x * rb275, 3, 97);
+          p.stTy271 = clamp(ly * (1 - rb275) + a.y * rb275, 3, WORLD_H - 3);
+        }
+        else if (p.st271 === 'press' || p.st271 === 'cpress') {
+          p.stTx271 = lx; p.stTy271 = ly; /* v273 카운터프레스도 공 실시간 추적 */
+        }
+        else if (p.st271 === 'retreat') {
+          /* v273 즉시 복귀: recover(반반)보다 앵커를 강하게 당긴다 */
+          var tb275 = v275Cfg('retreatBlend', 0.75);
+          p.stTx271 = clamp(lx * (1 - tb275) + a.x * tb275, 3, 97);
+          p.stTy271 = clamp(ly * (1 - tb275) + a.y * tb275, 3, WORLD_H - 3);
+        }
+        else if (p.st271 === 'outlet' && p.outlet273) {
+          var ob275 = v275Cfg('outletBlend', 0.65);
+          p.stTx271 = clamp(lx * (1 - ob275) + p.outlet273.x * ob275, 3, 97);
+          p.stTy271 = clamp(ly * (1 - ob275) + p.outlet273.y * ob275, 3, WORLD_H - 3);
+        }
+        else if (p.st271 === 'run' && p.runTo) {
+          /* 진입 프레임은 레거시에 침투 블렌드가 아직 없어 직접 섞고,
+             이후 틱은 레거시 목표(침투 블렌드 포함) 스냅샷을 커밋한다 */
+          if (p.runFresh272) {
+            p.stTx271 = clamp(lx * 0.34 + p.runTo.x * 0.66, 3, 97);
+            p.stTy271 = clamp(ly * 0.34 + p.runTo.y * 0.66, 3, WORLD_H - 3);
+            p.runFresh272 = false;
+          } else { p.stTx271 = lx; p.stTy271 = ly; }
+        }
+        else if (p.st271 === 'support' && p.support) {
+          var sb275 = v275Cfg('supBlend', 0.65);
+          p.stTx271 = clamp(lx * (1 - sb275) + p.support.x * sb275, 3, 97);
+          p.stTy271 = clamp(ly * (1 - sb275) + p.support.y * sb275, 3, WORLD_H - 3);
+          p.supFresh272 = false;
+        }
+        else if (p.st271 === 'wide' && p.wide272) {
+          p.stTx271 = clamp(lx * 0.2 + p.wide272.x * 0.8, 3, 97);
+          p.stTy271 = clamp(ly * 0.35 + p.wide272.y * 0.65, 3, WORLD_H - 3);
+        }
+        else {
+          k = p.st271 === 'hold'
+            ? (g === 'DF' ? v274Cfg(V271, 'holdDF') : (g === 'MF' ? v274Cfg(V271, 'holdMF') : v274Cfg(V271, 'holdFW')))
+            : (g === 'DF' ? v274Cfg(V271, 'blockDF') : (g === 'MF' ? v274Cfg(V271, 'blockMF') : v274Cfg(V271, 'blockFW')));
+          /* 개인 오프셋: 앵커 좌표 그대로 서지 않게 선수마다 다른 자리 */
+          var ox = (h - 0.5) * 4, oy = (((h * 13.7) % 1) - 0.5) * 3;
+          p.stTx271 = clamp(lx * (1 - k) + (a.x + ox) * k, 3, 97);
+          p.stTy271 = clamp(ly * (1 - k) + (a.y + oy) * k, 3, WORLD_H - 3);
+        }
+        v271t.shiftSum += Math.hypot(p.stTx271 - lx, p.stTy271 - ly);
+        v271t.shiftN += 1;
+      }
+      if (sample && v271t.states[p.st271] != null) { v271t.states[p.st271] += 1; }
+      /* 압박은 공을 실시간 추적, 나머지는 커밋 목표 유지 */
+      if (p.st271 !== 'press' && p.st271 !== 'cpress' && p.stTx271 != null) {
+        p.tx = p.stTx271; p.ty = p.stTy271;
+      }
+    }
+    /* v272 동시 인원 계측(토글 무관 — 롤백과 같은 정의로 비교) + 지원 표시 목록 */
+    if (sample) {
+      var cRun = 0, cSup = 0, cWide = 0, cAll = 0;
+      for (i = 0; i < players.length; i++) {
+        p = players[i];
+        if (p.off || isGK(p) || p.side !== play.atkSide) { continue; }
+        if (p.run272 && p.runT > 0.15) { cRun += 1; }
+        if (p.runT > 0.15) { cAll += 1; }
+        if (p.st271 === 'support') { cSup += 1; }
+        if (p.st271 === 'wide') { cWide += 1; }
+      }
+      v272t.sampleN += 1;
+      v272t.concRunSum += cRun; v272t.concSupSum += cSup;
+      v272t.concWideSum += cWide; v272t.concAllRunSum += cAll;
+      if (cRun > v272t.concRunMax) { v272t.concRunMax = cRun; }
+    }
+    /* v273 전환 상태 동시 인원 계측 */
+    if (sample) {
+      var cCp = 0, cRt = 0, cOl = 0;
+      for (i = 0; i < players.length; i++) {
+        p = players[i];
+        if (p.off || isGK(p)) { continue; }
+        if (p.st271 === 'cpress') { cCp += 1; }
+        else if (p.st271 === 'retreat') { cRt += 1; }
+        else if (p.st271 === 'outlet') { cOl += 1; }
+      }
+      v273t.sampleN += 1;
+      v273t.concCpressSum += cCp; v273t.concRetreatSum += cRt;
+      v273t.concOutletSum += cOl;
+    }
+    if (v272On()) {
+      play.supList = players.filter(function (q) {
+        return !q.off && q.side === play.atkSide && q.st271 === 'support';
+      });
+    }
+    /* 간격 제약(상태 목표 단계의 제약으로 흡수) — 커밋 목표는 건드리지 않고
+       이번 프레임 목표만 밀어낸다. 마킹 쌍 제외. */
+    for (i = 0; i < players.length; i++) {
+      p = players[i];
+      if (!p.st271 || p.st271 === 'legacy' || p.st271 === 'press' ||
+          p.st271 === 'cpress' || p.st271 === 'run' || p.st271 === 'support') { continue; }
+      for (j = i + 1; j < players.length; j++) {
+        q = players[j];
+        if (!q.st271 || q.st271 === 'legacy' || q.st271 === 'press' ||
+            q.st271 === 'cpress' || q.st271 === 'run' || q.st271 === 'support') { continue; }
+        if (p.mark === q || q.mark === p) { continue; }
+        var minD = p.side === q.side ? v274Cfg(V271, 'sep') : v274Cfg(V271, 'sepOpp');
+        var dx = q.tx - p.tx, dy = q.ty - p.ty, d = Math.hypot(dx, dy);
+        if (d >= minD) { continue; }
+        if (d < 0.01) { dx = (i % 2 ? 1 : -1); dy = (j % 2 ? 0.6 : -0.6); d = Math.hypot(dx, dy); }
+        var push = Math.min((minD - d) / 2, 1.4);
+        p.tx = clamp(p.tx - dx / d * push, 3, 97);
+        p.ty = clamp(p.ty - dy / d * push, 3, WORLD_H - 3);
+        q.tx = clamp(q.tx + dx / d * push, 3, 97);
+        q.ty = clamp(q.ty + dy / d * push, 3, WORLD_H - 3);
+      }
+    }
+    void dt;
   }
   /* ── 제안 실험 3종 (v263: ③ fkDirect만 기본 켜짐 — 호진님 채택 2026-12-25,
         ① comeback·② wide는 A/B 비추천이라 기본 꺼짐 유지, 재측정용 토글로만 남김) ──
@@ -27924,10 +28787,25 @@
     if (typeof V266 !== 'undefined' && V266.on && V266.verStamp) {
       ctx.save(); ctx.font = '700 9px system-ui, sans-serif'; ctx.textAlign = 'right';
       ctx.fillStyle = 'rgba(234,255,208,0.55)';
-      ctx.fillText((typeof V270 !== 'undefined' && V270.on) ? 'v270' :
+      ctx.fillText((typeof V275 !== 'undefined' && V275.on &&
+          typeof V274 !== 'undefined' && V274.on &&
+          typeof V273 !== 'undefined' && V273.on &&
+          typeof V272 !== 'undefined' && V272.on &&
+          typeof V271 !== 'undefined' && V271.on) ? 'v276' :
+        ((typeof V274 !== 'undefined' && V274.on &&
+          typeof V273 !== 'undefined' && V273.on &&
+          typeof V272 !== 'undefined' && V272.on &&
+          typeof V271 !== 'undefined' && V271.on) ? 'v274' :
+        ((typeof V273 !== 'undefined' && V273.on &&
+          typeof V272 !== 'undefined' && V272.on &&
+          typeof V271 !== 'undefined' && V271.on) ? 'v273' :
+        ((typeof V272 !== 'undefined' && V272.on &&
+          typeof V271 !== 'undefined' && V271.on) ? 'v272' :
+        ((typeof V271 !== 'undefined' && V271.on) ? 'v271' :
+        ((typeof V270 !== 'undefined' && V270.on) ? 'v270' :
         ((typeof V269 !== 'undefined' && V269.on) ? 'v269' :
         ((typeof V268 !== 'undefined' && V268.on) ? 'v268' :
-        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266'))), W - 6, H - 6); ctx.restore();
+        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266')))))))), W - 6, H - 6); ctx.restore();
     }          /* v105 — 배속 미니 초상화 컷인 */
 
     /* v17 — 관중석 반짝임·깃발 (화면 고정 레이어) */
@@ -31915,6 +32793,98 @@
       defDepthMean: avg270(t.defDepthSum, t.defDepthN),
       atkFwProgMean: avg270(t.atkFwSum, t.atkFwN),
       ballCrowdMean: avg270(t.ballCrowdSum, t.ballCrowdN) } }));
+  };
+  M.qaV271 = function (on, tune) {
+    if (on != null) { V271.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k271 in tune) { if (V271.hasOwnProperty(k271)) { V271[k271] = tune[k271]; } } }
+    return V271;
+  };
+  M.v271 = function () {
+    var t = v271t, tot = 0, k;
+    for (k in t.states) { tot += t.states[k]; }
+    var dist = {};
+    for (k in t.states) { dist[k] = tot ? Math.round(t.states[k] / tot * 1000) / 10 : null; }
+    return JSON.parse(JSON.stringify({ cfg: V271, t: {
+      transitions: t.transitions, reticks: t.reticks, eventTrans: t.eventTrans,
+      shiftMean: t.shiftN ? Math.round(t.shiftSum / t.shiftN * 100) / 100 : null,
+      stateDistPct: dist,
+      now: players.filter(function (q) { return !q.off && !isGK(q); })
+        .map(function (q) { return { n: q.name, pos: q.pos, side: q.side, st: q.st271 }; })
+    } }));
+  };
+  M.qaV272 = function (on, tune) {
+    if (on != null) { V272.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k272 in tune) { if (V272.hasOwnProperty(k272)) { V272[k272] = tune[k272]; } } }
+    return V272;
+  };
+  M.v272 = function () {
+    var t = v272t, tot = 0, k;
+    for (k in v271t.states) { tot += v271t.states[k]; }
+    var dist = {};
+    for (k in v271t.states) { dist[k] = tot ? Math.round(v271t.states[k] / tot * 1000) / 10 : null; }
+    function avg272(a) { return t.sampleN ? Math.round(a / t.sampleN * 100) / 100 : null; }
+    return JSON.parse(JSON.stringify({ cfg: V272, on: v272On() ? 1 : 0, t: {
+      runEnter: t.runEnter, runDenied: t.runDenied,
+      supEnter: t.supEnter, supDenied: t.supDenied,
+      wideEnter: t.wideEnter, wideDenied: t.wideDenied,
+      legacyRunSkip: t.legacyRunSkip, legacySupSkip: t.legacySupSkip,
+      legacyRunEnter: t.legacyRunEnter, legacySupEnter: t.legacySupEnter,
+      concRunMean: avg272(t.concRunSum), concRunMax: t.concRunMax,
+      concSupMean: avg272(t.concSupSum), concWideMean: avg272(t.concWideSum),
+      concAllRunMean: avg272(t.concAllRunSum),
+      stateDistPct: dist, formW: t.formW,
+      now: players.filter(function (q) { return !q.off && !isGK(q); })
+        .map(function (q) { return { n: q.name, pos: q.pos, side: q.side, st: q.st271 }; })
+    } }));
+  };
+  M.qaV273 = function (on, tune) {
+    if (on != null) { V273.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k273 in tune) { if (V273.hasOwnProperty(k273)) { V273[k273] = tune[k273]; } } }
+    return V273;
+  };
+  M.v273 = function () {
+    var t = v273t, tot = 0, k;
+    for (k in v271t.states) { tot += v271t.states[k]; }
+    var dist = {};
+    for (k in v271t.states) { dist[k] = tot ? Math.round(v271t.states[k] / tot * 1000) / 10 : null; }
+    function avg273(a) { return t.sampleN ? Math.round(a / t.sampleN * 100) / 100 : null; }
+    if (v273On()) { v273Weights('home'); v273Weights('away'); }
+    return JSON.parse(JSON.stringify({ cfg: V273, on: v273On() ? 1 : 0, t: {
+      cpressEnter: t.cpressEnter, retreatEnter: t.retreatEnter,
+      outletEnter: t.outletEnter, cpressDenied: t.cpressDenied,
+      outletDenied: t.outletDenied, outletRunEnter: t.outletRunEnter,
+      concCpressMean: avg273(t.concCpressSum),
+      concRetreatMean: avg273(t.concRetreatSum),
+      concOutletMean: avg273(t.concOutletSum),
+      bySide: t.bySide, weights: t.weights, weightsStart: t.weightsStart,
+      stateDistPct: dist,
+      pressCap: { home: pressConfig('home').n, away: pressConfig('away').n },
+      now: players.filter(function (q) { return !q.off && !isGK(q); })
+        .map(function (q) { return { n: q.name, pos: q.pos, side: q.side, st: q.st271 }; })
+    } }));
+  };
+  M.qaV275 = function (on, tune) {
+    if (on != null) { V275.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k275 in tune) { if (V275.hasOwnProperty(k275)) { V275[k275] = tune[k275]; } } }
+    return V275;
+  };
+  M.v275 = function () {
+    if (v273On()) { v273Weights('home'); v273Weights('away'); }
+    return JSON.parse(JSON.stringify({ cfg: V275, on: v275On() ? 1 : 0, t: {
+      defWeights: v275t.defWeights, weights: v275t.weights,
+      pressCap: { home: pressConfig('home').n, away: pressConfig('away').n } } }));
+  };
+  M.qaV274 = function (on, tune) {
+    if (on != null) { V274.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k274 in tune) { if (V274.hasOwnProperty(k274)) { V274[k274] = tune[k274]; } } }
+    return V274;
+  };
+  M.v274 = function () {
+    if (v273On()) { v273Weights('home'); v273Weights('away'); }
+    return JSON.parse(JSON.stringify({ cfg: V274, on: v274On() ? 1 : 0, t: {
+      cpressGuarantee: v274t.cpressGuarantee, defWeights: v274t.defWeights,
+      weights: v273t.weights, weightsStart: v273t.weightsStart,
+      pressCap: { home: pressConfig('home').n, away: pressConfig('away').n } } }));
   };
   /* v269 — 전술 패널/해설 기록을 연 동안 경기 일시정지(game.js에서 호출).
      이미 멈춰 있었으면(하프타임 등) 건드리지 않고, 닫을 때 우리가 멈춘 것만 재개한다. */
