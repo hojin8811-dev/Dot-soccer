@@ -7035,6 +7035,7 @@
     v273t = blankV273(); /* v273 */
     v274t = blankV274(); /* v274 */
     v275t = blankV275(); /* v275 */
+    v278t = blankV278(); /* v278 */
     for (var di258r = 0; di258r < players.length; di258r++) { players[di258r].disp258 = null; }
     pendingKick257 = null;
     v159Reset();                  /* v159 — 체력·문전 혼전 계측 */
@@ -10119,6 +10120,7 @@
     if (typeof v265WidthPass === 'function') { v265WidthPass(); v265Sample(); } /* v265 폭 유지·계측 */
     if (typeof v270StructurePass === 'function') { v270StructurePass(); } /* v270 구조 개편 */
     if (typeof v271StatePass === 'function') { v271StatePass(dt); } /* v271 상태 골격 1단계 */
+    if (typeof v278FarBoxPass === 'function') { v278FarBoxPass(); } /* v278 반대편 골문 앞 펼치기+계측 */
     v241Sample(dt);
     void dt;
   }
@@ -15393,7 +15395,14 @@
         typeof v275On === 'function' && v275On() && V275[key] != null) {
       return V275[key];
     }
-    return (v274On() && V274[key] != null) ? V274[key] : base[key];
+    var v274val = (v274On() && V274[key] != null) ? V274[key] : base[key];
+    /* v278 — 유지/블록 앵커 블렌드 약화(상태 손잡이, 롤백 시 원래값) */
+    if (typeof V278 !== 'undefined' && V278.on && V278.blendK !== 1 &&
+        (key === 'holdDF' || key === 'holdMF' || key === 'holdFW' ||
+         key === 'blockDF' || key === 'blockMF' || key === 'blockFW')) {
+      return v274val * V278.blendK;
+    }
+    return v274val;
   }
   function blankV274() {
     return { cpressGuarantee: 0, defWeights: null };
@@ -15443,6 +15452,81 @@
   var V277 = { on: 1, isolateLabel: 1, goalPlate: 1, cornerCam: 1 };
   function v277On() { return typeof V277 !== 'undefined' && V277 && V277.on; }
   var v277t = { isolateShown: 0, isolateHidden: 0, goalPlate: 0, cornerCam: 0 };
+  /* v278 — 호진님 결정 1·2·3 (2026-12-26): ① 득실·슛·xG 목표 범위
+     (3.1~3.4 / 20~22 / 3.2~3.5) 진입 — 상태 손잡이는 v275 후보 12종 +
+     v278 문턱 상향 실험(20시드 슛 23.7→24.9·xG 3.80→4.26)까지 전부
+     악화라, 마지막 수단으로 판정 확률을 최소 조정한다:
+     캐리어 슛 선택 효용 shotUtilK + 슛 xG(표시·골 추첨 공통) xgK.
+     ② 공 반대편 자기 골문 앞 뭉침 — 공이 먼 쪽(progress>0.60)일 때
+     자기 골문 앞(깊이<farBoxDepth, |x-50|<26) 목표 인원을 farBoxCap명으로
+     제한하고 초과분은 전진+레인으로 펼친다(레스트 2명은 유지).
+     ③ 반칙 하향 — 몸싸움(foulDuel)·태클(foulBase) 판정 확률에 foulK.
+     qaV278(0) 롤백=v277 동작 그대로(계측만 유지). 세이브 필드 없음,
+     공 6.2px 유지, CSS 무변경. */
+  var V278 = { on: 1, shotUtilK: 0.72, xgK: 0.85, foulK: 0.78, blendK: 0.68,
+    farBoxCap: 2, farBoxDepth: 24, farBoxPush: 14 };
+  function v278On() { return typeof V278 !== 'undefined' && V278 && V278.on; }
+  function blankV278() {
+    return { sampleN: 0, _last: -9, farSum: 0, farMaxSum: 0, far3N: 0,
+      spread278: 0 };
+  }
+  var v278t = blankV278();
+  /* 반대편 골문 앞 인원 계측 — 토글 무관 같은 정의(A/B 비교용).
+     공이 그 골문에서 먼 쪽(골문 주인 팀 progress>0.60)인 샘플에서,
+     골문 앞(깊이<farBoxDepth, |x-50|<26)에 있는 양 팀 필드 선수를 센다
+     (영상 34초: 상대 아웃렛+레스트/마킹이 자기 골문에 몰린 그림). */
+  function v278Sample() {
+    if (play.phase !== 'play' || simTime - v278t._last < 0.25) { return; }
+    v278t._last = simTime;
+    var sides = ['home', 'away'], mx = 0, tot = 0, any = 0, si, i, p;
+    for (si = 0; si < 2; si++) {
+      var side = sides[si];
+      if (progressOf(side, ball.y) <= 0.60) { continue; }
+      any = 1;
+      var gy = ownGoalY(side), dr = goalDir(side), c = 0;
+      for (i = 0; i < players.length; i++) {
+        p = players[i];
+        if (p.off || isGK(p)) { continue; }
+        if ((p.y - gy) * dr < V278.farBoxDepth && Math.abs(p.x - 50) < 26) { c += 1; }
+      }
+      tot += c; if (c > mx) { mx = c; }
+    }
+    if (!any) { return; }
+    v278t.sampleN += 1; v278t.farSum += tot; v278t.farMaxSum += mx;
+    if (mx >= 3) { v278t.far3N += 1; }
+  }
+  /* ② 반대편 골문 앞 펼치기 — 상태 패스 뒤 목표만 다듬는다.
+     골문마다 farBoxCap명까지만 남기고(가장 깊은 선수 우선) 초과분은
+     중원 쪽으로 밀어 레인으로 펼친다. */
+  function v278FarBoxPass() {
+    v278Sample();
+    if (!v278On() || play.phase !== 'play') { return; }
+    var sides = ['home', 'away'], si, i, p;
+    for (si = 0; si < 2; si++) {
+      var side = sides[si];
+      if (progressOf(side, ball.y) <= 0.60) { continue; }
+      var gy = ownGoalY(side), dr = goalDir(side), cand = [];
+      for (i = 0; i < players.length; i++) {
+        p = players[i];
+        if (p.off || isGK(p) || p === ball.carrier ||
+            p === ball.receiver || p.pressNow || p.setPos || p.runT > 0.15 ||
+            p.throughRun || p.meetT > 0) { continue; }
+        var depth = (p.ty - gy) * dr;
+        if (depth < V278.farBoxDepth && Math.abs(p.tx - 50) < 26) {
+          cand.push({ p: p, depth: depth });
+        }
+      }
+      if (cand.length <= V278.farBoxCap) { continue; }
+      cand.sort(function (a, b) { return a.depth - b.depth; });
+      for (i = V278.farBoxCap; i < cand.length; i++) {
+        p = cand[i].p;
+        var wantDepth = V278.farBoxDepth + V278.farBoxPush;
+        p.ty = clamp(gy + dr * wantDepth, 3, WORLD_H - 3);
+        if (p.baseX != null) { p.tx = clamp(p.tx * 0.4 + p.baseX * 0.6, 3, 97); }
+        v278t.spread278 += 1;
+      }
+    }
+  }
   var ballTrail269 = [];
   var drawerPause269 = false; /* 전술 패널/해설 기록을 열어 멈춘 상태(일시정지 오버레이 숨김) */
   function goalSupp268() {
@@ -16957,6 +17041,7 @@
       if (p.arcShotT && simTime < p.arcShotT) { xg *= 1.3; }
       var uShot = xg * V216.wShot * (sty.shootBias || 1) * (distM < 25 ? V216.shotCloseK : (distM > 30 ? V216.shotFarK : 1))
         * (1 + ch226 * (distM < 27 ? 0.55 : 0.22)) * tac241K(side, 'shot') + tac241U(side, 'shot'); /* v226·v231 · v241 성향(곱셈+가산) */
+      if (typeof V278 !== 'undefined' && V278.on) { uShot *= V278.shotUtilK; } /* v278 슛 빈도 조정 */
       if (uShot > V216.shotFloor) { add('shot', uShot); }
     }
     /* ── 패스 전원 + 스루(공간) ── */
@@ -19555,6 +19640,7 @@
       xg *= gk228;
       if (v216t) { v216t.goal228++; }
     }
+    if (typeof V278 !== 'undefined' && V278.on) { xg *= V278.xgK; } /* v278 — 표시 xG·골 추첨 공통 스케일 */
     var goalRoll = chance(clamp(xg * V103.finK * V105.finK * (V216.on ? V216.goalK222 : 1), 0.01, 0.66)); /* v222 */
     /* v141b — 표시용 xG(dispXg). 골 추첨에 쓴 xg 는 빗나간 슛에 0.12 배가 걸린 '골 확률'이라,
        그대로 적으면 슈팅이 있는데도 결과서가 0.0 이 됐다(호진님 제보).
@@ -21546,6 +21632,7 @@
           if (typeof V265 !== 'undefined' && V265.on && V265.foulEarly && minute() < V265.foulEarlyMin) { prNow *= V265.foulEarlyK; } /* v265 초반 반칙 완화 */
           /* v156 ① — 박스 안 반칙은 곧바로 PK라서, 박스 안에서는 파울 확률을 1/3로 낮춘다 */
           if (boxR) { prNow *= V156.boxFoulK; v156t.boxDuel += 1; }
+          if (typeof V278 !== 'undefined' && V278.on) { prNow *= V278.foulK; } /* v278 반칙 하향 */
           if (chance(clamp(prNow, 0, 0.5))) { foul(defender, carrier); return; }
         }
         defender.lastPressT = simTime;
@@ -21748,6 +21835,7 @@
        토큰이 닿지 않았으면(0.95배 초과) 깔끔한 태클로만 처리한다. */
     if (typeof V266 !== 'undefined' && V266.on && V266.foulContact &&
         pxDist(defender.x, defender.y, carrier.x, carrier.y) > contactPx()) { foulP = 0; }
+    if (typeof V278 !== 'undefined' && V278.on) { foulP *= V278.foulK; } /* v278 반칙 하향 */
     if (chance(foulP)) {
       if (V98.on && V98.subOn) { v98t.ab.duelWin[carrier.side] += 1; }
       foul(defender, carrier);
@@ -28822,7 +28910,8 @@
     if (typeof V266 !== 'undefined' && V266.on && V266.verStamp) {
       ctx.save(); ctx.font = '700 9px system-ui, sans-serif'; ctx.textAlign = 'right';
       ctx.fillStyle = 'rgba(234,255,208,0.55)';
-      ctx.fillText((v277On() && typeof V275 !== 'undefined' && V275.on &&
+      ctx.fillText((v278On() && v277On()) ? 'v278' :
+        ((v277On() && typeof V275 !== 'undefined' && V275.on &&
           typeof V274 !== 'undefined' && V274.on &&
           typeof V273 !== 'undefined' && V273.on &&
           typeof V272 !== 'undefined' && V272.on &&
@@ -28845,7 +28934,7 @@
         ((typeof V270 !== 'undefined' && V270.on) ? 'v270' :
         ((typeof V269 !== 'undefined' && V269.on) ? 'v269' :
         ((typeof V268 !== 'undefined' && V268.on) ? 'v268' :
-        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266'))))))))), W - 6, H - 6); ctx.restore();
+        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266')))))))))), W - 6, H - 6); ctx.restore();
     }          /* v105 — 배속 미니 초상화 컷인 */
 
     /* v17 — 관중석 반짝임·깃발 (화면 고정 레이어) */
@@ -32910,6 +32999,23 @@
   };
   M.v277 = function () {
     return JSON.parse(JSON.stringify({ cfg: V277, on: v277On() ? 1 : 0, t: v277t }));
+  };
+  M.qaV278 = function (on, tune) {
+    if (on != null) { V278.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k278 in tune) { if (V278.hasOwnProperty(k278)) { V278[k278] = tune[k278]; } } }
+    return V278;
+  };
+  M.v278 = function () {
+    var n = v278t.sampleN;
+    return JSON.parse(JSON.stringify({ cfg: V278, on: v278On() ? 1 : 0, t: {
+      sampleN: n,
+      farBoxMean: n ? Math.round(v278t.farSum / n * 100) / 100 : null,
+      farBoxMaxMean: n ? Math.round(v278t.farMaxSum / n * 100) / 100 : null,
+      farBox3Pct: n ? Math.round(v278t.far3N / n * 1000) / 10 : null,
+      spread278: v278t.spread278,
+      tackles: stats.tackles,
+      duelTry: v98t.ab.duelTry.home + v98t.ab.duelTry.away
+    } }));
   };
   M.qaV275 = function (on, tune) {
     if (on != null) { V275.on = (on === 0 || on === false) ? 0 : 1; }
