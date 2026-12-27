@@ -7084,6 +7084,7 @@
     v281t = blankV281(); /* v281 */
     v282t = blankV282(); /* v282 */
     v283t = blankV283(); camFade283 = 0; /* v283 */
+    v284t = blankV284(); /* v284 */
     for (var di258r = 0; di258r < players.length; di258r++) { players[di258r].disp258 = null; }
     pendingKick257 = null;
     v159Reset();                  /* v159 — 체력·문전 혼전 계측 */
@@ -9625,12 +9626,25 @@
       return;
     }
     if (!force && play.sitKey === key) { return; }
+    /* v284 — 국면 필(중원 전개·빌드업 등) 같은 키 재표시 쿨다운(표시만).
+       단계가 오가며 같은 문구가 x2에서 몇 초 간격으로 반복되던 것 완화.
+       이벤트 필(코너·파울·역습 등 force/기타 키)은 그대로. */
+    if (!force && typeof V284 !== 'undefined' && V284.on &&
+        (key === 'build' || key === 'mid' || key === 'wide' || key === 'final') &&
+        v284t.sitLast[key] != null &&
+        simTime - v284t.sitLast[key] < V284.sitCool) {
+      v284t.sitSupp += 1; return;
+    }
     /* v224 ① — '박스 안 1:1'은 실제로 박스 근처(진행도 0.82+)일 때만. 그 전엔 '파이널 서드'. */
     if (key === 'final' && V216 && V216.on && V216.comm224 && progressOf(play.atkSide, ball.y) < 0.82) {
       meta = { label: '파이널 서드', sub: '박스 진입 노리기', tone: 'wide' };
       if (v216t) { v216t.finalGate224++; }
     }
     play.sitKey = key;
+    if (typeof v284t !== 'undefined' && v284t) {
+      v284t.sit[key] = (v284t.sit[key] || 0) + 1;
+      v284t.sitLast[key] = simTime;
+    }
     play.sitSide225 = play.atkSide;
     play.sitAt225 = simTime;
     /* v224 ① — 필이 뜨는 순간 해설 줄을 지워 한 층만 남긴다 */
@@ -10177,6 +10191,7 @@
     if (typeof v270StructurePass === 'function') { v270StructurePass(); } /* v270 구조 개편 */
     if (typeof v271StatePass === 'function') { v271StatePass(dt); } /* v271 상태 골격 1단계 */
     if (typeof v278FarBoxPass === 'function') { v278FarBoxPass(); } /* v278 반대편 골문 앞 펼치기+계측 */
+    if (typeof v284Pass === 'function') { v284Pass(); } /* v284 FW 체킹 런+이동 계측 */
     v241Sample(dt);
     void dt;
   }
@@ -15674,6 +15689,128 @@
     commContext: 0, camFade: 0 }; }
   var v283t = blankV283();
   var camFade283 = 0;
+  /* v284 — 영상(v283 x2 4'~46' 2-0) 후속. 사용자 지적 "양팀 공격수들이
+     적본진에서 움직이질 않네". 원인 분리: v241 스캔 드리프트(도착 시 작은
+     원 궤도)는 v271 상태 패스가 커밋 목표로 덮어써 FW 유지/블록/아웃렛/
+     폭 상태에서 사라졌고, 앵커 x=포메이션 레인 고정 + 아웃렛 슬롯 고정이라
+     공이 멀 때 FW 목표가 거의 상수였다. v284는 FW 상태 목표에 개인 위상의
+     체킹 런(좌우 드리프트 + 내려받기/스핀 깊이)을 얹는다(오프사이드 라인
+     클램프). 국면 필(중원 전개 등) 같은 키 재표시 쿨다운도 함께.
+     qaV284(0) 롤백=v283 동작(계측만 유지). 세이브 필드 없음, 공 6.2px 유지. */
+  var V284 = { on: 1, latAmp: 6.0, depAmp: 1.6, omega: 0.85, wideLatK: 0.35,
+    blockK: 0.8, sitCool: 7 };
+  function v284On() { return typeof V284 !== 'undefined' && V284 && V284.on; }
+  function blankV284() {
+    return { driftN: 0, sit: {}, sitSupp: 0, sitLast: {}, sampleN: 0,
+      buckets: {}, streakN: 0, streakSum: 0, streakGe1: 0, streakGe2: 0,
+      streakMax: 0, _last: -9 };
+  }
+  var v284t = blankV284();
+  function v284Bucket(k) {
+    if (!v284t.buckets[k]) {
+      v284t.buckets[k] = { n: 0, sp: 0, still15: 0, slow3: 0, vx: 0, vy: 0,
+        td: 0, tdLt1: 0 };
+    }
+    return v284t.buckets[k];
+  }
+  /* FW 이동 계측 — 토글 무관 같은 정의(A/B 비교용). 0.1시뮬초 샘플,
+     속도=샘플 간 거리/간격(월드 유닛/시뮬초, 스프린트 약 13.4). */
+  function v284Sample() {
+    if (play.phase !== 'play' || simTime - v284t._last < 0.1) { return; }
+    var gap = v284t._last < 0 ? 0.1 : (simTime - v284t._last);
+    v284t._last = simTime; v284t.sampleN += 1;
+    for (var i = 0; i < players.length; i++) {
+      var p = players[i];
+      if (p.off) { continue; }
+      var px = p._284x, py = p._284y;
+      p._284x = p.x; p._284y = p.y;
+      if (px == null || gap > 0.5) { p._284streak = 0; continue; }
+      var dx = p.x - px, dy = p.y - py;
+      var sp = Math.hypot(dx, dy) / gap;
+      var g = isGK(p) ? 'GK' : groupOf(p);
+      var atk = p.side === play.atkSide;
+      var td = Math.hypot((p.tx || p.x) - p.x, (p.ty || p.y) - p.y);
+      var keys = [g];
+      if (g === 'FW') {
+        var oppHalf = progressOf(p.side, p.y) > 0.5;
+        var bd = Math.hypot(p.x - ball.x, p.y - ball.y);
+        keys.push(atk ? 'FW-atk' : 'FW-def');
+        keys.push('FW-' + (p.st271 || 'none'));
+        if (p.st271 === 'legacy') {
+          keys.push('FW-leg-' + (p.boxSlot ? 'box' : (p.runT > 0.15 ? 'run' :
+            (p.supportT > 0 ? 'sup' : (p.meetT > 0 ? 'meet' :
+            (p.kind === 'chase' ? 'chase' : 'etc'))))));
+        }
+        if (oppHalf) {
+          keys.push('FW-oppHalf', atk ? 'FW-oppHalf-atk' : 'FW-oppHalf-def');
+        }
+        if (bd > 42) { keys.push('FW-ballFar'); }
+        if (oppHalf && bd > 42) { keys.push('FW-oppFar'); }
+        if (sp < 1.5) { p._284streak = (p._284streak || 0) + gap; }
+        else if (p._284streak > 0) {
+          v284t.streakN += 1; v284t.streakSum += p._284streak;
+          if (p._284streak >= 1) { v284t.streakGe1 += 1; }
+          if (p._284streak >= 2) { v284t.streakGe2 += 1; }
+          if (p._284streak > v284t.streakMax) {
+            v284t.streakMax = Math.round(p._284streak * 100) / 100;
+          }
+          p._284streak = 0;
+        }
+      }
+      for (var ki = 0; ki < keys.length; ki++) {
+        var b = v284Bucket(keys[ki]);
+        b.n += 1; b.sp += sp;
+        if (sp < 1.5) { b.still15 += 1; }
+        if (sp < 3) { b.slow3 += 1; }
+        b.vx += Math.abs(dx) / gap; b.vy += Math.abs(dy) / gap;
+        b.td += td; if (td < 1) { b.tdLt1 += 1; }
+      }
+    }
+  }
+  /* FW 체킹 런 — 상태 패스 뒤 목표만 다듬는다. 커밋 목표(stTx271)는
+     건드리지 않고 이번 프레임 목표에 개인 위상 타원 오프셋을 얹어,
+     도착해도 계속 좌우로 드리프트하며 내려받았다 스핀백하게 한다. */
+  function v284Pass() {
+    v284Sample();
+    if (!v284On() || play.phase !== 'play') { return; }
+    for (var i = 0; i < players.length; i++) {
+      var p = players[i];
+      if (p.off || isGK(p) || groupOf(p) !== 'FW') { continue; }
+      var st = p.st271;
+      /* 박스 슬롯 FW(legacy)도 슬롯에 박혀 서 있지 않게 작은 드리프트 */
+      var boxDrift = st === 'legacy' && p.boxSlot && p.side === play.atkSide &&
+        progressOf(p.side, ball.y) > 0.62;
+      if (st !== 'hold' && st !== 'block' && st !== 'outlet' && st !== 'wide' &&
+          !boxDrift) {
+        continue;
+      }
+      if (p === ball.carrier || p === ball.receiver || p.setPos ||
+          p.runT > 0.15 || p.throughRun || p.meetT > 0 || p.pressNow) {
+        continue;
+      }
+      var h = v241Hash(p);
+      var dir = goalDir(p.side);
+      var ang = (h < 0.5 ? -1 : 1) * V284.omega * simTime + h * 6.283;
+      var k = st === 'block' ? V284.blockK : (boxDrift ? 0.62 : 1);
+      var latK = st === 'wide' ? V284.wideLatK : 1;
+      var baseTx = p.tx, baseTy = p.ty;
+      var tx = clamp(baseTx + Math.cos(ang) * V284.latAmp * latK * k, 3, 97);
+      var ty = clamp(baseTy + dir * Math.sin(ang) * V284.depAmp * k,
+        3, WORLD_H - 3);
+      /* 드리프트가 오프사이드 라인을 넘기지 않게(기존 목표가 이미 넘은
+         경우는 기존 판정 그대로 둔다) */
+      if (progressOf(p.side, ty) > 0.5) {
+        var opp = p.side === 'home' ? 'away' : 'home';
+        var gy = ownGoalY(p.side);
+        var maxD = (offsideLineY(opp) - gy) * dir - 1.2;
+        if ((ty - gy) * dir > maxD && (baseTy - gy) * dir <= maxD) {
+          ty = gy + dir * maxD;
+        }
+      }
+      p.tx = tx; p.ty = ty;
+      v284t.driftN += 1;
+    }
+  }
   var ballTrail269 = [];
   var drawerPause269 = false; /* 전술 패널/해설 기록을 열어 멈춘 상태(일시정지 오버레이 숨김) */
   function goalSupp268() {
@@ -29110,7 +29247,8 @@
     if (typeof V266 !== 'undefined' && V266.on && V266.verStamp) {
       ctx.save(); ctx.font = '700 9px system-ui, sans-serif'; ctx.textAlign = 'right';
       ctx.fillStyle = 'rgba(234,255,208,0.55)';
-      ctx.fillText((v283On() && v282On() && v281On()) ? 'v283' :
+      ctx.fillText((typeof V284 !== 'undefined' && V284.on && v283On()) ? 'v284' :
+        ((v283On() && v282On() && v281On()) ? 'v283' :
         ((v282On() && v281On()) ? 'v282' :
         ((v281On() && typeof V280 !== 'undefined' && V280.on && v279On() && v278On() && v277On()) ? 'v281' :
         ((typeof V280 !== 'undefined' && V280.on && v279On() && v278On() && v277On()) ? 'v280' :
@@ -29139,7 +29277,7 @@
         ((typeof V270 !== 'undefined' && V270.on) ? 'v270' :
         ((typeof V269 !== 'undefined' && V269.on) ? 'v269' :
         ((typeof V268 !== 'undefined' && V268.on) ? 'v268' :
-        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266'))))))))))))))), W - 6, H - 6); ctx.restore();
+        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266')))))))))))))))), W - 6, H - 6); ctx.restore();
     }          /* v105 — 배속 미니 초상화 컷인 */
 
     /* v17 — 관중석 반짝임·깃발 (화면 고정 레이어) */
@@ -33286,6 +33424,30 @@
     return JSON.parse(JSON.stringify({ cfg: V283, on: v283On() ? 1 : 0, t: v283t,
       hand: hand.map(function (c) { return c.key; }), queue: drawQueue.slice(),
       flagT: Math.round(flagShow.t * 100) / 100, camFade: Math.round(camFade283 * 100) / 100 }));
+  };
+  M.qaV284 = function (on, tune) {
+    if (on != null) { V284.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k284 in tune) { if (V284.hasOwnProperty(k284)) { V284[k284] = tune[k284]; } } }
+    return V284;
+  };
+  M.v284 = function () {
+    var bk = {}, kk;
+    for (kk in v284t.buckets) {
+      var b = v284t.buckets[kk];
+      bk[kk] = { n: b.n, meanSp: Math.round(b.sp / b.n * 100) / 100,
+        still15: Math.round(b.still15 / b.n * 1000) / 10,
+        slow3: Math.round(b.slow3 / b.n * 1000) / 10,
+        vx: Math.round(b.vx / b.n * 100) / 100,
+        vy: Math.round(b.vy / b.n * 100) / 100,
+        meanTd: Math.round(b.td / b.n * 100) / 100,
+        tdLt1: Math.round(b.tdLt1 / b.n * 1000) / 10 };
+    }
+    return JSON.parse(JSON.stringify({ cfg: V284, on: v284On() ? 1 : 0,
+      t: { driftN: v284t.driftN, sit: v284t.sit, sitSupp: v284t.sitSupp,
+        sampleN: v284t.sampleN, buckets: bk,
+        streak: { n: v284t.streakN,
+          mean: v284t.streakN ? Math.round(v284t.streakSum / v284t.streakN * 100) / 100 : 0,
+          ge1: v284t.streakGe1, ge2: v284t.streakGe2, max: v284t.streakMax } } }));
   };
   M.qaV275 = function (on, tune) {
     if (on != null) { V275.on = (on === 0 || on === false) ? 0 : 1; }
