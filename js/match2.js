@@ -74,6 +74,7 @@
   var labOn = true;           /* 기본 새 엔진 — 그림 관문은 사용자 녹화 */
   var running = false, paused = false, halftimeFlag = false;
   var cfg = null, raf = 0, lastTs = 0, speedMul = 2, autoOn = false;
+  var simAcc = 0; // v298 관전 누적기: 고정 dt 1/60 스텝만 실행, 잔여 이월 (스킵과 동일 궤적)
   var MATCH_SEC = 225;        /* 본 게임과 같은 225초 = 90분 표기 */
   var halfDone = false, ended = false, hudT = 0, skipMode = false;
   var cmds = [];              /* 명령 기록(카드/전술/교체) — 검증용 */
@@ -471,7 +472,7 @@ function reset(seed,hf,af,hMeta,aMeta){
                   {n:0,shots:0,onTarget:0,goals:0,clear:0,gkClaim:0,second:0}],
      lastPass:[null,null], counterPressT:[0,0], freezeT:0, claims:[0,0],
      decideT:0, runTimer:2, longCd:0, score:[0,0],
-     stats:{possT:[0,0],passes:[0,0],shots:[0,0],goals:[0,0],turnovers:[0,0],onTarget:[0,0],saves:[0,0],fouls:[0,0],corners:[0,0],xg:[0,0],intercepts:[0,0],offsides:[0,0],passOk:[0,0],tackles:[0,0]},goalLog:[],halfScore:[0,0],
+     stats:{possT:[0,0],passes:[0,0],shots:[0,0],goals:[0,0],turnovers:[0,0],onTarget:[0,0],saves:[0,0],fouls:[0,0],corners:[0,0],xg:[0,0],intercepts:[0,0],offsides:[0,0],passOk:[0,0],tackles:[0,0]},goalLog:[],halfScore:[0,0],ballTime:{flight:0,carry:0},
      msg:"킥오프", msgT:3};
   for(const tm of S.teams)for(const p of tm.players)p.stat=newStat();
   kickoff(0);
@@ -511,7 +512,7 @@ const CARD_FX={
  setpiece:{shoot:.6,run:1.2,cross:1.7},
  linebreak:{through:1,run:1.6,fwd:8},
  trigger:{press:1,pressN:1,trap:1,speed:1.03},
- tikitaka:{short:14,tempo:.94,width:.92,build:.5},
+ tikitaka:{short:14,tempo:1.06,width:.92,build:.5}, // v298 tempo .94는 판단 간격을 늘려 패스를 줄였다 — 방향 수정
  offside:{trap:1,line:5,press:.4},
  longshot:{shoot:1,shootRange:14},
  roar:{speed:1.06,press:.5,tempo:1.12},
@@ -555,8 +556,8 @@ function recomputeParams(){
   addDelta(home,styleDelta(CMD.homeStyle));
   const t=CMD.touch;
   addDelta(home,{defensive:{line:-4,press:-.3,run:.8,tempo:.95,compact:.3},
-    balanced:{},attacking:{line:4,press:.4,run:1.2,fwd:6,shoot:.25},
-    allout:{line:8,press:1,pressN:1,run:1.5,shoot:.5,width:1.05,fwd:7}}[t.mentality]||{});
+    balanced:{},attacking:{line:4,press:.4,run:1.2,fwd:1.5,shoot:.25},
+    allout:{line:8,press:1,pressN:1,run:1.5,shoot:.5,width:1.05,fwd:1.5}}[t.mentality]||{}); // v298 fwd 7→1.5 (A/B 점유 -12.6→-6.5, ST 후퇴 소멸)
   addDelta(home,{passive:{press:-1,line:-2},low:{press:-.5},normal:{},
     high:{press:.7,line:2},gegen:{press:1.4,line:4,pressN:1}}[t.pressing]||{});
   addDelta(home,{very_deep:{line:-9,compact:.4},deep:{line:-5},standard:{},
@@ -899,7 +900,7 @@ function decide(){
   // 압박이 멀고 앞 공간이 있으면 드리블 전진
   const aheadOpen=laneBlock(owner,toWorld(owner.team,Math.min(ot.x+16,96),ot.y),1-owner.team);
   const wantDribble = pressure>12-owner.at.drib*0.075-cp.dribble*3-(owner.tend.type==="dribble"?5*owner.tend.k:0) && aheadOpen>4.5 && ot.x<84;
-  if(opts.length && (!wantDribble || rng()<(owner.tend.type==="dribble"?0.18:0.45))){
+  if(opts.length && (!wantDribble || rng()<(owner.tend.type==="dribble"?0.10:0.22))){ // v298 앞 공간 있으면 드리블 그림을 더 자주
     // 상위 후보 중 가중 랜덤 (항상 최선만 고르면 기계적)
     const top=opts.slice(0,3);
     const pick=top[Math.floor(Math.pow(rng(),1.6)*top.length)]||top[0];
@@ -923,7 +924,7 @@ function doPass(owner,opt){
   const d=Math.hypot(tx-owner.x,ty-owner.y);
   const isLong=d>34&&(opt.fwd>14||d>44);
   S.ball.flight={x0:owner.x,y0:owner.y,x1:tx,y1:ty,t:0,
-    dur:opt.gkKind==="long"?clamp(d/R(24,33),0.9,2.1):opt.gkKind==="throw"?clamp(d/38,0.4,1.0):isLong?clamp(d/(26+owner.at.pass*0.14),0.8,1.9):clamp(d/(30+owner.at.pass*0.22),0.24,1.15),
+    dur:opt.gkKind==="long"?clamp(d/R(27,36),0.8,1.9):opt.gkKind==="throw"?clamp(d/44,0.35,0.9):isLong?clamp(d/(30+owner.at.pass*0.16),0.7,1.7):clamp(d/(44+owner.at.pass*0.30),0.18,0.85), // v298 공 비행 비중 축소: 패스 속도 상향
     from:owner,to:m,kind:"pass",long:isLong,
     arcH:opt.gkKind==="long"?clamp(d*R(0.045,0.085),1.6,4.2):opt.gkKind==="throw"?clamp(d*0.03,0.5,1.2):opt.gkKind==="mid"?clamp(d*0.04,0.7,1.8):isLong?clamp(d*0.055,1.4,3.2):0,
     lane:opt.lane,open:opt.open,fwdPass:opt.fwd>8,pressD:nearestOpp(owner).d,dist:d,
@@ -1137,7 +1138,7 @@ function arriveBall(f){
   S.stats.passOk[team]++;stOf(f.from).passOk++;S.ball.owner=m; S.ball.x=m.x; S.ball.y=m.y;
   if(team===0&&f.isSwitch)S.missionT.switch++;
   m.state="shape";
-  S.decideT=R(0.3,0.7);
+  S.decideT=R(0.55,0.95); // v298 도착 후 캐리 시간 — 비행만 있고 드리블이 없던 것 보강
   updatePhase();
 }
 
@@ -1682,6 +1683,7 @@ function step(dt){
   }
   if(S.transT>0){S.transT-=dt;if(S.transT<=0)updatePhase()}
   S.stats.possT[S.poss]+=dt;
+  if(S.ball.flight)S.ballTime.flight+=dt; else if(S.ball.owner)S.ballTime.carry+=dt; // v298 계측
   assignPress();
   maybeRun(dt);
   if(S.ball.flight){
@@ -2547,7 +2549,7 @@ function cardHintTick(dt){
       mission: missionStateLab(),
       v44: { rival: !!(cfg.v44 && cfg.v44.rival), rivalName: (cfg.v44 && cfg.v44.rivalName) || "",
         baseMomentum: (cfg.v44 && cfg.v44.baseMomentum) || 40 },
-      v196: null, lab287: true, lab290: true, lab293: true, lab296: true,
+      v196: null, lab287: true, lab290: true, lab293: true, lab296: true, lab298: true,
       cornerStats: JSON.parse(JSON.stringify(S.cornerStats))
     };
   }
@@ -2569,9 +2571,10 @@ function cardHintTick(dt){
     var dt = Math.min((ts - lastTs) / 1000 || 0.016, 0.05); lastTs = ts;
     if (!paused && !halftimeFlag) {
       presTick(dt); missionTickLab(); secTickLab(dt);
-      var sim = dt * speedMul;
-      while (sim > 0 && running && !halftimeFlag) {
-        var h = Math.min(sim, 1 / 60); step(h); sim -= h;
+      simAcc += dt * speedMul;
+      if (simAcc > 0.5) { simAcc = 0.5; } // 렉 스파이럴 방지 (이때만 스킵과 갈릴 수 있음)
+      while (simAcc >= 1 / 60 && running && !halftimeFlag) {
+        step(1 / 60); simAcc -= 1 / 60;
         if (!halfDone && S.clock >= MATCH_SEC / 2) {
           halfDone = true; halftimeFlag = true; paused = true;
           S.halfScore = S.score.slice(); S.msg = "하프타임"; S.msgT = 3;
@@ -2605,7 +2608,7 @@ function cardHintTick(dt){
   }
   function startLab(c) {
     cfg = c || {}; ended = false; halfDone = false; halftimeFlag = false;
-    paused = false; skipMode = false; cmds = [];
+    paused = false; skipMode = false; cmds = []; simAcc = 0;
     cv = document.getElementById("m-pitch");
     if (!cv) { return Old.start(c); }
     ctx = cv.getContext("2d");
@@ -2636,9 +2639,9 @@ function cardHintTick(dt){
     if (!running) { return; }
     skipMode = true;
     var guard = 0;
-    while (running && S.clock < MATCH_SEC && guard++ < 30000) {
+    while (running && S.clock < MATCH_SEC && guard++ < 60000) {
       if (halftimeFlag) { resumeLab(true); }
-      step(1 / 30); missionTickLab();
+      step(1 / 60); missionTickLab(); // v298 관전과 같은 dt — 스킵 결과가 관전과 일치
       if (!halfDone && S.clock >= MATCH_SEC / 2) {
         halfDone = true; S.halfScore = S.score.slice(); kickoff(1);
       }
@@ -2723,7 +2726,8 @@ function cardHintTick(dt){
   function applyCardLab(def) {
     var ace = aceForCard(def);
     CMD.buffs = CMD.buffs.filter(function (b) { return b.key !== def.key; });
-    CMD.buffs.push({ key: def.key, def: def, left: def.dur, dur: def.dur,
+    var dur298 = Math.round(def.dur * 1.34); // v298 지속 ×1.34: 168초 경기 기준 비중을 225초로 복원 (증량 A/B 이득 0이라 강도는 유지)
+    CMD.buffs.push({ key: def.key, def: def, left: dur298, dur: dur298,
                      aceName: ace ? ace.name : "", ace: ace });
     pickMarkTargets();
     recomputeParams();
@@ -3163,6 +3167,8 @@ function cardHintTick(dt){
           stat: Object.assign({}, stOf(q)),
           rating: q.team === 0 ? ratingOfLab(q) : null }; }); }),
       passOk: S.stats.passOk.slice(), tackles: S.stats.tackles.slice(),
+      ballTime: { flight: Math.round(S.ballTime.flight*10)/10, carry: Math.round(S.ballTime.carry*10)/10,
+        flightPct: Math.round(1000*S.ballTime.flight/Math.max(1,S.ballTime.flight+S.ballTime.carry))/10 },
       mission: missionStateLab(),
       cautions: S.cautions.slice(),
       sentOff: S.sentOff.map(function (q) { return q.name || q.role; }),
