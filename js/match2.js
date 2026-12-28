@@ -1,4 +1,21 @@
 /* ============================================================
+   v296 — v295 녹화 후속: 개인 능력치/평점 실측 반영 + 코너 수비 재설계
+   - 녹화(39'~90', 3-0): 점유 32%·패스 41:94인데 슛 7:8·xG 1.1:1.1,
+     평점 양규현 9.7 외 전원 6.4. 평점은 골+승리만 더하던 고정식이라 버그.
+   - 개인 기록(패스/슛/태클/가로채기/걷어내기/선방/도움/키패스)을 선수별로
+     쌓아 평점·결과서에 반영. 크로스(cro)·몸싸움(phy)·키·GK 공중볼/핸들링을
+     능력치 번역에 추가해 코너 경합·GK 캐칭에 실제로 쓴다.
+   - 코너 수비: 고정 존 슬롯 → 공격수 대인 마킹 배정(공중볼 순) + 니어/파
+     포스트 + 박스 앞 + 짧은 코너 가드. 크로스 비행 중 마커·GK가 착지점으로
+     붙고, 도착은 공중 경합(걷어내기/GK 캐칭·펀칭/헤더 슛/세컨드볼)으로 판정.
+     기존엔 수비수가 대형으로 흩어지고 받은 선수가 자유롭게 슛했다
+     (강제 코너 40회: 슛 1.4~1.6·골 30~37.5%/코너).
+   - 전술: 상성 번역의 양쪽 동시 우세(4-4-2D +0.7 / 4-2-3-1W +0.85)를
+     순상성으로 정규화, 게겐프레싱 카운터프레스+압박 시 판단 압박,
+     스코어/시간 상태 전술(리드 팀 컴팩트·템포↓ / 추격 팀 라인·압박↑).
+   - 오프사이드 반복(녹화 구간 7회): 라인 뒤 동료 패스 회피 강화+침투 목표
+     라인 어깨로 후퇴.
+   ============================================================
    v294 — v293 녹화 후속: 패스 차단/오프사이드/금카 반영 + 전용 BGM·효과음·임팩트
    - 측정(동등 42경기): 패스 성공 87.2%·가로채기 9.2·오프사이드 1.9/경기,
      홈 +8 OVR이어도 성공률 87.6%로 -8(87.7%)과 차이 없음 = 능력치 반영 약함.
@@ -307,13 +324,16 @@ function matchupFor(my,opp,myKey,oppKey){
     const mu=DS.matchupOf(myKey,oppKey);
     const A=DS.muTraitsOf(myKey),B=DS.muTraitsOf(oppKey);
     if(myKey===oppKey) return {c:0,w:0,p:0,f:0,score:0,axes:[],t:"동일 포메이션 — 상성 없음"};
-    const c=clamp((A.center-B.centerDef)*0.55+mu.score*0.22,-1,1);
-    const w=clamp((A.wing-B.flankDef-0.35)*0.62+mu.score*0.15,-1,1);
-    const f=clamp(mu.score*0.38+(A.attFwd-B.attFwd)*0.14+(A.wideFwd>=2&&B.backN===3?0.35:0),-1,1);
+    // v296 순상성: matchupOf는 양방향 모두 양수가 나올 수 있어(4-4-2D +0.7 /
+    // 4-2-3-1W +0.85) 그대로 쓰면 양 팀이 동시에 우세해진다. 차이를 쓴다.
+    const net=mu.score-DS.matchupOf(oppKey,myKey).score;
+    const c=clamp((A.center-B.centerDef)*0.55+net*0.22,-1,1);
+    const w=clamp((A.wing-B.flankDef-0.35)*0.62+net*0.15,-1,1);
+    const f=clamp(net*0.38+(A.attFwd-B.attFwd)*0.14+(A.wideFwd>=2&&B.backN===3?0.35:0),-1,1);
     const pressMetric=(DS.FORMATIONS[myKey]&&DS.FORMATIONS[myKey].metrics||{}).press||66;
     const p=(pressMetric>=78&&B.backN===3)||(A.siege>=1.2&&B.build>=1.1)?1:0;
     const bits=(mu.axes||[]).map(a=>(DS.MU_AXIS_KO&&DS.MU_AXIS_KO[a.ax])||a.ax);
-    return {c,w,p,f,score:mu.score,axes:mu.axes||[],
+    return {c,w,p,f,score:Math.round(net*100)/100,dsScore:mu.score,axes:mu.axes||[],
       t:bits.join(", ")||"뚜렷한 상성 없음"};
   }
   return matchupFallback(my,opp);
@@ -406,6 +426,7 @@ function makeTeam(side, formName, seed, defsOverride, meta){
     tend:makeTendency(seed,side,i,d.r),
     ace:false,
     pressRole:0, yellows:0, // 0 없음 1 압박 2 커버 / 경고 누적
+    stat:null, // v296 개인 기록 (reset에서 초기화)
   }));
   // 성향 쿼터: 팀마다 침투/연계/폭/드리블/타깃/압박이 최소 1명씩 보이게.
   // 능력치가 그 성향에 맞는 선수에게 붙인다 (빠른 FW=침투, 패스 좋은 MF=연계...).
@@ -431,6 +452,10 @@ function makeTeam(side, formName, seed, defsOverride, meta){
 function toWorld(team,x,y){ return team===0?{x,y}:{x:100-x,y:-y}; }
 function toTeam(team,wx,wy){ return team===0?{x:wx,y:wy}:{x:100-wx,y:-wy}; }
 
+function newStat(){return {passes:0,passOk:0,shots:0,onTarget:0,goals:0,assists:0,
+  keyPasses:0,tackles:0,intercepts:0,clears:0,blocks:0,saves:0,fouls:0,
+  turnovers:0,aerial:0,aerialWon:0};}
+function stOf(p){ if(p&&!p.stat)p.stat=newStat(); return p?p.stat:newStat(); }
 function reset(seed,hf,af,hMeta,aMeta){
   rng=mulberry32(seed>>>0||1);
   hf=FORMATIONS[hf]?hf:"4-3-3"; af=FORMATIONS[af]?af:"4-4-2";
@@ -442,9 +467,13 @@ function reset(seed,hf,af,hMeta,aMeta){
      poss:0, phase:"build", phaseT:0, transT:0, lastPassBack:false,
      setpiece:null, trapT:0, spCount:{corner:0,throw:0,fk:0,pk:0,goalkick:0},
      cautions:[], sentOff:[], missionT:{cornerFirst:0,switch:0}, events:[],
+     cornerStats:[{n:0,shots:0,onTarget:0,goals:0,clear:0,gkClaim:0,second:0},
+                  {n:0,shots:0,onTarget:0,goals:0,clear:0,gkClaim:0,second:0}],
+     lastPass:[null,null], counterPressT:[0,0],
      decideT:0, runTimer:2, longCd:0, score:[0,0],
      stats:{possT:[0,0],passes:[0,0],shots:[0,0],goals:[0,0],turnovers:[0,0],onTarget:[0,0],saves:[0,0],fouls:[0,0],corners:[0,0],xg:[0,0],intercepts:[0,0],offsides:[0,0],passOk:[0,0],tackles:[0,0]},goalLog:[],halfScore:[0,0],
      msg:"킥오프", msgT:3};
+  for(const tm of S.teams)for(const p of tm.players)p.stat=newStat();
   kickoff(0);
 }
 function kickoff(team){
@@ -553,7 +582,20 @@ function recomputeParams(){
     }
     addDelta(home,CARD_FX[b.key]||{},k);
   }
+  // v296 스코어/시간 상태 전술: 리드 팀은 컴팩트+템포↓, 추격 팀은 라인·압박↑.
+  // (녹화: 42' 2-0 이후 점유 27~32%로 내려앉은 그림이 엔진에 없었다)
+  if(S){
+    const mn=S.clock/225*90, late=clamp((mn-45)/45,0,1);
+    [[home,0],[away,1]].forEach(([pp,side])=>{
+      const diff=S.score[side]-S.score[1-side];
+      if(diff>0)addDelta(pp,{line:-2.5*late*diff,compact:.22*late*diff,
+        tempo:1-.07*late*diff,press:-.18*late*diff,control:.3*late});
+      else if(diff<0)addDelta(pp,{line:2.8*late*-diff,press:.35*late*-diff,
+        run:1+.12*late*-diff,fwd:2*late*-diff,tempo:1+.05*late*-diff});
+    });
+  }
   home.press=clamp(home.press,-1.6,3); home.line=clamp(home.line,-16,18);
+  away.press=clamp(away.press,-1.6,3); away.line=clamp(away.line,-16,18);
   home.width=clamp(home.width,.8,1.22); home.tempo=clamp(home.tempo,.6,1.6);
   CMD.p=[home,away];
 }
@@ -671,14 +713,15 @@ function assignPress(){
   const ot=toTeam(owner.team,owner.x,owner.y);
   const dp=cmdP(def.side);
   const trigger = S.lastPassBack || Math.abs(owner.y)>34 || ot.x<32
-    || dp.press>=1.1 || (dp.trap>0&&ot.x<58); // 전방압박/선제압박: 트리거 확대
+    || dp.press>=1.1 || (dp.trap>0&&ot.x<58)
+    || (S.counterPressT[def.side]>0&&dp.press>=.6); // 게겐프레싱: 잃은 직후 즉시 압박
   const cands=def.players.filter(p=>p.line!=="GK")
     .sort((a,b)=>(dist(a,owner)-(a.tend.type==="press"?9*a.tend.k:0)
                     +(a.tend.type==="hold"?5*a.tend.k:0))
                 -(dist(b,owner)-(b.tend.type==="press"?9*b.tend.k:0)
                     +(b.tend.type==="hold"?5*b.tend.k:0)));
   let nPress = (trigger||S.mu[def.side].p>0&&ot.x<45)?2:1;
-  if(dp.press>=.7)nPress+=1;                 // 게겐/전방압박: 압박 인원 +1 (그림)
+  if(dp.press>=.7||S.counterPressT[def.side]>0)nPress+=1; // 게겐/전방압박: 압박 인원 +1
   if(dp.press<=-.7)nPress=1;                 // 소극 압박: 1명 지연만
   nPress=clamp(nPress,1,4);
   for(let i=0;i<nPress && i<cands.length;i++) cands[i].pressRole=1;
@@ -729,7 +772,7 @@ function passOptions(owner){
     // 오프사이드 위치 동료는 패스 순간부터 위험 — 시야 좋은 선수가 더 피한다
     const oppDF=S.teams[1-owner.team].players.filter(q=>q.line==="DF");
     const lineX=oppDF.length?Math.max(...oppDF.map(q=>toTeam(owner.team,q.x,q.y).x)):90;
-    if(mt.x>lineX+0.5&&mt.x>52) score-=(18+(mt.x-lineX)*2.2)*seeK;
+    if(mt.x>lineX+0.5&&mt.x>52) score-=(34+(mt.x-lineX)*3.2)*seeK; // v296 라인 뒤는 사실상 제외
     score-= Math.abs(d-20)*0.16+Math.max(0,d-24)*1.35; // 긴 패스는 명시적 롱볼일 때만
     if(m.line==="GK") score-=16;            // GK 백패스는 최후
     if(m.state==="run") score+=13;          // 침투 중인 선수 우선
@@ -828,6 +871,7 @@ function decide(){
     const angleOK=Math.abs(ot.y)<30;
     const shootScore=(34-goalDist)+(angleOK?8:-6)+clamp(pressure,0,10)*0.8;
     if(shootScore>R(13,27)-S.mu[owner.team].f*5-cp.shoot*7-(owner.cutbackT>0?10:0)
+      -(owner.at.shoot-70)*0.11
       -(owner.tend.type==="target"||owner.tend.type==="run"?4*owner.tend.k:0)){ shoot(owner); return; }
   }
   // 크로스: 측면 깊숙이 + 박스 안에 동료
@@ -855,7 +899,11 @@ function decide(){
     owner.state="dribble"; owner.stateT=R(0.7,1.3);
   }
   const adv=(S.mu[owner.team].c+S.mu[owner.team].w)/2;
-  S.decideT=R(0.55,1.05)*(1-adv*0.16)/cp.tempo
+  // 압박이 붙으면 판단이 빨라지고(게겐프레싱이 점유를 끊는 경로),
+  // 패스/드리블 좋은 선수는 압박에서도 한 박자 버틴다.
+  const pressUrg=clamp(1-Math.max(0,7-pressure)*0.055
+    +(owner.at.pass+owner.at.drib-140)*0.0012,0.55,1.15);
+  S.decideT=R(0.55,1.05)*(1-adv*0.16)/cp.tempo*pressUrg
     *(owner.tend.type==="link"?1-0.3*owner.tend.k:owner.tend.type==="dribble"?1+0.25*owner.tend.k:1);
 }
 function doPass(owner,opt){
@@ -878,7 +926,8 @@ function doPass(owner,opt){
   if(isLong){S.longCd=6;if(!opt.gkKind&&S.msg!=="롱볼"){S.msg="롱볼";S.msgT=1.0}}
   S.ball.owner=null; sfxLab(isLong?"kick":"pass");
   S.lastPassBack = opt.fwd<-6;
-  S.stats.passes[owner.team]++;
+  S.stats.passes[owner.team]++; stOf(owner).passes++;
+  S.lastPass[owner.team]={p:owner,t:S.clock};
   // 패스 앤 무브: 패스 준 선수는 빈 공간으로 다시 열기 (3자 침투 씨앗)
   if(owner.line!=="GK" && rng()<(buffOn("tikitaka")&&owner.team===0?0.85:0.55)){
     owner.state="run"; owner.stateT=R(1.2,2.0);
@@ -900,9 +949,12 @@ function doPass(owner,opt){
     }
   }
 }
-function cross(owner,inBox){
+function cross(owner,inBox,fromCorner){
   const cp=cmdP(owner.team);
-  let target=inBox[Math.floor(rng()*inBox.length)];
+  // 타깃 선택도 능력치: 공중볼/몸싸움 좋은 공격수에게 더 자주 간다
+  let target=inBox.slice().sort((a,b)=>
+    (b.at.aerial||60)+(b.at.shoot||60)*.4+rng()*22
+    -((a.at.aerial||60)+(a.at.shoot||60)*.4+rng()*22))[0]||inBox[0];
   if(cp.targetMan>0){const st=inBox.find(q=>q.role==="ST");if(st)target=st;}
   if(cp.cutback>0){ // 컷백: 페널티 스팟으로 달려드는 2선
     const late=S.teams[owner.team].players.filter(q=>q!==owner&&q.line!=="GK"
@@ -913,10 +965,12 @@ function cross(owner,inBox){
   const tx=target.x, ty=target.y*(cp.cutback>0?0.3:0.55);
   const d=Math.hypot(tx-owner.x,ty-owner.y);
   S.ball.flight={x0:owner.x,y0:owner.y,x1:tx,y1:ty,t:0,
-    dur:clamp(d/30,0.6,1.5),from:owner,to:target,kind:"cross",arc:1,arcH:2.2};
-  S.ball.owner=null; S.stats.passes[owner.team]++;
+    dur:clamp(d/(26+(owner.at.cross||65)*0.12),0.6,1.5),from:owner,to:target,
+    kind:"cross",arc:1,arcH:2.2,corner:!!fromCorner};
+  S.ball.owner=null; S.stats.passes[owner.team]++; stOf(owner).passes++;
+  S.lastPass[owner.team]={p:owner,t:S.clock};
 }
-function shoot(owner){
+function shoot(owner,fromCorner){
   const ot=toTeam(owner.team,owner.x,owner.y);
   const pressD=nearestOpp(owner).d;
   const aimErr=clamp(12.5-owner.at.shoot*0.08+Math.max(0,9-pressD)*0.55+Math.max(0,Math.abs(ot.y)-18)*0.12,2.6,10.5);
@@ -925,8 +979,13 @@ function shoot(owner){
   S.ball.flight={x0:owner.x,y0:owner.y,x1:goal.x,y1:goal.y,t:0,
     dur:clamp(d/(42+owner.at.shoot*0.42),0.2,0.8),from:owner,to:null,kind:"shot",arcH:0.7,
     quality:clamp((0.98-Math.hypot(100-ot.x,ot.y)/46)*(0.23+owner.at.shoot*0.0034)
-      *(1+cmdP(owner.team).shoot*.14)*(cmdP(1-owner.team).fiveBack>0?.82:1),0.02,0.48)};
-  S.ball.owner=null; S.stats.shots[owner.team]++; S.stats.xg[owner.team]+=S.ball.flight.quality*0.58;
+      *(1+cmdP(owner.team).shoot*.14)*(cmdP(1-owner.team).fiveBack>0?.82:1),0.02,0.48),
+    corner:!!fromCorner};
+  const lp=S.lastPass[owner.team];
+  if(lp&&lp.p!==owner&&S.clock-lp.t<6){S.ball.flight.assist=lp.p;stOf(lp.p).keyPasses++;}
+  S.ball.owner=null; S.stats.shots[owner.team]++; stOf(owner).shots++;
+  if(fromCorner)S.cornerStats[owner.team].shots++;
+  S.stats.xg[owner.team]+=S.ball.flight.quality*0.58;
   S.msg="슛!";S.msgT=1.2; sfxLab("shot"); fxRing(owner.x,owner.y,"255,255,255");
 }
 
@@ -938,8 +997,11 @@ function arriveBall(f){
     const gkDist=dist(gk,{x:f.x1,y:f.y1});
     const onTarget=Math.abs(toTeam(team,f.x1,f.y1).y)<6.5;
     const goalP=clamp(f.quality*0.80-(gk.at.defend-70)*0.008-(gkDist<5?0.18:gkDist>9?-0.03:0),0.02,0.50);
+    if(onTarget){stOf(f.from).onTarget++;if(f.corner)S.cornerStats[team].onTarget++;}
     if(onTarget && rng()<goalP){
       S.score[team]++;S.stats.goals[team]++;S.stats.onTarget[team]++;
+      stOf(f.from).goals++; if(f.corner)S.cornerStats[team].goals++;
+      if(f.assist&&f.assist!==f.from)stOf(f.assist).assists++;
       S.goalLog.push({team:team,scorer:f.from,scorerId:f.from?f.from.id:null,
         scorerName:f.from?f.from.name:"",assist:f.assist||null,
         assistName:f.assist?f.assist.name:"",min:Math.max(1,Math.round(S.clock/225*90))});
@@ -951,9 +1013,9 @@ function arriveBall(f){
       kickoff(1-team); return;
     }
     // 선방이 옆으로 튀면 코너, 잡으면 GK 배급, 빗나가면 골킥 장면
-    if(onTarget){S.stats.onTarget[team]++;S.stats.saves[1-team]++;
+    if(onTarget){S.stats.onTarget[team]++;S.stats.saves[1-team]++;stOf(gk).saves++;
       emitEvent("save","GK 선방",gk.name||"");
-      if(rng()<0.45){ startCorner(team, f.y1); return; }
+      if(rng()<clamp(0.52-((gk.at.han||65)-65)*0.008,0.18,0.68)){ startCorner(team, f.y1); return; } // 핸들링 좋으면 잡는다
       S.msg="GK 선방";S.msgT=1.5;gainPossession(gk);S.decideT=1.4;return;}
     S.msg="빗나감 — 골킥";S.msgT=1.5;
     startGoalKick(1-team,f.y1); return;
@@ -967,13 +1029,68 @@ function arriveBall(f){
       startFreeKick(1-team,m.x,m.y,"오프사이드"); return;
     }
   }
+  // v296 크로스/코너 공중 경합: 기존엔 가로채기 실패 시 받는 선수가 박스에서
+  // 자유롭게 소유→슛했다(코너당 슛 1.4~1.6·골 30~37.5%). 이제 마커·GK와
+  // 공중볼/몸싸움/키로 경합해 걷어내기·캐칭·헤더 슛·세컨드볼로 갈린다.
+  if(f.kind==="cross"){
+    const land={x:f.x1,y:f.y1};
+    const defs=S.teams[1-team].players.filter(q=>q.line!=="GK")
+      .sort((a,b)=>dist(a,land)-dist(b,land));
+    const marker=m.markedBy&&S.teams[1-team].players.includes(m.markedBy)
+      ?m.markedBy:defs[0];
+    const nearDefs=defs.filter(q=>dist(q,land)<9);
+    const gk=S.teams[1-team].players[0];
+    const gkD=dist(gk,land);
+    const atkAir=(m.at.aerial||60)+(m.at.phy||60)*.35+((m.at.height||180)-180)*.5;
+    const defAir=marker?((marker.at.aerial||60)+(marker.at.phy||60)*.35
+      +((marker.at.height||180)-180)*.5):55;
+    const crossQ=((f.from.at.cross||65)-65)*.45;
+    stOf(m).aerial++; if(marker)stOf(marker).aerial++;
+    // GK 캐칭/펀칭: 착지점이 가깝고 공중볼이 좋으면 나온다
+    const claimP=clamp(0.34-gkD*0.028+((gk.at.aer||65)-65)*0.009-crossQ*0.006,0.02,0.62);
+    if(gkD<13&&rng()<claimP){
+      if(f.corner)S.cornerStats[team].gkClaim++;
+      stOf(gk).saves++;
+      if(rng()<clamp(0.45+((gk.at.han||65)-65)*0.01,0.15,0.85)){
+        S.msg="GK 캐칭";S.msgT=1.3;sfxLab("save");gainPossession(gk);S.decideT=1.3;
+      }else{
+        S.msg="GK 펀칭";S.msgT=1.3;sfxLab("save");
+        const edge=defs.find(q=>q!==marker)||marker;
+        if(edge)gainPossession(edge);else gainPossession(gk);
+      }
+      return;
+    }
+    const winP=clamp(0.52+(atkAir-defAir)*0.011+crossQ*0.008
+      -Math.min(2,Math.max(0,nearDefs.length-1))*0.045
+      -(marker&&dist(marker,land)<3.5?0.04:0),0.14,0.82);
+    if(rng()<winP){
+      stOf(m).aerialWon++; stOf(f.from).passOk++; S.stats.passOk[team]++;
+      S.ball.owner=m;S.ball.x=m.x;S.ball.y=m.y;
+      // 헤더/발리 슛으로 바로 연결 (자유 소유가 아니라 경합을 이긴 슛)
+      if(rng()<0.78){ shoot(m,f.corner); return; }
+      if(f.corner)S.cornerStats[team].second++;
+      S.decideT=R(0.25,0.5); updatePhase(); return;
+    }
+    // 수비 걷어내기: 박스 밖/측면으로, 가끔 코너·스로인
+    if(marker){stOf(marker).aerialWon++;stOf(marker).clears++;}
+    if(f.corner)S.cornerStats[team].clear++;
+    S.msg="걷어내기";S.msgT=1.2;fxRing(land.x,land.y,"148,197,255");
+    const roll=rng();
+    if(roll<0.16){ startCorner(team,land.y); return; }
+    if(roll<0.30){ startThrow(team,land.x,Math.sign(land.y||1)*46); return; }
+    const outlet=S.teams[1-team].players.filter(q=>q.line!=="GK"&&q!==marker)
+      .sort((a,b)=>dist(a,land)-dist(b,land))[0]||marker;
+    if(outlet)gainPossession(outlet);
+    return;
+  }
   // 롱볼 착지 경합: 착지점 주변 숫자와 제공권(수비/슛 능력)으로 헤더 경합
   if(f.long){
     const nearD=nearestOpp(m);
     if(nearD.d<7 && nearD.p && nearD.p.line!=="GK"){
       const myN=S.teams[team].players.filter(q=>dist(q,m)<11).length;
       const opN=S.teams[1-team].players.filter(q=>dist(q,m)<11).length;
-      const winP=clamp(0.5+(myN-opN)*0.09+(m.at.shoot-nearD.p.at.defend)*0.004,0.15,0.85);
+      const winP=clamp(0.5+(myN-opN)*0.09+((m.at.aerial||60)-(nearD.p.at.aerial||60))*0.006+(m.at.shoot-nearD.p.at.defend)*0.003,0.15,0.85);
+      stOf(m).aerial++;stOf(nearD.p).aerial++;
       S.msg="착지 경합";S.msgT=1.1;
       if(rng()<winP){ /* 헤더로 떨궈 소유 유지 */ }
       else { gainPossession(nearD.p); return; }
@@ -996,15 +1113,15 @@ function arriveBall(f){
         -(f.from.at.pass-72)*0.006+(defSkill-70)*0.004,0.01,0.38);
   if(rng()<interceptP && near.p && near.p.line!=="GK"){
     if(Math.abs(m.y)>39 && rng()<0.55){ startThrow(team,m.x,Math.sign(m.y)*46); return; }
-    S.stats.intercepts[1-team]++;S.msg="가로채기";S.msgT=1.2; sfxLab(team===0?"groan":"cheerSmall"); fxRing(near.p.x,near.p.y,team===0?"248,113,113":"96,165,250");
+    S.stats.intercepts[1-team]++;stOf(near.p).intercepts++;stOf(f.from).turnovers++;S.msg="가로채기";S.msgT=1.2; sfxLab(team===0?"groan":"cheerSmall"); fxRing(near.p.x,near.p.y,team===0?"248,113,113":"96,165,250");
     gainPossession(near.p); return;
   }
   // 퍼스트 터치: 압박이 가까우면 튕겨 나갈 수 있음
   if(near.d<3.2 && rng()<clamp(0.62-m.at.drib*0.006,0.05,0.45) && near.p){
-    S.msg="터치 미스 — 경합";S.msgT=1.2;
+    S.msg="터치 미스 — 경합";S.msgT=1.2;stOf(m).turnovers++;
     gainPossession(rng()<0.5?m:near.p); return;
   }
-  S.stats.passOk[team]++;S.ball.owner=m; S.ball.x=m.x; S.ball.y=m.y;
+  S.stats.passOk[team]++;stOf(f.from).passOk++;S.ball.owner=m; S.ball.x=m.x; S.ball.y=m.y;
   if(team===0&&f.isSwitch)S.missionT.switch++;
   m.state="shape";
   S.decideT=R(0.3,0.7);
@@ -1074,26 +1191,42 @@ function calcSetpieceTarget(p){
     return toWorld(p.team,Math.max(bt.x-4,2),bt.y+(bt.y>0?-2:2)); // 공 뒤에서 준비
   }
   if(sp.kind==="corner"){
+    const ballSide=Math.sign(toTeam(sp.team,sp.x,sp.y).y)||1; // 공격팀 좌표 기준 코너 쪽
     if(atk){
       if(p.line==="GK")return shapeTarget(p);
-      // 박스 6명 + 박스 앞 1명 + 레스트 디펜스 3명(전원 적진행 방지)
+      // 박스 6명(니어/중앙/파/뒤) + 박스 앞 1명 + 레스트 디펜스 3명.
+      // 슬롯은 코너 쪽으로 미러링 — 기존엔 코너 방향과 무관하게 고정이었다.
       const boxPool=S.teams[p.team].players.filter(q=>q!==sp.kicker&&q.line!=="GK")
-        .sort((a,b)=>((b.line==="FW")-(a.line==="FW"))||((b.role==="CB")-(a.role==="CB"))||dist(a,sp)-dist(b,sp));
-      const slots=[[88,-8],[90,4],[86,12],[82,-16],[84,0],[80,17]];
+        .sort((a,b)=>((b.at.aerial||60)-(a.at.aerial||60))||dist(a,sp)-dist(b,sp));
+      const slots=[[89,7],[90,-3],[87,-13],[84,14],[83,1],[80,-19]]
+        .map(sl=>[sl[0],sl[1]*ballSide]);
       const i=boxPool.indexOf(p);
       if(i>=0&&i<6)return toWorld(p.team,slots[i][0],slots[i][1]);
-      if(i===6)return toWorld(p.team,74,sp.y>0===(p.team===0)?-14:14); // 박스 앞 세컨드볼
+      if(i===6)return toWorld(p.team,74,-14*ballSide); // 박스 앞 세컨드볼
       return toWorld(p.team,57,clamp(p.def.in[1],-24,24));              // 레스트 디펜스
     }
-    if(p.line==="GK")return toWorld(p.team,6,sp.y>0=== (p.team===0)?4:-4);
-    // 수비 슬롯은 자기 골 기준 좌표(박스=낮은 x). v287은 88로 잡아 적진으로 달렸다.
+    // 수비: GK는 코너 쪽으로 (기존 부호식이 원정 GK를 반대쪽으로 보냈다)
+    const defBallSide=Math.sign(toTeam(p.team,sp.x,sp.y).y)||1;
+    if(p.line==="GK")return toWorld(p.team,6,5*defBallSide);
+    // v296 대인 마킹: 공격 박스 6명을 공중볼 순으로, 수비수도 공중볼 순으로
+    // 짝지어 골 쪽(안쪽)에 붙는다. 남는 수비는 니어포스트/박스 앞/출구.
+    const atkPool=S.teams[sp.team].players.filter(q=>q!==sp.kicker&&q.line!=="GK")
+      .sort((a,b)=>((b.at.aerial||60)-(a.at.aerial||60))||dist(a,sp)-dist(b,sp)).slice(0,6);
+    const atkSlots=[[89,7],[90,-3],[87,-13],[84,14],[83,1],[80,-19]]
+      .map(sl=>[sl[0],sl[1]*ballSide]);
     const defPool=S.teams[p.team].players.filter(q=>q.line!=="GK")
-      .sort((a,b)=>((a.line==="FW")-(b.line==="FW"))||dist(a,sp)-dist(b,sp));
-    const slots=[[12,-6],[10,6],[14,0],[16,-14],[16,14],[20,0]];
+      .sort((a,b)=>((b.at.aerial||60)-(a.at.aerial||60))||dist(a,sp)-dist(b,sp));
     const i=defPool.indexOf(p);
-    if(i>=0&&i<6)return toWorld(p.team,slots[i][0],slots[i][1]);
-    if(i>=6&&i<8)return toWorld(p.team,26,clamp(p.def.out[1],-22,22)); // 박스 앞
-    return toWorld(p.team,50,p.def.out[1]);                              // 역습 출구
+    if(i>=0&&i<atkPool.length){
+      atkPool[i].markedBy=p;
+      const as=atkSlots[i];
+      // 공격 슬롯을 수비팀 좌표로 바꿔 골 쪽 2.6 안쪽·중앙 쪽으로 붙음
+      return toWorld(p.team,100-as[0]-2.6,clamp(-as[1]*0.92,-24,24));
+    }
+    if(i===atkPool.length)return toWorld(p.team,9,13*defBallSide);   // 니어포스트 존
+    if(i===atkPool.length+1)return toWorld(p.team,24,0);             // 박스 앞 세컨드볼
+    if(i===atkPool.length+2)return toWorld(p.team,30,-18*defBallSide); // 짧은 코너/역습 출구
+    return toWorld(p.team,50,p.def.out[1]);
   }
   if(sp.kind==="goalkick"){
     if(atk){
@@ -1165,8 +1298,9 @@ function executeSetpiece(){
   const k=sp.kicker, team=sp.team, bt=toTeam(team,sp.x,sp.y);
   S.ball.x=sp.x;S.ball.y=sp.y;
   if(sp.kind==="corner"){
+    S.cornerStats[team].n++;
     const inBox=S.teams[team].players.filter(p=>p!==k&&p.line!=="GK"&&toTeam(team,p.x,p.y).x>78);
-    if(inBox.length){cross(k,inBox);S.phase="final";return}
+    if(inBox.length){cross(k,inBox,true);S.phase="final";return}
   }
   if(sp.kind==="goalkick"){
     if(gkDistribute(k,true)){S.decideT=1.0;return}
@@ -1192,7 +1326,7 @@ function executeSetpiece(){
       S.stats.shots[team]++;S.stats.xg[team]+=S.ball.flight.quality;S.msg="프리킥 슛!";S.msgT=1.4;return;
     }
     const inBox=S.teams[team].players.filter(p=>p!==k&&p.line!=="GK"&&toTeam(team,p.x,p.y).x>76);
-    if(inBox.length){cross(k,inBox);S.phase="final";return}
+    if(inBox.length){cross(k,inBox,false);S.phase="final";return}
   }
   // 빠른 재개: 가까운 동료에게
   const opts=passOptions(k);
@@ -1205,6 +1339,7 @@ function gainPossession(p){
   S.poss=p.team;S.decideT=R(0.35,0.8);
   if(prev!==p.team){
     S.stats.turnovers[p.team]++;
+    S.counterPressT[prev]=2.6; // 잃은 팀의 카운터프레스 창 (게겐프레싱)
     S.transT=2.6;               // 전환 국면: 양 팀 trans 대형
     S.phase="trans";
     const cp=cmdP(p.team);
@@ -1259,7 +1394,7 @@ function maybeRun(dt){
   const oppDF=S.teams[1-p.team].players.filter(q=>q.line==="DF");
   const lineX=Math.max(...oppDF.map(q=>toTeam(p.team,q.x,q.y).x),60);
   p.state="run"; p.stateT=R(1.6,2.6);
-  p.runTo=toWorld(p.team,clamp(Math.min(pt.x+R(14,24)+(p.tend.type==="run"?7*p.tend.k:0),lineX+R(0.5,3.5)+(p.tend.type==="run"?1:0)),0,96),
+  p.runTo=toWorld(p.team,clamp(Math.min(pt.x+R(14,24)+(p.tend.type==="run"?7*p.tend.k:0),lineX+R(-1.2,1.4)+(p.tend.type==="run"?0.6:0)),0,96),
                   clamp(pt.y+(pt.y>0?-1:1)*R(0,10),-44,44));
 }
 
@@ -1296,6 +1431,17 @@ function movePlayer(p,dt){
     maxSpeed=9.8;
   }else if(S.ball.flight && S.ball.flight.to===p){
     target={x:S.ball.flight.x1,y:S.ball.flight.y1}; maxSpeed=10.5;
+  }else if(S.ball.flight && S.ball.flight.kind==="cross"
+      && p.team!==S.ball.flight.from.team){
+    // 크로스 비행 중 수비: 마커·가까운 수비·GK가 착지점으로 붙는다.
+    // 기존엔 대형 목표로 흩어져 박스가 비어 보였다.
+    const land={x:S.ball.flight.x1,y:S.ball.flight.y1};
+    const isMarker=S.ball.flight.to&&S.ball.flight.to.markedBy===p;
+    if(p.line==="GK"){target={x:lerp(p.x,land.x,0.55),y:lerp(p.y,land.y,0.55)};maxSpeed=9.5;}
+    else if(isMarker||dist(p,land)<16){
+      const gk=S.teams[p.team].players[0];
+      target={x:lerp(land.x,gk.x,0.14),y:lerp(land.y,gk.y,0.14)};maxSpeed=11.4;
+    }else{target=shapeTarget(p);maxSpeed=8.8;}
   }else{
     target=shapeTarget(p);
     const d=dist(p,target);
@@ -1435,14 +1581,14 @@ function tackleCheck(dt){
     const shield=Math.cos(d.head-owner.head);
     const cleanP=clamp(0.52-shield*0.14+(d.at.tackle-owner.at.drib)*0.009,0.12,0.85);
     if(rng()<cleanP){
-      S.stats.tackles[d.team]++;S.msg="태클 성공";S.msgT=1.2; sfxLab("tackle"); fxRing(d.x,d.y,"251,191,36");gainPossession(d);return;
+      S.stats.tackles[d.team]++;stOf(d).tackles++;S.msg="태클 성공";S.msgT=1.2; sfxLab("tackle"); fxRing(d.x,d.y,"251,191,36");gainPossession(d);return;
     }
     // 실패: 늦은 태클/등 뒤 접촉이면 반칙, 아니면 제쳐짐
     const foulP=clamp(0.16+(behind?0.34:0)+(dSpeed>9.5?0.22:0)
       -(d.at.tackle-72)*0.007+(owner.at.drib-74)*0.005
       +(d.tend.type==="press"?0.10*d.tend.k:0),0.05,0.8);
     if(rng()<foulP){
-      S.stats.fouls[1-owner.team]++;
+      S.stats.fouls[1-owner.team]++;stOf(d).fouls++;
       const ox=owner.x,oy=owner.y,rsn=behind?"등 뒤 반칙":"늦은 태클";
       foulCard(d,rsn,(behind?0.55:0.3)+(dSpeed>10.5?0.35:0));
       startFreeKick(owner.team,ox,oy,rsn);
@@ -1469,6 +1615,8 @@ function step(dt){
   if(S.msgT>0)S.msgT-=dt;
   if(S.trapT>0)S.trapT-=dt;
   if(S.longCd>0)S.longCd-=dt;
+  S.counterPressT[0]=Math.max(0,S.counterPressT[0]-dt);
+  S.counterPressT[1]=Math.max(0,S.counterPressT[1]-dt);
   if(S.setpiece){
     const sp=S.setpiece; sp.t-=dt; sp.wait=(sp.wait||0)+dt;
     for(const tm of S.teams)for(const p of tm.players)movePlayer(p,dt);
@@ -1480,7 +1628,7 @@ function step(dt){
     let boxReady=true;
     const atkBox=S.teams[sp.team].players.filter(q=>toTeam(sp.team,q.x,q.y).x>76).length;
     const defBox=S.teams[1-sp.team].players.filter(q=>toTeam(sp.team,q.x,q.y).x>76).length;
-    if(sp.kind==="corner")boxReady=atkBox>=4&&defBox>=4;
+    if(sp.kind==="corner")boxReady=atkBox>=5&&defBox>=5; // 마킹 대형이 서야 찬다
     else if(sp.kind==="fk"){
       const bt=toTeam(sp.team,sp.x,sp.y);
       if(bt.x>62&&Math.abs(bt.y)<30){
@@ -1963,14 +2111,19 @@ function draw(){
   function attrsOf(p) {
     var s = (DS.subStats && p) ? DS.subStats(p) : null;
     if (!s) { return null; }
-    if (s.ref != null) { /* GK */
+    if (s.ref != null) { /* GK — 공중볼/핸들링을 버리지 않는다 (코너 캐칭) */
       return { pace:55, drib:40, pass:s.kck||65, shoot:20, tackle:35,
                defend:Math.round(((s.ref||70)+(s.pos||70)+(s.one||70))/3),
+               aer:s.aer||65, han:s.han||65, cross:s.kck||65, phy:s.aer||65,
+               aerial:s.aer||65, height:p.height||188,
                stamina:70, ovr:Math.round(((s.ref||70)+(s.han||70)+(s.pos||70))/3) };
     }
     var at = { pace:s.spd||70, drib:s.drb||70,
       pass:Math.round(((s.pas||70)*2+(s.vis||70))/3), shoot:s.fin||65,
       tackle:Math.round(((s.def||65)+(s.phy||65))/2), defend:s.def||65,
+      cross:s.cro||65, phy:s.phy||65, height:p.height||180,
+      aerial:Math.round(((s.phy||65)*2+(s.def||65)+(s.fin||65))/4
+        + ((p.height||180)-180)*0.4),
       stamina:clamp(55+((p.stamina||5)*5),40,99) };
     at.ovr = Math.round((at.pace+at.drib+at.pass+at.shoot+at.tackle+at.defend)/6);
     return at;
@@ -2231,6 +2384,27 @@ function cardHintTick(dt){
     if(!autoOn&&!skipMode)secShowLab(secLab.sug);
   }
 
+  /* v296 평점: 개인 기록 기반. 기존엔 6+골*1.1+승리0.4라 전원 6.4였다. */
+  function ratingOfLab(p, minutes) {
+    var st = stOf(p), mn = minutes == null ? Math.max(1, minute()) : minutes;
+    var r = 6.0;
+    r += st.goals * 1.05 + st.assists * 0.65 + st.keyPasses * 0.12;
+    r += Math.min(st.onTarget, 5) * 0.09 + Math.min(st.shots, 6) * 0.025;
+    r += Math.min(st.tackles, 6) * 0.10 + Math.min(st.intercepts, 6) * 0.11
+       + Math.min(st.clears, 8) * 0.07 + Math.min(st.aerialWon, 6) * 0.05;
+    r += Math.min(st.saves, 8) * 0.14;
+    if (st.passes >= 8) r += (st.passOk / st.passes - 0.86) * 1.6;
+    r += Math.min(st.passOk, 40) * 0.006;
+    r -= st.turnovers * 0.09 + st.fouls * 0.18;
+    if (p.line === "GK" || p.line === "DF") {
+      if (S.score[1 - p.team] === 0 && mn >= 60) r += 0.35;      // 무실점
+      r -= S.score[1 - p.team] * 0.10;
+    }
+    if (S.score[p.team] > S.score[1 - p.team]) r += 0.18;
+    else if (S.score[p.team] < S.score[1 - p.team]) r -= 0.12;
+    if (mn < 25) r = 6.0 + (r - 6.0) * (0.45 + mn / 45);          // 짧은 출전은 6.0 쪽으로
+    return Math.round(clamp(r, 3.5, 10) * 10) / 10;
+  }
   function hudState() {
     var pp = possPct();
     var hand = [], buffs = [];
@@ -2252,8 +2426,7 @@ function cardHintTick(dt){
       });
     }
     var ratings = S.teams[0].players.map(function (p) {
-      return { name: p.name, pos: p.posName || p.role,
-        rating: Math.round((6 + S.goalLog.filter(function (x) { return x.scorer === p; }).length * 1.1) * 10) / 10 };
+      return { name: p.name, pos: p.posName || p.role, rating: ratingOfLab(p) };
     }).sort(function (a, b) { return b.rating - a.rating; });
     return { momentum: CMD ? Math.round(CMD.momentum) : 50, buffs: buffs, hand: hand,
       uses: CMD ? CMD.uses : 0, usesLeft: CMD ? Math.max(0, CMD.limit - CMD.uses) : 0,
@@ -2268,7 +2441,7 @@ function cardHintTick(dt){
       pitch: S.teams[0].players.map(function (p) {
         return { name: p.name, pos: p.posName || p.role,
           stam: Math.round(clamp(p.at.stamina - minute() * 0.25, 30, 100)),
-          rating: 6.0, face: p.src && DS.Art ? DS.Art.headSrc(p.src) : "" };
+          rating: ratingOfLab(p), face: p.src && DS.Art ? DS.Art.headSrc(p.src) : "" };
       }),
       kick: null, lab: true, phase: S.phase, msg: S.msg };
   }
@@ -2296,12 +2469,19 @@ function cardHintTick(dt){
     var ratings = played.map(function (r) {
       var g = S.goalLog.filter(function (x) { return x.scorerId === r.id; }).length;
       var cur = S.teams[0].players.filter(function (p) { return p.id === r.id; })[0];
+      var st = (cur && cur.id === r.id) ? stOf(cur) : (r.statSnap || newStat());
+      var mins = Math.max(1, Math.round((r.outMin == null ? 90 : r.outMin) - r.inMin));
       return { id: r.id, name: r.name, role: r.role, pos: r.pos,
-        goals: g, assists: 0,
-        rating: clamp(6 + g * 1.1 + (S.score[0] > S.score[1] ? 0.4 : 0), 3.5, 10),
-        mvp: false, shots: 0, shotsOn: 0, keyPasses: 0, clears: 0, intercepts: 0,
-        tackles: 0, blocks: 0,
-        saves: (cur && cur.line === "GK") ? S.stats.saves[0] : 0,
+        goals: g, assists: st.assists,
+        rating: cur && cur.id === r.id ? ratingOfLab(cur, mins)
+          : Math.round(clamp(6 + g * 1.05 + st.assists * 0.65 + st.keyPasses * 0.12
+              + Math.min(st.tackles, 6) * 0.10 + Math.min(st.intercepts, 6) * 0.11
+              + Math.min(st.clears, 8) * 0.07 - st.turnovers * 0.09, 3.5, 10) * 10) / 10,
+        mvp: false, shots: st.shots, shotsOn: st.onTarget, keyPasses: st.keyPasses,
+        clears: st.clears, intercepts: st.intercepts,
+        tackles: st.tackles, blocks: st.blocks,
+        passes: st.passes, passOk: st.passOk,
+        saves: st.saves,
         goalsAgainst: (cur && cur.line === "GK") ? S.score[1] : 0,
         cleanSheet: (S.score[1] === 0 && cur && (cur.line === "GK" || cur.line === "DF")) ? 1 : 0,
         subIn: r.inMin > 0, subbedOut: r.outMin != null, mom: false };
@@ -2345,7 +2525,8 @@ function cardHintTick(dt){
       mission: missionStateLab(),
       v44: { rival: !!(cfg.v44 && cfg.v44.rival), rivalName: (cfg.v44 && cfg.v44.rivalName) || "",
         baseMomentum: (cfg.v44 && cfg.v44.baseMomentum) || 40 },
-      v196: null, lab287: true, lab290: true, lab293: true
+      v196: null, lab287: true, lab290: true, lab293: true, lab296: true,
+      cornerStats: JSON.parse(JSON.stringify(S.cornerStats))
     };
   }
   function finish() {
@@ -2640,7 +2821,7 @@ function cardHintTick(dt){
         var p = S.teams[0].players.filter(function (q) { return q.id === r.id; })[0];
         return { id: r.id, name: r.name, pos: r.pos, role: r.role,
           number: p && p.src ? (p.src.number || 0) : 0,
-          ovr: r.rating, rating: 6.0, stam: r.stam, cond: r.cond,
+          ovr: r.rating, rating: p ? ratingOfLab(p) : 6.0, stam: r.stam, cond: r.cond,
           allRounder: r.allRounder, yellows: 0,
           apt: p && p.src && p.src.apt ? p.src.apt : {},
           aptSlot: 5, aptBest: 5 };
@@ -2662,14 +2843,14 @@ function cardHintTick(dt){
     if (!slot || !entry) { return false; }
     var outName = slot.name, mn = Math.round(minute());
     var rec = CMD.played.filter(function (r) { return r.id === outId && r.outMin == null; })[0];
-    if (rec) { rec.outMin = mn; }
+    if (rec) { rec.outMin = mn; rec.statSnap = Object.assign({}, stOf(slot)); }
     entry.used = true; CMD.subsLeft--;
     slot.src = entry.player; slot.id = entry.player.id;
     slot.name = entry.player.name || slot.role;
     slot.posName = entry.pos || entry.player.pos || slot.role;
     var at = attrsOf(entry.player); if (at) { slot.at = at; }
     slot.at.stamina = Math.max(slot.at.stamina, 88); /* 신선한 다리 */
-    slot.tend = tendOf(entry.player, slot);
+    slot.tend = tendOf(entry.player, slot); slot.stat = newStat(); slot.markedBy = null;
     slot.subbedIn = mn; slot.jokerSub = buffOn("jokersub");
     slot.state = "shape"; slot.pressRole = 0;
     try {
@@ -2862,6 +3043,12 @@ function cardHintTick(dt){
     return CMD ? CMD.buffs.length : -1;
   };
   M.labCardKeys = function () { return Object.keys(CARD_FX); };
+  M.qaCorner = function (team) { /* v296 검증용: 코너 장면 강제 */
+    if (!running) return false;
+    S.ball.flight = null; S.ball.owner = null;
+    startCorner(team === 1 ? 1 : 0, 10);
+    return true;
+  };
   /* v292 검증 훅: 전종 해결 여부 + 상성 번역값 */
   M.labFormations = function () {
     var keys = (DS.ALL_FORMATION_KEYS || []).slice();
@@ -2932,6 +3119,14 @@ function cardHintTick(dt){
           .filter(function (q) { return toTeam(S.setpiece.team, q.x, q.y).x > 76; }).length } : null,
       spCount: Object.assign({}, S.spCount), fouls: S.stats.fouls.slice(),
       intercepts: S.stats.intercepts.slice(), offsides: S.stats.offsides.slice(),
+      cornerStats: JSON.parse(JSON.stringify(S.cornerStats)),
+      playerStats: S.teams.map(function (tm) { return tm.players.map(function (q) {
+        return { name: q.name, role: q.role, ovr: q.at.ovr,
+          at: { pace: q.at.pace, pass: q.at.pass, shoot: q.at.shoot,
+                tackle: q.at.tackle, defend: q.at.defend, cross: q.at.cross,
+                aerial: q.at.aerial },
+          stat: Object.assign({}, stOf(q)),
+          rating: q.team === 0 ? ratingOfLab(q) : null }; }); }),
       passOk: S.stats.passOk.slice(), tackles: S.stats.tackles.slice(),
       mission: missionStateLab(),
       cautions: S.cautions.slice(),
