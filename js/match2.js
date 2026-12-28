@@ -1,5 +1,6 @@
 /* ============================================================
-   v287 — 경기 실험장 엔진 이식 0~1단계 (병행 토글)
+   v288 — v287 녹화 후속: 코너 수비 대형 좌표·키커 도착 게이트·롱볼 남발·
+   슛 전환 붕괴 수정 (실험장 이식 0~1단계, 병행 토글)
    설계: workspace/projects/match-lab-transplant-design.md
    - 0 경계선: 새 엔진은 cfg 입력 / onHud·onHalftime·onEnd 출력으로만 본 게임과 만난다.
    - 1 인플레이 코어: 실험장 대형(in/out/tr)·압박·레인 패스·롱볼 궤적·접촉 반칙·
@@ -276,8 +277,8 @@ function reset(seed,hf,af){
      ball:{x:50,y:0,vx:0,vy:0,owner:null,flight:null},
      poss:0, phase:"build", phaseT:0, transT:0, lastPassBack:false,
      setpiece:null, trapT:0, spCount:{corner:0,throw:0},
-     decideT:0, runTimer:2, score:[0,0],
-     stats:{possT:[0,0],passes:[0,0],shots:[0,0],goals:[0,0],turnovers:[0,0],onTarget:[0,0],saves:[0,0],fouls:[0,0],corners:[0,0]},goalLog:[],halfScore:[0,0],
+     decideT:0, runTimer:2, longCd:0, score:[0,0],
+     stats:{possT:[0,0],passes:[0,0],shots:[0,0],goals:[0,0],turnovers:[0,0],onTarget:[0,0],saves:[0,0],fouls:[0,0],corners:[0,0],xg:[0,0]},goalLog:[],halfScore:[0,0],
      msg:"킥오프", msgT:3};
   kickoff(0);
 }
@@ -414,16 +415,16 @@ function passOptions(owner){
     const open=nearestOpp(m).d;
     const fwd=mt.x-ot.x;
     let score=0;
-    score+= fwd*0.55;                       // 전진 가치
+    score+= clamp(fwd,-14,18)*0.55;          // 전진 가치(상한 — 롱볼 남발 방지)
     score+= clamp(open,0,14)*0.9;           // 받는 선수 여유
     score+= clamp(lane,0,10)*(0.9+owner.at.pass*0.011); // 레인 열림(시야)
-    score-= Math.abs(d-20)*0.16;           // 너무 길거나 짧으면 감점
+    score-= Math.abs(d-20)*0.16+Math.max(0,d-24)*1.35; // 긴 패스는 명시적 롱볼일 때만
     if(m.line==="GK") score-=16;            // GK 백패스는 최후
     if(m.state==="run") score+=13;          // 침투 중인 선수 우선
     // 받는 선수 성향: 침투형은 뒷공간, 연계형은 발밑, 타깃은 롱볼/박스, 폭유지는 스위치
     if(m.tend.type==="run") score+=(fwd>6?11:-3)*m.tend.k;
     if(m.tend.type==="link") score+=(d<24?9:2)*m.tend.k;
-    if(m.tend.type==="target") score+=((d>26||mt.x>72)?12:3)*m.tend.k;
+    if(m.tend.type==="target") score+=((d>26||mt.x>72)?6:3)*m.tend.k;
     if(m.tend.type==="width"&&Math.abs(m.y)>28) score+=8*m.tend.k;
     if(m.tend.type==="dribble"&&open>8) score+=8*m.tend.k;
     if(owner.tend.type==="link"&&d<24) score+=6*owner.tend.k;   // 연계형은 짧게
@@ -466,7 +467,7 @@ function decide(){
   if(ot.x>72 && goalDist<34){
     const angleOK=Math.abs(ot.y)<30;
     const shootScore=(34-goalDist)+(angleOK?8:-6)+clamp(pressure,0,10)*0.8;
-    if(shootScore>R(14,30)-S.mu[owner.team].f*5-(owner.tend.type==="target"||owner.tend.type==="run"?4*owner.tend.k:0)){ shoot(owner); return; }
+    if(shootScore>R(18,34)-S.mu[owner.team].f*5-(owner.tend.type==="target"||owner.tend.type==="run"?4*owner.tend.k:0)){ shoot(owner); return; }
   }
   // 크로스: 측면 깊숙이 + 박스 안에 동료
   if(ot.x>76 && Math.abs(ot.y)>27){
@@ -477,7 +478,7 @@ function decide(){
   const opts=passOptions(owner);
   // 롱볼: 압박이 붙었거나 전환 국면이면 전방 타깃에게 길게 (착지 경합으로 이어짐)
   const longOpts=opts.filter(o=>o.d>30&&o.fwd>16);
-  if(longOpts.length && (pressure<7||S.phase==="trans") && rng()<0.42){
+  if(longOpts.length && S.longCd<=0 && (pressure<5.5||S.phase==="trans") && rng()<0.16){
     doPass(owner,longOpts[0]); S.decideT=R(0.7,1.1); return;
   }
   // 압박이 멀고 앞 공간이 있으면 드리블 전진
@@ -500,13 +501,13 @@ function doPass(owner,opt){
   const lead=clamp(opt.d*0.06,0.6,2.4);
   const tx=m.x+m.vx*lead*0.35, ty=m.y+m.vy*lead*0.35;
   const d=Math.hypot(tx-owner.x,ty-owner.y);
-  const isLong=d>30;
+  const isLong=d>34&&(opt.fwd>14||d>44);
   S.ball.flight={x0:owner.x,y0:owner.y,x1:tx,y1:ty,t:0,
     dur:isLong?clamp(d/(26+owner.at.pass*0.14),0.8,1.9):clamp(d/(30+owner.at.pass*0.22),0.24,1.15),
     from:owner,to:m,kind:"pass",long:isLong,
     arcH:isLong?clamp(d*0.055,1.4,3.2):0,
     lane:opt.lane,open:opt.open,fwdPass:opt.fwd>8};
-  if(isLong){S.msg="롱볼";S.msgT=1.0}
+  if(isLong){S.longCd=6;if(S.msg!=="롱볼"){S.msg="롱볼";S.msgT=1.0}}
   S.ball.owner=null;
   S.lastPassBack = opt.fwd<-6;
   S.stats.passes[owner.team]++;
@@ -541,12 +542,14 @@ function cross(owner,inBox){
 }
 function shoot(owner){
   const ot=toTeam(owner.team,owner.x,owner.y);
-  const goal=toWorld(owner.team,100,clamp(ot.y*0.25,-5,5)+R(-4.5,4.5));
+  const pressD=nearestOpp(owner).d;
+  const aimErr=clamp(10.5-owner.at.shoot*0.075+Math.max(0,8-pressD)*0.4,2.2,8.5);
+  const goal=toWorld(owner.team,100,clamp(ot.y*0.25,-5,5)+R(-aimErr,aimErr));
   const d=dist(owner,goal);
   S.ball.flight={x0:owner.x,y0:owner.y,x1:goal.x,y1:goal.y,t:0,
     dur:clamp(d/(42+owner.at.shoot*0.42),0.2,0.8),from:owner,to:null,kind:"shot",arcH:0.7,
-    quality:clamp((1.15-Math.hypot(100-ot.x,ot.y)/38)*(0.55+owner.at.shoot*0.007),0.05,1)};
-  S.ball.owner=null; S.stats.shots[owner.team]++;
+    quality:clamp((1.02-Math.hypot(100-ot.x,ot.y)/42)*(0.26+owner.at.shoot*0.0038),0.03,0.52)};
+  S.ball.owner=null; S.stats.shots[owner.team]++; S.stats.xg[owner.team]+=S.ball.flight.quality;
   S.msg="슛!";S.msgT=1.2;
 }
 
@@ -557,7 +560,8 @@ function arriveBall(f){
     const gk=S.teams[1-team].players[0];
     const gkDist=dist(gk,{x:f.x1,y:f.y1});
     const onTarget=Math.abs(toTeam(team,f.x1,f.y1).y)<6.5;
-    if(onTarget && rng()<f.quality*(gkDist>7?0.95:0.45)){
+    const goalP=clamp(f.quality*0.72-(gk.at.defend-70)*0.006-(gkDist<5?0.16:gkDist>9?-0.04:0),0.03,0.55);
+    if(onTarget && rng()<goalP){
       S.score[team]++;S.stats.goals[team]++;S.stats.onTarget[team]++;
       S.goalLog.push({team:team,scorer:f.from,assist:f.assist||null,min:Math.max(1,Math.round(S.clock/225*90))});
       S.msg="골! "+(f.from&&f.from.name?f.from.name+" ":"")+(team===0?"홈":"원정")+" "+S.score[0]+"-"+S.score[1];S.msgT=3;
@@ -565,8 +569,9 @@ function arriveBall(f){
       kickoff(1-team); return;
     }
     // 선방이 옆으로 튀면 코너, 정면으로 잡거나 빗나가면 GK 소유
-    if(onTarget){S.stats.onTarget[team]++;S.stats.saves[1-team]++; if(rng()<0.45){ startCorner(team, f.y1); return; }}
-    if(onTarget){S.stats.onTarget[team]++;S.stats.saves[1-team]++;} S.msg=onTarget?"GK 선방":"빗나감";S.msgT=1.5;
+    if(onTarget){S.stats.onTarget[team]++;S.stats.saves[1-team]++;
+      if(rng()<0.32){ startCorner(team, f.y1); return; }}
+    S.msg=onTarget?"GK 선방":"빗나감";S.msgT=1.5;
     gainPossession(gk); S.decideT=1.4; return;
   }
   const m=f.to;
@@ -624,11 +629,12 @@ function startSetpiece(kind,team,x,y,msg){
   S.poss=team;S.ball.owner=null;S.ball.flight=null;
   S.ball.x=x;S.ball.y=y;S.ball.arc=0;
   S.msg=msg;S.msgT=2.0;
-  for(const tm of S.teams)for(const p of tm.players){p.pressRole=0;p.state="shape"}
+  for(const tm of S.teams)for(const p of tm.players){p.pressRole=0;p.state="shape";p.sx=p.x;p.sy=p.y}
   const tm=S.teams[team];
-  const wide=tm.players.filter(p=>WIDE(p.role)&&p.line!=="GK")
-    .sort((a,b)=>dist(a,{x,y})-dist(b,{x,y}))[0];
+  const wide=tm.players.filter(p=>p.line!=="GK")
+    .sort((a,b)=>(dist(a,{x,y})-(WIDE(a.role)?7:0))-(dist(b,{x,y})-(WIDE(b.role)?7:0)))[0];
   S.setpiece.kicker=(kind==="pk")?tm.players.filter(p=>p.line==="FW")[0]:wide;
+  S.setpiece.wait=0;
 }
 function startCorner(team,shotY){
   S.spCount.corner++;S.stats.corners[team]++;
@@ -657,18 +663,24 @@ function setpieceTarget(p){
   if(sp.kind==="corner"){
     if(atk){
       if(p.line==="GK")return shapeTarget(p);
-      if(p.line==="DF"&&!WIDE(p.role))return toWorld(p.team,58,p.def.in[1]); // 레스트
-      const slots=[[88,-8],[90,4],[86,12],[82,-16],[80,0],[84,18]];
-      const pool=S.teams[p.team].players.filter(q=>q!==sp.kicker&&q.line!=="GK"&&!(q.line==="DF"&&!WIDE(q.role)));
-      const i=pool.indexOf(p); if(i>=0&&slots[i])return toWorld(p.team,slots[i][0],slots[i][1]);
-      return shapeTarget(p);
+      // 박스 6명 + 박스 앞 1명 + 레스트 디펜스 3명(전원 적진행 방지)
+      const boxPool=S.teams[p.team].players.filter(q=>q!==sp.kicker&&q.line!=="GK")
+        .sort((a,b)=>((b.line==="FW")-(a.line==="FW"))||((b.role==="CB")-(a.role==="CB"))||dist(a,sp)-dist(b,sp));
+      const slots=[[88,-8],[90,4],[86,12],[82,-16],[84,0],[80,17]];
+      const i=boxPool.indexOf(p);
+      if(i>=0&&i<6)return toWorld(p.team,slots[i][0],slots[i][1]);
+      if(i===6)return toWorld(p.team,74,sp.y>0===(p.team===0)?-14:14); // 박스 앞 세컨드볼
+      return toWorld(p.team,57,clamp(p.def.in[1],-24,24));              // 레스트 디펜스
     }
     if(p.line==="GK")return toWorld(p.team,6,sp.y>0=== (p.team===0)?4:-4);
-    if(p.line==="FW")return toWorld(p.team,52,p.def.out[1]); // 역습 출구
-    const slots=[[88,-6],[90,6],[86,0],[84,-14],[84,14],[80,0]];
-    const pool=S.teams[p.team].players.filter(q=>q.line!=="GK"&&q.line!=="FW");
-    const i=pool.indexOf(p); if(i>=0&&slots[i])return toWorld(p.team,slots[i][0],slots[i][1]);
-    return shapeTarget(p);
+    // 수비 슬롯은 자기 골 기준 좌표(박스=낮은 x). v287은 88로 잡아 적진으로 달렸다.
+    const defPool=S.teams[p.team].players.filter(q=>q.line!=="GK")
+      .sort((a,b)=>((a.line==="FW")-(b.line==="FW"))||dist(a,sp)-dist(b,sp));
+    const slots=[[12,-6],[10,6],[14,0],[16,-14],[16,14],[20,0]];
+    const i=defPool.indexOf(p);
+    if(i>=0&&i<6)return toWorld(p.team,slots[i][0],slots[i][1]);
+    if(i>=6&&i<8)return toWorld(p.team,26,clamp(p.def.out[1],-22,22)); // 박스 앞
+    return toWorld(p.team,50,p.def.out[1]);                              // 역습 출구
   }
   if(sp.kind==="throw"){
     if(!atk) return shapeTarget(p);
@@ -682,7 +694,7 @@ function setpieceTarget(p){
   if(sp.kind==="pk"){
     if(p.line==="GK"&&!atk)return toWorld(p.team,3,0);
     if(atk&&p.line==="GK")return shapeTarget(p);
-    return toWorld(p.team,74,clamp(p.def.out[1]*1.15,-34,34)); // 박스 밖 대기
+    return toWorld(p.team,atk?74:26,clamp(p.def.out[1]*1.15,-34,34)); // 박스 밖 대기(수비는 자기 박스 앞)
   }
   // 프리킥
   const bt=toTeam(sp.team,sp.x,sp.y);
@@ -709,7 +721,7 @@ function setpieceTarget(p){
       const px=-dy/L,py=dx/L, off=(i-(wall.length-1)/2)*3.4;
       return {x:wx+px*off,y:wy+py*off,wall:true};
     }
-    if(p.line==="DF")return toWorld(p.team,86,clamp(p.def.out[1]*1.2,-26,26));
+    if(p.line==="DF")return toWorld(p.team,14,clamp(p.def.out[1]*1.2,-26,26));
   }
   return shapeTarget(p);
 }
@@ -729,7 +741,7 @@ function executeSetpiece(){
     const goal=toWorld(team,100,R(-4.5,4.5));
     S.ball.flight={x0:sp.x,y0:sp.y,x1:goal.x,y1:goal.y,t:0,dur:0.32,
       from:k,to:null,kind:"shot",arcH:0.5,quality:0.62+k.at.shoot*0.003};
-    S.stats.shots[team]++;S.msg="PK 슛!";S.msgT=1.2;return;
+    S.stats.shots[team]++;S.stats.xg[team]+=S.ball.flight.quality;S.msg="PK 슛!";S.msgT=1.2;return;
   }
   if(sp.kind==="fk"&&bt.x>62){
     if(Math.abs(bt.y)<30){ // 직접 슛: 벽 위로 감아 차는 궤적
@@ -738,7 +750,7 @@ function executeSetpiece(){
       S.ball.flight={x0:sp.x,y0:sp.y,x1:goal.x,y1:goal.y,t:0,
         dur:clamp(d/42,0.55,1.1),from:k,to:null,kind:"shot",arcH:3.4,
         quality:clamp(0.72-d*0.012+k.at.shoot*0.003,0.15,0.8)};
-      S.stats.shots[team]++;S.msg="프리킥 슛!";S.msgT=1.4;return;
+      S.stats.shots[team]++;S.stats.xg[team]+=S.ball.flight.quality;S.msg="프리킥 슛!";S.msgT=1.4;return;
     }
     const inBox=S.teams[team].players.filter(p=>p!==k&&p.line!=="GK"&&toTeam(team,p.x,p.y).x>76);
     if(inBox.length){cross(k,inBox);S.phase="final";return}
@@ -819,7 +831,7 @@ function movePlayer(p,dt){
     maxSpeed=8.6;
   }else if(S.setpiece){
     target=setpieceTarget(p);
-    maxSpeed=dist(p,target)>14?10.5:6.5;
+    maxSpeed=dist(p,target)>14?17:8.5;
   }else if(p.state==="run" && p.runTo){
     target=p.runTo; maxSpeed=11.5;
   }else if(p.pressRole===1 && owner){
@@ -844,7 +856,7 @@ function movePlayer(p,dt){
         if(q===owner||q.line==="GK")continue;
         const dd=dist(p,q); if(dd<bd){bd=dd;best=q}
       }
-      if(best){
+      if(best && !S.teams[p.team].players.some(q=>q!==p&&q.line!=="GK"&&dist(q,best)<dist(p,best)-0.5)){
         const gk=S.teams[p.team].players[0];
         const tight=0.34+p.at.defend*0.004; // 수비 좋을수록 상대에 붙음
         target={x:lerp(target.x,lerp(best.x,gk.x,0.22),tight),
@@ -859,7 +871,7 @@ function movePlayer(p,dt){
   if(p===owner) maxSpeed*=0.74+p.at.drib*0.0042; // 드리블 중 감속은 기술로 상쇄
   if(p.sx===undefined){p.sx=target.x;p.sy=target.y}
   const live=p===owner||p.pressRole===1||p.state==="run";
-  const sm=live?1:(S.setpiece?0.16:0.055); // 대형 전환은 부드럽게, 세트피스는 빠르게
+  const sm=live||S.setpiece?1:0.055; // 대형 전환은 부드럽게, 세트피스는 목표 직행
   p.sx+=(target.x-p.sx)*sm; p.sy+=(target.y-p.sy)*sm;
   target={x:p.sx,y:p.sy};
   p.tx=target.x;p.ty=target.y;
@@ -875,7 +887,8 @@ function movePlayer(p,dt){
   for(const q of S.teams[p.team].players){
     if(q===p)continue;
     const sx=p.x-q.x, sy=p.y-q.y, sd=Math.hypot(sx,sy);
-    if(sd>0.01&&sd<5.2){p.vx+=sx/sd*(5.2-sd)*2.4*dt;p.vy+=sy/sd*(5.2-sd)*2.4*dt}
+    const sepR=S.setpiece?4.2:6.2;
+    if(sd>0.01&&sd<sepR){p.vx+=sx/sd*(sepR-sd)*2.6*dt;p.vy+=sy/sd*(sepR-sd)*2.6*dt}
   }
   p.x=clamp(p.x+p.vx*dt,1,99); p.y=clamp(p.y+p.vy*dt,-47,47);
   const sp=Math.hypot(p.vx,p.vy);
@@ -929,11 +942,21 @@ function step(dt){
   S.t+=dt;S.clock+=dt;
   if(S.msgT>0)S.msgT-=dt;
   if(S.trapT>0)S.trapT-=dt;
+  if(S.longCd>0)S.longCd-=dt;
   if(S.setpiece){
-    S.setpiece.t-=dt;
+    const sp=S.setpiece; sp.t-=dt; sp.wait=(sp.wait||0)+dt;
     for(const tm of S.teams)for(const p of tm.players)movePlayer(p,dt);
-    S.ball.x=S.setpiece.x;S.ball.y=S.setpiece.y;S.ball.arc=0;
-    if(S.setpiece.t<=0)executeSetpiece();
+    S.ball.x=sp.x;S.ball.y=sp.y;S.ball.arc=0;
+    // 킥 게이트: 키커가 공에 도착하고(코너는 양 팀 박스 인원까지) 차게 한다.
+    // 고정 시간에 차면 키커 없는 코너/대형 미완성 장면이 된다(v287 녹화).
+    const kickerArrived=!sp.kicker||dist(sp.kicker,sp)<3.2;
+    let boxReady=true;
+    if(sp.kind==="corner"){
+      const atkN=S.teams[sp.team].players.filter(q=>toTeam(sp.team,q.x,q.y).x>76).length;
+      const defN=S.teams[1-sp.team].players.filter(q=>toTeam(sp.team,q.x,q.y).x>76).length;
+      boxReady=atkN>=4&&defN>=4;
+    }
+    if(sp.t<=0&&((kickerArrived&&boxReady)||sp.wait>5.2))executeSetpiece();
     return;
   }
   if(S.transT>0){S.transT-=dt;if(S.transT<=0)updatePhase()}
@@ -1206,7 +1229,7 @@ function draw(){
       minute: minute(), score: [S.score[0], S.score[1]], poss: [pp, 100 - pp],
       shots: [S.stats.shots[0], S.stats.shots[1]],
       onTarget: [S.stats.onTarget[0], S.stats.onTarget[1]],
-      xg: [Math.round(S.stats.shots[0] * 0.11 * 10) / 10, Math.round(S.stats.shots[1] * 0.11 * 10) / 10],
+      xg: [Math.round(S.stats.xg[0] * 10) / 10, Math.round(S.stats.xg[1] * 10) / 10],
       mission: null, ratings: { top: [], low: [] }, tired: [], pitch: [], kick: null,
       lab: true, phase: S.phase, msg: S.msg };
   }
@@ -1264,7 +1287,7 @@ function draw(){
       saves: S.stats.saves[0], savesAway: S.stats.saves[1],
       savesAll: S.stats.saves[0] + S.stats.saves[1], claims: 0,
       possession: [pp, 100 - pp], cards: 0, momentum: 50,
-      xg: [Math.round(S.stats.shots[0] * 0.11 * 10) / 10, Math.round(S.stats.shots[1] * 0.11 * 10) / 10],
+      xg: [Math.round(S.stats.xg[0] * 10) / 10, Math.round(S.stats.xg[1] * 10) / 10],
       touch: cfg.touch || {}, v29: null, matchup: null,
       opponent: { formation: cfg.awayFormation, style: cfg.awayTacticStyle || "",
         styleName: cfg.awayManagerStyle || "", posture: "", manager: cfg.awayManagerName || "" },
@@ -1402,7 +1425,7 @@ function draw(){
     return { on: labOn ? 1 : 0, running: running, clock: Math.round(S.clock * 10) / 10,
       minute: Math.round(minute()), score: S.score.slice(), phase: S.phase,
       poss: possPct(), passes: S.stats.passes.slice(), shots: S.stats.shots.slice(),
-      central: centralCount(), cam: camMode, face: showFace,
+      central: centralCount(), cam: camMode, face: showFace, onTarget: S.stats.onTarget.slice(), xg: S.stats.xg.map(function(v){return Math.round(v*10)/10}), corners: S.stats.corners.slice(),
       forms: [S.teams[0].form, S.teams[1].form], cmds: cmds.length };
   };
   global.__labGoal = null;
