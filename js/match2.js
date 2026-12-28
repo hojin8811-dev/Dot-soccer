@@ -1,4 +1,13 @@
 /* ============================================================
+   v290 — 실험장 이식 3단계: 세트피스·연출 완성
+   - 세트피스 슬롯 사전 배정(프레임마다 슬롯 교체로 교차하던 것 제거),
+     코너/FK/스로인/골킥/PK 자리잡기 게이트(키커·벽·박스·박스 밖 대기).
+   - 미션(본 게임 풀 4종)·경고/퇴장 대형 재편·컷인/사운드/중계 연결
+     (일상 필, 골/PK/퇴장만 크게 — 본 게임 표시 규칙 유지).
+   - 비서 제보를 새 엔진 상태(상대 체력·스코어)로 생성해 전술 적용 연결.
+   - 부상 시스템 없음(사용자 정정) — 설계 문서의 부상 항목은 구현하지 않는다.
+   - 그림 우선, 세이브 필드 없음, qaLab(0)=구 엔진 롤백.
+   ============================================================
    v289 — 실험장 이식 2단계: 전술·개입 카드 27종 장면 번역 + 교체 연결
    (v288 코너/롱볼/GK 수정 유지, 병행 토글)
    - 카드/작전/터치라인/커스텀/철학/팀토크를 엔진 파라미터(CMD.p)로 번역:
@@ -28,6 +37,9 @@
   var halfDone = false, ended = false, hudT = 0, skipMode = false;
   var cmds = [];              /* 명령 기록(카드/전술/교체) — 검증용 */
   var CMD = null;             /* v289 전술·카드 파라미터 상태 */
+  var pres = null;            /* v290 연출(배너/중계/사운드 로그) */
+  var missionLab = null;      /* v290 경기 미션 */
+  var secLab = null;          /* v290 비서 제보 */
 
   /* ---- 실험장 코어 (match-lab/index.html 에서 이식, DOM UI 제거) ---- */
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -251,7 +263,7 @@ function makeTeam(side, formName, seed){
     at:makeAttrs(seed,side,i,d.r,strength,false),
     tend:makeTendency(seed,side,i,d.r),
     ace:false,
-    pressRole:0, // 0 없음 1 압박 2 커버
+    pressRole:0, yellows:0, // 0 없음 1 압박 2 커버 / 경고 누적
   }));
   // 성향 쿼터: 팀마다 침투/연계/폭/드리블/타깃/압박이 최소 1명씩 보이게.
   // 능력치가 그 성향에 맞는 선수에게 붙인다 (빠른 FW=침투, 패스 좋은 MF=연계...).
@@ -284,7 +296,8 @@ function reset(seed,hf,af){
      mu:[matchupFor(hf,af),matchupFor(af,hf)],
      ball:{x:50,y:0,vx:0,vy:0,owner:null,flight:null},
      poss:0, phase:"build", phaseT:0, transT:0, lastPassBack:false,
-     setpiece:null, trapT:0, spCount:{corner:0,throw:0},
+     setpiece:null, trapT:0, spCount:{corner:0,throw:0,fk:0,pk:0,goalkick:0},
+     cautions:[], sentOff:[], missionT:{cornerFirst:0,switch:0}, events:[],
      decideT:0, runTimer:2, longCd:0, score:[0,0],
      stats:{possT:[0,0],passes:[0,0],shots:[0,0],goals:[0,0],turnovers:[0,0],onTarget:[0,0],saves:[0,0],fouls:[0,0],corners:[0,0],xg:[0,0]},goalLog:[],halfScore:[0,0],
      msg:"킥오프", msgT:3};
@@ -676,7 +689,8 @@ function doPass(owner,opt){
     dur:isLong?clamp(d/(26+owner.at.pass*0.14),0.8,1.9):clamp(d/(30+owner.at.pass*0.22),0.24,1.15),
     from:owner,to:m,kind:"pass",long:isLong,
     arcH:isLong?clamp(d*0.055,1.4,3.2):0,
-    lane:opt.lane,open:opt.open,fwdPass:opt.fwd>8};
+    lane:opt.lane,open:opt.open,fwdPass:opt.fwd>8,
+    isSwitch:WIDE(m.role)&&Math.sign(m.y)!==Math.sign(owner.y)&&d>24};
   if(isLong){S.longCd=6;if(S.msg!=="롱볼"){S.msg="롱볼";S.msgT=1.0}}
   S.ball.owner=null;
   S.lastPassBack = opt.fwd<-6;
@@ -746,14 +760,18 @@ function arriveBall(f){
         scorerName:f.from?f.from.name:"",assist:f.assist||null,
         assistName:f.assist?f.assist.name:"",min:Math.max(1,Math.round(S.clock/225*90))});
       S.msg="골! "+(f.from&&f.from.name?f.from.name+" ":"")+(team===0?"홈":"원정")+" "+S.score[0]+"-"+S.score[1];S.msgT=3;
+      emitEvent("goal","GOAL! "+(f.from?f.from.name:""),
+        (cfg.homeShort||"홈")+" "+S.score[0]+" : "+S.score[1]+" "+(cfg.awayShort||"원정"));
       if(window.__labGoal)window.__labGoal(team,f.from);
       kickoff(1-team); return;
     }
-    // 선방이 옆으로 튀면 코너, 정면으로 잡거나 빗나가면 GK 소유
+    // 선방이 옆으로 튀면 코너, 잡으면 GK 배급, 빗나가면 골킥 장면
     if(onTarget){S.stats.onTarget[team]++;S.stats.saves[1-team]++;
-      if(rng()<0.32){ startCorner(team, f.y1); return; }}
-    S.msg=onTarget?"GK 선방":"빗나감";S.msgT=1.5;
-    gainPossession(gk); S.decideT=1.4; return;
+      emitEvent("save","GK 선방",gk.name||"");
+      if(rng()<0.32){ startCorner(team, f.y1); return; }
+      S.msg="GK 선방";S.msgT=1.5;gainPossession(gk);S.decideT=1.4;return;}
+    S.msg="빗나감 — 골킥";S.msgT=1.5;
+    startGoalKick(1-team,f.y1); return;
   }
   const m=f.to;
   // 오프사이드: 트랩이 걸린 상태에서 라인 뒤로 받은 경우
@@ -804,6 +822,7 @@ function arriveBall(f){
     gainPossession(rng()<0.5?m:near.p); return;
   }
   S.ball.owner=m; S.ball.x=m.x; S.ball.y=m.y;
+  if(team===0&&f.isSwitch)S.missionT.switch++;
   m.state="shape";
   S.decideT=R(0.3,0.7);
   updatePhase();
@@ -812,7 +831,10 @@ function arriveBall(f){
 // ---------- 세트피스: 흐름을 끊지 않는 최소 구현 ----------
 // 대형을 갖추는 짧은 준비(1.2~2.2초) 뒤 킥. 개수를 맞추는 게 아니라 장면이 보이게.
 function startSetpiece(kind,team,x,y,msg){
-  S.setpiece={kind,team,t:kind==="throw"?1.2:kind==="fk"&&toTeam(team,x,y).x<62?1.1:2.0,x,y};
+  const bt0=toTeam(team,x,y);
+  S.setpiece={kind,team,x,y,wait:0,slots:{},
+    t:kind==="throw"?1.4:kind==="goalkick"?1.8:
+      kind==="fk"&&bt0.x<62?1.1:kind==="pk"?2.4:2.2};
   S.poss=team;S.ball.owner=null;S.ball.flight=null;
   S.ball.x=x;S.ball.y=y;S.ball.arc=0;
   S.msg=msg;S.msgT=2.0;
@@ -820,17 +842,30 @@ function startSetpiece(kind,team,x,y,msg){
   const tm=S.teams[team];
   const wide=tm.players.filter(p=>p.line!=="GK")
     .sort((a,b)=>(dist(a,{x,y})-(WIDE(a.role)?7:0))-(dist(b,{x,y})-(WIDE(b.role)?7:0)))[0];
-  S.setpiece.kicker=(kind==="pk")?tm.players.filter(p=>p.line==="FW")[0]:wide;
-  S.setpiece.wait=0;
+  S.setpiece.kicker=kind==="pk"?(tm.players.filter(p=>p.line==="FW")
+      .sort((a,b)=>b.at.shoot-a.at.shoot)[0]||wide)
+    :kind==="goalkick"?tm.players[0]:wide;
+  if(S.spCount[kind]!=null)S.spCount[kind]++;
+  /* v290 슬롯 사전 배정: 매 프레임 풀을 다시 정렬하면 선수끼리 슬롯을
+     바꿔 교차해 대형이 어수선해진다. 시작 순간 한 번만 정한다. */
+  for(const tm2 of S.teams)for(const pl of tm2.players)
+    S.setpiece.slots[pl.team+":"+pl.idx]=calcSetpieceTarget(pl);
+  emitEvent(kind==="pk"?"pk":"setpiece",msg,
+    kind==="corner"?"박스 대형을 갖추고 킥":kind==="pk"?"박스 밖 대기 · GK 라인":
+    kind==="goalkick"?"수비 벌려 빌드업":kind==="throw"?"가까운 동료에게":"벽과 박스 대형");
 }
 function startCorner(team,shotY){
-  S.spCount.corner++;S.stats.corners[team]++;
+  S.stats.corners[team]++;
+  if(team===0&&S.clock<225/2)S.missionT.cornerFirst++;
   const gx=team===0?98.5:1.5, gy=(shotY>=0?1:-1)*45;
   startSetpiece("corner",team,gx,gy,"코너킥");
 }
 function startThrow(team,x,y){
-  S.spCount.throw++;
-  startSetpiece("throw",team,clamp(x,4,96),y,"스로인");
+  startSetpiece("throw",team,clamp(x,4,96),Math.sign(y||1)*47.5,"스로인");
+}
+function startGoalKick(team,shotY){
+  const w=toWorld(team,7,clamp((shotY||0)*0.35,-6,6));
+  startSetpiece("goalkick",team,w.x,w.y,"골킥");
 }
 function startFreeKick(team,x,y,reason){
   const t=toTeam(team,x,y);
@@ -840,6 +875,11 @@ function startFreeKick(team,x,y,reason){
     (t.x>62?"프리킥":"프리킥(빠른 재개)")+" — "+reason);
 }
 function setpieceTarget(p){
+  const sp0=S.setpiece;
+  const fixed=sp0&&sp0.slots?sp0.slots[p.team+":"+p.idx]:null;
+  return fixed||calcSetpieceTarget(p);
+}
+function calcSetpieceTarget(p){
   const sp=S.setpiece, atk=p.team===sp.team;
   const pt=toTeam(p.team,p.x,p.y);
   if(p===sp.kicker){
@@ -869,8 +909,26 @@ function setpieceTarget(p){
     if(i>=6&&i<8)return toWorld(p.team,26,clamp(p.def.out[1],-22,22)); // 박스 앞
     return toWorld(p.team,50,p.def.out[1]);                              // 역습 출구
   }
+  if(sp.kind==="goalkick"){
+    if(atk){
+      if(p===sp.kicker)return {x:sp.x,y:sp.y};
+      if(p.line==="DF")return toWorld(p.team,17,clamp(p.def.in[1]*1.55,-34,34)); // CB/풀백 벌리기
+      if(p.role==="DM")return toWorld(p.team,29,p.def.in[1]*0.7);
+      return toWorld(p.team,clamp(p.def.in[0]+6,0,88),p.def.in[1]);            // 전방은 출구로
+    }
+    if(p.line==="FW")return toWorld(p.team,70,p.def.out[1]*0.8);   // 박스 밖 압박 대기
+    if(p.line==="GK")return shapeTarget(p);
+    return toWorld(p.team,clamp(p.def.out[0]-4,8,80),p.def.out[1]); // 전체 후퇴
+  }
   if(sp.kind==="throw"){
-    if(!atk) return shapeTarget(p);
+    if(!atk){
+      const nearD=S.teams[p.team].players.filter(q=>q.line!=="GK")
+        .sort((a,b)=>dist(a,sp)-dist(b,sp)).slice(0,2);
+      const di=nearD.indexOf(p);
+      if(di>=0)return {x:clamp(sp.x+(di?7:-7)*(sp.team===0?-1:1),3,97),
+                       y:clamp(sp.y*0.82,-42,42)};                 // 받는 선수 마킹
+      return shapeTarget(p);
+    }
     const near=S.teams[p.team].players.filter(q=>q!==sp.kicker&&q.line!=="GK")
       .sort((a,b)=>dist(a,sp)-dist(b,sp)).slice(0,3);
     const i=near.indexOf(p);
@@ -881,7 +939,11 @@ function setpieceTarget(p){
   if(sp.kind==="pk"){
     if(p.line==="GK"&&!atk)return toWorld(p.team,3,0);
     if(atk&&p.line==="GK")return shapeTarget(p);
-    return toWorld(p.team,atk?74:26,clamp(p.def.out[1]*1.15,-34,34)); // 박스 밖 대기(수비는 자기 박스 앞)
+    /* 박스 밖 아크 두 줄 대기 — 전원이 한 줄로 겹치지 않게 */
+    const pool=S.teams[p.team].players.filter(q=>q!==sp.kicker&&q.line!=="GK");
+    const i=pool.indexOf(p), row=i%2, col=Math.floor(i/2);
+    return toWorld(p.team,(atk?72:28)+(atk?-row*5:row*5),
+      clamp(-26+col*13+(row?6:0),-34,34));
   }
   // 프리킥
   const bt=toTeam(sp.team,sp.x,sp.y);
@@ -919,6 +981,15 @@ function executeSetpiece(){
   if(sp.kind==="corner"){
     const inBox=S.teams[team].players.filter(p=>p!==k&&p.line!=="GK"&&toTeam(team,p.x,p.y).x>78);
     if(inBox.length){cross(k,inBox);S.phase="final";return}
+  }
+  if(sp.kind==="goalkick"){
+    const opts=passOptions(k);
+    const pressed=nearestOpp(k).d<20;
+    const pool=pressed||cmdP(team).gkHigh>=.8?opts.filter(o=>o.fwd>20)
+      :opts.filter(o=>o.m.line==="DF"||o.m.role==="DM");
+    const pick=pool[0]||opts[0];
+    if(pick){S.msg=pressed?"GK 롱킥":"골킥 빌드업";S.msgT=1.2;doPass(k,pick);S.decideT=1.0;return}
+    gainPossession(k);return;
   }
   if(sp.kind==="throw"){
     const opts=passOptions(k).filter(o=>o.d<30);
@@ -1112,6 +1183,53 @@ function movePlayer(p,dt){
   if(p.cutbackT>0)p.cutbackT-=dt;
 }
 
+// ---------- v290 경고/퇴장 + 대형 재편 ----------
+// 반칙 접촉 강도로만 카드가 나온다. 퇴장하면 빠진 자리를 한 명이 메워
+// 수적 열세가 대형 그림으로 보인다(10명 대형). GK는 퇴장 없이 경고만.
+function reshapeAfterRed(team,sent){
+  const tm=S.teams[team];
+  const donorLine=sent.line==="DF"?"MF":sent.line==="MF"?"FW":"MF";
+  const donor=tm.players.filter(q=>q.line===donorLine&&q.line!=="GK")
+    .sort((a,b)=>dist(a,sent)-dist(b,sent))[0]
+    ||tm.players.filter(q=>q.line!=="GK"&&q.line!==sent.line)[0];
+  if(donor){donor.def=sent.def;donor.role=sent.role;donor.line=sent.line;
+    donor.state="shape";donor.sx=donor.x;donor.sy=donor.y;}
+  return donor;
+}
+function sendOff(p,reason){
+  const tm=S.teams[p.team], i=tm.players.indexOf(p);
+  if(i<0)return;
+  tm.players.splice(i,1);
+  S.sentOff.push(p);
+  S.cautions.push({min:Math.max(1,Math.round(S.clock/225*90)),
+    side:p.team===0?"home":"away",name:p.name||p.role,type:"red",reason});
+  const donor=reshapeAfterRed(p.team,p);
+  if(p.team===0&&CMD){
+    const rec=CMD.played.filter(r=>r.id===p.id&&r.outMin==null)[0];
+    if(rec){rec.outMin=Math.round(S.clock/225*90);rec.sentOff=true;}
+    pickMarkTargets();
+  }
+  S.msg="퇴장! "+(p.name||p.role);S.msgT=3;
+  emitEvent("red","퇴장 — "+(p.name||p.role),
+    reason+" · "+tm.players.length+"명으로 재편"+(donor?" ("+donor.name+" 자리 이동)":""));
+}
+function foulCard(d,reason,severity){
+  if(d.line==="GK")return false;
+  const straight=severity>0.85&&rng()<0.10;
+  const yellowP=reason==="전술 파울"?0.55:reason==="등 뒤 반칙"?0.38:0.24;
+  if(straight){sendOff(d,reason);return true;}
+  if(rng()<yellowP){
+    d.yellows=(d.yellows||0)+1;
+    S.cautions.push({min:Math.max(1,Math.round(S.clock/225*90)),
+      side:d.team===0?"home":"away",name:d.name||d.role,
+      type:d.yellows>=2?"red":"yellow",reason});
+    if(d.yellows>=2){sendOff(d,"경고 누적");return true;}
+    S.msg="경고 — "+(d.name||d.role);S.msgT=2;
+    emitEvent("yellow","경고 — "+(d.name||d.role),reason);
+  }
+  return false;
+}
+
 // 태클: 압박자가 붙으면 공간/각도로 경합
 // 반칙은 접촉 상황에서만: 늦은 태클(빠르게 뒤에서), 등 뒤 압박, 전술 파울(역습 저지).
 // 태클 능력이 높을수록 깨끗하고, 드리블이 좋을수록 반칙을 얻어낸다.
@@ -1127,7 +1245,9 @@ function tackleCheck(dt){
     const counter=S.transT>0&&ot.x>42&&ot.x<76;
     // 전술 파울: 역습이 열렸을 때 중원에서 끊기
     if(counter && rng()<dt*0.55){
-      S.stats.fouls[1-owner.team]++;startFreeKick(owner.team,owner.x,owner.y,"전술 파울");return;
+      S.stats.fouls[1-owner.team]++;
+      const ox=owner.x,oy=owner.y;foulCard(d,"전술 파울",0.5);
+      startFreeKick(owner.team,ox,oy,"전술 파울");return;
     }
     if(rng()>=dt*(1.15+clamp(cmdP(d.team).press,-.5,2)*.45
       +(d.tend.type==="press"?0.9*d.tend.k:0)-(d.tend.type==="hold"?0.4*d.tend.k:0)))continue;
@@ -1141,7 +1261,10 @@ function tackleCheck(dt){
       -(d.at.tackle-72)*0.007+(owner.at.drib-74)*0.005
       +(d.tend.type==="press"?0.10*d.tend.k:0),0.05,0.8);
     if(rng()<foulP){
-      S.stats.fouls[1-owner.team]++;startFreeKick(owner.team,owner.x,owner.y,behind?"등 뒤 반칙":"늦은 태클");
+      S.stats.fouls[1-owner.team]++;
+      const ox=owner.x,oy=owner.y,rsn=behind?"등 뒤 반칙":"늦은 태클";
+      foulCard(d,rsn,(behind?0.55:0.3)+(dSpeed>10.5?0.35:0));
+      startFreeKick(owner.team,ox,oy,rsn);
       return;
     }
     d.pressRole=0;d.state="shape";
@@ -1170,14 +1293,42 @@ function step(dt){
     S.ball.x=sp.x;S.ball.y=sp.y;S.ball.arc=0;
     // 킥 게이트: 키커가 공에 도착하고(코너는 양 팀 박스 인원까지) 차게 한다.
     // 고정 시간에 차면 키커 없는 코너/대형 미완성 장면이 된다(v287 녹화).
-    const kickerArrived=!sp.kicker||dist(sp.kicker,sp)<3.2;
+    const kickerArrived=!sp.kicker||dist(sp.kicker,sp)<
+      (sp.kind==="corner"||sp.kind==="throw"?2.6:5.2);
     let boxReady=true;
-    if(sp.kind==="corner"){
-      const atkN=S.teams[sp.team].players.filter(q=>toTeam(sp.team,q.x,q.y).x>76).length;
-      const defN=S.teams[1-sp.team].players.filter(q=>toTeam(sp.team,q.x,q.y).x>76).length;
-      boxReady=atkN>=4&&defN>=4;
+    const atkBox=S.teams[sp.team].players.filter(q=>toTeam(sp.team,q.x,q.y).x>76).length;
+    const defBox=S.teams[1-sp.team].players.filter(q=>toTeam(sp.team,q.x,q.y).x>76).length;
+    if(sp.kind==="corner")boxReady=atkBox>=4&&defBox>=4;
+    else if(sp.kind==="fk"){
+      const bt=toTeam(sp.team,sp.x,sp.y);
+      if(bt.x>62&&Math.abs(bt.y)<30){
+        const wall=S.teams[1-sp.team].players.filter(q=>{
+          const sl=sp.slots[q.team+":"+q.idx];return sl&&sl.wall;});
+        const wallIn=wall.filter(q=>dist(q,sp.slots[q.team+":"+q.idx])<4).length;
+        boxReady=wallIn>=Math.min(3,wall.length)&&atkBox>=2;
+      }else if(bt.x>62)boxReady=atkBox>=3&&defBox>=3;
     }
-    if(sp.t<=0&&((kickerArrived&&boxReady)||sp.wait>5.2))executeSetpiece();
+    else if(sp.kind==="pk"){
+      const atkOut=S.teams[sp.team].players.every(q=>q===sp.kicker||q.line==="GK"
+        ||toTeam(sp.team,q.x,q.y).x<83);
+      const defOut=S.teams[1-sp.team].players.every(q=>q.line==="GK"
+        ||toTeam(q.team,q.x,q.y).x>17);
+      const gk=S.teams[1-sp.team].players[0];
+      boxReady=atkOut&&defOut&&toTeam(gk.team,gk.x,gk.y).x<8;
+    }
+    else if(sp.kind==="throw"){
+      boxReady=S.teams[sp.team].players.filter(q=>q!==sp.kicker&&dist(q,sp)<20).length>=2;
+    }
+    else if(sp.kind==="goalkick"){
+      const spread=S.teams[sp.team].players.filter(q=>q.line==="DF"
+        &&toTeam(sp.team,q.x,q.y).x<34).length;
+      const intruders=S.teams[1-sp.team].players.filter(q=>
+        toTeam(sp.team,q.x,q.y).x<18).length;
+      boxReady=spread>=3&&intruders<=1;
+    }
+    sp.ready=!!(kickerArrived&&boxReady);
+    if(sp.ready&&sp.readyWait==null)sp.readyWait=Math.round(sp.wait*10)/10;
+    if(sp.t<=0&&((kickerArrived&&boxReady)||sp.wait>5.6))executeSetpiece();
     return;
   }
   if(S.transT>0){S.transT-=dt;if(S.transT<=0)updatePhase()}
@@ -1470,6 +1621,165 @@ function draw(){
     cands.sort(function (a, b) { return b.at.ovr - a.at.ovr; });
     return cands[0] || S.teams[0].players[9];
   }
+  /* ---- v290 연출: 일상 필, 골/PK/퇴장만 크게 (본 게임 표시 규칙) ---- */
+  function escLab(t){return String(t==null?"":t).replace(/&/g,"&amp;")
+    .replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+  function sfxLab(name){
+    if(!pres)pres={bannerT:0,comm:[],sfxLog:[],bannerLog:[]};
+    pres.sfxLog.push(name);
+    if(skipMode)return;
+    try{
+      if(name==="goal"){Old.sfx("fanfare");Old.sfx("cheer",1,2.2);}
+      else if(name==="pk"||name==="red"||name==="yellow"||name==="foul"
+        ||name==="halftime"||name==="full")Old.sfx("whistle",name==="full"?3:1);
+      else if(name==="save")Old.sfx("glove");
+      else if(name==="corner")Old.sfx("cheer",0.35,0.8);
+      else if(name==="kick")Old.sfx("kick");
+    }catch(e){}
+  }
+  function bannerLab(text,sub,big){
+    if(!pres)pres={bannerT:0,comm:[],sfxLog:[],bannerLog:[]};
+    pres.bannerLog.push({text:text,big:!!big,min:Math.round(minute())});
+    pres.bannerT=big?2.6:1.5;
+    if(skipMode)return;
+    var el=document.getElementById("m-banner");
+    if(!el)return;
+    el.className="goal-banner on"+(big?"":" pill265");
+    el.innerHTML='<div class="gb-text">'+escLab(text)+"</div>"
+      +(sub?'<div class="gb-sub">'+escLab(sub)+"</div>":"");
+  }
+  function commLab(text){
+    if(!pres)pres={bannerT:0,comm:[],sfxLog:[],bannerLog:[]};
+    var line=Math.floor(minute())+"' "+text;
+    pres.comm.push(line);
+    if(skipMode)return;
+    var el=document.getElementById("m-comm-body");
+    if(el)el.textContent=line;
+  }
+  function emitEvent(kind,text,sub){
+    if(!S)return;
+    S.events.push({kind:kind,text:text,min:Math.round(minute())});
+    var big=(kind==="goal"||kind==="pk"||kind==="red");
+    if(kind==="goal"||kind==="pk"||kind==="red"||kind==="yellow"
+      ||kind==="setpiece"||kind==="mission")bannerLab(text,sub,big);
+    if(kind!=="setpiece"||/코너|페널티|프리킥/.test(text))commLab(text+(sub?" — "+sub:""));
+    sfxLab(kind==="setpiece"?( /코너/.test(text)?"corner":/페널티/.test(text)?"pk":"foul"):kind);
+  }
+  function presTick(dt){
+    if(!pres||pres.bannerT<=0)return;
+    pres.bannerT-=dt;
+    if(pres.bannerT<=0&&!skipMode){
+      var el=document.getElementById("m-banner");
+      if(el)el.classList.remove("on");
+    }
+  }
+
+  /* ---- v290 미션: 본 게임 풀(DS.MISSION_POOL) 그대로, 이벤트만 새 엔진에서 ---- */
+  function initMissionLab(){
+    missionLab=null;
+    var v44=cfg.v44||{};
+    if(v44.mission===false)return;
+    var pool=DS.MISSION_POOL||[
+      {key:"corner3",label:"전반 코너 1개",hint:"전반 안에 코너킥 1개를 얻으세요",target:1,reward:{book:1},half1:true},
+      {key:"clean60",label:"60분까지 무실점",hint:"60분까지 상대 득점을 막으세요",target:1,reward:{book:1}},
+      {key:"switch6",label:"사이드 전환 6회",hint:"반대편 폭으로 전환 패스를 6번 성공하세요",target:6,reward:{shard:1}},
+      {key:"sot4",label:"유효슈팅 4회",hint:"골문으로 향하는 슈팅 4개를 만드세요",target:4,reward:{shard:1}}];
+    var mp=null,i;
+    if(v44.missionKey)for(i=0;i<pool.length;i++)
+      if(pool[i].key===v44.missionKey){mp=pool[i];break;}
+    if(!mp)mp=pool[Math.floor(rng()*pool.length)];
+    missionLab={key:mp.key,label:mp.label,hint:mp.hint,target:mp.target,
+      done:false,doneMin:0,reward:mp.reward,half1:!!mp.half1,announced:false};
+  }
+  function missionValueLab(){
+    if(!missionLab)return 0;
+    if(missionLab.key==="corner3")return S.missionT.cornerFirst;
+    if(missionLab.key==="switch6")return S.missionT.switch;
+    if(missionLab.key==="sot4")return S.stats.onTarget[0];
+    if(missionLab.key==="clean60")return (minute()>=60&&S.score[1]===0)?1:0;
+    return 0;
+  }
+  function missionStateLab(){
+    if(!missionLab)return null;
+    var v=missionValueLab();
+    var failed=!missionLab.done&&((missionLab.half1&&minute()>=45)
+      ||(missionLab.key==="clean60"&&S.score[1]>0&&minute()<60));
+    return {key:missionLab.key,label:missionLab.label,hint:missionLab.hint,
+      target:missionLab.target,value:Math.min(v,missionLab.target),
+      done:!!missionLab.done,doneMin:missionLab.doneMin,
+      failed:!!failed,reward:missionLab.reward};
+  }
+  function missionTickLab(){
+    if(!missionLab||missionLab.done)return;
+    if(!missionLab.announced){missionLab.announced=true;
+      commLab("🎯 경기 미션 — "+missionLab.label+" · "+missionLab.hint);}
+    if(missionValueLab()>=missionLab.target){
+      missionLab.done=true;
+      missionLab.doneMin=Math.min(90,Math.floor(minute()));
+      if(CMD)CMD.momentum=clamp(CMD.momentum+25,0,100);
+      S.msg="미션 달성!";S.msgT=2.2;
+      emitEvent("mission","🎯 미션 달성 — "+missionLab.label,"카드 에너지 +25");
+      pushHudLab();
+    }
+  }
+
+  /* ---- v290 비서 제보: 새 엔진 상태로 생성, 적용은 전술 명령으로 ---- */
+  function secPickLab(){
+    var worst=null,worstStam=101;
+    S.teams[1].players.forEach(function(q){
+      if(q.line==="GK")return;
+      var stam=q.at.stamina-minute()*0.25;
+      if(stam<worstStam){worstStam=stam;worst=q;}
+    });
+    if(worst&&worstStam<=62){
+      var side=worst.y<0?"left":"right";
+      var sideKo=side==="left"?"왼쪽":"오른쪽";
+      return {focus:side,mentality:S.score[0]<S.score[1]?"attacking":null,
+        tag:"측면 돌파",
+        body:"감독님, 상대 "+sideKo+" 측면이 이제 걸어다닙니다! "+sideKo+" 측면 돌파로 바꿀까요?",
+        why:"상대 "+(worst.name||"")+" 체력 "+Math.round(worstStam)+"%"};
+    }
+    var diff=S.score[0]-S.score[1];
+    if(diff<0)return {focus:"balance",mentality:"attacking",tag:"총공세",
+      body:"감독님, 시간은 아직 있습니다! [공격적]으로 올려 한 번 몰아붙일까요?",
+      why:(-diff)+"골 뒤지는 중"};
+    if(diff>0)return {focus:"balance",mentality:"defensive",tag:"리드 지키기",
+      body:"감독님, 지금 이기고 있습니다. [수비적]으로 내려서 자물쇠를 채울까요?",
+      why:diff+"골 리드"};
+    return {focus:"balance",mentality:"attacking",tag:"한 방",
+      body:"감독님, 동점입니다. 한 번만 더 밀면 이 경기는 우리 겁니다. [공격적]으로 갈까요?",
+      why:"동점"};
+  }
+  function secShowLab(sug){
+    var el=document.getElementById("m-secrep");
+    if(!el||!sug)return false;
+    var nm=(cfg.secretary&&cfg.secretary.name)||"비서";
+    el.className="m-secrep on";
+    el.innerHTML='<span class="msr-cast"></span><div class="msr-tx"><b>🔔 '
+      +escLab(nm)+" 제보 · "+escLab(sug.tag)+"</b><span>"+escLab(sug.body)
+      +'</span></div><button class="msr-go" data-act="secrep">전술 적용</button>'
+      +'<button class="msr-x" data-act="secrepclose" aria-label="제보 닫기">✕</button>';
+    var cast=el.querySelector(".msr-cast");
+    var full=(cfg.secretary&&(cfg.secretary.full||cfg.secretary.art))||"";
+    if(cast&&full)cast.innerHTML='<img class="msr-img" src="'+full+'" alt="" draggable="false">';
+    commLab("🔔 비서 제보 — "+sug.body);
+    return true;
+  }
+  function secHideLab(){
+    var el=document.getElementById("m-secrep");
+    if(el){el.className="m-secrep";el.innerHTML="";}
+    if(secLab)secLab.timer=0;
+  }
+  function secTickLab(dt){
+    if(!secLab)return;
+    if(secLab.timer>0){secLab.timer-=dt;if(secLab.timer<=0)secHideLab();}
+    if(secLab.fired||halftimeFlag||paused)return;
+    var mn=minute();
+    if(mn<55||mn>75)return;
+    secLab.fired=1;secLab.min=mn;secLab.sug=secPickLab();secLab.timer=12;
+    if(!autoOn&&!skipMode)secShowLab(secLab.sug);
+  }
+
   function hudState() {
     var pp = possPct();
     var hand = [], buffs = [];
@@ -1501,7 +1811,7 @@ function draw(){
       shots: [S.stats.shots[0], S.stats.shots[1]],
       onTarget: [S.stats.onTarget[0], S.stats.onTarget[1]],
       xg: [Math.round(S.stats.xg[0] * 10) / 10, Math.round(S.stats.xg[1] * 10) / 10],
-      mission: null, ratings: { top: ratings.slice(0, 2), low: ratings.slice(-2).reverse() },
+      mission: missionStateLab(), ratings: { top: ratings.slice(0, 2), low: ratings.slice(-2).reverse() },
       tired: S.teams[0].players.filter(function (p) { return p.at.stamina < 62; })
         .map(function (p) { return { name: p.name, pos: p.posName || p.role, stam: Math.round(p.at.stamina) }; }),
       pitch: S.teams[0].players.map(function (p) {
@@ -1518,16 +1828,13 @@ function draw(){
     if (ga) { ga.textContent = S.score[1]; }
     if (ck) { ck.textContent = Math.floor(minute()) + "'"; }
     var sit = document.getElementById("m-sit");
-    if (sit && S.msgT > 0) {
+    if (sit && pres && pres.bannerT > 0) { sit.style.opacity = "0"; }
+    else if (sit && S.msgT > 0) {
       sit.innerHTML = "<i></i><b>" + S.msg + "</b><span>" +
         (cfg.homeShort || "") + " " + S.score[0] + " : " + S.score[1] + " " + (cfg.awayShort || "") + "</span>";
       sit.style.opacity = "1";
     } else if (sit) { sit.style.opacity = "0"; }
-    var comm = document.getElementById("m-comm-body");
-    if (comm && S.msgT > 0 && comm.__labMsg !== S.msg) {
-      comm.__labMsg = S.msg;
-      comm.textContent = Math.floor(minute()) + "' " + S.msg;
-    }
+    /* 중계 줄은 commLab(이벤트)이 담당 — 상황 필과 중복 표시하지 않는다 */
   }
   function buildResult() {
     var played = (CMD && CMD.played && CMD.played.length) ? CMD.played
@@ -1561,7 +1868,7 @@ function draw(){
           name: x.scorerName || (x.scorer ? x.scorer.name : ""),
           assist: x.assistName || (x.assist ? x.assist.name : "") };
       }),
-      cautions: [], ratings: ratings,
+      cautions: S.cautions.slice(), ratings: ratings,
       mvp: best ? { name: best.name } : null, mvpRating: best ? best.rating : 6,
       shots: { home: S.stats.shots[0], away: S.stats.shots[1] },
       passes: S.stats.passes[0] + S.stats.passes[1],
@@ -1582,17 +1889,18 @@ function draw(){
           stam: Math.round(clamp(p.at.stamina - minute() * 0.25, 30, 100)) }; }),
       minutes: minutes, tele: null, v19: null, v40: null,
       subs: CMD ? CMD.subLog.slice() : [],
-      mission: null,
+      mission: missionStateLab(),
       v44: { rival: !!(cfg.v44 && cfg.v44.rival), rivalName: (cfg.v44 && cfg.v44.rivalName) || "",
         baseMomentum: (cfg.v44 && cfg.v44.baseMomentum) || 40 },
-      v196: null, lab287: true
+      v196: null, lab287: true, lab290: true
     };
   }
   function finish() {
     if (ended) { return; }
     ended = true; running = false; paused = false;
     cancelAnimationFrame(raf);
-    if (S) { S.msg = "경기 종료 " + S.score[0] + " : " + S.score[1]; S.msgT = 3; draw(); paintChrome(); }
+    if (S) { S.msg = "경기 종료 " + S.score[0] + " : " + S.score[1]; S.msgT = 3;
+      emitEvent("full","경기 종료",S.score[0]+" : "+S.score[1]); draw(); paintChrome(); }
     var res = buildResult();
     var cb = cfg && cfg.onEnd;
     setTimeout(function () { if (cb) { cb(res); } }, 900);
@@ -1602,12 +1910,14 @@ function draw(){
     raf = requestAnimationFrame(loop);
     var dt = Math.min((ts - lastTs) / 1000 || 0.016, 0.05); lastTs = ts;
     if (!paused && !halftimeFlag) {
+      presTick(dt); missionTickLab(); secTickLab(dt);
       var sim = dt * speedMul;
       while (sim > 0 && running && !halftimeFlag) {
         var h = Math.min(sim, 1 / 60); step(h); sim -= h;
         if (!halfDone && S.clock >= MATCH_SEC / 2) {
           halfDone = true; halftimeFlag = true; paused = true;
           S.halfScore = S.score.slice(); S.msg = "하프타임"; S.msgT = 3;
+          emitEvent("halftime","하프타임",S.score[0]+" : "+S.score[1]);
           if (cfg.onHalftime) { try { cfg.onHalftime(); } catch (e) {} }
           if (autoOn) { resumeLab(true); }
           break;
@@ -1640,7 +1950,10 @@ function draw(){
     reset(seed, labForm(cfg.homeFormation) || "4-3-3", labForm(cfg.awayFormation) || "4-4-2");
     bindPlayers(0, cfg.lineup);
     bindPlayers(1, cfg.awayPlayers);
+    pres = { bannerT: 0, comm: [], sfxLog: [], bannerLog: [] };
+    secLab = { fired: 0, min: -1, sug: null, applied: 0, timer: 0 };
     initCmd();
+    initMissionLab();
     camMode = "full"; showFace = true; showShape = false; showLabel = false; showTend = false;
     speedMul = cfg.initialSpeed || 2;
     running = true; lastTs = performance.now();
@@ -2026,9 +2339,54 @@ function draw(){
   M.matchupState = function () {
     return running ? null : (Old.matchupState && Old.matchupState()); };
   M.applySecReport = function () {
-    return running ? false : (Old.applySecReport && Old.applySecReport()); };
+    if (!running) { return Old.applySecReport && Old.applySecReport(); }
+    if (!secLab || !secLab.sug) { return false; }
+    var sug = secLab.sug;
+    setTouchLab("focus", sug.focus);
+    if (sug.mentality) { setTouchLab("mentality", sug.mentality); }
+    secLab.applied = 1;
+    secHideLab();
+    S.msg = "비서 제보 적용 — " + sug.tag; S.msgT = 2.2;
+    commLab("📣 비서 제보를 받아들였습니다 — " + sug.tag + " 지시 적용.");
+    pushHudLab();
+    return true;
+  };
   M.dismissSecReport = function () {
-    return running ? false : (Old.dismissSecReport && Old.dismissSecReport()); };
+    if (!running) { return Old.dismissSecReport && Old.dismissSecReport(); }
+    secHideLab(); return true;
+  };
+  M.secReportNow = function () {
+    if (!running) { return Old.secReportNow && Old.secReportNow(); }
+    secLab.fired = 1; secLab.min = minute(); secLab.sug = secPickLab();
+    secLab.timer = 12; secShowLab(secLab.sug);
+    return { tag: secLab.sug.tag, body: secLab.sug.body, focus: secLab.sug.focus,
+             mentality: secLab.sug.mentality, at: minute() };
+  };
+  /* v290 검증 훅: 세트피스/퇴장/미션을 강제해 장면을 확인한다 */
+  M.qaSetpiece = function (kind, team) {
+    if (!running || !S) { return false; }
+    team = team === 1 ? 1 : 0;
+    if (kind === "corner") { startCorner(team, 20); }
+    else if (kind === "throw") { startThrow(team, 55, 47); }
+    else if (kind === "goalkick") { startGoalKick(team, 10); }
+    else if (kind === "pk") { var w = toWorld(team, 89, 0);
+      startSetpiece("pk", team, w.x, 0, "페널티킥 — QA"); }
+    else if (kind === "fk") { var w2 = toWorld(team, 76, 8);
+      startFreeKick(team, w2.x, w2.y, "QA"); }
+    else { return false; }
+    draw(); paintChrome();
+    return S.setpiece ? S.setpiece.kind : false;
+  };
+  M.qaRed = function (team) {
+    if (!running || !S) { return false; }
+    var p = S.teams[team === 1 ? 1 : 0].players
+      .filter(function (q) { return q.line === "DF"; })[0];
+    if (!p) { return false; }
+    sendOff(p, "QA 퇴장"); draw(); paintChrome();
+    return S.teams[p.team].players.length;
+  };
+  M.mission = function () {
+    return running ? missionStateLab() : (Old.mission && Old.mission()); };
   M.qaCardClear = function () { /* 검증용: 활성 카드만 걷어 파라미터 전후 비교 */
     if (CMD) { CMD.buffs = []; recomputeParams(); pushHudLab(); }
     return CMD ? CMD.buffs.length : -1;
@@ -2065,6 +2423,26 @@ function draw(){
           dfX: Math.round(df.reduce(function (a, q) { return a + q.x; }, 0) / Math.max(1, df.length) * 10) / 10,
           pressN: S.teams[0].players.filter(function (q) { return q.pressRole === 1; }).length };
       })(),
+      setpiece: S.setpiece ? { kind: S.setpiece.kind, team: S.setpiece.team,
+        ready: !!S.setpiece.ready, wait: Math.round(S.setpiece.wait * 10) / 10,
+        kickerDist: S.setpiece.kicker
+          ? Math.round(Math.hypot(S.setpiece.kicker.x - S.setpiece.x,
+              S.setpiece.kicker.y - S.setpiece.y) * 10) / 10 : null,
+        atkBox: S.teams[S.setpiece.team].players
+          .filter(function (q) { return toTeam(S.setpiece.team, q.x, q.y).x > 76; }).length,
+        defBox: S.teams[1 - S.setpiece.team].players
+          .filter(function (q) { return toTeam(S.setpiece.team, q.x, q.y).x > 76; }).length } : null,
+      spCount: Object.assign({}, S.spCount),
+      mission: missionStateLab(),
+      cautions: S.cautions.slice(),
+      sentOff: S.sentOff.map(function (q) { return q.name || q.role; }),
+      teamN: [S.teams[0].players.length, S.teams[1].players.length],
+      bannerLog: pres ? pres.bannerLog.slice() : [],
+      sfxLog: pres ? pres.sfxLog.slice() : [],
+      commLog: pres ? pres.comm.slice(-8) : [],
+      sec: secLab ? { fired: secLab.fired, applied: secLab.applied,
+        sug: secLab.sug ? { tag: secLab.sug.tag, focus: secLab.sug.focus,
+          mentality: secLab.sug.mentality } : null } : null,
       markTarget: CMD && (buffOn("acemark") ? CMD.aceTarget : CMD.isolateTarget)
         ? (buffOn("acemark") ? CMD.aceTarget : CMD.isolateTarget).name : null };
   };
