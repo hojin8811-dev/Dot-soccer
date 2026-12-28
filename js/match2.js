@@ -1,4 +1,13 @@
 /* ============================================================
+   v294 — v293 녹화 후속: 패스 차단/오프사이드/금카 반영 + 전용 BGM·효과음·임팩트
+   - 측정(동등 42경기): 패스 성공 87.2%·가로채기 9.2·오프사이드 1.9/경기,
+     홈 +8 OVR이어도 성공률 87.6%로 -8(87.7%)과 차이 없음 = 능력치 반영 약함.
+   - 패스 선택: 막힌 레인/받는 선수 압박/오프사이드 위치를 패스 능력만큼 피한다.
+   - 오프사이드는 도착 시점이 아니라 패스 순간 위치로 판정(실제 규칙).
+   - 새 엔진이 경기 BGM 테마 전환을 안 타던 것 연결(match/bigmatch·클라이맥스·
+     하프·로비 복귀·덕킹), 킥/패스/태클/가로채기/선방 효과음 강약,
+     골 임팩트(흔들림·플래시·컨페티·관중 점프·그물 출렁임).
+   ============================================================
    v293 — 실험장 이식 5단계: 밸런스 (그림 우선, 붕괴만 잡는다)
    측정(동등 OVR70 42경기): 득실합 4.19·xG합 5.44·유효슛률 83%·
    6골+ 24%·코너 2.26 — 슛 질/전환이 붕괴 수준이라 재보정.
@@ -22,6 +31,7 @@
    - 부상 시스템 없음(사용자 정정) — 설계 문서의 부상 항목은 구현하지 않는다.
    - 그림 우선, 세이브 필드 없음, qaLab(0)=구 엔진 롤백.
    ============================================================
+   v295 — 제안 3개: 카드 미사용 힌트 / GK 배급 다양화 / GOAL 배너 축소
    v289 — 실험장 이식 2단계: 전술·개입 카드 27종 장면 번역 + 교체 연결
    (v288 코너/롱볼/GK 수정 유지, 병행 토글)
    - 카드/작전/터치라인/커스텀/철학/팀토크를 엔진 파라미터(CMD.p)로 번역:
@@ -433,7 +443,7 @@ function reset(seed,hf,af,hMeta,aMeta){
      setpiece:null, trapT:0, spCount:{corner:0,throw:0,fk:0,pk:0,goalkick:0},
      cautions:[], sentOff:[], missionT:{cornerFirst:0,switch:0}, events:[],
      decideT:0, runTimer:2, longCd:0, score:[0,0],
-     stats:{possT:[0,0],passes:[0,0],shots:[0,0],goals:[0,0],turnovers:[0,0],onTarget:[0,0],saves:[0,0],fouls:[0,0],corners:[0,0],xg:[0,0]},goalLog:[],halfScore:[0,0],
+     stats:{possT:[0,0],passes:[0,0],shots:[0,0],goals:[0,0],turnovers:[0,0],onTarget:[0,0],saves:[0,0],fouls:[0,0],corners:[0,0],xg:[0,0],intercepts:[0,0],offsides:[0,0],passOk:[0,0],tackles:[0,0]},goalLog:[],halfScore:[0,0],
      msg:"킥오프", msgT:3};
   kickoff(0);
 }
@@ -709,9 +719,17 @@ function passOptions(owner){
     const open=nearestOpp(m).d;
     const fwd=mt.x-ot.x;
     let score=0;
-    score+= clamp(fwd,-14,18)*0.55;          // 전진 가치(상한 — 롱볼 남발 방지)
+    score+= clamp(fwd,-14,18)*0.68;          // 전진 가치(상한 — 롱볼 남발 방지)
     score+= clamp(open,0,14)*0.9;           // 받는 선수 여유
     score+= clamp(lane,0,10)*(0.9+owner.at.pass*0.011); // 레인 열림(시야)
+    // v294 막힌 길은 능력만큼 피한다 — 금카는 안 보이는 게 아니라 안 던진다
+    const seeK=0.55+owner.at.pass*0.009;               // pass60=1.09 / 90=1.36
+    if(lane<3) score-=(3-lane)*4*seeK;
+    if(open<3.5) score-=(3.5-open)*4*seeK;             // 받는 선수에 수비 붙음
+    // 오프사이드 위치 동료는 패스 순간부터 위험 — 시야 좋은 선수가 더 피한다
+    const oppDF=S.teams[1-owner.team].players.filter(q=>q.line==="DF");
+    const lineX=oppDF.length?Math.max(...oppDF.map(q=>toTeam(owner.team,q.x,q.y).x)):90;
+    if(mt.x>lineX+0.5&&mt.x>52) score-=(18+(mt.x-lineX)*2.2)*seeK;
     score-= Math.abs(d-20)*0.16+Math.max(0,d-24)*1.35; // 긴 패스는 명시적 롱볼일 때만
     if(m.line==="GK") score-=16;            // GK 백패스는 최후
     if(m.state==="run") score+=13;          // 침투 중인 선수 우선
@@ -756,6 +774,41 @@ function passOptions(owner){
   return opts.sort((a,b)=>b.score-a.score);
 }
 
+
+// v295 GK 배급 다양화: 짧은 빌드업 / 측면 스로 / 중거리 MF / 롱킥을 섞는다.
+// 압박·스코어·시간·스위퍼 카드가 비율을 바꾼다. 매번 같은 롱킥 궤적 방지.
+function gkDistribute(owner, goalkick){
+  const opts=passOptions(owner);
+  if(!opts.length)return false;
+  const gp=cmdP(owner.team);
+  const pressed=nearestOpp(owner).d<(goalkick?20:16);
+  const mn=minute(), diff=S.score[owner.team]-S.score[1-owner.team];
+  let wShort=pressed?0.12:0.52, wThrow=pressed?0.08:0.20, wMid=pressed?0.25:0.18, wLong=pressed?0.55:0.10;
+  if(gp.gkHigh>=.8&&!pressed){wLong+=0.35;wShort-=0.25;}        // 스위퍼: 역습 롱킥
+  if(mn>72&&diff<0){wLong+=0.30;wShort-=0.25;}                    // 지고 있으면 길게
+  if(mn>72&&diff>0){wShort+=0.25;wLong-=0.08;}                    // 이기면 짧게 시간 끌기
+  const pools={
+    short:opts.filter(o=>o.m.line==="DF"||o.m.role==="DM"),
+    throw:opts.filter(o=>WIDE(o.m.role)&&o.d>14&&o.d<38),
+    mid:opts.filter(o=>o.m.line==="MF"&&o.fwd>6&&o.fwd<30),
+    long:opts.filter(o=>o.fwd>24)};
+  const kinds=[["short",wShort],["throw",wThrow],["mid",wMid],["long",wLong]]
+    .filter(k=>pools[k[0]].length&&k[1]>0.01);
+  if(!kinds.length)return false;
+  let r=rng()*kinds.reduce((a,k)=>a+k[1],0), kind=kinds[0][0];
+  for(const k of kinds){r-=k[1];if(r<=0){kind=k[0];break}}
+  const pool=pools[kind].slice(0,3);
+  const pick=pool[Math.floor(rng()*pool.length)]||opts[0];
+  if(!S.gkDist)S.gkDist=[{short:0,throw:0,mid:0,long:0},{short:0,throw:0,mid:0,long:0}];
+  S.gkDist[owner.team][kind]++;
+  pick.gkKind=kind;
+  S.msg=kind==="long"?"GK 롱킥":kind==="throw"?"GK 스로 배급":
+        kind==="mid"?"GK 중거리 배급":(goalkick?"골킥 빌드업":"GK 배급");
+  S.msgT=1.2;
+  doPass(owner,pick);
+  return true;
+}
+
 // ---------- 캐리어 판단 ----------
 function decide(){
   const owner=S.ball.owner; if(!owner) return;
@@ -763,14 +816,7 @@ function decide(){
   // GK 배급: 짧게 CB/풀백으로 굴리거나, 압박이 붙었으면 전방으로 길게.
   // 대형이 벌어진 뒤에 내주는 게 포인트라 판단 간격이 길다.
   if(owner.line==="GK"){
-    const opts=passOptions(owner);
-    const gp=cmdP(owner.team);
-    const pressed=nearestOpp(owner).d<16;
-    const pool=gp.gkHigh>=.8&&!pressed?opts.filter(o=>o.fwd>20)   // 스위퍼: 롱킥 역습
-      :pressed?opts.filter(o=>o.fwd>18)
-      :opts.filter(o=>o.m.line==="DF"||o.m.role==="DM");
-    const pick=(pool[0]||opts[0]);
-    if(pick){S.msg=pressed?"GK 롱킥":"GK 배급";S.msgT=1.1;doPass(owner,pick)}
+    gkDistribute(owner,false);
     S.decideT=1.2; return;
   }
   const pressure=nearestOpp(owner).d;
@@ -781,7 +827,7 @@ function decide(){
   if(ot.x>70-cp.shootRange && goalDist<36+cp.shootRange){
     const angleOK=Math.abs(ot.y)<30;
     const shootScore=(34-goalDist)+(angleOK?8:-6)+clamp(pressure,0,10)*0.8;
-    if(shootScore>R(16,31)-S.mu[owner.team].f*5-cp.shoot*7-(owner.cutbackT>0?10:0)
+    if(shootScore>R(13,27)-S.mu[owner.team].f*5-cp.shoot*7-(owner.cutbackT>0?10:0)
       -(owner.tend.type==="target"||owner.tend.type==="run"?4*owner.tend.k:0)){ shoot(owner); return; }
   }
   // 크로스: 측면 깊숙이 + 박스 안에 동료
@@ -820,13 +866,17 @@ function doPass(owner,opt){
   const d=Math.hypot(tx-owner.x,ty-owner.y);
   const isLong=d>34&&(opt.fwd>14||d>44);
   S.ball.flight={x0:owner.x,y0:owner.y,x1:tx,y1:ty,t:0,
-    dur:isLong?clamp(d/(26+owner.at.pass*0.14),0.8,1.9):clamp(d/(30+owner.at.pass*0.22),0.24,1.15),
+    dur:opt.gkKind==="long"?clamp(d/R(24,33),0.9,2.1):opt.gkKind==="throw"?clamp(d/38,0.4,1.0):isLong?clamp(d/(26+owner.at.pass*0.14),0.8,1.9):clamp(d/(30+owner.at.pass*0.22),0.24,1.15),
     from:owner,to:m,kind:"pass",long:isLong,
-    arcH:isLong?clamp(d*0.055,1.4,3.2):0,
+    arcH:opt.gkKind==="long"?clamp(d*R(0.045,0.085),1.6,4.2):opt.gkKind==="throw"?clamp(d*0.03,0.5,1.2):opt.gkKind==="mid"?clamp(d*0.04,0.7,1.8):isLong?clamp(d*0.055,1.4,3.2):0,
     lane:opt.lane,open:opt.open,fwdPass:opt.fwd>8,
+    offAtPass:(()=>{const mt=toTeam(owner.team,m.x,m.y);
+      const df=S.teams[1-owner.team].players.filter(q=>q.line==="DF");
+      const lx=df.length?Math.max(...df.map(q=>toTeam(owner.team,q.x,q.y).x)):90;
+      return mt.x>lx+1.2&&mt.x>52;})(),
     isSwitch:WIDE(m.role)&&Math.sign(m.y)!==Math.sign(owner.y)&&d>24};
-  if(isLong){S.longCd=6;if(S.msg!=="롱볼"){S.msg="롱볼";S.msgT=1.0}}
-  S.ball.owner=null;
+  if(isLong){S.longCd=6;if(!opt.gkKind&&S.msg!=="롱볼"){S.msg="롱볼";S.msgT=1.0}}
+  S.ball.owner=null; sfxLab(isLong?"kick":"pass");
   S.lastPassBack = opt.fwd<-6;
   S.stats.passes[owner.team]++;
   // 패스 앤 무브: 패스 준 선수는 빈 공간으로 다시 열기 (3자 침투 씨앗)
@@ -874,10 +924,10 @@ function shoot(owner){
   const d=dist(owner,goal);
   S.ball.flight={x0:owner.x,y0:owner.y,x1:goal.x,y1:goal.y,t:0,
     dur:clamp(d/(42+owner.at.shoot*0.42),0.2,0.8),from:owner,to:null,kind:"shot",arcH:0.7,
-    quality:clamp((0.98-Math.hypot(100-ot.x,ot.y)/46)*(0.20+owner.at.shoot*0.0032)
+    quality:clamp((0.98-Math.hypot(100-ot.x,ot.y)/46)*(0.23+owner.at.shoot*0.0034)
       *(1+cmdP(owner.team).shoot*.14)*(cmdP(1-owner.team).fiveBack>0?.82:1),0.02,0.48)};
   S.ball.owner=null; S.stats.shots[owner.team]++; S.stats.xg[owner.team]+=S.ball.flight.quality*0.58;
-  S.msg="슛!";S.msgT=1.2;
+  S.msg="슛!";S.msgT=1.2; sfxLab("shot"); fxRing(owner.x,owner.y,"255,255,255");
 }
 
 // ---------- 공 비행 도착 판정 ----------
@@ -894,6 +944,7 @@ function arriveBall(f){
         scorerName:f.from?f.from.name:"",assist:f.assist||null,
         assistName:f.assist?f.assist.name:"",min:Math.max(1,Math.round(S.clock/225*90))});
       S.msg="골! "+(f.from&&f.from.name?f.from.name+" ":"")+(team===0?"홈":"원정")+" "+S.score[0]+"-"+S.score[1];S.msgT=3;
+      fxGoal(team,f.x1,f.y1);
       emitEvent("goal","GOAL! "+(f.from?f.from.name:""),
         (cfg.homeShort||"홈")+" "+S.score[0]+" : "+S.score[1]+" "+(cfg.awayShort||"원정"));
       if(window.__labGoal)window.__labGoal(team,f.from);
@@ -908,14 +959,11 @@ function arriveBall(f){
     startGoalKick(1-team,f.y1); return;
   }
   const m=f.to;
-  // 오프사이드: 트랩이 걸린 상태에서 라인 뒤로 받은 경우
-  if(f.kind==="pass" && f.fwdPass){
-    const mt=toTeam(team,m.x,m.y);
-    const oppDF=S.teams[1-team].players.filter(q=>q.line==="DF");
-    const lineX=Math.max(...oppDF.map(q=>toTeam(team,q.x,q.y).x));
+  // 오프사이드: 패스 순간 라인 뒤였는가 (도착 시점 판정은 침투를 전부 잡았다)
+  if(f.kind==="pass" && f.offAtPass){
     const trapK=team===1?cmdP(0).trap:0;
-    if(mt.x>lineX+3.2-trapK*1.4 && (S.trapT>0||trapK>0) && rng()<0.75+trapK*.2){
-      S.msg="오프사이드";S.msgT=1.6;
+    if(rng()<0.72+trapK*.2){
+      S.stats.offsides[team]++;S.msg="오프사이드";S.msgT=1.6;
       startFreeKick(1-team,m.x,m.y,"오프사이드"); return;
     }
   }
@@ -941,21 +989,22 @@ function arriveBall(f){
     S.msg="스위퍼 키퍼 처리";S.msgT=1.2;gainPossession(S.teams[0].players[0]);return;
   }
   const interceptP = f.kind==="cross"
-    ? clamp(0.42-near.d*0.045-muA.w*0.06+(defSkill-70)*0.003
-        +(team===1?cmdP(0).fiveBack*.14:0),0.05,0.62)
-    : clamp(0.34-f.lane*0.045-near.d*0.02-zoneAdv*0.07
-        -(f.from.at.pass-72)*0.004+(defSkill-70)*0.003,0.02,0.48);
+    ? clamp(0.34-near.d*0.045-muA.w*0.06+(defSkill-70)*0.004
+        -(f.from.at.pass-72)*0.003
+        +(team===1?cmdP(0).fiveBack*.14:0),0.04,0.52)
+    : clamp(0.29-f.lane*0.035-near.d*0.016-zoneAdv*0.07
+        -(f.from.at.pass-72)*0.006+(defSkill-70)*0.004,0.01,0.38);
   if(rng()<interceptP && near.p && near.p.line!=="GK"){
     if(Math.abs(m.y)>39 && rng()<0.55){ startThrow(team,m.x,Math.sign(m.y)*46); return; }
-    S.msg="가로채기";S.msgT=1.2;
+    S.stats.intercepts[1-team]++;S.msg="가로채기";S.msgT=1.2; sfxLab(team===0?"groan":"cheerSmall"); fxRing(near.p.x,near.p.y,team===0?"248,113,113":"96,165,250");
     gainPossession(near.p); return;
   }
   // 퍼스트 터치: 압박이 가까우면 튕겨 나갈 수 있음
-  if(near.d<3.2 && rng()<clamp(0.52-m.at.drib*0.004,0.08,0.45) && near.p){
+  if(near.d<3.2 && rng()<clamp(0.62-m.at.drib*0.006,0.05,0.45) && near.p){
     S.msg="터치 미스 — 경합";S.msgT=1.2;
     gainPossession(rng()<0.5?m:near.p); return;
   }
-  S.ball.owner=m; S.ball.x=m.x; S.ball.y=m.y;
+  S.stats.passOk[team]++;S.ball.owner=m; S.ball.x=m.x; S.ball.y=m.y;
   if(team===0&&f.isSwitch)S.missionT.switch++;
   m.state="shape";
   S.decideT=R(0.3,0.7);
@@ -1120,12 +1169,7 @@ function executeSetpiece(){
     if(inBox.length){cross(k,inBox);S.phase="final";return}
   }
   if(sp.kind==="goalkick"){
-    const opts=passOptions(k);
-    const pressed=nearestOpp(k).d<20;
-    const pool=pressed||cmdP(team).gkHigh>=.8?opts.filter(o=>o.fwd>20)
-      :opts.filter(o=>o.m.line==="DF"||o.m.role==="DM");
-    const pick=pool[0]||opts[0];
-    if(pick){S.msg=pressed?"GK 롱킥":"골킥 빌드업";S.msgT=1.2;doPass(k,pick);S.decideT=1.0;return}
+    if(gkDistribute(k,true)){S.decideT=1.0;return}
     gainPossession(k);return;
   }
   if(sp.kind==="throw"){
@@ -1215,7 +1259,7 @@ function maybeRun(dt){
   const oppDF=S.teams[1-p.team].players.filter(q=>q.line==="DF");
   const lineX=Math.max(...oppDF.map(q=>toTeam(p.team,q.x,q.y).x),60);
   p.state="run"; p.stateT=R(1.6,2.6);
-  p.runTo=toWorld(p.team,clamp(Math.min(pt.x+R(14,24)+(p.tend.type==="run"?7*p.tend.k:0),lineX+R(2,7)+(p.tend.type==="run"?2:0)),0,96),
+  p.runTo=toWorld(p.team,clamp(Math.min(pt.x+R(14,24)+(p.tend.type==="run"?7*p.tend.k:0),lineX+R(0.5,3.5)+(p.tend.type==="run"?1:0)),0,96),
                   clamp(pt.y+(pt.y>0?-1:1)*R(0,10),-44,44));
 }
 
@@ -1389,9 +1433,9 @@ function tackleCheck(dt){
     if(rng()>=dt*(1.15+clamp(cmdP(d.team).press,-.5,2)*.45
       +(d.tend.type==="press"?0.9*d.tend.k:0)-(d.tend.type==="hold"?0.4*d.tend.k:0)))continue;
     const shield=Math.cos(d.head-owner.head);
-    const cleanP=clamp(0.52-shield*0.14+(d.at.tackle-owner.at.drib)*0.006,0.12,0.85);
+    const cleanP=clamp(0.52-shield*0.14+(d.at.tackle-owner.at.drib)*0.009,0.12,0.85);
     if(rng()<cleanP){
-      S.msg="태클 성공";S.msgT=1.2;gainPossession(d);return;
+      S.stats.tackles[d.team]++;S.msg="태클 성공";S.msgT=1.2; sfxLab("tackle"); fxRing(d.x,d.y,"251,191,36");gainPossession(d);return;
     }
     // 실패: 늦은 태클/등 뒤 접촉이면 반칙, 아니면 제쳐짐
     const foulP=clamp(0.16+(behind?0.34:0)+(dSpeed>9.5?0.22:0)
@@ -1420,6 +1464,7 @@ function step(dt){
       +(buffOn("tikitaka")?.35*dt:0),0,100);
     recomputeParams();
     if(typeof autoCardTick==="function")autoCardTick(dt);
+    cardHintTick(dt);
   }
   if(S.msgT>0)S.msgT-=dt;
   if(S.trapT>0)S.trapT-=dt;
@@ -1585,6 +1630,7 @@ function drawStadium(v,W,H){
     if(x>-8.5&&x<108.5&&y>-58.5&&y<58.5)continue;      // 피치+광고판 안쪽 제외
     const h1=hash2(x,y); if(h1<0.16)continue;            // 빈 좌석
     const q=P(v,x+(h1-0.5)*1.6,y+(hash2(y,x)-0.5)*1.6);
+    if(pres&&pres.fx&&pres.fx.goalT>0)q.y-=Math.abs(Math.sin(performance.now()/95+h1*9))*3.2*Math.min(1,pres.fx.goalT);
     if(q.x<-6||q.x>W+6||q.y<-6||q.y>H+6)continue;
     let col=pal[(h1*997|0)%pal.length];
     const h2=hash2(x*3,y*3);
@@ -1632,7 +1678,9 @@ function drawStadium(v,W,H){
 function drawGoal(v,gx){
   const dir=gx===0?1:-1, gh=v.k*5.2; // 골 높이(px)
   const p1=P(v,gx,-6),p2=P(v,gx,6);
-  const b1=P(v,gx-dir*3.2,-6),b2=P(v,gx-dir*3.2,6); // 그물 뒷면
+  const bulge=(pres&&pres.fx&&pres.fx.netT>0&&pres.fx.netGx===gx)
+    ?Math.sin(pres.fx.netT*Math.PI)*2.2:0;
+  const b1=P(v,gx-dir*(3.2+bulge),-6),b2=P(v,gx-dir*(3.2+bulge),6); // 그물 뒷면
   // 그물 상자: 뒷면 + 윗면 + 옆면, 메시 라인
   ctx.fillStyle="rgba(226,240,255,0.13)";
   ctx.beginPath();ctx.moveTo(b1.x,b1.y);ctx.lineTo(b2.x,b2.y);
@@ -1667,6 +1715,9 @@ function draw(){
   const v=isoParams(),W=v.W,H=v.H;
   // 카메라 오프셋: 중심점을 화면 중앙으로
   const c=P(v,cam.x,cam.y); v.cx+=W/2-c.x; v.cy+=H/2-c.y;
+  const fxD=(pres&&pres.fx)?pres.fx:null;
+  ctx.save();
+  if(fxD&&fxD.shake>0.2)ctx.translate((Math.random()-0.5)*fxD.shake,(Math.random()-0.5)*fxD.shake*0.7);
   drawStadium(v,W,H);
   // 잔디: 모어 스트라이프(공격축) + 체커 음영(폭) + 질감 점 + 중앙 조명
   for(let i=0;i<10;i++)
@@ -1844,6 +1895,19 @@ function draw(){
     ctx.fillStyle="#fff";ctx.textAlign="center";
     ctx.fillText(S.msg,W/2,10+h2*0.72);
   }
+  // v294 임팩트: 충격 링 + 골 컨페티 + 플래시
+  if(fxD){
+    for(const r of fxD.rings){const q=P(v,r.x,r.y);
+      ctx.strokeStyle=`rgba(${r.col},${0.75*(1-r.t)})`;ctx.lineWidth=2.4;
+      ctx.beginPath();ctx.ellipse(q.x,q.y,v.k*(1.5+r.t*5),v.k*(0.8+r.t*2.6),0,0,7);ctx.stroke();}
+    for(const q0 of fxD.parts){const q=P(v,q0.x,q0.y);
+      ctx.globalAlpha=Math.max(0,1-q0.t/q0.life);ctx.fillStyle=q0.col;
+      ctx.fillRect(q.x,q.y-q0.z*v.k*2.2,Math.max(2,v.k*0.55),Math.max(2,v.k*0.4));}
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+  if(fxD&&fxD.flash>0.01){ctx.fillStyle=`rgba(255,246,200,${fxD.flash})`;
+    ctx.fillRect(0,0,W,H);}
 }
   /* ---- 본 게임 연결 (경계선) ---- */
   /* v292 포메이션 전종: 14가족 직접 정의 + 변형(D/W/S/C)은 spec 구성에
@@ -1955,27 +2019,75 @@ function draw(){
   /* ---- v290 연출: 일상 필, 골/PK/퇴장만 크게 (본 게임 표시 규칙) ---- */
   function escLab(t){return String(t==null?"":t).replace(/&/g,"&amp;")
     .replace(/</g,"&lt;").replace(/>/g,"&gt;");}
-  function sfxLab(name){
+  function ensureFx(){
     if(!pres)pres={bannerT:0,comm:[],sfxLog:[],bannerLog:[]};
+    if(!pres.fx)pres.fx={shake:0,flash:0,goalT:0,netT:0,netGx:100,parts:[],rings:[],last:{},inten:""};
+    return pres.fx;
+  }
+  function fxRing(x,y,col){ if(skipMode)return; var fx=ensureFx();
+    fx.rings.push({x:x,y:y,t:0,col:col||"255,255,255"}); if(fx.rings.length>6)fx.rings.shift(); }
+  function fxGoal(team,x,y){ if(skipMode)return; var fx=ensureFx();
+    fx.shake=team===0?7:4; fx.flash=team===0?0.35:0.18; fx.goalT=2.4;
+    fx.netT=1; fx.netGx=team===0?100:0;
+    var cols=team===0?["#60a5fa","#facc15","#ffffff","#34d399"]:["#f87171","#ffffff","#fca5a5"];
+    for(var i=0;i<70;i++)fx.parts.push({x:x,y:y,vx:(Math.random()-0.5)*36,
+      vy:(Math.random()-0.7)*30,z:Math.random()*4,vz:6+Math.random()*10,
+      t:0,life:1.4+Math.random(),col:cols[i%cols.length]});
+  }
+  function bgmLab(theme,fade){ try{ if(DS.Bgm&&DS.Bgm.play)DS.Bgm.play(theme,fade); }catch(e){} }
+  function sfxLab(name){
+    var fx=ensureFx();
     pres.sfxLog.push(name);
     if(skipMode)return;
+    var now=performance.now();
+    if((name==="pass"||name==="kick")&&now-(fx.last[name]||0)<220)return; // 패스음 도배 방지
+    fx.last[name]=now;
     try{
-      if(name==="goal"){Old.sfx("fanfare");Old.sfx("cheer",1,2.2);}
+      if(name==="goal"){ var home=S&&S.goalLog.length&&S.goalLog[S.goalLog.length-1].team===0;
+        if(DS.Bgm&&DS.Bgm.duck)DS.Bgm.duck(1900);
+        if(home){Old.sfx("fanfare");Old.sfx("cheer",1,2.6);}
+        else{Old.sfx("groan");Old.sfx("cheer",0.45,1.4);} }
       else if(name==="pk"||name==="red"||name==="yellow"||name==="foul"
-        ||name==="halftime"||name==="full")Old.sfx("whistle",name==="full"?3:1);
-      else if(name==="save")Old.sfx("glove");
-      else if(name==="corner")Old.sfx("cheer",0.35,0.8);
-      else if(name==="kick")Old.sfx("kick");
+        ||name==="halftime"||name==="full"){ if(DS.Bgm&&DS.Bgm.duck)DS.Bgm.duck(900);
+        Old.sfx("whistle",name==="full"?3:1); }
+      else if(name==="save"){Old.sfx("glove");Old.sfx("cheer",0.5,0.9);}
+      else if(name==="corner")Old.sfx("cheer",0.4,0.9);
+      else if(name==="kick")Old.sfx("kick",0.8);
+      else if(name==="pass")Old.sfx("pass");
+      else if(name==="shot"){Old.sfx("kick",1);Old.sfx("cheer",0.3,0.7);}
+      else if(name==="tackle")Old.sfx("kick",0.55);
+      else if(name==="groan")Old.sfx("groan");
+      else if(name==="cheerSmall")Old.sfx("cheer",0.35,0.7);
+      else if(name==="card"){Old.sfx("ui",1);Old.sfx("cheer",0.3,0.6);}
     }catch(e){}
   }
+
+// v295 카드 미사용 힌트: 에너지가 쌓였는데 안 쓰면 가끔만 살짝 알린다.
+// 조건: 사용 횟수 남음 + 에너지 75+(후반 60+) + 활성 버프 없음 + 자동 아님.
+// 쿨다운 30시뮬초, 경기당 최대 4회 — 과하지 않게.
+var cardHint={n:0,cd:0,on:false};
+function cardHintTick(dt){
+  if(cardHint.cd>0)cardHint.cd-=dt;
+  const mn=minute();
+  const ready=CMD&&!autoOn&&!skipMode&&!halftimeFlag&&CMD.uses<CMD.limit
+    &&CMD.buffs.length===0&&mn>12&&mn<88
+    &&(CMD.momentum>=75||(mn>=65&&CMD.momentum>=60));
+  cardHint.on=!!ready;
+  if(ready&&cardHint.cd<=0&&cardHint.n<4&&S.msgT<=0){
+    cardHint.n++;cardHint.cd=30;
+    S.msg="🃏 카드 에너지 "+Math.round(CMD.momentum)+" — 개입 타이밍!";
+    S.msgT=2.4;
+    if(typeof sfxLab==="function")sfxLab("card");
+  }
+}
   function bannerLab(text,sub,big){
     if(!pres)pres={bannerT:0,comm:[],sfxLog:[],bannerLog:[]};
     pres.bannerLog.push({text:text,big:!!big,min:Math.round(minute())});
-    pres.bannerT=big?2.6:1.5;
+    pres.bannerT=big?2.2:1.5;
     if(skipMode)return;
     var el=document.getElementById("m-banner");
     if(!el)return;
-    el.className="goal-banner on"+(big?"":" pill265");
+    el.className="goal-banner on"+(big?" compact295":" pill265");
     el.innerHTML='<div class="gb-text">'+escLab(text)+"</div>"
       +(sub?'<div class="gb-sub">'+escLab(sub)+"</div>":"");
   }
@@ -1997,6 +2109,14 @@ function draw(){
     sfxLab(kind==="setpiece"?( /코너/.test(text)?"corner":/페널티/.test(text)?"pk":"foul"):kind);
   }
   function presTick(dt){
+    var fx=ensureFx();
+    fx.shake=Math.max(0,fx.shake-dt*16); fx.flash=Math.max(0,fx.flash-dt*0.9);
+    fx.goalT=Math.max(0,fx.goalT-dt); fx.netT=Math.max(0,fx.netT-dt*1.6);
+    for(var i=fx.parts.length-1;i>=0;i--){var q=fx.parts[i];q.t+=dt;
+      q.x+=q.vx*dt;q.y+=q.vy*dt;q.z+=q.vz*dt;q.vz-=22*dt;if(q.z<0){q.z=0;q.vz*=-0.35}
+      if(q.t>q.life)fx.parts.splice(i,1);}
+    for(var j=fx.rings.length-1;j>=0;j--){fx.rings[j].t+=dt*2.4;
+      if(fx.rings[j].t>1)fx.rings.splice(j,1);}
     if(!pres||pres.bannerT<=0)return;
     pres.bannerT-=dt;
     if(pres.bannerT<=0&&!skipMode){
@@ -2165,6 +2285,8 @@ function draw(){
         (cfg.homeShort || "") + " " + S.score[0] + " : " + S.score[1] + " " + (cfg.awayShort || "") + "</span>";
       sit.style.opacity = "1";
     } else if (sit) { sit.style.opacity = "0"; }
+    var handEl=document.getElementById("m-hand");
+    if(handEl)handEl.classList.toggle("hint295",!!(cardHint&&cardHint.on));
     /* 중계 줄은 commLab(이벤트)이 담당 — 상황 필과 중복 표시하지 않는다 */
   }
   function buildResult() {
@@ -2203,8 +2325,8 @@ function draw(){
       mvp: best ? { name: best.name } : null, mvpRating: best ? best.rating : 6,
       shots: { home: S.stats.shots[0], away: S.stats.shots[1] },
       passes: S.stats.passes[0] + S.stats.passes[1],
-      tackles: 0, passesHome: S.stats.passes[0], passesAway: S.stats.passes[1],
-      tacklesHome: 0, tacklesAway: 0,
+      tackles: S.stats.tackles[0] + S.stats.tackles[1], passesHome: S.stats.passes[0], passesAway: S.stats.passes[1],
+      tacklesHome: S.stats.tackles[0], tacklesAway: S.stats.tackles[1],
       saves: S.stats.saves[0], savesAway: S.stats.saves[1],
       savesAll: S.stats.saves[0] + S.stats.saves[1], claims: 0,
       possession: [pp, 100 - pp],
@@ -2232,6 +2354,8 @@ function draw(){
     cancelAnimationFrame(raf);
     if (S) { S.msg = "경기 종료 " + S.score[0] + " : " + S.score[1]; S.msgT = 3;
       emitEvent("full","경기 종료",S.score[0]+" : "+S.score[1]); draw(); paintChrome(); }
+    try{ if(DS.Bgm){ DS.Bgm.setIntensity("normal"); DS.Bgm.setHalf(false);
+      DS.Bgm.play("lobby",1.2); } }catch(e){}
     var res = buildResult();
     var cb = cfg && cfg.onEnd;
     setTimeout(function () { if (cb) { cb(res); } }, 900);
@@ -2249,6 +2373,7 @@ function draw(){
           halfDone = true; halftimeFlag = true; paused = true;
           S.halfScore = S.score.slice(); S.msg = "하프타임"; S.msgT = 3;
           emitEvent("halftime","하프타임",S.score[0]+" : "+S.score[1]);
+          try{ if(DS.Bgm)DS.Bgm.setHalf(true); }catch(e){}
           if (cfg.onHalftime) { try { cfg.onHalftime(); } catch (e) {} }
           if (autoOn) { resumeLab(true); }
           break;
@@ -2258,7 +2383,11 @@ function draw(){
     }
     if (S && cv) { draw(); paintChrome(); }
     hudT += dt;
-    if (hudT > 0.25 && cfg && cfg.onHud) { hudT = 0; try { cfg.onHud(hudState()); } catch (e) {} }
+    if (hudT > 0.25 && cfg && cfg.onHud) { hudT = 0; try { cfg.onHud(hudState()); } catch (e) {}
+      /* 막판 접전 클라이맥스 레이어 */
+      var fx2=ensureFx(), wantI=(minute()>=78&&Math.abs(S.score[0]-S.score[1])<=1)?"climax":"normal";
+      if(fx2.inten!==wantI){ fx2.inten=wantI;
+        try{ if(DS.Bgm)DS.Bgm.setIntensity(wantI); }catch(e){} } }
   }
   function resumeLab(secondHalf) {
     if (halftimeFlag && secondHalf) {
@@ -2269,6 +2398,7 @@ function draw(){
       }
     }
     halftimeFlag = false; paused = false;
+    try{ if(DS.Bgm)DS.Bgm.setHalf(false); }catch(e){}
   }
   function startLab(c) {
     cfg = c || {}; ended = false; halfDone = false; halftimeFlag = false;
@@ -2284,12 +2414,16 @@ function draw(){
     bindPlayers(0, cfg.lineup);
     bindPlayers(1, cfg.awayPlayers);
     pres = { bannerT: 0, comm: [], sfxLog: [], bannerLog: [] };
+    cardHint = { n: 0, cd: 0, on: false };
     secLab = { fired: 0, min: -1, sug: null, applied: 0, timer: 0 };
     initCmd();
     initMissionLab();
     camMode = "full"; showFace = true; showShape = false; showLabel = false; showTend = false;
     speedMul = cfg.initialSpeed || 2;
     running = true; lastTs = performance.now();
+    /* v294 전용 경기 BGM: 새 엔진이 구 엔진 시작 경로를 안 타 테마 전환이 없었다 */
+    try{ if(DS.Bgm){ DS.Bgm.setIntensity("normal"); DS.Bgm.setHalf(false);
+      DS.Bgm.play((cfg.v100&&cfg.v100.big)?"bigmatch":"match",0.4); } }catch(e){}
     resize(); draw(); paintChrome();
     if (cfg.onHud) { try { cfg.onHud(hudState()); } catch (e) {} }
     cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
@@ -2423,7 +2557,7 @@ function draw(){
         CMD.queue.pop();
       }
     }
-    cmds.push({ k: "playCard", args: [key], min: Math.round(minute()) });
+    cmds.push({ k: "playCard", args: [key], min: Math.round(minute()) }); sfxLab("card");
     return applyCardLab(def);
   }
   function autoCardTick(dt) {
@@ -2564,7 +2698,10 @@ function draw(){
     return startLab(c);
   };
   M.stop = function () {
-    if (running) { running = false; cancelAnimationFrame(raf); return; }
+    if (running) { running = false; cancelAnimationFrame(raf);
+      try{ if(DS.Bgm){ DS.Bgm.setIntensity("normal"); DS.Bgm.setHalf(false);
+        DS.Bgm.play("lobby",0.35); } }catch(e){}
+      return; }
     return Old.stop && Old.stop();
   };
   M.pause = function () { if (running) { paused = true; return; } return Old.pause && Old.pause(); };
@@ -2766,6 +2903,8 @@ function draw(){
       buffs: CMD ? CMD.buffs.map(function (b) { return b.key; }) : [],
       hand: CMD ? CMD.hand.slice() : [], momentum: CMD ? Math.round(CMD.momentum) : null,
       uses: CMD ? CMD.uses : 0, limit: CMD ? CMD.limit : 0,
+      cardHint: { n: cardHint.n, on: cardHint.on },
+      gkDist: S.gkDist ? JSON.parse(JSON.stringify(S.gkDist)) : null,
       touch: CMD ? Object.assign({}, CMD.touch) : null,
       ctac: CMD ? Object.assign({}, CMD.ctac) : null, talk: CMD ? CMD.talk : null,
       subsLeft: CMD ? CMD.subsLeft : null,
@@ -2791,13 +2930,18 @@ function draw(){
           .filter(function (q) { return toTeam(S.setpiece.team, q.x, q.y).x > 76; }).length,
         defBox: S.teams[1 - S.setpiece.team].players
           .filter(function (q) { return toTeam(S.setpiece.team, q.x, q.y).x > 76; }).length } : null,
-      spCount: Object.assign({}, S.spCount),
+      spCount: Object.assign({}, S.spCount), fouls: S.stats.fouls.slice(),
+      intercepts: S.stats.intercepts.slice(), offsides: S.stats.offsides.slice(),
+      passOk: S.stats.passOk.slice(), tackles: S.stats.tackles.slice(),
       mission: missionStateLab(),
       cautions: S.cautions.slice(),
       sentOff: S.sentOff.map(function (q) { return q.name || q.role; }),
       teamN: [S.teams[0].players.length, S.teams[1].players.length],
       bannerLog: pres ? pres.bannerLog.slice() : [],
       sfxLog: pres ? pres.sfxLog.slice() : [],
+      fx: pres && pres.fx ? { shake: Math.round(pres.fx.shake*10)/10,
+        parts: pres.fx.parts.length, inten: pres.fx.inten } : null,
+      bgm: (DS.Bgm && DS.Bgm.state) ? DS.Bgm.state() : null,
       commLog: pres ? pres.comm.slice(-8) : [],
       sec: secLab ? { fired: secLab.fired, applied: secLab.applied,
         sug: secLab.sug ? { tag: secLab.sug.tag, focus: secLab.sug.focus,
