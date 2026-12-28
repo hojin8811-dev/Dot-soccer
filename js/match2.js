@@ -469,7 +469,7 @@ function reset(seed,hf,af,hMeta,aMeta){
      cautions:[], sentOff:[], missionT:{cornerFirst:0,switch:0}, events:[],
      cornerStats:[{n:0,shots:0,onTarget:0,goals:0,clear:0,gkClaim:0,second:0},
                   {n:0,shots:0,onTarget:0,goals:0,clear:0,gkClaim:0,second:0}],
-     lastPass:[null,null], counterPressT:[0,0],
+     lastPass:[null,null], counterPressT:[0,0], freezeT:0, claims:[0,0],
      decideT:0, runTimer:2, longCd:0, score:[0,0],
      stats:{possT:[0,0],passes:[0,0],shots:[0,0],goals:[0,0],turnovers:[0,0],onTarget:[0,0],saves:[0,0],fouls:[0,0],corners:[0,0],xg:[0,0],intercepts:[0,0],offsides:[0,0],passOk:[0,0],tackles:[0,0]},goalLog:[],halfScore:[0,0],
      msg:"킥오프", msgT:3};
@@ -479,8 +479,8 @@ function reset(seed,hf,af,hMeta,aMeta){
 function kickoff(team){
   for(const tm of S.teams) for(const p of tm.players){
     const d=p.def, base = tm.side===team? d.in : d.out;
-    const w=toWorld(tm.side, base[0]*0.82+8, base[1]*0.9);
-    p.x=w.x;p.y=w.y;p.vx=p.vy=0;p.state="shape";p.stateT=0;
+    const w=toWorld(tm.side, Math.min(base[0]*0.82+8,49.2), base[1]*0.9);
+    p.x=w.x;p.y=w.y; p.markedBy=null;p.vx=p.vy=0;p.state="shape";p.stateT=0;
   }
   const st=S.teams[team].players.filter(p=>p.line==="FW")[0]
         || S.teams[team].players[9];
@@ -508,10 +508,10 @@ const CARD_FX={
  isolate:{isolate:1,mark:.6,compact:.3},
  build:{build:1,short:11,tempo:.9,width:1.07,gkHigh:.5},
  joker:{tempo:1.25,speed:1.07,run:1.3},
- setpiece:{shoot:.6,run:1.2},
+ setpiece:{shoot:.6,run:1.2,cross:1.7},
  linebreak:{through:1,run:1.6,fwd:8},
  trigger:{press:1,pressN:1,trap:1,speed:1.03},
- tikitaka:{short:14,tempo:1.18,width:.92,build:.5},
+ tikitaka:{short:14,tempo:.94,width:.92,build:.5},
  offside:{trap:1,line:5,press:.4},
  longshot:{shoot:1,shootRange:14},
  roar:{speed:1.06,press:.5,tempo:1.12},
@@ -534,7 +534,7 @@ function styleDelta(style){
     case "tikitaka":return{short:8,tempo:1.05,width:.95,build:.4};
     case "counter":return{line:-4,counter:.6,run:1.2,compact:.3};
     case "wingplay":return{width:1.08,cross:1.3,sideOver:.4};
-    case "direct":return{long:1.7,fwd:5,targetMan:.4};
+    case "direct":return{long:1.45,fwd:5,targetMan:.4};
     case "hybrid3241":return{invert:.5,build:.5,short:5};
     default:return{};
   }
@@ -555,7 +555,7 @@ function recomputeParams(){
   addDelta(home,styleDelta(CMD.homeStyle));
   const t=CMD.touch;
   addDelta(home,{defensive:{line:-4,press:-.3,run:.8,tempo:.95,compact:.3},
-    balanced:{},attacking:{line:4,press:.4,run:1.2,fwd:4},
+    balanced:{},attacking:{line:4,press:.4,run:1.2,fwd:6,shoot:.25},
     allout:{line:8,press:1,pressN:1,run:1.5,shoot:.5,width:1.05,fwd:7}}[t.mentality]||{});
   addDelta(home,{passive:{press:-1,line:-2},low:{press:-.5},normal:{},
     high:{press:.7,line:2},gegen:{press:1.4,line:4,pressN:1}}[t.pressing]||{});
@@ -572,6 +572,14 @@ function recomputeParams(){
     if(CMD.talk==="fire"&&mn>=45&&mn<60)addDelta(home,{speed:1.03,shoot:.3,press:.3});
     if(CMD.talk==="pace"&&mn>=45&&mn<60)addDelta(home,{short:6,tempo:.94,control:.4});
     if(CMD.talk==="push"&&mn>=45)addDelta(home,{line:3,press:.6,shoot:.4,run:1.15,stamina:1.05});
+  }
+  // v297 cfg 페이로드: 포메이션 숙련도·감독 스킬/오라 (산 것이 무효였던 구멍)
+  if(typeof cfg!=="undefined"&&cfg&&cfg.v42){
+    const v=cfg.v42;
+    addDelta(home,{press:(v.mgrPress||0)*.5,compact:(v.mgrDef||0)*.4,
+      shoot:(v.mgrShotProb||0)*2+(v.mgrBoxXg||0)*2,short:((v.formLv||1)-1)*1.2,
+      build:((v.formLv||1)-1)*.06,cross:(v.mgrSetpiece||0)*1.5});
+    addDelta(away,{shoot:-((v.oppXgCut||0)*2),press:-((v.oppAccCut||0)*.5)});
   }
   // 활성 카드
   for(const b of CMD.buffs){
@@ -693,7 +701,7 @@ function shapeTarget(p){
       if(cp.targetMan>0&&p.role==="ST"){bx+=4*cp.targetMan;by*=.45;}
       if(cp.control>0)bx=lerp(bx,base[0],.35*cp.control);          // 템포 조절: 대형 유지
     }else{
-      if(cp.fiveBack>0&&(p.role==="LB"||p.role==="RB"||p.role==="LM"||p.role==="RM"||p.role==="LW"||p.role==="RW")){
+      if(cp.fiveBack>0&&(p.role==="LB"||p.role==="RB"||p.role==="LWB"||p.role==="RWB")){ // v297 6백 방지: 풀백/윙백만
         bx=lerp(bx,15,cp.fiveBack);by=lerp(by,Math.sign(by||1)*34,cp.fiveBack*.85);} // 파이브백
       if(cp.trap>0&&p.line==="DF")bx+=4.5*cp.trap;                  // 트랩 라인 전진
       if(cp.isolate>0&&p.line==="FW")bx+=3;                          // 출구 유지
@@ -722,6 +730,7 @@ function assignPress(){
                     +(b.tend.type==="hold"?5*b.tend.k:0)));
   let nPress = (trigger||S.mu[def.side].p>0&&ot.x<45)?2:1;
   if(dp.press>=.7||S.counterPressT[def.side]>0)nPress+=1; // 게겐/전방압박: 압박 인원 +1
+  nPress+=Math.round(dp.pressN||0);          // v297 pressN 카드/지시 실제 반영
   if(dp.press<=-.7)nPress=1;                 // 소극 압박: 1명 지연만
   nPress=clamp(nPress,1,4);
   for(let i=0;i<nPress && i<cands.length;i++) cands[i].pressRole=1;
@@ -917,10 +926,11 @@ function doPass(owner,opt){
     dur:opt.gkKind==="long"?clamp(d/R(24,33),0.9,2.1):opt.gkKind==="throw"?clamp(d/38,0.4,1.0):isLong?clamp(d/(26+owner.at.pass*0.14),0.8,1.9):clamp(d/(30+owner.at.pass*0.22),0.24,1.15),
     from:owner,to:m,kind:"pass",long:isLong,
     arcH:opt.gkKind==="long"?clamp(d*R(0.045,0.085),1.6,4.2):opt.gkKind==="throw"?clamp(d*0.03,0.5,1.2):opt.gkKind==="mid"?clamp(d*0.04,0.7,1.8):isLong?clamp(d*0.055,1.4,3.2):0,
-    lane:opt.lane,open:opt.open,fwdPass:opt.fwd>8,
+    lane:opt.lane,open:opt.open,fwdPass:opt.fwd>8,pressD:nearestOpp(owner).d,dist:d,
     offAtPass:(()=>{const mt=toTeam(owner.team,m.x,m.y);
-      const df=S.teams[1-owner.team].players.filter(q=>q.line==="DF");
-      const lx=df.length?Math.max(...df.map(q=>toTeam(owner.team,q.x,q.y).x)):90;
+      const df=S.teams[1-owner.team].players.filter(q=>q.line==="DF"||q.line==="GK")
+        .map(q=>toTeam(owner.team,q.x,q.y).x).sort((a,b)=>b-a);
+      const lx=df.length>1?df[1]:(df[0]||90); // 뒤에서 두 번째 (GK 포함)
       return mt.x>lx+1.2&&mt.x>52;})(),
     isSwitch:WIDE(m.role)&&Math.sign(m.y)!==Math.sign(owner.y)&&d>24};
   if(isLong){S.longCd=6;if(!opt.gkKind&&S.msg!=="롱볼"){S.msg="롱볼";S.msgT=1.0}}
@@ -973,13 +983,13 @@ function cross(owner,inBox,fromCorner){
 function shoot(owner,fromCorner){
   const ot=toTeam(owner.team,owner.x,owner.y);
   const pressD=nearestOpp(owner).d;
-  const aimErr=clamp(12.5-owner.at.shoot*0.08+Math.max(0,9-pressD)*0.55+Math.max(0,Math.abs(ot.y)-18)*0.12,2.6,10.5);
+  const aimErr=clamp(14.2-owner.at.shoot*0.08+Math.max(0,9-pressD)*0.55+Math.max(0,Math.abs(ot.y)-18)*0.12,3.2,13.5); // v297 유효율 67%→
   const goal=toWorld(owner.team,100,clamp(ot.y*0.25,-5,5)+R(-aimErr,aimErr));
   const d=dist(owner,goal);
   S.ball.flight={x0:owner.x,y0:owner.y,x1:goal.x,y1:goal.y,t:0,
     dur:clamp(d/(42+owner.at.shoot*0.42),0.2,0.8),from:owner,to:null,kind:"shot",arcH:0.7,
-    quality:clamp((0.98-Math.hypot(100-ot.x,ot.y)/46)*(0.23+owner.at.shoot*0.0034)
-      *(1+cmdP(owner.team).shoot*.14)*(cmdP(1-owner.team).fiveBack>0?.82:1),0.02,0.48),
+    quality:clamp((0.98-Math.hypot(100-ot.x,ot.y)/46)*(0.34+owner.at.shoot*0.0038)
+      *(1+cmdP(owner.team).shoot*.14)*(cmdP(1-owner.team).fiveBack>0?.82:1),0.02,0.55),
     corner:!!fromCorner};
   const lp=S.lastPass[owner.team];
   if(lp&&lp.p!==owner&&S.clock-lp.t<6){S.ball.flight.assist=lp.p;stOf(lp.p).keyPasses++;}
@@ -996,7 +1006,8 @@ function arriveBall(f){
     const gk=S.teams[1-team].players[0];
     const gkDist=dist(gk,{x:f.x1,y:f.y1});
     const onTarget=Math.abs(toTeam(team,f.x1,f.y1).y)<6.5;
-    const goalP=clamp(f.quality*0.80-(gk.at.defend-70)*0.008-(gkDist<5?0.18:gkDist>9?-0.03:0),0.02,0.50);
+    const goalP=f.pk?clamp(f.quality-(gk.at.defend-70)*0.004,0.55,0.88)
+      :clamp(f.quality*0.98-(gk.at.defend-70)*0.008-(gkDist<5?0.18:gkDist>9?-0.03:0),0.02,0.50);
     if(onTarget){stOf(f.from).onTarget++;if(f.corner)S.cornerStats[team].onTarget++;}
     if(onTarget && rng()<goalP){
       S.score[team]++;S.stats.goals[team]++;S.stats.onTarget[team]++;
@@ -1010,7 +1021,7 @@ function arriveBall(f){
       emitEvent("goal","GOAL! "+(f.from?f.from.name:""),
         (cfg.homeShort||"홈")+" "+S.score[0]+" : "+S.score[1]+" "+(cfg.awayShort||"원정"));
       if(window.__labGoal)window.__labGoal(team,f.from);
-      kickoff(1-team); return;
+      kickoff(1-team); S.freezeT=1.4; return;
     }
     // 선방이 옆으로 튀면 코너, 잡으면 GK 배급, 빗나가면 골킥 장면
     if(onTarget){S.stats.onTarget[team]++;S.stats.saves[1-team]++;stOf(gk).saves++;
@@ -1050,7 +1061,7 @@ function arriveBall(f){
     const claimP=clamp(0.34-gkD*0.028+((gk.at.aer||65)-65)*0.009-crossQ*0.006,0.02,0.62);
     if(gkD<13&&rng()<claimP){
       if(f.corner)S.cornerStats[team].gkClaim++;
-      stOf(gk).saves++;
+      stOf(gk).saves++;S.stats.saves[1-team]++;S.claims[1-team]++;
       if(rng()<clamp(0.45+((gk.at.han||65)-65)*0.01,0.15,0.85)){
         S.msg="GK 캐칭";S.msgT=1.3;sfxLab("save");gainPossession(gk);S.decideT=1.3;
       }else{
@@ -1060,7 +1071,7 @@ function arriveBall(f){
       }
       return;
     }
-    const winP=clamp(0.52+(atkAir-defAir)*0.011+crossQ*0.008
+    const winP=clamp(0.48+(atkAir-defAir)*0.011+crossQ*0.008
       -Math.min(2,Math.max(0,nearDefs.length-1))*0.045
       -(marker&&dist(marker,land)<3.5?0.04:0),0.14,0.82);
     if(rng()<winP){
@@ -1092,8 +1103,8 @@ function arriveBall(f){
       const winP=clamp(0.5+(myN-opN)*0.09+((m.at.aerial||60)-(nearD.p.at.aerial||60))*0.006+(m.at.shoot-nearD.p.at.defend)*0.003,0.15,0.85);
       stOf(m).aerial++;stOf(nearD.p).aerial++;
       S.msg="착지 경합";S.msgT=1.1;
-      if(rng()<winP){ /* 헤더로 떨궈 소유 유지 */ }
-      else { gainPossession(nearD.p); return; }
+      if(rng()<winP){ stOf(m).aerialWon++; }
+      else { stOf(nearD.p).aerialWon++;stOf(m).turnovers++; gainPossession(nearD.p); return; }
     }
   }
   // 가로채기: 레인이 막혔고, 도착 지점에 수비수가 가까우면
@@ -1110,7 +1121,9 @@ function arriveBall(f){
         -(f.from.at.pass-72)*0.003
         +(team===1?cmdP(0).fiveBack*.14:0),0.04,0.52)
     : clamp(0.29-f.lane*0.035-near.d*0.016-zoneAdv*0.07
-        -(f.from.at.pass-72)*0.006+(defSkill-70)*0.004,0.01,0.38);
+        -(f.from.at.pass-72)*0.006+(defSkill-70)*0.004
+        +Math.max(0,7-(f.pressD==null?7:f.pressD))*0.007
+        +Math.max(0,(f.dist||0)-30)*0.0025,0.01,0.42); // v297 압박·긴 패스 차단 반영
   if(rng()<interceptP && near.p && near.p.line!=="GK"){
     if(Math.abs(m.y)>39 && rng()<0.55){ startThrow(team,m.x,Math.sign(m.y)*46); return; }
     S.stats.intercepts[1-team]++;stOf(near.p).intercepts++;stOf(f.from).turnovers++;S.msg="가로채기";S.msgT=1.2; sfxLab(team===0?"groan":"cheerSmall"); fxRing(near.p.x,near.p.y,team===0?"248,113,113":"96,165,250");
@@ -1132,7 +1145,7 @@ function arriveBall(f){
 // 대형을 갖추는 짧은 준비(1.2~2.2초) 뒤 킥. 개수를 맞추는 게 아니라 장면이 보이게.
 function startSetpiece(kind,team,x,y,msg){
   const bt0=toTeam(team,x,y);
-  S.setpiece={kind,team,x,y,wait:0,slots:{},
+  S.setpiece={kind,team,x,y,wait:0,slots:{},t0:kind==="throw"?1.4:kind==="goalkick"?1.8:kind==="pk"?2.4:2.2,
     t:kind==="throw"?1.4:kind==="goalkick"?1.8:
       kind==="fk"&&bt0.x<62?1.1:kind==="pk"?2.4:2.2};
   S.poss=team;S.ball.owner=null;S.ball.flight=null;
@@ -1157,7 +1170,6 @@ function startSetpiece(kind,team,x,y,msg){
 }
 function startCorner(team,shotY){
   S.stats.corners[team]++;
-  if(team===0&&S.clock<225/2)S.missionT.cornerFirst++;
   const gx=team===0?98.5:1.5, gy=(shotY>=0?1:-1)*45;
   startSetpiece("corner",team,gx,gy,"코너킥");
 }
@@ -1269,7 +1281,7 @@ function calcSetpieceTarget(p){
   const direct=bt.x>62&&Math.abs(bt.y)<30;
   if(atk){
     if(p.line==="GK")return shapeTarget(p);
-    if(direct&&(p.line==="FW"||p.role==="AM"||p.role==="CM")){
+    if(bt.x>62&&(p.line==="FW"||p.role==="AM"||p.role==="CM")){ // 와이드 FK도 박스 슬롯
       const slots=[[88,-7],[90,5],[85,13],[82,-15]];
       const pool=S.teams[p.team].players.filter(q=>q!==sp.kicker&&(q.line==="FW"||q.role==="AM"||q.role==="CM"));
       const i=pool.indexOf(p); if(i>=0&&slots[i])return toWorld(p.team,slots[i][0],slots[i][1]);
@@ -1299,6 +1311,7 @@ function executeSetpiece(){
   S.ball.x=sp.x;S.ball.y=sp.y;
   if(sp.kind==="corner"){
     S.cornerStats[team].n++;
+    if(team===0&&S.clock<225/2)S.missionT.cornerFirst++;
     const inBox=S.teams[team].players.filter(p=>p!==k&&p.line!=="GK"&&toTeam(team,p.x,p.y).x>78);
     if(inBox.length){cross(k,inBox,true);S.phase="final";return}
   }
@@ -1313,8 +1326,8 @@ function executeSetpiece(){
   if(sp.kind==="pk"){
     const goal=toWorld(team,100,R(-4.5,4.5));
     S.ball.flight={x0:sp.x,y0:sp.y,x1:goal.x,y1:goal.y,t:0,dur:0.32,
-      from:k,to:null,kind:"shot",arcH:0.5,quality:0.62+k.at.shoot*0.003};
-    S.stats.shots[team]++;S.stats.xg[team]+=S.ball.flight.quality;S.msg="PK 슛!";S.msgT=1.2;return;
+      from:k,to:null,kind:"shot",arcH:0.5,pk:true,quality:0.68+k.at.shoot*0.0012};
+    S.stats.shots[team]++;stOf(k).shots++;S.stats.xg[team]+=S.ball.flight.quality;S.msg="PK 슛!";S.msgT=1.2;return;
   }
   if(sp.kind==="fk"&&bt.x>62){
     if(Math.abs(bt.y)<30){ // 직접 슛: 벽 위로 감아 차는 궤적
@@ -1322,8 +1335,8 @@ function executeSetpiece(){
       const d=dist(k,goal);
       S.ball.flight={x0:sp.x,y0:sp.y,x1:goal.x,y1:goal.y,t:0,
         dur:clamp(d/42,0.55,1.1),from:k,to:null,kind:"shot",arcH:3.4,
-        quality:clamp(0.72-d*0.012+k.at.shoot*0.003,0.15,0.8)};
-      S.stats.shots[team]++;S.stats.xg[team]+=S.ball.flight.quality;S.msg="프리킥 슛!";S.msgT=1.4;return;
+        quality:clamp(0.34-d*0.008+k.at.shoot*0.0016,0.04,0.30)}; // v297 벽 페널티
+      S.stats.shots[team]++;stOf(k).shots++;S.stats.xg[team]+=S.ball.flight.quality;S.msg="프리킥 슛!";S.msgT=1.4;return;
     }
     const inBox=S.teams[team].players.filter(p=>p!==k&&p.line!=="GK"&&toTeam(team,p.x,p.y).x>76);
     if(inBox.length){cross(k,inBox,false);S.phase="final";return}
@@ -1338,7 +1351,8 @@ function gainPossession(p){
   S.ball.owner=p;S.ball.flight=null;S.ball.x=p.x;S.ball.y=p.y;
   S.poss=p.team;S.decideT=R(0.35,0.8);
   if(prev!==p.team){
-    S.stats.turnovers[p.team]++;
+    S.lastPass[prev]=null; // 뺏기면 도움/키패스 소거
+    S.stats.turnovers[prev]++;
     S.counterPressT[prev]=2.6; // 잃은 팀의 카운터프레스 창 (게겐프레싱)
     S.transT=2.6;               // 전환 국면: 양 팀 trans 대형
     S.phase="trans";
@@ -1473,7 +1487,8 @@ function movePlayer(p,dt){
     }
   }
   // 개인 능력치: 속도(pace), 체력 저하(stamina — 후반일수록 느려짐)
-  const stamF=1-clamp(S.clock/900,0,1)*(100-p.at.stamina)/100*0.35;
+  const stamF=1-clamp(S.clock/225,0,1)*(100-p.at.stamina)/100*0.30
+    *clamp(cmdP(p.team).stamina,.4,1.2); // v297 후반 저하 실효+카드 연결
   maxSpeed*= (0.60+p.at.pace*0.0058)*stamF*cmdP(p.team).speed
     *(p.jokerSub&&buffOn("jokersub")?1.06:1); // 템포/조커 카드 속도
   if(p===owner) maxSpeed*=0.74+p.at.drib*0.0042; // 드리블 중 감속은 기술로 상쇄
@@ -1529,11 +1544,13 @@ function sendOff(p,reason){
   tm.players.splice(i,1);
   S.sentOff.push(p);
   S.cautions.push({min:Math.max(1,Math.round(S.clock/225*90)),
+    half:S.clock<225/2?0:1,
     side:p.team===0?"home":"away",name:p.name||p.role,type:"red",reason});
   const donor=reshapeAfterRed(p.team,p);
   if(p.team===0&&CMD){
     const rec=CMD.played.filter(r=>r.id===p.id&&r.outMin==null)[0];
-    if(rec){rec.outMin=Math.round(S.clock/225*90);rec.sentOff=true;}
+    if(rec){rec.outMin=Math.round(S.clock/225*90);rec.sentOff=true;
+      rec.statSnap=Object.assign({},stOf(p));}
     pickMarkTargets();
   }
   S.msg="퇴장! "+(p.name||p.role);S.msgT=3;
@@ -1548,6 +1565,7 @@ function foulCard(d,reason,severity){
   if(rng()<yellowP){
     d.yellows=(d.yellows||0)+1;
     S.cautions.push({min:Math.max(1,Math.round(S.clock/225*90)),
+      half:S.clock<225/2?0:1,
       side:d.team===0?"home":"away",name:d.name||d.role,
       type:d.yellows>=2?"red":"yellow",reason});
     if(d.yellows>=2){sendOff(d,"경고 누적");return true;}
@@ -1572,19 +1590,19 @@ function tackleCheck(dt){
     const counter=S.transT>0&&ot.x>42&&ot.x<76;
     // 전술 파울: 역습이 열렸을 때 중원에서 끊기
     if(counter && rng()<dt*0.55){
-      S.stats.fouls[1-owner.team]++;
+      S.stats.fouls[1-owner.team]++;stOf(d).fouls++;
       const ox=owner.x,oy=owner.y;foulCard(d,"전술 파울",0.5);
       startFreeKick(owner.team,ox,oy,"전술 파울");return;
     }
     if(rng()>=dt*(1.15+clamp(cmdP(d.team).press,-.5,2)*.45
       +(d.tend.type==="press"?0.9*d.tend.k:0)-(d.tend.type==="hold"?0.4*d.tend.k:0)))continue;
     const shield=Math.cos(d.head-owner.head);
-    const cleanP=clamp(0.52-shield*0.14+(d.at.tackle-owner.at.drib)*0.009,0.12,0.85);
+    const cleanP=clamp(0.59-shield*0.14+(d.at.tackle-owner.at.drib)*0.009,0.12,0.88);
     if(rng()<cleanP){
       S.stats.tackles[d.team]++;stOf(d).tackles++;S.msg="태클 성공";S.msgT=1.2; sfxLab("tackle"); fxRing(d.x,d.y,"251,191,36");gainPossession(d);return;
     }
     // 실패: 늦은 태클/등 뒤 접촉이면 반칙, 아니면 제쳐짐
-    const foulP=clamp(0.16+(behind?0.34:0)+(dSpeed>9.5?0.22:0)
+    const foulP=clamp(0.20+(behind?0.34:0)+(dSpeed>9.5?0.22:0)
       -(d.at.tackle-72)*0.007+(owner.at.drib-74)*0.005
       +(d.tend.type==="press"?0.10*d.tend.k:0),0.05,0.8);
     if(rng()<foulP){
@@ -1601,6 +1619,7 @@ function tackleCheck(dt){
 
 // ---------- 메인 스텝 ----------
 function step(dt){
+  if(S.freezeT>0){ S.freezeT-=dt; if(S.msgT>0)S.msgT-=dt; return; } // 골 세리머니: 시계 정지
   S.t+=dt;S.clock+=dt;
   if(CMD){ // v289 카드 지속/모멘텀/파라미터 갱신
     let changed=false;
@@ -1628,7 +1647,7 @@ function step(dt){
     let boxReady=true;
     const atkBox=S.teams[sp.team].players.filter(q=>toTeam(sp.team,q.x,q.y).x>76).length;
     const defBox=S.teams[1-sp.team].players.filter(q=>toTeam(sp.team,q.x,q.y).x>76).length;
-    if(sp.kind==="corner")boxReady=atkBox>=5&&defBox>=5; // 마킹 대형이 서야 찬다
+    if(sp.kind==="corner")boxReady=(atkBox-(toTeam(sp.team,sp.x,sp.y).x>76?1:0))>=5&&defBox>=5; // 키커 제외 5명
     else if(sp.kind==="fk"){
       const bt=toTeam(sp.team,sp.x,sp.y);
       if(bt.x>62&&Math.abs(bt.y)<30){
@@ -1658,7 +1677,7 @@ function step(dt){
     }
     sp.ready=!!(kickerArrived&&boxReady);
     if(sp.ready&&sp.readyWait==null)sp.readyWait=Math.round(sp.wait*10)/10;
-    if(sp.t<=0&&((kickerArrived&&boxReady)||sp.wait>5.6))executeSetpiece();
+    if(((kickerArrived&&boxReady)&&sp.wait>=Math.min(sp.t0||2.2,1.1))||sp.wait>5.6)executeSetpiece(); // 준비되면 조기 킥
     return;
   }
   if(S.transT>0){S.transT-=dt;if(S.transT<=0)updatePhase()}
@@ -2148,13 +2167,15 @@ function draw(){
   }
   /* 본 게임 성향(lock 7종) → 실험장 성향 번역 (표시보다 움직임 오프셋 약하게) */
   function tendOf(src, p) {
-    var map = { fight: "press", crea: "link", dev: "hold", calm: "hold",
-                tech: "dribble", tune: "link",
-                bold: (p && p.role === "ST") ? "target" : "run" };
+    var map = { fight: "press", crea: "link", dev: "run", calm: "hold",
+                tech: "dribble", tune: "width",
+                bold: (p && p.role === "ST") ? "target" : "run" }; // v297 실질 7종
     var t = src && map[src.lock];
     return t ? { type: t, k: 0.65 } : (p ? p.tend : { type: "plain", k: 0.5 });
   }
   function minute() { return clamp(S ? S.clock / MATCH_SEC * 90 : 0, 0, 90); }
+  function stamOf(p) { var played = Math.max(0, minute() - (p.subbedIn || 0));
+    return Math.round(clamp(p.at.stamina - played * 0.25, 30, 100)); }
   function possPct() {
     var t = S.stats.possT[0] + S.stats.possT[1] || 1;
     return Math.round(S.stats.possT[0] / t * 100);
@@ -2256,8 +2277,8 @@ function cardHintTick(dt){
     if(!S)return;
     S.events.push({kind:kind,text:text,min:Math.round(minute())});
     var big=(kind==="goal"||kind==="pk"||kind==="red");
-    if(kind==="goal"||kind==="pk"||kind==="red"||kind==="yellow"
-      ||kind==="setpiece"||kind==="mission")bannerLab(text,sub,big);
+    if(kind==="goal"||kind==="pk"||kind==="red"||kind==="yellow"||kind==="mission"
+      ||(kind==="setpiece"&&/코너|페널티|프리킥/.test(text)))bannerLab(text,sub,big);
     if(kind!=="setpiece"||/코너|페널티|프리킥/.test(text))commLab(text+(sub?" — "+sub:""));
     sfxLab(kind==="setpiece"?( /코너/.test(text)?"corner":/페널티/.test(text)?"pk":"foul"):kind);
   }
@@ -2322,7 +2343,7 @@ function cardHintTick(dt){
       missionLab.doneMin=Math.min(90,Math.floor(minute()));
       if(CMD)CMD.momentum=clamp(CMD.momentum+25,0,100);
       S.msg="미션 달성!";S.msgT=2.2;
-      emitEvent("mission","🎯 미션 달성 — "+missionLab.label,"카드 에너지 +25");
+      emitEvent("mission","🎯 미션 달성 — "+missionLab.label,"카드 에너지 +25"); sfxLab("cheerSmall");
       pushHudLab();
     }
   }
@@ -2436,11 +2457,11 @@ function cardHintTick(dt){
       onTarget: [S.stats.onTarget[0], S.stats.onTarget[1]],
       xg: [Math.round(S.stats.xg[0] * 10) / 10, Math.round(S.stats.xg[1] * 10) / 10],
       mission: missionStateLab(), ratings: { top: ratings.slice(0, 2), low: ratings.slice(-2).reverse() },
-      tired: S.teams[0].players.filter(function (p) { return p.at.stamina < 62; })
-        .map(function (p) { return { name: p.name, pos: p.posName || p.role, stam: Math.round(p.at.stamina) }; }),
+      tired: S.teams[0].players.filter(function (p) { return stamOf(p) < 62; })
+        .map(function (p) { return { name: p.name, pos: p.posName || p.role, stam: stamOf(p) }; }),
       pitch: S.teams[0].players.map(function (p) {
         return { name: p.name, pos: p.posName || p.role,
-          stam: Math.round(clamp(p.at.stamina - minute() * 0.25, 30, 100)),
+          stam: stamOf(p),
           rating: ratingOfLab(p), face: p.src && DS.Art ? DS.Art.headSrc(p.src) : "" };
       }),
       kick: null, lab: true, phase: S.phase, msg: S.msg };
@@ -2495,9 +2516,10 @@ function cardHintTick(dt){
     });
     return {
       homeScore: S.score[0], awayScore: S.score[1],
-      half: S.halfScore.slice(),
+      half: [[S.halfScore[0], S.halfScore[1]],
+             [S.score[0] - S.halfScore[0], S.score[1] - S.halfScore[1]]],
       goals: S.goalLog.map(function (x) {
-        return { min: x.min, half: x.min <= 45 ? 1 : 2, side: x.team === 0 ? "home" : "away",
+        return { min: x.min, half: x.min <= 45 ? 0 : 1, side: x.team === 0 ? "home" : "away",
           name: x.scorerName || (x.scorer ? x.scorer.name : ""),
           assist: x.assistName || (x.assist ? x.assist.name : "") };
       }),
@@ -2508,18 +2530,18 @@ function cardHintTick(dt){
       tackles: S.stats.tackles[0] + S.stats.tackles[1], passesHome: S.stats.passes[0], passesAway: S.stats.passes[1],
       tacklesHome: S.stats.tackles[0], tacklesAway: S.stats.tackles[1],
       saves: S.stats.saves[0], savesAway: S.stats.saves[1],
-      savesAll: S.stats.saves[0] + S.stats.saves[1], claims: 0,
+      savesAll: S.stats.saves[0] + S.stats.saves[1], claims: S.claims[0],
       possession: [pp, 100 - pp],
       cards: CMD ? CMD.uses : 0, momentum: CMD ? Math.round(CMD.momentum) : 50,
       xg: [Math.round(S.stats.xg[0] * 10) / 10, Math.round(S.stats.xg[1] * 10) / 10],
-      touch: CMD ? CMD.touch : (cfg.touch || {}), v29: null, matchup: null,
+      touch: CMD ? touchStateLab() : (cfg.touch || {}), v29: null, matchup: null,
       opponent: { formation: cfg.awayFormation, style: cfg.awayTacticStyle || "",
         styleName: cfg.awayManagerStyle || "", posture: "", manager: cfg.awayManagerName || "" },
       ours: { formation: cfg.homeFormation, style: cfg.homeTacticStyle || "balanced",
         manager: cfg.managerName || "" },
       stamina: S.teams[0].players.map(function (p) {
         return { name: p.name, pos: p.posName || p.role,
-          stam: Math.round(clamp(p.at.stamina - minute() * 0.25, 30, 100)) }; }),
+          stam: stamOf(p) }; }),
       minutes: minutes, tele: null, v19: null, v40: null,
       subs: CMD ? CMD.subLog.slice() : [],
       mission: missionStateLab(),
@@ -2597,6 +2619,7 @@ function cardHintTick(dt){
     pres = { bannerT: 0, comm: [], sfxLog: [], bannerLog: [] };
     cardHint = { n: 0, cd: 0, on: false };
     secLab = { fired: 0, min: -1, sug: null, applied: 0, timer: 0 };
+    if (cfg.v42 && cfg.v42.handicap) { S.score[1] += cfg.v42.handicap; } // 타워 핸디캡
     initCmd();
     initMissionLab();
     camMode = "full"; showFace = true; showShape = false; showLabel = false; showTend = false;
@@ -2658,7 +2681,8 @@ function cardHintTick(dt){
       homeStyle: cfg.homeTacticStyle || "balanced",
       awayStyle: cfg.awayTacticStyle || "balanced",
       hand: deck.slice(0, 3), queue: deck.slice(3),
-      momentum: clamp((cfg.v44 && cfg.v44.baseMomentum) || 40, 0, 100),
+      momentum: clamp(((cfg.v44 && cfg.v44.baseMomentum) || 40)
+        + ((cfg.v42 && cfg.v42.momStart) || 0), 0, 100), // v297 MP부스트/감독
       uses: 0, limit: clamp((cfg.cardQuota && cfg.cardQuota.uses) || 6, 1, 6),
       gap: (cfg.cardQuota && cfg.cardQuota.gap) || 14, autoT: 0,
       buffs: [], talk: null, changes: 0, lastTouch: null,
@@ -2727,8 +2751,9 @@ function cardHintTick(dt){
     if (!def) { return false; }
     if (!qa) {
       var idx = CMD.hand.indexOf(key);
-      if (idx < 0 || CMD.uses >= CMD.limit || CMD.momentum < def.cost) { return false; }
-      CMD.momentum = clamp(CMD.momentum - def.cost, 0, 100);
+      var cost = Math.max(1, def.cost - ((cfg.v42 && cfg.v42.cardCost) || 0));
+      if (idx < 0 || CMD.uses >= CMD.limit || CMD.momentum < cost) { return false; }
+      CMD.momentum = clamp(CMD.momentum - cost, 0, 100);
       CMD.uses++;
       CMD.hand.splice(idx, 1);
       CMD.hand.push(CMD.queue.length ? CMD.queue.shift() : key);
@@ -2745,8 +2770,17 @@ function cardHintTick(dt){
     if (!autoOn || !CMD || halftimeFlag) { return; }
     CMD.autoT -= dt;
     if (CMD.autoT > 0 || CMD.uses >= CMD.limit) { return; }
+    var mn = minute(), diff = S.score[0] - S.score[1];
     var ready = CMD.hand.map(function (k) { return DS.cardOf(k); })
-      .filter(function (d) { return d && CMD.momentum >= d.cost + 8; })
+      .filter(function (d) {
+        if (!d || CMD.momentum < d.cost + 8 || mn < 12) { return false; }
+        if (d.key === "lastmin") { return mn >= 70 && diff <= 0; }
+        if (d.key === "parkbus") { return diff > 0 && mn >= 55; }
+        if (d.key === "setpiece") { return mn >= 30 && diff <= 0; }
+        if (d.key === "control") { return diff > 0; }
+        if (d.key === "counter" || d.key === "joker") { return diff <= 0; }
+        return true;
+      })
       .sort(function (a, b) { return a.cost - b.cost; })[0];
     if (ready && playCardLab(ready.key)) { CMD.autoT = CMD.gap; }
   }
@@ -2792,7 +2826,7 @@ function cardHintTick(dt){
     var onPitch = S.teams[0].players.map(function (p) {
       return { id: p.id, name: p.name, role: p.role, pos: p.posName || p.role,
         rating: p.src && DS.ratingOf ? DS.ratingOf(p.src) : p.at.ovr,
-        off: false, stam: Math.round(clamp(p.at.stamina - minute() * 0.25, 30, 100)),
+        off: false, stam: stamOf(p),
         stam0: Math.round(p.at.stamina),
         cond: p.src && typeof p.src.cond === "number" ? Math.round(p.src.cond) : 100,
         allRounder: !!(p.src && p.src.allRounder) };
@@ -2822,7 +2856,7 @@ function cardHintTick(dt){
         return { id: r.id, name: r.name, pos: r.pos, role: r.role,
           number: p && p.src ? (p.src.number || 0) : 0,
           ovr: r.rating, rating: p ? ratingOfLab(p) : 6.0, stam: r.stam, cond: r.cond,
-          allRounder: r.allRounder, yellows: 0,
+          allRounder: r.allRounder, yellows: p ? (p.yellows || 0) : 0,
           apt: p && p.src && p.src.apt ? p.src.apt : {},
           aptSlot: 5, aptBest: 5 };
       }),
@@ -2851,6 +2885,7 @@ function cardHintTick(dt){
     var at = attrsOf(entry.player); if (at) { slot.at = at; }
     slot.at.stamina = Math.max(slot.at.stamina, 88); /* 신선한 다리 */
     slot.tend = tendOf(entry.player, slot); slot.stat = newStat(); slot.markedBy = null;
+    slot.yellows = 0; // 전임자 경고 승계 방지
     slot.subbedIn = mn; slot.jokerSub = buffOn("jokersub");
     slot.state = "shape"; slot.pressRole = 0;
     try {
