@@ -1,4 +1,11 @@
 /* ============================================================
+   v289 — 실험장 이식 2단계: 전술·개입 카드 27종 장면 번역 + 교체 연결
+   (v288 코너/롱볼/GK 수정 유지, 병행 토글)
+   - 카드/작전/터치라인/커스텀/철학/팀토크를 엔진 파라미터(CMD.p)로 번역:
+     라인·압박 인원·폭·템포·침투·롱볼·마킹 등이 대형/행동으로 보인다.
+   - 손패/모멘텀/사용 횟수/교체(벤치·능력치·얼굴·성향)는 본 게임 계약 그대로.
+   - 그림 우선: 개수 맞추기·밸런스 조정 없음. 세이브 필드 없음.
+   ============================================================
    v288 — v287 녹화 후속: 코너 수비 대형 좌표·키커 도착 게이트·롱볼 남발·
    슛 전환 붕괴 수정 (실험장 이식 0~1단계, 병행 토글)
    설계: workspace/projects/match-lab-transplant-design.md
@@ -19,7 +26,8 @@
   var cfg = null, raf = 0, lastTs = 0, speedMul = 2, autoOn = false;
   var MATCH_SEC = 225;        /* 본 게임과 같은 225초 = 90분 표기 */
   var halfDone = false, ended = false, hudT = 0, skipMode = false;
-  var cmds = [];              /* 후단계 번역 대상 명령 기록(카드/전술/교체) */
+  var cmds = [];              /* 명령 기록(카드/전술/교체) — 검증용 */
+  var CMD = null;             /* v289 전술·카드 파라미터 상태 */
 
   /* ---- 실험장 코어 (match-lab/index.html 에서 이식, DOM UI 제거) ---- */
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -295,6 +303,106 @@ function kickoff(team){
   S.poss=team;S.phase="build";S.phaseT=0;S.transT=0;S.decideT=0.6;S.setpiece=null;
 }
 
+
+// ---------- v289 전술·카드 장면 번역 파라미터 ----------
+// 원칙: 계수만 바꾸지 않는다. 모든 파라미터는 대형 좌표/압박 인원/패스 선택/
+// 침투 빈도/마킹 대상 중 하나 이상을 실제로 바꾼다(그림 관문 2).
+function baseParams(){return {line:0,press:0,pressN:0,width:1,tempo:1,run:1,long:1,
+  short:0,fwd:0,cross:1,shoot:0,shootRange:0,mark:0,compact:0,speed:1,through:0,
+  cutback:0,gkHigh:0,fiveBack:0,false9:0,invert:0,sideOver:0,halfSpace:0,
+  targetMan:0,counter:0,control:0,trap:0,isolate:0,aceMark:0,build:0,focus:0,
+  stamina:1,dribble:0};}
+// 카드 27종 전부 (data.js CARDS 실측 27종 — 설계 문서의 26종 표기보다 1종 많음)
+const CARD_FX={
+ bpress:{press:.7,pressN:1,line:3,speed:1.03},
+ bguard:{line:-6,compact:.5,mark:.4},
+ bpass:{build:1,short:10,tempo:.92,width:1.06,gkHigh:.4},
+ gegen:{press:1.4,pressN:1,line:6,speed:1.05,counter:.4},
+ halfspace:{halfSpace:1,run:1.4,shoot:.4,through:.4},
+ isolate:{isolate:1,mark:.6,compact:.3},
+ build:{build:1,short:11,tempo:.9,width:1.07,gkHigh:.5},
+ joker:{tempo:1.25,speed:1.07,run:1.3},
+ setpiece:{shoot:.6,run:1.2},
+ linebreak:{through:1,run:1.6,fwd:8},
+ trigger:{press:1,pressN:1,trap:1,speed:1.03},
+ tikitaka:{short:14,tempo:1.18,width:.92,build:.5},
+ offside:{trap:1,line:5,press:.4},
+ longshot:{shoot:1,shootRange:14},
+ roar:{speed:1.06,press:.5,tempo:1.12},
+ false9:{false9:1,run:1.3,through:.5,short:5},
+ invert:{invert:1,short:8,width:.94,build:.5},
+ counter:{counter:1,run:1.5,tempo:1.2,press:.6,fwd:6},
+ target:{targetMan:1,long:2.2,cross:1.4,fwd:4},
+ parkbus:{fiveBack:1,line:-8,compact:.8,mark:.5,press:-.4},
+ jokersub:{speed:1.05,shoot:.5,stamina:.7,run:1.2},
+ sideover:{sideOver:1,cross:1.6,width:1.08,run:1.2},
+ acemark:{aceMark:1,mark:.8},
+ control:{control:1,tempo:.78,short:10,stamina:.55,speed:.96,run:.6},
+ sweeper:{gkHigh:1,long:1.6,counter:.5,line:3},
+ boxcut:{cutback:1,cross:1.3,run:1.3,shoot:.4},
+ lastmin:{line:7,press:1,pressN:1,run:1.5,shoot:.7,speed:1.05,fwd:6}
+};
+function styleDelta(style){
+  switch(style){
+    case "gegenpress":return{press:.8,line:3,speed:1.02};
+    case "tikitaka":return{short:8,tempo:1.05,width:.95,build:.4};
+    case "counter":return{line:-4,counter:.6,run:1.2,compact:.3};
+    case "wingplay":return{width:1.08,cross:1.3,sideOver:.4};
+    case "direct":return{long:1.7,fwd:5,targetMan:.4};
+    case "hybrid3241":return{invert:.5,build:.5,short:5};
+    default:return{};
+  }
+}
+function addDelta(p,d,k){
+  k=(k==null?1:k);
+  for(const key in d){
+    if(key==="width"||key==="tempo"||key==="run"||key==="long"||key==="cross"||key==="speed"||key==="stamina")
+      p[key]*=Math.pow(d[key],k);
+    else p[key]=(p[key]||0)+d[key]*k;
+  }
+}
+function recomputeParams(){
+  if(!CMD)return;
+  const home=baseParams(), away=baseParams();
+  addDelta(away,styleDelta(CMD.awayStyle));
+  // 홈: 감독 철학 + 터치라인 4축 + 커스텀 슬라이더
+  addDelta(home,styleDelta(CMD.homeStyle));
+  const t=CMD.touch;
+  addDelta(home,{defensive:{line:-4,press:-.3,run:.8,tempo:.95,compact:.3},
+    balanced:{},attacking:{line:4,press:.4,run:1.2,fwd:4},
+    allout:{line:8,press:1,pressN:1,run:1.5,shoot:.5,width:1.05,fwd:7}}[t.mentality]||{});
+  addDelta(home,{passive:{press:-1,line:-2},low:{press:-.5},normal:{},
+    high:{press:.7,line:2},gegen:{press:1.4,line:4,pressN:1}}[t.pressing]||{});
+  addDelta(home,{very_deep:{line:-9,compact:.4},deep:{line:-5},standard:{},
+    high:{line:5,trap:.4},very_high:{line:9,trap:.8,press:.3}}[t.line]||{});
+  home.focus=t.focus==="left"?-1:t.focus==="right"?1:0;
+  if(t.focus==="center")addDelta(home,{width:.92,short:4,halfSpace:.4});
+  const c=CMD.ctac;
+  home.line+=(c.line-50)/50*6; home.press+=(c.press-50)/50*.8;
+  home.width*=0.88+(c.wide/100)*0.24;
+  // 하프타임 팀 토크 (후반 구간)
+  if(CMD.talk){
+    const mn=S?S.clock/225*90:0;
+    if(CMD.talk==="fire"&&mn>=45&&mn<60)addDelta(home,{speed:1.03,shoot:.3,press:.3});
+    if(CMD.talk==="pace"&&mn>=45&&mn<60)addDelta(home,{short:6,tempo:.94,control:.4});
+    if(CMD.talk==="push"&&mn>=45)addDelta(home,{line:3,press:.6,shoot:.4,run:1.15,stamina:1.05});
+  }
+  // 활성 카드
+  for(const b of CMD.buffs){
+    let k=1;
+    if(b.key==="lastmin"){
+      const mn=S?S.clock/225*90:0;
+      k=(mn>=75||(S&&S.score[0]<S.score[1]))?1.5:.55;
+    }
+    addDelta(home,CARD_FX[b.key]||{},k);
+  }
+  home.press=clamp(home.press,-1.6,3); home.line=clamp(home.line,-16,18);
+  home.width=clamp(home.width,.8,1.22); home.tempo=clamp(home.tempo,.6,1.6);
+  CMD.p=[home,away];
+}
+function cmdP(team){return CMD&&CMD.p?CMD.p[team]:baseParams();}
+function buffOn(key){return !!(CMD&&CMD.buffs.some(b=>b.key===key));}
+
 // ---------- 대형 목표 계산 ----------
 // 소유 팀: in 대형을 공 위치에 맞춰 전진/이동. 단, 대형 자체가 주인공이라
 // 공 추종은 약하게(전진 0.35, 측면 0.25) — 뭉침 방지 핵심.
@@ -339,6 +447,9 @@ function shapeTarget(p){
     // GK: 공 각도에 맞춰 골문 앞 이동, 소유 시 높게
     bx = hasBall? clamp(ballT.x*0.16,6,16) : clamp(4+ballT.x*0.05,4,9);
     by = clamp(ballT.y*0.28,-13,13);
+    const gp=cmdP(p.team);
+    if(gp.gkHigh>0) bx+=gp.gkHigh*(hasBall?7:11); // 스위퍼/빌드업: GK가 라인 뒤로 나옴
+    if(gp.build>0&&hasBall) by*=1.3;
   }
   // 개인 성향: 대형 안에서 위치를 가른다 (포메이션 우선, 성향은 오프셋)
   if(p.line!=="GK"){
@@ -359,6 +470,36 @@ function shapeTarget(p){
       else if(ty==="link"){bx+=2*k;}
     }
   }
+  // v289 전술·카드 대형 번역: 라인 높이/폭/컴팩트/포커스 + 카드별 대형 변형
+  if(p.line!=="GK"){
+    const cp=cmdP(p.team);
+    const lineK=p.line==="DF"?1:p.line==="MF"?.62:.34;
+    bx+=cp.line*lineK*(hasBall?.55:1);
+    by*=cp.width;
+    if(!hasBall&&cp.compact>0) by*=1-.16*Math.min(cp.compact,1.4);
+    if(cp.focus!==0&&WIDE(p.role))
+      by*=Math.sign(by)===cp.focus?1.1:.82; // 포커스 측면은 벌리고 반대는 접음
+    if(hasBall){
+      if(cp.false9>0&&p.role==="ST"){bx-=13*cp.false9;by*=.6;}       // 폴스나인 내려옴
+      if(cp.false9>0&&(p.role==="AM"||p.line==="FW")&&p.role!=="ST"){bx+=6*cp.false9;by*=.8;}
+      if(cp.invert>0&&(p.role==="LB"||p.role==="RB")){by=lerp(by,Math.sign(by||1)*13,cp.invert);bx+=5*cp.invert;}
+      if(cp.halfSpace>0&&(p.role==="LW"||p.role==="RW"||p.role==="LM"||p.role==="RM")){
+        by=lerp(by,Math.sign(by||1)*17,cp.halfSpace);bx+=5*cp.halfSpace;}
+      if(cp.sideOver>0&&WIDE(p.role)){
+        const ballSide=Math.sign(ballT.y)||1;
+        if(Math.sign(by)===ballSide){by=Math.sign(by)*Math.max(Math.abs(by),38);bx+=7*cp.sideOver;}
+        else by*=.68;}
+      if(cp.build>0&&p.line==="DF"){by*=1+.16*cp.build;bx-=3*cp.build;} // CB 벌려 빌드업
+      if(cp.build>0&&p.role==="DM")bx-=6*cp.build;
+      if(cp.targetMan>0&&p.role==="ST"){bx+=4*cp.targetMan;by*=.45;}
+      if(cp.control>0)bx=lerp(bx,base[0],.35*cp.control);          // 템포 조절: 대형 유지
+    }else{
+      if(cp.fiveBack>0&&(p.role==="LB"||p.role==="RB"||p.role==="LM"||p.role==="RM"||p.role==="LW"||p.role==="RW")){
+        bx=lerp(bx,15,cp.fiveBack);by=lerp(by,Math.sign(by||1)*34,cp.fiveBack*.85);} // 파이브백
+      if(cp.trap>0&&p.line==="DF")bx+=4.5*cp.trap;                  // 트랩 라인 전진
+      if(cp.isolate>0&&p.line==="FW")bx+=3;                          // 출구 유지
+    }
+  }
   bx=clamp(bx,2,97); by=clamp(by,-46,46);
   return toWorld(p.team,bx,by);
 }
@@ -371,18 +512,24 @@ function assignPress(){
   for(const p of def.players) p.pressRole=0;
   const owner=S.ball.owner; if(!owner) return;
   const ot=toTeam(owner.team,owner.x,owner.y);
-  const trigger = S.lastPassBack || Math.abs(owner.y)>34 || ot.x<32;
+  const dp=cmdP(def.side);
+  const trigger = S.lastPassBack || Math.abs(owner.y)>34 || ot.x<32
+    || dp.press>=1.1 || (dp.trap>0&&ot.x<58); // 전방압박/선제압박: 트리거 확대
   const cands=def.players.filter(p=>p.line!=="GK")
     .sort((a,b)=>(dist(a,owner)-(a.tend.type==="press"?9*a.tend.k:0)
                     +(a.tend.type==="hold"?5*a.tend.k:0))
                 -(dist(b,owner)-(b.tend.type==="press"?9*b.tend.k:0)
                     +(b.tend.type==="hold"?5*b.tend.k:0)));
-  const nPress = (trigger||S.mu[def.side].p>0&&ot.x<45)?2:1;
+  let nPress = (trigger||S.mu[def.side].p>0&&ot.x<45)?2:1;
+  if(dp.press>=.7)nPress+=1;                 // 게겐/전방압박: 압박 인원 +1 (그림)
+  if(dp.press<=-.7)nPress=1;                 // 소극 압박: 1명 지연만
+  nPress=clamp(nPress,1,4);
   for(let i=0;i<nPress && i<cands.length;i++) cands[i].pressRole=1;
   if(cands[nPress]) cands[nPress].pressRole=2;
   S.pressTrigger=trigger;
   // 백패스/터치라인 트리거면 라인도 같이 전진해 오프사이드 트랩 느낌
-  if(trigger && ot.x>34 && ot.x<78) S.trapT=Math.max(S.trapT,1.6);
+  if(trigger && ot.x>34 && ot.x<78 && dp.press>-.7) S.trapT=Math.max(S.trapT,1.6);
+  if(dp.trap>0&&ot.x>30&&ot.x<82) S.trapT=Math.max(S.trapT,1.2);
 }
 
 // ---------- 패스 평가: 공간이 결과를 만든다 ----------
@@ -434,6 +581,22 @@ function passOptions(owner){
     if(Math.abs(m.y)>26) score+=mu.w*7;    // 측면 상성
     if(S.phase==="build" && m.line==="DF") score+=4;
     if(S.phase==="final" && m.line==="FW") score+=7;
+    // v289 전술·카드 패스 선택 번역
+    const cp=cmdP(owner.team);
+    if(cp.short>0) score+=clamp(24-d,-12,18)*cp.short*.09;      // 티키타카/빌드업: 짧게
+    if(cp.fwd>0) score+=clamp(fwd,-6,20)*cp.fwd*.14;            // 총공세/역습: 전진
+    if(cp.through>0&&m.state==="run") score+=16*cp.through;     // 뒷공간 침투
+    if(cp.through>0&&fwd>12) score+=8*cp.through;
+    if(cp.targetMan>0&&m.role==="ST") score+=(d>24?15:7)*cp.targetMan;
+    if(cp.false9>0&&m.role==="ST"&&d<28) score+=9*cp.false9;    // 내려온 ST 발밑
+    if(cp.control>0) score+=clamp(open,0,14)*.7*cp.control+(fwd<0?6*cp.control:0);
+    if(cp.focus!==0&&Math.sign(m.y)===cp.focus&&Math.abs(m.y)>18) score+=9;
+    if(cp.focus===0&&CMD&&CMD.touch&&owner.team===0&&CMD.touch.focus==="center"&&Math.abs(m.y)<18) score+=8;
+    if(owner.team===1){ // 홈 수비 카드: 상대 최전방/에이스에게 가는 길 차단
+      const hp=cmdP(0);
+      if(hp.isolate>0&&m.role==="ST") score-=20*hp.isolate;
+      if(hp.aceMark>0&&CMD.aceTarget===m) score-=22*hp.aceMark;
+    }
     // 측면 전환(스위치): 반대쪽 와이드가 비어 있으면 보너스.
     // 공 쪽이 붐빌수록 전환 가치가 커진다 — 약측이 열리는 그림.
     if(WIDE(m.role)&&Math.sign(m.y)!==Math.sign(owner.y)&&open>10){
@@ -454,8 +617,11 @@ function decide(){
   // 대형이 벌어진 뒤에 내주는 게 포인트라 판단 간격이 길다.
   if(owner.line==="GK"){
     const opts=passOptions(owner);
+    const gp=cmdP(owner.team);
     const pressed=nearestOpp(owner).d<16;
-    const pool=opts.filter(o=>pressed? o.fwd>18 : o.m.line==="DF"||o.m.role==="DM");
+    const pool=gp.gkHigh>=.8&&!pressed?opts.filter(o=>o.fwd>20)   // 스위퍼: 롱킥 역습
+      :pressed?opts.filter(o=>o.fwd>18)
+      :opts.filter(o=>o.m.line==="DF"||o.m.role==="DM");
     const pick=(pool[0]||opts[0]);
     if(pick){S.msg=pressed?"GK 롱킥":"GK 배급";S.msgT=1.1;doPass(owner,pick)}
     S.decideT=1.2; return;
@@ -463,27 +629,30 @@ function decide(){
   const pressure=nearestOpp(owner).d;
   const goalDist=Math.hypot(100-ot.x,ot.y);
 
-  // 슛: 파이널 서드 + 각도/거리/압박이 만들면
-  if(ot.x>72 && goalDist<34){
+  const cp=cmdP(owner.team);
+  // 슛: 파이널 서드 + 각도/거리/압박이 만들면 (중거리 카드: 사거리 확장)
+  if(ot.x>72-cp.shootRange && goalDist<34+cp.shootRange){
     const angleOK=Math.abs(ot.y)<30;
     const shootScore=(34-goalDist)+(angleOK?8:-6)+clamp(pressure,0,10)*0.8;
-    if(shootScore>R(18,34)-S.mu[owner.team].f*5-(owner.tend.type==="target"||owner.tend.type==="run"?4*owner.tend.k:0)){ shoot(owner); return; }
+    if(shootScore>R(18,34)-S.mu[owner.team].f*5-cp.shoot*7-(owner.cutbackT>0?10:0)
+      -(owner.tend.type==="target"||owner.tend.type==="run"?4*owner.tend.k:0)){ shoot(owner); return; }
   }
   // 크로스: 측면 깊숙이 + 박스 안에 동료
   if(ot.x>76 && Math.abs(ot.y)>27){
     const inBox=S.teams[owner.team].players.filter(p=>{
       const pt=toTeam(p.team,p.x,p.y);return pt.x>78&&Math.abs(pt.y)<20&&p!==owner});
-    if(inBox.length>=2 && rng()<0.75){ cross(owner,inBox); return; }
+    if(inBox.length>=2 && rng()<0.75*cp.cross){ cross(owner,inBox); return; }
   }
   const opts=passOptions(owner);
   // 롱볼: 압박이 붙었거나 전환 국면이면 전방 타깃에게 길게 (착지 경합으로 이어짐)
   const longOpts=opts.filter(o=>o.d>30&&o.fwd>16);
-  if(longOpts.length && S.longCd<=0 && (pressure<5.5||S.phase==="trans") && rng()<0.16){
+  if(longOpts.length && S.longCd<=0 && (pressure<5.5||S.phase==="trans"||cp.targetMan>0||cp.long>1.5)
+      && rng()<0.16*cp.long){
     doPass(owner,longOpts[0]); S.decideT=R(0.7,1.1); return;
   }
   // 압박이 멀고 앞 공간이 있으면 드리블 전진
   const aheadOpen=laneBlock(owner,toWorld(owner.team,Math.min(ot.x+16,96),ot.y),1-owner.team);
-  const wantDribble = pressure>12-owner.at.drib*0.075-(owner.tend.type==="dribble"?5*owner.tend.k:0) && aheadOpen>4.5 && ot.x<84;
+  const wantDribble = pressure>12-owner.at.drib*0.075-cp.dribble*3-(owner.tend.type==="dribble"?5*owner.tend.k:0) && aheadOpen>4.5 && ot.x<84;
   if(opts.length && (!wantDribble || rng()<(owner.tend.type==="dribble"?0.18:0.45))){
     // 상위 후보 중 가중 랜덤 (항상 최선만 고르면 기계적)
     const top=opts.slice(0,3);
@@ -493,7 +662,8 @@ function decide(){
     owner.state="dribble"; owner.stateT=R(0.7,1.3);
   }
   const adv=(S.mu[owner.team].c+S.mu[owner.team].w)/2;
-  S.decideT=R(0.55,1.05)*(1-adv*0.16)*(owner.tend.type==="link"?1-0.3*owner.tend.k:owner.tend.type==="dribble"?1+0.25*owner.tend.k:1);
+  S.decideT=R(0.55,1.05)*(1-adv*0.16)/cp.tempo
+    *(owner.tend.type==="link"?1-0.3*owner.tend.k:owner.tend.type==="dribble"?1+0.25*owner.tend.k:1);
 }
 function doPass(owner,opt){
   const m=opt.m;
@@ -512,7 +682,7 @@ function doPass(owner,opt){
   S.lastPassBack = opt.fwd<-6;
   S.stats.passes[owner.team]++;
   // 패스 앤 무브: 패스 준 선수는 빈 공간으로 다시 열기 (3자 침투 씨앗)
-  if(owner.line!=="GK" && rng()<0.55){
+  if(owner.line!=="GK" && rng()<(buffOn("tikitaka")&&owner.team===0?0.85:0.55)){
     owner.state="run"; owner.stateT=R(1.2,2.0);
     const ot=toTeam(owner.team,owner.x,owner.y);
     owner.runTo=toWorld(owner.team,clamp(ot.x+R(10,18),0,95),
@@ -533,8 +703,16 @@ function doPass(owner,opt){
   }
 }
 function cross(owner,inBox){
-  const target=inBox[Math.floor(rng()*inBox.length)];
-  const tx=target.x, ty=target.y*0.55;
+  const cp=cmdP(owner.team);
+  let target=inBox[Math.floor(rng()*inBox.length)];
+  if(cp.targetMan>0){const st=inBox.find(q=>q.role==="ST");if(st)target=st;}
+  if(cp.cutback>0){ // 컷백: 페널티 스팟으로 달려드는 2선
+    const late=S.teams[owner.team].players.filter(q=>q!==owner&&q.line!=="GK"
+      &&(q.line==="MF"||q.role==="AM")).sort((a,b)=>dist(a,owner)-dist(b,owner))[0];
+    if(late){target=late;late.cutbackT=2.2;late.state="run";late.stateT=1.6;
+      late.runTo=toWorld(owner.team,84,late.y*.25);}
+  }
+  const tx=target.x, ty=target.y*(cp.cutback>0?0.3:0.55);
   const d=Math.hypot(tx-owner.x,ty-owner.y);
   S.ball.flight={x0:owner.x,y0:owner.y,x1:tx,y1:ty,t:0,
     dur:clamp(d/30,0.6,1.5),from:owner,to:target,kind:"cross",arc:1,arcH:2.2};
@@ -548,7 +726,8 @@ function shoot(owner){
   const d=dist(owner,goal);
   S.ball.flight={x0:owner.x,y0:owner.y,x1:goal.x,y1:goal.y,t:0,
     dur:clamp(d/(42+owner.at.shoot*0.42),0.2,0.8),from:owner,to:null,kind:"shot",arcH:0.7,
-    quality:clamp((1.02-Math.hypot(100-ot.x,ot.y)/42)*(0.26+owner.at.shoot*0.0038),0.03,0.52)};
+    quality:clamp((1.02-Math.hypot(100-ot.x,ot.y)/42)*(0.26+owner.at.shoot*0.0038)
+      *(1+cmdP(owner.team).shoot*.14)*(cmdP(1-owner.team).fiveBack>0?.82:1),0.03,0.56)};
   S.ball.owner=null; S.stats.shots[owner.team]++; S.stats.xg[owner.team]+=S.ball.flight.quality;
   S.msg="슛!";S.msgT=1.2;
 }
@@ -563,7 +742,9 @@ function arriveBall(f){
     const goalP=clamp(f.quality*0.72-(gk.at.defend-70)*0.006-(gkDist<5?0.16:gkDist>9?-0.04:0),0.03,0.55);
     if(onTarget && rng()<goalP){
       S.score[team]++;S.stats.goals[team]++;S.stats.onTarget[team]++;
-      S.goalLog.push({team:team,scorer:f.from,assist:f.assist||null,min:Math.max(1,Math.round(S.clock/225*90))});
+      S.goalLog.push({team:team,scorer:f.from,scorerId:f.from?f.from.id:null,
+        scorerName:f.from?f.from.name:"",assist:f.assist||null,
+        assistName:f.assist?f.assist.name:"",min:Math.max(1,Math.round(S.clock/225*90))});
       S.msg="골! "+(f.from&&f.from.name?f.from.name+" ":"")+(team===0?"홈":"원정")+" "+S.score[0]+"-"+S.score[1];S.msgT=3;
       if(window.__labGoal)window.__labGoal(team,f.from);
       kickoff(1-team); return;
@@ -580,7 +761,8 @@ function arriveBall(f){
     const mt=toTeam(team,m.x,m.y);
     const oppDF=S.teams[1-team].players.filter(q=>q.line==="DF");
     const lineX=Math.max(...oppDF.map(q=>toTeam(team,q.x,q.y).x));
-    if(mt.x>lineX+3.2 && S.trapT>0 && rng()<0.75){
+    const trapK=team===1?cmdP(0).trap:0;
+    if(mt.x>lineX+3.2-trapK*1.4 && (S.trapT>0||trapK>0) && rng()<0.75+trapK*.2){
       S.msg="오프사이드";S.msgT=1.6;
       startFreeKick(1-team,m.x,m.y,"오프사이드"); return;
     }
@@ -602,8 +784,13 @@ function arriveBall(f){
   const muA=S.mu[team];
   const zoneAdv=Math.abs(m.y)<18?muA.c:Math.abs(m.y)>26?muA.w:0;
   const defSkill=near.p?near.p.at.defend:70;
+  // 스위퍼 키퍼: 뒷공간 롱볼을 GK가 나와서 쓸어담음
+  if(team===1&&cmdP(0).gkHigh>=.8&&f.long&&toTeam(0,m.x,m.y).x<30&&rng()<.4){
+    S.msg="스위퍼 키퍼 처리";S.msgT=1.2;gainPossession(S.teams[0].players[0]);return;
+  }
   const interceptP = f.kind==="cross"
-    ? clamp(0.42-near.d*0.045-muA.w*0.06+(defSkill-70)*0.003,0.05,0.5)
+    ? clamp(0.42-near.d*0.045-muA.w*0.06+(defSkill-70)*0.003
+        +(team===1?cmdP(0).fiveBack*.14:0),0.05,0.62)
     : clamp(0.34-f.lane*0.045-near.d*0.02-zoneAdv*0.07
         -(f.from.at.pass-72)*0.004+(defSkill-70)*0.003,0.02,0.48);
   if(rng()<interceptP && near.p && near.p.line!=="GK"){
@@ -768,6 +955,16 @@ function gainPossession(p){
     S.stats.turnovers[p.team]++;
     S.transT=2.6;               // 전환 국면: 양 팀 trans 대형
     S.phase="trans";
+    const cp=cmdP(p.team);
+    if(cp.counter>0){ // 압박 후 역습: 탈취 즉시 최전방이 뒷공간으로 출발
+      S.decideT=Math.min(S.decideT,.3);
+      const fw=S.teams[p.team].players.filter(q=>q.line==="FW"&&q!==p)
+        .sort((a,b)=>b.at.pace-a.at.pace)[0];
+      if(fw){fw.state="run";fw.stateT=2.2;
+        const ft=toTeam(p.team,fw.x,fw.y);
+        fw.runTo=toWorld(p.team,clamp(ft.x+24,0,95),clamp(ft.y*.5,-30,30));}
+      if(p.team===0){S.msg="역습!";S.msgT=1.1;}
+    }
   }
   updatePhase();
 }
@@ -781,11 +978,12 @@ function updatePhase(){
 // ---------- 침투 런 배정 (개인 타이밍) ----------
 function maybeRun(dt){
   S.runTimer-=dt; if(S.runTimer>0) return;
-  S.runTimer=R(1.4,3.0)*(1-S.mu[S.poss].f*0.25);
-  if(S.phase==="build") return;
+  const rp=cmdP(S.poss);
+  S.runTimer=R(1.4,3.0)*(1-S.mu[S.poss].f*0.25)/rp.run;
+  if(S.phase==="build"&&rp.run<1.4) return;
   const tm=S.teams[S.poss];
   const runners=tm.players.filter(p=>p.state==="run").length;
-  if(runners>=2) return;
+  if(runners>=(rp.run>=1.45?3:2)) return;
   const cands=tm.players.filter(p=>
     (p.line==="FW"||WIDE(p.role)||p.role==="CM"||p.role==="AM") && p!==S.ball.owner && p.state==="shape");
   if(!cands.length) return;
@@ -838,7 +1036,8 @@ function movePlayer(p,dt){
     // 압박: 공이 아니라 캐리어의 진행 경로를 막는 각도로 접근
     const ot=toTeam(owner.team,owner.x,owner.y);
     target=toWorld(owner.team,clamp(ot.x+4.5,0,100),ot.y*0.92);
-    maxSpeed=(S.pressTrigger?11.8:9.6)*(p.tend.type==="press"?1+0.14*p.tend.k:1);
+    maxSpeed=(S.pressTrigger?11.8:9.6)*(1+clamp(cmdP(p.team).press,-.5,2)*.07)
+      *(p.tend.type==="press"?1+0.14*p.tend.k:1);
   }else if(p.pressRole===2 && owner){
     const gk=S.teams[p.team].players[0];
     target={x:lerp(owner.x,gk.x,0.38),y:lerp(owner.y,gk.y,0.38)};
@@ -849,6 +1048,16 @@ function movePlayer(p,dt){
     target=shapeTarget(p);
     const d=dist(p,target);
     maxSpeed=d>16?10.8:d>7?7.6:4.6;   // 멀면 전력, 가까우면 조깅/대기
+    // v289 대인 마킹: 원톱 봉쇄/에이스 마킹 대상을 전담 1명이 따라붙음
+    if(p.team===0&&S.poss===1&&p.line!=="GK"){
+      const hp=cmdP(0);
+      const markT=hp.aceMark>0?CMD.aceTarget:(hp.isolate>0?CMD.isolateTarget:null);
+      if(markT&&CMD.markMan===p){
+        const gk=S.teams[0].players[0];
+        target={x:lerp(markT.x,gk.x,.16),y:lerp(markT.y,gk.y,.16)};
+        maxSpeed=11.2;
+      }
+    }
     // 마킹: 자기 구역에 상대가 들어오면 대형과 상대 사이로
     if(S.poss!==p.team && p.line!=="GK"){
       let best=null,bd=15;
@@ -858,7 +1067,7 @@ function movePlayer(p,dt){
       }
       if(best && !S.teams[p.team].players.some(q=>q!==p&&q.line!=="GK"&&dist(q,best)<dist(p,best)-0.5)){
         const gk=S.teams[p.team].players[0];
-        const tight=0.34+p.at.defend*0.004; // 수비 좋을수록 상대에 붙음
+        const tight=clamp(0.34+p.at.defend*0.004+cmdP(p.team).mark*.22,0,.92); // 마킹 강도
         target={x:lerp(target.x,lerp(best.x,gk.x,0.22),tight),
                 y:lerp(target.y,lerp(best.y,gk.y,0.22),tight)};
         maxSpeed=Math.max(maxSpeed,8.8);
@@ -867,7 +1076,8 @@ function movePlayer(p,dt){
   }
   // 개인 능력치: 속도(pace), 체력 저하(stamina — 후반일수록 느려짐)
   const stamF=1-clamp(S.clock/900,0,1)*(100-p.at.stamina)/100*0.35;
-  maxSpeed*= (0.60+p.at.pace*0.0058)*stamF; // 속도 차이 과장: 빠른 선수는 장면으로 갈림
+  maxSpeed*= (0.60+p.at.pace*0.0058)*stamF*cmdP(p.team).speed
+    *(p.jokerSub&&buffOn("jokersub")?1.06:1); // 템포/조커 카드 속도
   if(p===owner) maxSpeed*=0.74+p.at.drib*0.0042; // 드리블 중 감속은 기술로 상쇄
   if(p.sx===undefined){p.sx=target.x;p.sy=target.y}
   const live=p===owner||p.pressRole===1||p.state==="run";
@@ -899,6 +1109,7 @@ function movePlayer(p,dt){
     const turn=1.9+p.at.drib*0.042; p.head+=clamp(dh,-turn*dt,turn*dt);
   }
   if(p.stateT>0){p.stateT-=dt;if(p.stateT<=0&&p.state!=="shape")p.state="shape"}
+  if(p.cutbackT>0)p.cutbackT-=dt;
 }
 
 // 태클: 압박자가 붙으면 공간/각도로 경합
@@ -918,7 +1129,8 @@ function tackleCheck(dt){
     if(counter && rng()<dt*0.55){
       S.stats.fouls[1-owner.team]++;startFreeKick(owner.team,owner.x,owner.y,"전술 파울");return;
     }
-    if(rng()>=dt*(1.15+(d.tend.type==="press"?0.9*d.tend.k:0)-(d.tend.type==="hold"?0.4*d.tend.k:0)))continue;
+    if(rng()>=dt*(1.15+clamp(cmdP(d.team).press,-.5,2)*.45
+      +(d.tend.type==="press"?0.9*d.tend.k:0)-(d.tend.type==="hold"?0.4*d.tend.k:0)))continue;
     const shield=Math.cos(d.head-owner.head);
     const cleanP=clamp(0.52-shield*0.14+(d.at.tackle-owner.at.drib)*0.006,0.12,0.85);
     if(rng()<cleanP){
@@ -940,6 +1152,15 @@ function tackleCheck(dt){
 // ---------- 메인 스텝 ----------
 function step(dt){
   S.t+=dt;S.clock+=dt;
+  if(CMD){ // v289 카드 지속/모멘텀/파라미터 갱신
+    let changed=false;
+    for(const b of CMD.buffs){b.left-=dt;if(b.left<=0)changed=true;}
+    if(changed)CMD.buffs=CMD.buffs.filter(b=>b.left>0);
+    CMD.momentum=clamp(CMD.momentum+dt*(S.poss===0?.62:.42)
+      +(buffOn("tikitaka")?.35*dt:0),0,100);
+    recomputeParams();
+    if(typeof autoCardTick==="function")autoCardTick(dt);
+  }
   if(S.msgT>0)S.msgT-=dt;
   if(S.trapT>0)S.trapT-=dt;
   if(S.longCd>0)S.longCd-=dt;
@@ -1142,6 +1363,13 @@ function draw(){
       ctx.beginPath();ctx.arc(q.x,q.y,rad*1.35,0,7);ctx.stroke()}
     if(p.state==="run"){ctx.strokeStyle="rgba(74,222,128,0.9)";ctx.lineWidth=2;
       ctx.beginPath();ctx.arc(q.x,q.y,rad*1.55,0,7);ctx.stroke()}
+    // v289 카드 장면 표시: 발동 카드 에이스 오라 / 마킹 대상 표식
+    if(CMD&&p.team===0&&CMD.buffs.some(x=>x.ace===p)){
+      ctx.strokeStyle="rgba(250,204,21,0.95)";ctx.lineWidth=2.4;
+      ctx.beginPath();ctx.arc(q.x,q.y,rad*1.72,0,7);ctx.stroke()}
+    if(CMD&&p.team===1&&((buffOn("acemark")&&CMD.aceTarget===p)||(buffOn("isolate")&&CMD.isolateTarget===p))){
+      ctx.strokeStyle="rgba(239,68,68,0.95)";ctx.lineWidth=2.4;ctx.setLineDash([4,3]);
+      ctx.beginPath();ctx.arc(q.x,q.y,rad*1.72,0,7);ctx.stroke();ctx.setLineDash([])}
     if(showTend&&p.tend.type!=="plain"){
       const td=TEND[p.tend.type];
       const ix=q.x+rad*0.95,iy=q.y-rad*0.95,ir=Math.max(6.5,rad*0.62);
@@ -1210,6 +1438,7 @@ function draw(){
         p.src = src; p.id = src.id; p.name = src.name || p.role;
         p.posName = (list[i] && list[i].pos) || src.pos || p.role;
         var at = attrsOf(src); if (at) { p.at = at; }
+        p.tend = tendOf(src, p); p.subbedIn = null; p.jokerSub = false;
         try {
           var im = new Image();
           im.src = DS.Art && DS.Art.headSrc ? DS.Art.headSrc(src) : "";
@@ -1218,20 +1447,69 @@ function draw(){
       } else { p.name = p.role; p.posName = p.role; }
     }
   }
+  /* 본 게임 성향(lock 7종) → 실험장 성향 번역 (표시보다 움직임 오프셋 약하게) */
+  function tendOf(src, p) {
+    var map = { fight: "press", crea: "link", dev: "hold", calm: "hold",
+                tech: "dribble", tune: "link",
+                bold: (p && p.role === "ST") ? "target" : "run" };
+    var t = src && map[src.lock];
+    return t ? { type: t, k: 0.65 } : (p ? p.tend : { type: "plain", k: 0.5 });
+  }
   function minute() { return clamp(S ? S.clock / MATCH_SEC * 90 : 0, 0, 90); }
   function possPct() {
     var t = S.stats.possT[0] + S.stats.possT[1] || 1;
     return Math.round(S.stats.possT[0] / t * 100);
   }
+  function aceForCard(def) {
+    var want = def.affects;
+    var cands = S.teams[0].players.filter(function (q) {
+      return q.line !== "GK" && (want === "ALL" || q.line === want ||
+        (want === "GK" && q.line === "GK"));
+    });
+    if (def.key === "sweeper") { return S.teams[0].players[0]; }
+    cands.sort(function (a, b) { return b.at.ovr - a.at.ovr; });
+    return cands[0] || S.teams[0].players[9];
+  }
   function hudState() {
     var pp = possPct();
-    return { momentum: 50, buffs: [], hand: [], uses: 0, usesMax: 0,
+    var hand = [], buffs = [];
+    if (CMD) {
+      hand = CMD.hand.map(function (key) {
+        var def = DS.cardOf ? DS.cardOf(key) : null;
+        if (!def) { return null; }
+        var ace = aceForCard(def);
+        return { key: def.key, name: def.name, cost: def.cost, tag: def.tag,
+          color: def.color, icon: def.icon,
+          ready: CMD.momentum >= def.cost && CMD.uses < CMD.limit,
+          cooldown: 0, face: ace && ace.src && DS.Art ? DS.Art.headSrc(ace.src) : "",
+          ace: ace ? ace.name : "", desc: def.desc };
+      }).filter(Boolean);
+      buffs = CMD.buffs.map(function (b) {
+        return { key: b.key, left: Math.ceil(b.left), name: b.def.name,
+          tag: b.def.tag, color: b.def.color, icon: b.def.icon, dur: b.dur,
+          pct: Math.round(clamp(b.left / b.dur, 0, 1) * 100), ace: b.aceName || "" };
+      });
+    }
+    var ratings = S.teams[0].players.map(function (p) {
+      return { name: p.name, pos: p.posName || p.role,
+        rating: Math.round((6 + S.goalLog.filter(function (x) { return x.scorer === p; }).length * 1.1) * 10) / 10 };
+    }).sort(function (a, b) { return b.rating - a.rating; });
+    return { momentum: CMD ? Math.round(CMD.momentum) : 50, buffs: buffs, hand: hand,
+      uses: CMD ? CMD.uses : 0, usesLeft: CMD ? Math.max(0, CMD.limit - CMD.uses) : 0,
+      limit: CMD ? CMD.limit : 6,
       minute: minute(), score: [S.score[0], S.score[1]], poss: [pp, 100 - pp],
       shots: [S.stats.shots[0], S.stats.shots[1]],
       onTarget: [S.stats.onTarget[0], S.stats.onTarget[1]],
       xg: [Math.round(S.stats.xg[0] * 10) / 10, Math.round(S.stats.xg[1] * 10) / 10],
-      mission: null, ratings: { top: [], low: [] }, tired: [], pitch: [], kick: null,
-      lab: true, phase: S.phase, msg: S.msg };
+      mission: null, ratings: { top: ratings.slice(0, 2), low: ratings.slice(-2).reverse() },
+      tired: S.teams[0].players.filter(function (p) { return p.at.stamina < 62; })
+        .map(function (p) { return { name: p.name, pos: p.posName || p.role, stam: Math.round(p.at.stamina) }; }),
+      pitch: S.teams[0].players.map(function (p) {
+        return { name: p.name, pos: p.posName || p.role,
+          stam: Math.round(clamp(p.at.stamina - minute() * 0.25, 30, 100)),
+          rating: 6.0, face: p.src && DS.Art ? DS.Art.headSrc(p.src) : "" };
+      }),
+      kick: null, lab: true, phase: S.phase, msg: S.msg };
   }
   function paintChrome() {
     var gf = document.getElementById("m-gf"), ga = document.getElementById("m-ga");
@@ -1250,33 +1528,38 @@ function draw(){
       comm.__labMsg = S.msg;
       comm.textContent = Math.floor(minute()) + "' " + S.msg;
     }
-    var hand = document.getElementById("m-hand");
-    if (hand && !hand.__labNote) {
-      hand.__labNote = 1;
-      hand.innerHTML = '<div class="tiny" style="color:rgba(233,244,221,.55);padding:6px">' +
-        '새 경기 엔진(실험장) · 개입 카드는 다음 단계에서 연결됩니다</div>';
-    }
   }
   function buildResult() {
-    var ratings = S.teams[0].players.map(function (p) {
-      var g = S.goalLog.filter(function (x) { return x.scorer === p; }).length;
-      return { id: p.id, name: p.name, role: p.role, pos: p.posName || p.role,
-        goals: g, assists: 0, rating: clamp(6 + g * 1.1 + (S.score[0] > S.score[1] ? 0.4 : 0), 3.5, 10),
+    var played = (CMD && CMD.played && CMD.played.length) ? CMD.played
+      : S.teams[0].players.map(function (p) {
+          return { id: p.id, name: p.name, role: p.role, pos: p.posName || p.role, inMin: 0, outMin: null }; });
+    var ratings = played.map(function (r) {
+      var g = S.goalLog.filter(function (x) { return x.scorerId === r.id; }).length;
+      var cur = S.teams[0].players.filter(function (p) { return p.id === r.id; })[0];
+      return { id: r.id, name: r.name, role: r.role, pos: r.pos,
+        goals: g, assists: 0,
+        rating: clamp(6 + g * 1.1 + (S.score[0] > S.score[1] ? 0.4 : 0), 3.5, 10),
         mvp: false, shots: 0, shotsOn: 0, keyPasses: 0, clears: 0, intercepts: 0,
-        tackles: 0, blocks: 0, saves: p.line === "GK" ? S.stats.saves[0] : 0,
-        goalsAgainst: p.line === "GK" ? S.score[1] : 0,
-        cleanSheet: (S.score[1] === 0 && (p.line === "GK" || p.line === "DF")) ? 1 : 0, mom: false };
+        tackles: 0, blocks: 0,
+        saves: (cur && cur.line === "GK") ? S.stats.saves[0] : 0,
+        goalsAgainst: (cur && cur.line === "GK") ? S.score[1] : 0,
+        cleanSheet: (S.score[1] === 0 && cur && (cur.line === "GK" || cur.line === "DF")) ? 1 : 0,
+        subIn: r.inMin > 0, subbedOut: r.outMin != null, mom: false };
     });
     var best = ratings.slice().sort(function (a, b) { return b.rating - a.rating; })[0];
     if (best) { best.mvp = true; best.mom = true; }
     var pp = possPct();
-    var minutes = {}; ratings.forEach(function (r) { minutes[r.id] = 90; });
+    var minutes = {};
+    played.forEach(function (r) {
+      minutes[r.id] = Math.max(1, Math.round((r.outMin == null ? 90 : r.outMin) - r.inMin));
+    });
     return {
       homeScore: S.score[0], awayScore: S.score[1],
       half: S.halfScore.slice(),
       goals: S.goalLog.map(function (x) {
         return { min: x.min, half: x.min <= 45 ? 1 : 2, side: x.team === 0 ? "home" : "away",
-          name: x.scorer ? x.scorer.name : "", assist: x.assist ? x.assist.name : "" };
+          name: x.scorerName || (x.scorer ? x.scorer.name : ""),
+          assist: x.assistName || (x.assist ? x.assist.name : "") };
       }),
       cautions: [], ratings: ratings,
       mvp: best ? { name: best.name } : null, mvpRating: best ? best.rating : 6,
@@ -1286,17 +1569,22 @@ function draw(){
       tacklesHome: 0, tacklesAway: 0,
       saves: S.stats.saves[0], savesAway: S.stats.saves[1],
       savesAll: S.stats.saves[0] + S.stats.saves[1], claims: 0,
-      possession: [pp, 100 - pp], cards: 0, momentum: 50,
+      possession: [pp, 100 - pp],
+      cards: CMD ? CMD.uses : 0, momentum: CMD ? Math.round(CMD.momentum) : 50,
       xg: [Math.round(S.stats.xg[0] * 10) / 10, Math.round(S.stats.xg[1] * 10) / 10],
-      touch: cfg.touch || {}, v29: null, matchup: null,
+      touch: CMD ? CMD.touch : (cfg.touch || {}), v29: null, matchup: null,
       opponent: { formation: cfg.awayFormation, style: cfg.awayTacticStyle || "",
         styleName: cfg.awayManagerStyle || "", posture: "", manager: cfg.awayManagerName || "" },
       ours: { formation: cfg.homeFormation, style: cfg.homeTacticStyle || "balanced",
         manager: cfg.managerName || "" },
       stamina: S.teams[0].players.map(function (p) {
-        return { name: p.name, pos: p.posName || p.role, stam: 70 }; }),
+        return { name: p.name, pos: p.posName || p.role,
+          stam: Math.round(clamp(p.at.stamina - minute() * 0.25, 30, 100)) }; }),
       minutes: minutes, tele: null, v19: null, v40: null,
-      mission: null, v44: { rival: false, rivalName: "", baseMomentum: 18 },
+      subs: CMD ? CMD.subLog.slice() : [],
+      mission: null,
+      v44: { rival: !!(cfg.v44 && cfg.v44.rival), rivalName: (cfg.v44 && cfg.v44.rivalName) || "",
+        baseMomentum: (cfg.v44 && cfg.v44.baseMomentum) || 40 },
       v196: null, lab287: true
     };
   }
@@ -1332,7 +1620,13 @@ function draw(){
     if (hudT > 0.25 && cfg && cfg.onHud) { hudT = 0; try { cfg.onHud(hudState()); } catch (e) {} }
   }
   function resumeLab(secondHalf) {
-    if (halftimeFlag && secondHalf) { kickoff(1); }
+    if (halftimeFlag && secondHalf) {
+      kickoff(1);
+      if (CMD && CMD.talk) {
+        S.msg = "팀 토크 · " + M.talkState().label; S.msgT = 2.4;
+        recomputeParams();
+      }
+    }
     halftimeFlag = false; paused = false;
   }
   function startLab(c) {
@@ -1346,6 +1640,7 @@ function draw(){
     reset(seed, labForm(cfg.homeFormation) || "4-3-3", labForm(cfg.awayFormation) || "4-4-2");
     bindPlayers(0, cfg.lineup);
     bindPlayers(1, cfg.awayPlayers);
+    initCmd();
     camMode = "full"; showFace = true; showShape = false; showLabel = false; showTend = false;
     speedMul = cfg.initialSpeed || 2;
     running = true; lastTs = performance.now();
@@ -1367,6 +1662,251 @@ function draw(){
     finish();
   }
 
+  /* ---- v289 명령 실구현: 카드/전술/교체/팀토크 ---- */
+  var TOUCH_OPTS = {
+    mentality: ["defensive", "balanced", "attacking", "allout"],
+    pressing: ["passive", "low", "normal", "high", "gegen"],
+    line: ["very_deep", "deep", "standard", "high", "very_high"],
+    focus: ["balance", "left", "center", "right"]
+  };
+  var TOUCH_LABEL = {
+    mentality: { defensive: "수비적", balanced: "균형", attacking: "공격적", allout: "총공세" },
+    pressing: { passive: "소극", low: "낮음", normal: "표준", high: "강함", gegen: "전방압박" },
+    line: { very_deep: "아주 낮게", deep: "낮게", standard: "표준", high: "높게", very_high: "아주 높게" },
+    focus: { balance: "양쪽 루트", left: "좌측", center: "중앙", right: "우측" }
+  };
+  function initCmd() {
+    var deck = (cfg.deck && cfg.deck.length ? cfg.deck.slice()
+      : (DS.DEFAULT_DECK || ["bpress", "bguard", "bpass"]).slice())
+      .filter(function (k) { return DS.cardOf && DS.cardOf(k); });
+    if (!deck.length) { deck = ["bpress", "bguard", "bpass"]; }
+    var touch = { mentality: "balanced", pressing: "normal", line: "standard", focus: "balance" };
+    if (cfg.touch) {
+      Object.keys(touch).forEach(function (k) {
+        if (TOUCH_OPTS[k].indexOf(cfg.touch[k]) >= 0) { touch[k] = cfg.touch[k]; }
+      });
+    }
+    var mentMap = { defense: "defensive", defensive: "defensive", balanced: "balanced",
+                    attack: "attacking", attacking: "attacking", allout: "allout" };
+    CMD = {
+      touch: touch,
+      ctac: { line: cfg.ctac && typeof cfg.ctac.line === "number" ? cfg.ctac.line : 50,
+              press: cfg.ctac && typeof cfg.ctac.press === "number" ? cfg.ctac.press : 50,
+              wide: cfg.ctac && typeof cfg.ctac.wide === "number" ? cfg.ctac.wide : 50 },
+      tactic: cfg.tactics || "balanced",
+      homeStyle: cfg.homeTacticStyle || "balanced",
+      awayStyle: cfg.awayTacticStyle || "balanced",
+      hand: deck.slice(0, 3), queue: deck.slice(3),
+      momentum: clamp((cfg.v44 && cfg.v44.baseMomentum) || 40, 0, 100),
+      uses: 0, limit: clamp((cfg.cardQuota && cfg.cardQuota.uses) || 6, 1, 6),
+      gap: (cfg.cardQuota && cfg.cardQuota.gap) || 14, autoT: 0,
+      buffs: [], talk: null, changes: 0, lastTouch: null,
+      bench: (cfg.bench || []).map(function (b) {
+        return { player: b.player || b, pos: b.pos || (b.player && b.player.pos) || "",
+                 rating: b.rating || (DS.ratingOf && b.player ? DS.ratingOf(b.player) : 0),
+                 used: false };
+      }),
+      subsLeft: 5, subLog: [],
+      played: S.teams[0].players.map(function (p) {
+        return { id: p.id, name: p.name, role: p.role, pos: p.posName || p.role,
+                 inMin: 0, outMin: null };
+      }),
+      aceTarget: null, isolateTarget: null, markMan: null, p: null
+    };
+    if (mentMap[CMD.tactic] && !cfg.touch) { CMD.touch.mentality = mentMap[CMD.tactic]; }
+    pickMarkTargets();
+    recomputeParams();
+  }
+  function pickMarkTargets() {
+    if (!CMD || !S) { return; }
+    var opp = S.teams[1].players.filter(function (q) { return q.line !== "GK"; });
+    CMD.isolateTarget = opp.filter(function (q) { return q.role === "ST"; })[0] ||
+      opp.slice().sort(function (a, b) { return b.at.ovr - a.at.ovr; })[0] || null;
+    CMD.aceTarget = opp.slice().sort(function (a, b) {
+      return (b.at.ovr + (b.line === "FW" ? 6 : 0)) - (a.at.ovr + (a.line === "FW" ? 6 : 0));
+    })[0] || null;
+    var target = CMD.aceTarget;
+    CMD.markMan = S.teams[0].players.filter(function (q) {
+      return q.line === "DF" || q.role === "DM";
+    }).sort(function (a, b) { return b.at.defend - a.at.defend; })[0] || null;
+    return target;
+  }
+  function pushHudLab() {
+    if (cfg && cfg.onHud && S) { try { cfg.onHud(hudState()); } catch (e) {} }
+    if (S && cv) { draw(); paintChrome(); }
+  }
+  function applyCardLab(def) {
+    var ace = aceForCard(def);
+    CMD.buffs = CMD.buffs.filter(function (b) { return b.key !== def.key; });
+    CMD.buffs.push({ key: def.key, def: def, left: def.dur, dur: def.dur,
+                     aceName: ace ? ace.name : "", ace: ace });
+    pickMarkTargets();
+    recomputeParams();
+    S.msg = def.name + " 발동"; S.msgT = 2.2;
+    /* 즉시 장면이 필요한 카드 */
+    if (def.key === "roar") { CMD.momentum = clamp(CMD.momentum + 12, 0, 100); }
+    if ((def.key === "gegen" || def.key === "trigger" || def.key === "bpress") && S.poss === 1) {
+      S.trapT = Math.max(S.trapT, 2); assignPress();
+    }
+    if (def.key === "setpiece" && !S.setpiece) {
+      /* 연습한 세트피스 루틴 장면: 공격 코너 대형을 실제로 세운다 */
+      startCorner(0, S.ball.y);
+      S.msg = "세트피스 트릭 — 코너 루틴"; S.msgT = 2.2;
+    }
+    if (def.key === "jokersub") {
+      S.teams[0].players.forEach(function (q) { if (q.subbedIn != null) { q.jokerSub = true; } });
+    }
+    if (cfg && cfg.onCard) { try { cfg.onCard(def.key, ace ? ace.name : ""); } catch (e) {} }
+    pushHudLab();
+    return true;
+  }
+  function playCardLab(key, qa) {
+    if (!running || !CMD) { return false; }
+    var def = DS.cardOf ? DS.cardOf(key) : null;
+    if (!def) { return false; }
+    if (!qa) {
+      var idx = CMD.hand.indexOf(key);
+      if (idx < 0 || CMD.uses >= CMD.limit || CMD.momentum < def.cost) { return false; }
+      CMD.momentum = clamp(CMD.momentum - def.cost, 0, 100);
+      CMD.uses++;
+      CMD.hand.splice(idx, 1);
+      CMD.hand.push(CMD.queue.length ? CMD.queue.shift() : key);
+      if (CMD.queue.length || CMD.hand.length < 3) { CMD.queue.push(key); }
+      /* 덱=손패 3장뿐이면 큐에 넣지 않아 중복 방지 (구 엔진 v283 규칙) */
+      if (CMD.hand.length + CMD.queue.length > Math.max(3, (cfg.deck || []).length)) {
+        CMD.queue.pop();
+      }
+    }
+    cmds.push({ k: "playCard", args: [key], min: Math.round(minute()) });
+    return applyCardLab(def);
+  }
+  function autoCardTick(dt) {
+    if (!autoOn || !CMD || halftimeFlag) { return; }
+    CMD.autoT -= dt;
+    if (CMD.autoT > 0 || CMD.uses >= CMD.limit) { return; }
+    var ready = CMD.hand.map(function (k) { return DS.cardOf(k); })
+      .filter(function (d) { return d && CMD.momentum >= d.cost + 8; })
+      .sort(function (a, b) { return a.cost - b.cost; })[0];
+    if (ready && playCardLab(ready.key)) { CMD.autoT = CMD.gap; }
+  }
+  function setTouchLab(key, val) {
+    if (!CMD || !TOUCH_OPTS[key] || TOUCH_OPTS[key].indexOf(val) < 0) { return false; }
+    if (CMD.touch[key] === val) { return false; }
+    var from = CMD.touch[key];
+    CMD.touch[key] = val; CMD.changes++;
+    CMD.lastTouch = { min: Math.round(minute()), key: key, from: from, to: val };
+    recomputeParams();
+    if (S) { S.msg = "지시 · " + TOUCH_LABEL[key][val]; S.msgT = 1.8; }
+    cmds.push({ k: "setTouch", args: [key, val], min: Math.round(minute()) });
+    if (cfg && cfg.onTouch) { try { cfg.onTouch(touchStateLab()); } catch (e) {} }
+    pushHudLab();
+    return true;
+  }
+  function touchStateLab() {
+    var p = CMD ? cmdP(0) : baseParams();
+    var df = S ? S.teams[0].players.filter(function (q) { return q.line === "DF"; }) : [];
+    var lineX = df.length ? df.reduce(function (a, q) { return a + q.x; }, 0) / df.length : 0;
+    return {
+      mentality: CMD.touch.mentality, pressing: CMD.touch.pressing,
+      line: CMD.touch.line, focus: CMD.touch.focus,
+      labels: { mentality: TOUCH_LABEL.mentality[CMD.touch.mentality],
+                pressing: TOUCH_LABEL.pressing[CMD.touch.pressing],
+                line: TOUCH_LABEL.line[CMD.touch.line],
+                focus: TOUCH_LABEL.focus[CMD.touch.focus] },
+      shape: { name: S ? S.teams[0].form : "", bank: 0, bankW: 0,
+               width: Math.round(p.width * 100) / 100, press: Math.round(p.press * 10) / 10,
+               runs: Math.round(p.run * 100) / 100, fbPush: 0 },
+      lineY: Math.round(lineX * 10) / 10,
+      block: { dfY: Math.round(lineX * 10) / 10, mfY: 0, fwY: 0,
+               widthK: Math.round(p.width * 100) / 100, pull: 0 },
+      press: { n: p.press >= .7 ? 3 : p.press <= -.7 ? 1 : 2,
+               radius: 0, value: Math.round(p.press * 10) / 10 },
+      focusX: CMD.touch.focus === "left" ? 22 : CMD.touch.focus === "right" ? 78 : 50,
+      changes: CMD.changes, callout: 0, callouts: CMD.changes,
+      draw: 0, rect: null, last: CMD.lastTouch, lab: true
+    };
+  }
+  function subStateLab() {
+    if (!running || !CMD) { return null; }
+    var onPitch = S.teams[0].players.map(function (p) {
+      return { id: p.id, name: p.name, role: p.role, pos: p.posName || p.role,
+        rating: p.src && DS.ratingOf ? DS.ratingOf(p.src) : p.at.ovr,
+        off: false, stam: Math.round(clamp(p.at.stamina - minute() * 0.25, 30, 100)),
+        stam0: Math.round(p.at.stamina),
+        cond: p.src && typeof p.src.cond === "number" ? Math.round(p.src.cond) : 100,
+        allRounder: !!(p.src && p.src.allRounder) };
+    });
+    var onIds = {}; onPitch.forEach(function (r) { onIds[r.id] = 1; });
+    var bench = CMD.bench.filter(function (b) { return !b.used && !onIds[b.player.id]; })
+      .map(function (b) {
+        return { id: b.player.id, name: b.player.name, pos: b.pos,
+          rating: b.rating, used: false,
+          cond: typeof b.player.cond === "number" ? Math.round(b.player.cond) : 100,
+          allRounder: !!b.player.allRounder };
+      });
+    return { onPitch: onPitch, bench: bench, subsLeft: CMD.subsLeft, subsMax: 5,
+      usedN: CMD.subLog.length, minute: Math.round(minute()),
+      score: S.score[0] + " : " + S.score[1], halftime: halftimeFlag,
+      subs: CMD.subLog.map(function (x) {
+        return { min: x.min, out: x.out, inn: x.inn, pos: x.pos }; }), lab: true };
+  }
+  function adviceStateLab() {
+    if (!running || !CMD) { return null; }
+    var st = subStateLab();
+    return { minute: Math.round(minute()), score: S.score.slice(),
+      subsLeft: CMD.subsLeft, subsMax: 5,
+      subs: st.subs,
+      onPitch: st.onPitch.map(function (r) {
+        var p = S.teams[0].players.filter(function (q) { return q.id === r.id; })[0];
+        return { id: r.id, name: r.name, pos: r.pos, role: r.role,
+          number: p && p.src ? (p.src.number || 0) : 0,
+          ovr: r.rating, rating: 6.0, stam: r.stam, cond: r.cond,
+          allRounder: r.allRounder, yellows: 0,
+          apt: p && p.src && p.src.apt ? p.src.apt : {},
+          aptSlot: 5, aptBest: 5 };
+      }),
+      bench: st.bench.map(function (r) {
+        var b = CMD.bench.filter(function (x) { return x.player.id === r.id; })[0];
+        return { id: r.id, name: r.name, pos: r.pos,
+          number: b && b.player ? (b.player.number || 0) : 0,
+          ovr: r.rating, apt: b && b.player && b.player.apt ? b.player.apt : {},
+          cond: r.cond, allRounder: r.allRounder, used: false };
+      }),
+      halftime: halftimeFlag, lab: true };
+  }
+  function substituteLab(inId, outId) {
+    if (!running || !CMD || CMD.subsLeft <= 0) { return false; }
+    var slot = S.teams[0].players.filter(function (q) { return q.id === outId; })[0];
+    var entry = CMD.bench.filter(function (b) {
+      return b.player.id === inId && !b.used; })[0];
+    if (!slot || !entry) { return false; }
+    var outName = slot.name, mn = Math.round(minute());
+    var rec = CMD.played.filter(function (r) { return r.id === outId && r.outMin == null; })[0];
+    if (rec) { rec.outMin = mn; }
+    entry.used = true; CMD.subsLeft--;
+    slot.src = entry.player; slot.id = entry.player.id;
+    slot.name = entry.player.name || slot.role;
+    slot.posName = entry.pos || entry.player.pos || slot.role;
+    var at = attrsOf(entry.player); if (at) { slot.at = at; }
+    slot.at.stamina = Math.max(slot.at.stamina, 88); /* 신선한 다리 */
+    slot.tend = tendOf(entry.player, slot);
+    slot.subbedIn = mn; slot.jokerSub = buffOn("jokersub");
+    slot.state = "shape"; slot.pressRole = 0;
+    try {
+      var im = new Image();
+      im.src = DS.Art && DS.Art.headSrc ? DS.Art.headSrc(entry.player) : "";
+      slot.faceImg = im;
+    } catch (e) { slot.faceImg = null; }
+    CMD.played.push({ id: slot.id, name: slot.name, role: slot.role,
+                      pos: slot.posName, inMin: mn, outMin: null });
+    CMD.subLog.push({ min: mn, out: outName, inn: slot.name, pos: slot.role,
+                      outId: outId, inId: inId });
+    CMD.momentum = clamp(CMD.momentum + 2, 0, 100);
+    S.msg = "교체 " + outName + " → " + slot.name; S.msgT = 2.2;
+    cmds.push({ k: "substitute", args: [inId, outId], min: mn });
+    pushHudLab();
+    return true;
+  }
   /* ---- DS.Match 래퍼: 새 엔진 실행 중에는 최소 계약만, 나머지는 구 엔진 위임 ---- */
   var M = {};
   Object.keys(Old).forEach(function (k) { M[k] = Old[k]; });
@@ -1393,7 +1933,7 @@ function draw(){
   M.skipToEnd = function () { if (running) { return skipLab(); } return Old.skipToEnd && Old.skipToEnd(); };
   M.isSkipUI = function () { return running ? skipMode : (Old.isSkipUI && Old.isSkipUI()); };
   M.setAutoState = function (v) { autoOn = !!v; if (Old.setAutoState) { Old.setAutoState(v); } };
-  M.setAuto = function (v) { autoOn = !!v; if (Old.setAuto) { Old.setAuto(v); } };
+  M.setAuto = function (v) { autoOn = !!v; if (!running && Old.setAuto) { return Old.setAuto(v); } return autoOn; };
   M.isAuto = function () { return running ? autoOn : (Old.isAuto && Old.isAuto()); };
   M.resize = function () { if (running && cv) { resize(); draw(); return; } return Old.resize && Old.resize(); };
   M.toggleView = function () {
@@ -1403,19 +1943,97 @@ function draw(){
   M.viewState = function () { return running ? { mode: camMode } : (Old.viewState && Old.viewState()); };
   M.toggleIso = function () { if (running) { return true; } return Old.toggleIso && Old.toggleIso(); };
   M.isoState = function () { return running ? { on: true } : (Old.isoState && Old.isoState()); };
-  /* 후단계 번역 대상: 명령은 기록만 하고 흐름은 끊지 않는다 */
-  ["setTouch", "setCustomTactics", "setTactics", "playCard", "substitute", "teamTalk"].forEach(function (k) {
-    var orig = Old[k];
-    M[k] = function () {
-      if (running) { cmds.push({ k: k, args: [].slice.call(arguments), min: Math.round(minute()) }); return true; }
-      return orig && orig.apply(Old, arguments);
-    };
-  });
-  M.adviceState = function () { return running ? null : (Old.adviceState && Old.adviceState()); };
-  M.handState = function () { return running ? { hand: [], lab: true } : (Old.handState && Old.handState()); };
-  M.subState = function () { return running ? { left: 5, lab: true } : (Old.subState && Old.subState()); };
-  M.touchState = function () { return running ? (cfg.touch || {}) : (Old.touchState && Old.touchState()); };
+  /* v289 명령 실구현 (구 엔진 실행 중에는 구 엔진으로 위임) */
+  M.playCard = function (key) {
+    return running ? playCardLab(key) : (Old.playCard && Old.playCard(key)); };
+  M.qaCard = function (key) {
+    return running ? playCardLab(key, true) : (Old.qaCard && Old.qaCard(key)); };
+  M.v131Mom = function (v) {
+    if (running && CMD) { CMD.momentum = clamp(v == null ? 100 : v, 0, 100); pushHudLab(); return CMD.momentum; }
+    return Old.v131Mom && Old.v131Mom(v); };
+  M.setTouch = function (key, val) {
+    return running ? setTouchLab(key, val) : (Old.setTouch && Old.setTouch(key, val)); };
+  M.setTactics = function (t) {
+    if (!running) { return Old.setTactics && Old.setTactics(t); }
+    var ment = { defense: "defensive", defensive: "defensive", balanced: "balanced",
+                 attack: "attacking", attacking: "attacking", allout: "allout" }[t];
+    if (!ment) { return false; }
+    CMD.tactic = t;
+    if (CMD.touch.mentality === ment) { recomputeParams(); return true; }
+    return setTouchLab("mentality", ment);
+  };
+  M.setCustomTactics = function (v) {
+    if (!running) { return Old.setCustomTactics && Old.setCustomTactics(v); }
+    if (v) {
+      ["line", "press", "wide"].forEach(function (k) {
+        if (typeof v[k] === "number") { CMD.ctac[k] = clamp(v[k], 0, 100); }
+      });
+      recomputeParams(); pushHudLab();
+    }
+    return M.ctacState();
+  };
+  M.ctacState = function () {
+    if (!running || !CMD) { return Old.ctacState && Old.ctacState(); }
+    var p = cmdP(0);
+    return { line: CMD.ctac.line, press: CMD.ctac.press, wide: CMD.ctac.wide,
+      lineOffset: Math.round(p.line * 10) / 10,
+      pressOffset: Math.round(p.press * 10) / 10,
+      wing: Math.round(p.width * 100) / 100,
+      lock: { home: 0, away: 0 }, formFactor: 1, formAway: 1, lab: true };
+  };
+  M.substitute = function (inId, outId) {
+    return running ? substituteLab(inId, outId)
+      : (Old.substitute && Old.substitute(inId, outId)); };
+  M.teamTalk = function (key) {
+    if (!running) { return Old.teamTalk && Old.teamTalk(key); }
+    CMD.talk = ["fire", "pace", "push"].indexOf(key) >= 0 ? key : null;
+    recomputeParams();
+    cmds.push({ k: "teamTalk", args: [key], min: Math.round(minute()) });
+    return M.talkState();
+  };
+  M.talkState = function () {
+    if (!running || !CMD) { return Old.talkState && Old.talkState(); }
+    var names = { fire: "정신 차려, 아직 안 끝났어", pace: "우리 페이스 그대로 가자",
+                  push: "더 밀어붙여" };
+    return { key: CMD.talk, label: CMD.talk ? names[CMD.talk] : "중립(선택 없음)",
+      keyLabel: CMD.talk ? names[CMD.talk] : "", name: CMD.talk ? names[CMD.talk] : "",
+      fx: "", eng: null, window: null, window15: false,
+      half: halfDone ? 2 : 1, minute: Math.round(minute()), lab: true };
+  };
+  M.drawerPause269 = function (on) {
+    if (!running) { return Old.drawerPause269 && Old.drawerPause269(on); }
+    if (on) { if (!paused && !halftimeFlag) { paused = true; return true; } return false; }
+    if (paused && !halftimeFlag) { paused = false; return true; }
+    return false;
+  };
+  M.adviceState = function () {
+    return running ? adviceStateLab() : (Old.adviceState && Old.adviceState()); };
+  M.handState = function () {
+    return running ? hudState() : (Old.handState && Old.handState()); };
+  M.subState = function () {
+    return running ? subStateLab() : (Old.subState && Old.subState()); };
+  M.touchState = function () {
+    return running && CMD ? touchStateLab() : (Old.touchState && Old.touchState()); };
   M.hudNow = function () { return running ? hudState() : (Old.hudNow && Old.hudNow()); };
+  M.rotPause = function (on) {
+    if (!running) { return Old.rotPause && Old.rotPause(on); }
+    if (on) { if (!paused) { paused = true; return true; } return false; }
+    if (paused && !halftimeFlag) { paused = false; return true; }
+    return false;
+  };
+  M.tipFor = function (when) {
+    return running ? null : (Old.tipFor && Old.tipFor(when)); };
+  M.matchupState = function () {
+    return running ? null : (Old.matchupState && Old.matchupState()); };
+  M.applySecReport = function () {
+    return running ? false : (Old.applySecReport && Old.applySecReport()); };
+  M.dismissSecReport = function () {
+    return running ? false : (Old.dismissSecReport && Old.dismissSecReport()); };
+  M.qaCardClear = function () { /* 검증용: 활성 카드만 걷어 파라미터 전후 비교 */
+    if (CMD) { CMD.buffs = []; recomputeParams(); pushHudLab(); }
+    return CMD ? CMD.buffs.length : -1;
+  };
+  M.labCardKeys = function () { return Object.keys(CARD_FX); };
   M.qaLab = function (on) {
     if (typeof on === "number" || typeof on === "boolean") { labOn = !!on; }
     return { on: labOn ? 1 : 0, running: running, cmds: cmds.length };
@@ -1426,7 +2044,29 @@ function draw(){
       minute: Math.round(minute()), score: S.score.slice(), phase: S.phase,
       poss: possPct(), passes: S.stats.passes.slice(), shots: S.stats.shots.slice(),
       central: centralCount(), cam: camMode, face: showFace, onTarget: S.stats.onTarget.slice(), xg: S.stats.xg.map(function(v){return Math.round(v*10)/10}), corners: S.stats.corners.slice(),
-      forms: [S.teams[0].form, S.teams[1].form], cmds: cmds.length };
+      forms: [S.teams[0].form, S.teams[1].form], cmds: cmds.length,
+      params: CMD ? JSON.parse(JSON.stringify(CMD.p[0])) : null,
+      buffs: CMD ? CMD.buffs.map(function (b) { return b.key; }) : [],
+      hand: CMD ? CMD.hand.slice() : [], momentum: CMD ? Math.round(CMD.momentum) : null,
+      uses: CMD ? CMD.uses : 0, limit: CMD ? CMD.limit : 0,
+      touch: CMD ? Object.assign({}, CMD.touch) : null,
+      ctac: CMD ? Object.assign({}, CMD.ctac) : null, talk: CMD ? CMD.talk : null,
+      subsLeft: CMD ? CMD.subsLeft : null,
+      subLog: CMD ? CMD.subLog.slice() : [],
+      homeXI: S.teams[0].players.map(function (q) {
+        return { id: q.id, name: q.name, role: q.role, ovr: q.at.ovr,
+                 tend: q.tend.type, x: Math.round(q.x * 10) / 10,
+                 y: Math.round(q.y * 10) / 10 }; }),
+      shapeHome: (function () {
+        var ps = S.teams[0].players.filter(function (q) { return q.line !== "GK"; });
+        var df = ps.filter(function (q) { return q.line === "DF"; });
+        var ys = ps.map(function (q) { return q.y; });
+        return { width: Math.round((Math.max.apply(null, ys) - Math.min.apply(null, ys)) * 10) / 10,
+          dfX: Math.round(df.reduce(function (a, q) { return a + q.x; }, 0) / Math.max(1, df.length) * 10) / 10,
+          pressN: S.teams[0].players.filter(function (q) { return q.pressRole === 1; }).length };
+      })(),
+      markTarget: CMD && (buffOn("acemark") ? CMD.aceTarget : CMD.isolateTarget)
+        ? (buffOn("acemark") ? CMD.aceTarget : CMD.isolateTarget).name : null };
   };
   global.__labGoal = null;
   DS.Match = M;
