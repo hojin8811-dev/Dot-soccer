@@ -852,7 +852,8 @@ function startSetpiece(kind,team,x,y,msg){
     S.setpiece.slots[pl.team+":"+pl.idx]=calcSetpieceTarget(pl);
   emitEvent(kind==="pk"?"pk":"setpiece",msg,
     kind==="corner"?"박스 대형을 갖추고 킥":kind==="pk"?"박스 밖 대기 · GK 라인":
-    kind==="goalkick"?"수비 벌려 빌드업":kind==="throw"?"가까운 동료에게":"벽과 박스 대형");
+    kind==="goalkick"?"수비 벌려 빌드업":kind==="throw"?"가까운 동료에게":
+    /오프사이드/.test(msg)?"간접 프리킥 — 빠른 재개":"벽과 박스 대형");
 }
 function startCorner(team,shotY){
   S.stats.corners[team]++;
@@ -869,6 +870,8 @@ function startGoalKick(team,shotY){
 }
 function startFreeKick(team,x,y,reason){
   const t=toTeam(team,x,y);
+  if(reason==="오프사이드"){ startSetpiece("fk",team,clamp(x,3,97),clamp(y,-44,44),
+    "오프사이드 — 간접 프리킥"); return; }
   if(t.x>84&&Math.abs(t.y)<22){ startSetpiece("pk",team,
     toWorld(team,89,0).x,0,"페널티킥 — "+reason); return; }
   startSetpiece("fk",team,clamp(x,3,97),clamp(y,-44,44),
@@ -1410,6 +1413,116 @@ function line(v,x0,y0,x1,y1){
   const a=P(v,x0,y0),b=P(v,x1,y1);
   ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
 }
+
+// ---------- v291 경기장: 관중석·광고판·골대·조명 ----------
+// 그림판 같던 다이아몬드 피치를 구장으로. 전부 월드 좌표라 전체/줌 공통.
+// 관중 점은 결정적 해시 그리드(프레임마다 흔들리지 않음), 성능 위해 간격 조절.
+function hash2(a,b){let h=Math.sin(a*127.1+b*311.7)*43758.5453;return h-Math.floor(h)}
+function ringQuad(v,d,fill){ // 피치 둘레 d만큼 확장한 링(4변)
+  quad(v,-d,-50-d,100+d,-50); quad(v,-d,50,100+d,50+d);
+  quad(v,-d,-50,0,50);      quad(v,100,-50,100+d,50);
+  ctx.fillStyle=fill;
+}
+function drawStadium(v,W,H){
+  // 밤하늘 그라데이션 + 조명 글로우
+  const sky=ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,"#0a1628");sky.addColorStop(0.55,"#0d2136");sky.addColorStop(1,"#081410");
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  for(const [gx,gy] of [[0.08,0.05],[0.92,0.05],[0.5,-0.1]]){
+    const rg=ctx.createRadialGradient(W*gx,H*gy,0,W*gx,H*gy,W*0.42);
+    rg.addColorStop(0,"rgba(190,220,255,0.20)");rg.addColorStop(1,"rgba(190,220,255,0)");
+    ctx.fillStyle=rg;ctx.fillRect(0,0,W,H);
+  }
+  // 관중석 단(티어): 바깥으로 갈수록 어둡고 높게
+  const tiers=[[26,"#16283f"],[20,"#1b3050"],[14.5,"#213a5e"],[9.5,"#27436b"]];
+  for(const [d,col] of tiers){ctx.fillStyle=col;
+    quad(v,-d,-50-d,100+d,-50,col);quad(v,-d,50,100+d,50+d,col);
+    quad(v,-d,-50,0,50,col);quad(v,100,-50,100+d,50,col);}
+  // 지붕 림 + 난간선
+  ctx.strokeStyle="rgba(148,197,255,0.5)";ctx.lineWidth=Math.max(1.2,v.k*0.3);
+  line(v,-26,-76,126,-76);line(v,126,-76,126,76);line(v,126,76,-26,76);line(v,-26,76,-26,-76);
+  ctx.strokeStyle="rgba(255,255,255,0.16)";ctx.lineWidth=1;
+  for(const d of [9.5,14.5,20]){line(v,-d,-50-d,100+d,-50-d);line(v,-d,50+d,100+d,50+d);
+    line(v,-d,-50-d,-d,50+d);line(v,100+d,-50-d,100+d,50+d);}
+  // 관중 점: 링 영역만, 홈/원정 끝단은 팀 색 비중
+  const step=camMode==="zoom"?2.1:2.7, dotR=Math.max(0.9,v.k*0.30);
+  const pal=["#d7dee9","#9fb4cc","#e8c39a","#7d93b2","#c7d2e0","#5f7896"];
+  for(let x=-25;x<126;x+=step)for(let y=-75;y<76;y+=step){
+    if(x>-8.5&&x<108.5&&y>-58.5&&y<58.5)continue;      // 피치+광고판 안쪽 제외
+    const h1=hash2(x,y); if(h1<0.16)continue;            // 빈 좌석
+    const q=P(v,x+(h1-0.5)*1.6,y+(hash2(y,x)-0.5)*1.6);
+    if(q.x<-6||q.x>W+6||q.y<-6||q.y>H+6)continue;
+    let col=pal[(h1*997|0)%pal.length];
+    const h2=hash2(x*3,y*3);
+    if(x<-9&&h2<0.42)col="#3b82f6"; else if(x>109&&h2<0.42)col="#ef4444";
+    else if(h2>0.93)col="#facc15";
+    ctx.fillStyle=col;ctx.globalAlpha=0.55+h1*0.45;
+    ctx.beginPath();ctx.arc(q.x,q.y,dotR*(0.8+h2*0.5),0,7);ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  // 광고판: 양 사이드 + 양 끝, 보드마다 색/문구 교대
+  const boards=[["#0ea5e9","꼬마일레븐 FC"],["#f8fafc","DOT SOCCER"],["#f59e0b","감독 패스"],
+    ["#22c55e","꼬마일레븐"],["#1e3a8a","LITTLE ELEVEN"],["#e2e8f0","시즌 개막"]];
+  function board(x0,y0,x1,y1,i){
+    const [bg,txt]=boards[i%boards.length];
+    quad(v,x0,y0,x1,y1,bg);
+    const a=P(v,x0,y0),b=P(v,x1,y1);
+    const ang=Math.atan2(b.y-a.y,b.x-a.x);
+    if(Math.abs(ang)>Math.PI/2)return; // 뒤집힌 쪽은 문구 생략(색만)
+    ctx.save();ctx.translate((a.x+b.x)/2,(a.y+b.y)/2);ctx.rotate(ang);
+    ctx.fillStyle=bg==="#f8fafc"||bg==="#e2e8f0"?"#0f2a4a":"#ffffff";
+    ctx.font=`800 ${Math.max(7,v.k*2.0)}px sans-serif`;
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText(txt,0,0);ctx.restore();ctx.textBaseline="alphabetic";
+  }
+  for(let i=0;i<8;i++){const x0=i*12.5;
+    board(x0,-56.5,x0+12.5,-53.2,i); board(x0,53.2,x0+12.5,56.5,i+3);}
+  for(let i=0;i<6;i++){const y0=-50+i*16.7;
+    board(-6.5,y0,-3.2,y0+16.7,i+1); board(103.2,y0,106.5,y0+16.7,i+4);}
+  // 조명탑 4개: 기둥 + 헤드 + 글로우
+  for(const [lx,ly] of [[-17,-63],[117,-63],[-17,63],[117,63]]){
+    const base=P(v,lx,ly), topY=base.y-v.k*17;
+    const rg=ctx.createRadialGradient(base.x,topY,0,base.x,topY,v.k*13);
+    rg.addColorStop(0,"rgba(220,238,255,0.55)");rg.addColorStop(1,"rgba(220,238,255,0)");
+    ctx.fillStyle=rg;ctx.beginPath();ctx.arc(base.x,topY,v.k*13,0,7);ctx.fill();
+    ctx.strokeStyle="#94a3b8";ctx.lineWidth=Math.max(1.4,v.k*0.4);
+    ctx.beginPath();ctx.moveTo(base.x,base.y);ctx.lineTo(base.x,topY);ctx.stroke();
+    ctx.fillStyle="#e8f2ff";
+    const hw=v.k*3.4,hh=v.k*1.9;
+    ctx.beginPath();ctx.roundRect(base.x-hw/2,topY-hh/2,hw,hh,2);ctx.fill();
+    ctx.fillStyle="#fff7cc";
+    for(let r=0;r<2;r++)for(let c=0;c<4;c++){
+      ctx.beginPath();ctx.arc(base.x-hw/2+hw*(c+0.5)/4,topY-hh/2+hh*(r+0.5)/2,Math.max(0.8,v.k*0.32),0,7);ctx.fill();}
+  }
+}
+function drawGoal(v,gx){
+  const dir=gx===0?1:-1, gh=v.k*5.2; // 골 높이(px)
+  const p1=P(v,gx,-6),p2=P(v,gx,6);
+  const b1=P(v,gx-dir*3.2,-6),b2=P(v,gx-dir*3.2,6); // 그물 뒷면
+  // 그물 상자: 뒷면 + 윗면 + 옆면, 메시 라인
+  ctx.fillStyle="rgba(226,240,255,0.13)";
+  ctx.beginPath();ctx.moveTo(b1.x,b1.y);ctx.lineTo(b2.x,b2.y);
+  ctx.lineTo(b2.x,b2.y-gh*0.82);ctx.lineTo(b1.x,b1.y-gh*0.82);ctx.closePath();ctx.fill();
+  ctx.strokeStyle="rgba(255,255,255,0.4)";ctx.lineWidth=1;
+  for(let i=0;i<=6;i++){const t=i/6;
+    const bx=b1.x+(b2.x-b1.x)*t,by=b1.y+(b2.y-b1.y)*t;
+    ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx,by-gh*0.82);ctx.stroke();
+    const fx=p1.x+(p2.x-p1.x)*t,fy=p1.y+(p2.y-p1.y)*t;
+    ctx.beginPath();ctx.moveTo(fx,fy-gh);ctx.lineTo(bx,by-gh*0.82);ctx.stroke();}
+  for(let i=1;i<4;i++){const t=i/4;
+    ctx.beginPath();ctx.moveTo(b1.x,b1.y-gh*0.82*t);ctx.lineTo(b2.x,b2.y-gh*0.82*t);ctx.stroke();}
+  // 포스트+크로스바: 그림자 후 흰색 굵게
+  for(const [ox,oy,col,w] of [[1.5,1.5,"rgba(0,0,0,0.45)",Math.max(2.6,v.k*0.62)],
+                              [0,0,"#ffffff",Math.max(2.2,v.k*0.5)]]){
+    ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap="round";
+    ctx.beginPath();
+    ctx.moveTo(p1.x+ox,p1.y+oy);ctx.lineTo(p1.x+ox,p1.y-gh+oy);
+    ctx.lineTo(p2.x+ox,p2.y-gh+oy);ctx.lineTo(p2.x+ox,p2.y+oy);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(p1.x+ox,p1.y-gh+oy);ctx.lineTo(b1.x+ox,b1.y-gh*0.82+oy);
+    ctx.moveTo(p2.x+ox,p2.y-gh+oy);ctx.lineTo(b2.x+ox,b2.y-gh*0.82+oy);ctx.stroke();
+  }
+  ctx.lineCap="butt";
+}
 function draw(){
   // 줌 카메라: 공 추적(부드럽게), 전체 뷰는 피치 중심 고정
   if(camMode==="zoom"){
@@ -1420,11 +1533,25 @@ function draw(){
   const v=isoParams(),W=v.W,H=v.H;
   // 카메라 오프셋: 중심점을 화면 중앙으로
   const c=P(v,cam.x,cam.y); v.cx+=W/2-c.x; v.cy+=H/2-c.y;
-  ctx.fillStyle="#0d2818";ctx.fillRect(0,0,W,H);
-  // 잔디: 공격축 방향 줄무늬 (사선 다이아몬드)
+  drawStadium(v,W,H);
+  // 잔디: 모어 스트라이프(공격축) + 체커 음영(폭) + 질감 점 + 중앙 조명
   for(let i=0;i<10;i++)
-    quad(v,i*10,-50,(i+1)*10,50,i%2?"#166534":"#15803d");
-  ctx.strokeStyle="rgba(255,255,255,0.8)";ctx.lineWidth=Math.max(1.3,v.k*0.32);
+    quad(v,i*10,-50,(i+1)*10,50,i%2?"#177a3d":"#1a8a44");
+  for(let i=0;i<10;i++)for(let j=0;j<8;j++)if((i+j)%2)
+    quad(v,i*10,-50+j*12.5,(i+1)*10,-50+(j+1)*12.5,"rgba(255,255,255,0.045)");
+  for(let i=0;i<420;i++){const gx=hash2(i,7)*100,gy=hash2(3,i)*100-50;
+    const q=P(v,gx,gy);if(q.x<0||q.x>W||q.y<0||q.y>H)continue;
+    ctx.fillStyle=i%3?"rgba(0,60,20,0.16)":"rgba(190,255,190,0.10)";
+    ctx.fillRect(q.x,q.y,Math.max(1,v.k*0.35),Math.max(1,v.k*0.2));}
+  const cc=P(v,50,0);
+  const lg=ctx.createRadialGradient(cc.x,cc.y,0,cc.x,cc.y,W*0.55);
+  lg.addColorStop(0,"rgba(255,255,220,0.10)");lg.addColorStop(1,"rgba(0,0,0,0.14)");
+  ctx.fillStyle=lg;ctx.fillRect(0,0,W,H);
+  // 라인: 그림자 한 겹 + 흰색
+  ctx.strokeStyle="rgba(0,40,15,0.55)";ctx.lineWidth=Math.max(2,v.k*0.5);
+  line(v,0.35,-49.6,100.35,-49.6);line(v,100.35,-49.6,100.35,50.4);
+  line(v,100.35,50.4,0.35,50.4);line(v,0.35,50.4,0.35,-49.6);
+  ctx.strokeStyle="rgba(255,255,255,0.92)";ctx.lineWidth=Math.max(1.4,v.k*0.34);
   line(v,0,-50,100,-50);line(v,100,-50,100,50);line(v,100,50,0,50);line(v,0,50,0,-50);
   line(v,50,-50,50,50);
   // 센터 서클 (투영된 타원 근사)
@@ -1440,11 +1567,35 @@ function draw(){
     line(v,gx+dir*16.5,30,gx,30);
     line(v,gx,-14,gx+dir*5.5,-14);line(v,gx+dir*5.5,-14,gx+dir*5.5,14);
     line(v,gx+dir*5.5,14,gx,14);
-    // 골망 상자
-    quad(v,gx,-6,gx-dir*2.4,6,"rgba(255,255,255,0.28)");
-    ctx.strokeStyle="#fff";ctx.lineWidth=Math.max(2,v.k*0.45);
-    line(v,gx,-6,gx,6);
-    ctx.strokeStyle="rgba(255,255,255,0.8)";ctx.lineWidth=Math.max(1.3,v.k*0.32);
+    // 페널티 스팟 + 아크
+    const sp=P(v,gx+dir*11,0);
+    ctx.fillStyle="#fff";ctx.beginPath();
+    ctx.ellipse(sp.x,sp.y,Math.max(1.6,v.k*0.45),Math.max(1,v.k*0.26),0,0,7);ctx.fill();
+    ctx.beginPath();
+    for(let i=0;i<=20;i++){const a=-0.93+i/20*1.86;
+      const p=P(v,gx+dir*(11+Math.cos(a)*9.15),Math.sin(a)*13.7);
+      i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)}
+    ctx.stroke();
+    drawGoal(v,gx);
+    ctx.strokeStyle="rgba(255,255,255,0.92)";ctx.lineWidth=Math.max(1.4,v.k*0.34);
+  }
+  // 센터 스팟 + 코너 아크/플래그
+  const cs=P(v,50,0);ctx.fillStyle="#fff";ctx.beginPath();
+  ctx.ellipse(cs.x,cs.y,Math.max(1.8,v.k*0.5),Math.max(1.1,v.k*0.3),0,0,7);ctx.fill();
+  for(const [fx,fy] of [[0,-50],[0,50],[100,-50],[100,50]]){
+    const q=P(v,fx,fy),fh=v.k*4.6;
+    ctx.strokeStyle="rgba(255,255,255,0.85)";ctx.lineWidth=1;
+    ctx.beginPath();
+    for(let i=0;i<=10;i++){const a=i/10*Math.PI/2;
+      const p=P(v,fx+(fx===0?1:-1)*Math.cos(a)*1.6,fy+(fy<0?1:-1)*Math.sin(a)*2.4);
+      i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)}
+    ctx.stroke();
+    ctx.strokeStyle="#fde68a";ctx.lineWidth=Math.max(1.3,v.k*0.3);
+    ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(q.x,q.y-fh);ctx.stroke();
+    ctx.fillStyle=(fx===0)===(fy<0)?"#facc15":"#ef4444";
+    ctx.beginPath();ctx.moveTo(q.x,q.y-fh);
+    ctx.lineTo(q.x+v.k*2.1,q.y-fh+v.k*0.85);ctx.lineTo(q.x,q.y-fh+v.k*1.7);
+    ctx.closePath();ctx.fill();
   }
   // 대형 오버레이: 라인 연결 + 목표 지점
   if(showShape){
@@ -1468,7 +1619,7 @@ function draw(){
   const all=[...S.teams[0].players,...S.teams[1].players]
     .map(p=>({p,q:P(v,p.x,p.y)})).sort((a,b)=>a.q.y-b.q.y);
   for(const {p,q} of all){
-    const rad=Math.max(6,v.k*2.5*q.s);
+    const rad=Math.max(5.6,v.k*2.32*q.s);
     // 속도감: 빠른 선수가 전력 질주할 때만 짧은 잔상선 (능력치 가시화)
     const spd=Math.hypot(p.vx,p.vy);
     if(p.at.pace>=84&&spd>8.5){
@@ -1544,8 +1695,13 @@ function draw(){
   ctx.beginPath();ctx.ellipse(bq.x,bq.y+3,brad*(1.1+bh*0.012),brad*0.45,0,0,7);ctx.fill();
   if(bh>4){ctx.strokeStyle="rgba(255,255,255,0.35)";ctx.setLineDash([3,4]);ctx.lineWidth=1.2;
     ctx.beginPath();ctx.moveTo(bq.x,bq.y);ctx.lineTo(bq.x,bq.y-bh);ctx.stroke();ctx.setLineDash([])}
+  ctx.strokeStyle="rgba(255,255,255,0.55)";ctx.lineWidth=1.6;
+  ctx.beginPath();ctx.arc(bq.x,bq.y-bh,brad*1.55,0,7);ctx.stroke();
   ctx.fillStyle="#fff";ctx.strokeStyle="#111";ctx.lineWidth=1.2;
   ctx.beginPath();ctx.arc(bq.x,bq.y-bh,brad*(1+bh*0.006),0,7);ctx.fill();ctx.stroke();
+  ctx.fillStyle="#111";
+  for(const [ox,oy] of [[0,0],[-0.55,-0.35],[0.55,-0.35],[-0.4,0.5],[0.4,0.5]]){
+    ctx.beginPath();ctx.arc(bq.x+ox*brad,bq.y-bh+oy*brad,brad*0.2,0,7);ctx.fill();}
   if(S.msgT>0){
     ctx.font=`800 ${Math.max(15,v.k*4.6)}px sans-serif`;
     const w2=ctx.measureText(S.msg).width+28,h2=Math.max(26,v.k*7);
