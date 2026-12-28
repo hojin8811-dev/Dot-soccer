@@ -203,7 +203,7 @@
     if (v67t.frames % V67.sampleEvery !== 0) { return; }
     if (play.phase !== 'play' || !players.length) { return; }
     v67t.samples += 1;
-    var dia = 2 * SPR_H * TOKEN_R;
+    var dia = judgeDia(); /* v286 판정 기하 기준 계측 */
     var i, j, a, b, d, best, near, sid, depth, tac, cap;
     var lead = { home: M.homeScore - M.awayScore, away: M.awayScore - M.homeScore };
     for (var si = 0; si < 2; si++) {
@@ -2181,7 +2181,7 @@
     if (play.phase !== 'play' || !players.length) { return; }
     v52t.samples += 1;
     var i, j, a, b, d, best, n = 0, sum = 0, near = 0, dsum = 0, dn = 0, msum = 0, mn = 0, fsum = 0, fn = 0;
-    var dia = 2 * SPR_H * TOKEN_R;
+    var dia = judgeDia(); /* v286 판정 기하 기준 계측 */
     for (i = 0; i < players.length; i++) {
       a = players[i];
       if (a.off) { continue; }
@@ -2434,7 +2434,7 @@
   /* 월드 폭 1유닛당 화면 px(캔버스 기준) — 토큰 여유·겹침 판정이 쓴다 */
   function flatPxPerUnit(v) {
     var d = FLAT_C * v + 1;
-    return Math.max(0.001, (FLAT_A - FLAT_C * FLAT_P.farY) / (d * d * WORLD_W) * imgCover().sc);
+    return Math.max(0.001, (FLAT_A - FLAT_C * FLAT_P.farY) / (d * d * WORLD_W) * judgeImgSc()); /* v286 */
   }
   /* 폴백 피치(사진 로드 실패 시 Art.drawPitchLandscape)도 같은 투영을 쓰게 넘겨준다 */
   function flatPitchPt(u, v) { return flatToCanvas(flatImgX(u, v), flatImgY(u, v)); }
@@ -2576,7 +2576,7 @@
     var s = PROJ.s0 + (PROJ.s1 - PROJ.s0) * v;
     /* 토큰 반지름은 화면 배율(카메라 줌)과 함께 커지고 폭 유닛당 px 도 같이 커지므로
        둘의 비는 줌과 무관하다. 실제 플레이 화면(방송 뷰) 토큰 배율로 잰다. */
-    var rPx = SPR_H * TOKEN_R * s * TOKEN_SCALE_BROADCAST;
+    var rPx = judgeSprH() * TOKEN_R * s * TOKEN_SCALE_BROADCAST; /* v286 */
     return clamp(rPx / flatPxPerUnit(v) + 1.2, 1.6, 8);
   }
   /* v61 — 공중볼 고도 연출 계산 한곳: 화면 그리기(draw)와 검증용 M.v61Ball()이 같은 값을 쓴다.
@@ -4170,12 +4170,12 @@
     }
     return { player: best, dist: bd };
   }
-  function tacklePx() { return 2 * SPR_H * TOKEN_R * 1.30; }
+  function tacklePx() { return judgeDia() * 1.30; } /* v286 */
   /* v158 ⑥ — 실제 접촉 거리(토큰 지름 × 0.95) — 몸싸움 반칙 판정용 */
-  function contactPx() { return 2 * SPR_H * TOKEN_R * 0.95; }
+  function contactPx() { return judgeDia() * 0.95; } /* v286 */
   /* v50 — 공을 잡을 수 있는 '화면' 거리(토큰 지름 × 1.40). 월드 단위 hypot 은 세로가 너무 좁아
      두 선수가 공을 사이에 두고 마주 서면 둘 다 닿지 못하는 교착이 생긴다. */
-  function ballReach() { return 2 * SPR_H * TOKEN_R * V50.reachK; }
+  function ballReach() { return judgeDia() * V50.reachK; } /* v286 */
   function defLineY(side) {
     var sum = 0, n = 0, i, p;
     for (i = 0; i < players.length; i++) {
@@ -6203,7 +6203,7 @@
           dpx = Math.hypot(sx, sy);
           sa = PROJ.s0 + (PROJ.s1 - PROJ.s0) * clamp(a.baseX / WORLD_W, 0, 1);
           sb = PROJ.s0 + (PROJ.s1 - PROJ.s0) * clamp(b.baseX / WORLD_W, 0, 1);
-          minPx = 2 * SPR_H * TOKEN_R * (sa + sb) / 2 * SEP_K;
+          minPx = judgeDia() * (sa + sb) / 2 * SEP_K; /* v286 */
           if (dpx < 0.0001) {
             dx = 0.45 * (i % 2 ? 1 : -1); dy = 0.7 * (j % 2 ? 1 : -1);
             sx = -dy * rt.ky; sy = dx * rt.kx; dpx = Math.hypot(sx, sy);
@@ -11103,7 +11103,7 @@
     if (p !== carrierV) {
       var ogk = goalkeeper(p.side === 'home' ? 'away' : 'home');
       if (ogk) {
-        var guardPx = 1.6 * 2 * SPR_H * TOKEN_R;          /* GK 중심에서 1.6 지름 이상 */
+        var guardPx = 1.6 * judgeDia(); /* v286 */          /* GK 중심에서 1.6 지름 이상 */
         var gdx = tx - ogk.x, gdy = ty - ogk.y;
         var grt = sepRates(clamp(ogk.x / WORLD_W, 0, 1));
         var gd = Math.hypot(gdy * grt.ky, gdx * grt.kx);
@@ -12383,12 +12383,14 @@
      v = 폭(x) 비율 — 화면 x는 공격축(y), 화면 y는 폭(x)에 대응한다. */
   function sepRates(v) {
     if (ISO.on) {
-      /* 사선 뷰는 기존 식 그대로(화면상 두 축 배율이 같다) */
-      var l0 = field.x + field.w * (PROJ.farL + (PROJ.nearL - PROJ.farL) * v);
-      var r0 = field.x + field.w * (PROJ.farR + (PROJ.nearR - PROJ.farR) * v);
+      /* 사선 뷰는 기존 식 그대로(화면상 두 축 배율이 같다).
+         v286 — field는 판정 기준 캔버스(690x338)로 고정(judgeField) */
+      var jf = judgeField();
+      var l0 = jf.x + jf.w * (PROJ.farL + (PROJ.nearL - PROJ.farL) * v);
+      var r0 = jf.x + jf.w * (PROJ.farR + (PROJ.nearR - PROJ.farR) * v);
       return {
         ky: Math.max(0.5, (r0 - l0) / WORLD_H),
-        kx: Math.max(0.2, field.h * (PROJ.nearY - PROJ.farY) * (0.52 + 0.96 * v) / WORLD_W)
+        kx: Math.max(0.2, jf.h * (PROJ.nearY - PROJ.farY) * (0.52 + 0.96 * v) / WORLD_W)
       };
     }
     /* v141e — 기본 뷰: 두 골라인 사이 폭은 u 로, 폭축 배율은 새 투영의 기울기로 */
@@ -12396,7 +12398,7 @@
     var xl = (yb - FLAT_P.glL.b) / FLAT_P.glL.k;
     var xr = (yb - FLAT_P.glR.b) / FLAT_P.glR.k;
     return {
-      ky: Math.max(0.5, (xr - xl) * imgCover().sc / WORLD_H),
+      ky: Math.max(0.5, (xr - xl) * judgeImgSc() / WORLD_H), /* v286 */
       kx: Math.max(0.2, flatPxPerUnit(v))
     };
   }
@@ -12427,7 +12429,7 @@
     /* v143 — BUG-12: 세트피스에서 GK 보호를 껐더니 코너·프리킥에서 GK가 골문 밖으로 밀렸다.
        세트피스에서도 절반 반경으로는 지킨다(문전 혼전은 허용하면서 골키퍼 자리는 남긴다). */
     var guardOn = true;
-    var gkNeed = 1.6 * 2 * SPR_H * TOKEN_R * (V211.on ? V211.gkGuardScale214 : 1);
+    var gkNeed = 1.6 * judgeDia() * (V211.on ? V211.gkGuardScale214 : 1); /* v286 */
     var gkNeedSet = gkNeed * 0.5;
     /* v147 ⑤ — separate() 전체 보정의 프레임당 누적 상한용 시작 좌표 */
     if (V147.on) {
@@ -12475,7 +12477,7 @@
           if (ball.carrier && (a === ball.carrier || b === ball.carrier)) {
             var v158o = (a === ball.carrier) ? b : a;
             if (v158o.side !== ball.carrier.side && !isGK(v158o)) {
-              var v158k = dpx / (2 * SPR_H * TOKEN_R);
+              var v158k = dpx / judgeDia(); /* v286 */
               v159t.sepN += 1; v159t.sepSum += v158k;
               if (v158k < 1.0) { v159t.sepTight += 1; }
               if (v158k < v159t.sepMinK) { v159t.sepMinK = Math.round(v158k * 100) / 100; }
@@ -12484,7 +12486,7 @@
           /* v147 ① — 세트피스 대형(둘 다 setPos)은 설계된 간격을 지키는 것이 목적이다.
              예전엔 separate() 가 벽 3명을 15~40유닛씩 밀어내 대형이 젖어들었다 → 최소 간격만 유지. */
           if (V147.on && play.phase === 'setpiece' && a.setPos && b.setPos) { sepNow *= V147.spSepK; }
-          minPx = 2 * SPR_H * TOKEN_R * (sa + sb) / 2 * sepNow;
+          minPx = judgeDia() * (sa + sb) / 2 * sepNow; /* v286 */
           /* v65 — 박스 안에서는 좁게 서는 것이 축구다: 두 선수 모두 공격 방향 박스 근처면
              분리 하한을 조금 풀어, 스페이싱을 넓히면서도 박스 안 공격 숫자가 줄지 않게 한다 */
           if (boxPairLoose(a, b)) { minPx *= V67.boxSepK; }
@@ -15829,6 +15831,35 @@
      qaV285(0) 롤백=v284 동작. 세이브 필드 없음, 공 6.2px 유지. */
   var V285 = { on: 1, liveK: 1.25 };
   function v285On() { return typeof V285 !== 'undefined' && V285 && V285.on; }
+  /* v286 — 화면 높이 의존성 제거 안 B (2026-12-28 호진님 결정).
+     판정 기하 전체를 기준 캔버스(844x390 뷰포트 = 캔버스 690x338, SPR_H 28)로
+     고정한다: 판정용 SPR_H=28(judgeSprH/judgeDia) + sepRates/pxDist가 쓰는
+     field(judgeField)와 평면 뷰 imgCover 배율(judgeImgSc)을 기준값으로 고정.
+     적용 경로: tacklePx/contactPx/ballReach/tryTackle dLim, separate minPx·
+     gkNeed, 목표 단계 guardPx, relaxBases minPx, lanePadAt(평면), pxDist/
+     sepRates(사선·평면 양쪽), 관련 계측 dia/분모. 표시(토큰 크기·카메라·
+     공 6.2px·SPR_H 표시값)는 화면을 그대로 따라간다. 기준 화면에서는
+     judge 값 = 표시 값이라 궤적이 v285와 동일해야 한다.
+     qaV286(0) 롤백=v285 동작(판정 기하가 다시 캔버스를 따라감).
+     세이브 필드 없음, 공 6.2px 유지. */
+  var V286 = { on: 1, refW: 690, refH: 338, refSprH: 28 };
+  function v286On() { return typeof V286 !== 'undefined' && V286 && V286.on; }
+  function judgeSprH() { return v286On() ? V286.refSprH : SPR_H; }
+  function judgeDia() { return 2 * judgeSprH() * TOKEN_R; }
+  var JUDGE_FIELD286 = { x: 0, y: 0, w: 690, h: 338 }; /* sepRates 핫패스 — 할당 없이 공유(읽기 전용) */
+  function judgeField() {
+    if (!v286On()) { return field; }
+    if (JUDGE_FIELD286.w !== V286.refW || JUDGE_FIELD286.h !== V286.refH) {
+      JUDGE_FIELD286.w = V286.refW; JUDGE_FIELD286.h = V286.refH;
+    }
+    return JUDGE_FIELD286;
+  }
+  function judgeImgSc() {
+    if (!v286On()) { return imgCover().sc; }
+    var iw = (pitchImg && pitchImg.naturalWidth) || 960;
+    var ih = (pitchImg && pitchImg.naturalHeight) || 540;
+    return Math.max(V286.refW / iw, V286.refH / ih);
+  }
   var ballTrail269 = [];
   var drawerPause269 = false; /* 전술 패널/해설 기록을 열어 멈춘 상태(일시정지 오버레이 숨김) */
   function goalSupp268() {
@@ -21918,7 +21949,7 @@
        화면에서 '어깨를 대는' 거리(1.30 지름)까지 허용하고, 성공 확률은 세트피스가
        마라톤이 되지 않도록 낮춘다. */
     var dpx = pxDist(defender.x, defender.y, carrier.x, carrier.y);
-    var dLim = 2 * SPR_H * TOKEN_R * 1.30;
+    var dLim = judgeDia() * 1.30; /* v286 */
     if (dpx > dLim) { return; }
     /* v130 — 경합 시도 계측(수비수당 0.6초 창) — 능력치별 태클 성공률 검증용 */
     if (defender.v130) {
@@ -22311,7 +22342,7 @@
     v255t.fouls += 1;
     /* v266 계측(토글 무관): 반칙 순간 수비수-캐리어 거리(토큰 지름 배수) */
     if (typeof v266t !== 'undefined') {
-      var fd266 = pxDist(defender.x, defender.y, carrier.x, carrier.y) / (2 * SPR_H * TOKEN_R);
+      var fd266 = pxDist(defender.x, defender.y, carrier.x, carrier.y) / judgeDia(); /* v286 */
       v266t.fouls++; v266t.foulDistSum += fd266;
       if (fd266 > 0.95) { v266t.foulNoContact++; }
       v266t.foulBuckets[fd266 <= 0.7 ? 0 : fd266 <= 0.95 ? 1 : fd266 <= 1.15 ? 2 : 3]++;
@@ -29265,7 +29296,8 @@
     if (typeof V266 !== 'undefined' && V266.on && V266.verStamp) {
       ctx.save(); ctx.font = '700 9px system-ui, sans-serif'; ctx.textAlign = 'right';
       ctx.fillStyle = 'rgba(234,255,208,0.55)';
-      ctx.fillText((typeof V285 !== 'undefined' && V285.on && typeof V284 !== 'undefined' && V284.on) ? 'v285' :
+      ctx.fillText((typeof V286 !== 'undefined' && V286.on && typeof V285 !== 'undefined' && V285.on && typeof V284 !== 'undefined' && V284.on) ? 'v286' :
+        ((typeof V285 !== 'undefined' && V285.on && typeof V284 !== 'undefined' && V284.on) ? 'v285' :
         ((typeof V284 !== 'undefined' && V284.on && v283On()) ? 'v284' :
         ((v283On() && v282On() && v281On()) ? 'v283' :
         ((v282On() && v281On()) ? 'v282' :
@@ -29296,7 +29328,7 @@
         ((typeof V270 !== 'undefined' && V270.on) ? 'v270' :
         ((typeof V269 !== 'undefined' && V269.on) ? 'v269' :
         ((typeof V268 !== 'undefined' && V268.on) ? 'v268' :
-        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266'))))))))))))))))), W - 6, H - 6); ctx.restore();
+        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266')))))))))))))))))), W - 6, H - 6); ctx.restore();
     }          /* v105 — 배속 미니 초상화 컷인 */
 
     /* v17 — 관중석 반짝임·깃발 (화면 고정 레이어) */
@@ -33058,7 +33090,7 @@
     t.sepAvgK = v159t.sepN ? Math.round(v159t.sepSum / v159t.sepN * 100) / 100 : null;
     t.sepTightPct = v159t.sepN ? Math.round(v159t.sepTight / v159t.sepN * 1000) / 10 : null;
     return { cfg: V159, t: t,
-      sep: { carrierSepK: V67.carrierSepK, sepK: SEP_K, contactK: Math.round(contactPx() / (2 * SPR_H * TOKEN_R) * 100) / 100 } };
+      sep: { carrierSepK: V67.carrierSepK, sepK: SEP_K, contactK: Math.round(contactPx() / judgeDia() * 100) / 100 /* v286 */ } };
   };
   M.qaV159 = function (tune) {
     if (!tune) { return V159; }
@@ -33109,7 +33141,7 @@
       if (d < bd) { bd = d; best = q; }
     }
     if (!best) { return null; }
-    return { d: Math.round(bd * 10) / 10, k: Math.round(bd / (2 * SPR_H * TOKEN_R) * 100) / 100,
+    return { d: Math.round(bd * 10) / 10, k: Math.round(bd / judgeDia() * 100) / 100, /* v286 */
       def: best.name, car: c.name, min30: Math.round(minute()) };
   };
 
@@ -33477,6 +33509,24 @@
     return JSON.parse(JSON.stringify({ cfg: V285, on: v285On() ? 1 : 0,
       eff: { saveRebP: v281P('saveRebP', 0), spSaveP: v281P('spSaveP', 0),
         spMissP: v281P('spMissP', 0), postRebP: v281P('postRebP', 0) } }));
+  };
+  M.qaV286 = function (on, tune) {
+    if (on != null) { V286.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k286 in tune) { if (V286.hasOwnProperty(k286)) { V286[k286] = tune[k286]; } } }
+    return V286;
+  };
+  M.v286 = function () {
+    var rt = sepRates(0.5);
+    return JSON.parse(JSON.stringify({ cfg: V286, on: v286On() ? 1 : 0,
+      judge: { sprH: judgeSprH(), dia: Math.round(judgeDia() * 1000) / 1000,
+        field: judgeField(), imgSc: Math.round(judgeImgSc() * 100000) / 100000,
+        tacklePx: Math.round(tacklePx() * 1000) / 1000,
+        contactPx: Math.round(contactPx() * 1000) / 1000,
+        ballReach: Math.round(ballReach() * 1000) / 1000,
+        sepMid: { kx: Math.round(rt.kx * 100000) / 100000,
+          ky: Math.round(rt.ky * 100000) / 100000 },
+        lanePadMid: Math.round(lanePadAt(50) * 1000) / 1000, iso: ISO.on },
+      display: { sprH: SPR_H, w: W, h: H, field: field } }));
   };
   M.qaV275 = function (on, tune) {
     if (on != null) { V275.on = (on === 0 || on === false) ? 0 : 1; }
