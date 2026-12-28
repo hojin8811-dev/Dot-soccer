@@ -15658,7 +15658,16 @@
     xgK: 1.06            /* 튕김 슛 감소분 보상: 슛 xG(표시·골 추첨 공통) +6% */
   };
   function v281On() { return typeof V281 !== 'undefined' && V281 && V281.on; }
-  function v281P(key, fallback) { return v281On() ? V281[key] : fallback; }
+  function v281P(key, fallback) {
+    if (!v281On()) { return fallback; }
+    /* v285 — 라이브 세컨드볼 확률 4종만 x1.25 (이벤트 밀도 ①-약) */
+    if (typeof V285 !== 'undefined' && V285.on &&
+        (key === 'saveRebP' || key === 'spSaveP' || key === 'spMissP' ||
+         key === 'postRebP')) {
+      return V281[key] * V285.liveK;
+    }
+    return V281[key];
+  }
   function blankV281() { return { saveRebTry: 0, saveRebLive: 0, spTry: 0, spLive: 0,
     atkRoll: 0, atkRollWin: 0, pill: 0, pillSupp: 0, lastPill: -99 }; }
   var v281t = blankV281();
@@ -15811,6 +15820,15 @@
       v284t.driftN += 1;
     }
   }
+  /* v285 — 이벤트 밀도 복원 ①-약 (2026-12-27 호진님 결정).
+     v280 템포+v281 튕김 정리가 이벤트 밀도를 줄여 경기가 비어 보인다는
+     체감(v283 영상) 후속. 라이브 세컨드볼 확률 4종만 x1.25:
+     saveRebP 0.38->0.475, spSaveP 0.42->0.525, spMissP 0.38->0.475,
+     postRebP 0.30->0.375. 재슈팅/블록/공격팀 우선/체인 상한은 v281 그대로.
+     사전 A/B(같은 80시드): 튕김 4.70->5.57, 득실 3.23, 슛 21.06, xG 3.25.
+     qaV285(0) 롤백=v284 동작. 세이브 필드 없음, 공 6.2px 유지. */
+  var V285 = { on: 1, liveK: 1.25 };
+  function v285On() { return typeof V285 !== 'undefined' && V285 && V285.on; }
   var ballTrail269 = [];
   var drawerPause269 = false; /* 전술 패널/해설 기록을 열어 멈춘 상태(일시정지 오버레이 숨김) */
   function goalSupp268() {
@@ -29247,7 +29265,8 @@
     if (typeof V266 !== 'undefined' && V266.on && V266.verStamp) {
       ctx.save(); ctx.font = '700 9px system-ui, sans-serif'; ctx.textAlign = 'right';
       ctx.fillStyle = 'rgba(234,255,208,0.55)';
-      ctx.fillText((typeof V284 !== 'undefined' && V284.on && v283On()) ? 'v284' :
+      ctx.fillText((typeof V285 !== 'undefined' && V285.on && typeof V284 !== 'undefined' && V284.on) ? 'v285' :
+        ((typeof V284 !== 'undefined' && V284.on && v283On()) ? 'v284' :
         ((v283On() && v282On() && v281On()) ? 'v283' :
         ((v282On() && v281On()) ? 'v282' :
         ((v281On() && typeof V280 !== 'undefined' && V280.on && v279On() && v278On() && v277On()) ? 'v281' :
@@ -29277,7 +29296,7 @@
         ((typeof V270 !== 'undefined' && V270.on) ? 'v270' :
         ((typeof V269 !== 'undefined' && V269.on) ? 'v269' :
         ((typeof V268 !== 'undefined' && V268.on) ? 'v268' :
-        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266')))))))))))))))), W - 6, H - 6); ctx.restore();
+        ((typeof V267 !== 'undefined' && V267.on) ? 'v267' : 'v266'))))))))))))))))), W - 6, H - 6); ctx.restore();
     }          /* v105 — 배속 미니 초상화 컷인 */
 
     /* v17 — 관중석 반짝임·깃발 (화면 고정 레이어) */
@@ -33448,6 +33467,16 @@
         streak: { n: v284t.streakN,
           mean: v284t.streakN ? Math.round(v284t.streakSum / v284t.streakN * 100) / 100 : 0,
           ge1: v284t.streakGe1, ge2: v284t.streakGe2, max: v284t.streakMax } } }));
+  };
+  M.qaV285 = function (on, tune) {
+    if (on != null) { V285.on = (on === 0 || on === false) ? 0 : 1; }
+    if (tune) { for (var k285 in tune) { if (V285.hasOwnProperty(k285)) { V285[k285] = tune[k285]; } } }
+    return V285;
+  };
+  M.v285 = function () {
+    return JSON.parse(JSON.stringify({ cfg: V285, on: v285On() ? 1 : 0,
+      eff: { saveRebP: v281P('saveRebP', 0), spSaveP: v281P('spSaveP', 0),
+        spMissP: v281P('spMissP', 0), postRebP: v281P('postRebP', 0) } }));
   };
   M.qaV275 = function (on, tune) {
     if (on != null) { V275.on = (on === 0 || on === false) ? 0 : 1; }
