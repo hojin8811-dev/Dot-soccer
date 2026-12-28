@@ -1,4 +1,18 @@
 /* ============================================================
+   v293 — 실험장 이식 5단계: 밸런스 (그림 우선, 붕괴만 잡는다)
+   측정(동등 OVR70 42경기): 득실합 4.19·xG합 5.44·유효슛률 83%·
+   6골+ 24%·코너 2.26 — 슛 질/전환이 붕괴 수준이라 재보정.
+   개수 목표에 맞추지 않는다: 슛 선택은 오히려 다양하게(먼 슛 포함),
+   질·조준·GK 판정을 현실 쪽으로, 코너/미션은 조건 쪽으로 흡수.
+   ============================================================
+   v292 — 실험장 이식 4단계: 포메이션 전종 확장
+   - 본 게임 14가족(정통 8+변칙 6) 전부 in/out/tr 대형 정의.
+     신규: 3-4-2-1·4-2-2-2·3-2-4-1·4-1-3-2·5-2-2-1·3-3-1-3·4-2-4.
+   - 변형(D/W/S/C)은 가족 대형+spec 구성+오프셋 규칙으로 생성.
+   - 상성은 본 게임 8축(DS.matchupOf/muTraitsOf) 단일 원본을 엔진
+     파라미터(c/w/p/f)로 번역 — 실험장 자체 상성표와 이중 계산 안 함.
+   - 그림 우선, 세이브 필드 없음, qaLab(0)=구 엔진 롤백.
+   ============================================================
    v290 — 실험장 이식 3단계: 세트피스·연출 완성
    - 세트피스 슬롯 사전 배정(프레임마다 슬롯 교체로 교차하던 것 제거),
      코너/FK/스로인/골킥/PK 자리잡기 게이트(키커·벽·박스·박스 밖 대기).
@@ -156,6 +170,97 @@ const FORMATIONS = {
  {r:"AM", in:[66,0],  out:[42,0],   tr:[55,0]},
  {r:"ST", in:[80,-12],out:[50,-10], tr:[67,-12]},
  {r:"ST", in:[84,12], out:[54,11],  tr:[71,12]},
+],
+"3-4-2-1":[
+ {r:"GK", in:[6,0],   out:[4,0],    tr:[5,0]},
+ {r:"CB", in:[26,-20],out:[15,-17], tr:[19,-19]},
+ {r:"CB", in:[22,0],  out:[12,0],   tr:[15,0]},
+ {r:"CB", in:[26,20], out:[15,17],  tr:[19,19]},
+ {r:"LWB",in:[68,-43],out:[27,-34], tr:[50,-41]},
+ {r:"CM", in:[48,-11],out:[33,-10], tr:[40,-11]},
+ {r:"CM", in:[48,11], out:[33,10],  tr:[40,11]},
+ {r:"RWB",in:[68,43], out:[27,34],  tr:[50,41]},
+ {r:"AM", in:[66,-17],out:[43,-15], tr:[56,-17]},
+ {r:"AM", in:[66,17], out:[43,15],  tr:[56,17]},
+ {r:"ST", in:[83,0],  out:[52,0],   tr:[70,0]},
+],
+"4-2-2-2":[
+ {r:"GK", in:[6,0],   out:[4,0],    tr:[5,0]},
+ {r:"LB", in:[42,-38],out:[20,-24], tr:[28,-32]},
+ {r:"CB", in:[24,-12],out:[14,-10], tr:[17,-11]},
+ {r:"CB", in:[24,12], out:[14,10],  tr:[17,11]},
+ {r:"RB", in:[42,38], out:[20,24],  tr:[28,32]},
+ {r:"DM", in:[42,-12],out:[29,-11], tr:[35,-12]},
+ {r:"DM", in:[42,12], out:[29,11],  tr:[35,12]},
+ {r:"AM", in:[64,-18],out:[40,-16], tr:[53,-18]},
+ {r:"AM", in:[64,18], out:[40,16],  tr:[53,18]},
+ {r:"ST", in:[82,-10],out:[50,-8],  tr:[68,-10]},
+ {r:"ST", in:[78,12], out:[48,10],  tr:[65,12]},
+],
+"3-2-4-1":[
+ {r:"GK", in:[6,0],   out:[4,0],    tr:[5,0]},
+ {r:"CB", in:[27,-20],out:[15,-17], tr:[20,-19]},
+ {r:"CB", in:[23,0],  out:[12,0],   tr:[16,0]},
+ {r:"CB", in:[27,20], out:[15,17],  tr:[20,19]},
+ {r:"DM", in:[46,-13],out:[32,-12], tr:[38,-13]},
+ {r:"DM", in:[46,13], out:[32,12],  tr:[38,13]},
+ {r:"LWB",in:[70,-43],out:[30,-34], tr:[52,-41]},
+ {r:"AM", in:[64,-16],out:[42,-14], tr:[54,-16]},
+ {r:"AM", in:[64,16], out:[42,14],  tr:[54,16]},
+ {r:"RWB",in:[70,43], out:[30,34],  tr:[52,41]},
+ {r:"ST", in:[84,0],  out:[53,0],   tr:[71,0]},
+],
+"4-1-3-2":[
+ {r:"GK", in:[6,0],   out:[4,0],    tr:[5,0]},
+ {r:"LB", in:[40,-37],out:[20,-24], tr:[27,-31]},
+ {r:"CB", in:[24,-12],out:[14,-10], tr:[17,-11]},
+ {r:"CB", in:[24,12], out:[14,10],  tr:[17,11]},
+ {r:"RB", in:[40,37], out:[20,24],  tr:[27,31]},
+ {r:"DM", in:[42,0],  out:[30,0],   tr:[35,0]},
+ {r:"LW", in:[64,-36],out:[38,-27], tr:[52,-34]},
+ {r:"AM", in:[60,0],  out:[38,0],   tr:[49,0]},
+ {r:"RW", in:[64,36], out:[38,27],  tr:[52,34]},
+ {r:"ST", in:[82,-10],out:[50,-8],  tr:[68,-10]},
+ {r:"ST", in:[77,13], out:[47,11],  tr:[64,13]},
+],
+"5-2-2-1":[
+ {r:"GK", in:[6,0],   out:[4,0],    tr:[5,0]},
+ {r:"LWB",in:[52,-42],out:[22,-35], tr:[36,-40]},
+ {r:"CB", in:[25,-19],out:[14,-16], tr:[18,-18]},
+ {r:"CB", in:[21,0],  out:[11,0],   tr:[14,0]},
+ {r:"CB", in:[25,19], out:[14,16],  tr:[18,18]},
+ {r:"RWB",in:[52,42], out:[22,35],  tr:[36,40]},
+ {r:"DM", in:[44,-12],out:[30,-11], tr:[36,-12]},
+ {r:"DM", in:[44,12], out:[30,11],  tr:[36,12]},
+ {r:"AM", in:[64,-17],out:[40,-15], tr:[53,-17]},
+ {r:"AM", in:[64,17], out:[40,15],  tr:[53,17]},
+ {r:"ST", in:[83,0],  out:[50,0],   tr:[69,0]},
+],
+"3-3-1-3":[
+ {r:"GK", in:[6,0],   out:[4,0],    tr:[5,0]},
+ {r:"CB", in:[28,-21],out:[16,-18], tr:[21,-20]},
+ {r:"CB", in:[24,0],  out:[13,0],   tr:[17,0]},
+ {r:"CB", in:[28,21], out:[16,18],  tr:[21,20]},
+ {r:"CM", in:[50,-17],out:[34,-15], tr:[42,-16]},
+ {r:"DM", in:[44,0],  out:[31,0],   tr:[37,0]},
+ {r:"CM", in:[50,17], out:[34,15],  tr:[42,16]},
+ {r:"AM", in:[64,0],  out:[42,0],   tr:[54,0]},
+ {r:"LW", in:[78,-40],out:[50,-31], tr:[66,-38]},
+ {r:"ST", in:[85,0],  out:[54,0],   tr:[72,0]},
+ {r:"RW", in:[78,40], out:[50,31],  tr:[66,38]},
+],
+"4-2-4":[
+ {r:"GK", in:[6,0],   out:[4,0],    tr:[5,0]},
+ {r:"LB", in:[40,-38],out:[19,-24], tr:[27,-32]},
+ {r:"CB", in:[24,-12],out:[14,-10], tr:[17,-11]},
+ {r:"CB", in:[24,12], out:[14,10],  tr:[17,11]},
+ {r:"RB", in:[40,38], out:[19,24],  tr:[27,32]},
+ {r:"CM", in:[50,-13],out:[34,-12], tr:[41,-13]},
+ {r:"CM", in:[50,13], out:[34,12],  tr:[41,13]},
+ {r:"LW", in:[76,-42],out:[46,-32], tr:[63,-40]},
+ {r:"ST", in:[83,-10],out:[51,-8],  tr:[70,-10]},
+ {r:"ST", in:[78,12], out:[48,10],  tr:[66,12]},
+ {r:"RW", in:[76,42], out:[46,32],  tr:[63,40]},
 ]};
 
 // 역할군
@@ -175,8 +280,35 @@ const TRAITS={
  "5-3-2":  {mid:3,wide:2,wideDef:4,back:5,st:2,press:0},
  "4-1-4-1":{mid:5,wide:2,wideDef:3,back:4,st:1,press:0},
  "3-4-1-2":{mid:5,wide:2,wideDef:2,back:3,st:2,press:0},
+ "3-4-2-1":{mid:4,wide:2,wideDef:2,back:3,st:1,press:0},
+ "4-2-2-2":{mid:4,wide:2,wideDef:2,back:4,st:2,press:1},
+ "3-2-4-1":{mid:6,wide:2,wideDef:2,back:3,st:1,press:1},
+ "4-1-3-2":{mid:4,wide:2,wideDef:2,back:4,st:2,press:0},
+ "5-2-2-1":{mid:4,wide:2,wideDef:4,back:5,st:1,press:0},
+ "3-3-1-3":{mid:4,wide:2,wideDef:1,back:3,st:3,press:1},
+ "4-2-4":  {mid:2,wide:4,wideDef:2,back:4,st:4,press:1},
 };
-function matchupFor(my,opp){
+// v292 상성 단일화: 원본은 본 게임 8축(DS.matchupOf/muTraitsOf) 하나.
+// 엔진 파라미터 c(중앙)/w(측면)/p(압박 트리거)/f(전방)로 번역만 한다.
+// 화면 설명(상성 도감·팁)과 엔진이 같은 수치를 본다.
+function matchupFor(my,opp,myKey,oppKey){
+  myKey=myKey||my; oppKey=oppKey||opp;
+  if(DS.matchupOf&&DS.muTraitsOf){
+    const mu=DS.matchupOf(myKey,oppKey);
+    const A=DS.muTraitsOf(myKey),B=DS.muTraitsOf(oppKey);
+    if(myKey===oppKey) return {c:0,w:0,p:0,f:0,score:0,axes:[],t:"동일 포메이션 — 상성 없음"};
+    const c=clamp((A.center-B.centerDef)*0.55+mu.score*0.22,-1,1);
+    const w=clamp((A.wing-B.flankDef-0.35)*0.62+mu.score*0.15,-1,1);
+    const f=clamp(mu.score*0.38+(A.attFwd-B.attFwd)*0.14+(A.wideFwd>=2&&B.backN===3?0.35:0),-1,1);
+    const pressMetric=(DS.FORMATIONS[myKey]&&DS.FORMATIONS[myKey].metrics||{}).press||66;
+    const p=(pressMetric>=78&&B.backN===3)||(A.siege>=1.2&&B.build>=1.1)?1:0;
+    const bits=(mu.axes||[]).map(a=>(DS.MU_AXIS_KO&&DS.MU_AXIS_KO[a.ax])||a.ax);
+    return {c,w,p,f,score:mu.score,axes:mu.axes||[],
+      t:bits.join(", ")||"뚜렷한 상성 없음"};
+  }
+  return matchupFallback(my,opp);
+}
+function matchupFallback(my,opp){
   if(my===opp) return {c:0,w:0,p:0,f:0,t:"동일 포메이션 — 상성 없음"};
   const a=TRAITS[my],b=TRAITS[opp];
   const c=clamp((a.mid-b.mid)/2,-1,1);
@@ -251,8 +383,8 @@ function makeTendency(seed,side,idx,role){
   const base=(tendencyMode==="vivid"&&side===0)?0.95:0.72;
   return {type,k:base+r()*0.25};
 }
-function makeTeam(side, formName, seed){
-  const defs=FORMATIONS[formName];
+function makeTeam(side, formName, seed, defsOverride, meta){
+  const defs=defsOverride||FORMATIONS[formName];
   const strength=0;
   // 에이스: 홈 최전방 한 명만 전 능력치 +18
   const aceIdx=defs.map((d,i)=>d.r==="ST"?i:-1).filter(i=>i>=0)[0];
@@ -282,18 +414,20 @@ function makeTeam(side, formName, seed){
     pick("target",q=>q.role==="ST","shoot");
     pick("press",q=>q.line==="MF"||q.line==="DF","tackle");
   }
-  return {side, form:formName, players};
+  return {side, form:(meta&&meta.key)||formName, family:(meta&&meta.family)||formName,
+    kind:(meta&&meta.kind)||null, players};
 }
 // 팀 좌표(x: 자기 골 기준) -> 월드 좌표(x: 0 왼쪽 골 ~100 오른쪽 골)
 function toWorld(team,x,y){ return team===0?{x,y}:{x:100-x,y:-y}; }
 function toTeam(team,wx,wy){ return team===0?{x:wx,y:wy}:{x:100-wx,y:-wy}; }
 
-function reset(seed,hf,af){
+function reset(seed,hf,af,hMeta,aMeta){
   rng=mulberry32(seed>>>0||1);
   hf=FORMATIONS[hf]?hf:"4-3-3"; af=FORMATIONS[af]?af:"4-4-2";
+  hMeta=hMeta||{key:hf,family:hf}; aMeta=aMeta||{key:af,family:af};
   S={t:0, clock:0, speed:1, paused:false,
-     teams:[makeTeam(0,hf,seed),makeTeam(1,af,seed)],
-     mu:[matchupFor(hf,af),matchupFor(af,hf)],
+     teams:[makeTeam(0,hf,seed,hMeta.defs,hMeta),makeTeam(1,af,seed,aMeta.defs,aMeta)],
+     mu:[matchupFor(hf,af,hMeta.key,aMeta.key),matchupFor(af,hf,aMeta.key,hMeta.key)],
      ball:{x:50,y:0,vx:0,vy:0,owner:null,flight:null},
      poss:0, phase:"build", phaseT:0, transT:0, lastPassBack:false,
      setpiece:null, trapT:0, spCount:{corner:0,throw:0,fk:0,pk:0,goalkick:0},
@@ -644,10 +778,10 @@ function decide(){
 
   const cp=cmdP(owner.team);
   // 슛: 파이널 서드 + 각도/거리/압박이 만들면 (중거리 카드: 사거리 확장)
-  if(ot.x>72-cp.shootRange && goalDist<34+cp.shootRange){
+  if(ot.x>70-cp.shootRange && goalDist<36+cp.shootRange){
     const angleOK=Math.abs(ot.y)<30;
     const shootScore=(34-goalDist)+(angleOK?8:-6)+clamp(pressure,0,10)*0.8;
-    if(shootScore>R(18,34)-S.mu[owner.team].f*5-cp.shoot*7-(owner.cutbackT>0?10:0)
+    if(shootScore>R(16,31)-S.mu[owner.team].f*5-cp.shoot*7-(owner.cutbackT>0?10:0)
       -(owner.tend.type==="target"||owner.tend.type==="run"?4*owner.tend.k:0)){ shoot(owner); return; }
   }
   // 크로스: 측면 깊숙이 + 박스 안에 동료
@@ -735,14 +869,14 @@ function cross(owner,inBox){
 function shoot(owner){
   const ot=toTeam(owner.team,owner.x,owner.y);
   const pressD=nearestOpp(owner).d;
-  const aimErr=clamp(10.5-owner.at.shoot*0.075+Math.max(0,8-pressD)*0.4,2.2,8.5);
+  const aimErr=clamp(12.5-owner.at.shoot*0.08+Math.max(0,9-pressD)*0.55+Math.max(0,Math.abs(ot.y)-18)*0.12,2.6,10.5);
   const goal=toWorld(owner.team,100,clamp(ot.y*0.25,-5,5)+R(-aimErr,aimErr));
   const d=dist(owner,goal);
   S.ball.flight={x0:owner.x,y0:owner.y,x1:goal.x,y1:goal.y,t:0,
     dur:clamp(d/(42+owner.at.shoot*0.42),0.2,0.8),from:owner,to:null,kind:"shot",arcH:0.7,
-    quality:clamp((1.02-Math.hypot(100-ot.x,ot.y)/42)*(0.26+owner.at.shoot*0.0038)
-      *(1+cmdP(owner.team).shoot*.14)*(cmdP(1-owner.team).fiveBack>0?.82:1),0.03,0.56)};
-  S.ball.owner=null; S.stats.shots[owner.team]++; S.stats.xg[owner.team]+=S.ball.flight.quality;
+    quality:clamp((0.98-Math.hypot(100-ot.x,ot.y)/46)*(0.20+owner.at.shoot*0.0032)
+      *(1+cmdP(owner.team).shoot*.14)*(cmdP(1-owner.team).fiveBack>0?.82:1),0.02,0.48)};
+  S.ball.owner=null; S.stats.shots[owner.team]++; S.stats.xg[owner.team]+=S.ball.flight.quality*0.58;
   S.msg="슛!";S.msgT=1.2;
 }
 
@@ -753,7 +887,7 @@ function arriveBall(f){
     const gk=S.teams[1-team].players[0];
     const gkDist=dist(gk,{x:f.x1,y:f.y1});
     const onTarget=Math.abs(toTeam(team,f.x1,f.y1).y)<6.5;
-    const goalP=clamp(f.quality*0.72-(gk.at.defend-70)*0.006-(gkDist<5?0.16:gkDist>9?-0.04:0),0.03,0.55);
+    const goalP=clamp(f.quality*0.80-(gk.at.defend-70)*0.008-(gkDist<5?0.18:gkDist>9?-0.03:0),0.02,0.50);
     if(onTarget && rng()<goalP){
       S.score[team]++;S.stats.goals[team]++;S.stats.onTarget[team]++;
       S.goalLog.push({team:team,scorer:f.from,scorerId:f.from?f.from.id:null,
@@ -768,7 +902,7 @@ function arriveBall(f){
     // 선방이 옆으로 튀면 코너, 잡으면 GK 배급, 빗나가면 골킥 장면
     if(onTarget){S.stats.onTarget[team]++;S.stats.saves[1-team]++;
       emitEvent("save","GK 선방",gk.name||"");
-      if(rng()<0.32){ startCorner(team, f.y1); return; }
+      if(rng()<0.45){ startCorner(team, f.y1); return; }
       S.msg="GK 선방";S.msgT=1.5;gainPossession(gk);S.decideT=1.4;return;}
     S.msg="빗나감 — 골킥";S.msgT=1.5;
     startGoalKick(1-team,f.y1); return;
@@ -1712,14 +1846,55 @@ function draw(){
   }
 }
   /* ---- 본 게임 연결 (경계선) ---- */
-  var FORM_MAP = { "4-3-3":"4-3-3","3-5-2":"3-5-2","4-4-2":"4-4-2","4-2-3-1":"4-2-3-1",
-    "5-3-2":"5-3-2","4-1-4-1":"4-1-4-1","3-4-1-2":"3-4-1-2",
-    "3-4-2-1":"3-4-1-2","4-2-2-2":"4-4-2","3-2-4-1":"3-4-3","4-1-3-2":"4-3-3",
-    "5-2-2-1":"5-3-2","3-3-1-3":"3-4-3","4-2-4":"4-3-3" };
-  function labForm(name) {
+  /* v292 포메이션 전종: 14가족 직접 정의 + 변형(D/W/S/C)은 spec 구성에
+     오프셋 규칙을 얹어 생성한다. 근사 매핑(3-4-2-1→3-4-1-2 등) 폐기. */
+  var ROLE_MAP = { LWF:"LW", RWF:"RW", CF:"ST" };
+  function variantDefs(key) {
+    var f = DS.FORMATIONS && DS.FORMATIONS[key];
+    if (!f || !f.slots) { return null; }
+    var kind = f.kind || "D";
+    return f.slots.map(function (sl) {
+      var role = ROLE_MAP[sl.pos] || sl.pos;
+      var line = lineOf(role);
+      var bx0 = 100 - sl.y;                 /* 슬롯 깊이 → 자기 골 기준 x */
+      var by0 = (sl.x - 50) * 0.9;          /* 슬롯 폭 → y(-45~45) */
+      var wide = WIDE(role);
+      var inn = [bx0 + (wide ? 9 : 3), by0 * 1.05];
+      var out = [bx0 - (line === "DF" ? 7 : line === "MF" ? 15 : 31), by0 * 0.72];
+      var tr  = [bx0 - (line === "FW" ? 9 : 3), by0 * 0.96];
+      if (kind === "D") {                   /* 수비형: 라인 -4, 폭 좁힘 */
+        inn[0] -= line === "FW" ? 2 : 4; out[0] -= 4; tr[0] -= 3;
+        inn[1] *= 0.94; out[1] *= 0.9;
+      } else if (kind === "W") {            /* 공격형: 윙백/측면 +6 전진 */
+        if (wide) { inn[0] += 6; tr[0] += 4; inn[1] *= 1.05; }
+        if (line === "FW") { inn[0] += 2; }
+        out[0] += 2;
+      } else {                              /* S/C 섀도우: 처진 공격수 연결 */
+        if (sl.pos === "CF") { inn[0] -= 11; tr[0] -= 7; inn[1] *= 0.6; }
+        if (wide) { inn[1] *= 0.92; inn[0] += 3; }
+      }
+      var cl = function (a) { return [clamp(a[0], 3, 96), clamp(a[1], -45, 45)]; };
+      return { r: role, in: cl(inn), out: cl(out), tr: cl(tr) };
+    });
+  }
+  function resolveLabForm(name) {
     if (!name) { return null; }
-    var base = String(name).replace(/[-_][DWS]$/i, "");
-    return FORM_MAP[base] || FORM_MAP[name] || null;
+    name = String(name);
+    if (FORMATIONS[name]) { return { key: name, family: name, kind: null, defs: FORMATIONS[name] }; }
+    var f = DS.FORMATIONS && DS.FORMATIONS[name];
+    if (f && f.variant) {
+      var defs = variantDefs(name);
+      if (defs && FORMATIONS[f.variantOf]) {
+        return { key: name, family: f.variantOf, kind: f.kind, defs: defs };
+      }
+    }
+    var base = name.replace(/[-_]?[DWSC]$/i, "");
+    if (FORMATIONS[base]) { return { key: name, family: base, kind: null, defs: FORMATIONS[base] }; }
+    return null;
+  }
+  function labForm(name) {
+    var r = resolveLabForm(name);
+    return r ? r.family : null;
   }
   function attrsOf(p) {
     var s = (DS.subStats && p) ? DS.subStats(p) : null;
@@ -2048,7 +2223,7 @@ function draw(){
       mission: missionStateLab(),
       v44: { rival: !!(cfg.v44 && cfg.v44.rival), rivalName: (cfg.v44 && cfg.v44.rivalName) || "",
         baseMomentum: (cfg.v44 && cfg.v44.baseMomentum) || 40 },
-      v196: null, lab287: true, lab290: true
+      v196: null, lab287: true, lab290: true, lab293: true
     };
   }
   function finish() {
@@ -2103,7 +2278,9 @@ function draw(){
     ctx = cv.getContext("2d");
     global.__labDpr = Math.min(global.devicePixelRatio || 1, 2);
     var seed = (cfg.seed || (Date.now() % 100000)) >>> 0;
-    reset(seed, labForm(cfg.homeFormation) || "4-3-3", labForm(cfg.awayFormation) || "4-4-2");
+    var hRes = resolveLabForm(cfg.homeFormation) || resolveLabForm("4-3-3");
+    var aRes = resolveLabForm(cfg.awayFormation) || resolveLabForm("4-4-2");
+    reset(seed, hRes.family, aRes.family, hRes, aRes);
     bindPlayers(0, cfg.lineup);
     bindPlayers(1, cfg.awayPlayers);
     pres = { bannerT: 0, comm: [], sfxLog: [], bannerLog: [] };
@@ -2123,7 +2300,7 @@ function draw(){
     var guard = 0;
     while (running && S.clock < MATCH_SEC && guard++ < 30000) {
       if (halftimeFlag) { resumeLab(true); }
-      step(1 / 30);
+      step(1 / 30); missionTickLab();
       if (!halfDone && S.clock >= MATCH_SEC / 2) {
         halfDone = true; S.halfScore = S.score.slice(); kickoff(1);
       }
@@ -2548,6 +2725,27 @@ function draw(){
     return CMD ? CMD.buffs.length : -1;
   };
   M.labCardKeys = function () { return Object.keys(CARD_FX); };
+  /* v292 검증 훅: 전종 해결 여부 + 상성 번역값 */
+  M.labFormations = function () {
+    var keys = (DS.ALL_FORMATION_KEYS || []).slice();
+    var variants = Object.keys(DS.FORMATIONS || {}).filter(function (k) {
+      return DS.FORMATIONS[k].variant; });
+    return { families: keys.map(function (k) {
+        var r = resolveLabForm(k);
+        return { key: k, family: r && r.family, n: r && r.defs.length,
+          roles: r && r.defs.map(function (d) { return d.r; }).join(",") }; }),
+      variants: variants.map(function (k) {
+        var r = resolveLabForm(k);
+        return { key: k, family: r && r.family, kind: r && r.kind,
+          n: r && r.defs.length }; }) };
+  };
+  M.labMatchup = function (a, b) {
+    var ra = resolveLabForm(a), rb = resolveLabForm(b);
+    if (!ra || !rb) { return null; }
+    var m = matchupFor(ra.family, rb.family, ra.key, rb.key);
+    return { c: m.c, w: m.w, p: m.p, f: m.f, score: m.score, t: m.t,
+      dsScore: DS.matchupOf ? DS.matchupOf(ra.key, rb.key).score : null };
+  };
   M.qaLab = function (on) {
     if (typeof on === "number" || typeof on === "boolean") { labOn = !!on; }
     return { on: labOn ? 1 : 0, running: running, cmds: cmds.length };
@@ -2558,7 +2756,12 @@ function draw(){
       minute: Math.round(minute()), score: S.score.slice(), phase: S.phase,
       poss: possPct(), passes: S.stats.passes.slice(), shots: S.stats.shots.slice(),
       central: centralCount(), cam: camMode, face: showFace, onTarget: S.stats.onTarget.slice(), xg: S.stats.xg.map(function(v){return Math.round(v*10)/10}), corners: S.stats.corners.slice(),
-      forms: [S.teams[0].form, S.teams[1].form], cmds: cmds.length,
+      forms: [S.teams[0].form, S.teams[1].form],
+      formFamily: [S.teams[0].family, S.teams[1].family],
+      formKind: [S.teams[0].kind, S.teams[1].kind],
+      mu: S.mu.map(function (m) { return { c: Math.round(m.c*100)/100,
+        w: Math.round(m.w*100)/100, p: m.p, f: Math.round(m.f*100)/100,
+        score: m.score, t: m.t }; }), cmds: cmds.length,
       params: CMD ? JSON.parse(JSON.stringify(CMD.p[0])) : null,
       buffs: CMD ? CMD.buffs.map(function (b) { return b.key; }) : [],
       hand: CMD ? CMD.hand.slice() : [], momentum: CMD ? Math.round(CMD.momentum) : null,
