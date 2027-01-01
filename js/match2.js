@@ -907,6 +907,9 @@ function decide(){
     doPass(owner,pick);
   }else{
     owner.state="dribble"; owner.stateT=R(0.7,1.3);
+    // 빅찬스 돌파: 파이널 서드 진입 + 앞 공간 열림일 때만 당김+말풍선
+    if(ot.x>=64&&aheadOpen>7&&pressure>6)
+      camPullFx("break",{follow:owner,team:owner.team,zoom:1.72,dur:1.7,text:1});
   }
   const adv=(S.mu[owner.team].c+S.mu[owner.team].w)/2;
   // 압박이 붙으면 판단이 빨라지고(게겐프레싱이 점유를 끊는 경로),
@@ -998,6 +1001,10 @@ function shoot(owner,fromCorner){
   if(fromCorner)S.cornerStats[owner.team].shots++;
   S.stats.xg[owner.team]+=S.ball.flight.quality*0.58;
   S.msg="슛!";S.msgT=1.2; sfxLab("shot"); fxRing(owner.x,owner.y,"255,255,255");
+  // 빅찬스 슛만 당김(질 0.34+ 또는 박스 깊숙이). 말풍선은 더 큰 찬스(0.40+)만.
+  if(S.ball.flight.quality>=0.34||ot.x>86)
+    camPullFx("shot",{follow:owner,team:owner.team,zoom:1.95,dur:1.5,
+      text:S.ball.flight.quality>=0.40?1:0});
 }
 
 // ---------- 공 비행 도착 판정 ----------
@@ -1019,6 +1026,9 @@ function arriveBall(f){
         assistName:f.assist?f.assist.name:"",min:Math.max(1,Math.round(S.clock/225*90))});
       S.msg="골! "+(f.from&&f.from.name?f.from.name+" ":"")+(team===0?"홈":"원정")+" "+S.score[0]+"-"+S.score[1];S.msgT=3;
       fxGoal(team,f.x1,f.y1);
+      // 골 클로즈업: 킥오프로 텔레포트하기 전 득점 위치를 고정 앵커로
+      camPullFx("goal",{x:f.from?f.from.x:f.x1,y:f.from?f.from.y:f.y1,
+        team:team,zoom:1.9,dur:2.2,text:1});
       emitEvent("goal","GOAL! "+(f.from?f.from.name:""),
         (cfg.homeShort||"홈")+" "+S.score[0]+" : "+S.score[1]+" "+(cfg.awayShort||"원정"));
       if(window.__labGoal)window.__labGoal(team,f.from);
@@ -1328,7 +1338,8 @@ function executeSetpiece(){
     const goal=toWorld(team,100,R(-4.5,4.5));
     S.ball.flight={x0:sp.x,y0:sp.y,x1:goal.x,y1:goal.y,t:0,dur:0.32,
       from:k,to:null,kind:"shot",arcH:0.5,pk:true,quality:0.68+k.at.shoot*0.0012};
-    S.stats.shots[team]++;stOf(k).shots++;S.stats.xg[team]+=S.ball.flight.quality;S.msg="PK 슛!";S.msgT=1.2;return;
+    S.stats.shots[team]++;stOf(k).shots++;S.stats.xg[team]+=S.ball.flight.quality;S.msg="PK 슛!";S.msgT=1.2;
+    camPullFx("shot",{follow:k,team:team,zoom:1.95,dur:1.6,text:1});return;
   }
   if(sp.kind==="fk"&&bt.x>62){
     if(Math.abs(bt.y)<30){ // 직접 슛: 벽 위로 감아 차는 궤적
@@ -1725,6 +1736,9 @@ function centralCount(){
 let cv=null,ctx=null;
 let showShape=false,showLabel=false,showTend=false,showFace=true,camMode="full";
 let cam={x:50,y:0}; // 줌 카메라 중심(월드), 공을 부드럽게 추적
+// 카메라 당김+말풍선 (2027-01-01, cam-bubble 브랜치): 표시 레이어만.
+// 빅찬스(돌파/슛/골)만 트리거, 판정·좌표·rng 불변, ×4·스킵에선 생략.
+let camPull={env:0,zoom:1};
 function resize(){
   const r=(cv.parentElement||cv).getBoundingClientRect();
   const dpr=Math.min(devicePixelRatio||1,2);
@@ -1734,10 +1748,12 @@ function resize(){
 const CA=Math.cos(Math.PI/4),SA=Math.sin(Math.PI/4);
 function isoParams(){
   const W=cv.width,H=cv.height;
-  const tilt=camMode==="full"?0.54:0.80;
+  const baseTilt=camMode==="full"?0.54:0.80;
+  const tilt=baseTilt+(0.76-baseTilt)*camPull.env; // 당길 때 살짝 세워 클로즈업 느낌
   const extW=120*CA+100*SA, extH=(120*SA+100*CA)*tilt;
   let k=Math.min(W*0.995/extW,H*0.985/extH);
   if(camMode==="zoom")k*=1.68;
+  k*=camPull.zoom;
   // 본 게임 v267 가로 스트레치: 높이 제한으로 남는 좌우 여백을 피치가 쓰게
   const stretch=Math.max(1,Math.min(1.28,(W*0.995)/Math.max(1,extW*k)));
   return {W,H,tilt,k,stretch,cx:W/2,cy:H/2};
@@ -1875,12 +1891,26 @@ function drawGoal(v,gx){
   ctx.lineCap="butt";
 }
 function draw(){
-  // 줌 카메라: 공 추적(부드럽게), 전체 뷰는 피치 중심 고정
-  if(camMode==="zoom"){
-    // 코너로 가도 피치 모서리가 화면 밖으로 크게 나가지 않게 중심 클램프
+  // 카메라 당김 엔벨로프(실시간): 빠르게 들어오고 천천히 복귀
+  const cf=(pres&&pres.fx&&pres.fx.camFx)||null;
+  if(cf&&cf.t<cf.dur){
+    const u=cf.t/cf.dur;
+    camPull.env=u<0.22?u/0.22:u>0.68?Math.max(0,(1-u)/0.32):1;
+    camPull.env=camPull.env*camPull.env*(3-2*camPull.env);
+  }else camPull.env=0;
+  const maxZoom=camMode==="zoom"?1.38:(cf?cf.zoom:1); // 줌 모드에선 과당김 방지
+  camPull.zoom=1+(maxZoom-1)*camPull.env;
+  // 줌 카메라: 공 추적(부드럽게), 전체 뷰는 피치 중심 고정. 당김 중엔 대상 추적.
+  if(cf&&camPull.env>0.01){
+    const tx=clamp(cf.follow?cf.follow.x:cf.tx,14,86), ty=clamp(cf.follow?cf.follow.y:cf.ty,-36,36);
+    const baseX=camMode==="zoom"?clamp(S.ball.x,24,76):50;
+    const baseY=camMode==="zoom"?clamp(S.ball.y,-27,27):0;
+    const gx=baseX+(tx-baseX)*camPull.env, gy=baseY+(ty-baseY)*camPull.env;
+    cam.x+=(gx-cam.x)*0.16; cam.y+=(gy-cam.y)*0.16;
+  }else if(camMode==="zoom"){
     const tx=clamp(S.ball.x,24,76), ty=clamp(S.ball.y,-27,27);
     cam.x+=(tx-cam.x)*0.06; cam.y+=(ty-cam.y)*0.06;
-  }else{cam.x=50;cam.y=0}
+  }else{cam.x+=(50-cam.x)*0.08;cam.y+=(0-cam.y)*0.08}
   const v=isoParams(),W=v.W,H=v.H;
   // 카메라 오프셋: 중심점을 화면 중앙으로
   const c=P(v,cam.x,cam.y); v.cx+=W/2-c.x; v.cy+=H/2-c.y;
@@ -2056,6 +2086,30 @@ function draw(){
   ctx.fillStyle="#111";
   for(const [ox,oy] of [[0,0],[-0.55,-0.35],[0.55,-0.35],[-0.4,0.5],[0.4,0.5]]){
     ctx.beginPath();ctx.arc(bq.x+ox*brad,bq.y-bh+oy*brad,brad*0.2,0,7);ctx.fill();}
+  // 말풍선: 선수 머리 위, 화면 안으로 클램프. 표시만 — 판정 무관.
+  const bb=(pres&&pres.fx&&pres.fx.bubble)||null;
+  if(bb&&bb.t<bb.dur){
+    const anchor=bb.follow?{x:bb.follow.x,y:bb.follow.y}:{x:bb.x,y:bb.y};
+    const aq=P(v,anchor.x,anchor.y);
+    const pop=bb.t<0.16?bb.t/0.16:bb.t>bb.dur-0.3?Math.max(0,(bb.dur-bb.t)/0.3):1;
+    const fs=Math.max(13,v.k*3.6)*(0.7+0.3*pop);
+    ctx.font=`800 ${fs}px sans-serif`;
+    const tw=ctx.measureText(bb.text).width, bw=tw+fs*1.1, bh2=fs*1.75;
+    const bx=clamp(aq.x-bw/2,6,W-bw-6), by=Math.max(6,aq.y-v.k*7.5-bh2);
+    ctx.globalAlpha=Math.min(1,pop*1.6);
+    ctx.fillStyle="#ffffff";ctx.strokeStyle=bb.team===0?"#2563eb":"#dc2626";
+    ctx.lineWidth=Math.max(1.6,v.k*0.42);
+    ctx.beginPath();ctx.roundRect(bx,by,bw,bh2,bh2*0.42);ctx.fill();ctx.stroke();
+    // 꼬리: 선수 쪽으로
+    const tailX=clamp(aq.x,bx+bw*0.2,bx+bw*0.8);
+    ctx.beginPath();ctx.moveTo(tailX-fs*0.32,by+bh2-1);
+    ctx.lineTo(clamp(aq.x,10,W-10),Math.min(aq.y-v.k*2.6,by+bh2+fs*0.85));
+    ctx.lineTo(tailX+fs*0.32,by+bh2-1);ctx.closePath();
+    ctx.fillStyle="#ffffff";ctx.fill();ctx.stroke();
+    ctx.fillStyle="#111827";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText(bb.text,bx+bw/2,by+bh2/2+1);ctx.textBaseline="alphabetic";
+    ctx.globalAlpha=1;
+  }
   if(S.msgT>0){
     ctx.font=`800 ${Math.max(15,v.k*4.6)}px sans-serif`;
     const w2=ctx.measureText(S.msg).width+28,h2=Math.max(26,v.k*7);
@@ -2197,7 +2251,8 @@ function draw(){
     .replace(/</g,"&lt;").replace(/>/g,"&gt;");}
   function ensureFx(){
     if(!pres)pres={bannerT:0,comm:[],sfxLog:[],bannerLog:[]};
-    if(!pres.fx)pres.fx={shake:0,flash:0,goalT:0,netT:0,netGx:100,parts:[],rings:[],last:{},inten:""};
+    if(!pres.fx)pres.fx={shake:0,flash:0,goalT:0,netT:0,netGx:100,parts:[],rings:[],last:{},inten:"",
+      camFx:null,bubble:null,bubbleCd:0,bubbleN:0,bubbleSeq:0,camCd:0,camLog:[]};
     return pres.fx;
   }
   function fxRing(x,y,col){ if(skipMode)return; var fx=ensureFx();
@@ -2209,6 +2264,29 @@ function draw(){
     for(var i=0;i<70;i++)fx.parts.push({x:x,y:y,vx:(Math.random()-0.5)*36,
       vy:(Math.random()-0.7)*30,z:Math.random()*4,vz:6+Math.random()*10,
       t:0,life:1.4+Math.random(),col:cols[i%cols.length]});
+  }
+  /* 카메라 당김+말풍선 트리거. rng를 쓰지 않는다(궤적 불변). ×4/스킵 생략.
+     말풍선: 최소 20초(실시간) 간격, 경기당 최대 5회. 카메라는 슛/골이 돌파를 덮는다. */
+  var BUBBLE_TEXT={break:["내가 간다!","뚫어낸다!","간다!"],
+    shot:["구석으로!","때린다!","들어간다!"],
+    goal:["들어갔다!","해냈다!","골이다!"]};
+  function camPullFx(kind,opt){
+    if(skipMode||speedMul>=4||!S)return false;
+    var fx=ensureFx();
+    if(kind!=="goal"&&fx.camCd>0)return false; // 골만 쿨다운 무시
+    fx.camFx={kind:kind,t:0,dur:opt.dur||1.6,zoom:opt.zoom||1.8,
+      tx:opt.x!=null?opt.x:S.ball.x,ty:opt.y!=null?opt.y:S.ball.y,
+      follow:opt.follow||null};
+    fx.camCd=kind==="goal"?5:kind==="shot"?8:10;
+    fx.camLog.push({kind:kind,min:Math.round(minute()),zoom:fx.camFx.zoom});
+    if(opt.text&&fx.bubbleCd<=0&&fx.bubbleN<5){
+      var pool=BUBBLE_TEXT[kind]||[opt.text];
+      fx.bubble={text:pool[fx.bubbleSeq%pool.length],t:0,dur:1.7,
+        team:opt.team||0,follow:opt.follow||null,
+        x:opt.x!=null?opt.x:S.ball.x,y:opt.y!=null?opt.y:S.ball.y};
+      fx.bubbleSeq++;fx.bubbleN++;fx.bubbleCd=20;
+    }
+    return true;
   }
   function bgmLab(theme,fade){ try{ if(DS.Bgm&&DS.Bgm.play)DS.Bgm.play(theme,fade); }catch(e){} }
   function sfxLab(name){
@@ -2287,6 +2365,10 @@ function cardHintTick(dt){
   function presTick(dt){
     var fx=ensureFx();
     fx.shake=Math.max(0,fx.shake-dt*16); fx.flash=Math.max(0,fx.flash-dt*0.9);
+    if(fx.camFx){fx.camFx.t+=dt;if(fx.camFx.t>=fx.camFx.dur)fx.camFx=null;}
+    if(fx.bubble){fx.bubble.t+=dt;if(fx.bubble.t>=fx.bubble.dur)fx.bubble=null;}
+    fx.bubbleCd=Math.max(0,(fx.bubbleCd||0)-dt);
+    fx.camCd=Math.max(0,(fx.camCd||0)-dt);
     fx.goalT=Math.max(0,fx.goalT-dt); fx.netT=Math.max(0,fx.netT-dt*1.6);
     for(var i=fx.parts.length-1;i>=0;i--){var q=fx.parts[i];q.t+=dt;
       q.x+=q.vx*dt;q.y+=q.vy*dt;q.z+=q.vz*dt;q.vz-=22*dt;if(q.z<0){q.z=0;q.vz*=-0.35}
@@ -3082,6 +3164,14 @@ function cardHintTick(dt){
     return CMD ? CMD.buffs.length : -1;
   };
   M.labCardKeys = function () { return Object.keys(CARD_FX); };
+  M.qaCamBubble = function (kind) { /* 검증용: 당김+말풍선 강제 발동 */
+    if (!running || !S) return false;
+    var fx = ensureFx(); fx.bubbleCd = 0; fx.camCd = 0;
+    var owner = S.ball.owner || S.teams[0].players[9];
+    var ok = camPullFx(kind || "break",
+      { follow: owner, team: owner.team, zoom: 1.85, dur: 2.4, text: 1 });
+    draw(); return ok;
+  };
   M.qaCorner = function (team) { /* v296 검증용: 코너 장면 강제 */
     if (!running) return false;
     S.ball.flight = null; S.ball.owner = null;
@@ -3176,7 +3266,11 @@ function cardHintTick(dt){
       bannerLog: pres ? pres.bannerLog.slice() : [],
       sfxLog: pres ? pres.sfxLog.slice() : [],
       fx: pres && pres.fx ? { shake: Math.round(pres.fx.shake*10)/10,
-        parts: pres.fx.parts.length, inten: pres.fx.inten } : null,
+        parts: pres.fx.parts.length, inten: pres.fx.inten,
+        camFx: pres.fx.camFx ? { kind: pres.fx.camFx.kind,
+          t: Math.round(pres.fx.camFx.t*100)/100, zoom: pres.fx.camFx.zoom } : null,
+        bubble: pres.fx.bubble ? pres.fx.bubble.text : null,
+        bubbleN: pres.fx.bubbleN||0, camLog: (pres.fx.camLog||[]).slice() } : null,
       bgm: (DS.Bgm && DS.Bgm.state) ? DS.Bgm.state() : null,
       commLog: pres ? pres.comm.slice(-8) : [],
       sec: secLab ? { fired: secLab.fired, applied: secLab.applied,
