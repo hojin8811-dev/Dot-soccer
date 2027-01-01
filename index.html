@@ -23,8 +23,33 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=298&b=330">
 <link rel="stylesheet" href="css/bundle.css?v=298&b=330">
 <link rel="preload" as="image" href="assets/lobby/title-splash.webp?v=298&b=330" fetchpriority="high">
+<style>
+/* brand-mark — 꼬마 스튜디오 스플래시·워터마크 (brand-mark 브랜치) */
+#kkoma-splash{position:fixed;inset:0;z-index:10000;background:#0a1628;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;transition:opacity .25s ease}
+#kkoma-splash img{width:min(38vw,160px);height:auto}
+#kkoma-splash .ks-name{color:#f5c542;font-size:22px;font-weight:800;letter-spacing:2px}
+#kkoma-splash .ks-en{color:#9db4d0;font-size:11px;letter-spacing:4px}
+#kkoma-splash .ks-bar{width:min(56vw,220px);height:6px;border-radius:3px;background:#1d3355;overflow:hidden;margin-top:14px}
+#kkoma-splash .ks-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f5c542,#ffd970);border-radius:3px;animation:ks-fill .9s ease forwards}
+@keyframes ks-fill{to{width:100%}}
+#kkoma-mark-wm{position:fixed;top:8px;right:8px;width:32px;height:32px;z-index:60;pointer-events:none;opacity:.92}
+</style>
 </head>
 <body>
+<div id="kkoma-splash" aria-hidden="true">
+  <img src="assets/brand/kkoma_mark_512.webp?v=298&b=330" alt="">
+  <div class="ks-name">꼬마 스튜디오</div>
+  <div class="ks-en">KKOMA STUDIO</div>
+  <div class="ks-bar"><i></i></div>
+</div>
+<img id="kkoma-mark-wm" src="assets/brand/kkoma_mark_64.webp?v=298&b=330" alt="" width="32" height="32" draggable="false">
+<script>
+(function(){var sp=document.getElementById('kkoma-splash');
+setTimeout(function(){if(!sp)return;sp.style.opacity='0';setTimeout(function(){sp.remove();},260);},900);
+var wm=document.getElementById('kkoma-mark-wm');
+setInterval(function(){var home=document.getElementById('screen-home');
+wm.style.display=(home&&home.classList.contains('on'))?'':'none';},400);})();
+</script>
 <div id="app">
   <header id="topbar" class="topbar"></header>
   <main id="main">
